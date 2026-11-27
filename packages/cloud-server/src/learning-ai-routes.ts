@@ -1,4 +1,4 @@
-// The company's learning AI key (PRODUCT-LEARNING-CONNECT-ROUTE; DEC 226, docs/model-gateway-learning.md): the company's OWN provider
+// The company's learning AI key (PRODUCT-LEARNING-CONNECT-ROUTE; DEC 226, docs/gateway-client.md): the company's OWN provider
 // account that lessons' learning calls run on (Anthropic, OpenAI, or Gemini on AI Studio: the learning route's providers). It is
 // sealed into the same write-only store as the product keys, in the company's learning document (product-keys.ts LEARNING_OWNER):
 // never a project's, never linked into one, never used for a product call.
@@ -27,7 +27,7 @@ export const COMPANY_KEY_PROVIDERS = [...LEARNING_AI_PROVIDERS, "openrouter"] as
 export type LearningAiProvider = typeof COMPANY_KEY_PROVIDERS[number];
 /** One source per provider in the learning document. */
 export const learningSourceId = (provider: LearningAiProvider) => `src_${provider}`;
-/** The learning route's pause reasons and their words (model-gateway learning-route.ts LEARNING_PAUSE_REASONS / _MESSAGES; a test pins them equal). */
+/** The learning route's pause reasons and their words (the gateway's learning-route.ts LEARNING_PAUSE_REASONS / _MESSAGES, in Rovara Code; tests/unit/learning-ai-routes.test.ts pins them). */
 export const LEARNING_PAUSE_WORDS = Object.freeze({
   lessons_off: "Lessons are switched off for this company, so no learning call is made.",
   no_provider: "Learning is paused because the company's selected AI source cannot serve learning calls yet.",

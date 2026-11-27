@@ -2,9 +2,9 @@
 // product key store, for the product AI, Vertex connect, learning AI key and approval-withdrawal route tests.
 import { randomBytes, randomUUID } from "node:crypto";
 import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type BedrockBackend, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
-import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "../../packages/model-gateway/src/product-keys.js";
-import type { OpenAiKeyCheck } from "../../packages/model-gateway/src/openai-key-check.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/model-gateway/src/product-seal.js";
+import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import type { OpenAiKeyCheck } from "../../packages/cloud-server/src/gateway-client/openai-key-check.js";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
 
 export const CODE = "https://code.example.test";
 export const ISS = `${CODE}/v1/auth`;

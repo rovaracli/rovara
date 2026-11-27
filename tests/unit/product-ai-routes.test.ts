@@ -1,13 +1,12 @@
 // B7: the project's product AI settings in Cloud (product-ai-routes.ts) over the gateway's write-only key store, through the real
 // handler (CSRF) and a fake Code that issues access tokens (some still with old step-up claims, which no longer matter). Write-only key (never answered, logged or
 // audited), project admin or company admin only (no step-up since owner DEC 254zzz73), audited, company from Code (two companies never
-// meet), and the records the gateway's eval hold reads (eval-approvals.ts).
+// meet), and the eval budget and approval records Cloud saves for the gateway's eval hold (asserted as Cloud's store reads them back).
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
-import { storedEvalApprovals, storedEvalBudget } from "../../packages/model-gateway/src/eval-approvals.js";
-import { InMemoryProductKeyTable, ProductKeyStore } from "../../packages/model-gateway/src/product-keys.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/model-gateway/src/product-seal.js";
+import { InMemoryProductKeyTable, ProductKeyStore } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
 
 const CODE = "https://code.example.test";
 const ISS = `${CODE}/v1/auth`;
@@ -156,21 +155,22 @@ describe("product AI key: write-only, project admin, audited", () => {
 });
 
 describe("eval budget and approval (what the gateway's stage hold reads)", () => {
-  it("records the project's budget and the approval with the approver as the signed-in person; the gateway reads both", async () => {
+  it("records the project's budget and the approval with the approver as the signed-in person", async () => {
     const w = world();
     const pam = await w.signIn("pam", 10);
     expect((await w.call(pam, "PUT", "/projects/web/product-ai/eval-budget", write(0, { calls: 50, costMicros: 500_000 }))).body).toMatchObject({ evalBudget: { calls: 50, costMicros: 500_000 } });
     const approval = { selection: "all-questions", inputsDigest: "d".repeat(64), maxCalls: 40, maxCostMicros: 400_000, model: "gemini-2.5-flash" };
     const recorded = await w.call(pam, "PUT", "/projects/web/product-ai/eval-approval", write(1, { approval }));
     expect(recorded.body).toMatchObject({ evalApproval: { ...approval, approvedByYou: true } });
-    expect(await storedEvalBudget(w.store)(ISS, A, "web")).toEqual({ calls: 50, costMicros: 500_000 });
-    const source = storedEvalApprovals(w.store, () => START);
-    expect(await source.current(ISS, A, "web")).toEqual({ ...approval, approver: { personId: PEOPLE.pam!.developerId, provider: "rovara-code" } });
-    expect(await source.roleOf(ISS, A, "web", { personId: PEOPLE.pam!.developerId, provider: "rovara-code" })).toBe("maintainer");
-    expect(await source.current(ISS, B, "web")).toBeUndefined();
+    expect(await w.store.evalFor(ISS, A, "web")).toEqual({
+      budget: { calls: 50, costMicros: 500_000 },
+      approval: { ...approval, approver: { personId: PEOPLE.pam!.developerId, provider: "rovara-code" }, role: "maintainer", approvedAt: START },
+      approvalState: "current",
+    });
+    expect(await w.store.evalFor(ISS, B, "web")).toEqual({});
     // Withdrawn: the next hold finds none.
     await w.call(pam, "PUT", "/projects/web/product-ai/eval-approval", write(2, { approval: null }));
-    expect(await source.current(ISS, A, "web")).toBeUndefined();
+    expect(await w.store.evalFor(ISS, A, "web")).toEqual({ budget: { calls: 50, costMicros: 500_000 } });
     const actions = (await w.audit.read(A, { max: 50 })).rows.map((r) => r.action);
     expect(actions).toEqual(expect.arrayContaining(["product_ai.eval_budget.changed", "product_ai.eval_approval.recorded", "product_ai.eval_approval.withdrawn"]));
   });

@@ -1,17 +1,20 @@
 // PRODUCT-EVAL-APPROVER-REREAD, Cloud's side: before Cloud changes a person's membership or role (a project member added or
 // removed, an invite accepted), it withdraws every eval approval that person made, so the gateway's stage hold stops taking them
-// at once. Fail closed: when the withdrawal can't be saved, the change is not made. The settings route records an approval from
-// the moment its role check began, and the app sees whether an approval still counts. Two companies never meet.
+// at once (asserted as the approval state Cloud's store reads back: withdrawn). Fail closed: when the withdrawal can't be saved,
+// the change is not made. The settings route records an approval from the moment its role check began, and the app sees whether
+// an approval still counts. Two companies never meet.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { storedEvalApprovals } from "../../packages/model-gateway/src/eval-approvals.js";
-import { EVAL_APPROVAL_STALE } from "../../packages/model-gateway/src/product-eval.js";
-import { EVAL_APPROVAL_FRESH_MS } from "../../packages/model-gateway/src/product-keys.js";
+import { EVAL_APPROVAL_FRESH_MS } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
 import { A, B, ISS, PEOPLE, START, world, write } from "./product-ai-world.js";
 
 const approval = { selection: "all-questions", inputsDigest: "d".repeat(64), maxCalls: 50, maxCostMicros: 500_000 };
 const APPROVAL = "/projects/web/product-ai/eval-approval";
 const pamId = PEOPLE.pam!.developerId;
+/** What Cloud saved for project web's eval approval, as the store reads it now (the gateway's stage hold reads the same state). */
+const evalOf = async (w: ReturnType<typeof world>) => w.store.evalFor(ISS, A, "web");
+const WITHDRAWN = { approval: { approver: { personId: pamId } }, approvalState: "withdrawn" };
+const STILL_COUNTS = { approval: { approver: { personId: pamId } }, approvalState: "current" };
 
 async function approved(w: ReturnType<typeof world>, who = "pam") {
   const cookie = await w.signIn(who, 30);
@@ -24,14 +27,13 @@ describe("withdrawn before a membership change", () => {
   it("removing the approver from a project withdraws their approvals before Code is asked", async () => {
     const w = world({ company: true });
     await approved(w);
-    const source = storedEvalApprovals(w.store, () => w.clock.at);
-    expect(await source.current(ISS, A, "web")).toMatchObject({ approver: { personId: pamId } });
+    expect(await evalOf(w)).toMatchObject(STILL_COUNTS);
     w.advance(1000);
     const ada = await w.signIn("ada", 30);
     const r = await w.call(ada, "DELETE", `/projects/web/members/${pamId}`);
     expect(r.status).toBe(200);
     expect(w.codeCalls).toEqual([`DELETE /v1/dev/client/projects/web/members/${pamId}`]);
-    expect(await source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(w)).toMatchObject(WITHDRAWN);
     // The app sees it no longer counts; the audit says who withdrew whose approvals.
     const view = await w.call(ada, "GET", "/projects/web/product-ai");
     expect(view.body).toMatchObject({ evalApproval: { state: "withdrawn" } });
@@ -44,7 +46,7 @@ describe("withdrawn before a membership change", () => {
     w.advance(1000);
     const r = await w.call(await w.signIn("ada", 30), "PUT", `/projects/web/members/${pamId}`, { role: "contributor" });
     expect(r.status).toBe(200);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(w)).toMatchObject(WITHDRAWN);
   });
 
   it("accepting an invite withdraws the accepting person's approvals first", async () => {
@@ -56,7 +58,7 @@ describe("withdrawn before a membership change", () => {
     await w.companies.createInvite({ inviteId: "00000000-0000-4000-8000-000000000001", requestId: "00000000-0000-4000-8000-000000000002", companyId: A, email: "pam@example.test", role: "member", state: "pending", tokenHash: createHash("sha256").update(token).digest("hex"), createdAt: at, createdBy: PEOPLE.ada!.developerId, expiresAt: new Date(w.clock.at + 86_400_000).toISOString(), revision: 1 });
     const r = await w.call(await w.signIn("pam", 30), "POST", "/org/invites/accept", { invite: token });
     expect(r.status).toBe(200);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(w)).toMatchObject(WITHDRAWN);
   });
 
   it("fails closed on invite accept too: the invite stays pending when the withdrawal can't be saved", async () => {
@@ -94,7 +96,7 @@ describe("withdrawn before a membership change", () => {
     w.advance(1000);
     // Bea (company B) removes a member with Pam's id from B's project "web".
     expect((await w.call(await w.signIn("bea", 30), "DELETE", `/projects/web/members/${pamId}`)).status).toBe(200);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toMatchObject({ approver: { personId: pamId } });
+    expect(await evalOf(w)).toMatchObject(STILL_COUNTS);
     expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).not.toContain("product_ai.eval_approvals.withdrawn_for_member");
     expect((await w.audit.read(B, { max: 50 })).rows.map((r) => r.action)).toContain("product_ai.eval_approvals.withdrawn_for_member");
   });
@@ -106,7 +108,7 @@ describe("withdrawn before a membership change", () => {
     const r = await w.call(await w.signIn("cal", 30), "DELETE", `/projects/web/members/${pamId}`);
     expect(r.status).toBe(403);
     expect(w.codeCalls).toEqual([]);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toMatchObject({ approver: { personId: pamId } });
+    expect(await evalOf(w)).toMatchObject(STILL_COUNTS);
     expect((await w.audit.read(A, { max: 50 })).rows.map((each) => each.action)).not.toContain("product_ai.eval_approvals.withdrawn_for_member");
   });
 
@@ -128,7 +130,7 @@ describe("withdrawn before a membership change", () => {
       w.advance(10);
     };
     expect((await w.call(await w.signIn("ada", 30), "DELETE", `/projects/web/members/${pamId}`)).status).toBe(200);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(w)).toMatchObject(WITHDRAWN);
   });
 
   it("without product AI settings, member changes work as before (nothing to withdraw)", async () => {
@@ -150,7 +152,7 @@ describe("the approval as the app sees it", () => {
     const saving = v.call(cookie, "PUT", APPROVAL, write(0, { approval }));
     await v.store.withdrawApprovals(ISS, A, pamId);
     expect((await saving).status).toBe(200);
-    expect(await storedEvalApprovals(v.store, () => v.clock.at).current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(v)).toMatchObject(WITHDRAWN);
   });
 
   it("counts for 15 minutes from the role check: current, then stale (approve again)", async () => {
@@ -178,7 +180,7 @@ describe("company member removal", () => {
     w.advance(1000);
     const r = await w.call(await w.signIn("ada", 30), "POST", `/org/members/${pamId}/removal`, { requestId: "00000000-0000-4000-8000-0000000000aa", expectedRole: "member" });
     expect(r.status).toBe(200);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await evalOf(w)).toMatchObject(WITHDRAWN);
   });
 
   it("a removal Code refuses withdraws nothing", async () => {
@@ -187,6 +189,6 @@ describe("company member removal", () => {
     w.advance(1000);
     const r = await w.call(await w.signIn("ada", 30), "POST", `/org/members/${pamId}/removal`, { requestId: "00000000-0000-4000-8000-0000000000ab", expectedRole: "member" });
     expect(r.status).toBe(409);
-    expect(await storedEvalApprovals(w.store, () => w.clock.at).current(ISS, A, "web")).toMatchObject({ approver: { personId: pamId } });
+    expect(await evalOf(w)).toMatchObject(STILL_COUNTS);
   });
 });

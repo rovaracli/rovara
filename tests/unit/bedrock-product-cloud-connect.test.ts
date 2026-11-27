@@ -4,8 +4,8 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { BedrockBackend } from "../../packages/cloud-server/src/index.js";
-import { bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/model-gateway/src/bedrock-byo.js";
-import { ROVARA_AI_US_MODELS } from "../../packages/model-gateway/src/agent-ai.js";
+import { bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
+import { ROVARA_AI_US_MODELS } from "../../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
 import { A, B, world, write } from "./product-ai-world.js";
 
 const BROKER = "arn:aws:iam::123456789012:role/RovaraBedrockBroker-staging";

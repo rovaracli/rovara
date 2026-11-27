@@ -4,7 +4,7 @@
 import { denyNetwork } from "./model-gateway-no-network.js";
 beforeAll(denyNetwork);
 import { beforeAll, describe, expect, it } from "vitest";
-import { checkedAddress, endpointAddressProblem, endpointTarget, ENDPOINT_MAX_ADDRESSES, pinnedLookup, type EndpointResolver } from "../../packages/model-gateway/src/endpoint-guard.js";
+import { checkedAddress, endpointAddressProblem, endpointTarget, ENDPOINT_MAX_ADDRESSES, pinnedLookup, type EndpointResolver } from "../../packages/cloud-server/src/gateway-client/endpoint-guard.js";
 /** A user part in a URL, built at runtime so no email-shaped literal sits in the file (cloud-ci novel-token scan). */
 const AT = String.fromCharCode(64);
 

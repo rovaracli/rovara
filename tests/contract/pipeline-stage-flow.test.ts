@@ -77,7 +77,7 @@ describe("a release, beta then production", () => {
     expect(cdk).toContain("agentxAccount");
     expect(cdk).toContain("rovaraCloudSha");
     expect(cdk).toContain("params=rovara-cloud-beta-app:CodeUrl=https://beta-code.example.test,rovara-cloud-beta-web:CodeUrl=https://beta-code.example.test");
-    expect(run.state.calls.filter((c) => c.startsWith("exec bash -c")).map((c) => c.slice("exec bash -c ".length))).toEqual(["npm ci", "npx tsc -b infra", "npx tsc -b packages/model-gateway", "npm run build:web"]);
+    expect(run.state.calls.filter((c) => c.startsWith("exec bash -c")).map((c) => c.slice("exec bash -c ".length))).toEqual(["npm ci", "npx tsc -b infra", "npx tsc -b packages/cloud-server", "[ ! -d packages/model-gateway ] || npx tsc -b packages/model-gateway", "npm run build:web"]);
     expect(run.state.files["out/summary.txt"]).toMatch(/^PROMOTION SUMMARY beta {2}execution 1a2b3c4d {2}mode release\n {2}Cloud {2}: v0\.13\.10 /u);
     expect(run.state.files["out/exports.env"]).toBe(`export CLOUD_TAG='v0.13.10'\nexport CLOUD_SHA='${sha("4")}'\nexport CLOUD_MODE='release'\nexport SUMMARY_LINE='v0.13.10 ${sha("4").slice(0, 12)} mode=release'\n`);
   });

@@ -1,6 +1,6 @@
 // DEC 240: "AI for your agents" (agent-ai-routes.ts). Company admins only (reads too), audited (no step-up since owner DEC 254zzz73), the
 // three choices with "your own Bedrock" choosable only once it is connected (bedrock-byo-routes.test.ts), and two companies never meet. The gateway reads what these save
-// (tests/contract/model-gateway-agent-ai-choice.test.ts).
+// (tests/contract/agent-ai-choice-contract.test.ts pins what they save).
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { A, B, world, write } from "./product-ai-world.js";

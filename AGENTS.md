@@ -7,20 +7,19 @@ Read this first. It is short on purpose. `CLAUDE.md` imports this file, so Claud
 Rovara Cloud is an API layer: its own server (`packages/cloud-server`) and web app (`packages/web`, `packages/ui`)
 in front of a separate Rovara Code install. People sign in through Code, and every route the app calls is answered
 from Code's HTTP API as that person. Cloud runs no engine: no broker, worker, CLI or user pool of its own. Its infrastructure (`infra/`) is its stacks and their
-release pipeline; the model gateway's stacks are Rovara Code's. A
+release pipeline; the model gateway is Rovara Code's. A
 feature the app needs that Code's API cannot do yet starts as a Rovara Code issue, not as engine code here.
 
 ## Names
 
-- Packages are `@agentx/*` (for example `@agentx/contracts`) except `@rovara/cloud-server`, `@rovara/model-gateway` and `@rovara/audit-verifier`.
+- Packages are `@agentx/*` (for example `@agentx/contracts`) except `@rovara/cloud-server` and `@rovara/audit-verifier`.
 - `packages/contracts` still holds schemas of the Code engine it was copied from. Leave them until contracts is trimmed.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `packages/model-gateway` | Cloud model gateway: signed task tokens, budget reservations, streaming provider transport, the product-AI route with its write-only product key store (`docs/model-gateway-product-ai.md`), the learning and answers routes for lessons and people's questions on the company's own key, or company-billed Rovara AI with signed exact prices and receipts (only configured exempt companies are free) (`docs/model-gateway-learning.md`), nightly upkeep's per-project cap (`src/upkeep-cap.ts`, `docs/model-gateway-spend-limits.md`) and Code's signed read of it (`GET /v1/service/companies/<company>/upkeep/<project>`, `src/upkeep-cap-read.ts`), and Code's signed read of one run's actual charges (`GET /v1/service/companies/<company>/runs/<operationId>/charges?task=<task>`, `src/run-charges-read.ts`, `docs/model-gateway-spend-limits.md`), the company's own Bedrock for its agents and its tests' product calls (`docs/model-gateway-bedrock-byo.md`, `src/product-bedrock.ts`), and its process (`src/process.ts`: `GATEWAY_MODE=serve` or `price-fetch`) with DynamoDB and Secrets Manager adapters on Node built-ins (`src/aws.ts`, `src/dynamo*.ts`, `src/secrets.ts`). Customer-source overages durably stop one company/source/route class (`src/source-stop.ts`, `SOURCESTOP#<source>#product` or `#agent`); the class-less `SOURCESTOP#<source>` retains the shared in-flight slot and any legacy stop blocking both classes; the interactive operator-only clear is `scripts/model-gateway-source-stop-clear.mjs` (explicit `--class product|agent|legacy`, preview, confirmation and who/when/why audit; see `docs/model-gateway-bedrock-byo.md`). The models one company's agents may use (`docs/model-gateway-offered-models.md`, `src/offered-models.ts`). Code's eval spend authority (`POST /v1/product/eval/authority`, `src/eval-authority.ts`, DEC 253k; in `docs/model-gateway-product-ai.md`). Code's eval monthly cap (`POST /v1/product/eval/cap`, `src/eval-cap.ts`, DEC 253q). Budgets are read from the Cloud company backend's Companies table (`src/company-caps.ts`). That includes each project's and each person's own monthly limit (`SPEND_LIMIT#PROJECT#<project>` and `SPEND_LIMIT#PERSON#<person>` items, written by Cloud's `spend-limits-routes.ts`; a missing item is the company default, an item that does not read refuses the call). `src/deploy.ts` names what the process reads. Cloud's Lambda and release checks import modules from this copy. The container entry point and image build live in Rovara Code (`environments/model-gateway/Dockerfile` and `scripts/model-gateway-image.ts`). |
-| `packages/cloud-server` | Sign-in through Code, sessions, CSRF, and the route table `src/routes.ts`. See its README. |
+| `packages/cloud-server` | Sign-in through Code, sessions, CSRF, and the route table `src/routes.ts`. See its README. `src/gateway-client/` is the model gateway's client side: the product key store Cloud writes and the gateway reads, the signed calls Cloud asks it, and the own-key backfill (`docs/gateway-client.md`). The gateway itself is Rovara Code's (#385). |
 | `packages/web`, `packages/ui` | The web app (`/app`): `web` is the shell, build and page handler, `ui` holds the pages and components. |
 | `packages/contracts` | Shared types and schemas (zod). Browser code imports `@agentx/contracts/web` only. |
 | `packages/design-tokens`, `packages/audit-verifier` | The app's design tokens; the audit ledger's verifier (used by contracts). |

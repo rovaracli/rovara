@@ -1,5 +1,5 @@
 // The model gateway's person-month spend rows, read for People and limits (people-limits-routes.ts). READ ONLY: batch reads of exact keys, no Scan, no Query,
-// no write. The gateway writes these rows (packages/model-gateway/src/dynamo-meter.ts targetsFor) and nothing here changes them:
+// no write. The gateway writes these rows (the gateway's dynamo-meter.ts targetsFor, in Rovara Code) and nothing here changes them:
 //
 //   meter table   pk = "CO#" + JSON.stringify([issuer, companyId])    sk = "ROW#" + JSON.stringify(["person", personId, "YYYY-MM"])
 //                 { item: "person", company, spentMicros, estimatedMicros, reservedMicros, committed, overrun }

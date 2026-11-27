@@ -3,9 +3,9 @@
 // and the key never appears in an answer, an error or a stored row other than its sealed copy.
 import { denyNetwork } from "./model-gateway-no-network.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { OPENAI_KEY_CHECK_URL, openAiKeyCheck, type OpenAiKeyCheck } from "../../packages/model-gateway/src/openai-key-check.js";
-import { LEARNING_OWNER, ProductKeyError } from "../../packages/model-gateway/src/product-keys.js";
-import { change, geminiKey, storeKit } from "./model-gateway-product-fixture.js";
+import { OPENAI_KEY_CHECK_URL, openAiKeyCheck, type OpenAiKeyCheck } from "../../packages/cloud-server/src/gateway-client/openai-key-check.js";
+import { LEARNING_OWNER, ProductKeyError } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { change, geminiKey, storeKit } from "./gateway-client-fixture.js";
 beforeAll(denyNetwork);
 
 const KEY = `sk-proj-${"A1b2".repeat(12)}`;

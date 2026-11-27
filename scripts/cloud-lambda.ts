@@ -19,17 +19,17 @@ import {
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
 import { createAppHandler } from "../packages/web/src/server/handler.js";
-import { credentialsFromEnvironment } from "../packages/model-gateway/src/aws.js";
-import { awsKms, kmsFingerprinter } from "../packages/model-gateway/src/aws-kms.js";
-import { Dynamo } from "../packages/model-gateway/src/dynamo.js";
-import { DynamoProductKeyTable } from "../packages/model-gateway/src/dynamo-product-keys.js";
-import { ProductKeyStore } from "../packages/model-gateway/src/product-keys.js";
-import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/model-gateway/src/service-call.js";
-import { openAiKeyCheck } from "../packages/model-gateway/src/openai-key-check.js";
-import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "../packages/model-gateway/src/bedrock-byo.js";
-import { ROVARA_AI_US_MODELS } from "../packages/model-gateway/src/agent-ai.js";
+import { credentialsFromEnvironment } from "../packages/cloud-server/src/gateway-client/aws.js";
+import { awsKms, kmsFingerprinter } from "../packages/cloud-server/src/gateway-client/aws-kms.js";
+import { Dynamo } from "../packages/cloud-server/src/gateway-client/dynamo.js";
+import { DynamoProductKeyTable } from "../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
+import { ProductKeyStore } from "../packages/cloud-server/src/gateway-client/product-keys.js";
+import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/cloud-server/src/gateway-client/service-call.js";
+import { openAiKeyCheck } from "../packages/cloud-server/src/gateway-client/openai-key-check.js";
+import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "../packages/cloud-server/src/gateway-client/bedrock-byo.js";
+import { ROVARA_AI_US_MODELS } from "../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
 import type { BedrockBackend } from "../packages/cloud-server/src/index.js";
-import { kmsProductKeyService, ProductKeySealer } from "../packages/model-gateway/src/product-seal.js";
+import { kmsProductKeyService, ProductKeySealer } from "../packages/cloud-server/src/gateway-client/product-seal.js";
 
 /**
  * The project product AI settings' store (B7): the gateway's write-only ProductKeyStore over its product key table, sealing with

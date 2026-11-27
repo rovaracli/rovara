@@ -18,7 +18,7 @@ export type CustomSourceKind = (typeof CUSTOM_SOURCE_KINDS)[number];
 
 /**
  * DEC 254t (a): every custom kind the code supports. Supported is not switched on: each install names the kinds its owner
- * switched on after that kind's real-key check passed (scripts/real-key-check.ts), in its own setting (Cloud's
+ * switched on after that kind's real-key check passed, in its own setting (Cloud's
  * CLOUD_AI_SOURCE_KINDS, the gateway's GATEWAY_AI_SOURCE_KINDS, both from `-c rovaraAiSourceKinds`). With no setting, none.
  * Cloud and the gateway do not import this package; each keeps its own copy and a contract test holds the three lists equal.
  */
@@ -103,8 +103,8 @@ const REGION_PATTERN = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
 const SOURCE_ID_PATTERN = /^src_[0-9a-z]{20}$/;
 /**
  * The ONE Bedrock external id scheme (L4-HARD, owner 2026-11-18): `rvb-` + 40 hex characters, an HMAC of (install, company) under the
- * gateway's own KMS key (packages/model-gateway/src/bedrock-byo.ts `BedrockExternalIds`), the form the shipped role template
- * (docs/bedrock/rovara-bedrock-role.json) and the broker's grant (infra/lib/model-gateway.ts) both require. It cannot be made here: only
+ * gateway's own KMS key (packages/cloud-server/src/gateway-client/bedrock-byo.ts `BedrockExternalIds`), the form the shipped role template
+ * (docs/bedrock/rovara-bedrock-role.json) and the broker's grant (Rovara Code's infra/lib/model-gateway.ts) both require. It cannot be made here: only
  * the gateway holds the key. The old `rovara-<orgId>` helper and its trust-policy template were deleted: that id could be guessed from
  * a company id alone. Keep this pattern equal to bedrock-byo.ts's BEDROCK_EXTERNAL_ID (a contract test holds the two).
  */

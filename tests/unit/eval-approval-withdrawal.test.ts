@@ -1,19 +1,13 @@
 // PRODUCT-EVAL-APPROVER-REREAD: an eval approval counts at the gateway's stage hold only while it is fresh (15 minutes from the
 // role check Cloud made with Code) and its approver has not been withdrawn (Cloud's member and invite flows call
-// ProductKeyStore.withdrawApprovals before they change a person). A stale or withdrawn approval is refused with
-// eval_approval_stale (approve again); anything unreadable fails closed. Two companies never meet.
-import { denyNetwork } from "./model-gateway-no-network.js";
-beforeAll(denyNetwork);
+// ProductKeyStore.withdrawApprovals before they change a person). Here, what Cloud's store saves and reads back: the approval's
+// state (current, stale or withdrawn) and the company's withdrawal row; anything unreadable fails closed. Two companies never meet.
+// (The stage hold itself, and its eval_approval_stale answer, are the model gateway's, in Rovara Code.)
 import { randomBytes, randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
-import { FixedCapsSource } from "../../packages/model-gateway/src/caps.js";
-import { storedEvalApprovals, storedEvalBudget } from "../../packages/model-gateway/src/eval-approvals.js";
-import { EVAL_APPROVAL_STALE, EVAL_APPROVAL_STALE_CODE, EVAL_HOLD_PATH, ProductEvalStages } from "../../packages/model-gateway/src/product-eval.js";
-import { APPROVAL_WITHDRAWALS_MAX, EVAL_APPROVAL_FRESH_MS, InMemoryProductKeyTable, ProductKeyError, ProductKeyStore, type ProductActor, type TableWrite } from "../../packages/model-gateway/src/product-keys.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/model-gateway/src/product-seal.js";
-import { handleGateway, type GatewayDependencies } from "../../packages/model-gateway/src/server.js";
-import { MemorySink, mint, now } from "./model-gateway-fixture.js";
-import { cid, pid, productGateway, storeKit } from "./model-gateway-product-fixture.js";
+import { describe, expect, it } from "vitest";
+import { APPROVAL_WITHDRAWALS_MAX, EVAL_APPROVAL_FRESH_MS, InMemoryProductKeyTable, ProductKeyError, ProductKeyStore, type ProductActor, type TableWrite } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import { now } from "./gateway-client-fixture.js";
 
 const ISS = "https://install-a.example/v1/auth";
 const A = `org_${"a".repeat(20)}`;
@@ -26,40 +20,31 @@ function kit(beforeCommit?: (writes: readonly TableWrite[]) => boolean | void) {
   const clock = { at: now };
   const table = new InMemoryProductKeyTable(beforeCommit);
   const store = new ProductKeyStore({ table, sealer: new ProductKeySealer(localProductKeyService(randomBytes(32))), fingerprint: hmacFingerprinter(randomBytes(32)), now: () => clock.at });
-  const source = storedEvalApprovals(store, () => clock.at);
-  return { clock, table, store, source };
+  /** The approval's state as the store reads it now (the gateway's stage hold reads the same). */
+  const state = async (cid: string, owner = "web") => (await store.evalFor(ISS, cid, owner)).approvalState;
+  const approver = async (cid: string, owner = "web") => (await store.evalFor(ISS, cid, owner)).approval?.approver.personId;
+  return { clock, table, store, state, approver };
 }
 const approve = (k: ReturnType<typeof kit>, cid: string, actor: ProductActor, expectedRevision: number, roleCheckedAt?: number) =>
   k.store.setEvalApproval({ iss: ISS, cid, owner: "web", requestId: randomUUID(), expectedRevision, actor, approval, provider: "rovara-code", ...(roleCheckedAt === undefined ? {} : { roleCheckedAt }) });
 
 describe("eval approval freshness (15 minutes)", () => {
-  it("counts while fresh, then is stale (not none): the hold tells the app to approve again", async () => {
+  it("counts while fresh, then is stale (not none): the app is told to approve again", async () => {
     const k = kit();
     await approve(k, A, pam, 0);
-    expect(await k.source.current(ISS, A, "web")).toEqual({ ...approval, approver: { personId: pam.id, provider: "rovara-code" } });
-    expect(await k.source.roleOf(ISS, A, "web", { personId: pam.id, provider: "rovara-code" })).toBe("maintainer");
+    expect(await k.store.evalFor(ISS, A, "web")).toEqual({ approval: { ...approval, approver: { personId: pam.id, provider: "rovara-code" }, role: "maintainer", approvedAt: now }, approvalState: "current" });
     expect((await k.store.view(ISS, A, "web")).evalApprovalState).toBe("current");
     k.clock.at = now + EVAL_APPROVAL_FRESH_MS - 1;
-    expect(await k.source.current(ISS, A, "web")).not.toBe(EVAL_APPROVAL_STALE);
+    expect(await k.state(A)).toBe("current");
     k.clock.at = now + EVAL_APPROVAL_FRESH_MS;
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
-    expect(await k.source.roleOf(ISS, A, "web", { personId: pam.id, provider: "rovara-code" })).toBeUndefined();
+    expect(await k.state(A)).toBe("stale");
     expect((await k.store.view(ISS, A, "web")).evalApprovalState).toBe("stale");
-    // An approval dated after the hold's clock (a clock running ahead) does not count either.
+    // An approval dated after the store's clock (a clock running ahead) does not count either.
     k.clock.at = now - 1;
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
-    // No approval at all is still "none", and the budget read is unchanged.
-    expect(await k.source.current(ISS, B, "web")).toBeUndefined();
-    expect(await storedEvalBudget(k.store)(ISS, A, "web")).toEqual({ calls: 400, costMicros: 4_000_000 });
-  });
-
-  it("the hold's own clock decides too: an approval the store still calls current is stale on a gateway clock 15 minutes on", async () => {
-    const k = kit();
-    await approve(k, A, pam, 0);
-    const late = storedEvalApprovals(k.store, () => now + EVAL_APPROVAL_FRESH_MS);
-    expect((await k.store.evalFor(ISS, A, "web")).approvalState).toBe("current");
-    expect(await late.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
-    expect(await late.roleOf(ISS, A, "web", { personId: pam.id, provider: "rovara-code" })).toBeUndefined();
+    expect(await k.state(A)).toBe("stale");
+    // No approval at all is still "none", and no budget was saved.
+    expect(await k.store.evalFor(ISS, B, "web")).toEqual({});
+    expect((await k.store.evalFor(ISS, A, "web")).budget).toBeUndefined();
   });
 
   it("counts from the role check, not from the save", async () => {
@@ -67,7 +52,7 @@ describe("eval approval freshness (15 minutes)", () => {
     await approve(k, A, pam, 0, now - EVAL_APPROVAL_FRESH_MS + 1000);
     expect((await k.store.evalFor(ISS, A, "web")).approval?.approvedAt).toBe(now - EVAL_APPROVAL_FRESH_MS + 1000);
     k.clock.at = now + 1000;
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await k.state(A)).toBe("stale");
     // A role check time later than the save is never taken (the save's own time wins), and a bad one is refused.
     await approve(k, A, pam, 1, now + 1_000_000);
     expect((await k.store.evalFor(ISS, A, "web")).approval?.approvedAt).toBe(now + 1000);
@@ -82,14 +67,14 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     await k.store.setEvalApproval({ iss: ISS, cid: A, owner: "api", requestId: randomUUID(), expectedRevision: 0, actor: pam, approval, provider: "rovara-code" });
     k.clock.at = now + 1000;
     await k.store.withdrawApprovals(ISS, A, pam.id);
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
-    expect(await k.source.current(ISS, A, "api")).toBe(EVAL_APPROVAL_STALE);
-    expect(await k.source.roleOf(ISS, A, "web", { personId: pam.id, provider: "rovara-code" })).toBeUndefined();
+    expect(await k.state(A)).toBe("withdrawn");
+    expect(await k.state(A, "api")).toBe("withdrawn");
     expect((await k.store.view(ISS, A, "web")).evalApprovalState).toBe("withdrawn");
     // A new approval after the change (with a new role check) counts again.
     k.clock.at = now + 2000;
     await approve(k, A, pam, 1);
-    expect(await k.source.current(ISS, A, "web")).toMatchObject({ approver: { personId: pam.id } });
+    expect(await k.state(A)).toBe("current");
+    expect(await k.approver(A)).toBe(pam.id);
   });
 
   it("catches an approval whose role check began before the withdrawal, even when it is saved after it", async () => {
@@ -99,7 +84,7 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     await k.store.withdrawApprovals(ISS, A, pam.id);
     k.clock.at = now + 1000;
     await approve(k, A, pam, 0, checkedAt);
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await k.state(A)).toBe("withdrawn");
   });
 
   it("touches only that person, and only in that company (two companies)", async () => {
@@ -108,8 +93,8 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     await approve(k, B, pam, 0);
     k.clock.at = now + 1000;
     await k.store.withdrawApprovals(ISS, A, pam.id);
-    expect(await k.source.current(ISS, A, "web")).toMatchObject({ approver: { personId: ada.id } });
-    expect(await k.source.current(ISS, B, "web")).toMatchObject({ approver: { personId: pam.id } });
+    expect([await k.state(A), await k.approver(A)]).toEqual(["current", ada.id]);
+    expect([await k.state(B), await k.approver(B)]).toEqual(["current", pam.id]);
     // The withdrawal row sits under company A's partition only.
     expect([...k.table.rows.keys()].filter((key) => key.includes("withdrawn")).every((key) => key.startsWith(`CO#${JSON.stringify([ISS, A])}#`))).toBe(true);
   });
@@ -118,7 +103,7 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     const k = kit();
     await approve(k, A, ada, 0);
     for (let i = 0; i <= APPROVAL_WITHDRAWALS_MAX; i++) { k.clock.at = now + 1 + i; await k.store.withdrawApprovals(ISS, A, i.toString(16).padStart(64, "0")); }
-    expect(await k.source.current(ISS, A, "web")).toBe(EVAL_APPROVAL_STALE);
+    expect(await k.state(A)).toBe("withdrawn");
     const row = [...k.table.rows.entries()].find(([key]) => key.includes("withdrawn"))![1];
     expect(row.item).toMatchObject({ people: {}, allBefore: expect.any(Number) as unknown });
   });
@@ -131,7 +116,6 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     for (const bad of [{ people: { [pam.id]: "soon" } }, { people: { short: 1 } }, { people: {}, allBefore: -1 }, { people: {}, extra: 1 }, { people: [] }]) {
       k.table.rows.set(key, { version: 9, item: bad });
       await expect(k.store.evalFor(ISS, A, "web")).rejects.toThrow(new ProductKeyError("unavailable"));
-      await expect(k.source.current(ISS, A, "web")).rejects.toThrow();
     }
   });
 
@@ -150,45 +134,5 @@ describe("withdrawing a person's approvals (membership or role changed)", () => 
     await k.store.withdrawApprovals(ISS, A, ada.id);
     const row = [...k.table.rows.entries()].find(([key]) => key.includes("withdrawn"))![1];
     expect(Object.keys((row.item as { people: Record<string, number> }).people)).toEqual([ada.id]);
-  });
-});
-
-describe("the stage hold answers eval_approval_stale", () => {
-  async function control(deps: GatewayDependencies, body: unknown) {
-    const sink = new MemorySink();
-    const bytes = Buffer.from(JSON.stringify(body));
-    await handleGateway(deps, { method: "POST", url: EVAL_HOLD_PATH, headers: { "content-type": "application/json", "x-api-key": mint() }, body: (async function* () { yield bytes; })() }, sink);
-    return { status: sink.status, json: JSON.parse(sink.text()) as { error?: { type: string; message: string }; scope?: string } };
-  }
-  const grant = { company: cid, project: pid, selection: "all-questions", role: "maintainer", inputsDigest: "d".repeat(64), provider: "customer", connected: true, maxCalls: 400, maxCostMicros: 4_000_000 };
-  async function gateway() {
-    const clock = { at: now };
-    const s = storeKit({ clock: () => clock.at });
-    const stages = new ProductEvalStages({ approvals: storedEvalApprovals(s.store, () => clock.at), budget: storedEvalBudget(s.store), now: () => clock.at });
-    const g = await productGateway({ evalStages: stages, kit: s, companyCaps: new FixedCapsSource({ task: 1e9, projectMonth: 1e9, companyMonth: 1e9 }) });
-    const change = (expectedRevision: number) => ({ iss: ISS, cid, owner: pid, requestId: randomUUID(), expectedRevision, actor: pam, approval, provider: "rovara-code" });
-    return { clock, s, g, change };
-  }
-
-  it("holds on a fresh approval; refuses a stale one with the re-approve answer, holding nothing", async () => {
-    const w = await gateway();
-    const revision = (await w.s.store.view(ISS, cid, pid)).revision;
-    await w.s.store.setEvalApproval(w.change(revision));
-    expect((await control(w.g.deps, { grant, calls: 10, costMicros: 1000 })).status).toBe(200);
-    w.clock.at = now + EVAL_APPROVAL_FRESH_MS;
-    const stale = await control(w.g.deps, { grant, calls: 10, costMicros: 1000 });
-    expect(stale.status).toBe(422);
-    expect(stale.json.error).toEqual({ type: EVAL_APPROVAL_STALE_CODE, message: "the eval spend approval is no longer current; approve it again" });
-  });
-
-  it("refuses a withdrawn approver's approval at once, while it would still be fresh", async () => {
-    const w = await gateway();
-    const revision = (await w.s.store.view(ISS, cid, pid)).revision;
-    await w.s.store.setEvalApproval(w.change(revision));
-    w.clock.at = now + 1000;
-    await w.s.store.withdrawApprovals(ISS, cid, pam.id);
-    const r = await control(w.g.deps, { grant, calls: 10, costMicros: 1000 });
-    expect(r.status).toBe(422);
-    expect(r.json.error?.type).toBe(EVAL_APPROVAL_STALE_CODE);
   });
 });

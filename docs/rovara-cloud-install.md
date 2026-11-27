@@ -212,7 +212,7 @@ The web stack takes `GatewayMeterTableName` (default empty: an install with no m
 pass the gateway stack's **Meter** resource's physical table name on the first update that enables People and limits. Compare the gateway's `Issuer` output with `CodeUrl` plus `/v1/auth` before that update; they must match
 exactly. The web role gets only conditioned item reads on that table. Subsequent release deploys keep the parameter, as for the product key settings.
 
-"Your own Bedrock" (`docs/model-gateway-bedrock-byo.md`) has no switch and no parameter to set (DEC 254zzz520). The gateway stack with product AI
+"Your own Bedrock" (`docs/bedrock-byo.md`) has no switch and no parameter to set (DEC 254zzz520). The gateway stack with product AI
 always carries the retained broker role and the external-id key, and the web stack gives the server the role template's address
 (`BEDROCK_ROLE_TEMPLATE_URL` in `infra/lib/cloud-web.ts`: the file on the public repo's mainline) whenever `ModelGatewayUrl` is set. The
 set-up command checks the downloaded file against the SHA-256 the gateway pins, so a file that differs from this release's template stops
@@ -305,7 +305,7 @@ The controller runs this with staging-aws.sh on staging first, then with the app
 Build the operator code locally:
 
 ```sh
-npx tsc -b packages/model-gateway
+npx tsc -b packages/cloud-server
 ```
 
 Required sequence, with local operator credentials provided by the controller's existing wrapper:

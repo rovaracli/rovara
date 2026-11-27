@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { defaultBoundaryStatements, brokerRoleName } from "@agentx/contracts";
 import { globMatch } from "../../infra/lib/cloud-boundary-check.js";
-import { BEDROCK_EXTERNAL_ID } from "../../packages/model-gateway/src/bedrock-byo.js";
+import { BEDROCK_EXTERNAL_ID } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
 
 const ENV = "staging";
 const ACCOUNT = "123456789012";
