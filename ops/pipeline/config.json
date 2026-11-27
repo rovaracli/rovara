@@ -12,7 +12,7 @@
   },
   "stackIds": { "web": "RovaraCloudWeb", "app": "RovaraCloudApp" },
   "build": {
-    "common": ["npm ci", "npx tsc -b infra", "npx tsc -b packages/model-gateway"],
+    "common": ["npm ci", "npx tsc -b infra", "npx tsc -b packages/cloud-server", "[ ! -d packages/model-gateway ] || npx tsc -b packages/model-gateway"],
     "web": ["npm run build:web"]
   },
   "releaseCheck": { "paths": ["/app", "/v1/web/me"], "intervalSeconds": 1 }

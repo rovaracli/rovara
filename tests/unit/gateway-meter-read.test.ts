@@ -84,9 +84,9 @@ describe("DynamoGatewayMeterReader", () => {
     expect(() => new DynamoGatewayMeterReader(f.db, "", ISS)).toThrow();
     expect(() => new DynamoGatewayMeterReader(f.db, TABLE, "")).toThrow();
   });
-  it("matches the gateway's own key shape (the gateway's partition and row names)", async () => {
-    const { companyPartition } = await import("../../packages/model-gateway/src/dynamo-meter.js");
-    expect(meterPartition(ISS, A)).toBe(companyPartition(ISS, A));
+  it("builds the meter's key shape: the partition and row names the gateway's meter writes (its dynamo-meter.ts)", () => {
+    expect(meterPartition(ISS, A)).toBe(`CO#${JSON.stringify([ISS, A])}`);
+    expect(personMonthSort(P(1), "2026-11")).toBe(`ROW#${JSON.stringify(["person", P(1), "2026-11"])}`);
   });
 });
 

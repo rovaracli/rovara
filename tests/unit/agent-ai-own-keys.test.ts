@@ -1,10 +1,11 @@
 // DEC 254t (a), row A2 in Cloud: "AI for your agents" offers the company's own OpenAI and OpenRouter keys only where the install switched
 // the kind on, and only once that provider's key is connected. The OpenAI key is the company's existing sealed OpenAI account; the
 // OpenRouter key joins the same write-only learning document (company admins, audited, never answered), is connectable
-// only where its kind is on, and never makes lessons usable. The gateway reads exactly what these routes save. Two companies never meet.
+// only where its kind is on, and never makes lessons usable. The sealed key these routes save opens to exactly the key sent. Two companies never meet.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { storedLearningKeys } from "../../packages/model-gateway/src/learning-keys.js";
+import { LEARNING_OWNER } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { learningKeyOf } from "./gateway-client-fixture.js";
 import { A, B, ISS, world, write } from "./product-ai-world.js";
 
 const AGENT = "/org/agent-ai";
@@ -72,22 +73,18 @@ describe("own OpenAI / OpenRouter keys for agents (Cloud)", () => {
     expect(put.raw).not.toContain(key);
     // OpenRouter is the agents' only: it never makes lessons usable.
     expect(put.body).toMatchObject({ accounts: { openrouter: { connected: true }, anthropic: { connected: false } }, pausedNow: expect.arrayContaining(["no_provider"]) as unknown });
-    const keys = storedLearningKeys(w.store);
-    expect(await keys.keyFor(ISS, A, "openrouter")).toBe(key);
-    expect(await keys.connected(ISS, A, "openrouter")).toBe(true);
     const saved = await w.store.learningSource(ISS, A, "openrouter");
-    const bound = await keys.resolveForCharge!(ISS, A, "openrouter");
-    expect(bound?.source).toMatchObject({ id: saved?.sourceId, connectionRevision: saved?.versionId, provider: "openrouter" });
-    expect(await bound?.key()).toBe(key);
-    expect(await keys.keyFor(ISS, B, "openrouter")).toBeUndefined();
+    expect(saved).toMatchObject({ owner: LEARNING_OWNER, provider: "openrouter" });
+    expect(await w.store.useKey(ISS, A, saved!)).toBe(key);
+    expect(await learningKeyOf(w.store, ISS, B, "openrouter")).toBeUndefined();
     expect((await w.audit.read(A, { max: 50 })).rows.map((r) => [r.action, r.subject])).toEqual(expect.arrayContaining([["learning_ai.key.connected", "learning_ai:openrouter"]]));
     for (const text of [JSON.stringify(await w.audit.read(A, { max: 50 })), ...w.logs]) expect(text).not.toContain(key);
     const chosen = await w.call(ada, "PUT", AGENT, { expectedVersion: 0, source: "openrouter_key" });
     expect(chosen.status).toBe(200);
     // Removed: no longer choosable.
     expect((await w.call(ada, "DELETE", `${KEYS}/key`, write(1, { provider: "openrouter" }))).status).toBe(200);
-    expect(await keys.keyFor(ISS, A, "openrouter")).toBeUndefined();
-    expect(await bound?.key()).toBeUndefined();
+    expect(await learningKeyOf(w.store, ISS, A, "openrouter")).toBeUndefined();
+    expect(await w.store.useKey(ISS, A, saved!)).toBeUndefined();
     expect((await w.call(ada, "GET", AGENT)).body).toMatchObject({ openrouterKeyConnected: false });
   });
 
@@ -104,13 +101,13 @@ describe("own OpenAI / OpenRouter keys for agents (Cloud)", () => {
     // Connecting or replacing stays gated, and cannot mutate the stored credential or audit.
     expect((await w.call(ada, "PUT", `${KEYS}/key`, write(1, { provider: "openrouter", key: routerKey() }))).status).toBe(400);
     expect(await w.store.learningSource(ISS, A, "openrouter")).toEqual(connected);
-    expect(await storedLearningKeys(w.store).keyFor(ISS, A, "openrouter")).toBe(key);
+    expect(await learningKeyOf(w.store, ISS, A, "openrouter")).toBe(key);
     expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).toEqual(["learning_ai.key.connected"]);
     // ...removing never is.
     const removed = await w.call(ada, "DELETE", `${KEYS}/key`, write(1, { provider: "openrouter" }));
     expect(removed.status).toBe(200);
     expect(removed.raw).not.toContain(key);
-    expect(await storedLearningKeys(w.store).keyFor(ISS, A, "openrouter")).toBeUndefined();
+    expect(await learningKeyOf(w.store, ISS, A, "openrouter")).toBeUndefined();
     expect((await w.audit.read(A, { max: 50 })).rows.map((r) => [r.action, r.subject])).toEqual(expect.arrayContaining([["learning_ai.key.removed", "learning_ai:openrouter"]]));
     // An enabled install lists the disconnected credential even before the first connection.
     const fresh = world({ company: true, aiSourceKinds: new Set(["openrouter"]) });

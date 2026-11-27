@@ -1,12 +1,13 @@
+// The C-1 own-key backfill (DEC 254zzz279, narrowed by DEC 254zzz525), as Cloud runs it (scripts/agent-own-key-backfill.mjs): what it
+// plans, writes and never touches in the Companies table. (How the gateway reads the saved choice is Rovara Code's; Cloud's own read of
+// a backfilled row is company-store.ts's, tested with the agent-AI routes.)
 import { describe, expect, it } from "vitest";
-import { Dynamo } from "../../packages/model-gateway/src/dynamo.js";
-import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "../../packages/model-gateway/src/agent-own-key-backfill.js";
-import { CompanyAgentAiSource, resolveAgentSource } from "../../packages/model-gateway/src/agent-ai.js";
-import { DynamoProductKeyTable } from "../../packages/model-gateway/src/dynamo-product-keys.js";
-import { ProductKeySealer } from "../../packages/model-gateway/src/product-seal.js";
-import { ProductKeyStore } from "../../packages/model-gateway/src/product-keys.js";
-import { storedLearningKeys } from "../../packages/model-gateway/src/learning-keys.js";
-import { WireDynamo } from "./model-gateway-wire-dynamo.js";
+import { Dynamo } from "../../packages/cloud-server/src/gateway-client/dynamo.js";
+import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "../../packages/cloud-server/src/gateway-client/agent-own-key-backfill.js";
+import { DynamoProductKeyTable } from "../../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
+import { ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import { ProductKeyStore } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { WireDynamo } from "./gateway-client-wire-dynamo.js";
 
 const iss = "https://code.example.test";
 const A = `org_${"a".repeat(20)}`, B = `org_${"b".repeat(20)}`, C = `org_${"c".repeat(20)}`;
@@ -83,21 +84,16 @@ describe("C-1 own-key backfill", () => {
     expect(await w.saved(A)).toBeUndefined();
   });
 
-  it("DEC 254zzz525: a bedrock_byo row the old backfill wrote reads as NO choice (Rovara's AI, or the own Anthropic key); a person's own bedrock_byo choice and a backfilled anthropic_key row stay choices", async () => {
+  it("DEC 254zzz525: the backfill never plans over (or rewrites) a bedrock_byo row the old backfill wrote, a person's own choice or a backfilled anthropic_key row, and a new run writes no bedrock_byo", async () => {
     const w = await world();
-    const sources = new CompanyAgentAiSource(w.db, companyTable);
-    const row = (cid: string, source: string, updatedBy: string) => w.db.put(companyTable, { pk: `COMPANY#${cid}`, sk: "AGENT_AI", companyId: cid, source, version: 1, updatedAt: "2026-11-01T00:00:00.000Z", updatedBy });
-    await row(A, "bedrock_byo", "backfill:DEC254zzz279"); await row(B, "bedrock_byo", "d".repeat(64)); await row(C, "anthropic_key", "backfill:DEC254zzz279");
-    expect(await sources.orderFor(A)).toBeUndefined();
-    expect(await sources.sourceFor(A)).toBeUndefined();
-    expect(await sources.orderFor(B)).toEqual({ source: "bedrock_byo", fallback: [] });
-    expect(await sources.orderFor(C)).toEqual({ source: "anthropic_key", fallback: [] });
-    expect(await resolveAgentSource({ sources, keys: { connected: async () => false } }, iss, A)).toEqual({ source: "rovara", via: "default" });
-    expect(await resolveAgentSource({ sources, keys: { connected: async () => true } }, iss, A)).toEqual({ source: "anthropic_key", via: "own_key" });
-    expect(await resolveAgentSource({ sources, keys: { connected: denied } }, iss, B)).toEqual({ source: "bedrock_byo", via: "chosen" });
-    // The backfill itself never plans over (or rewrites) such a row, and a new run still writes no bedrock_byo.
-    await w.connect(A, "bedrock");
-    expect((await planAgentOwnKeyBackfill(w.input)).candidates).toEqual([]);
+    const row = (cid: string, source: string, updatedBy: string) => ({ pk: `COMPANY#${cid}`, sk: "AGENT_AI", companyId: cid, source, version: 1, updatedAt: "2026-11-01T00:00:00.000Z", updatedBy });
+    const rows = [row(A, "bedrock_byo", "backfill:DEC254zzz279"), row(B, "bedrock_byo", "d".repeat(64)), row(C, "anthropic_key", "backfill:DEC254zzz279")];
+    for (const each of rows) await w.db.put(companyTable, each);
+    await w.connect(A, "bedrock"); await w.connect(B); await w.connect(C);
+    const plan = await planAgentOwnKeyBackfill(w.input);
+    expect(plan.candidates).toEqual([]);
+    expect(await applyAgentOwnKeyBackfill(w.input, plan)).toEqual({ written: 0, conflicted: 0 });
+    expect([await w.saved(A), await w.saved(B), await w.saved(C)]).toEqual(rows);
   });
 
   it("Anthropic wins when both are connected; removed or another issuer's keys never qualify a company", async () => {
@@ -108,10 +104,12 @@ describe("C-1 own-key backfill", () => {
     const plan = await planAgentOwnKeyBackfill(w.input);
     expect(plan.candidates.map(({ companyId, source }) => ({ companyId, source }))).toEqual([{ companyId: A, source: "anthropic_key" }]);
     expect(await applyAgentOwnKeyBackfill(w.input, plan)).toEqual({ written: 1, conflicted: 0 });
-    const sources = new CompanyAgentAiSource(w.db, companyTable);
-    expect(await resolveAgentSource({ sources, keys: { connected: denied } }, iss, A)).toEqual({ source: "anthropic_key", via: "chosen" });
+    expect(await w.saved(A)).toMatchObject({ companyId: A, source: "anthropic_key", version: 1, updatedBy: "backfill:DEC254zzz279" });
+    expect(await w.saved(B)).toBeUndefined(); expect(await w.saved(C)).toBeUndefined();
+    // C's connected key is another issuer's: this install's store finds no learning account for C (and never asks for a secret).
     const store = new ProductKeyStore({ table: new DynamoProductKeyTable(w.db, productTable), sealer: new ProductKeySealer({ generateDataKey: denied, unwrapDataKey: denied }), fingerprint: denied });
-    expect(await resolveAgentSource({ sources, keys: storedLearningKeys(store) }, iss, C)).toEqual({ source: "rovara", via: "default" });
+    expect(await store.learningSource(iss, C, "anthropic")).toBeUndefined();
+    expect(await store.learningSource(iss, A, "anthropic")).toMatchObject({ provider: "anthropic", sourceId: "src_anthropic" });
   });
 
   it("unreadable metadata fails the whole preview before any application", async () => {

@@ -2,18 +2,17 @@
 // KMS HMAC key, service-call.ts) for the company's external id and Rovara's broker role, builds the one CloudShell command, and on
 // save asks the gateway to test the role for THIS company (canaries refused) before the store seals it. Company admins only (no
 // step-up since owner DEC 254zzz73), audited; the agents use it only when the admin also picks it; two companies never meet.
+// The gateway's side of these calls (its signature check, per-company limits and the probe) is Rovara Code's and tested there:
+// here a fake gateway checks Cloud's signature and answers, and the tests pin exactly what Cloud sends.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { bedrockView, bedrockSetup, bedrockCommand } from "../../packages/ui/src/api/bedrock.js";
 import { describe, expect, it } from "vitest";
 import type { BedrockBackend } from "../../packages/cloud-server/src/index.js";
 import { BEDROCK_NOT_ENABLED_STEPS, BEDROCK_NO_QUOTA_STEPS } from "../../packages/cloud-server/src/index.js";
-import { bedrockConnectionIds, bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/model-gateway/src/bedrock-byo.js";
-import type { BedrockProbe } from "../../packages/model-gateway/src/bedrock-byo-sessions.js";
-import { ROVARA_AI_US_MODELS } from "../../packages/model-gateway/src/agent-ai.js";
-import {
-  answerBedrockCheck, answerBedrockSetup, BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, gatewayBedrockCheck, gatewayBedrockSetup, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage,
-  type BedrockServiceOptions, type MacSigner, type MacVerifier,
-} from "../../packages/model-gateway/src/service-call.js";
+import { bedrockConnectionIds, bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
+import type { BedrockProbe } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
+import { ROVARA_AI_US_MODELS } from "../../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
+import { BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, gatewayBedrockCheck, gatewayBedrockSetup, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call.js";
 import { A, B, ISS, START, world, write } from "./product-ai-world.js";
 
 const MAC_KEY = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-4000-8000-0000000000aa";
@@ -25,34 +24,39 @@ const SONNET = "us.anthropic.claude-sonnet-5-5";
 const FORM = (cid: string, over: Record<string, unknown> = {}) => ({ roleArn: ROLE(cid), region: "us-west-2", models: { "claude-sonnet-5-5": SONNET }, allowGlobal: false, ...over });
 const extOf = (cid: string) => `rvb-${createHmac("sha256", "ext").update(cid).digest("hex").slice(0, 40)}`;
 
+/** A KMS HMAC key in memory: Cloud's side may only sign (GenerateMac). The fake gateway checks the MAC with the same secret. */
 function hmacKms(secret = randomBytes(32)) {
   const mac = (message: Uint8Array) => createHmac("sha256", secret).update(message).digest();
   const signer: MacSigner = { async generateMac(input) { return { Mac: new Uint8Array(mac(input.Message)) }; } };
-  const verifier: MacVerifier = {
-    async verifyMac(input) {
-      if (input.KeyId !== MAC_KEY || input.Mac.length !== 32 || !timingSafeEqual(Buffer.from(input.Mac), mac(input.Message))) { const e = new Error("refused"); e.name = "KMSInvalidMacException"; throw e; }
-      return true;
-    },
-  };
-  return { signer, verifier };
+  return { signer, mac };
 }
 
-/** The gateway over a fake network, and Cloud's side wired to it (as scripts/cloud-lambda.ts wires it). */
+type Sent = { path: string; headers: Record<string, string>; body: Buffer };
+/**
+ * A fake gateway over a fake network, and Cloud's side wired to it (as scripts/cloud-lambda.ts wires it). The fake takes a call only
+ * when Cloud's MAC covers [purpose, path, time, sha256(body)] for its path (as the gateway's service-call.ts checks it); the set-up
+ * path answers the company's external id and the broker role, the check path runs `probe` and answers its result (the shape the
+ * gateway's answerBedrockCheck answers: models only with "ok").
+ */
 function kit(probe: (cid: string, c: BedrockConnection) => BedrockProbe = (_cid, c) => ({ result: "ok", models: Object.fromEntries(Object.values(c.models).map((id) => [id, "ready" as const])) })) {
   const kms = hmacKms();
   const clock = { at: START };
   const probes: Array<{ cid: string; roleArn: string; productModels?: readonly string[] }> = [];
-  const gateway: BedrockServiceOptions = {
-    issuer: ISS, kms: kms.verifier, macKeyId: MAC_KEY, now: () => clock.at, brokerRoleArn: BROKER,
-    externalIds: { of: async (_iss, cid) => extOf(cid) },
-    bedrock: { probe: async (cid, c) => { probes.push({ cid, roleArn: c.roleArn, ...(c.productModels === undefined ? {} : { productModels: c.productModels }) }); return probe(cid, c); } },
-  };
+  const sent: Sent[] = [];
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     const body = Buffer.from(init!.body as Uint8Array);
-    const request = { method: init!.method!, headers: init!.headers as Record<string, string>, body: (async function* () { yield body; })() };
-    const answer = url.pathname === BEDROCK_SETUP_PATH ? await answerBedrockSetup(gateway, request) : await answerBedrockCheck(gateway, request);
-    return new Response(JSON.stringify(answer.body), { status: answer.status });
+    const headers = init!.headers as Record<string, string>;
+    sent.push({ path: url.pathname, headers, body });
+    const mac = Buffer.from(headers[SERVICE_CALL_MAC_HEADER] ?? "", "base64url");
+    if (init!.method !== "POST" || mac.length !== 32 || !timingSafeEqual(mac, kms.mac(serviceCallMessage(url.pathname, Number(headers[SERVICE_CALL_AT_HEADER]), body)))) return new Response("{}", { status: 401 });
+    const input_ = JSON.parse(body.toString("utf8")) as { cid: string; connection?: BedrockConnection };
+    if (url.pathname === BEDROCK_SETUP_PATH) return new Response(JSON.stringify({ externalId: extOf(input_.cid), brokerRoleArn: BROKER }));
+    const c = input_.connection!;
+    probes.push({ cid: input_.cid, roleArn: c.roleArn, ...(c.productModels === undefined ? {} : { productModels: c.productModels }) });
+    let got: BedrockProbe;
+    try { got = probe(input_.cid, c); } catch { got = { result: "unavailable" }; }
+    return new Response(JSON.stringify({ result: got.result, ...(got.result === "ok" && got.models !== undefined ? { models: got.models } : {}) }));
   }) as typeof fetch;
   const options = { address: GATEWAY, issuer: ISS, kms: kms.signer, macKeyId: MAC_KEY, fetch: fetchImpl, now: () => clock.at };
   const setup = gatewayBedrockSetup(options);
@@ -61,79 +65,47 @@ function kit(probe: (cid: string, c: BedrockConnection) => BedrockProbe = (_cid,
     command: (made, cid, choice) => bedrockSetupCommand({ ...made, cid, ...choice }),
     presets: (region) => bedrockModelPresets(region, ROVARA_AI_US_MODELS),
   };
-  return { kms, clock, probes, gateway, backend, check: gatewayBedrockCheck(options), setup };
+  return { kms, clock, probes, sent, backend, check: gatewayBedrockCheck(options), setup, fetchImpl };
 }
-const signed = async (kms: { signer: MacSigner }, path: string, payload: unknown, at = START) => {
-  const body = Buffer.from(JSON.stringify(payload));
-  const mac = (await kms.signer.generateMac({ KeyId: MAC_KEY, Message: serviceCallMessage(path, at, body) })).Mac!;
-  return { method: "POST", headers: { [SERVICE_CALL_AT_HEADER]: String(at), [SERVICE_CALL_MAC_HEADER]: Buffer.from(mac).toString("base64url") }, body: (async function* () { yield body; })() };
-};
+const headersFor = (k: ReturnType<typeof kit>, path: string, body: Buffer) => ({ "content-type": "application/json", [SERVICE_CALL_AT_HEADER]: String(START), [SERVICE_CALL_MAC_HEADER]: k.kms.mac(serviceCallMessage(path, START, body)).toString("base64url") });
 
-describe("the gateway's Bedrock service calls", () => {
-  it("answers the asking company's own external id and the broker role (two companies differ)", async () => {
+describe("Cloud's Bedrock service calls (service-call.ts gatewayBedrockSetup / gatewayBedrockCheck)", () => {
+  it("asks for the set-up with exactly {iss, cid}, signed for the set-up path, and reads each company's own external id and the broker role", async () => {
     const k = kit();
     expect(await k.setup(A)).toEqual({ externalId: extOf(A), brokerRoleArn: BROKER });
     expect(await k.setup(B)).toEqual({ externalId: extOf(B), brokerRoleArn: BROKER });
+    expect(k.sent.map((c) => [c.path, JSON.parse(c.body.toString("utf8")) as unknown])).toEqual([[BEDROCK_SETUP_PATH, { iss: ISS, cid: A }], [BEDROCK_SETUP_PATH, { iss: ISS, cid: B }]]);
+    expect(k.sent[0]!.headers).toEqual(headersFor(k, BEDROCK_SETUP_PATH, k.sent[0]!.body));
+    // A company id that does not read is never sent; an answer that does not read is no set-up.
+    expect(await k.setup("org_bad")).toBeUndefined();
+    expect(k.sent).toHaveLength(2);
+    for (const answer of [{ externalId: "nope", brokerRoleArn: BROKER }, { externalId: extOf(A), brokerRoleArn: "arn:aws:iam::123456789012:role/Other" }, { externalId: extOf(A) }]) {
+      const odd = gatewayBedrockSetup({ address: GATEWAY, issuer: ISS, kms: k.kms.signer, macKeyId: MAC_KEY, now: () => START, fetch: async () => new Response(JSON.stringify(answer)) });
+      expect(await odd(A)).toBeUndefined();
+    }
   });
 
-  it("refuses an unsigned call, a call signed for the other path, another install, a stale time, or extra fields", async () => {
-    const k = kit();
-    const conn = { scheme: "assume_role", ...FORM(A) };
-    // A MAC made for the set-up path does not open the check path (and the other way round).
-    const setupMac = await signed(k.kms, BEDROCK_SETUP_PATH, { iss: ISS, cid: A, connection: conn });
-    expect((await answerBedrockCheck(k.gateway, setupMac)).status).toBe(401);
-    const checkMac = await signed(k.kms, BEDROCK_CHECK_PATH, { iss: ISS, cid: A });
-    expect((await answerBedrockSetup(k.gateway, checkMac)).status).toBe(401);
-    const other = await signed(hmacKms(), BEDROCK_SETUP_PATH, { iss: ISS, cid: A });
-    expect((await answerBedrockSetup(k.gateway, other)).status).toBe(401);
-    expect((await answerBedrockSetup(k.gateway, await signed(k.kms, BEDROCK_SETUP_PATH, { iss: "https://other.example/v1/auth", cid: A }))).status).toBe(400);
-    expect((await answerBedrockSetup(k.gateway, await signed(k.kms, BEDROCK_SETUP_PATH, { iss: ISS, cid: A, more: 1 }))).status).toBe(400);
-    expect((await answerBedrockSetup(k.gateway, await signed(k.kms, BEDROCK_SETUP_PATH, { iss: ISS, cid: A }, START - 120_000))).status).toBe(401);
-    expect((await answerBedrockCheck(k.gateway, await signed(k.kms, BEDROCK_CHECK_PATH, { iss: ISS, cid: A, connection: { ...conn, roleArn: "arn:aws:iam::1:role/x" } }))).status).toBe(400);
-    expect(k.probes).toEqual([]);
-  });
-
-  it("the check runs the probe for the signed company only and answers its fixed result; anything else is unavailable", async () => {
+  it("sends the check exactly the connection, signed for the check path, and reads the fixed result; anything else is unavailable", async () => {
     const k = kit((cid) => cid === A ? { result: "ok", models: { [SONNET]: "not_enabled" } } : { result: "too_open" });
     const conn = (cid: string): BedrockConnection => ({ scheme: "assume_role", roleArn: ROLE(cid), region: "us-west-2", models: { "claude-sonnet-5-5": SONNET }, allowGlobal: false });
     expect(await k.check(A, conn(A))).toEqual({ result: "ok", models: { [SONNET]: "not_enabled" } });
     expect(await k.check(B, conn(B))).toEqual({ result: "too_open" });
     expect(k.probes).toEqual([{ cid: A, roleArn: ROLE(A) }, { cid: B, roleArn: ROLE(B) }]);
+    expect(k.sent.map((c) => c.path)).toEqual([BEDROCK_CHECK_PATH, BEDROCK_CHECK_PATH]);
+    expect(JSON.parse(k.sent[0]!.body.toString("utf8"))).toEqual({ iss: ISS, cid: A, connection: { scheme: "assume_role", roleArn: ROLE(A), region: "us-west-2", models: { "claude-sonnet-5-5": SONNET }, allowGlobal: false } });
+    expect(k.sent[0]!.headers).toEqual(headersFor(k, BEDROCK_CHECK_PATH, k.sent[0]!.body));
     const broken = kit(() => { throw new Error("boom"); });
     expect(await broken.check(A, conn(A))).toEqual({ result: "unavailable" });
-  });
-});
-
-describe("the gateway's per-company limit on the Bedrock check", () => {
-  it("one probe at a time and 6 a minute per company, so one company can't use up another's room (connect, rotate and Check again all pass here)", async () => {
-    const k = kit();
-    let hold: Promise<void> | undefined; const asked: string[] = [];
-    const gateway: BedrockServiceOptions = { ...k.gateway, bedrock: { probe: async (cid, c) => { asked.push(cid); if (hold !== undefined) await hold; return { result: "ok", models: Object.fromEntries(Object.values(c.models).map((id) => [id, "ready" as const])) }; } } };
-    const conn = (cid: string) => ({ scheme: "assume_role", ...FORM(cid) });
-    const check = async (cid: string) => answerBedrockCheck(gateway, await signed(k.kms, BEDROCK_CHECK_PATH, { iss: ISS, cid, connection: conn(cid) }, k.clock.at));
-    let release!: () => void; hold = new Promise<void>((resolve) => { release = resolve; });
-    const first = check(A);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    // A is busy: a second A is refused at once (429, nothing probed); B is unaffected.
-    const second = await Promise.race([check(A), new Promise<{ status: number }>((resolve) => setTimeout(() => resolve({ status: -1 }), 300))]);
-    expect(second.status).toBe(429);
-    const other = check(B);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    release();
-    expect((await first).status).toBe(200);
-    expect((await other).status).toBe(200);
-    expect(asked).toEqual([A, B]);
-    hold = undefined;
-    // Six started this minute for A (one is done): five more pass, the seventh is refused; B still has all its room; a minute later A may again.
-    for (let i = 0; i < 5; i += 1) expect((await check(A)).status, `A ${String(i)}`).toBe(200);
-    expect((await check(A)).status).toBe(429);
-    expect((await check(B)).status).toBe(200);
-    k.clock.at += 61_000;
-    expect((await check(A)).status).toBe(200);
-    expect(asked.filter((cid) => cid === A)).toHaveLength(7);
+    // Signed with another key: the gateway answers 401, which Cloud reads as unavailable.
+    const other = gatewayBedrockCheck({ address: GATEWAY, issuer: ISS, kms: hmacKms().signer, macKeyId: MAC_KEY, now: () => START, fetch: k.fetchImpl });
+    expect(await other(A, conn(A))).toEqual({ result: "unavailable" });
+    expect(k.probes).toHaveLength(2);
+    // A model the answer leaves out (or answers with a word Cloud does not know) is unavailable, never ready.
+    const partial = gatewayBedrockCheck({ address: GATEWAY, issuer: ISS, kms: k.kms.signer, macKeyId: MAC_KEY, now: () => START, fetch: async () => new Response(JSON.stringify({ result: "ok", models: { [SONNET]: "maybe" } })) });
+    expect(await partial(A, conn(A))).toEqual({ result: "ok", models: Object.fromEntries(bedrockConnectionIds(conn(A)).map((id) => [id, "unavailable"])) });
   });
 
-  it("Cloud's side reads a company over its limit as unavailable, nothing saved (never as a model state)", async () => {
+  it("reads a company over the gateway's per-company limit (429) as unavailable, nothing saved (never as a model state)", async () => {
     const k = kit();
     const conn: BedrockConnection = { scheme: "assume_role", roleArn: ROLE(A), region: "us-west-2", models: { "claude-sonnet-5-5": SONNET }, allowGlobal: false };
     const refusing = gatewayBedrockCheck({ address: GATEWAY, issuer: ISS, kms: k.kms.signer, macKeyId: MAC_KEY, now: () => k.clock.at, fetch: async () => new Response(JSON.stringify({ error: { type: "busy" } }), { status: 429 }) });

@@ -1,13 +1,12 @@
 // PRODUCT-LEARNING-CONNECT-ROUTE: the company's "Learning AI key" (learning-ai-routes.ts). Company admins only (reads too), fresh
 // step-up on every write, write-only key (never answered, logged or audited), audited, sealed in the company's learning document
 // (never a project's, never linked), each provider's account apart, the learning cap and the lessons-paused reasons shown.
-// The gateway reads exactly what these routes save (learning-keys.ts). Two companies never meet.
+// The sealed key these routes save opens to exactly the key sent. Two companies never meet.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { LEARNING_PAUSE_WORDS } from "../../packages/cloud-server/src/index.js";
-import { storedLearningKeys } from "../../packages/model-gateway/src/learning-keys.js";
-import { LEARNING_PAUSE_MESSAGES, LEARNING_PAUSE_REASONS } from "../../packages/model-gateway/src/learning-route.js";
-import { LEARNING_OWNER } from "../../packages/model-gateway/src/product-keys.js";
+import { LEARNING_OWNER } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { learningKeyOf } from "./gateway-client-fixture.js";
 import { A, B, ISS, world, write } from "./product-ai-world.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "../../packages/cloud-server/src/learning-ai-routes.js";
 import { KEY_WHITESPACE_WORDS as PAGE_WHITESPACE_WORDS, keyWhitespaceHint, wrongProviderKeyHint } from "../../packages/ui/src/api/admin-learning-ai.js";
@@ -17,7 +16,7 @@ const anthropicKey = () => ["sk", "ant", randomBytes(16).toString("hex")].join("
 const openaiKey = () => ["sk", "proj", randomBytes(16).toString("hex")].join("-");
 
 describe("Learning AI key: company admins, write-only, audited", () => {
-  it("an admin connects Anthropic, then OpenAI; the gateway's learning source answers each path with its own key only", async () => {
+  it("an admin connects Anthropic, then OpenAI; each provider's account holds its own key only", async () => {
     const w = world();
     const ada = await w.signIn("ada", 30);
     const empty = await w.call(ada, "GET", PATH);
@@ -30,18 +29,17 @@ describe("Learning AI key: company admins, write-only, audited", () => {
     expect(one.raw).not.toContain(ant);
     const two = await w.call(ada, "PUT", `${PATH}/key`, write(1, { provider: "openai", key: oai }));
     expect(two.status).toBe(200);
-    const keys = storedLearningKeys(w.store);
-    expect(await keys.keyFor(ISS, A, "anthropic")).toBe(ant);
-    expect(await keys.keyFor(ISS, A, "openai")).toBe(oai);
-    expect(await keys.keyFor(ISS, A, "gemini")).toBeUndefined();
+    expect(await learningKeyOf(w.store, ISS, A, "anthropic")).toBe(ant);
+    expect(await learningKeyOf(w.store, ISS, A, "openai")).toBe(oai);
+    expect(await learningKeyOf(w.store, ISS, A, "gemini")).toBeUndefined();
     // Replacing rotates the same provider's account; removing stops it at once.
     const ant2 = anthropicKey();
     expect((await w.call(ada, "PUT", `${PATH}/key`, write(2, { provider: "anthropic", key: ant2 }))).status).toBe(200);
-    expect(await keys.keyFor(ISS, A, "anthropic")).toBe(ant2);
+    expect(await learningKeyOf(w.store, ISS, A, "anthropic")).toBe(ant2);
     const removed = await w.call(ada, "DELETE", `${PATH}/key`, write(3, { provider: "anthropic" }));
     expect(removed.status).toBe(200);
     expect(removed.body).toMatchObject({ accounts: { anthropic: { connected: false }, openai: { connected: true } }, removed: [{ provider: "anthropic", recoverUntil: expect.any(Number) as unknown }] });
-    expect(await keys.keyFor(ISS, A, "anthropic")).toBeUndefined();
+    expect(await learningKeyOf(w.store, ISS, A, "anthropic")).toBeUndefined();
     // Audited (never the key), and never in a log.
     const records = (await w.audit.read(A, { max: 50 })).rows.map((r) => [r.action, r.subject]);
     expect(records).toEqual(expect.arrayContaining([["learning_ai.key.connected", "learning_ai:anthropic"], ["learning_ai.key.connected", "learning_ai:openai"], ["learning_ai.key.rotated", "learning_ai:anthropic"], ["learning_ai.key.removed", "learning_ai:anthropic"]]));
@@ -98,8 +96,8 @@ describe("Learning AI key: company admins, write-only, audited", () => {
     await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider: "anthropic", key: ant }));
     expect((await w.call(bea, "GET", PATH)).body).toMatchObject({ revision: 0, accounts: { anthropic: { connected: false } } });
     expect((await w.call(bea, "DELETE", `${PATH}/key`, write(0, { provider: "anthropic" }))).status).toBe(404);
-    expect(await storedLearningKeys(w.store).keyFor(ISS, B, "anthropic")).toBeUndefined();
-    expect(await storedLearningKeys(w.store).keyFor(ISS, A, "anthropic")).toBe(ant);
+    expect(await learningKeyOf(w.store, ISS, B, "anthropic")).toBeUndefined();
+    expect(await learningKeyOf(w.store, ISS, A, "anthropic")).toBe(ant);
     expect((await w.audit.read(B, { max: 50 })).rows).toEqual([]);
   });
 });
@@ -115,16 +113,13 @@ describe("Learning AI key: the learning cap and why lessons are paused", () => {
     await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider: "openai", key: openaiKey() }));
     const on = await w.call(ada, "GET", PATH);
     expect(on.body).toMatchObject({ learningCap: { monthlyUsdMicros: 5_000_000, companyMonthlyUsdMicros: 500_000_000 }, lessonsOn: true, pausedNow: [] });
-    // A refused account no longer counts as usable.
-    await storedLearningKeys(w.store).refused?.(ISS, A, "openai");
+    // A refused account no longer counts as usable (the gateway records the provider's 401 as a warning on the account).
+    await w.store.recordWarning(ISS, A, (await w.store.learningSource(ISS, A, "openai"))!, 401);
     const refused = await w.call(ada, "GET", PATH);
     expect(refused.body).toMatchObject({ accounts: { openai: { connected: true, refusedAt: expect.any(Number) as unknown } }, pausedNow: ["no_provider"] });
-    // Every reason the gateway can pause lessons for, in its words.
-    expect((refused.body.pauseReasons as Array<{ reason: string }>).map((r) => r.reason)).toEqual([...LEARNING_PAUSE_REASONS]);
-  });
-
-  it("Cloud's pause words are the gateway's", () => {
-    expect(LEARNING_PAUSE_WORDS).toEqual(LEARNING_PAUSE_MESSAGES);
+    // Every reason lessons can be paused for (the gateway's learning-route.ts LEARNING_PAUSE_REASONS), in Cloud's words.
+    const reasons = ["lessons_off", "no_provider", "monthly_limit", "no_budget", "cost_too_high"] as const;
+    expect(refused.body.pauseReasons).toEqual(reasons.map((reason) => ({ reason, message: LEARNING_PAUSE_WORDS[reason] })));
   });
 });
 
@@ -214,10 +209,8 @@ describe("Learning AI key: a key PUT is observable, and a wrong-provider key is 
     expect((before.body.choices as Array<{ source: string; available: boolean }>).find((c) => c.source === "openrouter_key")?.available).toBe(false);
     const put = await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider: "openrouter", key }));
     expect(put.status).toBe(200);
-    // The gateway's agent route (company-key mode) resolves the agents' key through storedLearningKeys on this same store.
-    const agents = storedLearningKeys(w.store);
-    expect(await agents.keyFor(ISS, A, "openrouter")).toBe(key);
-    expect(await agents.connected(ISS, A, "openrouter")).toBe(true);
+    // Saved as the company's OpenRouter account in the one learning document the agent route reads.
+    expect(await learningKeyOf(w.store, ISS, A, "openrouter")).toBe(key);
     // The agents' source screen sees it too: connected, and choosable.
     const after = await w.call(ada, "GET", "/org/agent-ai");
     expect(after.body.openrouterKeyConnected).toBe(true);

@@ -12,7 +12,7 @@ import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { PRODUCT_AI_CONTEXT_KEY, buildAgentXApp } from "../../infra/lib/app.js";
 import { BEDROCK_ROLE_TEMPLATE_URL, CLOUD_ANSWERS_ENABLED_ENV, CLOUD_ANSWERS_ENABLED_PARAMETER, CLOUD_BEDROCK_TEMPLATE_URL_ENV, CLOUD_PRODUCT_AI_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
-import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "../../packages/model-gateway/src/bedrock-byo.js";
+import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
 const built = (() => { const dir = mkdtempSync(join(tmpdir(), "cloud-web-app-")); mkdirSync(join(dir, "assets")); writeFileSync(join(dir, "index.html"), "<!doctype html>"); writeFileSync(join(dir, "assets", "index-abc.js"), "export {};"); return dir; })();

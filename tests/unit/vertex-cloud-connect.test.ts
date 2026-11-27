@@ -2,15 +2,14 @@
 // federation form to the model gateway in a call signed with the product key store's KMS HMAC key (service-call.ts); the gateway
 // runs the connection test (a token for the company, the canary company refused) and answers only its fixed result; Cloud seals
 // the record only on "ok". Project or company admin (no step-up since owner DEC 254zzz73), audited, write-only, two companies never meet.
+// The gateway's side of the call (its signature check, limits and probe) is Rovara Code's and tested there: here a fake gateway
+// checks Cloud's signature and answers a fixed result, and the tests pin exactly what Cloud sends.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { EventEmitter } from "node:events";
-import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { PRODUCT_AI_VERTEX_SOURCE_ID } from "../../packages/cloud-server/src/index.js";
-import { PRODUCT_KEY_PURPOSE } from "../../packages/model-gateway/src/product-seal.js";
-import type { VertexCredential } from "../../packages/model-gateway/src/product-vertex-credential.js";
-import type { ProbeResult } from "../../packages/model-gateway/src/product-vertex-token.js";
-import { answerVertexCheck, createVertexCheckHandler, gatewayVertexCheck, serviceCallLimiter, SERVICE_CALL_OPEN, SERVICE_CALL_PER_MINUTE, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, SERVICE_CALL_SKEW_MS, serviceCallMessage, VERTEX_CHECK_PATH, type MacSigner, type MacVerifier } from "../../packages/model-gateway/src/service-call.js";
+import { PRODUCT_KEY_PURPOSE } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import type { ProbeResult } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
+import { gatewayVertexCheck, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, VERTEX_CHECK_PATH, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call.js";
 import { A, B, ISS, START, world, write } from "./product-ai-world.js";
 
 const MAC_KEY = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-4000-8000-0000000000aa";
@@ -20,41 +19,40 @@ const RUNNER_ACCOUNT = ["evals-runner", "acme-evals.iam.gserviceaccount.com"].jo
 const KEY_FILE_ACCOUNT = ["x", "acme-evals.iam.gserviceaccount.com"].join("@");
 const FORM = { projectId: "acme-evals", location: "us-central1", audience: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/rovara-pool/providers/rovara-aws", serviceAccount: null as string | null };
 
-/** A KMS HMAC key in memory: Cloud's side may only sign, the gateway's may only verify (as the key policy says). */
+/** A KMS HMAC key in memory: Cloud's side may only sign (GenerateMac). The fake gateway checks the MAC with the same secret. */
 function hmacKms(secret = randomBytes(32)) {
   const calls: string[] = [];
   const mac = (message: Uint8Array) => createHmac("sha256", secret).update(message).digest();
   const signer: MacSigner = { async generateMac(input) { calls.push(`GenerateMac ${input.KeyId}`); return { Mac: new Uint8Array(mac(input.Message)) }; } };
-  const verifier: MacVerifier & { down: boolean } = {
-    down: false,
-    async verifyMac(input) {
-      calls.push(`VerifyMac ${input.KeyId}`);
-      if (verifier.down) throw new Error("kms unreachable");
-      if (input.KeyId !== MAC_KEY || input.Mac.length !== 32 || !timingSafeEqual(Buffer.from(input.Mac), mac(input.Message))) { const e = new Error("kms request refused"); e.name = "KMSInvalidMacException"; throw e; }
-      return true;
-    },
-  };
-  return { signer, verifier, calls };
+  return { signer, mac, calls };
 }
 
-/** The gateway's answer over a fake network: Cloud's fetch reaches answerVertexCheck; the probe is recorded per company. */
+type Sent = { url: string; method: string; headers: Record<string, string>; body: Buffer };
+/**
+ * A fake gateway over a fake network: it takes a call only when Cloud's MAC covers [purpose, path, time, sha256(body)] for this
+ * path (as the gateway's service-call.ts checks it), records which company and setup were tested, and answers `{ result }`.
+ */
 function gatewayKit(result: (cid: string) => ProbeResult = () => "ok") {
   const kms = hmacKms();
-  const probes: Array<{ cid: string; credential: VertexCredential }> = [];
+  const probes: Array<{ cid: string; credential: unknown }> = [];
   const clock = { at: START };
-  const gateway = { issuer: ISS, kms: kms.verifier, macKeyId: MAC_KEY, vertex: { probe: async (cid: string, credential: VertexCredential) => { probes.push({ cid, credential }); return result(cid); } }, now: () => clock.at };
-  const sent: Array<{ url: string; headers: Record<string, string>; body: Buffer }> = [];
+  const sent: Sent[] = [];
   const state = { reachable: true };
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     if (!state.reachable) throw new TypeError("fetch failed");
     const body = Buffer.from(init!.body as Uint8Array);
     const headers = init!.headers as Record<string, string>;
-    sent.push({ url: input instanceof Request ? input.url : input.toString(), headers, body });
-    const answer = await answerVertexCheck(gateway, { method: init!.method!, headers, body: (async function* () { yield body; })() });
-    return new Response(JSON.stringify(answer.body), { status: answer.status });
+    const url = input instanceof Request ? input.url : input.toString();
+    sent.push({ url, method: init!.method!, headers, body });
+    const mac = Buffer.from(headers[SERVICE_CALL_MAC_HEADER] ?? "", "base64url");
+    const expected = kms.mac(serviceCallMessage(new URL(url).pathname, Number(headers[SERVICE_CALL_AT_HEADER]), body));
+    if (mac.length !== 32 || !timingSafeEqual(mac, expected)) return new Response("{}", { status: 401 });
+    const { cid, credential } = JSON.parse(body.toString("utf8")) as { cid: string; credential: unknown };
+    probes.push({ cid, credential });
+    return new Response(JSON.stringify({ result: result(cid) }), { status: 200 });
   }) as typeof fetch;
   const check = gatewayVertexCheck({ address: GATEWAY, issuer: ISS, kms: kms.signer, macKeyId: MAC_KEY, fetch: fetchImpl, now: () => clock.at });
-  return { kms, probes, sent, state, gateway, clock, check };
+  return { kms, probes, sent, state, clock, check, fetchImpl };
 }
 const VERTEX = "/projects/web/product-ai/vertex";
 
@@ -67,9 +65,12 @@ describe("Cloud's Vertex connect: the gateway tests, Cloud seals", () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ vertex: { connected: true, projectId: "acme-evals", location: "us-central1" }, key: { connected: false } });
     expect(g.probes).toEqual([{ cid: A, credential: { scheme: "federation", projectId: "acme-evals", location: "us-central1", audience: FORM.audience } }]);
-    // The call went to the gateway's one path, signed; Cloud only signs, the gateway only verifies.
-    expect(g.sent.map((s) => s.url)).toEqual([`${GATEWAY}${VERTEX_CHECK_PATH}`]);
-    expect(g.kms.calls).toEqual([`GenerateMac ${MAC_KEY}`, `VerifyMac ${MAC_KEY}`]);
+    // The call went to the gateway's one path, signed (Cloud only signs): exactly this body, time and MAC.
+    expect(g.sent.map((s) => [s.method, s.url])).toEqual([["POST", `${GATEWAY}${VERTEX_CHECK_PATH}`]]);
+    expect(g.kms.calls).toEqual([`GenerateMac ${MAC_KEY}`]);
+    const [call] = g.sent;
+    expect(JSON.parse(call!.body.toString("utf8"))).toEqual({ iss: ISS, cid: A, credential: { scheme: "federation", projectId: "acme-evals", location: "us-central1", audience: FORM.audience } });
+    expect(call!.headers).toEqual({ "content-type": "application/json", [SERVICE_CALL_AT_HEADER]: String(START), [SERVICE_CALL_MAC_HEADER]: g.kms.mac(serviceCallMessage(VERTEX_CHECK_PATH, START, call!.body)).toString("base64url") });
     // Sealed in the store as the project's Vertex source; the product route can resolve it.
     expect(await w.store.resolve(ISS, A, "web", "vertex")).toMatchObject({ sourceId: PRODUCT_AI_VERTEX_SOURCE_ID, owner: "web" });
     expect(await w.store.resolve(ISS, B, "web", "vertex")).toBeUndefined();
@@ -135,38 +136,8 @@ describe("Cloud's Vertex connect: the gateway tests, Cloud seals", () => {
   });
 });
 
-describe("the gateway's signed Vertex check (service-call.ts)", () => {
-  const signedCall = async (g: ReturnType<typeof gatewayKit>, body: unknown, at = g.clock.at, path = VERTEX_CHECK_PATH) => {
-    const bytes = Buffer.from(JSON.stringify(body));
-    const mac = Buffer.from((await g.kms.signer.generateMac({ KeyId: MAC_KEY, Message: serviceCallMessage(path, at, bytes) })).Mac!).toString("base64url");
-    return { bytes, headers: { [SERVICE_CALL_AT_HEADER]: String(at), [SERVICE_CALL_MAC_HEADER]: mac } };
-  };
-  const send = (g: ReturnType<typeof gatewayKit>, c: { bytes: Buffer; headers: Record<string, string> }, method = "POST") => answerVertexCheck(g.gateway, { method, headers: c.headers, body: (async function* () { yield c.bytes; })() });
+describe("Cloud's signed Vertex check (service-call.ts gatewayVertexCheck)", () => {
   const good = { iss: ISS, cid: A, credential: { scheme: "federation", projectId: "acme-evals", location: "us-central1", audience: FORM.audience } };
-
-  it("answers only the probe's fixed result to a correctly signed call", async () => {
-    const g = gatewayKit(() => "too_open");
-    expect(await send(g, await signedCall(g, good))).toEqual({ status: 200, body: { result: "too_open" } });
-    expect(g.probes.map((p) => p.cid)).toEqual([A]);
-  });
-
-  it("refuses an unsigned, mis-signed, moved, late or early call before any probe", async () => {
-    const g = gatewayKit();
-    const ok = await signedCall(g, good);
-    const cases: Array<{ bytes: Buffer; headers: Record<string, string> }> = [
-      { bytes: ok.bytes, headers: {} },
-      { bytes: ok.bytes, headers: { ...ok.headers, [SERVICE_CALL_MAC_HEADER]: Buffer.alloc(32).toString("base64url") } },
-      // The body changed after signing (another company): the MAC no longer matches.
-      { bytes: Buffer.from(JSON.stringify({ ...good, cid: B })), headers: ok.headers },
-      // Signed for another path.
-      await signedCall(g, good, g.clock.at, "/v1/product/eval/hold"),
-      await signedCall(g, good, g.clock.at - SERVICE_CALL_SKEW_MS - 1),
-      await signedCall(g, good, g.clock.at + SERVICE_CALL_SKEW_MS + 1),
-      { bytes: ok.bytes, headers: { ...ok.headers, [SERVICE_CALL_AT_HEADER]: "soon" } },
-    ];
-    for (const c of cases) expect((await send(g, c)).status).toBe(401);
-    expect(g.probes).toHaveLength(0);
-  });
 
   it("signs exactly [its own purpose, path, time, sha256(body)]: never a key fingerprint's purpose", () => {
     const body = Buffer.from(JSON.stringify(good));
@@ -175,69 +146,15 @@ describe("the gateway's signed Vertex check (service-call.ts)", () => {
     expect(PRODUCT_KEY_PURPOSE).not.toBe("rovara-gateway-service-call/v1");
   });
 
-  it("a KMS that answers MacValid false is a refusal, never a pass", async () => {
+  it("a gateway that refuses Cloud's signature is unavailable, and nothing is saved", async () => {
     const g = gatewayKit();
-    const no = { ...g.gateway, kms: { verifyMac: async () => false } };
-    const c = await signedCall(g, good);
-    expect((await answerVertexCheck(no, { method: "POST", headers: c.headers, body: (async function* () { yield c.bytes; })() })).status).toBe(401);
+    // Signed with another key: the gateway answers 401.
+    const other = gatewayVertexCheck({ address: GATEWAY, issuer: ISS, kms: hmacKms().signer, macKeyId: MAC_KEY, fetch: g.fetchImpl, now: () => g.clock.at });
+    expect(await other(A, { scheme: "federation", projectId: "acme-evals", location: "us-central1", audience: FORM.audience })).toBe("unavailable");
     expect(g.probes).toHaveLength(0);
-  });
-
-  it("a fingerprint made with the same key never signs a call (its own purpose)", async () => {
-    const g = gatewayKit();
-    const body = Buffer.from(JSON.stringify(good));
-    // What product-seal/aws-kms fingerprints hash: [PRODUCT_KEY_PURPOSE, ...]. It can never equal a call's message.
-    const fingerprintMessage = createHash("sha256").update(JSON.stringify([PRODUCT_KEY_PURPOSE, A, "web", "src_vertex", body.toString()])).digest();
-    const mac = Buffer.from((await g.kms.signer.generateMac({ KeyId: MAC_KEY, Message: fingerprintMessage })).Mac!).toString("base64url");
-    expect((await send(g, { bytes: body, headers: { [SERVICE_CALL_AT_HEADER]: String(g.clock.at), [SERVICE_CALL_MAC_HEADER]: mac } })).status).toBe(401);
-    expect(Buffer.from(serviceCallMessage(VERTEX_CHECK_PATH, g.clock.at, body)).equals(fingerprintMessage)).toBe(false);
-  });
-
-  it("refuses a signed call with another install, a bad company, a key file or extra fields; a KMS outage is 503; GET and oversized are refused", async () => {
-    const g = gatewayKit();
-    for (const body of [{ ...good, iss: "https://other.example/v1/auth" }, { ...good, cid: "org_bad" }, { ...good, credential: { ...good.credential, scheme: "service_account_key" } }, { ...good, credential: { ...good.credential, extra: 1 } }, { ...good, more: 1 }]) {
-      const r = await send(g, await signedCall(g, body));
-      expect(r.status).toBe(400);
-      expect(JSON.stringify(r.body)).not.toContain("other.example");
-    }
-    expect(g.probes).toHaveLength(0);
-    g.kms.verifier.down = true;
-    expect((await send(g, await signedCall(g, good))).status).toBe(503);
-    g.kms.verifier.down = false;
-    expect((await send(g, await signedCall(g, good), "GET")).status).toBe(405);
-    expect((await send(g, { bytes: Buffer.alloc(5000, 32), headers: {} })).status).toBe(413);
-    expect(g.probes).toHaveLength(0);
-  });
-
-  it("limits checks per serving task before any KMS call: two at once, thirty a minute; over that 429 and nothing called", async () => {
-    const clock = { at: START };
-    const limit = serviceCallLimiter(() => clock.at);
-    const held = [limit.take(), limit.take()];
-    expect(held.every((r) => r !== undefined)).toBe(true);
-    expect(SERVICE_CALL_OPEN).toBe(2);
-    expect(limit.take()).toBeUndefined();
-    held[0]!(); held[0]!();
-    const third = limit.take(); expect(third).toBeDefined(); third!(); held[1]!();
-    for (let i = 3; i < SERVICE_CALL_PER_MINUTE; i++) limit.take()!();
-    expect(limit.take()).toBeUndefined();
-    clock.at += 60_000;
-    expect(limit.take()).toBeDefined();
-    // Through the mounted handler: the third concurrent check is 429 and KMS is never asked for it.
-    const g = gatewayKit();
-    let open = 0; let release!: () => void; const gate = new Promise<void>((resolve) => { release = resolve; });
-    const slow = { ...g.gateway, kms: { verifyMac: async (input: Parameters<MacVerifier["verifyMac"]>[0]) => { open++; await gate; return g.kms.verifier.verifyMac(input); } } };
-    const handler = createVertexCheckHandler(slow);
-    const fire = () => {
-      const req = Object.assign(Readable.from([Buffer.from("{}")]), { method: "POST", url: VERTEX_CHECK_PATH, headers: { [SERVICE_CALL_AT_HEADER]: String(START), [SERVICE_CALL_MAC_HEADER]: Buffer.alloc(32).toString("base64url") } });
-      const res = Object.assign(new EventEmitter(), { statusCode: 0, headersSent: false, destroyed: false, writeHead(status: number) { res.statusCode = status; res.headersSent = true; return res; }, end() { res.emit("close"); return res; } });
-      const done = handler(req as never, res as never).then(() => res.statusCode);
-      return done;
-    };
-    const first = fire(); const second = fire();
-    expect(await fire()).toBe(429);
-    release();
-    expect(await first).toBe(401); expect(await second).toBe(401);
-    expect(open).toBe(2);
+    const w = world({ vertexCheck: other });
+    expect((await w.call(await w.signIn("pam", 30), "PUT", VERTEX, write(0, FORM))).status).toBe(503);
+    expect(await w.store.resolve(ISS, A, "web", "vertex")).toBeUndefined();
   });
 
   it("Cloud's client: only a federation setup is sent; any answer but the four results is unavailable", async () => {

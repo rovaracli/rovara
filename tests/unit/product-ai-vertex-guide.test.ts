@@ -1,9 +1,9 @@
 // L4-T4 (setup review G4): what Cloud gives the Vertex guide. Each Vertex refusal carries a fixed `reason` code beside its sentence (no new route,
 // no new status), the read carries Rovara's AWS account and role name (from the one optional backend value) with THIS company's id, and the guide's
-// condition is the gateway's own (vertexSetupSteps).
+// condition is the one Cloud's gateway client builds (gateway-client/product-vertex-credential.ts vertexSetupSteps).
 import { describe, expect, it } from "vitest";
-import type { ProbeResult } from "../../packages/model-gateway/src/product-vertex-token.js";
-import { vertexSetupSteps } from "../../packages/model-gateway/src/product-vertex-credential.js";
+import type { ProbeResult } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
+import { vertexSetupSteps } from "../../packages/cloud-server/src/gateway-client/product-vertex-credential.js";
 import { vertexGuide } from "../../packages/ui/src/screens/admin/product-ai/vertex-guide.js";
 import { A, B, world, write } from "./product-ai-world.js";
 
@@ -58,7 +58,7 @@ describe("what the read gives the guide", () => {
       expect(((await w.call(await w.signIn("pam"), "GET", READ)).body as unknown as { vertexSetup: unknown }).vertexSetup).toBeNull();
     }
   });
-  it("the guide's condition is the gateway's own, with this company's session ARN and no other", () => {
+  it("the guide's condition is vertexSetupSteps' own, with this company's session ARN and no other", () => {
     const setup = { awsAccountId: "111122223333", roleName: "RovaraProductAiFederation", companyId: A };
     const guide = vertexGuide({ projectId: "acme-evals", setup });
     expect(guide.condition).toBe(vertexSetupSteps({ awsAccountId: setup.awsAccountId, roleName: setup.roleName, cid: A }).condition);

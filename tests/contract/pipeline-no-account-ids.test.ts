@@ -26,13 +26,11 @@ export const KNOWN_NON_ACCOUNTS: ReadonlyArray<{ file: string; token: string; re
   { file: "packages/audit-verifier/test/timestamp.spec.ts", token: "060480808001", reason: "DER hex of an object identifier" },
   { file: "packages/audit-verifier/test/timestamp.spec.ts", token: "491231235959", reason: "an ASN.1 time string (end of the X.509 date range)" },
   { file: "packages/audit-verifier/test/timestamp.spec.ts", token: "500101000000", reason: "an ASN.1 time string" },
-  { file: "tests/unit/model-gateway-openrouter-policy.test.ts", token: "000001234567", reason: "the digits of a decimal price string (0.000001234567)" },
   // This file names the tokens above, so it is allowed to hold exactly them.
   { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "060480808001", reason: "names the allowed token" },
   { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "491231235959", reason: "names the allowed token" },
   { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "500101000000", reason: "names the allowed token" },
   { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "222233334444", reason: "names the allowed token" },
-  { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "000001234567", reason: "names the allowed token" },
   { file: "tests/contract/pipeline-no-account-ids.test.ts", token: "999900001111", reason: "names the allowed token" },
 ];
 

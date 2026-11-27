@@ -1,4 +1,4 @@
-// The project's product AI settings (B7; docs/model-gateway-product-ai.md "Settings"): the customer's own AI Studio key for the
+// The project's product AI settings (B7; docs/gateway-client.md): the customer's own AI Studio key for the
 // calls their tests make, the project's eval budget per stage run, and the approved eval spend the gateway's stage hold reads.
 //
 //   GET    /projects/:name/product-ai                 what is set (never the key: no answer, log or audit record carries it)
@@ -69,7 +69,7 @@ export interface ProductAiBackend {
   issuer: string;
   /** The company's own Bedrock (bedrock-byo-routes.ts, DEC 238): absent when the gateway's set-up call or the template is not configured. */
   bedrock?: BedrockBackend;
-  /** Rovara's Vertex federation role (the gateway's GATEWAY_VERTEX_FEDERATION_ROLE, infra/lib/model-gateway.ts output VertexFederationRoleArn). With it the Vertex form's guide is filled with Rovara's AWS account and role name; without it the guide shows placeholders. */
+  /** Rovara's Vertex federation role (the gateway's GATEWAY_VERTEX_FEDERATION_ROLE, Rovara Code's infra/lib/model-gateway.ts output VertexFederationRoleArn). With it the Vertex form's guide is filled with Rovara's AWS account and role name; without it the guide shows placeholders. */
   vertexFederationRoleArn?: string;
 }
 
