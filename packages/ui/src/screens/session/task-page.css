@@ -923,3 +923,26 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions{display:flex;
 .rv-task-rebuild-conversation .rv-ask-box code.rv-source-task{font-family:var(--rv-font-ui)}
 .rv-task-rebuild-conversation .rv-ask-box textarea{resize:none}
 .rv-task-rebuild-conversation #task-talk>p.rv-muted{margin:var(--rv-space-3) 0 var(--rv-space-4)}
+
+/* #379: what the agent is doing, live. Every text is plain text; long ones wrap and scroll inside the log, never the page. */
+.rv-activity-log{max-height:32rem;overflow:auto;overscroll-behavior:contain;border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-sunken);padding:var(--rv-space-2) var(--rv-space-3);font-size:var(--rv-font-sm)}
+.rv-activity-log:focus-visible{outline:2px solid var(--rv-focus);outline-offset:2px}
+.rv-activity-step{margin:var(--rv-space-3) 0 var(--rv-space-1);font:600 var(--rv-font-sm)/1.3 var(--rv-font-ui);border-bottom:1px solid var(--rv-border);padding-bottom:var(--rv-space-1);overflow-wrap:anywhere}
+.rv-activity-step:first-child{margin-top:0}
+.rv-activity-row{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:var(--rv-space-2);padding:var(--rv-space-1) 0;align-items:start}
+.rv-activity-time{color:var(--rv-text-muted);font:var(--rv-font-xs)/1.6 var(--rv-font-mono)}
+.rv-activity-body{min-width:0;display:grid;gap:var(--rv-space-1)}
+.rv-activity-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rv-activity-row[data-kind="note"] .rv-activity-text,.rv-activity-row[data-kind="status"] .rv-activity-text{color:var(--rv-text-muted)}
+.rv-activity-row[data-kind="retry"] .rv-activity-text,.rv-activity-row[data-kind="compaction"] .rv-activity-text{color:var(--rv-status-needs-you)}
+.rv-activity-row[data-kind="error"] .rv-activity-text,.rv-activity-row[data-status="failed"] .rv-activity-tool-status{color:var(--rv-status-failed)}
+.rv-activity-row[data-status="done"] .rv-activity-tool-status{color:var(--rv-status-done)}
+.rv-activity-row[data-status="running"] .rv-activity-tool-status{color:var(--rv-status-running)}
+.rv-activity-tool{display:flex;flex-wrap:wrap;gap:var(--rv-space-2);align-items:baseline}
+.rv-activity-inline{min-width:0;overflow-wrap:anywhere}.rv-activity-inline code{font-family:var(--rv-font-mono);font-size:var(--rv-font-xs)}
+.rv-activity-more{min-width:0}.rv-activity-more>summary{cursor:pointer;display:flex;gap:var(--rv-space-2);min-width:0}
+.rv-activity-more>summary::-webkit-details-marker{display:none}.rv-activity-more>summary::before{content:"▸";color:var(--rv-text-muted);flex:none}.rv-activity-more[open]>summary::before{content:"▾"}
+.rv-activity-preview{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--rv-font-mono);font-size:var(--rv-font-xs)}
+.rv-activity-pre{margin:var(--rv-space-1) 0 0;max-height:20rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:var(--rv-font-xs)/1.5 var(--rv-font-mono);background:var(--rv-bg-raised);border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm);padding:var(--rv-space-2)}
+.rv-activity-foot{margin:var(--rv-space-2) 0 0;font-size:var(--rv-font-xs)}
+.rv-activity-error{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-3);margin-top:var(--rv-space-2);color:var(--rv-danger)}.rv-activity-error p{margin:0}

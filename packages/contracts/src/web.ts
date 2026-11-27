@@ -189,3 +189,4 @@ export * from "./task-money-schema.js";
 export * from "./start-estimates.js";
 
 export * from "./task-close-preview.js";
+export { SESSION_ACTIVITY_CURSOR, SESSION_ACTIVITY_OPERATIONS_MAX, SESSION_ACTIVITY_PAGE_MAX, SESSION_ACTIVITY_POLL_MAX_MS, SESSION_ACTIVITY_POLL_MIN_MS, SESSION_ACTIVITY_TEXT_MAX, ActivityEventReadSchema, ActivityEventSchema, ActivityOperationReadSchema, ActivityOperationSchema, ActivityPayloadSchema, SessionActivityResponseReaderSchema, SessionActivityResponseSchema, clipActivityText, sessionActivityView, type ActivityEvent, type ActivityOperation, type SessionActivityItem, type SessionActivityResponse } from "./app-session-activity.js";
