@@ -87,7 +87,8 @@ describe("code contract v0 tables", () => {
     // Plus the wiki's "questions the wiki could not answer" and acknowledging a note whose file changed (journey audit B17), passed to Code's own routes as the person: 2 rows.
     // Plus Rovara skills (L4-JA): the list, one skill with its text, edit, approve and retire, each passed to Code's own route as the person: 5 rows.
         // Plus browser testing in a project's setup (owner DEC 417/420/421): the read and seven changes (refresh, choices, check, decision, discard, pause, resume), passed to Code as the person: 8 rows (on top of SETUP-WIKI-CLOUD-FIXES' +1: 199 → 200 → 208).
-    expect(counts.appCloudServerToday).toBe(208);
+    // Plus a session's live activity (#379, Code's activity route read as the person): 1 row.
+    expect(counts.appCloudServerToday).toBe(209);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

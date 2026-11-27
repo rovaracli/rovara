@@ -56,6 +56,7 @@ import { PEOPLE_LIMITS_ROUTES } from "./people-limits-routes.js";
 import { REPORT_ACTION_ROUTES } from "./report-action-routes.js";
 import { INTAKE_UPDATES_ROUTES } from "./intake-updates-routes.js";
 import { TASK_LOG_ROUTES } from "./task-log-routes.js";
+import { SESSION_ACTIVITY_ROUTES } from "./session-activity-routes.js";
 import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
 import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
@@ -1256,6 +1257,8 @@ export const ROUTES: Route[] = [
   // The admin's People and limits read (cost report slice A6): each member's spend this month against their limit, by name, company owners and admins only.
   ...PEOPLE_LIMITS_ROUTES,
   ...TASK_LOG_ROUTES,
+  // A session's live activity (#379): Code decides who may read; Cloud cuts each event to what the shared formatter reads.
+  ...SESSION_ACTIVITY_ROUTES,
   ...SCRIPT_TOKEN_ROUTES,
   // The project Wiki tab's reads (lead 4 W5): Code decides who may read; Cloud passes the person's token, rebuilds each answer for that project only, and answers in fixed words.
   ...WIKI_ROUTES,

@@ -39,6 +39,7 @@ import { Composer, type MessageInput, type ComposerDrafts } from "./Composer.js"
 import { SessionControls } from "./SessionControls.js";
 import { PeoplePanel } from "./PeoplePanel.js";
 import { DecisionsCard } from "./DecisionsCard.js";
+import { ActivityPanel } from "./ActivityPanel.js";
 import { MergeSection, hasMergeSection } from "./MergeSection.js";
 import { hasPrFeedback, prFeedbackPageChip, prFeedbackRail, prFeedbackSubject } from "../../api/pr-feedback.js";
 // The PR feedback card loads only on a task that has feedback to show.
@@ -255,6 +256,7 @@ function TaskPageContents() {
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}
   {row !== undefined && !hasAnswer && <TaskPane wide onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} planChange={planChange} steer={steer} onComment={comment} design={design} />}
   {(row === undefined || hasAnswer) && <>{sessionHeld}{session !== undefined && <SessionFacts session={session} />}</>}
+  {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} />}
   <details className="rv-task-section" open={shareRequest > 0 || undefined}><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
    <div className="rv-task-section-body">
    {session !== undefined && sessionId !== undefined && <PeoplePanel key={sessionId} id={sessionId} shareRequest={shareRequest} />}
