@@ -64,10 +64,12 @@ it("keeps the served session status and exact task return link on a narrow task 
  const old = "2020-01-01T00:00:00.000Z";
  const session = sessionFixture({ kind: "task", status: "starting", createdAt: old, updatedAt: old, body: { kind: "task", task: taskFixture({ createdAt: old, updatedAt: old }) } });
  const f = setup([], undefined, session);
- await screen.findByRole("heading", { name: "Fix duplicate refunds" });
+ // The setup screen covers the page while the task is starting; the header is still drawn behind it.
+ await screen.findByRole("dialog", { name: "Setting up your task" });
+ await screen.findByRole("heading", { name: "Fix duplicate refunds", hidden: true });
  expect(screen.getByTestId("session-status").textContent).toContain("Starting");
  expect(screen.getByTestId("session-status").textContent).not.toContain("Running");
- expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Work" }).getAttribute("href")).toBe("/app/live?task=11111111-1111-4111-8111-111111111111");
+ expect(within(screen.getByRole("navigation", { name: "Breadcrumb", hidden: true })).getByRole("link", { name: "Work", hidden: true }).getAttribute("href")).toBe("/app/live?task=11111111-1111-4111-8111-111111111111");
  expect(screen.getByTestId("session-status").className).toContain("rv-session-status");
  f.close();
 });

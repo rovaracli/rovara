@@ -1,0 +1,13 @@
+/* BlockingProgress: the full-screen setup screen. Opaque, so nothing behind it reads as usable. */
+.rv-blocking-progress-backdrop{position:fixed;inset:0;z-index:130;background:var(--rv-bg)}
+.rv-blocking-progress{position:fixed;inset:0;z-index:131;display:grid;place-items:center;padding:var(--rv-space-5) 16px;overflow:auto;outline:none}
+.rv-blocking-progress-panel{display:grid;gap:var(--rv-space-4);width:min(560px,100%);min-width:0;text-align:center}
+.rv-blocking-progress-title{margin:0;font-size:var(--rv-font-xl);overflow-wrap:anywhere}
+.rv-blocking-progress-step{margin:0;color:var(--rv-text-muted);overflow-wrap:anywhere}
+.rv-blocking-progress-bar{position:relative;height:10px;border-radius:999px;background:var(--rv-bg-sunken);border:1px solid var(--rv-border);overflow:hidden}
+.rv-blocking-progress-fill{position:absolute;inset:0 auto 0 0;background:var(--rv-accent);border-radius:inherit;transition:width var(--rv-motion-normal) ease-out}
+.rv-blocking-progress-percent{margin:0;font-family:var(--rv-font-mono);font-size:var(--rv-font-lg);font-variant-numeric:tabular-nums}
+.rv-blocking-progress-note{margin:0;color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+.rv-blocking-progress-error{display:grid;gap:var(--rv-space-4);justify-items:center}
+.rv-blocking-progress-error>p{margin:0;padding:var(--rv-space-3) var(--rv-space-4);border:1px solid var(--rv-status-failed);border-radius:var(--rv-radius-sm);background:var(--rv-status-failed-bg);overflow-wrap:anywhere}
+.rv-blocking-progress-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--rv-space-3)}
