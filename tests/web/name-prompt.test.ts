@@ -2,6 +2,7 @@
 // Release 0.4.16: the account header names a person without their email, and a person whose name is not chosen yet is asked once what teammates should call them.
 import { expect, it } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppNavSchema, type AppNav } from "@agentx/contracts/web";
@@ -34,7 +35,7 @@ function shell(initial: AppNav, options: { failSave?: { status: number; body: un
  const query = createQueryClient();
  const router = createMemoryRouter(appRoutes(features), { initialEntries: ["/app"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
- return { ...ui, ...f, query, close: () => { ui.unmount();router.dispose();query.clear(); } };
+ return { ...ui, ...f, query, router, close: () => { ui.unmount();router.dispose();query.clear(); } };
 }
 const saves = (f: ReturnType<typeof shell>) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "PUT");
 
@@ -79,18 +80,10 @@ it("can be dismissed, and stays dismissed on this device for this person only", 
  const again = shell(navWith({ name: "Member 3fa9", nameChosen: false }), { storage: new Map([[NAME_PROMPT_KEY, ID]]) });await screen.findByRole("heading", { name: "Home", level: 1 });expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull();again.close();
  const other = shell(navWith({ name: "Member 3fa9", nameChosen: false }), { storage: new Map([[NAME_PROMPT_KEY, "b".repeat(64)]]) });await screen.findByRole("textbox", { name: QUESTION });other.close();
 });
-it("lets a person change their name later from the account menu", async () => {
+it("lets a person change their name later: the account menu's Settings opens the account page, where the name is changed", async () => {
  const f = shell(navWith({ name: "Priya", nameChosen: true }));await screen.findByRole("heading", { name: "Home", level: 1 });
- fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
- const dialog = await screen.findByRole("dialog", { name: "Your account" });const field = within(dialog).getByLabelText<HTMLInputElement>("Your name");expect(field.value).toBe("Priya");
- fireEvent.change(field, { target: { value: "Priya Raman" } });fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
- await waitFor(() => expect(saves(f)).toEqual([expect.objectContaining({ body: { name: "Priya Raman" } })]));
- expect(await within(dialog).findByText("Saved.")).toBeTruthy();f.close();
-});
-it("starts the account menu's field empty while the name is not chosen, so a placeholder is not saved by accident", async () => {
- const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("heading", { name: "Home", level: 1 });
- fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
- const dialog = await screen.findByRole("dialog", { name: "Your account" });expect(within(dialog).getByLabelText<HTMLInputElement>("Your name").value).toBe("");f.close();
+ const user = userEvent.setup();await user.click(screen.getByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
+ await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));f.close();
 });
 for (const theme of ["light", "dark"] as const) it("has no automated accessibility violations with the question showing in " + theme, async () => {
  const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("textbox", { name: QUESTION });document.documentElement.setAttribute("data-theme", theme);await expectNoAxeViolations(f.container);f.close();

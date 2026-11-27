@@ -26,10 +26,10 @@ const REFUSED: ApiResponse = { status: 403, body: { error: { code: "FORBIDDEN", 
 const SIGN_INS = { signIns: [{ method: "github", primary: true }, { method: "slack", primary: false, linkedAt: "2026-11-10T00:00:00Z" }] };
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<ApiResponse>, options: { role?: string } = {}) {
+function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<ApiResponse>, options: { role?: string; name?: string; nameChosen?: boolean } = {}) {
  const role = options.role ?? "owner";
  const nav = AppNavSchema.parse({ me: { developerId: me, name: "Priya", orgRole: role }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features });
- const identity = AppMeResponseSchema.parse({ developer: { id: me, name: "Priya", orgRole: role, nameChosen: true }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] });
+ const identity = AppMeResponseSchema.parse({ developer: { id: me, name: options.name ?? "Priya", orgRole: role, nameChosen: options.nameChosen ?? true }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] });
  const f = fakeHost(async r => (r.path === "/v1/app/nav" ? ok(nav) : r.path === "/v1/app/me" && r.method === "GET" ? ok(identity) : respond(r)));
  const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [path] });
@@ -89,6 +89,14 @@ describe("Account: name", () => {
    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
    expect(writes(f)).toEqual([expect.objectContaining({ method: "PUT", path: "/v1/app/me/name", body: { name: "Priya R" } })]);
+  } finally { f.close(); }
+ });
+ it("starts the field empty while the name is not chosen, so a placeholder is not saved by accident (it moved here from the old account menu)", async () => {
+  const f = mount("/app/account", r => base(r) ?? ok({}), { name: "Member 3fa9", nameChosen: false });
+  try {
+   fireEvent.click(await screen.findByRole("button", { name: "Choose a name" }));
+   const dialog = await screen.findByRole("dialog", { name: "Your name" });
+   expect(within(dialog).getByLabelText<HTMLInputElement>("Your name").value).toBe("");
   } finally { f.close(); }
  });
  it("an empty name, an email address or a server refusal sends nothing or one refused send and keeps the dialog", async () => {

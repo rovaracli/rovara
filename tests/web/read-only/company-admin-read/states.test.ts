@@ -3,7 +3,8 @@ import { expect, it } from "vitest";
 import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { audit, identity, pendingSettings, project, refused, reply, settings, sceneRoute, sceneResponder } from "./fixtures.js";
-const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && !path.startsWith("/v1/app/inbox"));
+// The shell's own reads (the nav, the inbox badge, and the sidebar's active work under Workspace) are not the page's.
+const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && path !== "/v1/app/sessions" && !path.startsWith("/v1/app/inbox"));
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 const heldStates = z.array(z.object({ id: z.string(), section: z.number(), classification: z.string(), fallback: z.string() })).parse(JSON.parse(readFileSync("tests/web/read-only/company-admin-read/held-states.json", "utf8")));
