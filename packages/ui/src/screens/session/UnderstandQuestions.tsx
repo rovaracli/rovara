@@ -13,6 +13,7 @@ import { TextArea } from "../../design/TextArea.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import type { ReadSession } from "./SessionHeader.js";
 import type { ReadTask } from "./workspace-types.js";
+import { QuestionTabs } from "./QuestionTabs.js";
 import "./answer-form.css";
 
 /** A question as the view carries it (a model's words: bounded and cleaned by the server, shown here only through the safe text component). */
@@ -34,7 +35,7 @@ const countWords = (count: number): string => count === 1 ? "1 question" : Strin
  * a model's words and are shown only through the safe text component. Sending posts once with the round and the workflow revision this page read; a server that says the questions moved on
  * is shown as "already answered" and the session is read again. The component stays mounted when the questions go, so that sentence (or "Answers sent") is still there to read.
  */
-export function UnderstandQuestions({ session, task }: { session: ReadSession; task: ReadTask | undefined }) {
+export function UnderstandQuestions({ session, task, tabs = false }: { session: ReadSession; task: ReadTask | undefined; /** The live session view asks them as tabs (QuestionTabs); the task page as one form. */ tabs?: boolean }) {
  const [notice, setNotice] = useState<Notice>(), open = openQuestionsOf(task);
  const shown = notice !== undefined && (open === undefined || notice.round === open.round) ? notice : undefined;
  const note = shown && <p role="status" className="rv-answer-note"><VisibleText text={shown.text} /></p>;
@@ -43,7 +44,7 @@ export function UnderstandQuestions({ session, task }: { session: ReadSession; t
  return <section aria-label="Questions from Rovara" className="rv-questions">
   <h3>Rovara has {countWords(open.questions.length)} before it plans this</h3>
   {note}
-  {mayAnswer ? <QuestionForm key={open.round + ":" + open.revision} session={session} open={open} onNotice={text => setNotice({ round: open.round, text })} /> : <>
+  {mayAnswer ? <QuestionForm key={open.round + ":" + open.revision} tabs={tabs} session={session} open={open} onNotice={text => setNotice({ round: open.round, text })} /> : <>
    <ol className="rv-question-list">{open.questions.map(question => <li key={question.id}><span><VisibleText text={question.text} /></span>{question.options && <ul>{question.options.map(option => <li key={option.id}><VisibleText text={option.label} />{question.recommended === option.id && <span className="rv-muted"> Recommended</span>}</li>)}</ul>}</li>)}</ol>
    <p className="rv-muted">{onMac ? "This session runs on a Mac now, so its questions can't be answered from here." : <>Waiting for <VisibleText text={session.owner.name} /> to answer</>}</p>
   </>}
@@ -53,7 +54,8 @@ export function UnderstandQuestions({ session, task }: { session: ReadSession; t
 /** What an answer form sends: the session page's body, the same on the Work list and Home (`POST …/answers`). */
 export interface AnswersSendBody { requestId: string; round: number; revision: number; answers: Array<{ questionId: string; optionId?: string; text?: string }> }
 
-function QuestionForm({ session, open, onNotice }: { session: ReadSession; open: Open; onNotice: (text: string) => void }) {
+function QuestionForm({ session, open, onNotice, tabs }: { session: ReadSession; open: Open; onNotice: (text: string) => void; tabs: boolean }) {
+ const Form = tabs ? QuestionTabs : AnswerForm;
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const key = ["session", session.sessionId], identity = useSessionIdentity(host), saved = useSessionRequest(host, identity.data, session.sessionId + ":answers:" + open.round);
  const [failed, setFailed] = useState(false);
@@ -63,7 +65,7 @@ function QuestionForm({ session, open, onNotice }: { session: ReadSession; open:
  }
  return <>
  {saved.request !== undefined && identity.data !== undefined && <ClarificationResponseStatusView status={failed ? "failed" : "pending"} round={open.round} identity={identity.data} retained={{ ...identity.data, round: open.round, answers: (saved.request.body.answers as AnswersSendBody["answers"]).map(answer => answer.text ?? answer.optionId ?? "") }} onCheck={() => { void check(); }} />}
- <AnswerForm open={open} locked={identity.data === undefined || saved.request !== undefined || saved.storageError !== undefined}
+ <Form open={open} locked={identity.data === undefined || saved.request !== undefined || saved.storageError !== undefined}
   send={async body => {
    if (identity.data === undefined || saved.scope === undefined || saved.request !== undefined) throw new ApiError(409, "PENDING", "Check this question round before submitting again.");
    await readSessionIdentity(host);assertSessionIdentity(host, identity.data);

@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+// The live session view a session opens on: the request, then what the agent does as it happens, with whatever needs the person in a dock at the bottom
+// (the agent's questions as tabs, a decision card); the full task page is one link away (`?view=details`).
+import { expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { SessionStreamScreen, STREAM_EMPTY } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { fakeHost } from "./support/fake-host.js";
+import { meFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { workspaceFixture } from "./support/workspace-fixture.js";
+import { understandSession } from "./support/understand-fixture.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+type Session = ReturnType<typeof workspaceFixture>;
+const evt = (n: number) => "evt_" + n.toString(16).padStart(24, "0");
+const line = (n: number, codeKind: string, text: string, type = codeKind === "status" || codeKind === "error" ? "status" : "step") => ({ eventId: evt(n), at: `2026-11-27T10:0${String(n)}:00.000Z`, type, actor: { kind: type === "status" ? "system" : "agent" }, codeKind, text });
+
+function mount(first: Session, options: { events?: unknown[]; path?: string; answers?: () => { status: number; body: unknown } } = {}) {
+ let live: Session = first, events = options.events ?? [];
+ const f = fakeHost(async r => {
+  if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events } };
+  if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
+  if (r.path.endsWith("/answers") && r.method === "POST") return options.answers?.() ?? { status: 200, body: { session: live } };
+  return { status: 200, body: { session: live } };
+ });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: [options.path ?? "/s/" + SESSION_FIXTURE_ID] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { ...f, query, router, set(next: Session) { live = next; }, push(next: unknown[]) { events = next; }, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+
+it("opens on the stream: the request first, then each line the agent wrote, told apart by kind", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "status", "Worker status: RUNNING"), line(2, "tool", "Read src/refund.ts"), line(3, "message", "The refund runs twice when the retry fires."), line(4, "error", "the check failed")] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(5));
+ const items = within(log).getAllByRole("listitem");
+ expect(items.map(item => item.getAttribute("data-kind"))).toEqual(["request", "status", "tool", "message", "error"]);
+ expect(items[0]!.textContent).toContain("Fix duplicate refunds");
+ expect(items[2]!.textContent).toContain("Read src/refund.ts");
+ expect(screen.getByTestId("session-stream")).toBeTruthy();
+ expect(screen.queryByTestId("task-page")).toBeNull();
+ f.close();
+});
+
+it("adds new lines as the agent writes them", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "tool", "Read src/refund.ts")] });
+ const log = await screen.findByRole("log");
+ await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(2));
+ f.push([line(1, "tool", "Read src/refund.ts"), line(2, "tool", "Edited src/refund.ts")]);
+ await act(async () => { await f.query.invalidateQueries({ queryKey: ["session", SESSION_FIXTURE_ID, "events"] }); });
+ await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(3));
+ expect(log.textContent).toContain("Edited src/refund.ts");
+ f.close();
+});
+
+it("says it is waiting for the agent's first update while there are no lines yet, and that nothing needs the person", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ expect((await screen.findByTestId("session-stream-empty")).textContent).toBe(STREAM_EMPTY);
+ expect(screen.getByTestId("session-dock").textContent).toContain("Nothing needs you right now.");
+ f.close();
+});
+
+it("links to the full task page, which ?view=details opens", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ const link = await screen.findByTestId("session-details-link");
+ expect(link.getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
+ f.close();
+ const g = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ expect(await screen.findByTestId("task-page")).toBeTruthy();
+ expect(screen.queryByTestId("session-stream")).toBeNull();
+ g.close();
+});
+
+it("asks the agent's questions as tabs in the dock, and sends the answers once", async () => {
+ const f = mount(understandSession());
+ const dock = await screen.findByTestId("session-dock");
+ const tabs = await within(dock).findAllByRole("tab");
+ expect(tabs).toHaveLength(3);
+ expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+ fireEvent.click(within(dock).getByRole("radio", { name: /The refunds table/u }));
+ await waitFor(() => expect(within(dock).getAllByRole("tab")[1]!.getAttribute("aria-selected")).toBe("true"));
+ fireEvent.change(within(dock).getByLabelText("Your answer"), { target: { value: "Yes, last year's" } });
+ fireEvent.click(within(dock).getByRole("button", { name: "Review" }));
+ fireEvent.click(within(dock).getByRole("button", { name: "Send answers" }));
+ await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.method === "POST" && r.path.endsWith("/answers"))).toBe(true));
+ const sent = f.request.mock.calls.map(([r]) => r).find(r => r.method === "POST" && r.path.endsWith("/answers"))!;
+ expect(sent.body).toMatchObject({ round: 1, revision: 4, answers: [{ questionId: "q1", optionId: "b" }, { questionId: "q2", text: "Yes, last year's" }] });
+ f.close();
+});
+
+it("says the task finished in the dock once it ended, with the way to its changes", async () => {
+ const f = mount(workspaceFixture({ status: "succeeded" }, { status: "SUCCEEDED" }));
+ const dock = await screen.findByTestId("session-dock");
+ await waitFor(() => expect(dock.textContent).toContain("This task finished."));
+ expect(within(dock).getByRole("link", { name: "See the changes, proof and pull request" }).getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
+ f.close();
+});

@@ -80,7 +80,7 @@ async function mount(task: CodeTask, preview = false, pending = false, taskAddre
  const path = preview ? "/app/live" : "/app/sessions/:id";
  const leaf = appRoutes(nav.features).find(route => route.path === "/app")!.children!.find(route => route.path === (preview ? "live" : "sessions/:id"))!;
  const taskLeaf = appRoutes(nav.features).find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path, lazy: leaf.lazy! }, ...(preview ? [{ path: "/app/sessions/:id", lazy: taskLeaf.lazy! }] : [])], { initialEntries: [preview ? "/app/live?task=" + task.taskId : "/app/sessions/" + (taskAddress ? task.taskId : SESSION_FIXTURE_ID)] });
+ const router = createMemoryRouter([{ path, lazy: leaf.lazy! }, ...(preview ? [{ path: "/app/sessions/:id", lazy: taskLeaf.lazy! }] : [])], { initialEntries: [preview ? "/app/live?task=" + task.taskId : "/app/sessions/" + (taskAddress ? task.taskId : SESSION_FIXTURE_ID + "?view=details")] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { close() { ui.unmount();router.dispose();query.clear(); } };
@@ -112,6 +112,8 @@ it("a core task's open PR is shown once on its page, including when opened from 
    if (preview) {
     await screen.findByTestId("pane-title");
     fireEvent.click(screen.getByRole("link", { name: "Open task" }));
+    // The task opens on its live stream; its Details link is the full page.
+    fireEvent.click(await screen.findByTestId("session-details-link", {}, { timeout: 15_000 }));
    }
    await screen.findByTestId("session-title", {}, { timeout: 15_000 });
    fireEvent.click((await screen.findByText("Plan and changes", { selector: "strong" })).closest("summary")!);

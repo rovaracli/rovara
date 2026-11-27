@@ -1137,8 +1137,8 @@ describe("the Conversation: timeline and comments (Rovara-cloud#24)", () => {
   it("answers the timeline from Code's task events: oldest first, agent steps and system lines, cleaned, with stable ids and a cursor", async () => {
     const { call, ada, sessionId } = await begin();
     const page = SessionEventPageSchema.parse(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/events`, { cookie: ada.cookie }))!.body));
-    expect(page.events.map((event) => [event.type, event.actor?.kind, event.text])).toEqual([
-      ["status", "system", "Worker status: RUNNING"], ["step", "agent", "Edited README.md"], ["status", "system", "the check failed"],
+    expect(page.events.map((event) => [event.type, event.actor?.kind, event.codeKind, event.text])).toEqual([
+      ["status", "system", "status", "Worker status: RUNNING"], ["step", "agent", "tool", "Edited README.md"], ["status", "system", "error", "the check failed"],
     ]);
     const again = SessionEventPageSchema.parse(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/events`, { cookie: ada.cookie }))!.body));
     expect(again.events.map((event) => event.eventId)).toEqual(page.events.map((event) => event.eventId));

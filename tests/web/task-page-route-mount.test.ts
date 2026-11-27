@@ -3,17 +3,17 @@ import { expect, it } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { appRoutes } from "../../packages/ui/src/routes.js";
-import { SessionScreen } from "../../packages/ui/src/screens/session/SessionScreen.js";
+import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { navFixture } from "./support/fixtures.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 const routes = () => appRoutes(navFixture().features);
-it.each(["/app/sessions/:id", "/s/:id"])("%s mounts the rebuilt task page lazy leaf", async path => {
+it.each(["/app/sessions/:id", "/s/:id"])("%s mounts the live session view's lazy leaf (the task page is its ?view=details)", async path => {
  const tree = routes();
  const leaf = path === "/s/:id" ? tree.find(route => route.path === path)!.children![0]! : tree.find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
  const resolved = await (leaf.lazy as () => Promise<{ Component: unknown }>)();
- expect(resolved.Component).toBe(SessionScreen);
+ expect(resolved.Component).toBe(SessionStreamScreen);
 });
 it("retires the preview by replacing its address with the real share route, preserving URL context", async () => {
  const preview = routes().find(route => route.path === "/app")!.children!.find(route => route.path === "task-preview/:id")!;

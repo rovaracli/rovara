@@ -461,7 +461,7 @@ describe("the view schemas", () => {
     expect(Object.keys(SessionTileSchema.shape).sort()).toEqual([
       "agent", "contractVersion", "createdAt", "endedAt", "kind", "level", "money", "owner", "ownerLeft", "project", "revision", "sessionId", "summary", "title", "updatedAt", "where",
     ]);
-    expect(Object.keys(SessionEventSchema.shape).sort()).toEqual(["actor", "at", "eventId", "messageId", "source", "text", "type"]);
+    expect(Object.keys(SessionEventSchema.shape).sort()).toEqual(["actor", "at", "codeKind", "eventId", "messageId", "source", "text", "type"]);
   });
 
   it("accepts a current view, tile and event page with the strict and the reader schemas", () => {
