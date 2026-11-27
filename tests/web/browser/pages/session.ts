@@ -1,6 +1,20 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ROUTES } from "./routes.js";
 
+/**
+ * Press what starts a task: its session opens in a new tab, on its live stream (checked there, then the tab is closed), and the page it was started from
+ * says so; that page follows its "Open it here" link, so the spec goes on in the same tab.
+ */
+export async function startsInNewTab(page: Page, press: () => Promise<void>): Promise<void> {
+  const opened = page.waitForEvent("popup");
+  await press();
+  const tab = await opened;
+  await tab.waitForURL(SessionPage.SHARE_ADDRESS);
+  await expect(tab.getByTestId("session-stream")).toBeVisible();
+  await tab.close();
+  await page.getByTestId("session-opened-in-tab").getByRole("link", { name: "Open it here" }).click();
+}
+
 /** A task's page (the web app calls a task and its page a session). */
 export class SessionPage {
   readonly page: Page;
@@ -36,8 +50,19 @@ export class SessionPage {
   decision(name = "Your decision"): Locator {
     return this.pane.getByRole("region", { name, exact: true });
   }
+  /** The live stream a session opens on; its Details link is the full task page. */
+  get stream(): Locator { return this.page.getByTestId("session-stream"); }
+  /** From the live stream to the full task page (no change when already there). */
+  async details(): Promise<void> {
+    // Either view first: a task opened by its own id (no session) is already the task page.
+    await expect(this.page.getByTestId("task-page").or(this.stream).first()).toBeVisible();
+    if (await this.page.getByTestId("task-page").count() > 0) return;
+    await this.page.getByTestId("session-details-link").click();
+    await expect(this.page.getByTestId("task-page")).toBeVisible();
+  }
   /** Open the rebuilt page's disclosure before driving its existing controls. */
   async openSection(name: string): Promise<void> {
+    await this.details();
     const section = this.page.getByTestId("task-page").locator("details").filter({ has: this.page.locator("summary strong", { hasText: new RegExp(`^${name}$`, "u") }) }).first();
     if (await section.getAttribute("open") === null) await section.locator(":scope > summary").click();
   }
@@ -46,6 +71,7 @@ export class SessionPage {
     await this.step(label).click();
   }
   async taskAction(name: string): Promise<void> {
+    await this.details();
     await this.page.getByRole("button", { name: "Task actions", exact: true }).click();
     await this.page.getByRole("menuitem", { name, exact: true }).click();
   }
@@ -87,6 +113,7 @@ export class PeoplePanel {
     this.message = this.panel.getByTestId("people-message");
   }
   async open(): Promise<void> {
+    await new SessionPage(this.page).details();
     const section = this.page.getByTestId("task-page").locator("details.rv-task-section").filter({ has: this.panel });
     if (await section.getAttribute("open") === null) await section.locator(":scope > summary").click();
     await this.panel.locator("summary").click();

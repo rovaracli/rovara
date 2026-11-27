@@ -49,6 +49,24 @@ it("posts the text to the project's code route and opens the returned session", 
  expect(posts(f)).toHaveLength(1);expect(posts(f)[0]).toMatchObject({ path: CODE, body: { input: { text: "Fix the duplicate refunds" }, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
  expect(Object.keys(posts(f)[0]!.body as object).sort()).toEqual(["input", "requestId"]);f.close();
 });
+it("opens the started session in a new browser tab, keeps this page, and empties the box for the next task", async () => {
+ const f = setup(), navigate = vi.spyOn(f.host, "navigate"), openTab = vi.fn(() => true);f.host.openTab = openTab;
+ const input = await box();fireEvent.change(input, { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ await waitFor(() => expect(openTab).toHaveBeenCalledWith("/s/" + id));
+ expect(navigate).not.toHaveBeenCalled();
+ const note = await screen.findByTestId("session-opened-in-tab");
+ expect(note.textContent).toBe("Your task is running in a new tab. Open it here");
+ expect(screen.getByRole("link", { name: "Open it here" }).getAttribute("href")).toBe("/s/" + id);
+ expect((input as HTMLTextAreaElement).value).toBe("");expect((input as HTMLTextAreaElement).disabled).toBe(false);
+ f.close();
+});
+it("opens the session here when the browser blocks the new tab", async () => {
+ const f = setup(), navigate = vi.spyOn(f.host, "navigate"), openTab = vi.fn(() => false);f.host.openTab = openTab;
+ fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));
+ expect(openTab).toHaveBeenCalledOnce();expect(screen.queryByTestId("session-opened-in-tab")).toBeNull();
+ f.close();
+});
 for (const modifier of ["metaKey", "ctrlKey"] as const) it("submits with " + modifier + "+Enter but not with a bare Enter", async () => {
  const f = setup(), navigate = vi.spyOn(f.host, "navigate"), input = await box();
  fireEvent.change(input, { target: { value: "Add a retry" } });fireEvent.keyDown(input, { key: "Enter" });expect(posts(f)).toHaveLength(0);

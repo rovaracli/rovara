@@ -6,6 +6,9 @@ import type { SessionComment } from "./work-sessions.js";
 /** One line of a Code task's events (Code's DeveloperTaskEventSchema). */
 export interface CodeTaskEvent { at: string; kind: string; text: string }
 
+/** The kinds of Code event line the app tells apart (the stream shows a tool call, a message and a progress note differently). */
+const CODE_KINDS = ["status", "progress", "tool", "message", "error"] as const;
+
 /** The app's limits (agent-sessions.ts): an event's text, a page of events, a comment's text, a page of comments. */
 export const EVENT_TEXT_MAX = 500;
 export const EVENTS_PAGE_MAX = 200;
@@ -37,7 +40,8 @@ export function timelineOf(events: readonly CodeTaskEvent[]) {
       const count = (seen.get(key) ?? 0) + 1;
       seen.set(key, count);
       const eventId = `evt_${createHash("sha256").update(`${key}\u0000${String(count)}`).digest("hex").slice(0, 24)}`;
-      return [{ eventId, at: new Date(event.at).toISOString(), type: system ? "status" as const : "step" as const, actor: { kind: system ? "system" as const : "agent" as const }, text }];
+      const codeKind = CODE_KINDS.find((kind) => kind === event.kind);
+      return [{ eventId, at: new Date(event.at).toISOString(), type: system ? "status" as const : "step" as const, actor: { kind: system ? "system" as const : "agent" as const }, ...(codeKind === undefined ? {} : { codeKind }), text }];
     });
 }
 

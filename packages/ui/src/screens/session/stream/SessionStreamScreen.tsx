@@ -1,0 +1,184 @@
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ReadAppNav } from "@agentx/contracts/web";
+import { useAppHost } from "../../../host.js";
+import { ApiError } from "../../../api/errors.js";
+import { useSession, useSessionTimeline } from "../../../api/sessions.js";
+import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
+import { useSessionIdentity } from "../../../api/session-safety.js";
+import { hasPrFeedback } from "../../../api/pr-feedback.js";
+import { createRealtimeClient } from "../../../realtime/client.js";
+import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
+import { NotFound } from "../../../shell/NotFound.js";
+import { Button } from "../../../design/Button.js";
+import { DecisionCard } from "../../../design/DecisionCard.js";
+import { Skeleton } from "../../../design/Skeleton.js";
+import { VisibleText, visibleText } from "../../../design/VisibleText.js";
+import { ConfirmationDialogScope } from "../../../design/ConfirmationDialog.js";
+import { stripTerminalEscapes } from "../../../text/terminal.js";
+import { useDecisionActions } from "../../home/NeedsYou.js";
+import { SessionScreen } from "../SessionScreen.js";
+import { SessionHeader, statusWords, type ReadSession } from "../SessionHeader.js";
+import { SessionControls } from "../SessionControls.js";
+import { TaskPageBoundary } from "../task-page-policy.js";
+import { TaskSlotsProvider } from "../task-slots.js";
+import { TaskSetupOverlay, useTaskSetup } from "../TaskSetupOverlay.js";
+import { TaskSessionEntryReadRecoveryView } from "../TaskSessionEntryReadRecoveryView.js";
+import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js";
+import { MergeSection, hasMergeSection } from "../MergeSection.js";
+import { workspaceTask, type ReadTask } from "../workspace-types.js";
+import { usePageVisible } from "../presence.js";
+import { talkScope } from "../talk-lifecycle.js";
+import { clockTime } from "../task-time.js";
+import "../session.css";
+import "../task-page.css";
+import "./session-stream.css";
+
+const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
+const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
+/** While the agent works, how often the stream asks for new lines in case a live notice is missed, and how often the session itself is read again. */
+export const STREAM_POLL_MS = 4_000;
+export const SESSION_POLL_MS = 15_000;
+const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
+/** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
+const WORKING = new Set(["starting", "running"]);
+const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
+export const STREAM_EMPTY = "Waiting for the agent's first update.";
+export const WORKING_WORDS = "Rovara is working on it.";
+
+/** The page a session opens on: the live stream. `?view=details` (and a task address with no session) is the full task page. */
+export function SessionStreamScreen() {
+ const id = useParams().id ?? "", [search] = useSearchParams();
+ if (!SESSION_ID.test(id) || search.get("view") === "details") return <SessionScreen />;
+ return <ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope>;
+}
+
+/** The full task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`). */
+export const detailsHref = (pathname: string) => pathname + "?view=details";
+
+function SessionStream({ id }: { id: string }) {
+ const host = useAppHost(), query = useQueryClient(), visible = usePageVisible(), identity = useSessionIdentity(host), details = detailsHref(useLocation().pathname);
+ const scope = identity.data === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, id);
+ const read = useSession(id, true, scope), session = read.isError ? undefined : read.data, ready = session !== undefined;
+ const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
+ const [connection, setConnection] = useState("connecting");
+ const { end: followEnd, unseen, jump } = useFollow(timeline.events.length);
+ const active = session !== undefined && ACTIVE.has(session.status);
+ useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(session.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
+ useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
+ // A live notice can be missed: while the agent works and the page is in view, new lines and the session are asked for again now and then.
+ useEffect(() => {
+  if (!visible || !active) return;
+  const lines = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }, STREAM_POLL_MS);
+  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true });void query.invalidateQueries({ queryKey: ["decisions"] }); }, SESSION_POLL_MS);
+  return () => { clearInterval(lines);clearInterval(whole); };
+ }, [visible, active, id, query]);
+ const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
+ const setup = useTaskSetup({ status: read.data?.status, createdAt: read.data?.createdAt, readFailed: read.isError, visible, refresh: refreshSetup });
+ const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
+
+ const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
+ if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
+ if (read.isPending) return <section className="rv-stream"><h1 tabIndex={-1}>Session</h1><Skeleton label="Loading the session" /></section>;
+ if (read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
+ if (session === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
+
+ const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
+ const controls = <div className="rv-stream-controls">
+  <Link className="rv-button rv-button-quiet" to={details} data-testid="session-details-link">Details</Link>
+  <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
+ </div>;
+ return <section className="rv-stream" data-testid="session-stream">
+  {setupOverlay}
+  <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
+  <StreamLog session={session} events={timeline.events} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+  <div className="rv-stream-dock" data-testid="session-dock">
+   {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
+   <h2 className="rv-visually-hidden">What needs you</h2>
+   <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />
+  </div>
+  <div ref={followEnd} className="rv-stream-end" />
+ </section>;
+}
+
+type StreamEvent = ReturnType<typeof useSessionTimeline>["events"][number];
+/** How a line of the stream looks: a tool call, the agent's own words, a progress note, a status change or an error. */
+export function lineKind(event: StreamEvent): "tool" | "message" | "progress" | "status" | "error" {
+ // A kind this build does not know (the reader keeps it as "unknown") reads as the plain line its type says.
+ if (event.codeKind !== undefined && event.codeKind !== "unknown") return event.codeKind;
+ return event.type === "status" ? "status" : "progress";
+}
+
+/**
+ * Follows the newest line while the reader is at the end of the page (the end marker sits under the dock, so the dock never covers the newest line); once
+ * they scroll up it stays put and counts the lines that came in, for a jump back down.
+ */
+function useFollow(count: number) {
+ const end = useRef<HTMLDivElement>(null), [atEnd, setAtEnd] = useState(true), [unseen, setUnseen] = useState(0), seen = useRef(count);
+ useEffect(() => {
+  const target = end.current;
+  if (target === null || typeof IntersectionObserver === "undefined") return;
+  const observer = new IntersectionObserver(entries => { const visible = entries.some(entry => entry.isIntersecting);setAtEnd(visible);if (visible) setUnseen(0); });
+  observer.observe(target);return () => observer.disconnect();
+ }, []);
+ useLayoutEffect(() => {
+  const added = count - seen.current;seen.current = count;
+  if (added <= 0) return;
+  if (atEnd) end.current?.scrollIntoView?.({ block: "end" });else setUnseen(old => old + added);
+ }, [count, atEnd]);
+ const jump = () => { end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });setUnseen(0); };
+ return { end, unseen: atEnd ? 0 : unseen, jump };
+}
+
+/** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
+function StreamLog({ session, events, loading, failed, onReload }: { session: ReadSession; events: readonly StreamEvent[]; loading: boolean; failed: boolean; onReload: () => void }) {
+ return <div className="rv-stream-body">
+  <h2 className="rv-visually-hidden">Activity</h2>
+  <div role="log" aria-label="What the agent is doing" data-testid="session-stream-log"><ol className="rv-stream-log">
+   <li className="rv-stream-line" data-kind="request"><span className="rv-stream-who">{session.you.owner ? "You asked" : visibleText(session.owner.name) + " asked"}</span><p><VisibleText text={session.title} /></p></li>
+   {events.map(event => {
+    const kind = lineKind(event), time = clockTime(event.at);
+    return <li key={event.eventId} className="rv-stream-line" data-kind={kind}>
+     <span className="rv-stream-mark" aria-hidden="true" />
+     <p><VisibleText text={stripTerminalEscapes(event.text)} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+    </li>;
+   })}
+  </ol></div>
+  {loading && <Skeleton label="Loading the agent's activity" />}
+  {failed && <p role="alert" className="rv-stream-note">Rovara couldn't read the agent's activity. <Button variant="quiet" onClick={onReload}>Try again</Button></p>}
+  {!loading && !failed && events.length === 0 && WORKING.has(session.status) && <p className="rv-muted rv-stream-note" data-testid="session-stream-empty">{STREAM_EMPTY}</p>}
+  {WORKING.has(session.status) && events.length > 0 && <p className="rv-stream-working" aria-hidden="true"><span className="rv-stream-pulse" />{session.step === undefined ? WORKING_WORDS : <VisibleText text={session.step} />}</p>}
+ </div>;
+}
+
+/**
+ * What the session needs from the person, at the bottom of the page: the agent's questions (as tabs), a decision waiting for them (a plan to approve,
+ * review findings, a merge), the pull request's feedback or its merge; otherwise one line on where the task is.
+ */
+function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, onCheck }: { session: ReadSession; task: ReadTask | undefined; card: ReadDecision | undefined; detailsHref: string; onDecided: () => void; readFailed: boolean; onCheck: () => void }) {
+ const actionsFor = useDecisionActions();
+ const actions = useMemo(() => {
+  if (card === undefined) return undefined;
+  const base = actionsFor(card);
+  return {
+   ...base,
+   onApprove: async (...args: Parameters<typeof base.onApprove>) => { const result = await base.onApprove(...args);if (result.kind === "decided") onDecided();return result; },
+   onRequestChanges: async (...args: Parameters<typeof base.onRequestChanges>) => { const result = await base.onRequestChanges(...args);if (result.kind === "decided") onDecided();return result; },
+   onReject: async (...args: Parameters<typeof base.onReject>) => { const result = await base.onReject(...args);if (result.kind === "decided") onDecided();return result; },
+   onChoose: async (...args: Parameters<typeof base.onChoose>) => { await base.onChoose(...args);onDecided(); },
+  };
+ }, [card, actionsFor, onDecided]);
+ if (task !== undefined && openQuestionsOf(task) !== undefined) return <div className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></div>;
+ if (card !== undefined && actions !== undefined) return <div className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} /></div>;
+ if (hasPrFeedback(session)) return <div className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></div>;
+ if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <div className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></div>;
+ const ended = ENDED_WORDS[session.status];
+ return <div className="rv-stream-status" data-prompt="status" role="status">
+  {ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
+   : WORKING.has(session.status) ? <p><span className="rv-stream-pulse" aria-hidden="true" />{session.status === "starting" ? "Setting up the workspace." : WORKING_WORDS} Nothing needs you right now.</p>
+   : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
+ </div>;
+}

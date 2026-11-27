@@ -58,7 +58,7 @@ function mount(live = false, peopleServed = true, where?: { kind: "mac"; label: 
  // Use the real lazy leaves: changing a production route must break parity.
  const routes = appRoutes(navFixture().features), app = routes.find(route => route.path === "/app")!;
  const leaf = live ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION] });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION + "?view=details"] });
  const tree = () => h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) });
  const ui = renderUi(tree());
  const writes = () => f.request.mock.calls.map(([r]) => r).filter(r => r.method !== "GET" && !r.path.endsWith("/presence"));

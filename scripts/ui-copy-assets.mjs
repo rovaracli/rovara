@@ -15,6 +15,9 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  "design/parts/shell-gallery.css",
  // The full-screen blocking progress screen (task setup).
  "design/parts/blocking-progress.css",
+ // The live session view (the stream and its prompt dock) and the agent's questions as tabs.
+ "screens/session/stream/session-stream.css",
+ "screens/session/question-tabs.css",
  // Lane B: allowed-websites editor, shared by admin and own-project surfaces.
  "screens/admin/projects/allowed-websites.css",
  "screens/admin/projects/project-slack.css",

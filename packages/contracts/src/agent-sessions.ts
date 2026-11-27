@@ -201,6 +201,9 @@ export const SESSION_EVENT_TYPES = [
 
 export const SESSION_EVENT_SOURCES = ["app", "slack", "linear", "mac", "page"] as const;
 
+/** The kinds of line Code keeps in a task's events (Code's DeveloperTaskEventSchema `kind`). */
+export const SESSION_EVENT_CODE_KINDS = ["status", "progress", "tool", "message", "error"] as const;
+
 /**
  * One line of a session's timeline, at `EVENT#<at>#<eventId>`. Events are ordered by `at`, then `eventId`; a page's cursor is the last item's
  * sort key. Once early events expire, the first readable event may come after `started` (owner answer 8).
@@ -219,6 +222,8 @@ export const SessionEventSchema = z
       .optional(),
     source: z.enum(SESSION_EVENT_SOURCES).optional(),
     messageId: SessionMessageIdSchema.optional(),
+    /** What kind of line Code's task event was (a tool call, the agent's message, a progress note, an error), when the timeline came from Code's events. */
+    codeKind: z.enum(SESSION_EVENT_CODE_KINDS).optional(),
     text: blockText(SESSION_EVENT_TEXT_MAX),
   })
   .strict();

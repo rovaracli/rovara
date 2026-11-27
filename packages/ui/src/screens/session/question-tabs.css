@@ -1,0 +1,35 @@
+/* QuestionTabs: the agent's questions as tabs (one per question, then Review and send), Claude Code style. */
+.rv-qtabs{display:grid;gap:var(--rv-space-3);min-width:0}
+.rv-qtabs-bar{display:flex;gap:var(--rv-space-1);overflow-x:auto;padding-bottom:2px;border-bottom:1px solid var(--rv-border);scrollbar-width:thin}
+.rv-qtab{display:inline-flex;align-items:center;gap:var(--rv-space-2);flex:0 0 auto;max-width:240px;min-height:36px;padding:var(--rv-space-1) var(--rv-space-3);border:1px solid transparent;border-bottom:0;border-radius:var(--rv-radius-sm) var(--rv-radius-sm) 0 0;background:none;color:var(--rv-text-muted);font:inherit;font-size:var(--rv-font-sm);cursor:pointer}
+.rv-qtab:hover{color:var(--rv-text);background:var(--rv-bg-sunken)}
+.rv-qtab[aria-selected="true"]{color:var(--rv-text);background:var(--rv-bg-raised);border-color:var(--rv-border);margin-bottom:-3px;padding-bottom:calc(var(--rv-space-1) + 3px);font-weight:600}
+.rv-qtab:focus-visible{outline:2px solid var(--rv-focus);outline-offset:-2px}
+.rv-qtab-mark{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;border:1px solid var(--rv-border-strong);font-family:var(--rv-font-mono);font-size:var(--rv-font-xs);flex:0 0 auto}
+.rv-qtab[data-answered] .rv-qtab-mark{background:var(--rv-status-done-bg);border-color:var(--rv-status-done);color:var(--rv-status-done)}
+.rv-qtab-review .rv-qtab-mark{border-style:dashed}
+.rv-qtab-words{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rv-qtabs-panel{display:grid;gap:var(--rv-space-3);min-width:0}
+.rv-qtabs-panel:focus-visible{outline:2px solid var(--rv-focus);outline-offset:2px}
+.rv-qtabs-count{margin:0;color:var(--rv-text-subtle);font-size:var(--rv-font-xs);text-transform:uppercase;letter-spacing:.04em}
+.rv-qtabs-question{margin:0;font-size:var(--rv-font-md);font-weight:600;overflow-wrap:anywhere}
+.rv-qtabs-options{display:grid;gap:var(--rv-space-2)}
+.rv-qoption{display:flex;align-items:center;gap:var(--rv-space-3);width:100%;min-height:44px;padding:var(--rv-space-2) var(--rv-space-3);border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg);color:var(--rv-text);font:inherit;text-align:left;cursor:pointer}
+.rv-qoption:hover:not(:disabled){border-color:var(--rv-border-strong);background:var(--rv-bg-sunken)}
+.rv-qoption[aria-checked="true"]{border-color:var(--rv-accent);background:var(--rv-accent-soft)}
+.rv-qoption:focus-visible{outline:2px solid var(--rv-focus);outline-offset:1px}
+.rv-qoption:disabled{cursor:default;opacity:.7}
+.rv-qoption-key{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:var(--rv-radius-sm);border:1px solid var(--rv-border-medium);font-family:var(--rv-font-mono);font-size:var(--rv-font-xs);color:var(--rv-text-muted);flex:0 0 auto}
+.rv-qoption[aria-checked="true"] .rv-qoption-key{background:var(--rv-accent);border-color:var(--rv-accent);color:var(--rv-on-accent)}
+.rv-qoption-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.rv-qoption-recommended{flex:0 0 auto;padding:0 var(--rv-space-2);border-radius:999px;background:var(--rv-bg-sunken);color:var(--rv-text-muted);font-size:var(--rv-font-xs)}
+.rv-qtabs-own{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
+.rv-qtabs-text.rv-input{width:100%;min-width:0;min-height:64px;resize:vertical}
+.rv-qtabs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-3)}
+.rv-qtabs-hint{font-size:var(--rv-font-xs)}
+.rv-qtabs-review{display:grid;gap:var(--rv-space-3);margin:0;padding-left:var(--rv-space-5)}
+.rv-qtabs-review li{display:grid;gap:var(--rv-space-1);overflow-wrap:anywhere}
+.rv-qtabs-review-question{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+.rv-qtabs-review-missing{color:var(--rv-status-needs-you)}
+.rv-qtabs .rv-link-button{padding:0;border:0;background:none;color:var(--rv-accent-text);font:inherit;font-size:var(--rv-font-sm);text-decoration:underline;cursor:pointer}
+@media (max-width:600px){.rv-qtab{max-width:160px}}
