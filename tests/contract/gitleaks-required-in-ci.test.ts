@@ -21,8 +21,8 @@ describe("gitleaks is required in CI", () => {
 
   it("the gitleaks job downloads the pinned archive once per run, and the shards restore, re-check and install it", () => {
     const wf = workflow();
-    // read as text: importing infra/lib/cloud-release-actions.ts needs the built packages
-    const pinned = /GITLEAKS_VERSION: "([0-9.]+)"/u.exec(readFileSync("infra/lib/cloud-release-actions.ts", "utf8"))?.[1];
+    // read as text: importing infra/lib/cloud-release-pipeline.ts needs the built packages
+    const pinned = /GITLEAKS_VERSION: "([0-9.]+)"/u.exec(readFileSync("infra/lib/cloud-release-pipeline.ts", "utf8"))?.[1];
     expect(pinned).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/u);
     expect(wf.env?.GITLEAKS_VERSION).toBe(pinned);
     expect(wf.env?.GITLEAKS_SHA256).toMatch(/^[0-9a-f]{64}$/u);

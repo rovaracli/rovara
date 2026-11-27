@@ -8,7 +8,9 @@ import { stageOf } from "../lib/manifest.ts";
 import { baseUrlFromOutputs, startReleaseCheck } from "../lib/releasecheck.ts";
 import { requireManifest } from "../lib/run.ts";
 import type { State } from "../lib/run.ts";
-import { SETTLE_TIMEOUT_SECONDS } from "./gateway.ts";
+
+/** How long a stack may take to settle after its change set executes. */
+export const SETTLE_TIMEOUT_SECONDS = 30 * 60;
 
 export async function webAppStep(ctx: StepContext, state: State): Promise<void> {
   const manifest = requireManifest(state);

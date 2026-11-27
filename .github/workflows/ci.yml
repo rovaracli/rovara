@@ -18,7 +18,7 @@ on:
 permissions:
   contents: read
 
-# The pinned gitleaks the secret-scan gate's real tests need: the same version as the release pipeline (infra/lib/cloud-release-actions.ts), and the sha256 gitleaks publishes for the linux x64
+# The pinned gitleaks the secret-scan gate's real tests need: the same version as the release pipeline (infra/lib/cloud-release-pipeline.ts), and the sha256 gitleaks publishes for the linux x64
 # archive (gitleaks_8.30.1_checksums.txt; its arm64 line equals the pipeline's pinned hash). A new version needs a new hash here and there. Downloaded once per run by the `gitleaks` job.
 env:
   GITLEAKS_VERSION: 8.30.1

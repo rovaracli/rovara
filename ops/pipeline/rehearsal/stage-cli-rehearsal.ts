@@ -28,7 +28,7 @@ import type { ChangeSetRecord, Gate, Manifest, Ports, StackPart } from "../types
 
 export const SCRATCH_PREFIX = "rovara-scratch-proof-";
 export const PROOF_ACCOUNT_ENV = "ROVARA_REHEARSAL_PROOF_ACCOUNT";
-const PARTS: readonly StackPart[] = ["gateway", "web", "app"];
+const PARTS: readonly StackPart[] = ["web", "app"];
 const SCRATCH_NAME = /^rovara-scratch-proof-[a-z0-9][a-z0-9-]{0,80}$/u;
 
 /** Refuses any stack name that is not a scratch one. Called before every CloudFormation call this script makes (the real ports are wrapped with it). */
@@ -46,8 +46,6 @@ export function guardPorts(ports: Ports): Ports {
       describeChangeSet: (s, n) => { assertScratchName(s); return c.describeChangeSet(s, n); },
       templateSha256: (s, n) => { assertScratchName(s); return c.templateSha256(s, n); },
       liveTemplateSha256: (s) => { assertScratchName(s); return c.liveTemplateSha256(s); },
-      templateBody: (s, n) => { assertScratchName(s); return c.templateBody(s, n); },
-      liveTemplateBody: (s) => { assertScratchName(s); return c.liveTemplateBody(s); },
       executeChangeSet: (s, n) => { assertScratchName(s); return c.executeChangeSet(s, n); },
       deleteChangeSet: (s, n) => { assertScratchName(s); return c.deleteChangeSet(s, n); },
       listChangeSetNames: (s) => { assertScratchName(s); return c.listChangeSetNames(s); },
@@ -61,10 +59,10 @@ export function scratchPrefixFor(now: Date): string {
   return `${SCRATCH_PREFIX}${now.toISOString().replace(/[-:T]/gu, "").slice(0, 14)}`;
 }
 
-/** The stage CLI's config with its three stacks renamed to scratch ones (the stack ids and everything else stay). */
+/** The stage CLI's config with its two stacks renamed to scratch ones (the stack ids and everything else stay). */
 export function scratchConfig(base: PipelineConfig, prefix: string): PipelineConfig {
   assertScratchName(prefix);
-  return { ...base, stackNames: { gateway: `${prefix}-{env}-gateway`, web: `${prefix}-{env}-web`, app: `${prefix}-{env}-app`, gatewayImages: `${prefix}-{env}-gateway-images` } };
+  return { ...base, stackNames: { web: `${prefix}-{env}-web`, app: `${prefix}-{env}-app` } };
 }
 
 /** One tiny template: N WaitConditionHandles (no permissions, no cost) and one output. Changing only `version` is a change set with no resource rows (the beta incident's shape). */
@@ -92,11 +90,11 @@ export function realRehearsalAws(ports: Ports, config: PipelineConfig, region: s
       assertScratchName(a.stack);
       const acct = await ports.sts.account();
       const role = `arn:aws:iam::${acct}:role/cdk-${config.bootstrapQualifier}-cfn-exec-role-${acct}-${region}`;
-      await ports.aws.json(["cloudformation", "create-change-set", "--stack-name", a.stack, "--change-set-name", a.name, "--change-set-type", a.type, "--template-body", a.template, "--role-arn", role, "--tags", `Key=rovara-rehearsal,Value=${a.tag}`], { env: await env(), profile: null });
+      await ports.aws.json(["cloudformation", "create-change-set", "--stack-name", a.stack, "--change-set-name", a.name, "--change-set-type", a.type, "--template-body", a.template, "--role-arn", role, "--tags", `Key=rovara-rehearsal,Value=${a.tag}`], { env: await env() });
     },
     async deleteStack(stack) {
       assertScratchName(stack);
-      await ports.aws.json(["cloudformation", "delete-stack", "--stack-name", stack], { env: await env(), profile: null });
+      await ports.aws.json(["cloudformation", "delete-stack", "--stack-name", stack], { env: await env() });
     },
   };
 }
@@ -142,8 +140,8 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
   info(`proof account confirmed; scratch stacks: ${allStacks.join(", ")}`);
 
   // What each stack's template is now (a new change set must differ from it, or CloudFormation says "no changes").
-  const current: Record<StackPart, string> = { gateway: "", web: "", app: "" };
-  let next: Record<StackPart, string> = { gateway: "", web: "", app: "" };
+  const current: Record<StackPart, string> = { web: "", app: "" };
+  let next: Record<StackPart, string> = { web: "", app: "" };
   const byId = (id: string): StackPart => PARTS.find((part) => config.stackIds[part] === id)!;
   const waitCreated = async (stack: string, name: string): Promise<void> => {
     for (let read = 0; read < 24; read += 1) {
@@ -171,18 +169,16 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
   const passGate: Gate = { name: "rehearsal-pass", phases: ["change-sets"], run: () => Promise.resolve({ result: "pass" }) };
   const refusingGate: Gate = { name: "rehearsal-refuses", phases: ["change-sets"], run: () => Promise.resolve({ result: "fail", failures: ["the rehearsal refuses on purpose, to prove the failure path tidies"] }) };
   const inputsFor = (execId: string): Inputs => ({
-    execId, cloudRef: null, cloudSourceCommit: null, codeRelease: "skip", codeTrigger: null, cloudProd: false, codeSha: null, codeLiveSha: null, codeLiveFacts: {}, supersedes: null, codeTarget: null, declaredRollback: false, codeCtxGiven: true, adopt: false,
-    gatewayDigest: null, target: null, dryRun: false, region: o.region, expectedAccount: o.proofAccount, manifestPath: null, outDir: o.outDir, workDir: o.workDir,
+    execId, cloudSourceCommit: null, declaredRollback: false, adopt: false, target: null, dryRun: false, region: o.region, expectedAccount: o.proofAccount, manifestPath: null, outDir: o.outDir, workDir: o.workDir,
   });
   const ctxFor = (execId: string, gates: readonly Gate[], required: readonly string[]): StepContext => ({
     env: "beta", step: "preflight", config, row: o.row, contextFor: () => ({}), codeUrl: "https://rehearsal.invalid", account: null, inputs: inputsFor(execId), ports, gates,
-    requiredGates: { preflight: [], "change-sets": [...required], "gateway-live": [], proof: [] }, pipelineDir: process.cwd(), log: (line) => { info(line); },
+    requiredGates: { preflight: [], "change-sets": [...required], proof: [] }, pipelineDir: process.cwd(), log: (line) => { info(line); },
   });
   const manifestFor = (execId: string): Manifest => ({
     schema: 1, executionId: execId, exec8: execId.slice(0, 8), createdAt: ports.clock.now().toISOString(), mode: "release",
-    cloud: { tag: "v0.0.0-rehearsal", sha: "0".repeat(40), ref: "CLOUD_REF", trunk: "cloud/next", liveSha: { beta: null, production: null } },
-    code: { sha: null, release: "skip", requestedRelease: "skip", pinnedSha: { beta: null, production: null }, supersedes: null, liveSha: { beta: null, production: null }, rollbackTarget: null },
-    gateway: { digest: null, source: null, imageTag: null, repository: null }, stages: {},
+    cloud: { tag: "v0.0.0-rehearsal", sha: "0".repeat(40), ref: "pushed-tag", trunk: "cloud/next", liveSha: { beta: null, production: null } },
+    stages: {},
   });
   const executionId = (exec8: string): string => `${exec8}-0000-4000-8000-${"0".repeat(12)}`;
   const noneLeft = async (name: string, stacks: readonly string[]): Promise<string[]> => {
@@ -196,7 +192,7 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
     // ---- 1. the first deploy (CREATE change sets), gates, execute, verify by the stack, tidy ----
     const [e1, e2, e3] = o.exec8s;
     const name1 = changeSetNameFor(e1);
-    next = { gateway: templateFor(1, ["Handle1"]), web: templateFor(1, ["Handle1"]), app: templateFor(1, ["Handle1"]) };
+    next = { web: templateFor(1, ["Handle1"]), app: templateFor(1, ["Handle1"]) };
     const records1 = await preview(name1, PARTS);
     check("first deploy: every stack gets a CREATE_COMPLETE change set, none is 'no changes'", records1.every((r) => !r.noChanges && r.status === "CREATE_COMPLETE" && r.changeSetId !== null));
     const manifest1 = manifestFor(executionId(e1));
@@ -219,17 +215,17 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
 
     // ---- 2. an update that only changes an output (the beta incident's shape), a resource added, a retried action ----
     const name2 = changeSetNameFor(e2);
-    next = { gateway: templateFor(2, ["Handle1"]), web: templateFor(2, ["Handle1", "Handle2"]), app: templateFor(2, ["Handle1"]) };
+    next = { web: templateFor(2, ["Handle1", "Handle2"]), app: templateFor(2, ["Handle1"]) };
     const records2 = await preview(name2, PARTS);
     check("update: every stack gets a CREATE_COMPLETE change set", records2.every((r) => !r.noChanges && r.status === "CREATE_COMPLETE"));
-    const gatewayRow = records2.find((r) => r.part === "gateway")!;
-    info(`gateway change set (outputs only): +${gatewayRow.counts.add} ~${gatewayRow.counts.modify} -${gatewayRow.counts.remove}, ${gatewayRow.rows.length} resource row(s)`);
+    const appRow = records2.find((r) => r.part === "app")!;
+    info(`app change set (outputs only): +${appRow.counts.add} ~${appRow.counts.modify} -${appRow.counts.remove}, ${appRow.rows.length} resource row(s)`);
     check("update: the web change set adds the new resource", records2.find((r) => r.part === "web")!.counts.add === 1);
     const done2 = await executeRecorded({ ports, records: records2, settleTimeoutSeconds: 900, log: (line) => { info(line); } });
     check("update: the incident shape (an outputs-only change set) executes and is verified by the stack, ending UPDATE_COMPLETE", done2.every((r) => r.finalStatus === "UPDATE_COMPLETE"));
-    const before = await ports.cfn.describeStack(names.gateway);
+    const before = await ports.cfn.describeStack(names.app);
     await executeRecorded({ ports, records: records2, settleTimeoutSeconds: 900, log: (line) => { info(line); } });
-    const again = await ports.cfn.describeStack(names.gateway);
+    const again = await ports.cfn.describeStack(names.app);
     check("update: a retried action waits for the executed stack instead of executing again (LastUpdatedTime unchanged)", before !== null && again !== null && before.lastUpdatedTime === again.lastUpdatedTime && before.changeSetId === again.changeSetId);
     for (const part of PARTS) current[part] = next[part];
     if (o.interrupted?.() === true) throw new StageError("REFUSED", "interrupted");
@@ -237,10 +233,10 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
     // ---- 3. a step fails after its change sets were previewed: the real runner tidies every stack, by this run's name only ----
     const name3 = changeSetNameFor(e3);
     const bystander = "rovara-pipeline-0b5e4d00";
-    next = { gateway: templateFor(8, ["Handle1"]), web: templateFor(8, ["Handle1", "Handle2"]), app: templateFor(8, ["Handle1"]) };
+    next = { web: templateFor(8, ["Handle1", "Handle2"]), app: templateFor(8, ["Handle1"]) };
     await aws.createChangeSet({ stack: names.web, name: bystander, type: "UPDATE", template: next.web, tag: o.tag }); // another execution's change set: must survive
     await waitCreated(names.web, bystander);
-    next = { gateway: templateFor(3, ["Handle1"]), web: templateFor(3, ["Handle1", "Handle2", "Handle3"]), app: templateFor(3, ["Handle1"]) };
+    next = { web: templateFor(3, ["Handle1", "Handle2", "Handle3"]), app: templateFor(3, ["Handle1"]) };
     const failingStep: StepFunction = async (ctx, state) => {
       const manifest = manifestFor(ctx.inputs.execId);
       manifest.stages.beta = newStageRecord("beta", ports.clock.now(), false);
@@ -253,7 +249,7 @@ export async function rehearse(o: RehearseOptions): Promise<RehearseResult> {
     try { await runStep(ctxFor(executionId(e3), [integrityGate, refusingGate], ["change-set-integrity", "rehearsal-refuses"]), failingStep); } catch (error) { failure = error; }
     check("failure path: the step fails with GATE_FAILED (the refusing gate)", failure instanceof StageError && failure.exitName === "GATE_FAILED", failure instanceof Error ? failure.message : "it did not fail");
     const left = await noneLeft(name3, allStacks);
-    check("failure path: the runner deleted this run's change set on EVERY stack (gateway, web, app)", left.length === 0, left.length === 0 ? "" : `left on ${left.join(", ")}`);
+    check("failure path: the runner deleted this run's change set on EVERY stack (web, app)", left.length === 0, left.length === 0 ? "" : `left on ${left.join(", ")}`);
     check("failure path: another execution's change set on the web stack was not touched", (await ports.cfn.listChangeSetNames(names.web)).includes(bystander));
     if (o.interrupted?.() === true) throw new StageError("REFUSED", "interrupted");
 
@@ -305,18 +301,18 @@ export function plannedCalls(config: PipelineConfig, prefix: string, region: str
     "   gates: the real change-set-integrity gate + rehearsal-pass",
     ...each((s) => cf(`execute-change-set --stack-name ${s} --change-set-name rovara-pipeline-<exec1>   (then describe-stacks until settled: ChangeSetId == the recorded id, CREATE_COMPLETE)`)),
     ...each((s) => cf(`list-change-sets --stack-name ${s}   (tidy: none of this run's left)`)),
-    "-- 2. update (gateway and app: only the output changes; web: one resource added), then a retried action",
+    "-- 2. update (app: only the output changes; web: one resource added), then a retried action",
     ...each((s) => cf(`create-change-set --stack-name ${s} --change-set-name rovara-pipeline-<exec2> --change-set-type UPDATE ...`)),
     ...each((s) => cf(`execute-change-set --stack-name ${s} --change-set-name rovara-pipeline-<exec2>   (verified by describe-stacks: ChangeSetId, UPDATE_COMPLETE, LastUpdatedTime)`)),
     "   the same records are run again: the stacks are waited for, nothing is executed twice",
     "-- 3. failure path (the real runStep)",
-    cf(`create-change-set --stack-name ${stacks[1]} --change-set-name rovara-pipeline-0b5e4d00 --change-set-type UPDATE ...   (another execution's change set: must survive)`),
+    cf(`create-change-set --stack-name ${stacks[0]} --change-set-name rovara-pipeline-0b5e4d00 --change-set-type UPDATE ...   (another execution's change set: must survive)`),
     ...each((s) => cf(`create-change-set --stack-name ${s} --change-set-name rovara-pipeline-<exec3> --change-set-type UPDATE ...`)),
     "   the rehearsal-refuses gate fails the step; runStep deletes this run's change set on every stack:",
     ...each((s) => cf(`delete-change-set --stack-name ${s} --change-set-name rovara-pipeline-<exec3>`)),
     "-- 4. no changes",
-    cf(`create-change-set --stack-name ${stacks[2]} --change-set-name rovara-pipeline-<exec4> --change-set-type UPDATE   (the template it already has: "didn't contain changes")`),
-    cf(`delete-change-set --stack-name ${stacks[2]} --change-set-name rovara-pipeline-<exec4>`),
+    cf(`create-change-set --stack-name ${stacks[1]} --change-set-name rovara-pipeline-<exec4> --change-set-type UPDATE   (the template it already has: "didn't contain changes")`),
+    cf(`delete-change-set --stack-name ${stacks[1]} --change-set-name rovara-pipeline-<exec4>`),
     "-- cleanup (always, also after a failure)",
     ...each((s) => cf(`delete-stack --stack-name ${s}   (then describe-stacks until it is gone)`)),
     `(all stacks are named ${prefix}-beta-<part>; any other stack name is refused before the call)`,
@@ -330,7 +326,7 @@ export async function main(argv: readonly string[], env: CliEnv, out: (line: str
     const flags = new Set(argv);
     for (const flag of flags) if (flag !== "--dry-run" && flag !== "--help") throw new StageError("USAGE", `unknown argument ${flag} (use --dry-run or --help)`);
     if (flags.has("--help")) {
-      out(`usage: node ops/pipeline/rehearsal/stage-cli-rehearsal.ts [--dry-run]\nenv: ${PROOF_ACCOUNT_ENV} (the beta PROOF account id), AWS_REGION (the beta row's region), ROVARA_PIPELINE_PROFILE (the profile of a role in that account; default: config.json's beta profile)`);
+      out(`usage: node ops/pipeline/rehearsal/stage-cli-rehearsal.ts [--dry-run]\nenv: ${PROOF_ACCOUNT_ENV} (the beta PROOF account id; its CDK bootstrap roles must trust the credentials in use), AWS_REGION (the beta row's region)`);
       return 0;
     }
     const base = loadConfig();
@@ -344,14 +340,13 @@ export async function main(argv: readonly string[], env: CliEnv, out: (line: str
     const prefix = scratchPrefixFor(started);
     const config = scratchConfig(base, prefix);
     for (const part of PARTS) assertScratchName(stackName(config, "beta", part));
-    const profile = env.ROVARA_PIPELINE_PROFILE !== undefined && env.ROVARA_PIPELINE_PROFILE !== "" ? env.ROVARA_PIPELINE_PROFILE : base.environments.beta.profile;
     if (flags.has("--dry-run")) {
-      out(`REHEARSAL DRY RUN: no AWS call is made. Profile ${profile ?? "(none: the default credential chain)"}, region ${region}, scratch stacks ${PARTS.map((part) => stackName(config, "beta", part)).join(", ")}`);
+      out(`REHEARSAL DRY RUN: no AWS call is made. Region ${region}, scratch stacks ${PARTS.map((part) => stackName(config, "beta", part)).join(", ")}`);
       for (const line of plannedCalls(config, prefix, region)) out(`  ${line}`);
       return 0;
     }
     const exec8s = [randomBytes(4).toString("hex"), randomBytes(4).toString("hex"), randomBytes(4).toString("hex")] as const;
-    const ports = createRealPorts({ config, env: "beta", region, exec8: exec8s[0], profile, cwd: process.cwd() });
+    const ports = createRealPorts({ config, env: "beta", region, exec8: exec8s[0], deployAccount: proofAccount, cwd: process.cwd() });
     let stop = false;
     process.once("SIGINT", () => { stop = true; out("interrupt: finishing the current call, then deleting the scratch stacks"); });
     const outDir = mkdtempSync(`${tmpdir()}/rovara-rehearsal-out-`);

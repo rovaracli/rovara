@@ -11,8 +11,6 @@ import { contextArgs, codeUrlFor, rowFor } from "../../ops/pipeline/switches.ts"
 import type { PipelineEnv, StepName } from "../../ops/pipeline/types.ts";
 
 export const sha = (c: string): string => c.repeat(40).slice(0, 40);
-export const DIGEST_A = `sha256:${"a".repeat(64)}`;
-export const DIGEST_B = `sha256:${"b".repeat(64)}`;
 export const EXEC_ID = "1a2b3c4d-0000-4000-8000-000000000001";
 export const EXEC8 = "1a2b3c4d";
 export const FAKE_ACCOUNT = "123456789012";
@@ -21,24 +19,13 @@ export const OTHER_ACCOUNT = String(Number(FAKE_ACCOUNT) + 1);
 
 export const config: PipelineConfig = loadConfig();
 
-/** The directory the fake build action provides as ROVARA_CODE_REPO (a full Code clone). */
-export const CODE_REPO = "/code-clone";
-/** An `exec` answer for a world with a Code clone: ROVARA_CODE_REPO is set, every commit is in it, and `git worktree add` into it succeeds (the others fall through to `rest`). */
-export function withCodeClone(rest: FakeState["exec"] = () => ({ code: 0, stdout: "", stderr: "" }), known: (sha: string) => boolean = () => true): FakeState["exec"] {
-  return (cmd, args) => {
-    if (cmd === "printenv" && args[0] === "ROVARA_CODE_REPO") return { code: 0, stdout: `${CODE_REPO}\n`, stderr: "" };
-    if (cmd === "git" && args[0] === "-C" && args[1] === CODE_REPO && args[2] === "cat-file") return { code: known(String(args[4]).replace("^{commit}", "")) ? 0 : 1, stdout: "", stderr: "" };
-    return rest(cmd, args);
-  };
-}
-
 /** A switches file with fake values (no real account or host), both rows filled. */
 export const fakeSwitches: SwitchesFile = parseSwitches(JSON.stringify({
   schema: 1,
   about: "test",
   environments: {
-    beta: { region: "us-east-1", deployAccount: "${DEPLOY_ACCOUNT}", codeUrl: "https://beta-code.example.test", aiSourceKinds: "openai", productAi: "on", rovaraAi: "on", rovaraAiExempt: null, rovaraAiDisabled: null, offeredPrices: "on", providerSecretNames: "generated", pending: [] },
-    production: { region: "us-east-1", deployAccount: null, codeUrl: "https://prod-code.example.test", aiSourceKinds: "openai", productAi: "on", rovaraAi: "on", rovaraAiExempt: null, rovaraAiDisabled: null, offeredPrices: "on", providerSecretNames: "generated", pending: [] },
+    beta: { region: "us-east-1", deployAccount: "${DEPLOY_ACCOUNT}", codeUrl: "https://beta-code.example.test", aiSourceKinds: "openai", productAi: "on", rovaraAiExempt: null, pending: [] },
+    production: { region: "us-east-1", deployAccount: null, codeUrl: "https://prod-code.example.test", aiSourceKinds: "openai", productAi: "on", rovaraAiExempt: null, pending: [] },
   },
 }));
 
@@ -71,13 +58,11 @@ export interface FakeState {
   /** The directory and the context of each cdk call, in order. */
   cdkRuns?: Array<{ dir: string; context: Record<string, string>; parameters: Record<string, string> }>;
   now: number;
-  /** Template bodies (parsed JSON) the cfn port answers: `live:<stack>` is the live stack's, `cs:<stack>/<change set>` a change set's. A missing one is `null` / `{}`. */
-  templates?: Record<string, unknown>;
   /** Called after an execute (the change sets are already gone, the stack already points at the executed one), so a test can change the world mid-run. */
   onExecute?: (stack: string) => void;
 }
 
-export const stackFor = (env: PipelineEnv, part: "gateway" | "web" | "app"): string => `rovara-cloud-${env}-${part}`;
+export const stackFor = (env: PipelineEnv, part: "web" | "app"): string => `rovara-cloud-${env}-${part}`;
 
 export function newState(overrides: Partial<FakeState> = {}): FakeState {
   const history = [sha("1"), sha("2"), sha("3"), sha("4")];
@@ -111,7 +96,7 @@ export function liveStack(state: FakeState, name: string, extra: Partial<StackDe
 
 const describedStack = (s: FakeState["stacks"][string]): StackDescription => ({ status: s.status, parameters: s.parameters, outputs: s.outputs, changeSetId: s.changeSetId ?? null, lastUpdatedTime: s.lastUpdatedTime ?? null });
 
-const STACK_ID_PART: Record<string, "gateway" | "web" | "app"> = { RovaraModelGateway: "gateway", RovaraCloudWeb: "web", RovaraCloudApp: "app" };
+const STACK_ID_PART: Record<string, "web" | "app"> = { RovaraCloudWeb: "web", RovaraCloudApp: "app" };
 
 export function makePorts(state: FakeState, env: PipelineEnv = "beta"): Ports {
   const ancestorIndex = (ref: string): number => {
@@ -156,8 +141,6 @@ export function makePorts(state: FakeState, env: PipelineEnv = "beta"): Ports {
       describeChangeSet: (stack, name) => { const c = state.changeSets[`${stack}/${name}`]; return Promise.resolve(c === undefined ? null : { id: c.id, status: c.status, executionStatus: c.executionStatus, statusReason: c.statusReason, rows: c.rows }); },
       templateSha256: (stack, name) => Promise.resolve(state.changeSets[`${stack}/${name}`]?.template ?? "missing"),
       liveTemplateSha256: (stack) => Promise.resolve(state.stacks[stack]?.templateSha ?? null),
-      templateBody: (stack, name) => Promise.resolve(state.templates?.[`cs:${stack}/${name}`] ?? {}),
-      liveTemplateBody: (stack) => Promise.resolve(state.templates?.[`live:${stack}`] ?? null),
       executeChangeSet: (stack, name) => {
         state.calls.push(`cfn execute ${stack} ${name}`);
         const c = state.changeSets[`${stack}/${name}`];
@@ -218,9 +201,9 @@ export function makePorts(state: FakeState, env: PipelineEnv = "beta"): Ports {
   return ports;
 }
 
-/** A last-good record for an environment: the proof that an environment has had its first (adoption) run. */
-export function seedLastGood(state: FakeState, env: PipelineEnv): void {
-  state.ssm[`/rovara-cloud/${env}/release/last-good`] = JSON.stringify({ schema: 1, env, recordedAt: "2026-11-20T00:00:00.000Z", executionId: "earlier", mode: "adoption", cloud: { tag: "v0.13.1", sha: sha("1") }, gateway: { digest: DIGEST_B, codeSha: sha("c") } });
+/** A last-good record for an environment (v0.13.9 at sha 3 by default): the proof that an environment has had its first (adoption) run. */
+export function seedLastGood(state: FakeState, env: PipelineEnv, tag = "v0.13.9", at = sha("3")): void {
+  state.ssm[`/rovara-cloud/${env}/cloud-release/last-good`] = JSON.stringify({ schema: 1, env, recordedAt: "2026-11-25T00:00:00.000Z", executionId: "earlier", mode: "adoption", cloud: { tag, sha: at } });
 }
 
 export const row = (action: string, logicalId: string, resourceType: string, replacement: ChangeRow["replacement"] = "False"): ChangeRow => ({ action, logicalId, physicalId: null, resourceType, replacement });
@@ -228,17 +211,14 @@ export const MODIFY_FUNCTION: ChangeRow = row("Modify", "ServerFn", "AWS::Lambda
 export const CDK_METADATA: ChangeRow = row("Modify", "CDKMetadata", "AWS::CDK::Metadata", null);
 
 export function makeInputs(over: Partial<Inputs> = {}): Inputs {
-  return {
-    execId: EXEC_ID, cloudRef: null, cloudSourceCommit: null, codeRelease: "run", codeTrigger: null, cloudProd: false, codeSha: sha("c"), codeLiveSha: null, codeLiveFacts: {}, supersedes: null, codeTarget: null, declaredRollback: false, codeCtxGiven: true, adopt: false,
-    gatewayDigest: null, target: null, expectedAccount: FAKE_ACCOUNT, dryRun: false, region: "us-east-1", manifestPath: null, outDir: "out", workDir: "/work", ...over,
-  };
+  return { execId: EXEC_ID, cloudSourceCommit: sha("4"), declaredRollback: false, adopt: false, target: null, expectedAccount: FAKE_ACCOUNT, dryRun: false, region: "us-east-1", manifestPath: null, outDir: "out", workDir: "/work", ...over };
 }
 
 export function makeCtx(state: FakeState, env: PipelineEnv, step: StepName, over: { inputs?: Partial<Inputs>; gates?: readonly Gate[]; required?: Record<string, string[]>; logs?: string[] } = {}): StepContext {
   const logs = over.logs ?? [];
   const ctx: StepContext = {
-    env, step, config, row: rowFor(env, fakeSwitches), contextFor: (target) => contextArgs(env, target, fakeSwitches, accountSource(ctx)), codeUrl: codeUrlFor(env, fakeSwitches), account: null,
-    inputs: makeInputs(over.inputs), ports: makePorts(state, env), gates: over.gates ?? [], requiredGates: over.required ?? { preflight: [], "change-sets": [], "gateway-live": [], proof: [] },
+    env, step, config, row: rowFor(env, fakeSwitches), contextFor: () => contextArgs(env, fakeSwitches, accountSource(ctx)), codeUrl: codeUrlFor(env, fakeSwitches), account: null,
+    inputs: makeInputs(over.inputs), ports: makePorts(state, env), gates: over.gates ?? [], requiredGates: over.required ?? { preflight: [], "change-sets": [], proof: [] },
     pipelineDir: "/pipeline", log: (line) => { logs.push(line); },
   };
   return ctx;

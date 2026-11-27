@@ -1,13 +1,13 @@
-// The types of the stage CLI (L2-STAGE-CLI-INTERFACE.md, sections 2-6). Erasable TypeScript only: Node runs these files directly.
-// Other lanes (gates, the image step, the rollback lane) import these types; keep them equal to the interface file.
+// The types of the stage CLI of Cloud's release pipeline (#381; infra/lib/cloud-release-pipeline.ts). Erasable TypeScript only: Node runs these files directly.
 
 import type { PipelineConfig } from "./config.ts";
 
 export type PipelineEnv = "beta" | "production";
-export type StepName = "preflight" | "image" | "gateway" | "gateway-check" | "web-app" | "proof";
+export type StepName = "preflight" | "web-app" | "proof";
 export type PipelineMode = "release" | "rollback" | "adoption";
-export type GatePhase = "preflight" | "change-sets" | "gateway-live" | "proof";
-export type StackPart = "gateway" | "web" | "app";
+export type GatePhase = "preflight" | "change-sets" | "proof";
+/** Cloud's two stacks. The model gateway's stacks are Code's: nothing here names them. */
+export type StackPart = "web" | "app";
 
 export interface ChangeRow {
   action: string;
@@ -41,7 +41,7 @@ export interface GateRecord {
   schema: 1;
   name: string;
   phase: GatePhase;
-  /** Phase "change-sets": the parts the gate saw ("app+web" or "gateway"); else null. A retried step replaces its own scope only. */
+  /** Phase "change-sets": the parts the gate saw ("app+web"); else null. A retried step replaces its own scope only. */
   scope: string | null;
   env: PipelineEnv;
   executionId: string;
@@ -61,10 +61,7 @@ export interface RollbackRecord {
   capturedAt: string;
   executionId: string;
   cloud: { tag: string | null; sha: string | null };
-  /** `codeSha`: the Code commit the live gateway stack was deployed from (its DeployedCodeSha output), null when it has none (a gateway last deployed from Cloud). */
-  gateway: { digest: string | null; codeSha?: string | null };
   stacks: Record<string, { status: string; templateSha256: string | null }>;
-  code: { liveSha: string | null; facts: Record<string, string> };
 }
 
 export interface PromotionSummary {
@@ -72,14 +69,7 @@ export interface PromotionSummary {
   env: PipelineEnv;
   executionId: string;
   mode: PipelineMode;
-  code: {
-    sha: string | null; release: "run" | "skip"; pinnedSha: string | null; supersedes: { executionId: string; codeSha: string | null } | null;
-    /** L9b: the Code commit this stage runs now (CODE_CTX live) and the commit a Code rollback moves to; absent in a summary from before L9b. */
-    liveSha?: string | null; rollbackTarget?: string | null;
-  };
   cloud: { tag: string; sha: string; liveSha: string | null };
-  /** `codeSha`: the Code commit the gateway image and stack come from (#1478 phase 2); absent in a summary from before. */
-  gateway: { digest: string | null; source: string | null; codeSha?: string | null };
   changeSets: Array<{ part: string; stack: string; noChanges: boolean; counts: ChangeCounts }>;
   gates: Array<{ name: string; phase: string; result: "pass" | "fail" | "skipped"; skippedReason: string | null }>;
   warnings: string[];
@@ -110,37 +100,15 @@ export interface Manifest {
   cloud: {
     tag: string;
     sha: string;
-    ref: "latest-tag" | "CLOUD_REF" | "from-trigger" | "last-good";
+    /** How the release was chosen: always the one release tag on the run's source commit. */
+    ref: "pushed-tag";
     trunk: string;
     liveSha: Record<PipelineEnv, string | null>;
-  };
-  code: {
-    sha: string | null;
-    release: "run" | "skip";
-    requestedRelease: "run" | "skip";
-    /** Rollback only: the Code sha each environment is pinned to: the rollback target when a Code target is given, else what is live there (CODE_CTX live of that environment's preflight). */
-    pinnedSha: Record<PipelineEnv, string | null>;
-    supersedes: { executionId: string; codeSha: string | null } | null;
-    /** L9b (read tolerantly: absent in a manifest from before L9b = null): the Code commit each environment ran before this run (CODE_CTX live; the commit Code moves FROM). */
-    liveSha?: Record<PipelineEnv, string | null>;
-    /** L9b: the Code commit a Code rollback moves to (CODE_CTX target, the same for both stages), or null (no Code rollback). With a target Code releases (release = run) and the pin is the target. */
-    rollbackTarget?: string | null;
-  };
-  gateway: {
-    digest: string | null;
-    source: "built" | "copied" | "adopted" | "supplied" | null;
-    imageTag: string | null;
-    repository: string | null;
-    /**
-     * The Code commit this gateway comes from (#1478 phase 2): its image is built from that commit's tree and its stack is synthesized from that commit's CDK app. Set by the image step
-     * (the Code that will be live, or, for a rollback to a recorded image, the Code sha recorded with that image); read by the gateway step and written to last-good. Absent or null in a
-     * manifest from before phase 2 (the image was built from the Cloud commit then).
-     */
-    codeSha?: string | null;
   };
   stages: Partial<Record<PipelineEnv, StageRecord>>;
 }
 
+/** The last release an environment proved (ops/pipeline/config.json ssmPrefix + /last-good). */
 export interface LastGoodRecord {
   schema: 1;
   env: PipelineEnv;
@@ -148,13 +116,10 @@ export interface LastGoodRecord {
   executionId: string;
   mode: PipelineMode;
   cloud: { tag: string; sha: string };
-  /** `codeSha` (a sibling attribute: older readers ignore it): the Code commit the gateway image and stack were built from; absent = recorded before the gateway moved to Code (built from `cloud.sha`). */
-  gateway: { digest: string; codeSha?: string | null };
-  code: { sha: string | null };
   proofGates: string[];
-  /** L9, a sibling attribute (rule 8: older readers ignore it): proof gates that were skipped when this record was written; absent = none. */
+  /** Proof gates that were skipped when this record was written; absent = none. */
   proofSkipped?: string[];
-  previous: { cloudTag: string; cloudSha: string; gatewayDigest: string | null; gatewayCodeSha?: string | null } | null;
+  previous: { cloudTag: string; cloudSha: string } | null;
 }
 
 // ---- gates ----
@@ -179,7 +144,7 @@ export interface GateOutcome {
   skippedReason?: string;
   failures?: string[];
   notes?: string[];
-  /** Small JSON facts. One key has meaning to the runner: a `proof` gate that skips with `holdsLastGood: true` gave no proof either way, so the proof step does not move last-good (L9). */
+  /** Small JSON facts. One key has meaning to the runner: a `proof` gate that skips with `holdsLastGood: true` gave no proof either way, so the proof step does not move last-good. */
   data?: Record<string, unknown>;
 }
 
@@ -202,7 +167,7 @@ export interface StackDescription { status: string; parameters: Record<string, s
 export interface CdkStackSelection { stackId: string; stackName: string; parameters: Record<string, string> }
 export interface Ports {
   exec(cmd: string, args: readonly string[], opts?: ExecOptions): Promise<ExecResult>;
-  aws: { json(args: readonly string[], opts?: { profile?: string | null; env?: Record<string, string> }): Promise<unknown> };
+  aws: { json(args: readonly string[], opts?: { env?: Record<string, string> }): Promise<unknown> };
   git: {
     fetchTags(): Promise<void>;
     fetchBranch(branch: string): Promise<boolean>;
@@ -216,9 +181,6 @@ export interface Ports {
     describeChangeSet(stack: string, name: string): Promise<ChangeSetDescription | null>;
     templateSha256(stack: string, changeSetName: string): Promise<string>;
     liveTemplateSha256(stack: string): Promise<string | null>;
-    /** The original template (parsed JSON) of a change set / of the live stack (null for the live one: no such stack). Read by the gateway-source-switch gate only. */
-    templateBody(stack: string, changeSetName: string): Promise<unknown>;
-    liveTemplateBody(stack: string): Promise<unknown>;
     executeChangeSet(stack: string, name: string): Promise<void>;
     deleteChangeSet(stack: string, name: string): Promise<void>;
     listChangeSetNames(stack: string): Promise<string[]>;
@@ -226,27 +188,11 @@ export interface Ports {
   };
   cdk: { deployNoExecute(a: { dir: string; stacks: readonly CdkStackSelection[]; changeSetName: string; context: Record<string, string> }): Promise<void> };
   ssm: { get(name: string): Promise<string | null>; put(name: string, value: string): Promise<void> };
-  /** `body` is the response text (at most 64 KiB), for a gate that reads a JSON answer (the gateway's /healthz); absent when the call failed (status 0). */
-  http: { get(url: string, timeoutMs: number): Promise<{ status: number; body?: string }> };
+  http: { get(url: string, timeoutMs: number): Promise<{ status: number }> };
   sts: { account(): Promise<string> };
   fs: { readText(p: string): string; writeText(p: string, text: string): void; exists(p: string): boolean; mkdirp(p: string): void; readdir(p: string): string[] };
   clock: { now(): Date; sleep(ms: number): Promise<void> };
 }
-
-// ---- image step (L6) ----
-
-export interface ImageStepInput {
-  env: PipelineEnv;
-  manifest: Readonly<Manifest>;
-  supplied: { digest: string } | null;
-  /** `code`: a checkout of the Code commit `codeSha` (the gateway image is built from it; never from the Cloud tree). */
-  dirs: { pipeline: string; code: string | null; out: string; work: string };
-  /** The Code commit the gateway image is built from (checked against `dirs.code`'s HEAD). Null only for a supplied digest, which builds nothing. */
-  codeSha: string | null;
-  ports: Ports;
-  log: (line: string) => void;
-}
-export interface ImageStepResult { digest: string; source: "built" | "copied" | "supplied"; imageTag: string; repository: string }
 
 // ---- exit codes ----
 

@@ -177,9 +177,9 @@ describe("pipeline stage CLI: change sets by name", () => {
 });
 
 describe("pipeline stage CLI: the execute is verified by the stack (the beta adoption incident: CloudFormation deletes a stack's change sets once one executes)", () => {
-  const gatewayStack = stackFor("beta", "gateway");
-  const gatewayPlan = { RovaraModelGateway: [] as ReturnType<typeof row>[] }; // +0 ~0 -0: only a new output, so CloudFormation still creates a CREATE_COMPLETE change set
-  const previewGateway = (state: ReturnType<typeof newState>) => previewChangeSets({ ports: makePorts(state), dir: "/c", changeSetName: NAME, stacks: [{ part: "gateway", stack: gatewayStack, stackId: "RovaraModelGateway" }], context: {}, parameters: { ImageDigest: "sha256:x" }, log: () => {} });
+  const gatewayStack = stackFor("beta", "app");
+  const gatewayPlan = { RovaraCloudApp: [] as ReturnType<typeof row>[] }; // +0 ~0 -0: only a new output, so CloudFormation still creates a CREATE_COMPLETE change set
+  const previewGateway = (state: ReturnType<typeof newState>) => previewChangeSets({ ports: makePorts(state), dir: "/c", changeSetName: NAME, stacks: [{ part: "app", stack: gatewayStack, stackId: "RovaraCloudApp" }], context: {}, parameters: { CodeUrl: "https://code.example.test" }, log: () => {} });
   const world = (over: Partial<ReturnType<typeof newState>> = {}) => { const state = newState({ plan: gatewayPlan, ...over }); liveStack(state, gatewayStack); return state; };
   const run = (state: ReturnType<typeof newState>, records: Awaited<ReturnType<typeof previewGateway>>) => executeRecorded({ ports: makePorts(state), records, settleTimeoutSeconds: 60, log: () => {} });
 

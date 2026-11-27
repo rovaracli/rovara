@@ -3,28 +3,31 @@
 import { App, Aspects } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
-import { RequireCloudBoundary } from "../../infra/lib/cloud-boundary.js";
+import { CLOUD_RELEASE_STACK_NAME, RequireCloudBoundary } from "../../infra/lib/cloud-boundary.js";
 import type { CfnTemplate } from "../../infra/lib/cloud-boundary-check.js";
-import { CLOUD_RELEASE_ACTIONS_STACK_NAME, CloudReleaseActionsStack } from "../../infra/lib/cloud-release-actions.js";
+import { CloudReleaseStack } from "../../infra/lib/cloud-release-pipeline.js";
 import { DEFAULT_BLOCKING, blockingFindings, parseFindings, policyFiles, unresolvedIntrinsics, validateAll, validatePolicyArguments, type Finding } from "../../infra/lib/cloud-iam-validate.js";
 
 const scope = { partition: "aws", region: "us-east-1", account: "123456789012" };
 const app = new App();
 Aspects.of(app).add(new RequireCloudBoundary());
-const stack = new CloudReleaseActionsStack(app, "RovaraCloudReleaseActions", { environmentName: "production", stackName: CLOUD_RELEASE_ACTIONS_STACK_NAME, env: { region: scope.region } });
+const stack = new CloudReleaseStack(app, "RovaraCloudRelease", { stackName: CLOUD_RELEASE_STACK_NAME, env: { region: scope.region } });
 const template = Template.fromStack(stack).toJSON() as CfnTemplate;
 const finding = (findingType: string, issueCode: string): Finding => ({ findingType, issueCode, findingDetails: "x" });
 
 describe("Cloud IAM gate: Access Analyzer validation of the synthesized policies", () => {
   it("reads every identity policy, the boundary and every role's trust policy of a stack, with no intrinsic left", () => {
-    const files = policyFiles(CLOUD_RELEASE_ACTIONS_STACK_NAME, template, scope);
-    expect(files.map((f) => `${f.kind}:${f.name.replace(/[0-9A-F]{8}(\/trust)?$/u, "")}${f.kind === "trust" ? "/trust" : ""}`).sort()).toEqual([
-      `identity:${CLOUD_RELEASE_ACTIONS_STACK_NAME}/BetaBuildRoleDefaultPolicy`, `identity:${CLOUD_RELEASE_ACTIONS_STACK_NAME}/ProductionBuildRoleDefaultPolicy`, `identity:${CLOUD_RELEASE_ACTIONS_STACK_NAME}/RoleBoundary`,
-      `trust:${CLOUD_RELEASE_ACTIONS_STACK_NAME}/BetaBuildRole/trust`, `trust:${CLOUD_RELEASE_ACTIONS_STACK_NAME}/ProductionBuildRole/trust`,
-    ]);
+    const files = policyFiles(CLOUD_RELEASE_STACK_NAME, template, scope);
+    const names = files.map((f) => `${f.kind}:${f.name.replace(/[0-9A-F]{8}(\/trust)?$/u, "")}${f.kind === "trust" ? "/trust" : ""}`);
+    expect(names).toEqual(expect.arrayContaining([
+      `identity:${CLOUD_RELEASE_STACK_NAME}/BetaProjectRoleDefaultPolicy`, `identity:${CLOUD_RELEASE_STACK_NAME}/ProductionProjectRoleDefaultPolicy`, `identity:${CLOUD_RELEASE_STACK_NAME}/RoleBoundary`,
+      `trust:${CLOUD_RELEASE_STACK_NAME}/BetaProjectRole/trust`, `trust:${CLOUD_RELEASE_STACK_NAME}/ProductionProjectRole/trust`,
+    ]));
+    // Every role has its trust policy read, and every identity policy is one of the stack's.
+    expect(files.filter((f) => f.kind === "trust")).toHaveLength(Object.values(template.Resources).filter((r) => r.Type === "AWS::IAM::Role").length);
     for (const file of files) expect(unresolvedIntrinsics(file.document), file.name).toEqual([]);
     // The sample account is the one given, never another.
-    expect(JSON.stringify(files.map((f) => f.document))).toContain('"arn:aws:ecs:us-east-1:123456789012:cluster/rovara-cloud-production-gateway-*"');
+    expect(JSON.stringify(files.map((f) => f.document))).toContain('"arn:aws:ssm:us-east-1:123456789012:parameter/rovara-cloud/beta/cloud-release/*"');
   });
 
   it("an intrinsic the gate cannot replace is an error, never a document validated with the wrong text", () => {
@@ -46,7 +49,7 @@ describe("Cloud IAM gate: Access Analyzer validation of the synthesized policies
   });
 
   it("judges each file by the analyzer's findings for that document (a fake analyzer here)", () => {
-    const files = policyFiles(CLOUD_RELEASE_ACTIONS_STACK_NAME, template, scope);
+    const files = policyFiles(CLOUD_RELEASE_STACK_NAME, template, scope);
     // A fake analyzer that flags the one thing the first real pass found: a Bool operator and a StringLike on ecs:cluster.
     const fake = (file: { document: unknown }): Finding[] => {
       const text = JSON.stringify(file.document);

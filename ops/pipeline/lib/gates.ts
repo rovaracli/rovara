@@ -5,7 +5,7 @@ import type { PipelineConfig } from "../config.ts";
 import type { ChangeSetRecord, Gate, GateInput, GatePhase, GateRecord, Manifest, PipelineEnv, Ports } from "../types.ts";
 import { errorText } from "./context.ts";
 
-const PHASES: readonly GatePhase[] = ["preflight", "change-sets", "gateway-live", "proof"];
+const PHASES: readonly GatePhase[] = ["preflight", "change-sets", "proof"];
 
 /** Loads every `<name>.gate.ts` of a directory. A file that does not export a well-formed `gate` named like the file is an error (a broken gate never silently disappears). */
 export async function discoverGates(ports: Ports, dir: string, load: (url: string) => Promise<Record<string, unknown>> = (url) => import(url) as Promise<Record<string, unknown>>): Promise<Gate[]> {

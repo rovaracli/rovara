@@ -58,7 +58,7 @@ describe("pipeline stage CLI rehearsal: the script itself (against the fakes; th
     expect(result).toMatchObject({ ok: true, leftovers: [] });
     expect(result.checks.map((c) => c.name).filter((n) => n.startsWith("failure path"))).toHaveLength(3);
     expect(Object.keys(state.stacks)).toEqual([]);
-    expect(deleted.sort()).toEqual(["gateway", "web", "app"].map((p) => `${PREFIX}-beta-${p}`).sort());
+    expect(deleted.sort()).toEqual(["web", "app"].map((p) => `${PREFIX}-beta-${p}`).sort());
     expect(created.every((c) => c.split(" ")[1]!.startsWith("rovara-scratch-proof-"))).toBe(true);
     expect(state.calls.filter((c) => c.startsWith("cfn ")).every((c) => c.split(" ")[2]!.startsWith("rovara-scratch-proof-"))).toBe(true);
     expect(lines.some((l) => l.includes("NOT FOUND (CloudFormation deleted it"))).toBe(true);
@@ -72,7 +72,7 @@ describe("pipeline stage CLI rehearsal: the script itself (against the fakes; th
     const result = await rehearse({ ...options(state, aws), ports });
     expect(result.ok).toBe(false);
     expect(result.checks.some((c) => !c.ok && c.name === "the rehearsal ran to the end")).toBe(true);
-    expect(deleted).toHaveLength(3);
+    expect(deleted).toHaveLength(2);
     expect(Object.keys(state.stacks)).toEqual([]);
   });
 
@@ -112,10 +112,10 @@ describe("pipeline stage CLI rehearsal: the script itself (against the fakes; th
 
   it("--dry-run prints the planned calls and makes no AWS call; missing or wrong settings are refused", async () => {
     const out: string[] = [];
-    const env = { ROVARA_REHEARSAL_PROOF_ACCOUNT: FAKE_ACCOUNT, AWS_REGION: "us-east-1", ROVARA_PIPELINE_PROFILE: "some-profile" };
+    const env = { ROVARA_REHEARSAL_PROOF_ACCOUNT: FAKE_ACCOUNT, AWS_REGION: "us-east-1" };
     expect(await main(["--dry-run"], env, (l) => out.push(l), () => new Date(Date.UTC(2026, 10, 25, 7, 8, 9)))).toBe(0);
     expect(out[0]).toContain("no AWS call is made");
-    expect(out.join("\n")).toContain(`${PREFIX}-beta-gateway`);
+    expect(out.join("\n")).toContain(`${PREFIX}-beta-web`);
     expect(out.join("\n")).not.toContain(FAKE_ACCOUNT);
     const none: string[] = [];
     expect(await main(["--dry-run"], { AWS_REGION: "us-east-1" }, (l) => none.push(l))).toBe(3);

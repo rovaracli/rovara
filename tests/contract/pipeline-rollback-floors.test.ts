@@ -1,12 +1,12 @@
-// L9: the rollback floors file (tolerant read, never "no floors" on a bad file) and the rollback-floor gate (fakes only; no AWS, no git).
+// The rollback floors file (tolerant read, never "no floors" on a bad file) and the rollback-floor gate (fakes only; no AWS, no git).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { gate } from "../../ops/pipeline/gates/rollback-floor.gate.ts";
-import { FLOORS_PATH, judgeDigest, judgeRef, loadFloors, parseFloors } from "../../ops/pipeline/lib/floors.ts";
+import { FLOORS_PATH, judgeRef, loadFloors, parseFloors } from "../../ops/pipeline/lib/floors.ts";
 import { runPhase } from "../../ops/pipeline/lib/gates.ts";
 import { gate as integrity } from "../../ops/pipeline/gates/change-set-integrity.gate.ts";
-import type { ChangeSetRecord, GateInput, Manifest } from "../../ops/pipeline/types.ts";
-import { DIGEST_A, DIGEST_B, EXEC8, EXEC_ID, config, makePorts, newState, sha } from "./pipeline-stage-fakes.ts";
+import type { GateInput, Manifest } from "../../ops/pipeline/types.ts";
+import { EXEC8, EXEC_ID, config, makePorts, newState, sha } from "./pipeline-stage-fakes.ts";
 import type { FakeState } from "./pipeline-stage-fakes.ts";
 
 /** expect.stringMatching typed as a string, so it can sit inside toMatchObject without an any. */
@@ -14,20 +14,16 @@ const like = (re: RegExp): string => expect.stringMatching(re) as string;
 const FILE = `/p/${FLOORS_PATH}`;
 const floorsJson = (over: Record<string, unknown> = {}): string => JSON.stringify({
   schema: 1, about: "t",
-  floors: { web: [{ sha: sha("2"), reason: "web train two" }], gateway: [sha("1")] },
-  gatewayDigests: { belowFloor: [{ digest: DIGEST_B, reason: "no price bands" }] },
+  floors: { web: [{ sha: sha("2"), reason: "web train two" }], other: [sha("1")] },
   pending: [{ group: "web", tag: "v0.13.19", sha: sha("4"), when: "Code train 27 is live", reason: "later" }],
   ...over,
 });
-const manifest = (mode: Manifest["mode"], tag: string, cloudSha: string, digest: string | null = null): Manifest => ({
+const manifest = (mode: Manifest["mode"], tag: string, cloudSha: string): Manifest => ({
   schema: 1, executionId: EXEC_ID, exec8: EXEC8, createdAt: "2026-11-24T12:00:00.000Z", mode,
-  cloud: { tag, sha: cloudSha, ref: "CLOUD_REF", trunk: "cloud/next", liveSha: { beta: null, production: null } },
-  code: { sha: null, release: "run", requestedRelease: "run", pinnedSha: { beta: null, production: null }, supersedes: null },
-  gateway: { digest, source: digest === null ? null : "supplied", imageTag: null, repository: null, codeSha: sha("c") }, stages: {},
+  cloud: { tag, sha: cloudSha, ref: "pushed-tag", trunk: "cloud/next", liveSha: { beta: null, production: null } }, stages: {},
 });
-const cs = (part: "web" | "gateway"): ChangeSetRecord => ({ part, stack: `s-${part}`, changeSetName: "n", changeSetId: "i", noChanges: false, status: "CREATE_COMPLETE", executionStatus: "AVAILABLE", templateSha256: "h", rows: [], counts: { add: 0, modify: 0, remove: 0, replace: 0 }, previewedAt: "x", executedAt: null, finalStatus: null });
-const input = (state: FakeState, m: Manifest, phase: GateInput["phase"] = "preflight", changeSets: ChangeSetRecord[] = []): GateInput => ({
-  env: "beta", phase, region: "us-east-1", config, manifest: m, changeSets, dirs: { pipeline: "/p", cloud: "/c", out: "/out", work: "/w" }, ports: makePorts(state), log: () => {},
+const input = (state: FakeState, m: Manifest): GateInput => ({
+  env: "beta", phase: "preflight", region: "us-east-1", config, manifest: m, changeSets: [], dirs: { pipeline: "/p", cloud: "/c", out: "/out", work: "/w" }, ports: makePorts(state), log: () => {},
 });
 const world = (file: string | null = floorsJson()): FakeState => newState(file === null ? {} : { files: { [FILE]: file } });
 
@@ -36,9 +32,8 @@ describe("rollback floors file: tolerant read", () => {
     const floors = parseFloors(floorsJson({ somethingNew: { a: 1 } }));
     expect(floors.floors).toEqual([
       { group: "web", sha: sha("2"), reason: "web train two" },
-      { group: "gateway", sha: sha("1"), reason: `the gateway floor in ${FLOORS_PATH}` },
+      { group: "other", sha: sha("1"), reason: `the other floor in ${FLOORS_PATH}` },
     ]);
-    expect(floors.belowFloorDigests).toEqual([{ digest: DIGEST_B, reason: "no price bands" }]);
     expect(floors.ignored).toEqual(["somethingNew"]);
   });
 
@@ -55,30 +50,25 @@ describe("rollback floors file: tolerant read", () => {
     expect(() => parseFloors(JSON.stringify({ schema: 1, floors: { web: "x" } }))).toThrow(/not a list/);
   });
 
-  it("the committed file parses, names full shas, carries the floors the plan lists and pins the digest below the gateway floor", () => {
+  it("the committed file parses, names full shas and carries only Cloud floors (Code and the gateway keep theirs in Code's release)", () => {
     const floors = parseFloors(readFileSync(new URL("../../ops/pipeline/rollback-floors.json", import.meta.url), "utf8"));
-    expect(floors.floors.map((f) => f.group).sort()).toEqual(["code", "gateway", "gateway", "gatewayCode", "gatewayCode", "web", "web"]);
+    expect(floors.floors.map((f) => f.group).sort()).toEqual(["web", "web"]);
     expect(floors.floors.every((f) => f.sha !== null && f.reason.length > 20)).toBe(true);
     expect(floors.floors.find((f) => f.group === "web")!.sha!.startsWith("fbe943520")).toBe(true);
-    expect(floors.belowFloorDigests.map((d) => d.digest.slice(0, 15))).toEqual(["sha256:68af1b9e"]);
     expect(floors.pending[0]).toMatchObject({ tag: "v0.13.19", when: like(/train 27/u) });
     expect(floors.ignored).toEqual([]);
   });
 
-  it("enforces the Bedrock no_answer floor in all three groups (web and gateway at the Cloud train commit, Code at the Code merge of BEDROCK-BYO-CHECK-FIXES); nothing of it is pending (older readers fail the whole company document)", () => {
+  it("enforces the Bedrock no_answer floor at the Cloud train commit; nothing of it is pending (older readers fail the whole company document)", () => {
     const floors = parseFloors(readFileSync(new URL("../../ops/pipeline/rollback-floors.json", import.meta.url), "utf8"));
     const enforced = floors.floors.filter((floor) => /no_answer/u.test(floor.reason));
-    expect(enforced.map((floor) => floor.group).sort()).toEqual(["code", "gateway", "gatewayCode", "web"]);
-    for (const floor of enforced) expect(floor.reason).toMatch(/whole company product-AI document/u);
-    // the Cloud rows hold the Cloud merge; the code and gatewayCode rows hold the Code commit that carries the same change (the gateway is built from Code since #1478 phase 2)
-    expect(enforced.filter((floor) => floor.group === "gateway" || floor.group === "web").every((floor) => floor.sha === "59edd60f2bff237a42a06380222269264e6889d5")).toBe(true);
-    expect(enforced.find((floor) => floor.group === "code")!.sha).toBe("5e6c41b127a3be962f8e9790f98dc6420b0f3c1e");
-    expect(enforced.find((floor) => floor.group === "gatewayCode")!.sha).toBe("5e6c41b127a3be962f8e9790f98dc6420b0f3c1e");
+    expect(enforced.map((floor) => [floor.group, floor.sha])).toEqual([["web", "59edd60f2bff237a42a06380222269264e6889d5"]]);
+    expect(enforced[0]!.reason).toMatch(/whole company product-AI document/u);
     expect(floors.pending.filter((row) => row.tag === "BEDROCK-BYO-CHECK-FIXES")).toEqual([]);
   });
 });
 
-describe("judging a ref and a digest", () => {
+describe("judging a ref", () => {
   it("passes a ref equal to or above every floor and names the floor's reason for one below", async () => {
     const floors = parseFloors(floorsJson());
     const ports = makePorts(newState());
@@ -101,11 +91,6 @@ describe("judging a ref and a digest", () => {
     expect(thrown.failures.every((f) => /not in this repository/.test(f))).toBe(true);
   });
 
-  it("refuses a gateway digest the file lists as below the floor, and only that one", () => {
-    const floors = parseFloors(floorsJson());
-    expect(judgeDigest(floors, DIGEST_B)).toEqual([`gateway digest ${DIGEST_B.slice(0, 19)}... is below the gateway floor: no price bands`]);
-    expect(judgeDigest(floors, DIGEST_A)).toEqual([]);
-  });
 });
 
 describe("the rollback-floor gate", () => {
@@ -132,13 +117,6 @@ describe("the rollback-floor gate", () => {
     }
   });
 
-  it("judges the gateway digest with the gateway change set, and says why it skips the web and app change sets", async () => {
-    const m = manifest("rollback", "v0.13.9", sha("3"), DIGEST_B);
-    const gateway = await gate.run(input(world(), m, "change-sets", [cs("gateway")]));
-    expect(gateway).toMatchObject({ result: "fail", failures: [like(/no price bands/u)] });
-    expect((await gate.run(input(world(), manifest("rollback", "v0.13.9", sha("3"), DIGEST_A), "change-sets", [cs("gateway")]))).result).toBe("pass");
-    expect(await gate.run(input(world(), m, "change-sets", [cs("web")]))).toMatchObject({ result: "skipped", skippedReason: like(/judged in preflight/u) });
-  });
 
   it("stops a preflight through the runner (exit 20 path) with the floor's reason in the verdict file", async () => {
     const state = world();

@@ -166,7 +166,7 @@ function cdkEnv(assembly: string): NodeJS.ProcessEnv {
   return env;
 }
 
-const realPorts = (assembly: string) => { Object.assign(process.env, cdkEnv(assembly)); return createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", profile: null, cwd: root }); };
+const realPorts = (assembly: string) => { Object.assign(process.env, cdkEnv(assembly)); return createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", deployAccount: "123456789012", cwd: root }); };
 
 /** The argument vector the stage CLI used BEFORE this change: no --exclusively, parameters unprefixed. */
 const oldArgv = (stackIds: string[], parameters: Record<string, string>): string[] => ["--no-install", "cdk", "deploy", ...stackIds, "--app", "node infra/dist/bin/agentx.js", "--no-execute", "--require-approval", "never", "--change-set-name", NAME, "--progress", "events", "-c", "rovaraModelGateway=beta", ...Object.entries(parameters).flatMap(([k, v]) => ["--parameters", `${k}=${v}`])];
