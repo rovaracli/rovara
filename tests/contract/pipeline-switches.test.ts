@@ -12,7 +12,6 @@ import * as app from "../../infra/lib/app.js";
 import * as cloudApp from "../../infra/lib/cloud-app.js";
 import { CLOUD_AI_SOURCE_KINDS_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
 import * as pipeline from "../../infra/lib/cloud-release-pipeline.js";
-import * as gateway from "../../infra/lib/model-gateway.js";
 import { PRODUCTION_SOURCE_KINDS as CONTRACT_PRODUCTION_SOURCE_KINDS, productionSourceKindsAllowed } from "../../packages/contracts/src/model-sources.js";
 import {
   CONTEXT_KEYS, DEFAULT_SWITCHES_PATH, DEPLOY_ACCOUNT_ENV, DEPLOY_ACCOUNT_PLACEHOLDER, deployAccountSourceFromEnv, resolveDeployAccount, OPTIONAL_NULL_KEYS, PENDING_ALLOWED_KEYS, PRODUCTION_SOURCE_KINDS, ROW_KEYS, SWITCHES_ENVIRONMENTS, WEB_ROW_CONTEXT,
@@ -98,24 +97,23 @@ describe("the loader's names equal the infra constants they repeat", () => {
   it("the context keys", () => {
     expect(CONTEXT_KEYS).toEqual({
       webEnvironment: cloudApp.CLOUD_APP_CONTEXT_KEY, region: "agentxRegion", deployAccount: pipeline.DEPLOY_ACCOUNT_CONTEXT_KEY,
-      aiSourceKinds: app.AI_SOURCE_KINDS_CONTEXT_KEY, productAi: gateway.MODEL_GATEWAY_PRODUCT_CONTEXT_KEY, rovaraAiExempt: gateway.MODEL_GATEWAY_ROVARA_AI_EXEMPT_CONTEXT_KEY,
+      aiSourceKinds: app.AI_SOURCE_KINDS_CONTEXT_KEY, productAi: app.PRODUCT_AI_CONTEXT_KEY, rovaraAiExempt: app.ROVARA_AI_EXEMPT_CONTEXT_KEY,
     });
   });
 
   it("every cdk context app.ts reads is covered by a key of the row (a new context needs a new key here)", () => {
-    const modules: Record<string, unknown>[] = [app, cloudApp, pipeline, gateway];
+    const modules: Record<string, unknown>[] = [app, cloudApp, pipeline];
     const source = readFileSync(new URL("../../infra/lib/app.ts", import.meta.url), "utf8");
     const read = [...source.matchAll(/tryGetContext\(([A-Za-z_]+|"[A-Za-z]+")\)/gu)].map((m) => m[1]!);
-    expect(read.length).toBeGreaterThanOrEqual(12);
+    expect(read.length).toBeGreaterThanOrEqual(7);
     const resolved = read.map((name) => {
       if (name.startsWith('"')) return name.slice(1, -1);
       const hit = modules.map((m) => m[name]).find((value) => typeof value === "string");
       if (hit === undefined) throw new Error(`cannot resolve ${name}`);
       return hit;
     });
-    // The release pipeline's context is its own selector; the gateway's are Cloud's older copy of the gateway stacks, which the release pipeline never deploys (Code's release does).
-    const gatewayCopy = [gateway.MODEL_GATEWAY_CONTEXT_KEY, gateway.MODEL_GATEWAY_ROVARA_AI_CONTEXT_KEY, gateway.MODEL_GATEWAY_ROVARA_AI_DISABLED_CONTEXT_KEY, gateway.MODEL_GATEWAY_OFFERED_PRICES_CONTEXT_KEY, gateway.MODEL_GATEWAY_PROVIDER_SECRET_NAMES_CONTEXT_KEY];
-    const covered = new Set<string>([...Object.values(CONTEXT_KEYS), pipeline.CLOUD_RELEASE_CONTEXT_KEY, ...gatewayCopy]);
+    // The release pipeline's context is its own selector.
+    const covered = new Set<string>([...Object.values(CONTEXT_KEYS), pipeline.CLOUD_RELEASE_CONTEXT_KEY]);
     for (const key of resolved) expect(covered.has(key), `app.ts reads ${key}`).toBe(true);
     // And the other way: each key of the row that is a context is read by app.ts.
     for (const key of WEB_ROW_CONTEXT) expect(resolved, key).toContain(CONTEXT_KEYS[key]);
