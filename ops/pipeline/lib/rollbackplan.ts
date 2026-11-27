@@ -57,7 +57,8 @@ export async function planRollback(args: { ports: Ports; config: PipelineConfig;
     `  Target : ${target.tag} ${target.sha.slice(0, 12)}  (${target.what})`,
     `  Floors : ${floors.floors.length} checked, none below`,
     "  Start the run (beta first, then production, each after its own approval; web and app only):",
-    `    aws codepipeline start-pipeline-execution --name ${CLOUD_RELEASE_PIPELINE_NAME} --source-revisions actionName=${CLOUD_RELEASE_SOURCE_ACTION},revisionType=GIT_TAG,revisionValue=${target.tag} --variables name=PIPELINE_MODE,value=rollback`,
+    // CodePipeline names a source revision by commit (there is no tag revision type); the stage CLI releases the one release tag on that commit.
+    `    aws codepipeline start-pipeline-execution --name ${CLOUD_RELEASE_PIPELINE_NAME} --source-revisions actionName=${CLOUD_RELEASE_SOURCE_ACTION},revisionType=COMMIT_ID,revisionValue=${target.sha} --variables name=PIPELINE_MODE,value=rollback   (${target.tag})`,
   ];
   for (const warning of warnings) lines.push(`  WARN   : ${warning}`);
   return lines;

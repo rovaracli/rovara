@@ -79,6 +79,12 @@ nothing of Code's. It refuses every input Code's old single release pipeline use
 (`CODE_CTX`, `CODE_RELEASE`, `CODE_SHA`, a Code clone, a gateway digest, `CLOUD_PROD`, `CLOUD_REF` and the rest),
 rather than ignoring one that is set.
 
+The stage CLI and its rules (gates, rollback floors, protected list, gate policy) always come from `cloud/next`,
+never from the tag being released. The tag is the candidate: the stage CLI builds and deploys it from a worktree of
+its own. Beta's preflight pins the `cloud/next` commit it ran from (`PIPELINE_SHA`), and every later action of the run,
+production's included, runs that same commit. So an old tag, a rollback target above all, can never bring older,
+weaker rules with it, and a tag cut before the pipeline existed can still be released or adopted.
+
 - **Source.** Only `PrepLabsAI/Rovara-cloud`, triggered by a `vX.Y.Z` tag (never a prerelease tag like `v1.2.3-rc1`
   or a branch push). The release is the one release tag on the run's source commit, and that commit must be on
   `cloud/next`. A commit with no release tag, or with two, releases nothing. Nothing falls back to a recorded release.
@@ -144,18 +150,20 @@ git tag v<x.y.z> origin/cloud/next && git push origin v<x.y.z>
 
 Approve beta in the CodePipeline console, check its proof, then decide on production.
 
-- **A check-only run** (the first run in each environment, or any time). Start it by hand on the tag that is live,
-  with `PIPELINE_MODE=adopt`:
+- **A check-only run** (the first run in each environment, or any time). Start it by hand on the commit of the tag that is
+  live, with `PIPELINE_MODE=adopt`. CodePipeline names a source revision by commit only, and the stage CLI releases
+  the one release tag on that commit:
 
   ```sh
   aws codepipeline start-pipeline-execution --name rovara-cloud-release \
-    --source-revisions actionName=GitHub,revisionType=GIT_TAG,revisionValue=<live tag> --variables name=PIPELINE_MODE,value=adopt
+    --source-revisions "actionName=GitHub,revisionType=COMMIT_ID,revisionValue=$(git rev-parse '<live tag>^{commit}')" \
+    --variables name=PIPELINE_MODE,value=adopt
   ```
 
   It compares the live stacks with what it would deploy: every change set must be empty, or it stops. It then
   records the live release as last good, changing nothing. A release or rollback run in an environment with no
   last-good record of this pipeline is refused (exit 42) until this has run there.
-- **A rollback.** Start the run by hand with the older tag as its source revision and `PIPELINE_MODE=rollback`.
+- **A rollback.** Start the run by hand with the older tag's commit as its source revision and `PIPELINE_MODE=rollback`.
   `node ops/pipeline/stage.ts <env> rollback-plan` (with `ROVARA_EXPECTED_DEPLOY_ACCOUNT` and `AWS_REGION` set)
   prints the exact command. It checks the target against the trunk, what is live, and the rollback
   floors (`ops/pipeline/rollback-floors.json`), which the preflight checks again. A rollback deploys web and app only,

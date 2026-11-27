@@ -1,6 +1,7 @@
 // The stage CLI of Cloud's release pipeline (#381; infra/lib/cloud-release-pipeline.ts):
 //   node ops/pipeline/stage.ts <beta|production> <preflight|web-app|proof|summary|last-good|rollback-plan> [flags]
-// Run by a CodeBuild action in the Cloud repo checkout. Node runs this file directly: erasable TypeScript, node: imports only.
+// Run by a CodeBuild action in the Cloud repo checkout, at the trunk commit beta's preflight pinned (the pipeline tree; the tag being released is the candidate, built in
+// a worktree of its own). Node runs this file directly: erasable TypeScript, node: imports only.
 // It releases Cloud's web and app stacks from the tag the run was started from, and reads nothing of Rovara Code's: Code and the model gateway have their own release.
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
