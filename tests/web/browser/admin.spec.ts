@@ -151,10 +151,10 @@ test("Your account has no confirmation email or passkeys, and never asks for sig
   expect(asked).toEqual([]);
 });
 
-test("the account menu leads to the account page", async ({ page }) => {
+test("the account menu's Settings leads to the account page", async ({ page }) => {
   await page.goto(ROUTES.home);
   await page.getByTestId("account-menu").click();
-  await page.getByRole("link", { name: "Your account page" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/app\/account/u);
 });
 
