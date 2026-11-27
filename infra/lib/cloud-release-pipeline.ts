@@ -12,103 +12,18 @@ import {
   aws_s3 as s3,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
-import { PRODUCTION_SOURCE_KINDS_REFUSAL, RESOURCE_PREFIX, environmentSettingsPrefix, parseSourceKindsSwitch, productionSourceKindsAllowed } from "@agentx/contracts";
-import { CLOUD_APP_CONTEXT_KEY } from "./cloud-app.js";
-import { CDK_BOOTSTRAP_ASSUMED_ROLES, applyCloudBoundary, keepRoleAtRoot } from "./cloud-boundary.js";
-import { MODEL_GATEWAY_PRODUCT_CONTEXT_KEY } from "./model-gateway.js";
+import { CDK_BOOTSTRAP_ASSUMED_ROLES, CLOUD_RELEASE_PROJECT_NAMES, RELEASE_PIPELINE_PART, applyCloudBoundary, cloudReleaseRecordsPrefix, keepRoleAtRoot } from "./cloud-boundary.js";
 
-/**
- * The Rovara Cloud release pipeline (owner decisions 2026-11-14): a vX.Y.Z tag pushed to PrepLabsAI/Rovara-cloud waits for a
- * person to approve, then deploys Rovara Cloud (cloud-app.ts) on an existing Rovara Code install.
- *
- *   Source (tag) -> Check (a vX.Y.Z tag on cloud/next) -> Approve (manual) -> Deploy (cdk deploy, with the release check)
- *
- * Rovara Code is installed first and on its own (its own pipeline or `rovara init`); this pipeline never deploys any of
- * Code's stacks, and Cloud has no user pool: people sign in through Code. The Code install's address is the CodeUrl
- * parameter. The deploy job can only assume the account's CDK bootstrap roles. The pipeline never deploys itself.
- */
-export const CLOUD_PIPELINE_CONTEXT_KEY = "rovaraCloudPipeline";
 export const CLOUD_PIPELINE_REPOSITORY_OWNER = "PrepLabsAI";
 export const CLOUD_PIPELINE_REPOSITORY_NAME = "Rovara-cloud";
-/** The branch the source action names. A tag on any commit triggers it; release tags are cut from cloud/next. */
+/** The branch the source action names. A tag on any commit triggers it; the stage CLI releases only tags whose commit is on cloud/next. */
 export const CLOUD_PIPELINE_BRANCH = "cloud/next";
 /** The CDK build needs more than Node's default 2 GB heap; the LARGE build machine has 16 GB. */
 export const CLOUD_PIPELINE_NODE_OPTIONS = "--max-old-space-size=8192";
-/** The CDK bootstrap qualifier the account was bootstrapped with (the default). */
-/** Rovara-cloud#313: where the operator records the own-key backfill's verified result for an environment (`$ROVARA_ENV` in the deploy job). */
-export const C1_BACKFILL_MARKER = "/rovara-cloud/$ROVARA_ENV/release-checks/agent-own-key-backfill";
+/** The CDK bootstrap qualifier the accounts were bootstrapped with (the default). */
 export const CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER = "hnb659fds";
-
-/**
- * The deploy switches each environment's pipeline carries into `cdk deploy` (PRODUCT-AI-PIPELINE-SWITCH): read from here when the
- * pipeline is made, never typed per run, so a release deploys an environment exactly as it was switched on by hand. Without the
- * product AI switch, a pipeline deploy of a switched-on environment would drop the Cloud server's product key grants and settings.
- * Production carries it (Rovara-cloud#247): its web stack was switched on by hand first, with the gateway's ProductKeys* parameters.
- * A change here reaches a pipeline only when its stack is redeployed by hand.
- */
-/**
- * Rovara-cloud#308: `aiSourceKinds` is the environment's `-c rovaraAiSourceKinds` (app.ts), carried so a release keeps the company AI source
- * kinds its web stack was deployed with by hand. The gateway is deployed by hand only, with the same value.
- */
-export interface CloudPipelineSwitches { productAi?: true; aiSourceKinds?: string }
-/** app.ts AI_SOURCE_KINDS_CONTEXT_KEY (app.ts imports this file, so the name is repeated here; a contract test holds the two equal). */
-export const PIPELINE_AI_SOURCE_KINDS_CONTEXT_KEY = "rovaraAiSourceKinds";
-export const CLOUD_PIPELINE_SWITCHES: Readonly<Record<string, Readonly<CloudPipelineSwitches>>> = Object.freeze({
-  // DEC 254zzz448: staging carries a company's own OpenAI key as an AI source, as production and beta do (the company pastes its own key and
-  // chooses it; Rovara charges nothing for it). The staging web stack and staging gateway are redeployed by hand with the same -c rovaraAiSourceKinds=openai,openrouter (DEC 254zzz449: OpenRouter on staging only).
-  staging: Object.freeze({ productAi: true as const, aiSourceKinds: "openai,openrouter" }),
-  // Rovara-cloud#247: production's gateway is deployed, and its web stack was switched on by hand with the gateway's ProductKeys* parameters.
-  // Rovara-cloud#308: a company's own OpenAI key for its agents. Production's and beta's gateways were deployed by hand with the same
-  // -c rovaraAiSourceKinds=openai on 2026-11-24 (the two must match).
-  production: Object.freeze({ productAi: true as const, aiSourceKinds: "openai" }),
-  // Rovara-cloud#269, #273: beta, on beta Code (its own account). Its gateway is gateway.beta.rovara.dev, and its web stack was
-  // switched on by hand with that gateway's ProductKeys* parameters, ModelGatewayUrl and GatewayMeterTableName, as production's was.
-  // DEC 254zzz524: beta also switches on `bedrock` (a company's own Bedrock for its agents); the beta gateway and web stack are redeployed with
-  // the same -c rovaraAiSourceKinds=openai,bedrock (the two must match).
-  beta: Object.freeze({ productAi: true as const, aiSourceKinds: "openai,bedrock" }),
-});
-/**
- * Rovara-cloud#269: an environment whose Cloud lives in another account. Its pipeline runs in the account that holds the GitHub
- * connection (as Rovara Code's beta release does) and deploys into that account through its CDK bootstrap roles, which must trust the
- * pipeline's account (`cdk bootstrap --trust <pipeline account> --trust-for-lookup <pipeline account>` there).
- * No account id is committed (the repository has a public copy): these names only say WHICH environments deploy elsewhere; the account is given
- * when the pipeline stack is deployed by hand (`-c agentxAccount=<account>`, DEPLOY_ACCOUNT_CONTEXT_KEY). The single release pipeline's stage CLI
- * (ops/pipeline/stage.ts) resolves and checks the account at run time instead.
- */
-export const CLOUD_PIPELINE_SEPARATE_ACCOUNT_ENVS: readonly string[] = Object.freeze(["beta"]);
-/**
- * The account the environment's pipeline deploys into, or undefined for the pipeline's own. `supplied` is the `-c agentxAccount` value: required for
- * an environment in CLOUD_PIPELINE_SEPARATE_ACCOUNT_ENVS, refused for any other.
- */
-export function pipelineDeployAccount(env: string, supplied?: unknown, separate: readonly string[] = CLOUD_PIPELINE_SEPARATE_ACCOUNT_ENVS): string | undefined {
-  if (!separate.includes(env)) {
-    if (supplied !== undefined) throw new Error(`${env} deploys into the pipeline's own account: do not pass ${DEPLOY_ACCOUNT_CONTEXT_KEY}`);
-    return undefined;
-  }
-  if (supplied === undefined) throw new Error(`${env} deploys into another account: pass -c ${DEPLOY_ACCOUNT_CONTEXT_KEY}=<that account> when you deploy the pipeline stack by hand (the account is not in git)`);
-  if (typeof supplied !== "string" || !/^[0-9]{12}$/u.test(supplied)) throw new Error(`${DEPLOY_ACCOUNT_CONTEXT_KEY} for ${env} must be a 12-digit AWS account id`);
-  return supplied;
-}
-/** The cdk context naming the account the Cloud stacks deploy into (app.ts). */
+/** The cdk context naming the account the Cloud stacks deploy into (app.ts; the stage CLI passes it for beta). */
 export const DEPLOY_ACCOUNT_CONTEXT_KEY = "agentxAccount";
-
-/** The `-c` arguments the environment's deploy carries (cdk context), from CLOUD_PIPELINE_SWITCHES. */
-export function pipelineDeployContext(env: string, config: Readonly<Record<string, Readonly<CloudPipelineSwitches>>> = CLOUD_PIPELINE_SWITCHES): string[] {
-  const switches: Readonly<CloudPipelineSwitches> = Object.hasOwn(config, env) ? config[env]! : {};
-  const context = switches.productAi === true ? [`-c ${MODEL_GATEWAY_PRODUCT_CONTEXT_KEY}=on`] : [];
-  if (switches.aiSourceKinds !== undefined) {
-    // Checked as the app checks it (a bad value would stop the synth) and as production allows it, so a release never carries what a hand deploy refuses.
-    parseSourceKindsSwitch(switches.aiSourceKinds);
-    if (env === "production" && !productionSourceKindsAllowed(switches.aiSourceKinds)) throw new Error(PRODUCTION_SOURCE_KINDS_REFUSAL);
-    if (switches.aiSourceKinds !== "") context.push(`-c ${PIPELINE_AI_SOURCE_KINDS_CONTEXT_KEY}=${switches.aiSourceKinds}`);
-  }
-  return context;
-}
-
-export interface CloudReleasePipelineProps extends StackProps {
-  /** The named cloud environment this pipeline deploys, for example "production". */
-  readonly environmentName: string;
-}
 
 const INSTALL_NODE = [
   // The pinned Node, under /opt so the checkout stays untouched.
@@ -121,90 +36,108 @@ const INSTALL_NODE = [
   "node --version && npm --version",
 ];
 
-/** Fetches the tags and finds the one release tag on this commit: the pipeline deploys release tags only. */
-export const FIND_RELEASE_TAG = [
-  'git fetch --force --quiet origin "refs/tags/*:refs/tags/*"',
-  'RELEASE_TAG="$(git tag --points-at HEAD | grep -E "^v[0-9]+\\.[0-9]+\\.[0-9]+$" | head -n 1)"',
-  'if [ -z "$RELEASE_TAG" ]; then echo "this commit has no vX.Y.Z release tag; the pipeline deploys release tags only" >&2; exit 1; fi',
-  'echo "release $RELEASE_TAG at $(git rev-parse HEAD)"',
+/** `-c rovaraCloudRelease=on` makes it (app.ts). One stack, in the production account. */
+export const CLOUD_RELEASE_CONTEXT_KEY = "rovaraCloudRelease";
+/** The pipeline (ops/pipeline/lib/rollbackplan.ts repeats both names for the rollback command it prints; a contract test holds them equal). */
+export const CLOUD_RELEASE_PIPELINE_NAME = "rovara-cloud-release";
+export const CLOUD_RELEASE_SOURCE_ACTION = "GitHub";
+/** The environments it deploys, in order: beta first, production only after beta's proof in the same execution. */
+export const CLOUD_RELEASE_ENVIRONMENTS = ["beta", "production"] as const;
+export type CloudReleaseEnvironment = (typeof CLOUD_RELEASE_ENVIRONMENTS)[number];
+/** The stage CLI's steps each environment runs (ops/pipeline/stage.ts), in order; the approval sits between preflight and web-app. */
+export const CLOUD_RELEASE_STEPS = ["preflight", "web-app", "proof"] as const;
+/** The pipeline variable a hand-started run sets: release (the default), adopt (check-only: every change set must be empty) or rollback (an older tag, declared). */
+export const CLOUD_RELEASE_MODE_VARIABLE = "PIPELINE_MODE";
+/** What each preflight exports (ops/pipeline/lib/summary.ts renderExports); the approval names SUMMARY_LINE. */
+export const CLOUD_RELEASE_EXPORTED_VARIABLES = ["CLOUD_TAG", "CLOUD_SHA", "CLOUD_MODE", "SUMMARY_LINE"] as const;
+/**
+ * The state each action hands the next (the stage CLI's out/ directory, manifest.json in it). Short names: an artifact's S3 prefix is its first 10 characters.
+ * Production's preflight takes beta's proof state, so it can only join an execution whose beta proof passed.
+ */
+export const CLOUD_RELEASE_STATE_ARTIFACTS: Readonly<Record<CloudReleaseEnvironment, Readonly<Record<(typeof CLOUD_RELEASE_STEPS)[number], string>>>> = Object.freeze({
+  beta: Object.freeze({ preflight: "BetaPre", "web-app": "BetaDep", proof: "BetaPrf" }),
+  production: Object.freeze({ preflight: "ProdPre", "web-app": "ProdDep", proof: "ProdPrf" }),
+});
+
+/** Pinned tools, installed with a checksum: the AWS CLI the stage CLI calls, and gitleaks for its secret scan (the same versions as Code's release pipeline). */
+export const CLOUD_RELEASE_TOOL_VARIABLES = {
+  AWS_CLI_VERSION: "2.36.47",
+  // sha256 of the exact awscli-exe-linux-aarch64-2.36.47.zip
+  AWS_CLI_SHA256: "118ef53b6f5c652471fd299af01c058901c1a53db69c6b71a7bf3ebd93590969",
+  GITLEAKS_VERSION: "8.30.1",
+  GITLEAKS_SHA256: "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+} as const;
+
+export const CLOUD_RELEASE_INSTALL_COMMANDS: readonly string[] = [
+  ...INSTALL_NODE.filter((command) => !command.startsWith("export PATH") && !command.startsWith("node --version")),
+  'curl -fsSL -o /tmp/awscliv2.zip "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-${AWS_CLI_VERSION}.zip"',
+  'echo "${AWS_CLI_SHA256}  /tmp/awscliv2.zip" | sha256sum -c -',
+  "unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install --install-dir /opt/aws-cli --bin-dir /opt/aws-cli/bin",
+  'curl -fsSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_arm64.tar.gz"',
+  'echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -',
+  "mkdir -p /opt/gitleaks && tar -xzf /tmp/gitleaks.tar.gz -C /opt/gitleaks gitleaks",
+  'export PATH="/opt/node/bin:/opt/aws-cli/bin:/opt/gitleaks:$PATH"',
+  "node --version && npm --version && aws --version && gitleaks version",
 ];
 
 /**
- * The release tag's commit must be on cloud/next. A tag trigger can't name a branch, so a vX.Y.Z tag cut anywhere else in the repository
- * (for example a staging release on an integration branch) would otherwise start this pipeline and reach Approve. Runs after
- * FIND_RELEASE_TAG, in the Check stage (before Approve, so such a run fails on its own) and again in the deploy job.
+ * The build commands: no release logic here, the stage CLI does it all. Around it: the step is one of the three; the previous action's state is found by its artifact NAME
+ * (CodeBuild puts a secondary input at $CODEBUILD_SRC_DIR_<name>); the preflight must leave its exports file (the approval names its summary line).
  */
-export const RELEASE_TAG_ON_BRANCH = [
-  `git fetch --quiet origin "+refs/heads/${CLOUD_PIPELINE_BRANCH}:refs/remotes/origin/${CLOUD_PIPELINE_BRANCH}"`,
-  `if ! git merge-base --is-ancestor HEAD "origin/${CLOUD_PIPELINE_BRANCH}"; then echo "$RELEASE_TAG ($(git rev-parse --short HEAD)) is not on ${CLOUD_PIPELINE_BRANCH}: this pipeline deploys only release tags cut from ${CLOUD_PIPELINE_BRANCH}" >&2; exit 1; fi`,
-  `echo "$RELEASE_TAG is on ${CLOUD_PIPELINE_BRANCH}"`,
-];
+export function cloudReleaseBuildCommands(environment: CloudReleaseEnvironment): string[] {
+  return [
+    ': "${STAGE_STEP:?STAGE_STEP is not set: the action says which step to run}"',
+    `case "$STAGE_STEP" in ${CLOUD_RELEASE_STEPS.join("|")}) ;; *) echo "unknown STAGE_STEP '$STAGE_STEP'" >&2; exit 1;; esac`,
+    'if [ -n "${PIPELINE_STATE_ARTIFACT:-}" ]; then case "$PIPELINE_STATE_ARTIFACT" in *[!A-Za-z0-9_]*) echo "PIPELINE_STATE_ARTIFACT is not an artifact name" >&2; exit 1;; esac; state_ref="CODEBUILD_SRC_DIR_${PIPELINE_STATE_ARTIFACT}"; state_dir="${!state_ref:-}"; if [ ! -f "$state_dir/manifest.json" ]; then echo "no manifest.json in the previous action output $PIPELINE_STATE_ARTIFACT" >&2; exit 1; fi; export PIPELINE_MANIFEST="$state_dir/manifest.json"; fi',
+    ...CLOUD_RELEASE_EXPORTED_VARIABLES.map((name) => `export ${name}=""`),
+    `node ops/pipeline/stage.ts ${environment} "$STAGE_STEP"`,
+    'if [ "$STAGE_STEP" = preflight ] && [ ! -f out/exports.env ]; then echo "the preflight wrote no out/exports.env" >&2; exit 1; fi',
+    'if [ -f out/exports.env ]; then . out/exports.env; fi',
+  ];
+}
 
-/** How often the release check asks the live address during a deploy, and what it asks for (the page shell, and the API without a sign-in). */
-export const RELEASE_CHECK_PATHS = ["/app", "/v1/web/me"] as const;
+export function cloudReleaseBuildSpec(environment: CloudReleaseEnvironment): codebuild.BuildSpec {
+  return codebuild.BuildSpec.fromObject({
+    version: "0.2",
+    env: { shell: "bash", "git-credential-helper": "yes", variables: { ...CLOUD_RELEASE_TOOL_VARIABLES }, "exported-variables": [...CLOUD_RELEASE_EXPORTED_VARIABLES] },
+    phases: { install: { commands: [...CLOUD_RELEASE_INSTALL_COMMANDS] }, build: { commands: cloudReleaseBuildCommands(environment) } },
+    artifacts: { files: ["**/*"], "base-directory": "out" },
+  });
+}
 
 /**
- * The deploy, with the release check around it (#11): while `cdk deploy` runs, Cloud's live address (the web stack's CloudUrl) is asked
- * every second, and any 5xx or failed connection fails the release, even when the deploy itself succeeded. The first deploy of the web
- * stack has no address yet, so it isn't checked.
+ * Cloud's own release pipeline (#381): a vX.Y.Z tag on cloud/next releases Cloud's web and app stacks to beta, then to production, each after its own approval.
+ * Nothing in it reads, pins, waits on or deploys Rovara Code, and nothing deploys the model gateway (Code's release deploys it):
+ *
+ *   Source (the pushed tag, PrepLabsAI/Rovara-cloud only)
+ *   -> Beta:       Preflight (read-only: tag on the trunk, gitleaks, own-key backfill, contract drift on the pinned snapshot, rollback floor; change sets previewed and checked)
+ *                  -> Approve -> Deploy (the previewed change sets, with the release check) -> Proof (web-live; then last-good)
+ *   -> Production: the same, joining only beta's proof of the same execution.
+ *
+ * Every step is the stage CLI (`node ops/pipeline/stage.ts <env> <step>`). A hand-started run with PIPELINE_MODE=adopt is the check-only run (every change
+ * set must be empty; it records the live release as last good); with PIPELINE_MODE=rollback and an older tag as its source revision it is a rollback, judged against the floors.
+ * Each project's role may assume only its environment's CDK bootstrap roles (beta: in the beta account, whose bootstrap trusts this one) and read and write its own records under
+ * /rovara-cloud/<env>/cloud-release/ here. The pipeline never deploys itself: the stage CLI names Cloud's web and app stacks only. No account id is committed: beta's is a parameter.
  */
-const releaseCheckedDeploy = (context: readonly string[], deployAccount?: string) => [
-  // DEC 254zzz279: never release the new default before existing own-key choices are saved.
-  // Only reads through the already allowed CDK lookup role; the pipeline never applies the migration.
-  // Rovara-cloud#313: it reads the operator's recorded result (`--record`, docs/rovara-cloud-install.md), since the lookup role may not decrypt the tables.
-  `node scripts/agent-own-key-backfill.mjs --check --release-stack "\${STACK_PREFIX}-web" --lookup-role "$C1_LOOKUP_ROLE" --marker "${C1_BACKFILL_MARKER}" --region "$AWS_REGION" || exit 1`,
-  ...(deployAccount === undefined
-    ? ['base="$(aws cloudformation describe-stacks --stack-name "${STACK_PREFIX}-web" --query "Stacks[0].Outputs[?OutputKey==\'CloudUrl\'].OutputValue" --output text 2>/dev/null | sed "s#/app\\$##")"']
-    // The web stack is in the deploy account: read its address through that account's lookup role (read only).
-    : [
-      `lookup="$(aws sts assume-role --role-arn "arn:aws:iam::${deployAccount}:role/cdk-${CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER}-lookup-role-${deployAccount}-$AWS_REGION" --role-session-name release-check --query "Credentials.[AccessKeyId,SecretAccessKey,SessionToken]" --output text)"`,
-      'base="$(set -- $lookup; AWS_ACCESS_KEY_ID="$1" AWS_SECRET_ACCESS_KEY="$2" AWS_SESSION_TOKEN="$3" aws cloudformation describe-stacks --stack-name "${STACK_PREFIX}-web" --query "Stacks[0].Outputs[?OutputKey==\'CloudUrl\'].OutputValue" --output text 2>/dev/null | sed "s#/app\\$##")"',
-    ]),
-  "rm -f /tmp/release-check.log; poller=",
-  'if [ -n "$base" ] && [ "$base" != "None" ]; then',
-  `  ( while :; do for path in ${RELEASE_CHECK_PATHS.join(" ")}; do code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$base$path")"; case "$code" in 5*|000) echo "$(date -u +%H:%M:%S) $path $code" >> /tmp/release-check.log;; esac; done; sleep 1; done ) &`,
-  "  poller=$!",
-  '  echo "release check: asking $base every second during the deploy"',
-  "else",
-  '  echo "release check: no live address yet (the first deploy of ${STACK_PREFIX}-web), so nothing to check"',
-  "fi",
-  `npx cdk deploy RovaraCloudApp RovaraCloudWeb --app "node infra/dist/bin/agentx.js" -c ${CLOUD_APP_CONTEXT_KEY}="$ROVARA_ENV" -c agentxRegion="$AWS_REGION"${deployAccount === undefined ? "" : ` -c ${DEPLOY_ACCOUNT_CONTEXT_KEY}=${deployAccount}`}${context.map((arg) => ` ${arg}`).join("")} --parameters CodeUrl="$CODE_URL" --require-approval never --progress events`,
-  "status=$?",
-  'if [ -n "$poller" ]; then kill "$poller" 2>/dev/null; wait "$poller" 2>/dev/null; fi',
-  'if [ -s /tmp/release-check.log ]; then echo "the release check saw errors on $base during the deploy:" >&2; cat /tmp/release-check.log >&2; exit 1; fi',
-  'if [ -n "$poller" ]; then echo "release check: no errors on $base during the deploy"; fi',
-  "exit $status",
-].join("\n");
-
-export class CloudReleasePipelineStack extends Stack {
-  constructor(scope: Construct, id: string, props: CloudReleasePipelineProps) {
+export class CloudReleaseStack extends Stack {
+  constructor(scope: Construct, id: string, props: StackProps = {}) {
     super(scope, id, props);
-    const env = props.environmentName;
-    // Validates the name (at most 14 characters, the environment-name rules) at synth.
-    environmentSettingsPrefix(env);
-    const deployAccount = pipelineDeployAccount(env, this.node.tryGetContext(DEPLOY_ACCOUNT_CONTEXT_KEY) as unknown);
-    // Where cdk deploy goes: the deploy account's bootstrap roles, or this account's.
-    const target = deployAccount ?? this.account;
-
     const connectionArn = new CfnParameter(this, "GitHubConnectionArn", {
       type: "String",
       allowedPattern: "^arn:aws(-[a-z]+)?:(codeconnections|codestar-connections):[a-z0-9-]+:[0-9]{12}:connection/[0-9a-f-]{36}$",
       description: `Authorized CodeConnections GitHub connection that can read ${CLOUD_PIPELINE_REPOSITORY_OWNER}/${CLOUD_PIPELINE_REPOSITORY_NAME}`,
     });
-    const codeUrl = new CfnParameter(this, "CodeUrl", {
+    const betaAccount = new CfnParameter(this, "BetaAccountId", {
       type: "String",
-      allowedPattern: "^https://[^/\\s]+$",
-      constraintDescription: "the Rovara Code install's API address: https:// and a host, no path",
-      description: "The Rovara Code install this Cloud signs people in through, for example https://abc.execute-api.us-east-1.amazonaws.com",
+      allowedPattern: "^[0-9]{12}$",
+      description: "The AWS account of the beta environment: its CDK bootstrap roles must trust this account (cdk bootstrap --trust <this account> --trust-for-lookup <this account>)",
     });
+    const deployAccount: Record<CloudReleaseEnvironment, string> = { beta: betaAccount.valueAsString, production: this.account };
 
     const useConnection = new iam.PolicyStatement({
       actions: ["codeconnections:UseConnection", "codestar-connections:UseConnection", "codeconnections:GetConnectionToken", "codestar-connections:GetConnectionToken"],
       resources: [connectionArn.valueAsString],
     });
-
-    // A short id: CloudFormation names the bucket <stack name>-<logical id>-<random>, and past S3's 63 characters it shortens the stack
-    // name too, which the role boundary (cloud-boundary.ts, by stack name) would then not match. "Art" keeps the longest one at 62.
     const artifactBucket = new s3.Bucket(this, "Art", {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
@@ -214,74 +147,58 @@ export class CloudReleasePipelineStack extends Stack {
     });
     const logGroup = new logs.LogGroup(this, "BuildLogs", { retention: logs.RetentionDays.THREE_MONTHS, removalPolicy: RemovalPolicy.RETAIN });
 
-    const deploy = new codebuild.PipelineProject(this, "Deploy", {
-      projectName: `${RESOURCE_PREFIX}-${env}-deploy`,
-      description: `Deploys Rovara Cloud ${env} (its one stack) from a release tag`,
-      // cdk deploy builds the Cloud image (linux/arm64) with Docker.
-      environment: { buildImage: codebuild.LinuxArmBuildImage.AMAZON_LINUX_2023_STANDARD_3_0, computeType: codebuild.ComputeType.LARGE, privileged: true },
-      concurrentBuildLimit: 1,
-      timeout: Duration.minutes(60),
-      logging: { cloudWatch: { logGroup, prefix: "deploy" } },
-      buildSpec: codebuild.BuildSpec.fromObject({
-        version: "0.2",
-        env: {
-          shell: "bash",
-          "git-credential-helper": "yes",
-          variables: { ROVARA_ENV: env, STACK_PREFIX: `${RESOURCE_PREFIX}-${env}`, CODE_URL: codeUrl.valueAsString, NODE_OPTIONS: CLOUD_PIPELINE_NODE_OPTIONS, C1_LOOKUP_ROLE: `arn:${this.partition}:iam::${target}:role/cdk-${CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER}-lookup-role-${target}-${this.region}` },
-        },
-        phases: {
-          install: { commands: INSTALL_NODE },
-          // The web build: cloud-web.ts uploads the app's files to S3 and puts the page shell in the function.
-          pre_build: { commands: [...FIND_RELEASE_TAG, ...RELEASE_TAG_ON_BRANCH, "npm ci", "npx tsc -b infra", "npx tsc -b packages/model-gateway", "npm run build:web"] },
-          build: {
-            // One command: the release check's poller and the deploy share one shell.
-            commands: [releaseCheckedDeploy(pipelineDeployContext(env), deployAccount)],
+    const projects = Object.fromEntries(CLOUD_RELEASE_ENVIRONMENTS.map((environment) => {
+      const target = deployAccount[environment];
+      const project = new codebuild.PipelineProject(this, environment === "beta" ? "BetaProject" : "ProductionProject", {
+        projectName: CLOUD_RELEASE_PROJECT_NAMES[environment],
+        description: `Runs Rovara Cloud's ${environment} release steps (the stage CLI, one step per action) and nothing else`,
+        // cdk builds the Cloud assets (linux/arm64) with Docker, and npm ci, tsc and the web build need the memory.
+        environment: {
+          buildImage: codebuild.LinuxArmBuildImage.AMAZON_LINUX_2023_STANDARD_3_0, computeType: codebuild.ComputeType.LARGE, privileged: true,
+          environmentVariables: {
+            NODE_OPTIONS: { value: CLOUD_PIPELINE_NODE_OPTIONS },
+            // The account this environment deploys into, from outside git: the stage CLI assumes that account's deploy role and refuses unless STS says that account.
+            ROVARA_EXPECTED_DEPLOY_ACCOUNT: { value: target },
           },
         },
-      }),
-    });
-    deploy.addToRolePolicy(useConnection);
-    // The release check reads the live address from the web stack's outputs, and nothing else (in another account: through its lookup
-    // role, below).
-    if (deployAccount === undefined) deploy.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["cloudformation:DescribeStacks"],
-      resources: [`arn:${this.partition}:cloudformation:${this.region}:${this.account}:stack/${RESOURCE_PREFIX}-${env}-web/*`],
-    }));
-    // cdk deploy works through the account's bootstrap roles (deploy, publishing, lookup) and nothing else: named, so never the
-    // CloudFormation execution role (the role boundary denies that one too).
-    deploy.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["sts:AssumeRole"],
-      resources: CDK_BOOTSTRAP_ASSUMED_ROLES.map((role) => `arn:${this.partition}:iam::${target}:role/cdk-${CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER}-${role}-${target}-${this.region}`),
-    }));
+        // The stage CLI changes stacks: never two steps of one environment at once.
+        concurrentBuildLimit: 1,
+        timeout: Duration.minutes(90),
+        logging: { cloudWatch: { logGroup, prefix: environment } },
+        buildSpec: cloudReleaseBuildSpec(environment),
+      });
+      project.addToRolePolicy(useConnection);
+      // The account's CDK bootstrap roles (deploy, publishing, lookup) and nothing else: never the CloudFormation execution role (the boundary denies that one too).
+      project.addToRolePolicy(new iam.PolicyStatement({
+        sid: "AssumeBootstrapRoles",
+        actions: ["sts:AssumeRole"],
+        resources: CDK_BOOTSTRAP_ASSUMED_ROLES.map((role) => `arn:${this.partition}:iam::${target}:role/cdk-${CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER}-${role}-${target}-${this.region}`),
+      }));
+      // Its own environment's records (last-good), in this account: plain String parameters.
+      project.addToRolePolicy(new iam.PolicyStatement({
+        sid: "ReleaseRecords",
+        actions: ["ssm:GetParameter", "ssm:PutParameter"],
+        resources: [`arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${cloudReleaseRecordsPrefix(environment)}*`],
+      }));
+      project.addToRolePolicy(new iam.PolicyStatement({ sid: "DenyOrganizationAdminRole", effect: iam.Effect.DENY, actions: ["sts:AssumeRole"], resources: ["arn:aws:iam::*:role/OrganizationAccountAccessRole"] }));
+      // CDK names a CodeBuild project's service role by name, which CodeBuild reads as a role at "/": it stays there (cloud-boundary.ts keepRoleAtRoot).
+      keepRoleAtRoot(project.role!);
+      return [environment, project];
+    })) as Record<CloudReleaseEnvironment, codebuild.PipelineProject>;
 
     const sourceRole = new iam.Role(this, "SourceActionRole", {
       assumedBy: new iam.AccountRootPrincipal(),
       description: `Reads ${CLOUD_PIPELINE_REPOSITORY_OWNER}/${CLOUD_PIPELINE_REPOSITORY_NAME} through the GitHub connection`,
     });
     sourceRole.addToPolicy(useConnection);
-
-    // The Check stage: the tag is a vX.Y.Z release tag on cloud/next, before anyone is asked to approve.
-    const check = new codebuild.PipelineProject(this, "Check", {
-      projectName: `${RESOURCE_PREFIX}-${env}-check`,
-      description: `Checks a release tag for Rovara Cloud ${env} is a vX.Y.Z tag on ${CLOUD_PIPELINE_BRANCH}, before approval`,
-      environment: { buildImage: codebuild.LinuxArmBuildImage.AMAZON_LINUX_2023_STANDARD_3_0, computeType: codebuild.ComputeType.SMALL },
-      timeout: Duration.minutes(10),
-      logging: { cloudWatch: { logGroup, prefix: "check" } },
-      buildSpec: codebuild.BuildSpec.fromObject({
-        version: "0.2",
-        env: { shell: "bash", "git-credential-helper": "yes" },
-        phases: { build: { commands: [...FIND_RELEASE_TAG, ...RELEASE_TAG_ON_BRANCH] } },
-      }),
-    });
-    check.addToRolePolicy(useConnection);
-
     const sourceOutput = new codepipeline.Artifact("Source");
     const source = new actions.CodeStarConnectionsSourceAction({
-      actionName: "GitHub",
+      actionName: CLOUD_RELEASE_SOURCE_ACTION,
       connectionArn: connectionArn.valueAsString,
       owner: CLOUD_PIPELINE_REPOSITORY_OWNER,
       repo: CLOUD_PIPELINE_REPOSITORY_NAME,
       branch: CLOUD_PIPELINE_BRANCH,
+      // A full clone: the stage CLI reads the tags and the trunk with git.
       codeBuildCloneOutput: true,
       triggerOnPush: false,
       output: sourceOutput,
@@ -289,39 +206,61 @@ export class CloudReleasePipelineStack extends Stack {
       variablesNamespace: "SourceVariables",
     });
 
+    const stage = (environment: CloudReleaseEnvironment): codepipeline.StageProps => {
+      const names = CLOUD_RELEASE_STATE_ARTIFACTS[environment];
+      const state = Object.fromEntries(CLOUD_RELEASE_STEPS.map((step) => [step, new codepipeline.Artifact(names[step])])) as Record<(typeof CLOUD_RELEASE_STEPS)[number], codepipeline.Artifact>;
+      const title = environment === "beta" ? "Beta" : "Production";
+      // Production's preflight joins beta's proof of this execution, and nothing else.
+      const before: Record<(typeof CLOUD_RELEASE_STEPS)[number], codepipeline.Artifact | null> = {
+        preflight: environment === "beta" ? null : new codepipeline.Artifact(CLOUD_RELEASE_STATE_ARTIFACTS.beta.proof),
+        "web-app": state.preflight,
+        proof: state["web-app"],
+      };
+      const run = (step: (typeof CLOUD_RELEASE_STEPS)[number], actionName: string, runOrder: number): actions.CodeBuildAction => {
+        const previous = before[step];
+        return new actions.CodeBuildAction({
+          actionName, runOrder, project: projects[environment], input: sourceOutput, ...(previous === null ? {} : { extraInputs: [previous] }), outputs: [state[step]],
+          ...(step === "preflight" ? { variablesNamespace: `${title}Preflight` } : {}),
+          environmentVariables: {
+            STAGE_STEP: { value: step },
+            EXEC_ID: { value: "#{codepipeline.PipelineExecutionId}" },
+            // The release is the tag on the commit the run was started from: the trigger's, or the source revision a hand-started run names.
+            CLOUD_SOURCE_COMMIT: { value: "#{SourceVariables.CommitId}" },
+            PIPELINE_MODE: { value: `#{variables.${CLOUD_RELEASE_MODE_VARIABLE}}` },
+            ...(previous === null ? {} : { PIPELINE_STATE_ARTIFACT: { value: previous.artifactName! } }),
+          },
+        });
+      };
+      return {
+        stageName: title,
+        actions: [
+          run("preflight", "Preflight", 1),
+          new actions.ManualApprovalAction({
+            actionName: "Approve", runOrder: 2,
+            additionalInformation: `Deploy #{${title}Preflight.SUMMARY_LINE} to Rovara Cloud ${environment}. The preflight's promotion summary, gates and change sets are in its build log.`,
+          }),
+          run("web-app", "Deploy", 3),
+          run("proof", "Proof", 4),
+        ],
+      };
+    };
+
     new codepipeline.Pipeline(this, "Pipeline", {
-      pipelineName: `${RESOURCE_PREFIX}-${env}-release`,
+      pipelineName: CLOUD_RELEASE_PIPELINE_NAME,
       pipelineType: codepipeline.PipelineType.V2,
       // Each release runs on its own, in order; a waiting release is never replaced by a newer one.
       executionMode: codepipeline.ExecutionMode.QUEUED,
-      // aws-cdk-lib types Bucket.isWebsite as `boolean | undefined`, which exactOptionalPropertyTypes rejects for IBucket.
       artifactBucket: artifactBucket as s3.IBucket,
       crossAccountKeys: false,
       restartExecutionOnUpdate: false,
-      stages: [
-        { stageName: "Source", actions: [source] },
-        { stageName: "Check", actions: [new actions.CodeBuildAction({ actionName: "CheckReleaseTag", project: check, input: sourceOutput })] },
-        {
-          stageName: "Approve",
-          actions: [new actions.ManualApprovalAction({
-            actionName: "ApproveDeploy",
-            additionalInformation: `Deploy commit #{SourceVariables.CommitId} to Rovara Cloud ${env}.`,
-          })],
-        },
-        {
-          stageName: "Deploy",
-          actions: [new actions.CodeBuildAction({ actionName: "DeployCloud", project: deploy, input: sourceOutput })],
-        },
-      ],
+      variables: [new codepipeline.Variable({ variableName: CLOUD_RELEASE_MODE_VARIABLE, defaultValue: "release", description: "release (default), adopt (check-only: changes nothing, records the live release as last good) or rollback (an older tag, started by hand)" })],
+      stages: [{ stageName: "Source", actions: [source] }, stage("beta"), stage("production")],
       triggers: [{
         providerType: codepipeline.ProviderType.CODE_STAR_SOURCE_CONNECTION,
         gitConfiguration: { sourceAction: source, pushFilter: [{ tagsIncludes: ["v*.*.*"], tagsExcludes: ["v*-*"] }] },
       }],
     });
-    // Last, so the template keeps its section order; the aspect puts it on every role at synth (cloud-boundary.ts).
-    // CDK names a CodeBuild project's service role by name, which CodeBuild reads as a role at "/": those two stay there.
-    keepRoleAtRoot(deploy.role!);
-    keepRoleAtRoot(check.role!);
-    applyCloudBoundary(this, env, "pipeline", undefined, deployAccount);
+    // Last, so the template keeps its section order; bounded as production, the environment this account runs, deploying beta through the beta account's bootstrap roles.
+    applyCloudBoundary(this, "production", RELEASE_PIPELINE_PART, undefined, betaAccount.valueAsString);
   }
 }

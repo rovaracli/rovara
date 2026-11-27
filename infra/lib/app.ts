@@ -1,19 +1,16 @@
 import { App, Aspects, Tags } from "aws-cdk-lib";
-import { ENVIRONMENT_TAG_KEY, RESOURCE_PREFIX, parseSourceKindsSwitch } from "@agentx/contracts";
-import { CLOUD_PIPELINE_CONTEXT_KEY, CloudReleasePipelineStack, DEPLOY_ACCOUNT_CONTEXT_KEY } from "./cloud-release-pipeline.js";
+import { ENVIRONMENT_TAG_KEY, parseSourceKindsSwitch } from "@agentx/contracts";
+import { CLOUD_RELEASE_CONTEXT_KEY, CloudReleaseStack, DEPLOY_ACCOUNT_CONTEXT_KEY } from "./cloud-release-pipeline.js";
 import { CLOUD_APP_CONTEXT_KEY, CloudAppStack, cloudAppStackName } from "./cloud-app.js";
-import { CLOUD_RELEASE_ACTIONS_CONTEXT_KEY, CLOUD_RELEASE_ACTIONS_STACK_NAME, CloudReleaseActionsStack } from "./cloud-release-actions.js";
 import { CloudWebStack, cloudWebStackName } from "./cloud-web.js";
-import { RequireCloudBoundary } from "./cloud-boundary.js";
+import { CLOUD_RELEASE_STACK_NAME, RequireCloudBoundary } from "./cloud-boundary.js";
 import { MODEL_GATEWAY_CONTEXT_KEY, MODEL_GATEWAY_OFFERED_PRICES_CONTEXT_KEY, MODEL_GATEWAY_PRODUCT_CONTEXT_KEY, MODEL_GATEWAY_PROVIDER_SECRET_NAMES_CONTEXT_KEY, MODEL_GATEWAY_ROVARA_AI_CONTEXT_KEY, MODEL_GATEWAY_ROVARA_AI_DISABLED_CONTEXT_KEY, MODEL_GATEWAY_ROVARA_AI_EXEMPT_CONTEXT_KEY, ModelGatewayImagesStack, ModelGatewayStack, modelGatewayImagesStackName, modelGatewayStackName, providerSecretNamesMode } from "./model-gateway.js";
 
 /**
  * Rovara Cloud's CDK app. What it makes is chosen by context:
  *  - `-c rovaraCloudApp=<environment>`: Rovara Cloud on an existing Rovara Code install: Cloud on CloudFront, Lambda and DynamoDB
  *    (cloud-web.ts), and its first address, which redirects there (cloud-app.ts, #11);
- *  - `-c rovaraCloudPipeline=<environment>`: the release pipeline that deploys those (cloud-release-pipeline.ts);
- *  - `-c rovaraCloudReleaseActions=<environment>`: the single release pipeline's private actions stack (cloud-release-actions.ts): the CodeBuild projects and roles
- *    that run its Cloud steps. One stack in the release account; the value is the environment that account runs (production). Deployed once by hand.
+ *  - `-c rovaraCloudRelease=on`: Cloud's own release pipeline (#381; cloud-release-pipeline.ts CloudReleaseStack): a vX.Y.Z tag deploys those to beta, then production;
  *  - `-c rovaraModelGateway=<environment>`: the model gateway and its image repository (model-gateway.ts). The release pipeline
  *    never makes or deploys these. `-c rovaraModelGatewayProviderSecretNames=fixed` keeps an already-deployed environment's fixed
  *    provider secret names (default: CloudFormation generates them).
@@ -59,29 +56,16 @@ export function buildAgentXApp(context: Record<string, unknown> = {}): App {
     cloudApp.addStackDependency(cloudWeb, "its first address sends people to the web stack's address");
     return app;
   }
-  // The Rovara Cloud release pipeline: deployed once by hand, then every vX.Y.Z tag deploys that Cloud through it.
-  const cloudPipelineEnv = app.node.tryGetContext(CLOUD_PIPELINE_CONTEXT_KEY) as unknown;
-  if (cloudPipelineEnv !== undefined) {
-    if (typeof cloudPipelineEnv !== "string" || cloudPipelineEnv === "") throw new Error(`${CLOUD_PIPELINE_CONTEXT_KEY} must name the environment the pipeline deploys, for example production`);
-    new CloudReleasePipelineStack(app, "RovaraCloudPipeline", {
-      description: `Rovara Cloud release pipeline: a vX.Y.Z tag waits for approval, then deploys Rovara Cloud ${cloudPipelineEnv} on its Rovara Code install`,
-      stackName: `${RESOURCE_PREFIX}-${cloudPipelineEnv}-pipeline`,
+  // Cloud's own release pipeline (#381): deployed once by hand, in the production account; then every vX.Y.Z tag on cloud/next goes through it.
+  const cloudRelease = app.node.tryGetContext(CLOUD_RELEASE_CONTEXT_KEY) as unknown;
+  if (cloudRelease !== undefined) {
+    if (cloudRelease !== "on") throw new Error(`${CLOUD_RELEASE_CONTEXT_KEY} must be "on": one pipeline deploys both environments`);
+    const release = new CloudReleaseStack(app, "RovaraCloudRelease", {
+      description: "Rovara Cloud's own release pipeline: a vX.Y.Z tag on cloud/next deploys Cloud's web and app stacks to beta, then production, each after its own approval",
+      stackName: CLOUD_RELEASE_STACK_NAME,
       env: { region: deploymentRegion ?? "us-east-1" },
-      environmentName: cloudPipelineEnv,
     });
-    return app;
-  }
-  // The single release pipeline's Cloud actions (L1b): deployed once by hand, before the public pipeline names its projects.
-  const releaseActionsEnv = app.node.tryGetContext(CLOUD_RELEASE_ACTIONS_CONTEXT_KEY) as unknown;
-  if (releaseActionsEnv !== undefined) {
-    if (typeof releaseActionsEnv !== "string" || releaseActionsEnv === "") throw new Error(`${CLOUD_RELEASE_ACTIONS_CONTEXT_KEY} must name the environment the release account runs, for example production`);
-    const actions = new CloudReleaseActionsStack(app, "RovaraCloudReleaseActions", {
-      description: `Rovara Cloud release actions: the CodeBuild projects and roles that run the single release pipeline's Cloud steps for ${releaseActionsEnv} and beta`,
-      stackName: CLOUD_RELEASE_ACTIONS_STACK_NAME,
-      env: { region: deploymentRegion ?? "us-east-1" },
-      environmentName: releaseActionsEnv,
-    });
-    Tags.of(actions).add(ENVIRONMENT_TAG_KEY, releaseActionsEnv);
+    Tags.of(release).add(ENVIRONMENT_TAG_KEY, "production");
     return app;
   }
   // The model gateway (migration plan v3.2, 7.4): its image repository first, then the service that runs an image from it.
@@ -111,7 +95,7 @@ export function buildAgentXApp(context: Record<string, unknown> = {}): App {
     Tags.of(gateway).add(ENVIRONMENT_TAG_KEY, gatewayEnv);
     return app;
   }
-  throw new Error(`Name the stack to make: -c ${CLOUD_APP_CONTEXT_KEY}=<environment> (Rovara Cloud), -c ${CLOUD_PIPELINE_CONTEXT_KEY}=<environment> (its release pipeline), -c ${CLOUD_RELEASE_ACTIONS_CONTEXT_KEY}=<environment> (the single release pipeline's actions) or -c ${MODEL_GATEWAY_CONTEXT_KEY}=<environment> (the model gateway)`);
+  throw new Error(`Name the stack to make: -c ${CLOUD_APP_CONTEXT_KEY}=<environment> (Rovara Cloud), -c ${CLOUD_RELEASE_CONTEXT_KEY}=on (its release pipeline) or -c ${MODEL_GATEWAY_CONTEXT_KEY}=<environment> (the model gateway)`);
 }
 
 /**

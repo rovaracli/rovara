@@ -6,7 +6,7 @@
  *   node --import tsx infra/bin/cloud-iam-validate.ts [--aws] [--fail-on A,B] [--out DIR] --account 123456789012 --region us-east-1 (--cdk-out DIR | --context key=value)...
  *
  * --cdk-out DIR   a synthesized app (its manifest.json names the stacks); repeatable.
- * --context k=v   synthesize the app with this context (repeatable; all --context flags make ONE app), for example rovaraCloudReleaseActions=production.
+ * --context k=v   synthesize the app with this context (repeatable; all --context flags make ONE app), for example rovaraCloudRelease=on.
  * The AWS command is `aws` unless CLOUD_IAM_AWS names another (the lane gate sets it to the beta read-only guard: "$HOME/.local/share/rovara-tools/beta-aws.sh aws").
  * The account in the sample ARNs is the one given: it is never written to a committed file (the documents go to --out, default a temp directory).
  */

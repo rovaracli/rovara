@@ -1,4 +1,4 @@
-// The whole-run manifest: created by the Beta preflight, read and rewritten by every later action (L2-STAGE-CLI-INTERFACE.md 2.4).
+// The whole-run manifest: created by the Beta preflight, read and rewritten by every later action, handed on as the action's output artifact.
 // Read tolerantly (rule 8): extra keys are ignored, a missing optional value is null; only a wrong schema or a missing required value refuses.
 import { StageError } from "../types.ts";
 import type { Manifest, PipelineEnv, StageRecord, StepName } from "../types.ts";
@@ -20,10 +20,7 @@ export function parseManifest(raw: string): Manifest {
   try { file = JSON.parse(raw); } catch { throw new StageError("REFUSED", "the manifest is not JSON"); }
   if (!isObject(file) || file.schema !== 1) throw new StageError("REFUSED", "the manifest has no schema 1");
   const cloud = isObject(file.cloud) ? file.cloud : {};
-  const code = isObject(file.code) ? file.code : {};
-  const gateway = isObject(file.gateway) ? file.gateway : {};
   const live = isObject(cloud.liveSha) ? cloud.liveSha : {};
-  const pinned = isObject(code.pinnedSha) ? code.pinnedSha : {};
   const mode = file.mode;
   if (mode !== "release" && mode !== "rollback" && mode !== "adoption") throw new StageError("REFUSED", "the manifest has no mode");
   const stages: Manifest["stages"] = {};
@@ -47,11 +44,7 @@ export function parseManifest(raw: string): Manifest {
       warnings: Array.isArray(stage.warnings) ? stage.warnings.filter((w) => typeof w === "string") : [],
     };
   }
-  const supersedes = isObject(code.supersedes) && text(code.supersedes.executionId) !== null
-    ? { executionId: text(code.supersedes.executionId)!, codeSha: text(code.supersedes.codeSha) }
-    : null;
-  const codeLive = isObject(code.liveSha) ? code.liveSha : {};
-  const source = gateway.source;
+  if (cloud.ref !== "pushed-tag") throw new StageError("REFUSED", "the manifest's release was not chosen from the run's own tag: it is not one of this pipeline's");
   return {
     schema: 1,
     executionId: need(file.executionId, "executionId"),
@@ -61,25 +54,9 @@ export function parseManifest(raw: string): Manifest {
     cloud: {
       tag: need(cloud.tag, "cloud.tag"),
       sha: need(cloud.sha, "cloud.sha"),
-      ref: cloud.ref === "CLOUD_REF" || cloud.ref === "from-trigger" || cloud.ref === "last-good" ? cloud.ref : "latest-tag",
+      ref: "pushed-tag",
       trunk: need(cloud.trunk, "cloud.trunk"),
       liveSha: { beta: text(live.beta), production: text(live.production) },
-    },
-    code: {
-      sha: text(code.sha),
-      release: code.release === "skip" ? "skip" : "run",
-      requestedRelease: code.requestedRelease === "skip" ? "skip" : "run",
-      pinnedSha: { beta: text(pinned.beta), production: text(pinned.production) },
-      supersedes,
-      liveSha: { beta: text(codeLive.beta), production: text(codeLive.production) },
-      rollbackTarget: text(code.rollbackTarget),
-    },
-    gateway: {
-      digest: text(gateway.digest),
-      source: source === "built" || source === "copied" || source === "adopted" || source === "supplied" ? source : null,
-      imageTag: text(gateway.imageTag),
-      repository: text(gateway.repository),
-      codeSha: text(gateway.codeSha),
     },
     stages,
   };
@@ -96,14 +73,7 @@ export function stageOf(manifest: Manifest, env: PipelineEnv): StageRecord {
 }
 
 /** A step may run only after its predecessor completed in this execution (preflight has none). */
-const PREDECESSOR: Record<StepName, StepName | null> = {
-  preflight: null,
-  image: "preflight",
-  gateway: "image",
-  "gateway-check": "gateway",
-  "web-app": "gateway-check",
-  proof: "web-app",
-};
+const PREDECESSOR: Record<StepName, StepName | null> = { preflight: null, "web-app": "preflight", proof: "web-app" };
 
 export function requirePredecessor(stage: StageRecord, step: StepName): void {
   const before = PREDECESSOR[step];
@@ -114,12 +84,3 @@ export function markCompleted(stage: StageRecord, step: StepName): void {
   if (!stage.completed.includes(step)) stage.completed.push(step);
 }
 
-/** The Code commit a Code rollback moves to (L9b), or null when this run has none. */
-export const codeTargetOf = (manifest: Readonly<Manifest>): string | null => manifest.code.rollbackTarget ?? null;
-
-/** The Code commit that will be live in an environment once this run is done: the rollback target's pin, the pin of a skipped Code, or the commit this run releases. */
-export function codeShaAfterRun(manifest: Readonly<Manifest>, env: PipelineEnv): string | null {
-  const target = codeTargetOf(manifest);
-  if (manifest.mode === "rollback" && target !== null) return manifest.code.pinnedSha[env] ?? target;
-  return manifest.code.release === "skip" ? manifest.code.pinnedSha[env] : manifest.code.sha;
-}

@@ -4,7 +4,7 @@
 // depend on (and what those depend on), exports each one with `git archive`, builds its `dist` from `src` and installs it into a node_modules directory. Fail closed: a
 // dependency that cannot be exported or built, or a package whose `exports` point at a file the build did not make, throws; nothing is skipped.
 //
-// Plain node can run this file (erasable types only, node: imports only): the deployed-drift gate runs it through link-code-workspaces.ts against trees whose own copy of the drift tool predates it.
+// Plain node can run this file (erasable types only, node: imports only): link-code-workspaces.ts runs it against trees whose own copy of the drift tool predates it.
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

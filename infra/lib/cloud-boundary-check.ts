@@ -38,12 +38,8 @@ function parameterSamples(s: CheckScope): Record<string, string> {
     ProductKeysKeyArn: `arn:${s.partition}:kms:${s.region}:${s.account}:key/11111111-1111-4111-8111-111111111111`,
     ProductKeysMacKeyArn: `arn:${s.partition}:kms:${s.region}:${s.account}:key/22222222-2222-4222-8222-222222222222`,
     GitHubConnectionArn: `arn:${s.partition}:codeconnections:${s.region}:${s.account}:connection/33333333-3333-4333-8333-333333333333`,
-    // The release actions stack (cloud-release-actions.ts): another account stands for beta; the price fetch roles are under the gateway's role path.
-    CloudConnectionArn: `arn:${s.partition}:codeconnections:${s.region}:${s.account}:connection/55555555-5555-4555-8555-555555555555`,
-    ArtifactBucketName: "sample-release-pipeline-artifacts-bucket",
+    // The release pipeline (cloud-release-pipeline.ts): another account stands for beta.
     BetaAccountId: "210987654321",
-    ProductionPriceFetchTaskRoleArn: `arn:${s.partition}:iam::${s.account}:role/rovara-cloud/${s.env}/gateway/SAMPLE-PriceFetchTaskRole9E75F49-SAMPLE0000AA`,
-    ProductionPriceFetchExecutionRoleArn: `arn:${s.partition}:iam::${s.account}:role/rovara-cloud/${s.env}/gateway/SAMPLE-PriceFetchExecutionRole81-SAMPLE0000AA`,
   };
 }
 

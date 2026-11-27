@@ -184,12 +184,12 @@ Cloud's side (`-c rovaraCloudApp=<env> -c rovaraModelGatewayProductAi=on`; produ
 `ProductKeysTableName`, `ProductKeysKeyArn`, `ProductKeysMacKeyArn`; the server role gets `GetItem`/`PutItem`/`UpdateItem`/
 `ConditionCheckItem` on that table by company keys, `kms:GenerateDataKey` (same purpose and install condition) and
 `kms:GenerateMac`; output `ServerRoleArn`; optional parameter `ModelGatewayUrl` (default empty: no Vertex connect from Cloud).
-The release pipeline carries each environment's switches from `CLOUD_PIPELINE_SWITCHES` (`infra/lib/cloud-release-pipeline.ts`):
-staging and production deploy with `-c rovaraModelGatewayProductAi=on` (production since Rovara-cloud#247); a contract test pins both.
+Cloud's release pipeline (#381) carries each environment's switches from its row in `ops/pipeline/switches.json`:
+beta and production deploy with `-c rovaraModelGatewayProductAi=on` (production since Rovara-cloud#247); a contract test pins both.
 Company AI source kinds (`-c rovaraAiSourceKinds=<kinds>`, DEC 254t) go to both Cloud's server (`CLOUD_AI_SOURCE_KINDS`) and the
 gateway (`GATEWAY_AI_SOURCE_KINDS`), with the same value. Production may name only `openai` and `bedrock` (Rovara-cloud#308, DEC 254zzz524,
 `PRODUCTION_SOURCE_KINDS` in `packages/contracts/src/model-sources.ts`); every other kind is refused there at synth. An
-environment's `CLOUD_PIPELINE_SWITCHES` entry may carry `aiSourceKinds`, so a release keeps the value its web stack was deployed
+environment's `switches.json` row carries `aiSourceKinds`, so a release keeps the value its web stack was deployed
 with by hand; the gateway is deployed by hand with the same `-c`. An OpenAI key is tested with one free call to OpenAI
 (`GET /v1/models`, `openai-key-check.ts`) before it is sealed, on connect and on rotate: a key OpenAI does not know is refused
 with "The provider refused this key." and nothing is saved.

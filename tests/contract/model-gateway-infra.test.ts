@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
@@ -56,11 +57,12 @@ describe("model gateway infrastructure (plan v3.2 7.4, 7.5)", () => {
   it("is made only for a named environment, never by the Cloud release context", () => {
     expect(app.node.children.filter((child) => child instanceof Stack).map((child) => child.node.id).sort()).toEqual(["RovaraModelGateway", "RovaraModelGatewayImages"]);
     expect(gatewayStack.stackName).toBe("rovara-cloud-staging-gateway");
-    // The release pipeline deploys Cloud's two stacks by name, so it never deploys the gateway.
-    const pipeline = Template.fromStack(buildAgentXApp({ rovaraCloudPipeline: "production" }).node.findChild("RovaraCloudPipeline") as Stack);
+    // The release pipeline's stage CLI deploys Cloud's two stacks by name (ops/pipeline/config.json stackIds), so it never deploys the gateway.
+    const pipeline = Template.fromStack(buildAgentXApp({ rovaraCloudRelease: "on" }).node.findChild("RovaraCloudRelease") as Stack);
     const deployed = JSON.stringify(pipeline.toJSON());
-    expect(deployed).toContain("npx cdk deploy RovaraCloudApp RovaraCloudWeb ");
-    expect(deployed).not.toContain("RovaraModelGateway");
+    expect(deployed).toContain("node ops/pipeline/stage.ts");
+    expect(deployed).not.toMatch(/RovaraModelGateway|gateway/u);
+    expect((JSON.parse(readFileSync("ops/pipeline/config.json", "utf8")) as { stackIds: unknown }).stackIds).toEqual({ web: "RovaraCloudWeb", app: "RovaraCloudApp" });
     expect(() => buildAgentXApp({ [MODEL_GATEWAY_CONTEXT_KEY]: "" })).toThrow(/must name/u);
     expect(() => buildAgentXApp({ [MODEL_GATEWAY_CONTEXT_KEY]: "Not A Name" })).toThrow(/invalid environment name/u);
   });

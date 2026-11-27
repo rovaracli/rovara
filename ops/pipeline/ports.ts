@@ -1,6 +1,6 @@
-// The real ports: every outside effect of the stage CLI goes through one of these, so tests pass fakes (L2-STAGE-CLI-INTERFACE.md 3.3).
+// The real ports: every outside effect of the stage CLI goes through one of these, so tests pass fakes.
 // Rules kept here: every AWS call names the region; nothing reads a secret value (no get-secret-value, no --with-decryption); every CloudFormation call
-// runs with the credentials of the account's CDK bootstrap deploy role (4.2).
+// runs with the credentials of the DEPLOY account's CDK bootstrap deploy role.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { PipelineConfig } from "./config.ts";
@@ -16,7 +16,12 @@ export class AwsError extends Error {
   }
 }
 
-export interface RealPortsArgs { config: PipelineConfig; env: PipelineEnv; region: string; exec8: string; profile: string | null; cwd: string }
+/**
+ * `deployAccount`: the account the stage deploys into, from outside git (ROVARA_EXPECTED_DEPLOY_ACCOUNT). The build runs in the pipeline's account and reaches the deploy account
+ * only through that account's CDK bootstrap roles: every CloudFormation call runs as ITS deploy role, and `sts.account()` is the account those credentials are signed in to (so the
+ * account check proves where the stage actually deploys). SSM (the pipeline's own records) runs as the build itself, in the pipeline's account.
+ */
+export interface RealPortsArgs { config: PipelineConfig; env: PipelineEnv; region: string; exec8: string; cwd: string; deployAccount: string }
 
 function run(cmd: string, args: readonly string[], opts: ExecOptions = {}): Promise<ExecResult> {
   return new Promise((resolve) => {
@@ -46,36 +51,40 @@ export async function assumeDeployRole(aws: Ports["aws"], config: PipelineConfig
 }
 
 export function createRealPorts(args: RealPortsArgs): Ports {
-  const { config, region, profile } = args;
-  const baseEnv: Record<string, string | undefined> = { AWS_REGION: region, AWS_DEFAULT_REGION: region, AWS_PAGER: "", ...(profile === null ? {} : { AWS_PROFILE: profile }) };
+  const { config, region } = args;
+  const baseEnv: Record<string, string | undefined> = { AWS_REGION: region, AWS_DEFAULT_REGION: region, AWS_PAGER: "" };
   const exec: Ports["exec"] = (cmd, a, opts) => run(cmd, a, { ...opts, env: { ...baseEnv, ...opts?.env } });
   const aws: Ports["aws"] = {
     async json(a, opts) {
-      const awsEnv = { ...baseEnv, ...(opts?.profile === undefined ? {} : opts.profile === null ? { AWS_PROFILE: undefined } : { AWS_PROFILE: opts.profile }), ...opts?.env };
+      const awsEnv = { ...baseEnv, ...opts?.env };
       const result = await run("aws", [...a, "--region", region, "--output", "json"], { env: awsEnv });
       if (result.code !== 0) throw new AwsError(`aws ${a.slice(0, 2).join(" ")} failed: ${result.stderr.trim().split("\n").slice(-1)[0] ?? ""}`, result.stderr);
       return result.stdout.trim() === "" ? null : (JSON.parse(result.stdout) as unknown);
     },
   };
-  let account: string | null = null;
-  const sts: Ports["sts"] = {
-    async account() {
-      if (account === null) {
-        const who = (await aws.json(["sts", "get-caller-identity"])) as { Account?: string };
-        if (typeof who.Account !== "string" || !/^[0-9]{12}$/u.test(who.Account)) throw new StageError("REFUSED", "STS returned no account id");
-        account = who.Account;
-      }
-      return account;
-    },
+  const target = args.deployAccount;
+  if (!/^[0-9]{12}$/u.test(target)) throw new StageError("USAGE", "the deploy account must be a 12-digit account id");
+  const callerAccount = async (opts: { env: Record<string, string> }): Promise<string> => {
+    const who = (await aws.json(["sts", "get-caller-identity"], opts)) as { Account?: string };
+    if (typeof who.Account !== "string" || !/^[0-9]{12}$/u.test(who.Account)) throw new StageError("REFUSED", "STS returned no account id");
+    return who.Account;
   };
+  let account: string | null = null;
   let creds: { env: Record<string, string>; at: number } | null = null;
   const deployEnv = async (): Promise<Record<string, string>> => {
     if (creds !== null && Date.now() - creds.at < 40 * 60_000) return creds.env;
-    creds = { at: Date.now(), env: await assumeDeployRole(aws, config, region, args.exec8, await sts.account()) };
+    creds = { at: Date.now(), env: await assumeDeployRole(aws, config, region, args.exec8, target) };
     return creds.env;
   };
-  // CloudFormation, always as the deploy role: no profile, so the CLI uses the credential variables above.
-  const cfnJson = async (a: readonly string[]): Promise<unknown> => aws.json(["cloudformation", ...a], { env: await deployEnv(), profile: null });
+  const sts: Ports["sts"] = {
+    async account() {
+      // The deploy role's own account, read with its credentials: never the build's (the pipeline's account).
+      account ??= await callerAccount({ env: await deployEnv() });
+      return account;
+    },
+  };
+  // CloudFormation, always as the deploy role: the CLI uses the credential variables above.
+  const cfnJson = async (a: readonly string[]): Promise<unknown> => aws.json(["cloudformation", ...a], { env: await deployEnv() });
   const notThere = (error: unknown, pattern: RegExp): boolean => error instanceof AwsError && pattern.test(error.stderr);
   const body = (template: unknown): unknown => {
     const t = (template as { TemplateBody?: unknown }).TemplateBody;
@@ -84,11 +93,6 @@ export function createRealPorts(args: RealPortsArgs): Ports {
   const hashTemplate = (t: unknown): string => {
     if (typeof t === "string") { try { return canonicalSha256(JSON.parse(t)); } catch { return sha256Hex(t); } }
     return canonicalSha256(t);
-  };
-  /** A template as an object: CloudFormation answers a JSON template as an object and a YAML one as text; this pipeline's stacks are JSON, so text that is not JSON is refused, never guessed at. */
-  const parseTemplate = (template: unknown): unknown => {
-    if (typeof template !== "string") return template;
-    try { return JSON.parse(template) as unknown; } catch { throw new StageError("FAILED", "CloudFormation returned a template that is not JSON"); }
   };
   const cfn: Ports["cfn"] = {
     async describeStack(stack) {
@@ -127,15 +131,6 @@ export function createRealPorts(args: RealPortsArgs): Ports {
     },
     async liveTemplateSha256(stack) {
       try { return hashTemplate(body(await cfnJson(["get-template", "--stack-name", stack, "--template-stage", "Original"]))); } catch (error) {
-        if (notThere(error, /does not exist/u)) return null;
-        throw error;
-      }
-    },
-    async templateBody(stack, changeSetName) {
-      return parseTemplate(body(await cfnJson(["get-template", "--stack-name", stack, "--change-set-name", changeSetName, "--template-stage", "Original"])));
-    },
-    async liveTemplateBody(stack) {
-      try { return parseTemplate(body(await cfnJson(["get-template", "--stack-name", stack, "--template-stage", "Original"]))); } catch (error) {
         if (notThere(error, /does not exist/u)) return null;
         throw error;
       }
@@ -215,7 +210,8 @@ export function createRealPorts(args: RealPortsArgs): Ports {
       async get(url, timeoutMs) {
         try {
           const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: "manual", headers: { accept: "application/json" } });
-          return { status: response.status, body: (await response.text()).slice(0, 65_536) };
+          await response.body?.cancel();
+          return { status: response.status };
         } catch { return { status: 0 }; }
       },
     },

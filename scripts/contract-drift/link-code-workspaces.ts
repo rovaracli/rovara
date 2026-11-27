@@ -1,7 +1,7 @@
 // Installs the Code workspace packages that Code's contracts import into a Cloud tree's node_modules, so that tree's own contract-drift tool (which only exports packages/contracts) can load
-// them. The deployed-drift gate runs this from the PIPELINE tree before it runs the check in a deployed or candidate tree that predates the fix in run.ts.
+// them. Run it before `npm run contract:drift -- check --code-ref <sha> --code-repo <clone>` in a Cloud tree whose own drift tool predates the fix in run.ts.
 //   node scripts/contract-drift/link-code-workspaces.ts <cloud-tree> <code-clone> <code-sha>
-// Exit 0 when every package is installed and built; any other exit is a failure (the gate fails closed on it).
+// Exit 0 when every package is installed and built; any other exit is a failure.
 import path from "node:path";
 import { installContractsWorkspaces } from "./code-workspaces.ts";
 

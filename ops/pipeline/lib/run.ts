@@ -1,15 +1,14 @@
-// The step runner: loads the manifest, handles the production skip and the already-done no-op, enforces the order, runs the step, writes the outputs
+// The step runner: loads the manifest, handles the already-done no-op, enforces the order, runs the step, writes the outputs
 // (also after a failure, so the build log and artifact say how far it got), prints the summary.
 import { StageError } from "../types.ts";
 import { checkAccount } from "./account.ts";
 import { changeSetNameFor, stackName } from "../config.ts";
-import { readLiveCloudSha } from "./refs.ts";
 import type { GatePhase, Manifest, StageRecord } from "../types.ts";
 import type { StepContext } from "./context.ts";
 import { errorText } from "./context.ts";
 import { discardChangeSets } from "./changesets.ts";
 import { mergeGateRecords, runPhase } from "./gates.ts";
-import { markCompleted, newStageRecord, parseManifest, requirePredecessor, serializeManifest, stageOf } from "./manifest.ts";
+import { markCompleted, parseManifest, requirePredecessor, serializeManifest, stageOf } from "./manifest.ts";
 import { buildSummary, renderExports, renderSummary } from "./summary.ts";
 import type { ChangeSetRecord } from "../types.ts";
 
@@ -55,7 +54,7 @@ export function writeOutputs(ctx: StepContext, state: State, withExports: boolea
     for (const cs of stage.changeSets) fs.writeText(`${out}/change-sets/${cs.stack}.json`, `${JSON.stringify(cs, null, 2)}\n`);
   }
   fs.writeText(`${out}/manifest.json`, serializeManifest(manifest));
-  if (withExports) fs.writeText(`${out}/exports.env`, renderExports(manifest, ctx.env));
+  if (withExports) fs.writeText(`${out}/exports.env`, renderExports(manifest));
 }
 
 function logEvent(ctx: StepContext, event: string, detail: string): void {
@@ -67,34 +66,13 @@ function logEvent(ctx: StepContext, event: string, detail: string): void {
 }
 
 /**
- * Production is skipped but Code is promoted: Code then runs next to the Cloud production already has. When that is an OLDER Cloud than the one Beta tested, say so in the stage record
- * (read-only; a failed read says it could not look). Never a refusal: Cloud is being left alone on purpose.
- */
-async function warnOlderProductionCloud(ctx: StepContext, manifest: Manifest, stage: StageRecord): Promise<void> {
-  if (manifest.code.release !== "run") return;
-  try {
-    const live = await readLiveCloudSha(ctx.ports, stackName(ctx.config, "production", "web"));
-    if (live.sha === null) { stage.warnings.push("Code is promoted while production's Cloud cannot be compared with the one Beta tested: its live Cloud commit is unknown"); return; }
-    if (live.sha === manifest.cloud.sha) return;
-    let older = false;
-    try { older = await ctx.ports.git.isAncestor(live.sha, manifest.cloud.sha); } catch { /* unknown to git: not proven older */ }
-    if (older) {
-      const message = `Code is promoted next to an OLDER production Cloud (${live.sha.slice(0, 9)}) than the one Beta tested (${manifest.cloud.tag}, ${manifest.cloud.sha.slice(0, 9)}): production's Cloud was left alone (CLOUD_PROD off)`;
-      stage.warnings.push(message);
-      ctx.log(`WARNING: ${message}`);
-    }
-  } catch { stage.warnings.push("could not read production's live Cloud commit to compare it with the one Beta tested"); }
-}
-
-/**
- * A step failed: this run is failing closed, so nothing will execute the change sets it created. Deletes this run's change set (by this run's name only) on EVERY stack of the
- * environment (gateway, web, app), not only the failing step's: the web and app change sets previewed in preflight are otherwise left behind when the gateway step fails (the beta
- * adoption incident). A change set that is executing or has executed (EXECUTE_*) is never deleted; best effort, never throws.
+ * A step failed: this run is failing closed, so nothing will execute the change sets it created. Deletes this run's change set (by this run's name only) on both of the
+ * environment's stacks. A change set that is executing or has executed (EXECUTE_*) is never deleted; best effort, never throws.
  */
 async function discardRunChangeSets(ctx: StepContext, state: State): Promise<void> {
   const manifest = state.manifest;
   if (manifest === null || ctx.inputs.dryRun) return;
-  await discardChangeSets(ctx.ports, (["gateway", "web", "app"] as const).map((part) => stackName(ctx.config, ctx.env, part)), changeSetNameFor(manifest.exec8), ctx.log);
+  await discardChangeSets(ctx.ports, (["web", "app"] as const).map((part) => stackName(ctx.config, ctx.env, part)), changeSetNameFor(manifest.exec8), ctx.log);
 }
 
 export async function runStep(ctx: StepContext, step: StepFunction): Promise<void> {
@@ -107,17 +85,6 @@ export async function runStep(ctx: StepContext, step: StepFunction): Promise<voi
     // One execution is either real or dry, never both: a dry stage's "completed" steps must not stand in for real ones (or the reverse).
     for (const other of Object.values(manifest.stages)) {
       if (other.dryRun === !ctx.inputs.dryRun) throw new StageError("REFUSED", `this execution has a ${other.dryRun ? "dry" : "real"} ${other.env} stage: a ${ctx.inputs.dryRun ? "dry" : "real"} run cannot be mixed into it`);
-    }
-    if (ctx.env === "production" && !ctx.inputs.cloudProd) {
-      const stage = manifest.stages.production ?? newStageRecord("production", ctx.ports.clock.now(), ctx.inputs.dryRun);
-      manifest.stages.production = stage;
-      stage.skipped = "CLOUD_PROD=off";
-      await warnOlderProductionCloud(ctx, manifest, stage);
-      ctx.log(`production ${ctx.step}: skipped (CLOUD_PROD is off)`);
-      // The skipped preflight still writes exports.env: the buildspec requires it, and the Code actions read CODE_RELEASE_EFFECTIVE from it (#373).
-      writeOutputs(ctx, state, ctx.step === "preflight");
-      logEvent(ctx, "skipped", "CLOUD_PROD=off");
-      return;
     }
     if (ctx.step !== "preflight") {
       const stage = stageOf(manifest, ctx.env);

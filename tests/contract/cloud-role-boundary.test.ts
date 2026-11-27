@@ -1,5 +1,5 @@
 // Owner decision 2026-11-17: every IAM role Rovara Cloud makes carries a permissions boundary, matching Rovara Code's pattern, before any
-// real customer install. Here: every stack shape Cloud synthesizes (web with and without product AI, the first address, the pipeline,
+// real customer install. Here: every per-environment stack shape Cloud synthesizes (web with and without product AI, the first address,
 // the gateway's images, the gateway alone and with product AI, Rovara's AI and bring-your-own Bedrock) has no role without the
 // boundary; the boundary is the environment's; it breaks nothing a role's own policy grants; and adding it replaces no deployed role.
 import { App, Aspects, CfnResource, Stack } from "aws-cdk-lib";
@@ -14,7 +14,7 @@ import { buildAgentXApp } from "../../infra/lib/app.js";
 import { CloudAppStack } from "../../infra/lib/cloud-app.js";
 import { BOUNDARY_LOGICAL_ID, CDK_BOOTSTRAP_QUALIFIER, CLOUD_STACK_PARTS, GATEWAY_PROVIDER_SECRET_LOGICAL_IDS, RequireCloudBoundary, applyCloudBoundary, cloudBoundaryStatements, cloudPartRolePath, type CloudStackPart } from "../../infra/lib/cloud-boundary.js";
 import { boundaryViolations, globMatch, overlaps, resolvedBoundaries, roleCases, type CfnTemplate, type StackTemplate } from "../../infra/lib/cloud-boundary-check.js";
-import { CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER, CloudReleasePipelineStack } from "../../infra/lib/cloud-release-pipeline.js";
+import { CLOUD_PIPELINE_BOOTSTRAP_QUALIFIER } from "../../infra/lib/cloud-release-pipeline.js";
 import { CloudWebStack } from "../../infra/lib/cloud-web.js";
 import { BEDROCK_BYO_CUSTOMER_ROLE_PREFIX, MODEL_GATEWAY_CONTEXT_KEY, MODEL_GATEWAY_PRODUCT_CONTEXT_KEY, MODEL_GATEWAY_PROVIDER_SECRET_NAMES_CONTEXT_KEY, MODEL_GATEWAY_PROVIDERS, MODEL_GATEWAY_ROVARA_AI_CONTEXT_KEY, MODEL_GATEWAY_ROVARA_AI_EXEMPT_CONTEXT_KEY, bedrockBrokerRoleName } from "../../infra/lib/model-gateway.js";
 
@@ -43,11 +43,6 @@ function cloudApp(productAi: boolean, ENV = "staging"): StackTemplate[] {
   const first = new CloudAppStack(app, "RovaraCloudApp", { environmentName: ENV, stackName: `rovara-cloud-${ENV}-app`, env: { region: REGION }, movedTo: web.origin });
   return [toTemplate(web), toTemplate(first)];
 }
-function pipeline(ENV = "staging"): StackTemplate[] {
-  const app = new App();
-  Aspects.of(app).add(new RequireCloudBoundary());
-  return [toTemplate(new CloudReleasePipelineStack(app, "RovaraCloudPipeline", { environmentName: ENV, stackName: `rovara-cloud-${ENV}-pipeline`, env: { region: REGION } }))];
-}
 function gateway(context: Record<string, string>, ENV = "staging"): StackTemplate[] {
   const app = buildAgentXApp({ [MODEL_GATEWAY_CONTEXT_KEY]: ENV, agentxRegion: REGION, ...context });
   return ["RovaraModelGatewayImages", "RovaraModelGateway"].map((id) => toTemplate(app.node.findChild(id) as Stack));
@@ -56,7 +51,6 @@ const productOn = { [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" };
 const SHAPES: Record<string, () => StackTemplate[]> = {
   "web + first address": () => cloudApp(false),
   "web with product AI + first address": () => cloudApp(true),
-  pipeline: () => pipeline(),
   "gateway (images + gateway)": () => gateway({}),
   // The provider secrets' two namings (model-gateway.ts MODEL_GATEWAY_PROVIDER_SECRET_NAMES_CONTEXT_KEY): generated (the default, above) and fixed.
   "gateway with fixed provider secret names": () => gateway({ [MODEL_GATEWAY_PROVIDER_SECRET_NAMES_CONTEXT_KEY]: "fixed" }),
@@ -158,15 +152,6 @@ describe("role paths: no deployed role is replaced", () => {
         }
       }
     }
-  });
-
-  it("pipeline (not deployed): roles under /rovara-cloud/<env>/pipeline/, except the CodeBuild service roles", () => {
-    const roles = byType(synthesized.pipeline![0]!, "AWS::IAM::Role");
-    expect(roles.filter(([, r]) => r.Properties.Path === undefined).map(([id]) => id).sort()).toEqual(["CheckRole8E91A0E7", "DeployRoleFF7E9D15"]);
-    expect(roles.filter(([, r]) => r.Properties.Path === cloudPartRolePath(ENV, "pipeline"))).toHaveLength(roles.length - 2);
-    // Exactly the roles the projects name, by Ref.
-    const named = byType(synthesized.pipeline![0]!, "AWS::CodeBuild::Project").map(([, p]) => p.Properties.ServiceRole);
-    expect(named).toEqual(expect.arrayContaining([{ "Fn::GetAtt": ["DeployRoleFF7E9D15", "Arn"] }, { "Fn::GetAtt": ["CheckRole8E91A0E7", "Arn"] }]));
   });
 
   it("gateway (no live roles): every role under /rovara-cloud/<env>/, except the broker's fixed name customers trust", () => {
@@ -280,13 +265,12 @@ describe("the boundary breaks nothing a Cloud role's own policy grants", () => {
     ]);
   });
 
-  it("each part gets only what its roles use: bootstrap roles for the pipeline only, Bedrock for the gateway only, the asset bucket read-only", () => {
+  it("each part gets only what its roles use: no bootstrap roles here (only the release pipeline's, cloud-release.test.ts), Bedrock for the gateway only, the asset bucket read-only", () => {
     const allowsOf = (p: CloudStackPart) => cloudBoundaryStatements(scope, p).filter((s) => s.Effect === "Allow");
     const sids = Object.fromEntries(CLOUD_STACK_PARTS.map((p) => [p, allowsOf(p).map((s) => s.Sid)]));
     expect(sids).toEqual({
       web: ["Logs", "TableItems", "OwnSecrets", "OwnSettings", "KeyUse", "OwnBuckets", "ReadDeployAssets"],
       app: ["Logs"],
-      pipeline: ["Logs", "OwnBuckets", "PipelineBuilds", "PipelineSource", "ReleaseCheckReadsWebStack", "AssumeDeployRoles"],
       "gateway-images": [],
       gateway: ["Logs", "TableItems", "OwnSecrets", "KeyUse", "ModelCalls", "ImageToken", "ImagePull", "PriceFetchTask", "PassOwnRoles", "AssumeGatewayRoles", "AssumeCustomerBedrockRoles"],
     });
@@ -294,10 +278,6 @@ describe("the boundary breaks nothing a Cloud role's own policy grants", () => {
     expect(statement("web", "KeyUse").Action).toEqual(["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateMac"]);
     expect(statement("gateway", "KeyUse").Action).toEqual(["kms:Decrypt", "kms:GenerateMac", "kms:VerifyMac"]);
     expect(statement("web", "ReadDeployAssets").Action).toEqual(["s3:GetObject*", "s3:GetBucket*", "s3:List*"]);
-    expect(statement("pipeline", "AssumeDeployRoles").Resource).toEqual([
-      "arn:aws:iam::123456789012:role/rovara-cloud/staging/pipeline/*",
-      ...["deploy-role", "file-publishing-role", "image-publishing-role", "lookup-role"].map((r) => `arn:aws:iam::123456789012:role/cdk-${CDK_BOOTSTRAP_QUALIFIER}-${r}-123456789012-us-west-2`),
-    ]);
     expect(statement("gateway", "AssumeGatewayRoles").Resource).toEqual([
       "arn:aws:iam::123456789012:role/rovara-cloud/staging/gateway/*", "arn:aws:iam::123456789012:role/RovaraBedrockBroker-staging",
     ]);
@@ -308,10 +288,10 @@ describe("the boundary breaks nothing a Cloud role's own policy grants", () => {
       const actions = allows.flatMap((s) => s.Action);
       expect(actions.filter((a) => a.startsWith("iam:")), p).toEqual(p === "gateway" ? ["iam:PassRole"] : []);
       expect(actions.filter((a) => a === "*" || a.endsWith(":*")), p).toEqual([]);
-      if (p !== "pipeline" && p !== "gateway") expect(actions.filter((a) => a.startsWith("sts:")), p).toEqual([]);
+      if (p !== "gateway") expect(actions.filter((a) => a.startsWith("sts:")), p).toEqual([]);
       if (p !== "gateway") expect(actions.filter((a) => a.startsWith("bedrock:")), p).toEqual([]);
       // Every resource is this account's, except exactly these (each explained in cloud-boundary.ts); none is another environment's.
-      const elsewhere = new Set(["*", "arn:aws:bedrock:*::foundation-model/*", `arn:aws:iam::*:role/${BEDROCK_BYO_CUSTOMER_ROLE_PREFIX}*`, "arn:aws:ecs:us-west-2:*:task/rovara-cloud-staging-gateway-*", "arn:aws:s3:::rovara-cloud-staging-web-*", "arn:aws:s3:::rovara-cloud-staging-pipeline-*"]);
+      const elsewhere = new Set(["*", "arn:aws:bedrock:*::foundation-model/*", `arn:aws:iam::*:role/${BEDROCK_BYO_CUSTOMER_ROLE_PREFIX}*`, "arn:aws:ecs:us-west-2:*:task/rovara-cloud-staging-gateway-*", "arn:aws:s3:::rovara-cloud-staging-web-*"]);
       for (const resource of allows.flatMap((s) => s.Resource)) {
         expect(elsewhere.has(resource) || /:123456789012:|-123456789012-/u.test(resource), `${p} ${resource}`).toBe(true);
         expect(resource, resource).not.toMatch(/rovara-cloud-staging\*/u);
@@ -663,154 +643,6 @@ describe("the boundary breaks nothing a Cloud role's own policy grants", () => {
             "Sid": "DenyAdminRoles",
           },
         ],
-        "pipeline": [
-          {
-            "Action": [
-              "logs:CreateLogGroup",
-              "logs:CreateLogStream",
-              "logs:PutLogEvents",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:logs:us-west-2:123456789012:log-group:rovara-cloud-staging-pipeline-*",
-              "arn:aws:logs:us-west-2:123456789012:log-group:/aws/codebuild/rovara-cloud-staging-deploy*",
-              "arn:aws:logs:us-west-2:123456789012:log-group:/aws/codebuild/rovara-cloud-staging-check*",
-            ],
-            "Sid": "Logs",
-          },
-          {
-            "Action": [
-              "s3:GetObject*",
-              "s3:GetBucket*",
-              "s3:List*",
-              "s3:DeleteObject*",
-              "s3:PutObject*",
-              "s3:Abort*",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:s3:::rovara-cloud-staging-pipeline-*",
-            ],
-            "Sid": "OwnBuckets",
-          },
-          {
-            "Action": [
-              "codebuild:BatchGetBuilds",
-              "codebuild:StartBuild",
-              "codebuild:StopBuild",
-              "codebuild:CreateReport*",
-              "codebuild:UpdateReport",
-              "codebuild:BatchPut*",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:codebuild:us-west-2:123456789012:project/rovara-cloud-staging-deploy",
-              "arn:aws:codebuild:us-west-2:123456789012:project/rovara-cloud-staging-check",
-              "arn:aws:codebuild:us-west-2:123456789012:report-group/rovara-cloud-staging-deploy-*",
-              "arn:aws:codebuild:us-west-2:123456789012:report-group/rovara-cloud-staging-check-*",
-            ],
-            "Sid": "PipelineBuilds",
-          },
-          {
-            "Action": [
-              "codeconnections:UseConnection",
-              "codeconnections:GetConnectionToken",
-              "codestar-connections:UseConnection",
-              "codestar-connections:GetConnectionToken",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:codeconnections:*:123456789012:connection/*",
-              "arn:aws:codestar-connections:*:123456789012:connection/*",
-            ],
-            "Sid": "PipelineSource",
-          },
-          {
-            "Action": [
-              "cloudformation:DescribeStacks",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:cloudformation:us-west-2:123456789012:stack/rovara-cloud-staging-web/*",
-            ],
-            "Sid": "ReleaseCheckReadsWebStack",
-          },
-          {
-            "Action": [
-              "sts:AssumeRole",
-            ],
-            "Effect": "Allow",
-            "Resource": [
-              "arn:aws:iam::123456789012:role/rovara-cloud/staging/pipeline/*",
-              "arn:aws:iam::123456789012:role/cdk-hnb659fds-deploy-role-123456789012-us-west-2",
-              "arn:aws:iam::123456789012:role/cdk-hnb659fds-file-publishing-role-123456789012-us-west-2",
-              "arn:aws:iam::123456789012:role/cdk-hnb659fds-image-publishing-role-123456789012-us-west-2",
-              "arn:aws:iam::123456789012:role/cdk-hnb659fds-lookup-role-123456789012-us-west-2",
-            ],
-            "Sid": "AssumeDeployRoles",
-          },
-          {
-            "Action": [
-              "iam:Create*",
-              "iam:Delete*",
-              "iam:Put*",
-              "iam:Attach*",
-              "iam:Detach*",
-              "iam:Update*",
-              "iam:Add*",
-              "iam:Remove*",
-              "iam:Set*",
-              "iam:Tag*",
-              "iam:Untag*",
-              "iam:Upload*",
-              "iam:Change*",
-              "iam:Reset*",
-              "iam:Enable*",
-              "iam:Deactivate*",
-            ],
-            "Effect": "Deny",
-            "Resource": [
-              "*",
-            ],
-            "Sid": "DenyIamChanges",
-          },
-          {
-            "Action": [
-              "organizations:*",
-              "account:*",
-            ],
-            "Effect": "Deny",
-            "Resource": [
-              "*",
-            ],
-            "Sid": "DenyAccountChanges",
-          },
-          {
-            "Action": [
-              "kms:PutKeyPolicy",
-              "kms:CreateGrant",
-              "kms:ScheduleKeyDeletion",
-              "kms:DisableKey",
-              "kms:Delete*",
-            ],
-            "Effect": "Deny",
-            "Resource": [
-              "*",
-            ],
-            "Sid": "DenyKeyManagement",
-          },
-          {
-            "Action": [
-              "sts:AssumeRole",
-              "iam:PassRole",
-            ],
-            "Effect": "Deny",
-            "Resource": [
-              "arn:aws:iam::123456789012:role/cdk-hnb659fds-cfn-exec-role-*",
-            ],
-            "Sid": "DenyAdminRoles",
-          },
-        ],
         "web": [
           {
             "Action": [
@@ -975,18 +807,9 @@ describe("the boundary breaks nothing a Cloud role's own policy grants", () => {
 
   it("the longest environment name (CloudFormation shortens long generated role and function names): still nothing breaks", () => {
     const long = { ...scope, env: LONG_ENV };
-    for (const stacks of [cloudApp(true, LONG_ENV), pipeline(LONG_ENV), gateway({ ...productOn, [MODEL_GATEWAY_ROVARA_AI_CONTEXT_KEY]: "on" }, LONG_ENV)]) {
+    for (const stacks of [cloudApp(true, LONG_ENV), gateway({ ...productOn, [MODEL_GATEWAY_ROVARA_AI_CONTEXT_KEY]: "on" }, LONG_ENV)]) {
       expect(boundaryViolations(stacks, long).map((v) => `${v.role} ${v.action} ${v.resource} ${v.reason}`)).toEqual([]);
     }
-    // The checker models the shortening: a boundary that named roles by the stack-name prefix (as the first version did) fails.
-    const [p] = pipeline(LONG_ENV);
-    const t = structuredClone(p!.template) as CfnTemplate & { Resources: Record<string, Resource> };
-    for (const r of Object.values(t.Resources)) if (r.Type === "AWS::IAM::Role") delete r.Properties.Path;
-    const boundary = t.Resources.RoleBoundary!.Properties.PolicyDocument as { Statement: Array<Record<string, unknown>> };
-    boundary.Statement.unshift({ Sid: "ByPrefix", Effect: "Allow", Action: ["sts:AssumeRole"], Resource: [`arn:aws:iam::123456789012:role/rovara-cloud-${LONG_ENV}-pipeline-*`] });
-    const assumes = boundaryViolations([{ stackName: p!.stackName, template: t }], long).filter((v) => v.action === "sts:AssumeRole");
-    // The action roles' names (stack name + long logical ids) pass 64 characters: shortened, so no stack-name prefix matches them.
-    expect(assumes.length).toBeGreaterThan(0);
   });
 
   it("matches IAM wildcards: * spans, ? is one character, a pattern's own * is only covered by a * ", () => {

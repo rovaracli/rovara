@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { buildAgentXApp } from "../../infra/lib/app.js";
 import { CloudAppStack } from "../../infra/lib/cloud-app.js";
 import { CloudWebStack } from "../../infra/lib/cloud-web.js";
-import { CLOUD_PIPELINE_CONTEXT_KEY } from "../../infra/lib/cloud-release-pipeline.js";
+import { CLOUD_RELEASE_CONTEXT_KEY } from "../../infra/lib/cloud-release-pipeline.js";
 import { MODEL_GATEWAY_CONTEXT_KEY, MODEL_GATEWAY_PRODUCT_CONTEXT_KEY } from "../../infra/lib/model-gateway.js";
 
 // EC2 refuses a security group or rule description with any other character ("Invalid rule description", 2026-11-16: an
@@ -35,7 +35,7 @@ const APPS: Array<[string, () => App]> = ([
   ["web and app", () => cloudApp(false)],
   ["web and app, product AI on", () => cloudApp(true)],
 ] as Array<[string, () => App]>).concat((<Array<[string, Record<string, unknown>]>>[
-  ["release pipeline", { [CLOUD_PIPELINE_CONTEXT_KEY]: "production", agentxRegion: "us-west-2" }],
+  ["release pipeline", { [CLOUD_RELEASE_CONTEXT_KEY]: "on", agentxRegion: "us-west-2" }],
   ["gateway and images", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2" }],
   ["gateway, product AI on", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2", [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" }],
   ["gateway, product AI on (with the Bedrock broker)", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2", [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" }],

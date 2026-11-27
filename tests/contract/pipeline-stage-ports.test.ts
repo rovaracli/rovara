@@ -11,13 +11,15 @@ const root = mkdtempSync(join(tmpdir(), "stage-ports-"));
 const logFile = join(root, "aws.log");
 const oldPath = process.env.PATH;
 
-// A fake `aws` on the PATH: logs "<profile>|<access key>|<args>" and answers from canned JSON by sub-command.
+// A fake `aws` on the PATH: logs "<profile>|<access key>|<args>" (the profile is always empty now) and answers from canned JSON by sub-command.
 beforeAll(() => {
   mkdirSync(join(root, "bin"));
   const script = `#!/bin/bash
 echo "\${AWS_PROFILE:-}|\${AWS_ACCESS_KEY_ID:-}|$*" >> "${logFile}"
 case "$1 $2" in
-  "sts get-caller-identity") echo '{"Account":"${FAKE_ACCOUNT}"}' ;;
+  "sts get-caller-identity")
+    # Signed in as a deploy role (the assume-role answer below) the caller is that role's account; otherwise the build's own.
+    case "\${AWS_ACCESS_KEY_ID:-}" in AKIATEST) printf '{"Account":"%s"}\\n' "\${DEPLOY_ACCOUNT_ANSWER:-${FAKE_ACCOUNT}}" ;; *) echo '{"Account":"${FAKE_ACCOUNT}"}' ;; esac ;;
   "sts assume-role") echo '{"Credentials":{"AccessKeyId":"AKIATEST","SecretAccessKey":"s","SessionToken":"t"}}' ;;
   "cloudformation describe-stacks")
     case "$*" in *missing*) echo "An error occurred (ValidationError): Stack with id missing does not exist" >&2; exit 254 ;; esac
@@ -46,19 +48,26 @@ esac
 afterAll(() => { process.env.PATH = oldPath; });
 
 const log = (): string[] => { try { return readFileSync(logFile, "utf8").split("\n").filter((l) => l !== ""); } catch { return []; } };
-const ports = (profile: string | null = "rovara-cloud-beta") => createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", profile, cwd: root });
+const ports = (deployAccount = FAKE_ACCOUNT) => createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", deployAccount, cwd: root });
 
 describe("pipeline stage CLI: real ports (a fake aws on the PATH, a real git repository)", () => {
-  it("asks STS with the profile, then drives CloudFormation as the bootstrap deploy role with no profile, in the named region", async () => {
+  it("CloudFormation runs as the DEPLOY account's bootstrap deploy role, and the account is the one those credentials are in", async () => {
     writeFileSync(logFile, "");
-    const p = ports();
-    expect(await p.sts.account()).toBe(FAKE_ACCOUNT);
-    const stack = await p.cfn.describeStack("rovara-cloud-beta-web");
-    expect(stack).toEqual({ status: "UPDATE_COMPLETE", parameters: { ImageDigest: "sha256:x" }, outputs: { CloudUrl: "https://c.example.test/app" }, changeSetId: "arn:cs/1", lastUpdatedTime: "2026-11-25T01:02:03.000Z" });
-    const lines = log();
-    expect(lines[0]).toBe("rovara-cloud-beta||sts get-caller-identity --region us-east-1 --output json");
-    expect(lines[1]).toBe(`rovara-cloud-beta||sts assume-role --role-arn arn:aws:iam::${FAKE_ACCOUNT}:role/cdk-hnb659fds-deploy-role-${FAKE_ACCOUNT}-us-east-1 --role-session-name rovara-pipeline-1a2b3c4d --region us-east-1 --output json`);
-    expect(lines[2]).toBe("|AKIATEST|cloudformation describe-stacks --stack-name rovara-cloud-beta-web --region us-east-1 --output json");
+    const deploy = "210987654321";
+    process.env.DEPLOY_ACCOUNT_ANSWER = deploy;
+    try {
+      const p = ports(deploy);
+      expect(await p.sts.account()).toBe(deploy);
+      const stack = await p.cfn.describeStack("rovara-cloud-beta-web");
+      expect(stack).toEqual({ status: "UPDATE_COMPLETE", parameters: { ImageDigest: "sha256:x" }, outputs: { CloudUrl: "https://c.example.test/app" }, changeSetId: "arn:cs/1", lastUpdatedTime: "2026-11-25T01:02:03.000Z" });
+      const lines = log();
+      // No profile, no release role: the build's own credentials assume the deploy account's deploy role, and nothing else.
+      expect(lines[0]).toBe(`||sts assume-role --role-arn arn:aws:iam::${deploy}:role/cdk-hnb659fds-deploy-role-${deploy}-us-east-1 --role-session-name rovara-pipeline-1a2b3c4d --region us-east-1 --output json`);
+      expect(lines[1]).toBe("|AKIATEST|sts get-caller-identity --region us-east-1 --output json");
+      expect(lines[2]).toBe("|AKIATEST|cloudformation describe-stacks --stack-name rovara-cloud-beta-web --region us-east-1 --output json");
+      expect(lines.filter((l) => l.includes("assume-role"))).toHaveLength(1);
+    } finally { delete process.env.DEPLOY_ACCOUNT_ANSWER; }
+    expect(() => ports("beta")).toThrow(/12-digit/u);
   });
 
   it("maps 'does not exist' and ChangeSetNotFound to null, parses property names (never values) from the details, leaves a row without details bare, and hashes templates by content", async () => {
@@ -82,20 +91,16 @@ describe("pipeline stage CLI: real ports (a fake aws on the PATH, a real git rep
     await expect(p.cfn.deleteChangeSet("s", "denied")).rejects.toThrow(/delete-change-set failed/);
   });
 
-  it("every CloudFormation read names the region, asks for json, and runs as the deploy role with no profile", async () => {
+  it("every CloudFormation read names the region, asks for json, and runs as the deploy role", async () => {
     writeFileSync(logFile, "");
     const p = ports();
     await p.cfn.describeChangeSet("s", "rovara-pipeline-1a2b3c4d");
     await p.cfn.templateSha256("s", "rovara-pipeline-1a2b3c4d");
     await p.cfn.liveTemplateSha256("s");
-    await p.cfn.templateBody("s", "rovara-pipeline-1a2b3c4d");
-    await p.cfn.liveTemplateBody("s");
     await p.cfn.listChangeSetNames("s");
     const lines = log().filter((l) => l.split("|")[2]!.startsWith("cloudformation "));
     expect(lines.map((l) => l.split("|")[2])).toEqual([
       "cloudformation describe-change-set --stack-name s --change-set-name rovara-pipeline-1a2b3c4d --region us-east-1 --output json",
-      "cloudformation get-template --stack-name s --change-set-name rovara-pipeline-1a2b3c4d --template-stage Original --region us-east-1 --output json",
-      "cloudformation get-template --stack-name s --template-stage Original --region us-east-1 --output json",
       "cloudformation get-template --stack-name s --change-set-name rovara-pipeline-1a2b3c4d --template-stage Original --region us-east-1 --output json",
       "cloudformation get-template --stack-name s --template-stage Original --region us-east-1 --output json",
       "cloudformation list-change-sets --stack-name s --region us-east-1 --output json",
@@ -118,9 +123,9 @@ describe("pipeline stage CLI: real ports (a fake aws on the PATH, a real git rep
     const p = ports();
     expect(await p.ssm.get("/x/absent")).toBeNull();
     expect(await p.ssm.get("/x/there")).toBe('{"schema":1}');
-    await p.ssm.put("/rovara-cloud/beta/release/last-good", "{}");
+    await p.ssm.put("/rovara-cloud/beta/cloud-release/last-good", "{}");
     const lines = log().join("\n");
-    expect(lines).toContain("ssm put-parameter --name /rovara-cloud/beta/release/last-good --value {} --type String --overwrite");
+    expect(lines).toContain("ssm put-parameter --name /rovara-cloud/beta/cloud-release/last-good --value {} --type String --overwrite");
     expect(lines).not.toMatch(/with-decryption|get-secret-value|batch-get-secret-value/u);
   });
 
@@ -155,7 +160,7 @@ describe("pipeline stage CLI: real ports (a fake aws on the PATH, a real git rep
     });
 
     it("fetches tags and branches, resolves tags to commits, compares ancestry, and adds a detached worktree", async () => {
-      const p = createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", profile: null, cwd: clone });
+      const p = createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", deployAccount: FAKE_ACCOUNT, cwd: clone });
       await p.git.fetchTags();
       expect((await p.git.tags()).sort()).toEqual(["v0.1.0", "v0.1.1"]);
       expect(await p.git.fetchBranch("cloud/next")).toBe(true);

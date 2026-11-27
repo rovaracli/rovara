@@ -10,11 +10,9 @@ import { CDK_METADATA, EXEC8, EXEC_ID, FAKE_ACCOUNT, MODIFY_FUNCTION, config, ma
 
 const manifest = (mode: Manifest["mode"] = "release"): Manifest => ({
   schema: 1, executionId: EXEC_ID, exec8: EXEC8, createdAt: "2026-11-24T12:00:00.000Z", mode,
-  cloud: { tag: "v0.13.10", sha: sha("4"), ref: "latest-tag", trunk: "cloud/next", liveSha: { beta: null, production: null } },
-  code: { sha: null, release: "run", requestedRelease: "run", pinnedSha: { beta: null, production: null }, supersedes: null },
-  gateway: { digest: null, source: null, imageTag: null, repository: null }, stages: {},
+  cloud: { tag: "v0.13.10", sha: sha("4"), ref: "pushed-tag", trunk: "cloud/next", liveSha: { beta: null, production: null } }, stages: {},
 });
-const cs = (part: "web" | "app" | "gateway", rows: ChangeRow[], over: Partial<ChangeSetRecord> = {}): ChangeSetRecord => ({
+const cs = (part: "web" | "app", rows: ChangeRow[], over: Partial<ChangeSetRecord> = {}): ChangeSetRecord => ({
   part, stack: `rovara-cloud-beta-${part}`, changeSetName: `rovara-pipeline-${EXEC8}`, changeSetId: "id", noChanges: false, status: "CREATE_COMPLETE", executionStatus: "AVAILABLE",
   templateSha256: "h", rows, counts: countRows(rows), previewedAt: "x", executedAt: null, finalStatus: null, ...over,
 });
@@ -79,7 +77,7 @@ describe("pipeline stage CLI: the gate runner", () => {
     // Every gate the policy requires exists as a file (a lane that adds a name to gate-policy.json must add its gate).
     const policy = JSON.parse(readFileSync(new URL("../../ops/pipeline/gate-policy.json", import.meta.url), "utf8")) as { required: Record<string, string[]> };
     for (const names of Object.values(policy.required)) for (const name of names) expect(found).toContain(name);
-    expect(found).toEqual(["canary", "change-set-integrity", "deployed-drift", "gateway-digest-equal", "gateway-runprice", "gateway-settled", "gateway-source-switch", "gitleaks", "own-key-backfill", "price-freshness", "protected", "rollback-floor"]);
+    expect(found).toEqual(["change-set-integrity", "contract-drift", "gitleaks", "own-key-backfill", "protected", "rollback-floor", "web-live"]);
   });
 });
 

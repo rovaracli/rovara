@@ -1,6 +1,5 @@
-// The per-environment settings of the gateway and web stacks (BETA-CLOUD-PLAN 1.3, 3.2; lane L0), read from ops/pipeline/switches.json.
-// Today nothing reads this file: lanes L1/L2 (ops/pipeline/stage.ts, the Cloud actions of the one release pipeline) will call
-// `contextArgs` and `codeUrlFor` instead of a typed hand command or CLOUD_PIPELINE_SWITCHES.
+// The per-environment settings of Cloud's web and app stacks, read from ops/pipeline/switches.json by the stage CLI (`contextArgs`, `codeUrlFor`), so a release deploys an
+// environment exactly as it is switched on, never from a typed command. The model gateway's settings are Code's (its own release deploys it).
 // Node runs this file directly, so only erasable syntax and no imports beyond node: (the contract test tests/contract/pipeline-switches.test.ts
 // holds every name below equal to the infra constants it repeats).
 import { readFileSync } from "node:fs";
@@ -18,22 +17,14 @@ export interface SwitchesRow {
    * Never a literal account id (the file is committed to a public copy): the placeholder DEPLOY_ACCOUNT_PLACEHOLDER, resolved at deploy time by `resolveDeployAccount`.
    */
   deployAccount: typeof DEPLOY_ACCOUNT_PLACEHOLDER | null;
-  /** The Rovara Code install's RAW api address: the web and gateway stacks' CodeUrl parameter (its issuer is `<codeUrl>/v1/auth`). Never a custom domain. */
+  /** The Rovara Code install's RAW api address: the web and app stacks' CodeUrl parameter (its issuer is `<codeUrl>/v1/auth`). Never a custom domain. */
   codeUrl: string | null;
-  /** `-c rovaraAiSourceKinds`: the same value goes to Cloud (CLOUD_AI_SOURCE_KINDS) and the gateway (GATEWAY_AI_SOURCE_KINDS). */
+  /** `-c rovaraAiSourceKinds`: Cloud's CLOUD_AI_SOURCE_KINDS (the gateway, deployed by Code, carries the same value). */
   aiSourceKinds: string;
   /** `-c rovaraModelGatewayProductAi`: "on". */
   productAi: "on";
-  /** `-c rovaraModelGatewayRovaraAi`: "on" (the built-in allow-list) or `<agent model>=<bedrock id>,...` pairs. */
-  rovaraAi: string;
   /** `-c rovaraModelGatewayRovaraAiExempt`: company ids, null: not passed (never for production). */
   rovaraAiExempt: string | null;
-  /** `-c rovaraModelGatewayRovaraAiDisabled`: model names, null: not passed (the gateway's default). */
-  rovaraAiDisabled: string | null;
-  /** `-c rovaraModelGatewayOfferedPrices`: "on". */
-  offeredPrices: "on";
-  /** `-c rovaraModelGatewayProviderSecretNames`: "generated" is the default and is not passed; "fixed" keeps an old environment's fixed names. */
-  providerSecretNames: "generated" | "fixed";
   /** Required keys not read yet (null in this row). A row with any is refused by `rowFor`. */
   pending: string[];
 }
@@ -44,34 +35,25 @@ export interface SwitchesFile {
   environments: Record<SwitchesEnvironment, SwitchesRow>;
 }
 
-/** Every key a row must carry (the gateway and web stacks' contexts plus the CodeUrl parameter, region and account). */
-export const ROW_KEYS: readonly string[] = [
-  "region", "deployAccount", "codeUrl", "aiSourceKinds", "productAi", "rovaraAi", "rovaraAiExempt", "rovaraAiDisabled", "offeredPrices", "providerSecretNames", "pending",
-];
+/** Every key a row must carry (the web stack's contexts plus the CodeUrl parameter, region and account). */
+export const ROW_KEYS: readonly string[] = ["region", "deployAccount", "codeUrl", "aiSourceKinds", "productAi", "rovaraAiExempt", "pending"];
 /** The keys that may be null because the context is simply not passed. */
-export const OPTIONAL_NULL_KEYS: readonly string[] = ["deployAccount", "rovaraAiExempt", "rovaraAiDisabled"];
+export const OPTIONAL_NULL_KEYS: readonly string[] = ["deployAccount", "rovaraAiExempt"];
 /** The keys that may be listed in `pending` (required, value not read yet). */
 export const PENDING_ALLOWED_KEYS: readonly string[] = ["codeUrl"];
 
-/** The cdk context key each row key becomes (infra/lib/app.ts, model-gateway.ts, cloud-release-pipeline.ts, cloud-app.ts). A contract test holds them equal. */
+/** The cdk context key each row key becomes (infra/lib/app.ts, cloud-app.ts). A contract test holds them equal. */
 export const CONTEXT_KEYS = {
-  gatewayEnvironment: "rovaraModelGateway",
   webEnvironment: "rovaraCloudApp",
   region: "agentxRegion",
   deployAccount: "agentxAccount",
   aiSourceKinds: "rovaraAiSourceKinds",
   productAi: "rovaraModelGatewayProductAi",
-  rovaraAi: "rovaraModelGatewayRovaraAi",
   rovaraAiExempt: "rovaraModelGatewayRovaraAiExempt",
-  rovaraAiDisabled: "rovaraModelGatewayRovaraAiDisabled",
-  offeredPrices: "rovaraModelGatewayOfferedPrices",
-  providerSecretNames: "rovaraModelGatewayProviderSecretNames",
 } as const;
 
-type ContextRowKey = "aiSourceKinds" | "productAi" | "rovaraAi" | "rovaraAiExempt" | "rovaraAiDisabled" | "offeredPrices" | "providerSecretNames";
-/** The row keys the gateway reads as context, in the order the hand command passed them. */
-export const GATEWAY_ROW_CONTEXT: readonly ContextRowKey[] = ["productAi", "rovaraAi", "rovaraAiExempt", "rovaraAiDisabled", "aiSourceKinds", "offeredPrices", "providerSecretNames"];
-/** The web stack reads fewer: the product AI switch, the source kinds and the exempt list (app.ts). */
+type ContextRowKey = "aiSourceKinds" | "productAi" | "rovaraAiExempt";
+/** The row keys the web stack reads as context (app.ts). */
 export const WEB_ROW_CONTEXT: readonly ContextRowKey[] = ["productAi", "aiSourceKinds", "rovaraAiExempt"];
 
 /** What a row's `deployAccount` holds instead of an account id. */
@@ -113,10 +95,7 @@ export function parseSwitches(raw: string): SwitchesFile {
     if (row.deployAccount !== null && row.deployAccount !== DEPLOY_ACCOUNT_PLACEHOLDER) throw new Error(`${where}: deployAccount must be null or ${DEPLOY_ACCOUNT_PLACEHOLDER}; an account id is never written in this file`);
     text(row.aiSourceKinds, `${where}: aiSourceKinds`);
     if (row.productAi !== "on") throw new Error(`${where}: productAi must be "on"`);
-    text(row.rovaraAi, `${where}: rovaraAi`);
-    for (const key of ["rovaraAiExempt", "rovaraAiDisabled"]) if (row[key] !== null) text(row[key], `${where}: ${key}`);
-    if (row.offeredPrices !== "on") throw new Error(`${where}: offeredPrices must be "on"`);
-    if (row.providerSecretNames !== "generated" && row.providerSecretNames !== "fixed") throw new Error(`${where}: providerSecretNames must be "generated" or "fixed"`);
+    if (row.rovaraAiExempt !== null) text(row.rovaraAiExempt, `${where}: rovaraAiExempt`);
     const pending = row.pending;
     if (!Array.isArray(pending) || pending.some((key) => typeof key !== "string")) throw new Error(`${where}: pending must be a list of key names`);
     for (const key of pending as string[]) {
@@ -174,20 +153,15 @@ export function resolveDeployAccount(row: SwitchesRow, source: DeployAccountSour
   return resolved;
 }
 
-/** The cdk context (name to value) the environment's gateway or web deploy carries: what the hand command passed, now from the file. The web target resolves the deploy account (see resolveDeployAccount). */
-export function contextArgs(env: string, target: "gateway" | "web", file: SwitchesFile = loadSwitches(), account: DeployAccountSource = deployAccountSourceFromEnv()): Record<string, string> {
+/** The cdk context (name to value) the environment's web and app deploy carries: what the hand command passed, now from the file. It resolves the deploy account (see resolveDeployAccount). */
+export function contextArgs(env: string, file: SwitchesFile = loadSwitches(), account: DeployAccountSource = deployAccountSourceFromEnv()): Record<string, string> {
   const row = rowFor(env, file);
-  const context: Record<string, string> = {
-    [target === "gateway" ? CONTEXT_KEYS.gatewayEnvironment : CONTEXT_KEYS.webEnvironment]: env,
-    [CONTEXT_KEYS.region]: row.region,
-  };
-  const deployAccount = target === "web" ? resolveDeployAccount(row, account) : null;
+  const context: Record<string, string> = { [CONTEXT_KEYS.webEnvironment]: env, [CONTEXT_KEYS.region]: row.region };
+  const deployAccount = resolveDeployAccount(row, account);
   if (deployAccount !== null) context[CONTEXT_KEYS.deployAccount] = deployAccount;
-  for (const key of target === "gateway" ? GATEWAY_ROW_CONTEXT : WEB_ROW_CONTEXT) {
+  for (const key of WEB_ROW_CONTEXT) {
     const value = row[key];
-    // The default secret-name mode is the absence of the context (the live templates were made without it).
-    if (value === null || (key === "providerSecretNames" && value === "generated")) continue;
-    context[CONTEXT_KEYS[key]] = value;
+    if (value !== null) context[CONTEXT_KEYS[key]] = value;
   }
   return context;
 }
