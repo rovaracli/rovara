@@ -8,7 +8,7 @@ beforeAll(denyNetwork);
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { App, type Stack } from "aws-cdk-lib";
+import { App } from "aws-cdk-lib";
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { Template } from "aws-cdk-lib/assertions";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -31,9 +31,8 @@ import { WireDynamo } from "./model-gateway-wire-dynamo.js";
 import type { LearningKeySource } from "../../packages/model-gateway/src/learning-route.js";
 import type { ProviderRequest } from "../../packages/model-gateway/src/provider.js";
 import { AGENT_CHAT_NOT_OFFERED, AGENT_SOURCE_SWITCHED_OFF } from "../../packages/model-gateway/src/server.js";
-import { AI_SOURCE_KINDS_CONTEXT_KEY, aiSourceKindsContext, buildAgentXApp } from "../../infra/lib/app.js";
+import { AI_SOURCE_KINDS_CONTEXT_KEY, aiSourceKindsContext } from "../../infra/lib/app.js";
 import { CLOUD_AI_SOURCE_KINDS_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
-import { MODEL_GATEWAY_CONTEXT_KEY, MODEL_GATEWAY_ENV, MODEL_GATEWAY_PRODUCT_CONTEXT_KEY } from "../../infra/lib/model-gateway.js";
 import { loadSwitches } from "../../ops/pipeline/switches.js";
 import { answer, call, claims, jwk, kid, mint, now, requestBody, setup } from "./model-gateway-fixture.js";
 import { A, world } from "./product-ai-world.js";
@@ -323,16 +322,9 @@ describe("AI for your agents with the switch (Cloud)", () => {
   });
 });
 
-// ---- infra: one context value, both stacks
+// ---- infra: the context value on Cloud's stack (the gateway, deployed by Code, takes the same value as GATEWAY_AI_SOURCE_KINDS)
 
 type Resource = { Type: string; Properties: Record<string, unknown> };
-const gatewayEnv = (context: Record<string, string>, env = "staging") => {
-  const app = buildAgentXApp({ [MODEL_GATEWAY_CONTEXT_KEY]: env, agentxRegion: "us-west-2", ...context });
-  const t = Template.fromStack(app.node.findChild("RovaraModelGateway") as Stack).toJSON() as { Resources: Record<string, Resource> };
-  const task = Object.entries(t.Resources).find(([id, r]) => r.Type === "AWS::ECS::TaskDefinition" && id.startsWith("ServeTask"))![1];
-  const container = (task.Properties.ContainerDefinitions as Array<{ Environment: Array<{ Name: string; Value: unknown }> }>)[0]!;
-  return Object.fromEntries(container.Environment.map((e) => [e.Name, e.Value]));
-};
 // Cloud's stack straight from its class with a stand-in app and code (as cloud-web.test.ts does), with what app.ts passes for the context.
 const built = (() => { const dir = mkdtempSync(join(tmpdir(), "ai-source-switch-app-")); mkdirSync(join(dir, "assets")); writeFileSync(join(dir, "index.html"), "<!doctype html>"); writeFileSync(join(dir, "assets", "index-abc.js"), "export {};"); return dir; })();
 const cloudEnv = (context: Record<string, string>, env = "staging") => {
@@ -343,47 +335,38 @@ const cloudEnv = (context: Record<string, string>, env = "staging") => {
 };
 
 describe(`-c ${AI_SOURCE_KINDS_CONTEXT_KEY}`, () => {
-  const productOn = { [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" };
-
-  it("absent: neither stack sets anything (the templates as before)", () => {
+  it("absent: Cloud's stack sets nothing (the template as before)", () => {
     expect(aiSourceKindsContext(undefined)).toEqual({});
-    expect(gatewayEnv(productOn)[GATEWAY_ENV.aiSourceKinds]).toBeUndefined();
     expect(cloudEnv({})[CLOUD_AI_SOURCE_KINDS_ENV]).toBeUndefined();
   });
 
-  it("set: the same value reaches Cloud's server and the gateway's tasks", () => {
-    expect(MODEL_GATEWAY_ENV.aiSourceKinds).toBe(GATEWAY_ENV.aiSourceKinds);
+  it("set: the value reaches Cloud's server", () => {
     expect(CLOUD_AI_SOURCE_KINDS_ENV).toBe("CLOUD_AI_SOURCE_KINDS");
     const context = { [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai,openrouter" };
-    expect(gatewayEnv({ ...productOn, ...context })[GATEWAY_ENV.aiSourceKinds]).toBe("openai,openrouter");
     expect(cloudEnv(context)[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,openrouter");
   });
 
-  it("refuses a malformed value, a gateway without product AI, and production", () => {
+  it("refuses a malformed value, and production", () => {
     for (const bad of BAD) expect(() => aiSourceKindsContext(bad)).toThrow(`${AI_SOURCE_KINDS_CONTEXT_KEY} must be AI source kinds`);
     expect(() => aiSourceKindsContext(1)).toThrow(AI_SOURCE_KINDS_CONTEXT_KEY);
-    expect(() => gatewayEnv({ [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai" })).toThrow("company AI source kinds need the product AI additions");
     for (const kinds of ["openrouter", "openai,openrouter", "bedrock,endpoint", "endpoint", "anthropic", "openai,bedrock,openrouter"]) {
       expect(() => cloudEnv({ [AI_SOURCE_KINDS_CONTEXT_KEY]: kinds }, "production"), kinds).toThrow(PRODUCTION_SOURCE_KINDS_REFUSAL);
-      expect(() => gatewayEnv({ ...productOn, [AI_SOURCE_KINDS_CONTEXT_KEY]: kinds }, "production"), kinds).toThrow(PRODUCTION_SOURCE_KINDS_REFUSAL);
     }
   });
 
-  it("Rovara-cloud#308 + DEC 254zzz524: production may switch on OpenAI and the company's own Bedrock (agents), and the same value reaches both stacks", () => {
+  it("Rovara-cloud#308 + DEC 254zzz524: production may switch on OpenAI and the company's own Bedrock (agents), and the value reaches Cloud's server", () => {
     expect(PRODUCTION_SOURCE_KINDS).toEqual(["openai", "bedrock"]);
     expect(productionSourceKindsAllowed("bedrock")).toBe(true);
     expect(productionSourceKindsAllowed("openai,bedrock")).toBe(true);
     expect(productionSourceKindsAllowed("bedrock,endpoint")).toBe(false);
     const both = { [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai,bedrock" };
     expect(cloudEnv(both, "production")[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,bedrock");
-    expect(gatewayEnv({ ...productOn, ...both }, "production")[GATEWAY_ENV.aiSourceKinds]).toBe("openai,bedrock");
     expect(productionSourceKindsAllowed(undefined)).toBe(true);
     expect(productionSourceKindsAllowed("")).toBe(true);
     expect(productionSourceKindsAllowed("openai")).toBe(true);
     expect(productionSourceKindsAllowed("openai,openrouter")).toBe(false);
     const context = { [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai" };
     expect(cloudEnv(context, "production")[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai");
-    expect(gatewayEnv({ ...productOn, ...context }, "production")[GATEWAY_ENV.aiSourceKinds]).toBe("openai");
   });
 });
 

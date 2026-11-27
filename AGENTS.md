@@ -6,8 +6,8 @@ Read this first. It is short on purpose. `CLAUDE.md` imports this file, so Claud
 
 Rovara Cloud is an API layer: its own server (`packages/cloud-server`) and web app (`packages/web`, `packages/ui`)
 in front of a separate Rovara Code install. People sign in through Code, and every route the app calls is answered
-from Code's HTTP API as that person. Cloud runs no engine: no broker, worker, CLI or user pool of its own. Its infrastructure (`infra/`) is its stacks, their
-release pipeline and the model gateway's stacks. A
+from Code's HTTP API as that person. Cloud runs no engine: no broker, worker, CLI or user pool of its own. Its infrastructure (`infra/`) is its stacks and their
+release pipeline; the model gateway's stacks are Rovara Code's. A
 feature the app needs that Code's API cannot do yet starts as a Rovara Code issue, not as engine code here.
 
 ## Names
@@ -24,7 +24,7 @@ feature the app needs that Code's API cannot do yet starts as a Rovara Code issu
 | `packages/web`, `packages/ui` | The web app (`/app`): `web` is the shell, build and page handler, `ui` holds the pages and components. |
 | `packages/contracts` | Shared types and schemas (zod). Browser code imports `@agentx/contracts/web` only. |
 | `packages/design-tokens`, `packages/audit-verifier` | The app's design tokens; the audit ledger's verifier (used by contracts). |
-| `infra/` | CDK: `lib/cloud-web.ts` (Cloud: CloudFront, Lambda running `scripts/cloud-lambda.ts`, DynamoDB), `lib/cloud-app.ts` (Cloud's first address, a redirect, and the client secret), `lib/cloud-release-pipeline.ts` (Cloud's release pipeline, `CloudReleaseStack`, #381: a `vX.Y.Z` tag on `cloud/next` releases web and app to beta, then production, each after its own approval, through the stage CLI `ops/pipeline/stage.ts`, which reads nothing of Code's and deploys no gateway), `lib/model-gateway.ts` (Cloud's older copy of the model gateway's stacks: Rovara Code's own release deploys the gateway, so nothing here deploys it; kept until the copy is deleted), `lib/app.ts` (`-c rovaraCloudApp=<env>` makes both stacks, `-c rovaraCloudRelease=on`, or `-c rovaraModelGateway=<env>`). Deploy guide: `docs/rovara-cloud-install.md`. |
+| `infra/` | CDK: `lib/cloud-web.ts` (Cloud: CloudFront, Lambda running `scripts/cloud-lambda.ts`, DynamoDB), `lib/cloud-app.ts` (Cloud's first address, a redirect, and the client secret), `lib/cloud-release-pipeline.ts` (Cloud's release pipeline, `CloudReleaseStack`, #381: a `vX.Y.Z` tag on `cloud/next` releases web and app to beta, then production, each after its own approval, through the stage CLI `ops/pipeline/stage.ts`, which reads nothing of Code's and deploys no gateway), `lib/app.ts` (`-c rovaraCloudApp=<env>` makes both stacks, `-c rovaraCloudRelease=on` the pipeline). The model gateway's stacks are Rovara Code's (#385). Deploy guide: `docs/rovara-cloud-install.md`. |
 | `scripts/` | `cloud-server.ts` (Cloud's server entry, also `npm run cloud:local`), the web build helpers, lint shards, the typecheck baseline and CI helpers. |
 | `tests/` | `unit` (cloud-server is `tests/unit/cloud-server.test.ts`), `contract` and `web`. |
 

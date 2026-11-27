@@ -1,8 +1,9 @@
 // The REAL cdk binary, driven with the stage CLI's own argument vector, against a pretend AWS on 127.0.0.1 (no AWS call, dummy credentials, a fake account id).
 // Why: the argument vector of `cdk deploy --no-execute` was only ever checked as a list of words (pipeline-stage-review-opus.test.ts). The beta adoption rerun then failed at
 // Beta/CloudGateway because, without --exclusively, cdk also took the dependency stack (gateway-images) and handed it ImageDigest, which CloudFormation refuses
-// ("Parameters: [ImageDigest] do not exist in the template"). Here cdk itself decides what to select and where each parameter goes, and the pretend CloudFormation refuses
-// exactly what the real one refuses (a parameter the stack's template does not declare). cdk is given the synthesized assembly in place of `--app "node infra/dist/bin/agentx.js"`
+// ("Parameters: [ImageDigest] do not exist in the template"). The gateway is Rovara Code's now (#385); Cloud's own pair has the same shape (the app stack depends
+// on the web stack). Here cdk itself decides what to select and where each parameter goes, and the pretend CloudFormation refuses exactly what the real one
+// refuses (a parameter the stack's template does not declare). cdk is given the synthesized assembly in place of `--app "node infra/dist/bin/agentx.js"`
 // (a shim named npx swaps only that one argument), because the app's own build is not what is under test.
 import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -14,7 +15,6 @@ import { join, resolve } from "node:path";
 import { App } from "aws-cdk-lib";
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildAgentXApp } from "../../infra/lib/app.js";
 import { CloudAppStack, cloudAppStackName } from "../../infra/lib/cloud-app.js";
 import { CloudWebStack, cloudWebStackName } from "../../infra/lib/cloud-web.js";
 import { createRealPorts } from "../../ops/pipeline/ports.ts";
@@ -24,11 +24,8 @@ const REPO = resolve(import.meta.dirname, "../..");
 const CDK = join(REPO, "node_modules/.bin/cdk");
 const root = mkdtempSync(join(tmpdir(), "stage-cdk-real-"));
 const NAME = "rovara-pipeline-1a2b3c4d";
-const GATEWAY = "rovara-cloud-beta-gateway";
-const IMAGES = "rovara-cloud-beta-gateway-images";
 const WEB = cloudWebStackName("beta");
 const APP = cloudAppStackName("beta");
-const DIGEST = `sha256:${"a".repeat(64)}`;
 
 // ---- the pretend AWS ------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -115,17 +112,12 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
 function register(assembly: { stacks: ReadonlyArray<{ stackName: string; template: unknown }> }): void {
   for (const s of assembly.stacks) templates.set(s.stackName, s.template as Template);
 }
-let gatewayAssembly = "";
 let cloudAssembly = "";
 
 beforeAll(async () => {
   server = createServer(handle);
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  // The gateway app exactly as the pipeline selects it (-c rovaraModelGateway=beta): the images stack and the gateway stack that depends on it.
-  const gateway = buildAgentXApp({ rovaraModelGateway: "beta" }).synth();
-  gatewayAssembly = gateway.directory;
-  register(gateway);
   // The web and app stacks of the Cloud app, with the stand-in built web app and inline code the other infra tests use (no bundling, no web build).
   const built = mkdtempSync(join(root, "web-app-"));
   mkdirSync(join(built, "assets"));
@@ -168,33 +160,22 @@ function cdkEnv(assembly: string): NodeJS.ProcessEnv {
 
 const realPorts = (assembly: string) => { Object.assign(process.env, cdkEnv(assembly)); return createRealPorts({ config, env: "beta", region: "us-east-1", exec8: "1a2b3c4d", deployAccount: "123456789012", cwd: root }); };
 
-/** The argument vector the stage CLI used BEFORE this change: no --exclusively, parameters unprefixed. */
-const oldArgv = (stackIds: string[], parameters: Record<string, string>): string[] => ["--no-install", "cdk", "deploy", ...stackIds, "--app", "node infra/dist/bin/agentx.js", "--no-execute", "--require-approval", "never", "--change-set-name", NAME, "--progress", "events", "-c", "rovaraModelGateway=beta", ...Object.entries(parameters).flatMap(([k, v]) => ["--parameters", `${k}=${v}`])];
 const runOld = (argv: string[], assembly: string): Promise<{ code: number; text: string }> => new Promise((ok) => {
   execFile(join(root, "bin", "npx"), argv, { cwd: root, env: cdkEnv(assembly), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => ok({ code: error === null ? 0 : typeof error.code === "number" ? error.code : 1, text: `${stdout}\n${stderr}` }));
 });
 
 describe("the stage CLI's cdk call, against the real cdk binary and a pretend CloudFormation", () => {
-  it("the gateway call (ImageDigest) selects only the gateway stack, applies the parameter to it, and never touches the images stack", async () => {
+  it("a call naming only the app stack selects only it, never the web stack it depends on (--exclusively)", async () => {
     created.length = 0; changeSets.clear();
-    await realPorts(gatewayAssembly).cdk.deployNoExecute({ dir: root, stacks: [{ stackId: "RovaraModelGateway", stackName: GATEWAY, parameters: { ImageDigest: DIGEST } }], changeSetName: NAME, context: { rovaraModelGateway: "beta" } });
-    expect(created).toEqual([{ stack: GATEWAY, name: NAME, params: { ImageDigest: DIGEST } }]);
-    expect(created.some((c) => c.stack === IMAGES)).toBe(false);
-  }, 180_000);
-
-  it("the argument vector of 2c7fecbd (no --exclusively, ImageDigest unprefixed) FAILS here exactly as it did in beta: the images stack is handed ImageDigest", async () => {
-    created.length = 0; changeSets.clear();
-    const old = await runOld(oldArgv(["RovaraModelGateway"], { ImageDigest: DIGEST }), gatewayAssembly);
-    expect(old.code).not.toBe(0);
-    expect(old.text).toContain("Parameters: [ImageDigest] do not exist in the template");
-    expect(created.some((c) => c.stack === IMAGES && c.params.ImageDigest === DIGEST)).toBe(true);
+    await realPorts(cloudAssembly).cdk.deployNoExecute({ dir: root, stacks: [{ stackId: "RovaraCloudApp", stackName: APP, parameters: { CodeUrl: "https://code.example.test" } }], changeSetName: NAME, context: { rovaraCloudApp: "beta" } });
+    expect(created).toEqual([{ stack: APP, name: NAME, params: { CodeUrl: "https://code.example.test" } }]);
   }, 180_000);
 
   it("cdk matches a parameter prefix with the stack NAME: the construct id as a prefix applies it to nothing", async () => {
     created.length = 0; changeSets.clear();
-    const r = await runOld(["--no-install", "cdk", "deploy", "RovaraModelGateway", "--exclusively", "--app", "x", "--no-execute", "--require-approval", "never", "--change-set-name", NAME, "--progress", "events", "--parameters", `RovaraModelGateway:ImageDigest=${DIGEST}`], gatewayAssembly);
+    const r = await runOld(["--no-install", "cdk", "deploy", "RovaraCloudApp", "--exclusively", "--app", "x", "--no-execute", "--require-approval", "never", "--change-set-name", NAME, "--progress", "events", "--parameters", "RovaraCloudApp:CodeUrl=https://code.example.test"], cloudAssembly);
     expect(r.code).toBe(0);
-    expect(created).toEqual([{ stack: GATEWAY, name: NAME, params: {} }]); // not applied: a wrong prefix would have silently kept the live digest
+    expect(created).toEqual([{ stack: APP, name: NAME, params: {} }]); // not applied: a wrong prefix would have silently kept the live value
   }, 180_000);
 
   it("the web and app call hands CodeUrl to each of the two stacks by name, and to nothing else", async () => {

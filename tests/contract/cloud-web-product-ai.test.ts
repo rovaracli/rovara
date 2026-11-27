@@ -10,10 +10,9 @@ import { App } from "aws-cdk-lib";
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
-import { buildAgentXApp } from "../../infra/lib/app.js";
+import { PRODUCT_AI_CONTEXT_KEY, buildAgentXApp } from "../../infra/lib/app.js";
 import { BEDROCK_ROLE_TEMPLATE_URL, CLOUD_ANSWERS_ENABLED_ENV, CLOUD_ANSWERS_ENABLED_PARAMETER, CLOUD_BEDROCK_TEMPLATE_URL_ENV, CLOUD_PRODUCT_AI_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
 import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "../../packages/model-gateway/src/bedrock-byo.js";
-import { MODEL_GATEWAY_PRODUCT_CONTEXT_KEY } from "../../infra/lib/model-gateway.js";
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
 const built = (() => { const dir = mkdtempSync(join(tmpdir(), "cloud-web-app-")); mkdirSync(join(dir, "assets")); writeFileSync(join(dir, "index.html"), "<!doctype html>"); writeFileSync(join(dir, "assets", "index-abc.js"), "export {};"); return dir; })();
@@ -170,7 +169,7 @@ describe("Cloud web: product AI settings grants (B7)", () => {
   });
   it("is allowed for production (Rovara-cloud#247), and by the app only when the switch is exactly on", () => {
     expect(Object.keys(synth("production", true).Parameters)).toEqual(expect.arrayContaining(["ProductKeysTableName", "ProductKeysKeyArn", "ProductKeysMacKeyArn", "ModelGatewayUrl"]));
-    expect(() => buildAgentXApp({ rovaraCloudApp: "staging", [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "maybe" })).toThrow(/must be "on" or absent/u);
+    expect(() => buildAgentXApp({ rovaraCloudApp: "staging", [PRODUCT_AI_CONTEXT_KEY]: "maybe" })).toThrow(/must be "on" or absent/u);
   });
   it("on (staging): exactly the table by company keys, GenerateDataKey for this install's sealed rows and GenerateMac; never Decrypt", () => {
     const t = synth("staging", true);

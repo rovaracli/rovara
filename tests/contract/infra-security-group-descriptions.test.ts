@@ -9,10 +9,10 @@ import { buildAgentXApp } from "../../infra/lib/app.js";
 import { CloudAppStack } from "../../infra/lib/cloud-app.js";
 import { CloudWebStack } from "../../infra/lib/cloud-web.js";
 import { CLOUD_RELEASE_CONTEXT_KEY } from "../../infra/lib/cloud-release-pipeline.js";
-import { MODEL_GATEWAY_CONTEXT_KEY, MODEL_GATEWAY_PRODUCT_CONTEXT_KEY } from "../../infra/lib/model-gateway.js";
 
 // EC2 refuses a security group or rule description with any other character ("Invalid rule description", 2026-11-16: an
-// apostrophe stopped the staging gateway deploy). CloudFormation's template checks do not catch it; only the deploy does.
+// apostrophe stopped the staging gateway deploy). CloudFormation's template checks do not catch it; only the deploy does. Cloud's own
+// stacks make no security group today; this keeps one added later honest. (The gateway's stacks are Rovara Code's, #385.)
 const EC2_DESCRIPTION = /^[a-zA-Z0-9. _\-:/()#,@[\]+=&;{}!$*]{0,255}$/;
 
 type Resource = { Type: string; Properties?: Record<string, unknown> };
@@ -30,15 +30,12 @@ const cloudApp = (productAi: boolean): App => {
   return app;
 };
 
-// Every shape the stacks are made in: Cloud (plain and with Rovara's AI on), its pipeline, the gateway (plain, product AI, Bedrock BYO).
+// Every shape the stacks are made in: Cloud (plain and with product AI on) and its pipeline.
 const APPS: Array<[string, () => App]> = ([
   ["web and app", () => cloudApp(false)],
   ["web and app, product AI on", () => cloudApp(true)],
 ] as Array<[string, () => App]>).concat((<Array<[string, Record<string, unknown>]>>[
   ["release pipeline", { [CLOUD_RELEASE_CONTEXT_KEY]: "on", agentxRegion: "us-west-2" }],
-  ["gateway and images", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2" }],
-  ["gateway, product AI on", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2", [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" }],
-  ["gateway, product AI on (with the Bedrock broker)", { [MODEL_GATEWAY_CONTEXT_KEY]: "staging", agentxRegion: "us-west-2", [MODEL_GATEWAY_PRODUCT_CONTEXT_KEY]: "on" }],
 ]).map(([name, context]): [string, () => App] => [name, () => buildAgentXApp(context)]));
 
 /** Every EC2 security group description and rule description in one template, as [where, value]. */
@@ -86,8 +83,6 @@ describe("EC2 security group descriptions use only the characters EC2 accepts", 
       for (const [where, value] of checked) {
         for (const text of literals(value)) expect(text, where).toMatch(EC2_DESCRIPTION);
       }
-      // Group descriptions are required, so a stack with security groups proves the scan reached them.
-      if (name.startsWith("gateway")) expect(checked.length).toBeGreaterThanOrEqual(8);
     });
   }
 });
