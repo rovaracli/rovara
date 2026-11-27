@@ -163,7 +163,7 @@ minutes.
 The release pipeline builds and deploys the model gateway from the CODE commit, not the Cloud one. In each stage:
 
 - `CloudImage` checks out the Code commit the run releases (with Code skipped: the Code that stays, the stage's pinned commit) from the full Code clone the pipeline hands every Cloud action (`ROVARA_CODE_REPO`, the `Source`
-  input) and builds the image from it with `node scripts/model-gateway-image.ts` (the same script and context files as here, so the same source gives the same hash and the same tag). Production copies beta's digest and keeps beta's Code commit.
+  input) and builds the image with `node scripts/model-gateway-image.ts` in that checkout. Production copies beta's digest and keeps beta's Code commit.
 - `CloudGateway` installs and builds that Code checkout without AWS credential variables (`build.codeGateway` in `ops/pipeline/config.json`; the credential and config files are also pointed at `/dev/null` and the instance-metadata lookup is turned off. This is defence in depth, not a sandbox: `cdk` then runs the same Code tree WITH the role's credentials, so the real boundary is which Code commit is checked out and the lockfile) and makes the stack with Code's CDK app (`-c rovaraModelGateway=<env> -c rovaraCodeSha=<commit>`).
 - The stack records the commit as its own `DeployedCodeSha` output (no resource), and no longer writes `DeployedCloudSha`. Cloud's live sha is read from the WEB stack only. `last-good` records the gateway's Code commit beside its digest, and a rollback goes back to the image by that recorded Code commit
   (`stage.ts <env> rollback-plan` prints it). An image recorded before this change has no Code commit, so its stack cannot be made from today's Code. For a rollback (or a release run naming `GATEWAY_DIGEST`) the live gateway stack then decides, and only when it runs exactly that image:
@@ -176,7 +176,7 @@ The release pipeline builds and deploys the model gateway from the CODE commit, 
 - **Rollback floors.** A floor written as a Cloud sha cannot judge a gateway built from Code. Each `gateway` floor has a `gatewayCode` row in `ops/pipeline/rollback-floors.json`: a Code commit that contains the change the Cloud floor commit made to the gateway files (every line it added is present, every line it removed is absent; for the first floor 4 of the 7 files are byte-identical and 3 are later versions that still carry the change, for the second all 5 are identical); the Code commit a gateway is built from must equal or descend from every such row
   (judged in the Code clone by the rollback-floor gate, and by `rollback-plan` when the operator has a Code clone; without one `rollback-plan` only notes it). The Cloud-sha rows stay and keep judging the Cloud ref. A new gateway floor is a `gatewayCode` row (a Code commit) AND a new pair in `tests/contract/pipeline-gateway-floor-containment.test.ts` (the test fails without it); add a Cloud-sha `gateway` row only when the Cloud ref must be held back too.
 
-Never two deployers of one gateway: this pipeline is the only one. Cloud's own `infra/lib/model-gateway.ts` and `packages/model-gateway` are no longer deployed from here and are deleted in the next step of #1478.
+Rovara Code owns the gateway image build and its container entry point. Cloud keeps the legacy CDK stack in `infra/lib/model-gateway.ts` and uses modules from `packages/model-gateway` in its Lambda and release checks.
 
 ## The gateway image tag
 
