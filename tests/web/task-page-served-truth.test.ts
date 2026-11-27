@@ -142,10 +142,10 @@ it.each([
  const ui = await mount(task);
  try {
   await screen.findByTestId("session-title", {}, { timeout: 15_000 });
-  const rail = screen.getByRole("list", { name: "Steps of this task" });
+  const rail = screen.getByRole("list", { name: "Steps of this task", hidden: true });
   expect(rail.textContent).not.toMatch(/[✓●]/u);
-  expect(within(rail).getByRole("button", { name: /Request, submitted/u })).toBeTruthy();
-  expect(within(screen.getByTestId("decision-quiet")).getByRole("heading", { name: words })).toBeTruthy();
+  expect(within(rail).getByRole("button", { name: /Request, submitted/u, hidden: true })).toBeTruthy();
+  expect(within(screen.getByTestId("decision-quiet")).getByRole("heading", { name: words, hidden: true })).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/In the queue|Starts when a runner is free|Queued/u);
  } finally { ui.close(); }
 });
@@ -162,15 +162,16 @@ it.each([
  ["FAILED", "RUNNING", "", "progress not confirmed"],
  ["CANCELLED", "RUNNING", "", "progress not confirmed"],
 ] as const)("section marks follow served task %s / step %s", async (status, state, mark, words) => {
+ // A STARTING task sits behind the setup screen (hidden from assistive technology); its page is still drawn and read with `hidden: true`.
  const ui = await mount(coreTask({ status, workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state } }));
  try {
   await screen.findByTestId("session-title", {}, { timeout: 15_000 });
-  const rail = screen.getByRole("list", { name: "Steps of this task" });
+  const rail = screen.getByRole("list", { name: "Steps of this task", hidden: true });
   // Build is the served current stage, so Request and Spec are before it in the fixed order: finished, unless the task never started.
   const ticks = status === "STARTING" ? 0 : 2;
   expect(rail.textContent?.match(/✓/gu) ?? []).toHaveLength(ticks);
-  if (state === "RUNNING" && (status === "RUNNING" || status === "SUCCEEDED")) expect(within(screen.getByTestId("decision-quiet")).getByRole("heading", { name: "Nothing needed from you" })).toBeTruthy();
-  const build = within(rail).getByRole("button", { name: new RegExp("Build, " + words, "u") });
+  if (state === "RUNNING" && (status === "RUNNING" || status === "SUCCEEDED")) expect(within(screen.getByTestId("decision-quiet")).getByRole("heading", { name: "Nothing needed from you", hidden: true })).toBeTruthy();
+  const build = within(rail).getByRole("button", { name: new RegExp("Build, " + words, "u"), hidden: true });
   expect(build.closest("li")?.classList.contains("run")).toBe(mark === "●");
   expect(build.closest("li")?.classList.contains("bad")).toBe(mark === "!");
   expect(build.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe(mark);
@@ -178,10 +179,10 @@ it.each([
   expect(rail.textContent?.match(/!/gu) ?? []).toHaveLength(mark === "!" ? 1 : 0);
   expect(screen.queryByText(/2 steps finished/u) !== null).toBe(ticks === 2);
   expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Blocked" : status === "STARTING" ? "Setting up" : "");
-  const timeline = screen.getByRole("list", { name: "Where this task is" });
+  const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   expect(within(timeline).getByText("Build").closest("li")?.textContent).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : state === "WAITING" ? "Waiting for your decision" : "Progress not confirmed");
   const buildState = mark === "●" ? "running" : state === "BLOCKED" || state === "WAITING" ? "needs_you" : "next";
-  expect(within(timeline).getAllByRole("listitem").map(item => item.dataset.state)).toEqual(ticks === 2 ? ["done", buildState, "next", "next"] : ["next", "next", buildState, "next", "next"]);
+  expect(within(timeline).getAllByRole("listitem", { hidden: true }).map(item => item.dataset.state)).toEqual(ticks === 2 ? ["done", buildState, "next", "next"] : ["next", "next", buildState, "next", "next"]);
  } finally { ui.close(); }
 });
 
@@ -346,10 +347,10 @@ it("a task at WAIT_FOR_MERGE shows Request, Spec, Build and Proof finished on th
   for (const label of ["Request", "Spec", "Build", "Proof"]) expect(within(rail).getByRole("button", { name: new RegExp("^" + label + ", finished", "u") }).textContent).toMatch(/^✓\s/u);
   expect(within(rail).getByRole("button", { name: /^Pull request, needs you/u }).textContent).not.toContain("✓");
   expect(rail.textContent?.match(/✓/gu) ?? []).toHaveLength(4);
-  const timeline = screen.getByRole("list", { name: "Where this task is" });
+  const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   expect(within(timeline).getAllByRole("listitem")[0]!.textContent).toContain("4 steps finished");
   expect(within(timeline).getAllByRole("listitem")[0]!.textContent).toContain("Request, Plan, Build, Checks and review");
-  expect(within(timeline).getAllByRole("listitem").map(item => item.dataset.state)).toEqual(["done", "needs_you"]);
+  expect(within(timeline).getAllByRole("listitem", { hidden: true }).map(item => item.dataset.state)).toEqual(["done", "needs_you"]);
  } finally { ui.close(); }
 });
 it("a running task shows ticks only on the sections before its served stage", async () => {

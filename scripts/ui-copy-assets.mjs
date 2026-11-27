@@ -13,6 +13,8 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  // AI connection hold: the held-connection warning callout.
  "design/parts/held-connection.css",
  "design/parts/shell-gallery.css",
+ // The full-screen blocking progress screen (task setup).
+ "design/parts/blocking-progress.css",
  // Lane B: allowed-websites editor, shared by admin and own-project surfaces.
  "screens/admin/projects/allowed-websites.css",
  "screens/admin/projects/project-slack.css",

@@ -14,3 +14,5 @@ export type { MessageDeliveryProps } from "./MessageDelivery.js";
 export { HeldState } from "./HeldState.js";
 export type { HeldStateProps } from "./HeldState.js";
 export type { DataTableProps, DataTableSelection } from "./DataTable.js";
+export { BlockingProgress } from "./BlockingProgress.js";
+export type { BlockingProgressProps } from "./BlockingProgress.js";

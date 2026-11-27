@@ -51,6 +51,7 @@ import { TaskHeldStatesView } from "./TaskHeldStatesView.js";
 import { TaskAnswers } from "../answers/TaskAnswers.js";
 import { TaskSessionEntryReadRecoveryView } from "./TaskSessionEntryReadRecoveryView.js";
 import { TaskControlsReadRecoveryView } from "./TaskControlsReadRecoveryView.js";
+import { TaskSetupOverlay, useTaskSetup } from "./TaskSetupOverlay.js";
 import { TaskStartReceiptView } from "./TaskStartReceiptView.js";
 import { TaskDraftReturnView } from "./TaskDraftReturnView.js";
 import { useSessionIdentity, useSessionRequest, sessionScope, readSessionIdentity, assertSessionIdentity, type FrozenSessionRequest, isSessionCsrf, isFinalSessionRefusal } from "../../api/session-safety.js";
@@ -140,6 +141,10 @@ function TaskPageContents() {
   const timer = setInterval(() => { void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["decisions"] }); }, WORK_REFRESH_SECONDS * 1000);
   return () => { clearInterval(timer); };
  }, [visible, sessionId, ready, hasRow, query]);
+ // A task that is not set up yet covers the page until its workspace is ready (or setup fails); the session read is asked again meanwhile.
+ const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
+ const setup = useTaskSetup({ status: read.data?.status, createdAt: read.data?.createdAt, readFailed: read.isError, visible, refresh: refreshSetup });
+ const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
  const resources = ["session", "messages:" + (anchorKey ?? "all"), ...(anchorKey === undefined ? ["events"] : [])];
  const writable = lifecycle?.lock === undefined && talk.request === undefined && talk.storageError === undefined && scope !== undefined && !read.isError && !timeline.error && talkWritable(host, scope, resources);
  async function recoverIdentity(failure: unknown) { if (csrfFailure(failure)) { await identity.refetch();await read.refetch();throw new ApiError(403, failure instanceof ApiError ? failure.code : "CSRF_INVALID", "Couldn't change that. Your draft is still here."); } }
@@ -181,7 +186,7 @@ function TaskPageContents() {
  if (identity.isError) return <TaskErrorBlock page title="Rovara couldn't load this task" happened="Couldn't read who you are. Check again before changing this task." safe="Nothing was changed on the task." next="Check again." action={{ label: "Check again", onClick: () => { void identity.refetch(); } }} refCode="TASK-IDENTITY-UNREAD" />;
  if (bySession ? read.isPending : tasks.isPending || (sessionId !== undefined && read.isPending)) return <section><h1 tabIndex={-1}>Session</h1><Skeleton label="Loading the session" /></section>;
  if (failure instanceof ApiError && failure.status === 404) return <NotFound />;
- if (failure !== undefined) return <TaskSessionEntryReadRecoveryView onRetry={() => { void (bySession ? read : tasks).refetch(); }} />;
+ if (failure !== undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void (bySession ? read : tasks).refetch(); }} /></>;
  if (session === undefined && row === undefined) return <NotFound />;
  const fullTask = session === undefined ? undefined : workspaceTask(session), hasAnswer = answeredOf(fullTask) !== undefined;
  const agent = session?.agent?.name ?? "The agent", nav = query.getQueryData<ReadAppNav>(["nav"]), orgName = nav?.org.name ?? "your company";
@@ -245,6 +250,7 @@ function TaskPageContents() {
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
  return <section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
+  {setupOverlay}
   {session !== undefined ? <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(mergeChip === undefined ? {} : { chipState: mergeChip })} workHref={row === undefined ? paths.live : paths.live + "?task=" + encodeURIComponent(row.id)} />
    : row !== undefined && <header className="rv-session-header rv-page-header" data-testid="session-header"><div className="rv-session-heading"><nav className="rv-page-breadcrumbs" aria-label="Breadcrumb"><ol><li><Link to={paths.live + "?task=" + encodeURIComponent(row.id)}>Work</Link></li><li><VisibleText text={row.project} /></li></ol></nav><h1 tabIndex={-1} data-testid="session-title"><VisibleText text={row.title} /></h1><div className="rv-session-facts rv-page-meta"><span data-testid="session-status" className="rv-session-status"><StatusChip state={slotChip ?? (row.task.status === "STARTING" ? "setting_up" : row.task.workflow?.state === "BLOCKED" ? "blocked" : TONE_CHIP[row.tone])} /><span className="rv-visually-hidden"><VisibleText text={statusWords ?? ""} /></span></span>{clockTime(row.updatedAt) !== undefined && <span>Updated <time dateTime={row.updatedAt}>{clockTime(row.updatedAt)}</time></span>}</div></div><div className="rv-session-people">{controls}</div></header>}
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
