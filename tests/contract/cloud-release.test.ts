@@ -79,6 +79,9 @@ describe("Cloud's own release pipeline: shape", () => {
       // Nothing of Code's, and no ref but the run's own tag.
       expect(Object.keys(named).filter((name) => /^CODE_|CLOUD_REF|CLOUD_PROD|GATEWAY|ROVARA_CODE_REPO/u.test(name)), action.Name).toEqual([]);
       if (named.STAGE_STEP !== "preflight" || action.InputArtifacts!.length > 1) expect(named.PIPELINE_STATE_ARTIFACT).toBe(action.InputArtifacts![1]!.Name);
+      // Only beta's preflight picks the pipeline tree; every other action runs the commit it pinned.
+      const first = action.Namespace === "BetaPreflight";
+      expect(named.PIPELINE_SHA, action.Name).toBe(first ? undefined : "#{BetaPreflight.PIPELINE_SHA}");
     }
   });
 
@@ -182,35 +185,69 @@ describe("Cloud's own release pipeline: held equal to the stage CLI", () => {
   });
 });
 
-describe("Cloud's own release pipeline: the build commands, run in bash", () => {
+describe("Cloud's own release pipeline: the build commands, run in bash (a real git origin with a cloud/next trunk)", () => {
   const root = mkdtempSync(join(tmpdir(), "cloud-release-build-"));
   mkdirSync(join(root, "bin"));
   // A stand-in for node: records its arguments and PIPELINE_MANIFEST, and writes the preflight's exports as the stage CLI does.
   writeFileSync(join(root, "bin", "node"), `#!/bin/bash\necho "$* manifest=\${PIPELINE_MANIFEST:-none}" >> "${root}/node.log"\nmkdir -p out\nif [ "\${NO_EXPORTS:-}" != 1 ]; then echo "export SUMMARY_LINE='v1.2.3 abc mode=release'" > out/exports.env; fi\n`);
   chmodSync(join(root, "bin", "node"), 0o755);
-  const runIn = (env: "beta" | "production", vars: Record<string, string>): { code: number; log: string; summary: string } => {
+  // Git with no user or system config (no signing), so the origin is the same on every machine.
+  const gitEnv = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.test", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.test", HOME: root };
+  const git = (cwd: string, ...args: string[]): string => execFileSync("git", args, { cwd, env: { ...process.env, ...gitEnv }, encoding: "utf8" }).trim();
+  const origin = join(root, "origin.git");
+  const seed = join(root, "seed");
+  git(root, "init", "-q", "--bare", "--initial-branch=cloud/next", origin);
+  git(root, "clone", "-q", origin, seed);
+  const commit = (message: string): string => { writeFileSync(join(seed, `${message}.txt`), message); git(seed, "add", "."); git(seed, "commit", "-q", "-m", message); return git(seed, "rev-parse", "HEAD"); };
+  git(seed, "checkout", "-q", "-b", "cloud/next");
+  const tagged = commit("tagged");
+  const tip = commit("tip");
+  git(seed, "push", "-q", "origin", "cloud/next");
+  git(seed, "checkout", "-q", "-b", "side", tagged);
+  const offTrunk = commit("side");
+  git(seed, "push", "-q", "origin", "side");
+
+  /** One action: a fresh clone at the released commit (as CodeBuild's clone is), the build commands, then what the pipeline tree and the exports are. */
+  const runIn = (env: "beta" | "production", vars: Record<string, string>): { code: number; log: string; out: string } => {
     const dir = mkdtempSync(join(root, "run-"));
-    const script = `${cloudReleaseBuildCommands(env).join("\n")}\necho "SUMMARY=$SUMMARY_LINE"`;
+    git(root, "clone", "-q", origin, dir);
+    git(dir, "checkout", "-q", "--detach", tagged);
+    const script = `${cloudReleaseBuildCommands(env).join("\n")}\necho "SUMMARY=$SUMMARY_LINE PIN=$PIPELINE_SHA HEAD=$(git rev-parse HEAD)"`;
     try {
-      const out = execFileSync("bash", ["-e", "-c", script], { cwd: dir, env: { PATH: `${join(root, "bin")}:/usr/bin:/bin`, ...vars }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-      return { code: 0, log: readFileSync(join(root, "node.log"), "utf8"), summary: out.trim() };
-    } catch (error) { return { code: (error as { status: number }).status, log: "", summary: String((error as { stderr: string }).stderr) }; }
+      const out = execFileSync("bash", ["-e", "-c", script], { cwd: dir, env: { PATH: `${join(root, "bin")}:/usr/bin:/bin`, ...gitEnv, CLOUD_SOURCE_COMMIT: tagged, ...vars }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      return { code: 0, log: readFileSync(join(root, "node.log"), "utf8"), out: out.trim() };
+    } catch (error) { return { code: (error as { status: number }).status, log: "", out: String((error as { stderr: string }).stderr) }; }
   };
 
-  it("runs the step it is given, with the previous action's manifest, and exports the summary line", () => {
+  it("beta's preflight runs the stage CLI from the trunk's tip, not from the released tag, and exports that pin", () => {
+    const result = runIn("beta", { STAGE_STEP: "preflight" });
+    expect(result.code).toBe(0);
+    expect(result.out).toContain(`pipeline tree: ${tip}; release candidate: ${tagged}`);
+    expect(result.out.split("\n").pop()).toBe(`SUMMARY=v1.2.3 abc mode=release PIN=${tip} HEAD=${tip}`);
+  });
+
+  it("every later action runs the pinned tree with the previous action's manifest, and exports the summary line", () => {
     const state = join(root, "state");
     mkdirSync(state);
     writeFileSync(join(state, "manifest.json"), "{}");
-    const result = runIn("production", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "ProdPre", CODEBUILD_SRC_DIR_ProdPre: state });
+    const result = runIn("production", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "ProdPre", CODEBUILD_SRC_DIR_ProdPre: state, PIPELINE_SHA: tagged });
     expect(result.code).toBe(0);
     expect(result.log.trim().split("\n").pop()).toBe(`ops/pipeline/stage.ts production web-app manifest=${state}/manifest.json`);
-    expect(result.summary).toBe("SUMMARY=v1.2.3 abc mode=release");
+    expect(result.out.split("\n").pop()).toBe(`SUMMARY=v1.2.3 abc mode=release PIN=${tagged} HEAD=${tagged}`);
+  });
+
+  it("refuses a missing pin anywhere but beta's preflight, a pin off the trunk, and a pin that is not a full commit", () => {
+    expect(runIn("production", { STAGE_STEP: "preflight" })).toMatchObject({ code: 1, out: expect.stringMatching(/PIPELINE_SHA is not set/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "proof" })).toMatchObject({ code: 1, out: expect.stringMatching(/PIPELINE_SHA is not set/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "preflight", PIPELINE_SHA: offTrunk })).toMatchObject({ code: 1, out: expect.stringMatching(/is not on cloud\/next/u) as unknown });
+    expect(runIn("production", { STAGE_STEP: "preflight", PIPELINE_SHA: tip.slice(0, 12) })).toMatchObject({ code: 1, out: expect.stringMatching(/not a full commit/u) as unknown });
+    expect(runIn("production", { STAGE_STEP: "preflight", PIPELINE_SHA: "$(touch /tmp/x)" })).toMatchObject({ code: 1, out: expect.stringMatching(/not a commit/u) as unknown });
   });
 
   it("refuses an unknown step, a malformed artifact name, a missing manifest, and a preflight that wrote no exports", () => {
-    expect(runIn("beta", { STAGE_STEP: "gateway" })).toMatchObject({ code: 1, summary: expect.stringMatching(/unknown STAGE_STEP/u) as unknown });
-    expect(runIn("beta", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "x;y" })).toMatchObject({ code: 1, summary: expect.stringMatching(/not an artifact name/u) as unknown });
-    expect(runIn("beta", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "BetaPre" })).toMatchObject({ code: 1, summary: expect.stringMatching(/no manifest.json/u) as unknown });
-    expect(runIn("beta", { STAGE_STEP: "preflight", NO_EXPORTS: "1" })).toMatchObject({ code: 1, summary: expect.stringMatching(/wrote no out\/exports.env/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "gateway" })).toMatchObject({ code: 1, out: expect.stringMatching(/unknown STAGE_STEP/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "x;y" })).toMatchObject({ code: 1, out: expect.stringMatching(/not an artifact name/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "web-app", PIPELINE_STATE_ARTIFACT: "BetaPre" })).toMatchObject({ code: 1, out: expect.stringMatching(/no manifest.json/u) as unknown });
+    expect(runIn("beta", { STAGE_STEP: "preflight", NO_EXPORTS: "1" })).toMatchObject({ code: 1, out: expect.stringMatching(/wrote no out\/exports.env/u) as unknown });
   });
 });

@@ -77,7 +77,7 @@ describe("rollback-plan", () => {
     state.ssm["/rovara-cloud/beta/cloud-release/last-good"] = JSON.stringify(buildLastGood(manifest(), "beta", [], previous, new Date(0)));
     state.files["/pipeline/ops/pipeline/rollback-floors.json"] = JSON.stringify({ schema: 1, floors: {} });
     const lines = await planRollback({ ports: makePorts(state), config, env: "beta", which: "previous", pipelineDir: "/pipeline" });
-    expect(lines.join("\n")).toContain(`aws codepipeline start-pipeline-execution --name ${CLOUD_RELEASE_PIPELINE_NAME} --source-revisions actionName=GitHub,revisionType=GIT_TAG,revisionValue=v0.13.9 --variables name=PIPELINE_MODE,value=rollback`);
+    expect(lines.join("\n")).toContain(`aws codepipeline start-pipeline-execution --name ${CLOUD_RELEASE_PIPELINE_NAME} --source-revisions actionName=GitHub,revisionType=COMMIT_ID,revisionValue=${sha("3")} --variables name=PIPELINE_MODE,value=rollback   (v0.13.9)`);
     await expect(planRollback({ ports: makePorts(state), config, env: "beta", which: "last-good", pipelineDir: "/pipeline" })).rejects.toThrow(/already what beta runs/u);
     state.files["/pipeline/ops/pipeline/rollback-floors.json"] = JSON.stringify({ schema: 1, floors: { web: [{ sha: sha("4"), reason: "readers older than this refuse the stored state" }] } });
     await expect(planRollback({ ports: makePorts(state), config, env: "beta", which: "previous", pipelineDir: "/pipeline" })).rejects.toThrow(/below the web floor/u);

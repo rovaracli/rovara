@@ -48,8 +48,16 @@ export type CloudReleaseEnvironment = (typeof CLOUD_RELEASE_ENVIRONMENTS)[number
 export const CLOUD_RELEASE_STEPS = ["preflight", "web-app", "proof"] as const;
 /** The pipeline variable a hand-started run sets: release (the default), adopt (check-only: every change set must be empty) or rollback (an older tag, declared). */
 export const CLOUD_RELEASE_MODE_VARIABLE = "PIPELINE_MODE";
-/** What each preflight exports (ops/pipeline/lib/summary.ts renderExports); the approval names SUMMARY_LINE. */
-export const CLOUD_RELEASE_EXPORTED_VARIABLES = ["CLOUD_TAG", "CLOUD_SHA", "CLOUD_MODE", "SUMMARY_LINE"] as const;
+/** What each preflight exports (ops/pipeline/lib/summary.ts renderExports, and PIPELINE_SHA from the build commands); the approval names SUMMARY_LINE. */
+export const CLOUD_RELEASE_EXPORTED_VARIABLES = ["CLOUD_TAG", "CLOUD_SHA", "CLOUD_MODE", "SUMMARY_LINE", "PIPELINE_SHA"] as const;
+/**
+ * The pipeline tree: the stage CLI, its gates and its rules (rollback floors, protected list, gate policy) always run from the trunk, never from the tag being released (the
+ * candidate, which the stage CLI builds in a worktree of its own). An older tag, a rollback target above all, would otherwise bring its own older, weaker rules, and a tag cut
+ * before the stage CLI existed could not run at all. Beta's preflight pins the trunk commit it ran from (PIPELINE_SHA, exported in its namespace); every later action of the
+ * execution, production's included, checks out that same commit, so one execution runs one set of rules.
+ */
+export const CLOUD_RELEASE_PIPELINE_TREE_BRANCH = CLOUD_PIPELINE_BRANCH;
+export const CLOUD_RELEASE_PIPELINE_SHA_VARIABLE = "PIPELINE_SHA";
 /**
  * The state each action hands the next (the stage CLI's out/ directory, manifest.json in it). Short names: an artifact's S3 prefix is its first 10 characters.
  * Production's preflight takes beta's proof state, so it can only join an execution whose beta proof passed.
@@ -89,7 +97,13 @@ export function cloudReleaseBuildCommands(environment: CloudReleaseEnvironment):
     ': "${STAGE_STEP:?STAGE_STEP is not set: the action says which step to run}"',
     `case "$STAGE_STEP" in ${CLOUD_RELEASE_STEPS.join("|")}) ;; *) echo "unknown STAGE_STEP '$STAGE_STEP'" >&2; exit 1;; esac`,
     'if [ -n "${PIPELINE_STATE_ARTIFACT:-}" ]; then case "$PIPELINE_STATE_ARTIFACT" in *[!A-Za-z0-9_]*) echo "PIPELINE_STATE_ARTIFACT is not an artifact name" >&2; exit 1;; esac; state_ref="CODEBUILD_SRC_DIR_${PIPELINE_STATE_ARTIFACT}"; state_dir="${!state_ref:-}"; if [ ! -f "$state_dir/manifest.json" ]; then echo "no manifest.json in the previous action output $PIPELINE_STATE_ARTIFACT" >&2; exit 1; fi; export PIPELINE_MANIFEST="$state_dir/manifest.json"; fi',
-    ...CLOUD_RELEASE_EXPORTED_VARIABLES.map((name) => `export ${name}=""`),
+    ...CLOUD_RELEASE_EXPORTED_VARIABLES.filter((name) => name !== CLOUD_RELEASE_PIPELINE_SHA_VARIABLE).map((name) => `export ${name}=""`),
+    // The pipeline tree (CLOUD_RELEASE_PIPELINE_SHA_VARIABLE above): beta's preflight takes the trunk's tip and pins it; every other action is handed that pin and must have it.
+    `git fetch --quiet origin "+refs/heads/${CLOUD_RELEASE_PIPELINE_TREE_BRANCH}:refs/remotes/origin/${CLOUD_RELEASE_PIPELINE_TREE_BRANCH}"`,
+    `if [ -z "\${PIPELINE_SHA:-}" ]; then ${environment === "beta" ? `[ "$STAGE_STEP" = preflight ] || { echo "PIPELINE_SHA is not set: only the beta preflight picks the pipeline tree" >&2; exit 1; }; PIPELINE_SHA="$(git rev-parse "refs/remotes/origin/${CLOUD_RELEASE_PIPELINE_TREE_BRANCH}")"` : 'echo "PIPELINE_SHA is not set: only the beta preflight picks the pipeline tree" >&2; exit 1'}; fi`,
+    'case "$PIPELINE_SHA" in *[!0-9a-f]*) echo "PIPELINE_SHA is not a commit" >&2; exit 1;; esac; [ "${#PIPELINE_SHA}" -eq 40 ] || { echo "PIPELINE_SHA is not a full commit" >&2; exit 1; }',
+    `git merge-base --is-ancestor "$PIPELINE_SHA" "refs/remotes/origin/${CLOUD_RELEASE_PIPELINE_TREE_BRANCH}" || { echo "the pipeline tree $PIPELINE_SHA is not on ${CLOUD_RELEASE_PIPELINE_TREE_BRANCH}" >&2; exit 1; }`,
+    'git checkout --quiet --detach "$PIPELINE_SHA" && export PIPELINE_SHA && echo "pipeline tree: $PIPELINE_SHA; release candidate: ${CLOUD_SOURCE_COMMIT:-?}"',
     `node ops/pipeline/stage.ts ${environment} "$STAGE_STEP"`,
     'if [ "$STAGE_STEP" = preflight ] && [ ! -f out/exports.env ]; then echo "the preflight wrote no out/exports.env" >&2; exit 1; fi',
     'if [ -f out/exports.env ]; then . out/exports.env; fi',
@@ -114,7 +128,8 @@ export function cloudReleaseBuildSpec(environment: CloudReleaseEnvironment): cod
  *                  -> Approve -> Deploy (the previewed change sets, with the release check) -> Proof (web-live; then last-good)
  *   -> Production: the same, joining only beta's proof of the same execution.
  *
- * Every step is the stage CLI (`node ops/pipeline/stage.ts <env> <step>`). A hand-started run with PIPELINE_MODE=adopt is the check-only run (every change
+ * Every step is the stage CLI (`node ops/pipeline/stage.ts <env> <step>`), run from the trunk (the pipeline tree, pinned by beta's preflight), never from the tag it
+ * releases, which it builds as the candidate. A hand-started run with PIPELINE_MODE=adopt is the check-only run (every change
  * set must be empty; it records the live release as last good); with PIPELINE_MODE=rollback and an older tag as its source revision it is a rollback, judged against the floors.
  * Each project's role may assume only its environment's CDK bootstrap roles (beta: in the beta account, whose bootstrap trusts this one) and read and write its own records under
  * /rovara-cloud/<env>/cloud-release/ here. The pipeline never deploys itself: the stage CLI names Cloud's web and app stacks only. No account id is committed: beta's is a parameter.
@@ -224,9 +239,11 @@ export class CloudReleaseStack extends Stack {
           environmentVariables: {
             STAGE_STEP: { value: step },
             EXEC_ID: { value: "#{codepipeline.PipelineExecutionId}" },
-            // The release is the tag on the commit the run was started from: the trigger's, or the source revision a hand-started run names.
+            // The release is the tag on the commit the run was started from: the trigger's, or the commit a hand-started run names as its source revision (COMMIT_ID).
             CLOUD_SOURCE_COMMIT: { value: "#{SourceVariables.CommitId}" },
             PIPELINE_MODE: { value: `#{variables.${CLOUD_RELEASE_MODE_VARIABLE}}` },
+            // Every action but beta's preflight runs the pipeline tree beta's preflight pinned.
+            ...(environment === "beta" && step === "preflight" ? {} : { [CLOUD_RELEASE_PIPELINE_SHA_VARIABLE]: { value: `#{BetaPreflight.${CLOUD_RELEASE_PIPELINE_SHA_VARIABLE}}` } }),
             ...(previous === null ? {} : { PIPELINE_STATE_ARTIFACT: { value: previous.artifactName! } }),
           },
         });
