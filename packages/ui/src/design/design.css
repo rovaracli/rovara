@@ -3,28 +3,34 @@
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("./fonts/jetbrains-mono-latin-400.woff2") format("woff2")}
 *{box-sizing:border-box}
 body{margin:0;background:var(--rv-bg);color:var(--rv-text);font:var(--rv-font-md)/1.55 var(--rv-font-ui)}
-button,input,textarea,select{font:inherit}
-button,a,input,textarea,[tabindex]{-webkit-tap-highlight-color:transparent}
-:focus-visible,input:focus,textarea:focus{outline:2px solid var(--rv-focus);outline-offset:2px}
-/* A field shows focus as its own edge turning darker (a 1px ring on the border), not a second ring around it: clicking into a field is not a keyboard tour. */
-input:not([type=checkbox],[type=radio],[type=range],[type=file]):focus,textarea:focus,select:focus,.rv-input:focus-visible{outline:1px solid var(--rv-focus);outline-offset:-1px;border-color:var(--rv-focus)}
-h1,h2,h3{font-weight:600}
+/* The plain HTML controls and prose share these defaults. Mantine owns its component styles. */
+:where(:not([class^="mantine-"],[class*=" mantine-"])){
+  &:is(button,input,textarea,select){font:inherit}
+  &:focus-visible{outline:2px solid var(--rv-focus);outline-offset:2px}
+  @media(forced-colors:active){&:focus-visible{outline-color:Highlight}}
+  &:is(input,textarea,select):where(:not([type=checkbox],[type=radio],[type=range],[type=file])):focus {
+    outline:1px solid var(--rv-focus);outline-offset:-1px;border-color:var(--rv-focus)
+  }
+  &:is(h1,h2,h3){font-weight:600}
+  &:is(h1,h2,h3,p){margin:0}
+  &:is(h1){font-size:var(--rv-font-xxl);line-height:1.2;letter-spacing:-.025em}
+  &:is(h2){font-size:var(--rv-font-xl);line-height:1.35}
+  &:is(h3){font-size:var(--rv-font-lg)}
+  &:is(a){color:var(--rv-accent-text);text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
+  &:is(a):hover{text-decoration-color:currentColor}
+  &:is(button):enabled{cursor:pointer}
+  &.rv-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--rv-space-2);min-height:var(--rv-control-size,36px);padding:0 var(--rv-space-4);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);font-weight:400;background:var(--rv-bg-raised);color:var(--rv-text);text-decoration:none}
+  &.rv-button-primary{background:var(--rv-accent);border-color:var(--rv-accent);color:var(--rv-on-accent);font-weight:600}
+  &.rv-button-danger{background:var(--rv-danger);border-color:var(--rv-danger);color:var(--rv-on-danger)}
+  &.rv-button-quiet{border-color:transparent;background:transparent}
+  &:is(.rv-button-secondary,.rv-button-quiet):hover{background:var(--rv-bg-sunken)}
+  &.rv-icon-button{min-width:var(--rv-control-size,36px);padding:0 var(--rv-space-2)}
+  &.rv-input{display:block;width:100%;height:var(--rv-control-size,36px);padding:0 var(--rv-space-3);color:var(--rv-text);background:var(--rv-bg-raised);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm)}
+  &.rv-input:is(textarea){height:auto;padding:var(--rv-space-2) var(--rv-space-3);min-height:120px;resize:vertical}
+  &.rv-input[aria-invalid=true]{border-color:var(--rv-danger)}
+}
 strong,b{font-weight:600}
 code,pre,kbd{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);font-weight:400}
-h1,h2,h3,p{margin:0}
-h1{font-size:var(--rv-font-xxl);line-height:1.2;letter-spacing:-.025em}
-h2{font-size:var(--rv-font-xl);line-height:1.35}
-h3{font-size:var(--rv-font-lg)}
-a{color:var(--rv-accent-text);text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
-a:hover{text-decoration-color:currentColor}
-button{cursor:pointer}
-button:disabled{cursor:default;opacity:.65}
-.rv-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--rv-space-2);min-height:var(--rv-control-size,36px);padding:0 var(--rv-space-4);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);font-weight:400;background:var(--rv-bg-raised);color:var(--rv-text);text-decoration:none}
-.rv-button-primary{background:var(--rv-accent);border-color:var(--rv-accent);color:var(--rv-on-accent);font-weight:600}
-.rv-button-danger{background:var(--rv-danger);border-color:var(--rv-danger);color:var(--rv-on-danger)}
-.rv-button-quiet{border-color:transparent;background:transparent}
-.rv-button-secondary:hover,.rv-button-quiet:hover{background:var(--rv-bg-sunken)}
-.rv-icon-button{min-width:var(--rv-control-size,36px);padding:0 var(--rv-space-2)}
 .rv-field{display:grid;gap:var(--rv-space-2);margin-bottom:var(--rv-space-4);min-width:0}
 .rv-field label{font-weight:400}
 .rv-secret-field{margin:0}
@@ -32,9 +38,6 @@ button:disabled{cursor:default;opacity:.65}
 .rv-secret-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-3)}
 .rv-muted{color:var(--rv-text-muted)}
 .rv-error{color:var(--rv-danger)}
-.rv-input{display:block;width:100%;height:var(--rv-control-size,36px);padding:0 var(--rv-space-3);color:var(--rv-text);background:var(--rv-bg-raised);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm)}
-textarea.rv-input{height:auto;padding:var(--rv-space-2) var(--rv-space-3);min-height:120px;resize:vertical}
-.rv-input[aria-invalid=true]{border-color:var(--rv-danger)}
 .rv-check-row{display:flex;align-items:center;gap:var(--rv-space-3);min-height:var(--rv-control-size,36px)}
 .rv-check-row label{cursor:pointer}
 .rv-checkbox{width:var(--rv-control-size,36px);height:var(--rv-control-size,36px);flex-shrink:0;border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);background:var(--rv-bg-raised);color:var(--rv-text)}
@@ -187,9 +190,6 @@ textarea.rv-input{height:auto;padding:var(--rv-space-2) var(--rv-space-3);min-he
 .rv-plan-feature{display:grid;gap:var(--rv-space-2);margin:var(--rv-space-2) 0}
 .rv-plan-feature-line{margin:0}
 .rv-plan-feature-actions,.rv-plan-feature-pick,.rv-plan-feature-create{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rv-space-3)}
-/* Keyboard focus stays visible in forced colours. */
-@media(forced-colors:active){:focus-visible,input:focus,textarea:focus{outline-color:Highlight}
-}
 /* Small shared text roles. */
 .rv-ds-meta{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-ds-lead{font-size:var(--rv-font-lg)}

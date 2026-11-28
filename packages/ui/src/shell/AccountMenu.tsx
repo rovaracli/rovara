@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { Avatar, Divider, Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Avatar, Divider, Menu, NavLink, Stack, Text } from "@mantine/core";
 import { ChevronsUpDown } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
@@ -40,13 +40,10 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
   <Divider color="var(--rv-border)" />
   <Menu position="top-start" width={220} returnFocus hideDetached={false} withinPortal={onNavigate === undefined} transitionProps={{ duration: 0 }}>
    <Menu.Target>
-    <UnstyledButton type="button" w="100%" mih={40} px="xs" py={4} className="rv-account-trigger" aria-label="Open account menu" data-testid="account-menu">
-     <Group gap="xs" wrap="nowrap">
-      <Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>
-      <Text size="sm" truncate flex={1} miw={0}><VisibleText text={nav.me.name} /></Text>
-      <ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />
-     </Group>
-    </UnstyledButton>
+    <NavLink component="button" type="button" noWrap aria-label="Open account menu" data-testid="account-menu"
+     leftSection={<Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>}
+     label={<VisibleText text={nav.me.name} />}
+     rightSection={<ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />} />
    </Menu.Target>
    <Menu.Dropdown className="rv-account-menu">
     {items.map(item => <Fragment key={item.label}>
@@ -55,6 +52,6 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
     </Fragment>)}
    </Menu.Dropdown>
   </Menu>
-  {error !== undefined && <p role="alert" className="rv-nav-hint"><VisibleText text={error} /></p>}
+  {error !== undefined && <Text role="alert" size="sm" c="red" px="xs"><VisibleText text={error} /></Text>}
  </Stack>;
 }

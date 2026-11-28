@@ -6,9 +6,12 @@ import { Link } from "react-router";
 
 export type DesktopNavLinkProps = Pick<ComponentProps<typeof Link>, "to" | "replace" | "aria-current" | "children">;
 
+export type DesktopButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type DesktopButtonProps = ComponentProps<"button"> & { "data-rv-button-variant"?: DesktopButtonVariant };
+
 export const DesktopControls = createContext<{
  Article: "article" | ComponentType<ComponentProps<"article">>;
- Button: "button" | ComponentType<ComponentProps<"button">>;
+ Button: "button" | ComponentType<DesktopButtonProps>;
  Checkbox: ComponentType<CheckboxProps> | null;
  Header: "header" | ComponentType<Omit<ComponentProps<"header">, "ref">>;
  Heading: "h1" | ComponentType<ComponentProps<"h1">>;

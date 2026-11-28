@@ -1,15 +1,16 @@
 /* P1: R1 role, type and space tokens; loaded after the legacy shared rules. */
-.rv-button.rv-button-secondary{border-color:var(--rv-border-strong);background:transparent;color:var(--rv-text)}
-.rv-button.rv-button-quiet{border-color:transparent;background:transparent;color:var(--rv-text-muted);text-decoration-line:none;font-weight:400}
-.rv-button.rv-button-quiet:hover:enabled{color:var(--rv-text)}
-.rv-button.rv-button-danger{border-color:var(--rv-status-failed);background:var(--rv-bg-raised);color:var(--rv-status-failed)}
-.rv-button.rv-button-secondary:hover:enabled,.rv-button.rv-button-quiet:hover:enabled,.rv-button.rv-button-danger:hover:enabled{background:var(--rv-bg-sunken)}
-/* A disabled button of any variant (including a fieldset-disabled one) must look disabled, not just refuse clicks: the danger and primary fills otherwise read as live. */
-.rv-button.rv-button-primary:disabled,.rv-button.rv-button-secondary:disabled,.rv-button.rv-button-danger:disabled,.rv-button[aria-disabled=true]{background:var(--rv-bg-sunken);border-color:var(--rv-border);color:var(--rv-text-muted);opacity:1;cursor:not-allowed}
-.rv-button.rv-button-quiet:disabled{background:transparent;border-color:transparent;color:var(--rv-text-muted);opacity:1;cursor:not-allowed}
+/* Mantine buttons use their own variants, sizing, and disabled states. */
+.rv-button:where(:not(.mantine-Button-root)){
+  &.rv-button-secondary{border-color:var(--rv-border-strong);background:transparent;color:var(--rv-text)}
+  &.rv-button-quiet{border-color:transparent;background:transparent;color:var(--rv-text-muted);text-decoration-line:none;font-weight:400}
+  &.rv-button-quiet:hover:enabled{color:var(--rv-text)}
+  &.rv-button-danger{border-color:var(--rv-status-failed);background:var(--rv-bg-raised);color:var(--rv-status-failed)}
+  &:is(.rv-button-secondary,.rv-button-quiet,.rv-button-danger):hover:enabled{background:var(--rv-bg-sunken)}
+  &:is(.rv-button-primary,.rv-button-secondary,.rv-button-danger):disabled,&[aria-disabled=true],&[data-locked=true]{background:var(--rv-bg-sunken);border-color:var(--rv-border);color:var(--rv-text-muted);cursor:not-allowed}
+  &.rv-button-quiet:disabled{background:transparent;border-color:transparent;color:var(--rv-text-muted);cursor:not-allowed}
+  &:is(.rv-button-primary,.rv-button-secondary,.rv-button-quiet,.rv-button-danger){min-height:var(--rv-control-size);font-size:var(--rv-font-md)}
+}
 .rv-button-with-reason{display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--rv-space-3);max-width:100%;vertical-align:middle}
-.rv-button.rv-button-primary,.rv-button.rv-button-secondary,.rv-button.rv-button-quiet,.rv-button.rv-button-danger{min-height:var(--rv-control-size);font-size:var(--rv-font-md)}
-.rv-button[data-locked=true]{background:var(--rv-bg-sunken);border-color:var(--rv-border);color:var(--rv-text-muted);opacity:1}
 .rv-button-locked-reason{font-size:var(--rv-font-md);font-weight:400;color:var(--rv-text-muted);overflow-wrap:anywhere}
 .rv-button-lock{width:var(--rv-font-md);height:var(--rv-font-md);flex-shrink:0}
 .rv-status-chip-wrap{display:inline-flex;flex-shrink:0;vertical-align:middle}
