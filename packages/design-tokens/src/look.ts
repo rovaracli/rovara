@@ -57,7 +57,7 @@ export const LOOK_COLORS = {
     accentSoft: "#eceef1",
     accentText: "#15181d",
     onAccent: "#ffffff",
-    focus: "#1b4fd1",
+    focus: "#59616e",
     danger: "#b0261d",
     onDanger: "#ffffff",
     statusPaused: "#4a5260",
@@ -97,7 +97,7 @@ export const LOOK_COLORS = {
     accentSoft: "#0a0c0e",
     accentText: "#eceef1",
     onAccent: "#16191e",
-    focus: "#93b4ff",
+    focus: "#9ba4b1",
     danger: "#ff9d94",
     onDanger: "#16191e",
     statusPaused: "#b4bbc6",
@@ -113,8 +113,8 @@ export const LOOK_COLORS = {
 } as const satisfies { light: LookColorTokens; dark: LookColorTokens };
 /** Theme-dependent non-colour values: elevation and the focus halo. */
 export const LOOK_EFFECTS = {
-  light: { shadow1: "0 1px 2px rgb(16 24 40 / .05)", shadow2: "0 1px 3px rgb(16 24 40 / .06), 0 4px 12px rgb(16 24 40 / .05)", shadow3: "0 12px 40px rgb(16 24 40 / .12)", focusHalo: "0 0 0 4px rgb(27 79 209 / .18)" },
-  dark: { shadow1: "0 0 0 1px rgb(255 255 255 / .02)", shadow2: "0 1px 0 rgb(255 255 255 / .03) inset, 0 6px 18px rgb(0 0 0 / .35)", shadow3: "0 16px 48px rgb(0 0 0 / .55)", focusHalo: "0 0 0 4px rgb(147 180 255 / .25)" },
+  light: { shadow1: "0 1px 2px rgb(16 24 40 / .05)", shadow2: "0 1px 3px rgb(16 24 40 / .06), 0 4px 12px rgb(16 24 40 / .05)", shadow3: "0 12px 40px rgb(16 24 40 / .12)", focusHalo: "0 0 0 3px rgb(21 24 29 / .12)" },
+  dark: { shadow1: "0 0 0 1px rgb(255 255 255 / .02)", shadow2: "0 1px 0 rgb(255 255 255 / .03) inset, 0 6px 18px rgb(0 0 0 / .35)", shadow3: "0 16px 48px rgb(0 0 0 / .55)", focusHalo: "0 0 0 3px rgb(236 238 241 / .16)" },
 } as const;
 /** Density remains independent of theme; 4e fixes type and control sizes in both densities. */
 export const LOOK_DENSITY = {

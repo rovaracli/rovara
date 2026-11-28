@@ -31,7 +31,7 @@
   --rv-auth-danger-bg: #fcebef;
   --rv-auth-danger-border: #e8b5c0;
   --rv-auth-danger-ink: #991f32;
-  --rv-auth-focus: #1b4fd1;
+  --rv-auth-focus: #59616e;
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(340px, 0.96fr) minmax(0, 1.04fr);
@@ -66,7 +66,7 @@
     --rv-auth-danger-bg: #3d1822;
     --rv-auth-danger-border: #7a3144;
     --rv-auth-danger-ink: #ffb6c0;
-    --rv-auth-focus: #93b4ff;
+    --rv-auth-focus: #9ba4b1;
   }
 }
 
@@ -95,7 +95,7 @@
   --rv-auth-danger-bg: #3d1822;
   --rv-auth-danger-border: #7a3144;
   --rv-auth-danger-ink: #ffb6c0;
-  --rv-auth-focus: #93b4ff;
+  --rv-auth-focus: #9ba4b1;
 }
 
 .rv-auth-brand {
