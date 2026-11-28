@@ -27,7 +27,7 @@ export function createAgentApi(host: AppHost) {
  };
 }
 export function useAgentApi() { const host = useAppHost();return useMemo(() => createAgentApi(host), [host]); }
-export function useAgents(scope: AgentScope, project?: string) { const api = useAgentApi();return useQuery({ queryKey: ["agents", scope, project], queryFn: () => api.list(scope, project) }); }
+export function useAgents(scope: AgentScope, project?: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agents", scope, project], enabled, queryFn: () => api.list(scope, project) }); }
 export function useAgent(id?: string) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id], enabled: id !== undefined, queryFn: () => api.read(id!) }); }
 export function useAgentSpend(id: string, month: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id, "spend", month], enabled, queryFn: () => api.spend(id, month) }); }
 export function useAgentVersions(id: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id, "versions"], enabled, queryFn: () => api.versions(id) }); }

@@ -4,13 +4,15 @@ import type { ApiRequest, ApiResponse } from "../../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../../packages/ui/src/host.js";
 import { Announcer } from "../../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../../packages/ui/src/api/query.js";
+import { NewSessionScreen } from "../../../packages/ui/src/screens/session/NewSessionScreen.js";
+import { projectFixture } from "./project-fixture.js";
 import { DirectoryScreen } from "../../../packages/ui/src/screens/agents/DirectoryScreen.js";
 import { renderUi } from "./render.js";
 import { h } from "./h.js";
 import { fakeHost } from "./fake-host.js";
 import { navFixture, meFixture, FIXTURE_DEVELOPER } from "./fixtures.js";
 import { agentDirectory, agentProfile, AGENT_FIXTURE_ID, agentPerson } from "./agent-fixture.js";
-export function renderAgents(options: { path?: string; profile?: ReturnType<typeof agentProfile>; reply?: (request: ApiRequest) => Promise<ApiResponse>; live?: unknown[]; liveReply?: () => Promise<ApiResponse>; projectRole?: "viewer" | "contributor"; projectStatus?: "active" | "archived"; agentOnProject?: boolean; shares?: unknown[]; versions?:unknown[]; role?: "owner" | "member"; theme?: "light" | "dark"; directory?: unknown } = {}) {
+export function renderAgents(options: { path?: string; profile?: ReturnType<typeof agentProfile>; reply?: (request: ApiRequest) => Promise<ApiResponse>; live?: unknown[]; liveReply?: () => Promise<ApiResponse>; projectRole?: "viewer" | "contributor"; projectStatus?: "active" | "archived"; agentOnProject?: boolean; overview?: (project: string) => ApiResponse; shares?: unknown[]; versions?:unknown[]; role?: "owner" | "member"; theme?: "light" | "dark"; directory?: unknown } = {}) {
  let profile = options.profile ?? agentProfile();
  const f = fakeHost(async request => {
   if (request.method !== "GET") return options.reply?.(request) ?? { status: 200, body: { agent: profile.agent } };
@@ -24,11 +26,13 @@ export function renderAgents(options: { path?: string; profile?: ReturnType<type
   if (request.path.startsWith("/v1/app/live?")) return options.liveReply ? options.liveReply() : { status: 200, body: { tiles: options.live ?? [] } };
   if (request.path.startsWith("/v1/app/changes")) return { status: 200, body: { notices: [], next: "settled" } };
   if (request.path === "/v1/app/org/members") return { status: 200, body: { members: [{ developerId: agentPerson, name: "Priya", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }, { developerId: "b".repeat(64), name: "Arjun", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }] } };
+  const project = /^\/v1\/app\/projects\/([^/]+)\/overview$/u.exec(request.path)?.[1];
+  if (project !== undefined) return options.overview?.(project) ?? { status: 200, body: projectFixture({ project: { ...projectFixture().project, name: project } }) };
   if (request.path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: options.projectStatus ?? "active", latestRevision: 1, repositories: [], myRole: options.projectRole ?? "contributor", setup: { status: "ready" } })) } };
   return options.reply?.(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
  });
  const query = createQueryClient();query.setQueryData(["nav"], navFixture());
- const router = createMemoryRouter([{ path: "/app/agents/:id?", element: h(DirectoryScreen, {}) }], { initialEntries: [options.path ?? "/app/agents"] });
+ const router = createMemoryRouter([{ path: "/app/agents/:id?", element: h(DirectoryScreen, {}) }, { path: "/app/sessions/new", element: h(NewSessionScreen, {}) }], { initialEntries: [options.path ?? "/app/agents"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }), { theme: options.theme ?? "light" });
  return { ...f, ...ui, query, router, setProfile(next: typeof profile) { profile = next; }, close() { ui.unmount();router.dispose();query.clear(); } };
 }

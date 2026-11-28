@@ -1,3 +1,4 @@
+import { useProjects } from "../../api/projects.js";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type AgentOwnerPutBodySchema } from "@agentx/contracts/web";
@@ -9,10 +10,10 @@ import { Select } from "../../design/Select.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
 import { agentAllows } from "./agent-access.js";
-import { useAgentMembers, useAgentProjects, failureText } from "./agent-context.js";
+import { useAgentMembers, failureText } from "./agent-context.js";
 export function OwnerDialog({ agent }: { agent: ReadAgent }) {
  const [open, setOpen] = useState(false), [kind, setKind] = useState("member"), [person, setPerson] = useState(""), [project, setProject] = useState(""), [accountable, setAccountable] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [pending, setPending] = useState<Exclude<SendResult<unknown>, { kind: "done" }>>();
- const api = useAgentApi(), query = useQueryClient(), sending = useRef(false), members = useAgentMembers(open), projects = useAgentProjects(open && kind === "project");
+ const api = useAgentApi(), query = useQueryClient(), sending = useRef(false), members = useAgentMembers(open), projects = useProjects(open && kind === "project");
  if (!agentAllows(agent, "manage")) return null;
  async function save() {
   if (sending.current || pending !== undefined || (kind === "member" ? !person : !project || !accountable)) return;

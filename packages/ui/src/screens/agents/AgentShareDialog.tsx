@@ -1,3 +1,4 @@
+import { useProjects } from "../../api/projects.js";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AgentPrincipalSchema, type AgentSharesResponseReaderSchema, AgentShareInputSchema, LEVEL_WORDS, principalKey } from "@agentx/contracts/web";
@@ -9,12 +10,12 @@ import { Button } from "../../design/Button.js";
 import { Select } from "../../design/Select.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { agentAllows } from "./agent-access.js";
-import { useAgentMembers, useAgentProjects, failureText } from "./agent-context.js";
+import { useAgentMembers, failureText } from "./agent-context.js";
 type ReadShares = ReturnType<typeof AgentSharesResponseReaderSchema.parse>;
 type Share = ReturnType<typeof AgentShareInputSchema.parse>;
 export function AgentShareDialog({ agent }: { agent: ReadAgent }) {
  const [open, setOpen] = useState(false), [kind, setKind] = useState("member"), [target, setTarget] = useState(""), [level, setLevel] = useState("view"), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [message, setMessage] = useState<string>(), [pending, setPending] = useState<{ result: Exclude<SendResult<unknown>, { kind: "done" }>; shares: Share[] }>();
- const api = useAgentApi(), query = useQueryClient(), sending = useRef(false), members = useAgentMembers(open), projects = useAgentProjects(open && kind === "project"), key = ["agent", agent.agentId, "shares"], read = useQuery({ queryKey: key, enabled: open && agentAllows(agent, "manage") && !agent.builtin, queryFn: () => api.shares(agent.agentId) });
+ const api = useAgentApi(), query = useQueryClient(), sending = useRef(false), members = useAgentMembers(open), projects = useProjects(open && kind === "project"), key = ["agent", agent.agentId, "shares"], read = useQuery({ queryKey: key, enabled: open && agentAllows(agent, "manage") && !agent.builtin, queryFn: () => api.shares(agent.agentId) });
  // RULING Q44: the owning shares routes require manage, including the read; built-ins cannot be shared.
  if (agent.builtin || !agentAllows(agent, "manage")) return null;
  const current: Share[] | undefined = read.isError ? undefined : read.data?.shares.flatMap(value => { const parsed = AgentShareInputSchema.safeParse({ principal: value.principal, level: value.level });return parsed.success ? [parsed.data] : []; });

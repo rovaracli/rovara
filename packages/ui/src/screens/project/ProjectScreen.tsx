@@ -23,7 +23,6 @@ import { SessionTile } from "../live/SessionTile.js";
 import { AllowedWebsites } from "../admin/projects/AllowedWebsites.js";
 import { ALLOWED_LIST_NAME } from "../admin/projects/allowed-list-name.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
-import { NewSessionMenu } from "./NewSessionMenu.js";
 import { StartWorkBox } from "./StartWorkBox.js";
 import { EnvironmentPanel } from "./EnvironmentPanel.js";
 import { ProjectChannels } from "./ProjectChannels.js";
@@ -96,15 +95,12 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  ] as const;
  return <section className="rv-project rv-mantine-project">
   <Stack component="header" gap="sm" mb="lg" className="rv-project-header">
-   <Group justify="space-between" align="flex-start" gap="md">
-    <Group gap="md" wrap="nowrap" align="flex-start" miw={0}>
-     <ThemeIcon size={46} radius="md" variant="light"><FolderGit2 size={22} strokeWidth={1.7} aria-hidden="true" /></ThemeIcon>
-     <div className="rv-project-heading">
-      <Title order={1} tabIndex={-1} ref={heading}><VisibleText text={data.project.name} /></Title>
-      {data.project.description !== undefined && <p className="rv-muted"><VisibleText text={data.project.description} /></p>}
-     </div>
-    </Group>
-    {data.you.canStartWork && <NewSessionMenu project={project} agents={data.agents} />}
+   <Group gap="md" wrap="nowrap" align="flex-start" miw={0}>
+    <ThemeIcon size={46} radius="md" variant="light"><FolderGit2 size={22} strokeWidth={1.7} aria-hidden="true" /></ThemeIcon>
+    <div className="rv-project-heading">
+     <Title order={1} tabIndex={-1} ref={heading}><VisibleText text={data.project.name} /></Title>
+     {data.project.description !== undefined && <p className="rv-muted"><VisibleText text={data.project.description} /></p>}
+    </div>
    </Group>
    <Group gap="md" className="rv-project-facts">
     {data.project.repositories.map(repository => <span key={repository.fullName} className="rv-project-repo">

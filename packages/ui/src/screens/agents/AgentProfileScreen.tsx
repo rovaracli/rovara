@@ -16,14 +16,14 @@ import { Dialog } from "../../design/Dialog.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Money } from "../../design/Money.js";
 import { Skeleton } from "../../design/Skeleton.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import "../live/live.css";
 import { NotFound } from "../../shell/NotFound.js";
 import { SessionTile } from "../live/SessionTile.js";
 import { AgentShareDialog } from "./AgentShareDialog.js";
 import { OwnerDialog } from "./OwnerDialog.js";
 import { UpdateAvailableBanner } from "./UpdateAvailableBanner.js";
-import { AgentStartDialog } from "./AgentStartDialog.js";
+import { NewSessionLink } from "../../shell/NewSessionLink.js";
 import { agentAllows } from "./agent-access.js";
 import { useAgentMembers, failureText } from "./agent-context.js";
 export function AgentProfileScreen({ id: supplied, contextual = false }: { id?: string; contextual?: boolean }) {
@@ -34,7 +34,7 @@ export function AgentProfileScreen({ id: supplied, contextual = false }: { id?: 
  const profile = read.data, agent = profile.agent, recipe = profile.current?.recipe, editable = !agent.builtin && agentAllows(agent, "edit"), names = new Map(members.isError ? [] : members.data?.members.map(member => [member.developerId, member.name]));
  const owner = agent.builtin ? "Your company" : agent.owner?.kind === "project" ? String(agent.owner.project) : agent.owner?.kind === "member" ? names.get(String(agent.owner.developerId)) ?? "Team member" : "Owner unavailable";
  return <section className="rv-agent-profile">{!contextual ? <PageHeader title={agent.name} description={agent.description} focusOnMount /> : <p><VisibleText text={agent.description} /></p>}
- <Group className="rv-actions" gap="xs">{agent.status === "active" && !agent.disabled && agentAllows(agent, "use") && agent.agentId !== ROVARA_CODE_AGENT_ID && <AgentStartDialog agent={agent} />}{editable && <><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId)}>Edit</MantineButton><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId) + "?panel=test"}>Test</MantineButton></>}<AgentShareDialog agent={agent} /></Group>
+ <Group className="rv-actions" gap="xs">{agent.status === "active" && !agent.disabled && agentAllows(agent, "use") && agent.agentId !== ROVARA_CODE_AGENT_ID && <NewSessionLink agent={agent.agentId} label={"New session with " + visibleText(agent.name)} />}{editable && <><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId)}>Edit</MantineButton><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId) + "?panel=test"}>Test</MantineButton></>}<AgentShareDialog agent={agent} /></Group>
  {/* PLAN6: Rovara Code's dedicated start stays with its excluded project-code flow. */}
  {agent.disabled && <p>Turned off in your company</p>}{agent.status === "archived" && <p>Archived</p>}
  <p className="rv-muted">Owned by <VisibleText text={owner} />{profile.current && <> · Version {profile.current.version}</>}</p>{agent.accountable && <p>Accountable: <VisibleText text={names.get(agent.accountable.developerId) ?? "Team member"} /></p>}

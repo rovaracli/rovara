@@ -15,6 +15,32 @@ export async function startsInNewTab(page: Page, press: () => Promise<void>): Pr
   await page.getByTestId("session-opened-in-tab").getByRole("link", { name: "Open it here" }).click();
 }
 
+export class NewSessionPage {
+  readonly heading: Locator;
+  readonly project: Locator;
+  readonly machine: Locator;
+  readonly localMachine: Locator;
+  readonly request: Locator;
+  readonly start: Locator;
+  private readonly page: Page;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.heading = page.getByRole("heading", { name: "New session", exact: true });
+    this.project = page.getByRole("combobox", { name: "Project", exact: true });
+    this.machine = page.getByRole("combobox", { name: "Machine", exact: true });
+    this.localMachine = page.getByRole("option", { name: "Local machine", exact: true });
+    this.request = page.getByRole("textbox", { name: "What should Rovara Code do?" });
+    this.start = page.getByRole("button", { name: "Start session", exact: true });
+  }
+
+  async selectProject(name: string): Promise<void> {
+    await this.project.click();
+    await this.project.fill(name);
+    await this.page.getByRole("option", { name, exact: true }).click();
+  }
+}
+
 /** A task's page (the web app calls a task and its page a session). */
 export class SessionPage {
   readonly page: Page;
