@@ -62,6 +62,18 @@ test("all filters fit beside the preview on a narrow desktop", async ({ page }) 
   await expect(work.rowByTitle(PLAN_TASK)).toHaveCount(0);
 });
 
+test("Work search opens on demand on a phone and filters the list", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const work = new WorkPage(page);
+  await work.open();
+  await expect(work.rows.first()).toBeVisible();
+  await expect(work.search).toBeHidden();
+  await work.showSearch.click();
+  await work.search.fill("search index");
+  await expect(work.rowByTitle(RUNNING_TASK)).toBeVisible();
+  await expect(work.rowByTitle(PLAN_TASK)).toHaveCount(0);
+});
+
 test("the spec shows its criteria with ids, asks its question in place, and says what is not connected yet", async ({ page }) => {
   const work = new WorkPage(page);
   await work.open();

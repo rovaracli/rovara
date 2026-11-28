@@ -87,14 +87,16 @@ function WorkPreviewContent() {
   : keptTasks.data !== undefined && selected !== undefined ? <WorkPeek key={selected.id} row={selected} now={now} back={back} current={tasksFresh && decisionsFresh} onDecided={onDecided} decisionsError={decisions.isError ? decisions.error : undefined} />
   : wanted !== null && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
  return <section className="rv-qp rv-work-preview" data-testid="work" data-peek={peek !== null} data-peek-wide={shownBatch !== undefined} data-detail-open={wanted !== null && !tasks.isError}>
-  <section className="rv-qp-main" aria-label="Work list">
-   <div ref={heading} tabIndex={-1} className="rv-qp-heading"><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})}
+  <div ref={heading} tabIndex={-1} className="rv-qp-heading">
+   <PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})}
     actions={<div className="rv-qp-search">
      <ActionIcon className="rv-qp-search-toggle" variant="subtle" aria-label="Show search" aria-expanded={searching || search !== ""} onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon>
-     <TextInput className="rv-qp-search-field" data-open={searching || search !== ""} type="search" label="Search work" labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work"
+     <TextInput className="rv-qp-search-field" wrapperProps={{ "data-open": searching || search !== "" }} type="search" label="Search work" labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work"
       leftSection={<Search size={15} aria-hidden="true" />} value={search} onChange={event => updateFilter("q", event.currentTarget.value)} />
-    </div>} /></div>
+    </div>} />
    {visible.length + visibleBatches.length > 0 && tasksFresh && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is your complete work history.</span></p>}
+  </div>
+  <section className="rv-qp-main" aria-label="Work list">
    {(decisions.isError || involved.isError || inboxFailed || (inbox.isSuccess && inbox.data.unavailable.length > 0)) && !tasks.isPending && <div className="rv-qp-notes">
     {decisions.isError && !tasks.isError && <ErrorBlock testId="decisions-unavailable" title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="WORK-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}><VisibleText text={readFailureWords(decisions.error, "Decisions couldn't be loaded.")} /> This is not a confirmed empty queue.</ErrorBlock>}
     {involved.isError && <QuietNote testId="involved-unavailable" actionLabel="Load shared tasks again" onAction={() => { void involved.refetch(); }}>Tasks you're involved in couldn't be loaded. The rest of the list is incomplete.</QuietNote>}

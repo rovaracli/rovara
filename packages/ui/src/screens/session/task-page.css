@@ -978,5 +978,7 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions{display:flex;
 .rv-task-rebuild .rv-task-session-entry .mantine-Button-inner{width:100%}
 .rv-task-rebuild .rv-task-session-entry .mantine-Button-label{width:100%;gap:var(--rv-space-3);white-space:normal;text-align:start}
 @media(min-width:1024px){
+ .rv-task-rebuild{max-width:none}
+ .rv-task-rebuild .rv-session-header .rv-mantine-heading{font-size:var(--rv-page-title-size)}
  .rv-task-rebuild .rv-task-context{padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-card);background:var(--rv-bg-raised)}
 }

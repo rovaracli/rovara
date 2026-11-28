@@ -1,11 +1,11 @@
 /* Work and Inbox rebuild (boards 2a-2f, 10b): one table, a short peek, a phone view with Back. Tokens only; every rule is scoped to the two screens. */
-.rv-qp{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rv-space-6);align-items:start;min-width:0}
+.rv-qp{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rv-space-4) var(--rv-space-5);align-items:start;min-width:0}
+.rv-qp-heading{grid-column:1/-1;min-width:0}
 .rv-qp-main{min-width:0}
 .rv-qp-heading:focus,.rv-qp-peek h2:focus{outline:none}
-.rv-qp .rv-page-header{flex-wrap:wrap;margin-bottom:var(--rv-space-2);align-items:flex-start}
+.rv-qp .rv-page-header{flex-wrap:wrap;margin-bottom:0;align-items:flex-start}
 .rv-qp .rv-page-header>div:first-child{flex:1 1 0;min-width:0}
-.rv-qp .rv-page-header p{margin-top:var(--rv-space-2);max-width:none;font-size:var(--rv-font-lg);color:var(--rv-text-muted)}
-.rv-qp-scope{margin:0 0 var(--rv-space-5);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
+.rv-qp-scope{margin:var(--rv-space-2) 0 0;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-qp-search{display:flex;align-items:center;gap:var(--rv-space-2)}
 .rv-qp-search-toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--rv-text);cursor:pointer}
 .rv-qp-search-field{display:block}
@@ -92,11 +92,11 @@
 .rv-qp-update time{font-size:var(--rv-font-md);color:var(--rv-text-muted);white-space:nowrap}
 
 @media(min-width:1024px){
- .rv-qp[data-peek=true]{grid-template-columns:minmax(0,5fr) minmax(280px,2fr);gap:var(--rv-space-6)}
+ .rv-qp[data-peek=true]{grid-template-columns:minmax(0,1.45fr) minmax(296px,1fr)}
  .rv-qp-peek{position:sticky;top:var(--rv-space-6)}
 }
 @media(max-width:1023px){
- .rv-qp[data-detail-open=true]>.rv-qp-main{display:none}
+ .rv-qp[data-detail-open=true]>:is(.rv-qp-heading,.rv-qp-main){display:none}
  .rv-qp[data-detail-open=false]>.rv-qp-peek{display:none}
  .rv-qp-hint{display:none}
  .rv-qp[data-detail-open=false] .rv-table-v2 tbody tr[aria-current=true]{background:none}
@@ -271,12 +271,10 @@
 .rv-outcome~p[role=status]{margin-bottom:var(--rv-space-5)}
 
 /* Common desktop treatment for the queue and its inspector. */
-.rv-qp .rv-mantine-heading{margin-bottom:6px;font-size:30px}
 .rv-qp-search-field input{padding-inline-start:35px}
 .rv-qp-search-field input::placeholder{color:var(--rv-text-muted)}
 .rv-qp-peek-actions .rv-qp-open-task{min-height:44px;color:var(--mantine-color-white)}
 @media(min-width:1024px){
- .rv-qp[data-peek=true]{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:24px}
  .rv-qp[data-peek-wide=true]{grid-template-columns:minmax(0,1.15fr) minmax(340px,1fr)}
  .rv-qp .rv-table-v2 tbody tr[aria-current=true]{background:var(--mantine-color-indigo-light)}
  .rv-qp .rv-table-v2 tbody tr[aria-current=true] td:first-child{box-shadow:inset 3px 0 var(--mantine-primary-color-filled)}

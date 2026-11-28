@@ -4,7 +4,6 @@
 .rv-car-state{display:flex;flex-direction:column;align-items:stretch;gap:var(--rv-space-5);min-width:0;max-width:var(--rv-reading-width)}
 .rv-car-state.rv-car-wide{max-width:var(--rv-table-width)}
 .rv-car-state>.rv-page-header{margin-bottom:0}
-.rv-car-state .rv-page-header h1{font-size:var(--rv-font-xxl);line-height:1.25;letter-spacing:-.01em}
 .rv-car-state .rv-page-header p{margin:var(--rv-space-2) 0 0}
 .rv-car-state .rv-page-meta{margin-top:var(--rv-space-3);font-size:var(--rv-font-md)}
 
@@ -147,8 +146,6 @@
 .rv-car-reference{display:inline-flex;align-items:center;gap:var(--rv-space-1);font-size:var(--rv-font-sm);color:var(--rv-text-muted);flex-wrap:wrap}
 .rv-car-reference code{font-family:var(--rv-font-mono)}
 .rv-car-reference .rv-button{min-height:0;padding-inline:0;font-size:inherit;color:inherit;text-decoration:underline;font-weight:400}
-
-.rv-company-admin-read :focus-visible{outline:2px solid var(--rv-focus);outline-offset:var(--rv-focus-offset)}
 
 @media(max-width:639px){
  .rv-company-admin-read .rv-banner{flex-direction:column;align-items:flex-start}

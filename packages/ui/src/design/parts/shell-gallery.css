@@ -18,11 +18,6 @@
 .rv-ds-gallery .rv-ds-composer-field{padding:0}
 .rv-ds-gallery .rv-ds-composer{height:var(--rv-control-size)}
 .rv-ds-gallery .rv-page-header{display:flex;max-width:none;gap:var(--rv-space-5)}
-.rv-page-header .rv-page-breadcrumbs ol{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2);list-style:none;margin:0 0 var(--rv-space-3);padding:0;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
-.rv-page-breadcrumbs li+li::before{content:"/";margin-inline-end:var(--rv-space-2)}
-.rv-page-header h1,.rv-shell-main .rv-page-header h1{margin:0}
-.rv-page-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2);margin-top:var(--rv-space-2);color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
-.rv-page-meta .rv-status-chip-wrap{flex-shrink:0}
 .rv-ds-shell-columns{display:grid;grid-template-columns:minmax(0,var(--rv-reading-width)) minmax(0,1fr);gap:var(--rv-space-6)}
 .rv-ds-reading{max-width:var(--rv-reading-width);min-width:0}
 .rv-ds-shell-example p,.rv-ds-state-list p{margin-block:var(--rv-space-3)}
@@ -80,8 +75,7 @@
 .rv-ds-gallery .rv-ds-focus-rows>button>.rv-ds-meta{flex-shrink:0;margin-left:auto}
 .rv-ds-not-started{align-self:center;display:inline-flex;align-items:center;gap:var(--rv-space-1);padding:var(--rv-space-1) var(--rv-space-2);border:calc(var(--rv-space-1)/2) solid var(--rv-border-strong);border-radius:var(--rv-space-7);color:var(--rv-text-muted);font-size:var(--rv-font-sm);font-weight:600;white-space:nowrap}
 .rv-ds-not-started svg{width:var(--rv-space-3);height:var(--rv-space-3)}
-.rv-page-meta{font-size:var(--rv-font-lg)}
-.rv-page-breadcrumbs a{text-decoration:underline}
+.rv-ds-gallery .rv-page-meta{font-size:var(--rv-font-lg)}
 .rv-ds-shell-example{display:grid;grid-template-columns:calc(var(--rv-space-7)*4 + var(--rv-space-6) + var(--rv-space-2)) minmax(0,1fr);min-height:100dvh;background:var(--rv-bg)}
 .rv-ds-gallery .rv-ds-sidebar,.rv-ds-workspace-menu .rv-ds-sidebar{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:var(--rv-space-2);padding:var(--rv-space-5) var(--rv-space-3);border-inline-end:calc(var(--rv-space-1)/4) solid var(--rv-border);color:var(--rv-text-muted);min-width:0;position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto}
 .rv-ds-sidebar-brand{display:flex;align-items:center;gap:var(--rv-space-2);margin-bottom:var(--rv-space-5);padding-inline:var(--rv-space-2);color:var(--rv-text)}
