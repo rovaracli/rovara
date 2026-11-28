@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Paper } from "@mantine/core";
+import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReadAppNav, SessionActivityItem } from "@agentx/contracts/web";
@@ -54,7 +56,7 @@ export const WORKING_WORDS = "Rovara is working on it.";
 export function SessionStreamScreen() {
  const id = useParams().id ?? "", [search] = useSearchParams();
  if (!SESSION_ID.test(id) || search.get("view") === "details") return <SessionScreen />;
- return <ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope>;
+ return <MantineDesktopArea workspace><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
 /** The full task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`). */
@@ -157,8 +159,8 @@ function StreamLog({ session, events, activity, loading, failed, onReload }: { s
   ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} /> })),
   ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} /> })),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
- return <div className="rv-stream-body">
-  <h2 className="rv-visually-hidden">Activity</h2>
+ return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
+  <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>
   <div role="log" aria-label="What the agent is doing" data-testid="session-stream-log"><ol className="rv-stream-log">
    <li className="rv-stream-line" data-kind="request"><span className="rv-visually-hidden">{session.you.owner ? "You asked: " : visibleText(session.owner.name) + " asked: "}</span><p><VisibleText text={session.title} /></p></li>
    {lines.map(line => line.node)}
@@ -167,7 +169,7 @@ function StreamLog({ session, events, activity, loading, failed, onReload }: { s
   {failed && <p role="alert" className="rv-stream-note">Rovara couldn't read the agent's activity. <Button variant="quiet" onClick={onReload}>Try again</Button></p>}
   {!loading && !failed && events.length === 0 && activity.length === 0 && WORKING.has(session.status) && <p className="rv-muted rv-stream-note" data-testid="session-stream-empty">{STREAM_EMPTY}</p>}
   {WORKING.has(session.status) && events.length + activity.length > 0 && <p className="rv-stream-working" aria-hidden="true"><span className="rv-stream-pulse" />{session.step === undefined ? WORKING_WORDS : <VisibleText text={session.step} />}</p>}
- </div>;
+ </Paper>;
 }
 
 /**
@@ -187,10 +189,10 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
    onChoose: async (...args: Parameters<typeof base.onChoose>) => { await base.onChoose(...args);onDecided(); },
   };
  }, [card, actionsFor, onDecided]);
- if (task !== undefined && openQuestionsOf(task) !== undefined) return <div className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></div>;
- if (card !== undefined && actions !== undefined) return <div className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} /></div>;
- if (hasPrFeedback(session)) return <div className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></div>;
- if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <div className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></div>;
+ if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} /></Paper>;
+ if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
+ if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  const ended = ENDED_WORDS[session.status];
  return <div className="rv-stream-status" data-prompt="status" role="status">
   {ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>

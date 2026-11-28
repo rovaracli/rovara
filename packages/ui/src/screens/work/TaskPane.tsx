@@ -14,6 +14,7 @@ import { servedReadState } from "../../api/served-read.js";
 import { failedSections, finishedSections, proofRows, sectionState, stageOf, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { DecisionCard, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { DecisionFrame } from "../../design/DecisionFrame.js";
 import { TaskTimeline, type TaskTimelineItem } from "../../design/TaskTimeline.js";
 import { STEPS } from "../../api/work.js";
@@ -117,6 +118,7 @@ const PLAN_NOT_WRITTEN_ERROR = new ApiError(404, "NOT_FOUND", "this task has no 
 
 /** The quiet card: a task that asks nothing of the person says why, in fixed words. */
 export function QuietCard({ row, decisionsError, wide = false, retryOffered = false }: { row: WorkRow; decisionsError: unknown; retryOffered?: boolean; /** On the task's own page "the full page" is where the person already is. */ wide?: boolean }) {
+ const { Panel } = useDesktopControls();
  const page = useTaskPagePolicy() !== undefined;
  let title: string, body: ReactNode;
  if (row.group === "you") {
@@ -136,7 +138,7 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
   // Planning FINISHED when its plan could not be read (Code's fixed reason, matched exactly): say that, never "stopped while planning". Any other reason is shown as a proper sentence.
   body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={reasonSentence(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread))} /></>}{row.group === "stopped" && <> You can retry this step from Task actions above, close it, or continue it in your tool.</>}</>;
  }
- return <section className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p></section>;
+ return <Panel className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p></Panel>;
 }
 
 /**

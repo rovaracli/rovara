@@ -1,3 +1,6 @@
+import { ActionIcon, TextInput } from "@mantine/core";
+import { Search } from "lucide-react";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { QueueActions } from "./QueueActions.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,7 +38,7 @@ const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRun
  * first task is selected. The selection is in the address (`?task=`), so a link opens the same task. Loading, could-not-load and empty are said in the list; a route Code
  * does not serve yet says so there, never a spinner. The peek and inline questions reuse the live handlers; retained facts never grant write authority.
  */
-export function WorkPreviewScreen() { return <QueueActions><WorkPreviewContent /></QueueActions>; }
+export function WorkPreviewScreen() { return <MantineDesktopArea workspace><QueueActions><WorkPreviewContent /></QueueActions></MantineDesktopArea>; }
 function WorkPreviewContent() {
  const host = useAppHost(), navigate = useNavigate(), [params, setParams] = useSearchParams(), tasks = useWorkTasks(), involved = useInvolvedTasks(), decisions = useDecisions(), inbox = useLessonInbox(), spend = useOrgSpend(), now = useNow();
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptInvolved = servedReadState(involved), keptLessons = servedReadState(inbox), keptSpend = servedReadState(spend);
@@ -85,7 +88,12 @@ function WorkPreviewContent() {
   : wanted !== null && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
  return <section className="rv-qp rv-work-preview" data-testid="work" data-peek={peek !== null} data-peek-wide={shownBatch !== undefined} data-detail-open={wanted !== null && !tasks.isError}>
   <section className="rv-qp-main" aria-label="Work list">
-   <div ref={heading} tabIndex={-1} className="rv-qp-heading"><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})} actions={<div className="rv-qp-search"><button type="button" className="rv-qp-search-toggle" aria-label="Show search" aria-expanded={searching || search !== ""} onClick={() => setSearching(open => !open)}><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="6.5" cy="6.5" r="4.5" /><path d="m10 10 4 4" /></svg></button><label className="rv-qp-search-field" data-open={searching || search !== ""}><span className="rv-qp-search-label">Search work</span><input type="search" placeholder="Search work" value={search} onChange={event => updateFilter("q", event.currentTarget.value)} /></label></div>} /></div>
+   <div ref={heading} tabIndex={-1} className="rv-qp-heading"><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})}
+    actions={<div className="rv-qp-search">
+     <ActionIcon className="rv-qp-search-toggle" variant="subtle" aria-label="Show search" aria-expanded={searching || search !== ""} onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon>
+     <TextInput className="rv-qp-search-field" data-open={searching || search !== ""} type="search" label="Search work" labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work"
+      leftSection={<Search size={15} aria-hidden="true" />} value={search} onChange={event => updateFilter("q", event.currentTarget.value)} />
+    </div>} /></div>
    {visible.length + visibleBatches.length > 0 && tasksFresh && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is your complete work history.</span></p>}
    {(decisions.isError || involved.isError || inboxFailed || (inbox.isSuccess && inbox.data.unavailable.length > 0)) && !tasks.isPending && <div className="rv-qp-notes">
     {decisions.isError && !tasks.isError && <ErrorBlock testId="decisions-unavailable" title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="WORK-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}><VisibleText text={readFailureWords(decisions.error, "Decisions couldn't be loaded.")} /> This is not a confirmed empty queue.</ErrorBlock>}

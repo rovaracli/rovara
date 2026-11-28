@@ -972,3 +972,11 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions{display:flex;
 .rv-task-rebuild .rv-session-header .rv-page-meta{font-size:var(--rv-font-sm);margin-top:var(--rv-space-2)}
 .rv-task-rebuild .rv-page-breadcrumbs a,.rv-stream .rv-page-breadcrumbs a{text-decoration:none;color:var(--rv-text-muted)}.rv-task-rebuild .rv-page-breadcrumbs a:hover,.rv-stream .rv-page-breadcrumbs a:hover{color:var(--rv-text)}
 .rv-task-rebuild .rv-decision-frame.rv-decision-scene-plan>.rv-decision-frame-header>.rv-decision-frame-title{font-size:var(--rv-font-lg)}
+
+.rv-task-rebuild>.rv-session-header:has(.rv-mantine-heading){padding-bottom:16px;border-bottom:1px solid var(--rv-border)}
+.rv-task-rebuild .rv-session-header .rv-mantine-heading{font-size:clamp(23px,2.4vw,30px);overflow-wrap:anywhere}
+.rv-task-rebuild .rv-task-session-entry .mantine-Button-inner{width:100%}
+.rv-task-rebuild .rv-task-session-entry .mantine-Button-label{width:100%;gap:var(--rv-space-3);white-space:normal;text-align:start}
+@media(min-width:1024px){
+ .rv-task-rebuild .rv-task-context{padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-card);background:var(--rv-bg-raised)}
+}

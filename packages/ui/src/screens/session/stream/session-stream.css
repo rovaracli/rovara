@@ -56,13 +56,10 @@
 .rv-rail-list button[aria-expanded=true]{background:var(--rv-bg-sunken)}
 .rv-rail-list .rv-rail-unserved{color:var(--rv-text-muted)}
 .rv-rail-list :focus-visible{outline-offset:-2px}
-.rv-rail-icon{width:15px;height:15px;flex:none;color:var(--rv-text-muted)}
 .rv-rail-panel{margin-top:var(--rv-space-3);padding-top:var(--rv-space-3);border-top:1px solid var(--rv-border);min-width:0}
 .rv-rail-panel>header{display:flex;align-items:center;justify-content:space-between;gap:var(--rv-space-3);margin-bottom:var(--rv-space-3)}
 .rv-rail-panel>header h2{font-size:var(--rv-font-md);font-weight:600;margin:0}
 .rv-rail-panel>header h2:focus{outline:none}
-.rv-rail-close{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--rv-radius-sm);background:none;color:var(--rv-text-muted);cursor:pointer}
-.rv-rail-close:hover{background:var(--rv-bg-sunken);color:var(--rv-text)}.rv-rail-close svg{width:14px;height:14px}
 .rv-rail-panel-body{min-width:0;overflow-wrap:anywhere;font-size:var(--rv-font-sm)}
 /* Panels reuse the task page's readers; inside the list they lose their own frames. */
 .rv-rail-panel-body .rv-activity,.rv-rail-panel-body .rv-people{border:0;padding:0;margin:0}
@@ -103,3 +100,21 @@
 .rv-stream-log>li.rv-stream-say{margin-block:var(--rv-space-3)}
 .rv-stream-log>li.rv-stream-step{margin-top:var(--rv-space-5)}
 .rv-stream-tool details,.rv-stream-fold details,.rv-stream-say details{min-width:0}
+
+.rv-stream-body.mantine-Paper-root{padding:18px 20px;background:var(--rv-bg-raised);border-color:var(--rv-border);flex:0 0 auto}
+.rv-stream-activity-heading{margin:0 0 14px;font-size:var(--rv-font-lg)}
+.rv-stream-line[data-kind=request]{background:var(--mantine-color-indigo-light)}
+.rv-stream-rail.mantine-Paper-root{padding:10px;background:var(--rv-bg-raised);border-color:var(--rv-border)}
+.rv-rail-list .mantine-NavLink-root{min-height:36px;padding:5px 8px}
+.rv-rail-list .mantine-NavLink-section[data-position=left]{margin-inline-end:0}
+.rv-rail-list .mantine-NavLink-root[aria-expanded=true]{background:var(--mantine-color-indigo-light);color:var(--mantine-color-indigo-light-color)}
+.rv-rail-where{padding-inline:8px}
+.rv-rail-panel{padding:12px 8px 0}
+.rv-stream-prompt.mantine-Paper-root{border-color:var(--rv-border)}
+.rv-stream-main{min-height:0;gap:12px}
+.rv-stream-dock{margin-top:0;padding-block:6px 12px}
+.rv-stream-dock:has(.rv-stream-status):not(:has(.rv-stream-jump)){position:static}
+.rv-stream-status>p{padding-inline:4px}
+.rv-stream .rv-session-header h1.rv-mantine-heading{font-size:clamp(21px,2.2vw,28px);overflow-wrap:anywhere}
+@media(min-width:1180px){.rv-stream-rail.mantine-Paper-root{top:24px;max-height:calc(100dvh - 48px)}.rv-stream{row-gap:18px}}
+@media(max-width:600px){.rv-stream-body.mantine-Paper-root{padding:14px 12px}}

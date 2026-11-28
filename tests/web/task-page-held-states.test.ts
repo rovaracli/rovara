@@ -32,7 +32,7 @@ for (const page of Object.keys(states) as (keyof typeof states)[]) it(`R4: real 
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  await screen.findByTestId("session-title");
  if (page === "talk") fireEvent.click(screen.getByRole("button", { name: "Talk to this session" }));
- if (page === "proof") fireEvent.mouseDown(await screen.findByRole("tab", { name: "Evidence" }), { button: 0, ctrlKey: false });
+ if (page === "proof") fireEvent.click(await screen.findByRole("tab", { name: "Evidence" }));
  const notice = await screen.findByTestId("held-" + page);
  const region = notice;
  expect(within(region).getAllByRole("img", { name: "Unknown" })).toHaveLength(1);

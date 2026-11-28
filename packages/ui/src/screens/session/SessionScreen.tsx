@@ -16,6 +16,8 @@ import { readTask, useTaskPlan, useWorkTasks, workRow, type WorkRow } from "../.
 import { type PlanChangeFrameFacts } from "./PlanChangeFrame.js";
 import { paths } from "../../paths.js";
 import { ApiError } from "../../api/errors.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { useAppHost } from "../../host.js";
 import { PRESENCE_HEARTBEAT_SECONDS } from "../../constants.js";
 import { createRealtimeClient } from "../../realtime/client.js";
@@ -81,10 +83,11 @@ const SESSION_ID = /^ses_[0-9a-z]{20}$/u, TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1
  */
 export function SessionScreen() {
  const { id } = useParams();
- return <ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><TaskPageContents /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope>;
+ return <MantineDesktopArea workspace><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><TaskPageContents /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
 function TaskPageContents() {
+ const { Heading } = useDesktopControls();
  const id = useParams().id ?? "", bySession = SESSION_ID.test(id), byTask = TASK_ID.test(id), host = useAppHost(), query = useQueryClient(), api = useMemo(() => createTaskSessionApi(host), [host]), visible = usePageVisible();
  const identity = useSessionIdentity(host), slotChip = useTaskChip(), feedbackRefused = useTaskFeedbackRefused();
  const tasks = useWorkTasks(byTask && identity.data !== undefined, identity.data), decisions = useDecisions(), listed = byTask && !tasks.isError ? tasks.data?.find(entry => entry.taskId.toLowerCase() === id.toLowerCase()) : undefined;
@@ -252,7 +255,7 @@ function TaskPageContents() {
  return <section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
   {setupOverlay}
   {session !== undefined ? <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(mergeChip === undefined ? {} : { chipState: mergeChip })} workHref={row === undefined ? paths.live : paths.live + "?task=" + encodeURIComponent(row.id)} />
-   : row !== undefined && <header className="rv-session-header rv-page-header" data-testid="session-header"><div className="rv-session-heading"><nav className="rv-page-breadcrumbs" aria-label="Breadcrumb"><ol><li><Link to={paths.live + "?task=" + encodeURIComponent(row.id)}>Work</Link></li><li><VisibleText text={row.project} /></li></ol></nav><h1 tabIndex={-1} data-testid="session-title"><VisibleText text={row.title} /></h1><div className="rv-session-facts rv-page-meta"><span data-testid="session-status" className="rv-session-status"><StatusChip state={slotChip ?? (row.task.status === "STARTING" ? "setting_up" : row.task.workflow?.state === "BLOCKED" ? "blocked" : TONE_CHIP[row.tone])} /><span className="rv-visually-hidden"><VisibleText text={statusWords ?? ""} /></span></span>{clockTime(row.updatedAt) !== undefined && <span>Updated <time dateTime={row.updatedAt}>{clockTime(row.updatedAt)}</time></span>}</div></div><div className="rv-session-people">{controls}</div></header>}
+   : row !== undefined && <header className="rv-session-header rv-page-header" data-testid="session-header"><div className="rv-session-heading"><nav className="rv-page-breadcrumbs" aria-label="Breadcrumb"><ol><li><Link to={paths.live + "?task=" + encodeURIComponent(row.id)}>Work</Link></li><li><VisibleText text={row.project} /></li></ol></nav><Heading tabIndex={-1} data-testid="session-title"><VisibleText text={row.title} /></Heading><div className="rv-session-facts rv-page-meta"><span data-testid="session-status" className="rv-session-status"><StatusChip state={slotChip ?? (row.task.status === "STARTING" ? "setting_up" : row.task.workflow?.state === "BLOCKED" ? "blocked" : TONE_CHIP[row.tone])} /><span className="rv-visually-hidden"><VisibleText text={statusWords ?? ""} /></span></span>{clockTime(row.updatedAt) !== undefined && <span>Updated <time dateTime={row.updatedAt}>{clockTime(row.updatedAt)}</time></span>}</div></div><div className="rv-session-people">{controls}</div></header>}
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
   {session?.status === "starting" && row !== undefined && <TaskStartReceiptView outcome={{ kind: "confirmed", request: { id: row.id, text: row.title, textKind: "task-title" }, currentPhase: "accepted", phases: [{ kind: "accepted" }] }} />}
   {session !== undefined && task !== undefined && <TalkPlanChangeHandoffView onPage={row?.decision?.card.kind === "approve_plan" && row.decision.card.status === "pending"} hideNote={planChange !== undefined} session={session} decision={!decisions.isError ? decisions.data?.find(entry => entry.card.taskId === task.taskId && entry.card.kind === "approve_plan") : undefined} origin={host.origin} read={decisions.isError || decisions.failureCount > 0 ? "unavailable" : "current"} onReload={() => { void decisions.refetch(); }} />}

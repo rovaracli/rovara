@@ -7,6 +7,7 @@ import { useHome } from "../../api/home.js";
 import { ApiError } from "../../api/errors.js";
 import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -28,6 +29,10 @@ const InvolvedHome = lazy(async () => ({ default: (await import("./InvolvedHome.
 import "./home.css";
 function HomeNotices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }
 export function HomeScreen() {
+ return <MantineDesktopArea workspace><HomeContent /></MantineDesktopArea>;
+}
+
+function HomeContent() {
  const host = useAppHost(), query = useQueryClient(), home = useHome(), announce = useAnnounce(), previous = useRef<Array<{ cardId: string; title: string }> | undefined>(undefined);
  const cards = home.isError ? undefined : home.data?.cards, total = home.data?.total ?? 0, ready = cards !== undefined;
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
@@ -36,18 +41,23 @@ export function HomeScreen() {
  for (const card of previous.current ?? []) if (!cards.some(next => next.cardId === card.cardId)) announce(card.title + " no longer needs you");
  previous.current = cards;
  }, [cards, announce]);
- return <section className="rv-home" data-testid="home"><PageHeader title="Home" {...(cards !== undefined && total > 0 ? { description: `${total} ${total === 1 ? "thing needs" : "things need"} you` } : {})} />
- <Suspense fallback={null}><TeammateWelcome /></Suspense>
- <Suspense fallback={null}><HomeNotices /></Suspense>
- <Suspense fallback={null}><FinishSetup /></Suspense>
- <Suspense fallback={null}><NeedsYou showRetry={!home.isError} /></Suspense>
- <Suspense fallback={null}><HomeQuestions /></Suspense>
- {home.isPending && <Skeleton label="Loading what needs you" />}
- {home.isError && <div className="rv-home-error" role="alert" data-testid="load-error"><p><VisibleText text={home.error instanceof ApiError ? home.error.message : "Couldn't load what needs you. Try again."} /></p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
- {cards !== undefined && cards.length === 0 && total === 0 && <Suspense fallback={null}><NothingNeedsYou /></Suspense>}
- {cards !== undefined && cards.length === 0 && total > 0 && <div><p>Items are temporarily unavailable.</p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
- {cards !== undefined && total > cards.length && <p className="rv-muted">Showing {cards.length} of {total}</p>}
- {cards !== undefined && cards.length > 0 && <ol className="rv-attention-list" aria-label="What needs you">{cards.map(card => <HomeCard key={card.cardId} card={card} />)}</ol>}
- {ready && <Suspense fallback={null}><InvolvedHome /></Suspense>}
+ return <section className="rv-home" data-testid="home">
+  <PageHeader title="Home" {...(cards !== undefined && total > 0 ? { description: `${total} ${total === 1 ? "thing needs" : "things need"} you` } : {})} />
+  <Suspense fallback={null}><TeammateWelcome /></Suspense>
+  <Suspense fallback={null}><HomeNotices /></Suspense>
+  <div className="rv-home-layout">
+   <div className="rv-home-attention">
+    <Suspense fallback={null}><NeedsYou showRetry={!home.isError} /></Suspense>
+    <Suspense fallback={null}><HomeQuestions /></Suspense>
+    {home.isPending && <Skeleton label="Loading what needs you" />}
+    {home.isError && <div className="rv-home-error" role="alert" data-testid="load-error"><p><VisibleText text={home.error instanceof ApiError ? home.error.message : "Couldn't load what needs you. Try again."} /></p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
+    {cards !== undefined && cards.length === 0 && total === 0 && <Suspense fallback={null}><NothingNeedsYou /></Suspense>}
+    {cards !== undefined && cards.length === 0 && total > 0 && <div><p>Items are temporarily unavailable.</p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
+    {cards !== undefined && total > cards.length && <p className="rv-muted">Showing {cards.length} of {total}</p>}
+    {cards !== undefined && cards.length > 0 && <ol className="rv-attention-list" aria-label="What needs you">{cards.map(card => <HomeCard key={card.cardId} card={card} />)}</ol>}
+    {ready && <Suspense fallback={null}><InvolvedHome /></Suspense>}
+   </div>
+   <Suspense fallback={null}><FinishSetup /></Suspense>
+  </div>
  </section>;
 }
