@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Button as MantineButton, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
+import { Plus, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentIdSchema, AgentScopeSchema } from "@agentx/contracts/web";
@@ -6,7 +8,7 @@ import { useAgents, useAgent, type AgentScope } from "../../api/agents.js";
 import { ApiError } from "../../api/errors.js";
 import { paths } from "../../paths.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { Tabs } from "../../design/Tabs.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Dialog } from "../../design/Dialog.js";
 import { TextField } from "../../design/TextField.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -21,7 +23,7 @@ export function DirectoryScreen() {
  const { id } = useParams(), location = useLocation();
  const state: unknown = location.state;
  const contextual = typeof state === "object" && state !== null && "fromDirectory" in state && state.fromDirectory === true;
- return <LargerScreen>{id !== undefined && !contextual ? <AgentProfileScreen key={id} id={id} /> : <DirectoryList selected={id} />}</LargerScreen>;
+ return <MantineDesktopArea><LargerScreen>{id !== undefined && !contextual ? <AgentProfileScreen key={id} id={id} /> : <DirectoryList selected={id} />}</LargerScreen></MantineDesktopArea>;
 }
 function DirectoryList({ selected }: { selected: string | undefined }) {
  const [params, setParams] = useSearchParams(), scope = AgentScopeSchema.safeParse(params.get("scope") ?? "all"), currentScope: AgentScope = scope.success ? scope.data : "all", project = params.get("project") ?? undefined, search = params.get("q") ?? "";
@@ -39,15 +41,55 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
  const members = useAgentMembers(read.data !== undefined && !read.isError), memberNames = new Map(members.isError ? [] : members.data?.members.map(member => [member.developerId, member.name]));
  const agents = (read.isError ? [] : read.data?.agents ?? []).filter(agent => !denied.has(agent.agentId)), agentNames = new Map(agents.map(agent => [agent.agentId, agent.name])), filtered = agents.filter(agent => (agent.name + " " + agent.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  function update(key: string, value: string) { const next = new URLSearchParams(params);if (value) next.set(key, value);else next.delete(key);setParams(next, { replace: true }); }
- return <section ref={root} className="rv-agent-directory"><PageHeader title="Agent directory" description="Find a method your team can use, inspect it, and put it to work." actions={<Link className="rv-button rv-button-primary" to={paths.newAgent}>New agent</Link>} />
- {/* RULING Q46: project is the owning roster scope, not a combined global scope. */}
- {project === undefined && <Tabs label="Agent scope" value={currentScope} onValueChange={value => update("scope", value)} items={scopes.map(item => ({ ...item, content: null }))} />}
- {denied.size > 0 && <p>Some workflows are no longer available. <Button variant="quiet" busy={read.isFetching} onClick={() => { void refresh(); }}>Refresh workflows</Button></p>}
- <TextField label="Find in these workflows" value={search} onChange={event => update("q", event.target.value)} />
- {project && <p>On <VisibleText text={project} /></p>}{read.isPending ? <Skeleton label="Loading shared workflows" /> : read.isError ? <><p role="alert" data-testid="load-error"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load workflows. Try again."} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></> : <>
- <p className="rv-muted">{agents.length} available{search ? "; searching only this loaded list" : ""}</p>
- <ul className="rv-agent-list" aria-label="Shared workflows">{filtered.map(agent => <li key={agent.agentId}><div><h2>{AgentIdSchema.safeParse(agent.agentId).success ? <Link to={paths.agent(agent.agentId) + location.search} state={{ fromDirectory: true }} onClick={event => { opener.current = event.currentTarget; }}><VisibleText text={agent.name} /></Link> : <VisibleText text={agent.name} />}</h2><p><VisibleText text={agent.description} /></p><p className="rv-muted">{agent.builtin ? "Built in" : agent.owner?.kind === "project" ? <>Owned by <VisibleText text={String(agent.owner.project)} /></> : agent.owner?.kind === "member" ? <>Owned by <VisibleText text={memberNames.get(String(agent.owner.developerId)) ?? "Team member"} /></> : "Owner unavailable"}{agent.extends && <> · Built on <VisibleText text={agentNames.get(agent.extends.agentId) ?? agent.extends.agentId} /> v{agent.extends.version}</>}{agent.updateAvailable && " · Update available"}</p></div><div>{agent.disabled && <p>Turned off in your company</p>}{agent.status === "archived" && <p>Archived</p>}{agent.needsLaterConnectors && <p><VisibleText text={agent.needsLaterConnectors} /></p>}</div></li>)}</ul>{filtered.length === 0 && <p>{search ? "No loaded workflows match your search." : "No workflows in this view yet."}</p>}</>}
- <Dialog title={profile.isError ? "Workflow details" : profile.data?.agent.name ?? "Workflow details"} className="rv-agent-profile-tray" modal={false} open={selected !== undefined} onOpenChange={open => { if (!open) void navigate(-1); }} onCloseAutoFocus={event => { event.preventDefault();if (opener.current?.isConnected) opener.current.focus();else root.current?.querySelector<HTMLElement>("h1")?.focus(); }}>
- {selected && <AgentProfileScreen key={selected} id={selected} contextual />}</Dialog>
+ return <section ref={root} className="rv-agent-directory">
+  <PageHeader title="Agent directory" description="Find a method your team can use, inspect it, and put it to work."
+   actions={<MantineButton className="rv-agent-new" component={Link} to={paths.newAgent} leftSection={<Plus size={16} aria-hidden="true" />}>New agent</MantineButton>} />
+  <Paper withBorder p="md" className="rv-agent-toolbar">
+   <Group justify="space-between" align="flex-end" gap="md">
+    {/* A project roster already has a scope. */}
+    {project === undefined && <Tabs value={currentScope} onChange={value => { if (value !== null) update("scope", value); }}>
+     <Tabs.List aria-label="Agent scope">{scopes.map(item => <Tabs.Tab key={item.value} value={item.value}>{item.label}</Tabs.Tab>)}</Tabs.List>
+     {scopes.map(item => <Tabs.Panel key={item.value} value={item.value}>{null}</Tabs.Panel>)}
+    </Tabs>}
+    <TextField label="Find in these workflows" type="search" placeholder="Search workflows" value={search} onChange={event => update("q", event.target.value)} />
+   </Group>
+  </Paper>
+  {denied.size > 0 && <p>Some workflows are no longer available. <Button variant="quiet" busy={read.isFetching} onClick={() => { void refresh(); }}>Refresh workflows</Button></p>}
+  {project && <p>On <VisibleText text={project} /></p>}
+  {read.isPending ? <Skeleton label="Loading shared workflows" /> : read.isError ? <>
+   <p role="alert" data-testid="load-error"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load workflows. Try again."} /></p>
+   <Button onClick={() => { void read.refetch(); }}>Try again</Button>
+  </> : <>
+   <Text size="sm" className="rv-muted rv-agent-result-count">{agents.length} available{search ? "; searching only this loaded list" : ""}</Text>
+   <ul className="rv-agent-list" aria-label="Shared workflows">
+    {filtered.map(agent => <Paper key={agent.agentId} component="li" withBorder p="lg">
+     <Stack gap={9}>
+      <Group gap={10} wrap="nowrap">
+       <ThemeIcon variant="light" size={34}><Workflow size={17} aria-hidden="true" /></ThemeIcon>
+       <h2>{AgentIdSchema.safeParse(agent.agentId).success ? <Link to={paths.agent(agent.agentId) + location.search}
+        state={{ fromDirectory: true }} onClick={event => { opener.current = event.currentTarget; }}><VisibleText text={agent.name} /></Link>
+        : <VisibleText text={agent.name} />}</h2>
+      </Group>
+      <p><VisibleText text={agent.description} /></p>
+      <Text size="sm" className="rv-muted">
+       {agent.builtin ? "Built in" : agent.owner?.kind === "project" ? <>Owned by <VisibleText text={String(agent.owner.project)} /></>
+        : agent.owner?.kind === "member" ? <>Owned by <VisibleText text={memberNames.get(String(agent.owner.developerId)) ?? "Team member"} /></> : "Owner unavailable"}
+       {agent.extends && <> · Built on <VisibleText text={agentNames.get(agent.extends.agentId) ?? agent.extends.agentId} /> v{agent.extends.version}</>}
+       {agent.updateAvailable && " · Update available"}
+      </Text>
+      {agent.disabled && <p>Turned off in your company</p>}
+      {agent.status === "archived" && <p>Archived</p>}
+      {agent.needsLaterConnectors && <p><VisibleText text={agent.needsLaterConnectors} /></p>}
+     </Stack>
+    </Paper>)}
+   </ul>
+   {filtered.length === 0 && <Paper withBorder p="lg">{search ? "No loaded workflows match your search." : "No workflows in this view yet."}</Paper>}
+  </>}
+  <Dialog title={profile.isError ? "Workflow details" : profile.data?.agent.name ?? "Workflow details"} className="rv-agent-profile-tray"
+   modal={false} open={selected !== undefined} onOpenChange={open => { if (!open) void navigate(-1); }} onCloseAutoFocus={event => {
+    event.preventDefault();if (opener.current?.isConnected) opener.current.focus();else root.current?.querySelector<HTMLElement>("h1")?.focus();
+   }}>
+   {selected && <AgentProfileScreen key={selected} id={selected} contextual />}
+  </Dialog>
  </section>;
 }

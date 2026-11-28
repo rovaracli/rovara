@@ -1,5 +1,6 @@
 // Small parts the Hybrid 1 admin pages share (DEC 223): "not connected yet", a stat, a meter and a section card.
 import type { ReactNode } from "react";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 
 /** What a page says for a route Cloud or Code does not serve yet. Never a spinner, never an empty table that looks like "nothing there". */
 export function NotConnected({ what, children }: { what: string; children?: ReactNode }) {
@@ -17,5 +18,6 @@ export function SpendMeter({ used, held = 0, bad = false, label, caption = false
 }
 
 export function AdminSection({ id, title, note, children, actions }: { id?: string; title: string; note?: ReactNode; children: ReactNode; actions?: ReactNode }) {
- return <section className="rv-admin-card" {...(id === undefined ? {} : { id })} aria-label={title}><div className="rv-section-head"><h2>{title}</h2>{actions ?? (note !== undefined && <span>{note}</span>)}</div>{children}</section>;
+ const { Panel } = useDesktopControls();
+ return <Panel className="rv-admin-card" {...(id === undefined ? {} : { id })} aria-label={title}><div className="rv-section-head"><h2>{title}</h2>{actions ?? (note !== undefined && <span>{note}</span>)}</div>{children}</Panel>;
 }

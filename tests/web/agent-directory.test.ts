@@ -11,7 +11,7 @@ import { expectNoAxeViolations } from "./support/axe.js";
 it("keeps directory scope in the URL and sends the exact selected scope", async () => {
  const f = renderAgents();await screen.findByRole("link", { name: "Payments Expert" });
  for (const [label, scope] of [["Mine", "mine"], ["Shared with me", "shared"], ["Built in", "builtin"], ["All", "all"]] as const) {
-  fireEvent.mouseDown(screen.getByRole("tab", { name: label }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("tab", { name: label }));
   await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/agents?scope=" + scope)).toBe(true));
  }
  expect(screen.getByRole("link", { name: "New agent" }).getAttribute("href")).toBe("/app/agents/new");f.close();

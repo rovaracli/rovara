@@ -35,4 +35,4 @@ export function createHowWeWorkApi(host: AppHost) {
 }
 export function useHowWeWorkApi() { const host = useAppHost();return useMemo(() => createHowWeWorkApi(host), [host]); }
 export const howWeWorkKey = (project: string) => ["how-we-work", project] as const;
-export function useHowWeWork(project: string) { const api = useHowWeWorkApi();return useQuery({ queryKey: [...howWeWorkKey(project), "view"], queryFn: () => api.view(project) }); }
+export function useHowWeWork(project: string, enabled = true) { const api = useHowWeWorkApi();return useQuery({ queryKey: [...howWeWorkKey(project), "view"], queryFn: () => api.view(project), enabled }); }

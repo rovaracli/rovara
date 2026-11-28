@@ -1,3 +1,4 @@
+import { Accordion, Button as MantineButton, Group, Paper } from "@mantine/core";
 import { AgentOrigin } from "./AgentOrigin.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -26,28 +27,37 @@ import { AgentStartDialog } from "./AgentStartDialog.js";
 import { agentAllows } from "./agent-access.js";
 import { useAgentMembers, failureText } from "./agent-context.js";
 export function AgentProfileScreen({ id: supplied, contextual = false }: { id?: string; contextual?: boolean }) {
- const params = useParams(), id = supplied ?? params.id ?? "", read = useAgent(id), query = useQueryClient(), members = useAgentMembers(read.data !== undefined && !read.isError), [versionsOpen, setVersionsOpen] = useState(false), [workOpen, setWorkOpen] = useState(false), [spendOpen, setSpendOpen] = useState(false);
+ const params = useParams(), id = supplied ?? params.id ?? "", read = useAgent(id), query = useQueryClient(), members = useAgentMembers(read.data !== undefined && !read.isError), [openSections, setOpenSections] = useState(["run"]);
  if (read.isPending) return <Skeleton label="Loading workflow" />;
  if (read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Workflow unavailable</h1><p role="alert"><VisibleText text={failureText(read.error, "Couldn't load this workflow. Try again.")} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></section>;
  const profile = read.data, agent = profile.agent, recipe = profile.current?.recipe, editable = !agent.builtin && agentAllows(agent, "edit"), names = new Map(members.isError ? [] : members.data?.members.map(member => [member.developerId, member.name]));
  const owner = agent.builtin ? "Your company" : agent.owner?.kind === "project" ? String(agent.owner.project) : agent.owner?.kind === "member" ? names.get(String(agent.owner.developerId)) ?? "Team member" : "Owner unavailable";
  return <section className="rv-agent-profile">{!contextual ? <PageHeader title={agent.name} description={agent.description} focusOnMount /> : <p><VisibleText text={agent.description} /></p>}
- <div className="rv-actions">{agent.status === "active" && !agent.disabled && agentAllows(agent, "use") && agent.agentId !== ROVARA_CODE_AGENT_ID && <AgentStartDialog agent={agent} />}{editable && <><Link className="rv-button" to={paths.agentEdit(agent.agentId)}>Edit</Link><Link className="rv-button" to={paths.agentEdit(agent.agentId) + "?panel=test"}>Test</Link></>}<AgentShareDialog agent={agent} /></div>
+ <Group className="rv-actions" gap="xs">{agent.status === "active" && !agent.disabled && agentAllows(agent, "use") && agent.agentId !== ROVARA_CODE_AGENT_ID && <AgentStartDialog agent={agent} />}{editable && <><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId)}>Edit</MantineButton><MantineButton component={Link} variant="default" to={paths.agentEdit(agent.agentId) + "?panel=test"}>Test</MantineButton></>}<AgentShareDialog agent={agent} /></Group>
  {/* PLAN6: Rovara Code's dedicated start stays with its excluded project-code flow. */}
  {agent.disabled && <p>Turned off in your company</p>}{agent.status === "archived" && <p>Archived</p>}
  <p className="rv-muted">Owned by <VisibleText text={owner} />{profile.current && <> · Version {profile.current.version}</>}</p>{agent.accountable && <p>Accountable: <VisibleText text={names.get(agent.accountable.developerId) ?? "Team member"} /></p>}
  <ProfileUpdate agent={agent} />
- <section aria-labelledby="rv-agent-purpose"><h2 id="rv-agent-purpose">What it does</h2>{profile.current?.problem && <p role="alert"><VisibleText text={profile.current.problem} /></p>}{recipe === undefined ? <p>No readable published method yet.</p> : <>
+ <Paper component="section" p="lg" withBorder className="rv-agent-purpose" aria-labelledby="rv-agent-purpose"><h2 id="rv-agent-purpose">What it does</h2>{profile.current?.problem && <p role="alert"><VisibleText text={profile.current.problem} /></p>}{recipe === undefined ? <p>No readable published method yet.</p> : <>
  {recipe.instructions.map((layer, index) => <section key={index} className="rv-agent-section"><h3>From <VisibleText text={layer.agentName} /></h3><p className="rv-agent-instructions"><VisibleText text={layer.text} /></p></section>)}
  <h3>Skills</h3>{recipe.skills.length === 0 ? <p>No skills added.</p> : <ul>{recipe.skills.map(skill => <li key={skill.skillId}><VisibleText text={skill.name} /> · <VisibleText text={skill.description} /></li>)}</ul>}
  <h3>Tools</h3>{recipe.tools.length === 0 ? <p>No connector tools granted.</p> : <ul>{recipe.tools.map((tool, index) => <li key={index}><VisibleText text={"type" in tool.connector ? String(tool.connector.type) : String(tool.connector.name)} /> · {tool.access === "read" ? "read" : tool.access === "read_write" ? "read and write" : "Access unavailable"}{tool.tools && <> · <VisibleText text={tool.tools.join(", ")} /></>}</li>)}</ul>}
- </>}{/* RULING Q45: changed describes the draft as a whole, not individual published fields. */}{profile.current?.changed && <p>★ Draft has unpublished changes</p>}</section>
- <details className="rv-agent-section" open><summary>How it runs</summary>{recipe && <><ol className="rv-agent-steps">{recipe.steps.map(step => <li key={step.id}><strong><VisibleText text={step.name} /></strong><StepModels settings={step.settings} /></li>)}</ol><p>Autonomy: {recipe.autonomy === "suggest" ? "Suggest" : recipe.autonomy === "prepare" ? "Prepare" : recipe.autonomy === "run" ? "Run" : "Unavailable"}</p></>}
- <dl className="rv-agent-facts"><dt>Max per run</dt><dd>{agent.maxPerRunUsd === undefined ? "No limit" : <Money usd={agent.maxPerRunUsd} />}</dd><dt>Monthly budget</dt><dd>{agent.monthlyBudgetUsd === undefined ? "No limit" : <Money usd={agent.monthlyBudgetUsd} />}</dd><dt>Suggested from recent runs</dt><dd><Money usd={profile.suggestedMaxPerRunUsd} /></dd></dl></details>
- <details className="rv-agent-section" onToggle={event => setVersionsOpen(event.currentTarget.open)}><summary>Sharing and versions</summary><p>Owned by <VisibleText text={owner} /></p><OwnerDialog agent={agent} />{versionsOpen && <><SharesSummary agent={agent} names={names} /><VersionList id={id} names={names} current={agent.currentVersion??profile.current?.version} /></>}</details>
- <details className="rv-agent-section" onToggle={event => setWorkOpen(event.currentTarget.open)}><summary>Working on now</summary>{workOpen && <CurrentWork id={id} />}</details>
- <details className="rv-agent-section" onToggle={event => setSpendOpen(event.currentTarget.open)}><summary>Spend this month</summary>{spendOpen && <Spend id={id} />}</details>
+ </>}{/* RULING Q45: changed describes the draft as a whole, not individual published fields. */}{profile.current?.changed && <p>★ Draft has unpublished changes</p>}</Paper>
+ <Accordion multiple value={openSections} onChange={setOpenSections} variant="separated" className="rv-agent-accordion">
+  <Accordion.Item value="run"><Accordion.Control>How it runs</Accordion.Control><Accordion.Panel>{recipe && <><ol className="rv-agent-steps">{recipe.steps.map(step => <li key={step.id}><strong><VisibleText text={step.name} /></strong><StepModels settings={step.settings} /></li>)}</ol><p>Autonomy: {recipe.autonomy === "suggest" ? "Suggest" : recipe.autonomy === "prepare" ? "Prepare" : recipe.autonomy === "run" ? "Run" : "Unavailable"}</p></>}
+ <dl className="rv-agent-facts"><dt>Max per run</dt><dd>{agent.maxPerRunUsd === undefined ? "No limit" : <Money usd={agent.maxPerRunUsd} />}</dd><dt>Monthly budget</dt><dd>{agent.monthlyBudgetUsd === undefined ? "No limit" : <Money usd={agent.monthlyBudgetUsd} />}</dd><dt>Suggested from recent runs</dt><dd><Money usd={profile.suggestedMaxPerRunUsd} /></dd></dl></Accordion.Panel></Accordion.Item>
+  <Accordion.Item value="sharing"><Accordion.Control>Sharing and versions</Accordion.Control><Accordion.Panel>
+   <p>Owned by <VisibleText text={owner} /></p><OwnerDialog agent={agent} />
+   {openSections.includes("sharing") && <><SharesSummary agent={agent} names={names} /><VersionList id={id} names={names} current={agent.currentVersion ?? profile.current?.version} /></>}
+  </Accordion.Panel></Accordion.Item>
+  <Accordion.Item value="work"><Accordion.Control>Working on now</Accordion.Control><Accordion.Panel>
+   {openSections.includes("work") && <CurrentWork id={id} />}
+  </Accordion.Panel></Accordion.Item>
+  <Accordion.Item value="spend"><Accordion.Control>Spend this month</Accordion.Control><Accordion.Panel>
+   {openSections.includes("spend") && <Spend id={id} />}
+  </Accordion.Panel></Accordion.Item>
+ </Accordion>
  {!agent.builtin && agentAllows(agent, "manage") && agent.status === "active" && <Archive agent={agent} onChanged={() => query.invalidateQueries({ queryKey: ["agent", id], exact: true })} />}
  </section>;
 }

@@ -4,11 +4,10 @@ import { ArrowUpRight } from "lucide-react";
 import { StartEstimateComparison, quoteCostSummary } from "./StartEstimateComparison.js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery, skipToken } from "@tanstack/react-query";
-import { START_SMALL_TALK_WORDS, formatUsdMicrodollars, SessionIdSchema, type HowWeWorkViewReaderSchema } from "@agentx/contracts/web";
+import { START_SMALL_TALK_WORDS, formatUsdMicrodollars, SessionIdSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
 import { createCodeApi, CODE_TEXT_MAX } from "../../api/code.js";
-import { howWeWorkKey } from "../../api/how-we-work.js";
+import { useHowWeWork } from "../../api/how-we-work.js";
 import { ApiError } from "../../api/errors.js";
 import { fixedAnswerWords, useAnswersApi, useAnswersEnabled, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
 import { useProject } from "../../api/projects.js";
@@ -26,7 +25,7 @@ import { OpenedInTab, openStartedSession } from "../session/stream/open-session.
  * built-in one, or just "this project's process" when the page can't say more.
  */
 function useRunsLine(project: string, agents: readonly { agentId: string; name: string }[]): string {
- const loaded = useQuery<ReturnType<typeof HowWeWorkViewReaderSchema.parse>>({ queryKey: [...howWeWorkKey(project), "view"], queryFn: skipToken }).data;
+ const loaded = useHowWeWork(project, false).data;
  if (loaded === undefined) return "Runs: this project's process";
  if (loaded.process.kind === "builtin") return "Runs: the built-in process (Rovara Code)";
  const name = agents.find(agent => agent.agentId === loaded.process.agentId)?.name;
