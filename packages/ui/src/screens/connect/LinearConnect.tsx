@@ -31,9 +31,9 @@ export function useLinearConnect() {
  return { busy, error: error instanceof Error ? error.message : undefined, errorValue: error, start };
 }
 
-export function LinearConnectButton({ label = "Connect Linear" }: { label?: string }) {
+export function LinearConnectButton({ label = "Connect Linear", variant = "primary" }: { label?: string; variant?: "primary" | "secondary" }) {
  const connect = useLinearConnect(), host = useAppHost();
- return <><Button variant="primary" busy={connect.busy} data-testid="linear-connect" onClick={() => { void connect.start(); }}>{label}</Button>{connect.errorValue !== undefined && <ConnectStepError error={connect.errorValue} fallback="Couldn't connect Linear." testId="linear-connect-error" onSignIn={() => host.signIn(host.currentPath())} />}</>;
+ return <><Button variant={variant} busy={connect.busy} data-testid="linear-connect" onClick={() => { void connect.start(); }}>{label}</Button>{connect.errorValue !== undefined && <ConnectStepError error={connect.errorValue} fallback="Couldn't connect Linear." testId="linear-connect-error" onSignIn={() => host.signIn(host.currentPath())} />}</>;
 }
 
 export function LinearConnectResult({ outcome }: { outcome: string }) {

@@ -1,7 +1,7 @@
 // Guided onboarding PR 9 (design section 1 and section 4 "empty states"): on Home, a "Finish setting up" card for each of the person's first projects whose
 // checklist isn't done yet (read from Code's real state, never a saved position), and the empty state that points to the next step when there is no project:
 // "Pick repos" for a company owner or admin, "Ask your company's admins to add you" for anyone else (no admin is named: the member list is admin-only).
-import { Box } from "@mantine/core";
+import { Anchor, Box } from "@mantine/core";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useNav } from "../account/use-nav.js";
@@ -33,6 +33,6 @@ export function FinishSetup({ compact = false }: { compact?: boolean }) {
  return <MantineAppearance><Box component="aside" w={compact ? "clamp(250px, 32%, 360px)" : "100%"} flex="0 0 auto" className="rv-home-setup" aria-label="Project setup"><ol className="rv-attention-list" aria-label="Finish setting up">{unfinished.map(({ project, data }) => <li key={project} className="rv-attention-row" data-testid="home-finish-setup"><Article><div className="rv-attention-content">
   <h2>Finish setting up <VisibleText text={project} /></h2>
   <p className="rv-attention-reason">{data.progress.percent}% done.{data.progress.nextRequired === null ? "" : " Next: " + NEXT_WORDS[data.progress.nextRequired] + "."}</p>
- </div><div className="rv-attention-actions"><Link className="rv-attention-open" to={"/app/projects/" + encodeURIComponent(project)}>Open checklist</Link></div></Article></li>)}</ol></Box></MantineAppearance>;
+ </div><div className="rv-attention-actions"><Anchor component={Link} size="sm" fw={600} c="var(--mantine-color-indigo-light-color)" underline="always" to={"/app/projects/" + encodeURIComponent(project)}>Open checklist</Anchor></div></Article></li>)}</ol></Box></MantineAppearance>;
 }
 const NEXT_WORDS: Readonly<Record<string, string>> = Object.freeze({ repos: "add a repo", setupRun: "review and approve the setup", evalConfirm: "review your AI evals", aiAndSpend: "connect an AI key or choose Rovara's AI", firstTask: "start your first task" });

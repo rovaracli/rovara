@@ -138,8 +138,8 @@ export function StartWorkBox({ project, agents }: { project: string; agents: rea
  return <Paper withBorder component="section" p="lg" className="rv-project-start" aria-label="Start work">
   <form onSubmit={event => { event.preventDefault();void press(); }}>
    <Textarea id={field} label="What do you need?" placeholder="Describe a change or ask about this project"
-    data-testid="start-work-text" classNames={{ input: "rv-project-start-text" }} value={text} disabled={locked}
-    aria-invalid={tooLong || undefined} aria-describedby={field + "-count " + field + "-runs"} minRows={3}
+    data-testid="start-work-text" value={text} disabled={locked} error={tooLong}
+    aria-invalid={tooLong || undefined} aria-describedby={field + "-count " + field + "-runs"} rows={3} resize="vertical"
     onChange={event => { setText(event.target.value);setReviewPath(undefined);setCostChange(undefined);setAskedFor(project); }}
     onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
    <fieldset className="rv-project-start-path" disabled={locked} data-testid="start-path">

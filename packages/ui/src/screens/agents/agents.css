@@ -18,13 +18,11 @@
 .rv-agent-profile-tray .rv-dialog-heading { position: sticky; top: 0; z-index: 1; background: var(--rv-bg-raised); padding-block: var(--rv-space-2); }
 
 .rv-agent-toolbar{background:var(--rv-bg-raised);border-color:var(--rv-border)}
-.rv-agent-toolbar .rv-field{margin-bottom:0;min-width:min(250px,100%)}
+.rv-agent-directory>.rv-page-header{margin-bottom:0}
 .rv-agent-toolbar .mantine-Tabs-list{flex-wrap:wrap}
 .rv-agent-toolbar .mantine-Tabs-tab{font-weight:600}
 .rv-agent-list>li{background:var(--rv-bg-raised);border-color:var(--rv-border)}
 .rv-agent-list>li .mantine-ThemeIcon-root{flex:none}
-.rv-agent-list h2 a{color:var(--rv-text);text-decoration:none}
-.rv-agent-list h2 a:hover{text-decoration:underline}
 .rv-agent-purpose,.rv-agent-accordion .mantine-Accordion-item{background:var(--rv-bg-raised);border-color:var(--rv-border)}
 .rv-agent-purpose>h2{margin-bottom:8px}
 .rv-agent-purpose>h3{margin-top:12px}
@@ -32,4 +30,3 @@
 
 .rv-agent-new{color:var(--mantine-color-white)}
 .rv-agent-profile a.mantine-Button-root{color:var(--rv-text)}
-.rv-agent-toolbar input::placeholder{color:var(--rv-text-muted)}

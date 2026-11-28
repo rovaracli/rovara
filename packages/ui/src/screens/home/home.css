@@ -40,5 +40,9 @@
 .rv-home .rv-attention-row article{padding:16px 18px;min-width:0}
 .rv-home .rv-attention-row article h2{margin-bottom:4px}
 .rv-home-setup .rv-attention-row article{align-items:flex-start;flex-direction:column;gap:4px}
-.rv-home-setup .rv-attention-row .rv-attention-open{min-height:36px}
 .rv-home-attention .rv-decision-frame{border-color:var(--rv-border)}
+.rv-home-attention .rv-decision-frame>.rv-decision-frame-header{display:flex;justify-content:space-between;gap:var(--rv-space-2);margin-bottom:var(--rv-space-2)}
+.rv-home-attention .rv-decision-frame-body{gap:var(--rv-space-2)}
+.rv-home-attention .rv-decision-evidence,.rv-home-attention .rv-decision-panel{margin:0}
+.rv-home-attention .rv-decision-actions{margin-top:var(--rv-space-1)}
+.rv-home-attention .rv-decision-actions:empty{display:none}

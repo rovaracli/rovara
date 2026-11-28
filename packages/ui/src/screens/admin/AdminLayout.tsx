@@ -10,7 +10,7 @@ import { Button } from "../../design/Button.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { visibleAdminGroups } from "./admin-nav.js";
 import "./admin.css";
 import { useAdminContext as scopedAdminContext, type AdminContext } from "./admin-context.js";
@@ -63,13 +63,13 @@ function AdminView() {
  return <>
   {!largeScreen && <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>}
   <Flex className="rv-admin" display={largeScreen ? "flex" : "none"} mih="100dvh" aria-busy={identity.isFetching}>
-   <Box component="nav" aria-label="Administration" className="rv-admin-nav" w="clamp(172px, 14vw, 208px)" flex="0 0 auto"
+   <Box component="nav" aria-label="Administration" className="rv-admin-nav" w="clamp(200px, 15vw, 224px)" flex="0 0 auto"
     h="100dvh" pos="sticky" top={0} bg="var(--rv-bg-raised)">
     <ScrollArea h="100%" scrollbars="y" type="auto">
      <Stack gap="xs" p="sm" py="xl">
       <Group gap={9} wrap="nowrap" className="rv-admin-context">
        <ThemeIcon variant="light" size={32}><Building2 size={17} aria-hidden="true" /></ThemeIcon>
-       <div><Text fw={600} size="sm">Administration</Text><Text size="xs" className="rv-muted"><VisibleText text={identity.data.org.name} /></Text></div>
+       <Box miw={0}><Text fw={600} size="sm">Administration</Text><Text size="xs" c="dimmed" truncate title={visibleText(identity.data.org.name)}><VisibleText text={identity.data.org.name} /></Text></Box>
       </Group>
       {companyAdmin && <MantineNavLink component={NavLink} to="/app/admin" end label="Overview" leftSection={<LayoutGrid size={15} aria-hidden="true" />} />}
       <Stack gap="md">

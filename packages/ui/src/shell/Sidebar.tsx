@@ -65,7 +65,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack component="section" aria-labelledby={workHeading} gap={4}>
      <Group px="xs" justify="space-between" wrap="nowrap">
       <Text component="h2" id={workHeading} fz="sm" c="var(--rv-text-muted)" fw={600}>Workspace</Text>
-      {onNavigate === undefined && <NewSessionLink project={currentProject} size={26} />}
+      {onNavigate === undefined && <NewSessionLink project={currentProject} size={30} />}
      </Group>
      <ActiveWork onNavigate={onNavigate} />
     </Stack>

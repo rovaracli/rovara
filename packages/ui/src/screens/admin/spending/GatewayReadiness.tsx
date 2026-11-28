@@ -2,6 +2,7 @@
 // company. It refuses a company with no monthly cap and Cloud picks no default amount, so Spending and the Overview say what to do and link to where the cap is set.
 // Silent when Cloud has no company settings, does not say, or says the gateway is ready: this is a nudge, never an error.
 import { useEffect } from "react";
+import { Button } from "@mantine/core";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GATEWAY_CAP_UNSET, GATEWAY_CAP_WORDS, ORG_SETTINGS_PATH, readSettingsReadiness, type GatewayReadiness } from "../../../api/admin-company.js";
@@ -30,7 +31,7 @@ export function useGatewayReadiness(): GatewayReadiness | undefined {
 export function GatewayReadinessBanner({ readiness }: { readiness: GatewayReadiness | undefined }) {
  if (readiness === undefined || readiness.ready) return null;
  const known = readiness.reason === GATEWAY_CAP_UNSET;
- return <Banner tone="warning" title={known ? GATEWAY_CAP_WORDS : "The model gateway isn't ready for this company"} action={<Link className="rv-button rv-button-secondary" to={known ? "/app/admin/ai-spending" : "/app/admin/settings"}>{known ? "Set the monthly limit" : "Open Company settings"}</Link>}>
+ return <Banner tone="warning" title={known ? GATEWAY_CAP_WORDS : "The model gateway isn't ready for this company"} action={<Button component={Link} variant="default" flex="0 0 auto" to={known ? "/app/admin/ai-spending" : "/app/admin/settings"}>{known ? "Set the monthly limit" : "Open Company settings"}</Button>}>
   <p>{known ? "Tasks can't use Rovara's model gateway until the company has a monthly limit. Rovara picks no amount for you." : <VisibleText text={readiness.message} />}</p>
  </Banner>;
 }

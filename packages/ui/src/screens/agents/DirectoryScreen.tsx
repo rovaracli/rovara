@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Button as MantineButton, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
-import { Plus, Workflow } from "lucide-react";
+import { Anchor, Button as MantineButton, Flex, Group, Paper, Stack, Tabs, Text, TextInput, ThemeIcon } from "@mantine/core";
+import { Plus, Search, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentIdSchema, AgentScopeSchema } from "@agentx/contracts/web";
@@ -10,7 +10,6 @@ import { paths } from "../../paths.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Dialog } from "../../design/Dialog.js";
-import { TextField } from "../../design/TextField.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -41,17 +40,19 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
  const members = useAgentMembers(read.data !== undefined && !read.isError), memberNames = new Map(members.isError ? [] : members.data?.members.map(member => [member.developerId, member.name]));
  const agents = (read.isError ? [] : read.data?.agents ?? []).filter(agent => !denied.has(agent.agentId)), agentNames = new Map(agents.map(agent => [agent.agentId, agent.name])), filtered = agents.filter(agent => (agent.name + " " + agent.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  function update(key: string, value: string) { const next = new URLSearchParams(params);if (value) next.set(key, value);else next.delete(key);setParams(next, { replace: true }); }
- return <Stack renderRoot={props => <section {...props} ref={root} />} maw={1160} mx="auto" gap="md">
+ return <Stack renderRoot={props => <section {...props} ref={root} />} maw={1160} mx="auto" gap="md" className="rv-agent-directory">
   <PageHeader title="Agent directory" description="Find a method your team can use, inspect it, and put it to work."
    actions={<MantineButton className="rv-agent-new" component={Link} to={paths.newAgent} leftSection={<Plus size={16} aria-hidden="true" />}>New agent</MantineButton>} />
-  <Paper withBorder p="md" className="rv-agent-toolbar">
-   <Group justify="space-between" align="flex-end" gap="md">
+  <Paper withBorder px="sm" py="xs" className="rv-agent-toolbar">
+   <Group justify="space-between" align="center" gap="sm">
     {/* A project roster already has a scope. */}
     {project === undefined && <Tabs value={currentScope} onChange={value => { if (value !== null) update("scope", value); }}>
      <Tabs.List aria-label="Agent scope">{scopes.map(item => <Tabs.Tab key={item.value} value={item.value}>{item.label}</Tabs.Tab>)}</Tabs.List>
      {scopes.map(item => <Tabs.Panel key={item.value} value={item.value}>{null}</Tabs.Panel>)}
     </Tabs>}
-    <TextField label="Find in these workflows" type="search" placeholder="Search workflows" value={search} onChange={event => update("q", event.target.value)} />
+    <TextInput label="Find in these workflows" labelProps={{ className: "rv-visually-hidden" }} type="search"
+     placeholder="Search workflows" leftSection={<Search size={15} aria-hidden="true" />} w={250} maw="100%"
+     value={search} onChange={event => update("q", event.target.value)} />
    </Group>
   </Paper>
   {denied.size > 0 && <p>Some workflows are no longer available. <Button variant="quiet" busy={read.isFetching} onClick={() => { void refresh(); }}>Refresh workflows</Button></p>}
@@ -66,8 +67,8 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
      <Stack gap={9}>
       <Group gap={10} wrap="nowrap">
        <ThemeIcon variant="light" size={34}><Workflow size={17} aria-hidden="true" /></ThemeIcon>
-       <h2>{AgentIdSchema.safeParse(agent.agentId).success ? <Link to={paths.agent(agent.agentId) + location.search}
-        state={{ fromDirectory: true }} onClick={event => { opener.current = event.currentTarget; }}><VisibleText text={agent.name} /></Link>
+       <h2>{AgentIdSchema.safeParse(agent.agentId).success ? <Anchor component={Link} inherit c="var(--mantine-color-indigo-light-color)" underline="always" to={paths.agent(agent.agentId) + location.search}
+        state={{ fromDirectory: true }} onClick={event => { opener.current = event.currentTarget; }}><VisibleText text={agent.name} /></Anchor>
         : <VisibleText text={agent.name} />}</h2>
       </Group>
       <p><VisibleText text={agent.description} /></p>
