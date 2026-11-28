@@ -9,7 +9,7 @@ import { StatusChip } from "../../design/StatusChip.js";
 import { StatusDot } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { clockTime } from "./task-time.js";
-import "../../design/parts/shell-gallery.css";
+import "../../design/parts/task-parts.css";
 import "./talk.css";
 import "./task-page.css";
 export type ReadSession = ReturnType<typeof SessionViewReaderSchema.parse>;

@@ -32,7 +32,6 @@ const g1 = (path: CompanyAdminReadPath): RouteObject => companyAdminReadRoute(pa
 const g2 = (path: CompanyMoneyAiReadPath, at: string): RouteObject => ({ ...companyMoneyAiReadRoute(path), path: at });
 export function appRoutes(features: AppNav["features"]): RouteObject[] {
  const children: RouteObject[] = [
- { path: "design-system", handle: { bleed: true }, lazy: async () => ({ Component: (await import("./design/DesignSystemGallery.js")).DesignSystemGallery }) },
  { index: true, lazy: async () => ({ Component: (await import("./screens/home/HomeScreen.js")).HomeScreen }) },
  // WIRING-3 (DEC 254zzz386): the rebuilt Work and Inbox own the real routes. Work stays at /app/live; the old split-inbox screens are retired.
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },

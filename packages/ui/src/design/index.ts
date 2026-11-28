@@ -1,4 +1,3 @@
-export { DesignSystemGallery } from "./DesignSystemGallery.js";
 export { StatusChip } from "./StatusChip.js";
 export type { StatusChipProps, StatusChipState } from "./StatusChip.js";
 export { DecisionFrame } from "./DecisionFrame.js";

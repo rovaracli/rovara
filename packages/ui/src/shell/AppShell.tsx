@@ -32,9 +32,8 @@ function WorkspaceShell() {
  const [collapsed, setCollapsedState] = useState(() => storedCollapsed(host)), toggle = useRef<HTMLButtonElement>(null);
  const nav = useQuery({ queryKey: ["nav"], queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema) });
  const ready = nav.data !== undefined;
- const sheet = location.pathname === "/app/design-system";
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
- const desktop = wide && !sheet;
+ const desktop = wide;
  useEffect(() => { main.current?.querySelector<HTMLElement>("h1")?.focus(); }, [location.pathname, ready]);
  function setCollapsed(next: boolean) {
   setCollapsedState(next);try { host.storage.set(SIDEBAR_STORAGE_KEY, next ? "collapsed" : "open"); } catch { /* A blocked store does not prevent collapsing the sidebar. */ }
@@ -44,7 +43,7 @@ function WorkspaceShell() {
  if (nav.isPending) return <Skeleton label="Loading workspace" />;
  if (nav.data === undefined) return <PageError error={nav.error} reload={() => host.navigate(host.currentPath())} />;
  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
- return <Flex direction={desktop ? "row" : "column"} mih="100dvh" bg="var(--rv-bg)" c="var(--rv-text)" className={sheet ? "rv-app-shell rv-shell-sheet" : "rv-app-shell"}
+ return <Flex direction={desktop ? "row" : "column"} mih="100dvh" bg="var(--rv-bg)" c="var(--rv-text)" className="rv-app-shell"
   data-sidebar={collapsed ? "collapsed" : "open"} data-mobile={!desktop}>
   <a className="rv-skip-link" href="#main">Skip to main content</a>
   <Group component="header" className="rv-shell-header" display={desktop ? "none" : undefined} h={52} px="md" justify="space-between" bg="var(--rv-bg-raised)">

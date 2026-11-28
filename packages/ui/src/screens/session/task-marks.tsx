@@ -1,4 +1,4 @@
-import "../../design/parts/shell-gallery.css";
+import "../../design/parts/task-parts.css";
 
 export type TaskMarkKind = "done" | "running" | "next" | "attention" | "chat" | "chevron" | "lock" | "pause";
 /** The shared shell's small state marks (done tick, running arc, next ring, attention, chat, chevron, lock); decorative, the row's words carry the state. */

@@ -26,6 +26,6 @@ describe("Stop wording census", () => {
   });
   it("the hosted Stop sentence is written once, in stop-note.ts", () => {
     const hits = files.filter(({ text }) => text.includes("Its files are kept; Retry continues from them.")).map(({ path }) => path.replace(ROOT, ""));
-    expect(hits.sort()).toEqual(["/ui/src/design/parts/shell-gallery-scenes.tsx", "/ui/src/screens/session/stop-note.ts"]);
+    expect(hits.sort()).toEqual(["/ui/src/screens/session/stop-note.ts"]);
   });
 });
