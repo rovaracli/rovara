@@ -2,7 +2,6 @@
    Section order, row metrics and phone folding follow the approved page boards (boards-v2). Mounted lazily on /app/account by LazyPages; registered in scripts/ui-copy-assets.mjs. */
 .g5-account-setup-read{--g5-mono:SFMono-Regular,Menlo,Consolas,ui-monospace,monospace;color:var(--rv-text);font:400 var(--rv-font-md)/1.5 var(--rv-font-ui);min-width:0;overflow-wrap:anywhere}
 .g5-account-setup-read *{box-sizing:border-box}
-.g5-state{display:flex;flex-direction:column;align-items:stretch;gap:var(--rv-space-5);min-width:0;max-width:calc(var(--rv-reading-width, 760px) + 312px + var(--rv-space-7))}
 .g5-state>.rv-page-header,.g5-stack>.rv-page-header{margin-bottom:0}
 .g5-stack{display:flex;flex-direction:column;gap:var(--rv-space-5);min-width:0}
 .g5-main{display:flex;flex-direction:column;min-width:0;max-width:var(--rv-reading-width, 760px)}
@@ -12,10 +11,6 @@
 .g5-side .g5-facts>div{grid-template-columns:minmax(0,1fr) auto;gap:var(--rv-space-3)}
 .g5-side .g5-facts dd{text-align:right}
 .g5-cols>aside p{margin:0;font-size:var(--rv-font-lg);line-height:1.6;color:var(--rv-text-muted)}
-
-@media(min-width:1024px){
- .g5-state>.g5-main{max-width:960px}
-}
 
 /* Project frame stand-in: the project page owns the real header and tabs */
 .g5-frame{display:flex;flex-direction:column;gap:var(--rv-space-4);min-width:0}
@@ -273,7 +268,6 @@
  .g5-cols{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:639px){
- .g5-state,.g5-stack{gap:var(--rv-space-4)}
  .g5-h>h2,.g5-section>h2{font-size:17px}
  .g5-tabs{gap:var(--rv-space-4)}
  .g5-tabs li{font-size:12px}

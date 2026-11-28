@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Paper } from "@mantine/core";
+import { Box, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -70,6 +71,7 @@ function SessionStream({ id }: { id: string }) {
  const [connection, setConnection] = useState("connecting");
  const activity = useSessionActivity(id, visible && ready), [panel, setPanel] = useRailPanel();
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
+ const wide = useMediaQuery("(min-width: 1180px)", false, { getInitialValueInEffect: false });
  const active = session !== undefined && ACTIVE.has(session.status);
  useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(session.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
@@ -92,25 +94,32 @@ function SessionStream({ id }: { id: string }) {
 
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
- const controls = <div className="rv-stream-controls">
+ const controls = <Group gap="xs">
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
- </div>;
+ </Group>;
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
- return <section className="rv-stream" data-testid="session-stream" data-panel={panel}>
+ return <Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <SessionRail session={session} task={task} detailsHref={details} open={panel} onOpen={setPanel} />
-  <div className="rv-stream-main">
-  {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-  <StreamLog session={session} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
-  <div className="rv-stream-dock" data-testid="session-dock">
-   {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
-   <h2 className="rv-visually-hidden">What needs you</h2>
-   <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />
-  </div>
-  <div ref={followEnd} className="rv-stream-end" />
-  </div>
- </section>;
+  <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
+   <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
+    pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
+    <ScrollArea.Autosize mah={wide ? "calc(100dvh - 48px)" : undefined} scrollbars="y" type="auto">
+     <SessionRail session={session} task={task} detailsHref={details} open={panel} onOpen={setPanel} />
+    </ScrollArea.Autosize>
+   </Box>
+   <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
+    {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
+    <StreamLog session={session} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    <div className="rv-stream-dock" data-testid="session-dock">
+     {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
+     <h2 className="rv-visually-hidden">What needs you</h2>
+     <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />
+    </div>
+    <div ref={followEnd} className="rv-stream-end" />
+   </Stack>
+  </Flex>
+ </Stack>;
 }
 
 type StreamEvent = ReturnType<typeof useSessionTimeline>["events"][number];

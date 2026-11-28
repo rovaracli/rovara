@@ -1,4 +1,5 @@
-import { Button, Checkbox, Input, NativeSelect, NavLink, Paper, Switch, Table, Tabs, Textarea, Title } from "@mantine/core";
+import { Button, Checkbox, Flex, Input, NativeSelect, NavLink, Paper, Switch, Table, Tabs, Textarea, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import type { CheckboxProps } from "./Checkbox.js";
@@ -13,6 +14,11 @@ function MantineButton({ className, color, disabled, ...props }: ComponentProps<
 
 function MantineHeading(props: ComponentProps<"h1">) {
  return <Title order={1} {...props} className="rv-mantine-heading" />;
+}
+
+function MantineHeader(props: Omit<ComponentProps<"header">, "ref">) {
+ const wide = useMediaQuery("(min-width: 640px)", true, { getInitialValueInEffect: false });
+ return <Flex component="header" direction={wide ? "row" : "column"} wrap="wrap" justify="space-between" align="flex-start" gap="md" {...props} />;
 }
 
 function MantineInput({ id, className, disabled, required, ref, ...props }: ComponentProps<"input">) {
@@ -71,7 +77,7 @@ function MantineTable(props: ComponentProps<"table">) {
 }
 
 const controls = {
- Article: MantineArticle, Button: MantineButton, Checkbox: MantineCheckbox, Heading: MantineHeading, Input: MantineInput,
+ Article: MantineArticle, Button: MantineButton, Checkbox: MantineCheckbox, Header: MantineHeader, Heading: MantineHeading, Input: MantineInput,
  List: MantineList, NavLink: MantineNavLink, Panel: MantinePanel, Select: MantineSelect, Switch: MantineSwitch,
  Table: MantineTable, Tabs: MantineTabs, Textarea: MantineTextarea,
 };

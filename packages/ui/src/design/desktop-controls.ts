@@ -10,6 +10,7 @@ export const DesktopControls = createContext<{
  Article: "article" | ComponentType<ComponentProps<"article">>;
  Button: "button" | ComponentType<ComponentProps<"button">>;
  Checkbox: ComponentType<CheckboxProps> | null;
+ Header: "header" | ComponentType<Omit<ComponentProps<"header">, "ref">>;
  Heading: "h1" | ComponentType<ComponentProps<"h1">>;
  Input: "input" | ComponentType<ComponentProps<"input">>;
  List: "ul" | ComponentType<ComponentProps<"ul">>;
@@ -20,6 +21,6 @@ export const DesktopControls = createContext<{
  Table: "table" | ComponentType<ComponentProps<"table">>;
  Tabs: ComponentType<TabsProps> | null;
  Textarea: "textarea" | ComponentType<Omit<ComponentProps<"textarea">, "size">>;
-}>({ Article: "article", Button: "button", Checkbox: null, Heading: "h1", Input: "input", List: "ul", NavLink: Link, Panel: "section", Select: "select", Switch: null, Table: "table", Tabs: null, Textarea: "textarea" });
+}>({ Article: "article", Button: "button", Checkbox: null, Header: "header", Heading: "h1", Input: "input", List: "ul", NavLink: Link, Panel: "section", Select: "select", Switch: null, Table: "table", Tabs: null, Textarea: "textarea" });
 
 export function useDesktopControls() { return useContext(DesktopControls); }

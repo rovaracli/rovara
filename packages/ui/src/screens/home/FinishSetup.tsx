@@ -1,11 +1,13 @@
 // Guided onboarding PR 9 (design section 1 and section 4 "empty states"): on Home, a "Finish setting up" card for each of the person's first projects whose
 // checklist isn't done yet (read from Code's real state, never a saved position), and the empty state that points to the next step when there is no project:
 // "Pick repos" for a company owner or admin, "Ask your company's admins to add you" for anyone else (no admin is named: the member list is admin-only).
+import { Box } from "@mantine/core";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useNav } from "../account/use-nav.js";
 import { setupChecklistKey, useSetupChecklistApi } from "../../api/setup-checklist.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
 /** How many projects Home asks about (each is one read). */
@@ -16,7 +18,7 @@ function AskAdmins() {
  return <>Ask your company's admins to add you to a project.</>;
 }
 
-export function FinishSetup() {
+export function FinishSetup({ compact = false }: { compact?: boolean }) {
  const { Article } = useDesktopControls();
  const nav = useNav(), api = useSetupChecklistApi();
  const projects = (nav?.projects ?? []).slice(0, FINISH_SETUP_PROJECTS).map(project => project.name);
@@ -28,9 +30,9 @@ export function FinishSetup() {
  }
  const unfinished = reads.flatMap((read, index) => read.data !== undefined && read.data.progress.percent < 100 ? [{ project: projects[index]!, data: read.data }] : []);
  if (unfinished.length === 0) return null;
- return <aside className="rv-home-setup" aria-label="Project setup"><ol className="rv-attention-list" aria-label="Finish setting up">{unfinished.map(({ project, data }) => <li key={project} className="rv-attention-row" data-testid="home-finish-setup"><Article><div className="rv-attention-content">
+ return <MantineAppearance><Box component="aside" w={compact ? "clamp(250px, 32%, 360px)" : "100%"} flex="0 0 auto" className="rv-home-setup" aria-label="Project setup"><ol className="rv-attention-list" aria-label="Finish setting up">{unfinished.map(({ project, data }) => <li key={project} className="rv-attention-row" data-testid="home-finish-setup"><Article><div className="rv-attention-content">
   <h2>Finish setting up <VisibleText text={project} /></h2>
   <p className="rv-attention-reason">{data.progress.percent}% done.{data.progress.nextRequired === null ? "" : " Next: " + NEXT_WORDS[data.progress.nextRequired] + "."}</p>
- </div><div className="rv-attention-actions"><Link className="rv-attention-open" to={"/app/projects/" + encodeURIComponent(project)}>Open checklist</Link></div></Article></li>)}</ol></aside>;
+ </div><div className="rv-attention-actions"><Link className="rv-attention-open" to={"/app/projects/" + encodeURIComponent(project)}>Open checklist</Link></div></Article></li>)}</ol></Box></MantineAppearance>;
 }
 const NEXT_WORDS: Readonly<Record<string, string>> = Object.freeze({ repos: "add a repo", setupRun: "review and approve the setup", evalConfirm: "review your AI evals", aiAndSpend: "connect an AI key or choose Rovara's AI", firstTask: "start your first task" });

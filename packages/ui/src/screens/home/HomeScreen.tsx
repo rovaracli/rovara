@@ -1,3 +1,5 @@
+import { Box, Flex } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
@@ -34,6 +36,7 @@ export function HomeScreen() {
 
 function HomeContent() {
  const host = useAppHost(), query = useQueryClient(), home = useHome(), announce = useAnnounce(), previous = useRef<Array<{ cardId: string; title: string }> | undefined>(undefined);
+ const wide = useMediaQuery("(min-width: 1120px)", false, { getInitialValueInEffect: false });
  const cards = home.isError ? undefined : home.data?.cards, total = home.data?.total ?? 0, ready = cards !== undefined;
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
  useEffect(() => {
@@ -45,8 +48,8 @@ function HomeContent() {
   <PageHeader title="Home" {...(cards !== undefined && total > 0 ? { description: `${total} ${total === 1 ? "thing needs" : "things need"} you` } : {})} />
   <Suspense fallback={null}><TeammateWelcome /></Suspense>
   <Suspense fallback={null}><HomeNotices /></Suspense>
-  <div className="rv-home-layout">
-   <div className="rv-home-attention">
+  <Flex direction={wide ? "row" : "column"} gap="xl" align="flex-start">
+   <Box flex={wide ? "1 1 0" : undefined} w={wide ? undefined : "100%"} miw={0} className="rv-home-attention">
     <Suspense fallback={null}><NeedsYou showRetry={!home.isError} /></Suspense>
     <Suspense fallback={null}><HomeQuestions /></Suspense>
     {home.isPending && <Skeleton label="Loading what needs you" />}
@@ -56,8 +59,8 @@ function HomeContent() {
     {cards !== undefined && total > cards.length && <p className="rv-muted">Showing {cards.length} of {total}</p>}
     {cards !== undefined && cards.length > 0 && <ol className="rv-attention-list" aria-label="What needs you">{cards.map(card => <HomeCard key={card.cardId} card={card} />)}</ol>}
     {ready && <Suspense fallback={null}><InvolvedHome /></Suspense>}
-   </div>
-   <Suspense fallback={null}><FinishSetup /></Suspense>
-  </div>
+   </Box>
+   <Suspense fallback={null}><FinishSetup compact={wide} /></Suspense>
+  </Flex>
  </section>;
 }

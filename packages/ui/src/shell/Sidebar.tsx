@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { NavLink } from "react-router";
-import { ActionIcon, Badge, Group, NavLink as MantineNavLink, Stack, Text } from "@mantine/core";
+import { ActionIcon, Badge, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
 import { FolderGit2, House, Inbox, ListTodo, Plus, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
@@ -33,48 +33,52 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
    variant="subtle" aria-label={item.label} title={item.label} {...navigateProps}><item.icon {...iconProps} /></ActionIcon>)}
  </Stack>;
  const shared = nav.shared.agents.length + nav.shared.sessions.length > 0;
- return <nav aria-label="Workspace" className="rv-sidebar-nav">
-  <Stack gap={3} className="rv-sidebar-primary">
-   {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
-    aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-    rightSection={item.count > 0 || item.name === "Inbox" ? <Badge className="rv-nav-count" variant="light" size="sm"
-     aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})} hidden={item.count === 0}>{item.count || ""}</Badge> : undefined} />)}
-  </Stack>
-  <section aria-labelledby={projectsHeading} className="rv-sidebar-projects">
-   <Group className="rv-sidebar-heading" justify="space-between" wrap="nowrap">
-    <h2 id={projectsHeading}>Projects</h2>
-    <ActionIcon component={NavLink} to={paths.onboard} {...navigateProps} variant="subtle" size={26}
-     className="rv-sidebar-add" aria-label="Onboard a project" title="Onboard a project"><Plus {...iconProps} /></ActionIcon>
-   </Group>
-   <div className="rv-sidebar-scroll rv-sidebar-projects-list">
-    {nav.projects.map(project => <div key={project.name} className="rv-nav-project">
-     <MantineNavLink component={NavLink} to={paths.project(project.name)} {...navigateProps} leftSection={<FolderGit2 {...iconProps} />}
-      label={<VisibleText text={project.name} />} />
-     {project.agents.map(agent => <MantineNavLink key={agent.agentId} component={NavLink} to={paths.agent(agent.agentId)}
-      className="rv-nav-agent" {...navigateProps} label={<VisibleText text={agent.name} />} leftSection={<Workflow {...iconProps} />}
-      description={agent.running > 0 || agent.needsYou > 0 ? <span className="rv-nav-agent-status">
-       {agent.running > 0 && <StatusDot status="running" words={`${agent.running} running`} />}
-       {agent.needsYou > 0 && <StatusDot status="needs_person" words={`${agent.needsYou} needs you`} />}
-      </span> : undefined} />)}
-    </div>)}
-    {nav.projects.length === 0 && <Text size="sm" className="rv-nav-hint">No projects yet.</Text>}
-   </div>
-  </section>
-  <section aria-labelledby={workHeading} className="rv-sidebar-work">
-   <div className="rv-sidebar-heading"><h2 id={workHeading}>Workspace</h2></div>
-   <ActiveWork onNavigate={onNavigate} />
-  </section>
-  {shared && <section aria-labelledby={sharedHeading} className="rv-sidebar-shared">
-   <div className="rv-sidebar-heading"><h2 id={sharedHeading}>Shared with me</h2></div>
-   <div className="rv-sidebar-scroll">
-    {nav.shared.agents.map(agent => <MantineNavLink key={agent.agentId} component={NavLink} to={paths.agent(agent.agentId)}
-     {...navigateProps} label={<VisibleText text={agent.name} />} />)}
-    {nav.shared.sessions.map(session => <MantineNavLink key={session.sessionId} component={NavLink} to={paths.session(session.sessionId)}
-     {...navigateProps} label={<VisibleText text={session.title} />} />)}
-   </div>
-  </section>}
+ return <Stack component="nav" aria-label="Workspace" className="rv-sidebar-nav" gap="sm" mih={0} flex={1}>
+  <ScrollArea type="auto" scrollbars="y" flex="1 1 auto" mih={0} overscrollBehavior="contain">
+   <Stack gap="md">
+    <Stack gap={3} className="rv-sidebar-primary">
+     {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
+      aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
+      rightSection={item.count > 0 || item.name === "Inbox" ? <Badge className="rv-nav-count" variant="light" size="sm"
+       aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})} hidden={item.count === 0}>{item.count || ""}</Badge> : undefined} />)}
+    </Stack>
+    <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
+     <Group px="xs" mih={26} justify="space-between" wrap="nowrap">
+      <Text component="h2" id={projectsHeading} fz="sm" c="var(--rv-text-muted)" fw={600}>Projects</Text>
+      <ActionIcon component={NavLink} to={paths.onboard} {...navigateProps} variant="subtle" size={26}
+       className="rv-sidebar-add" aria-label="Onboard a project" title="Onboard a project"><Plus {...iconProps} /></ActionIcon>
+     </Group>
+     <div>
+      {nav.projects.map(project => <div key={project.name} className="rv-nav-project">
+       <MantineNavLink component={NavLink} to={paths.project(project.name)} {...navigateProps} leftSection={<FolderGit2 {...iconProps} />}
+        label={<VisibleText text={project.name} />} />
+       {project.agents.map(agent => <MantineNavLink key={agent.agentId} component={NavLink} to={paths.agent(agent.agentId)}
+        className="rv-nav-agent" {...navigateProps} label={<VisibleText text={agent.name} />} leftSection={<Workflow {...iconProps} />}
+        description={agent.running > 0 || agent.needsYou > 0 ? <span className="rv-nav-agent-status">
+         {agent.running > 0 && <StatusDot status="running" words={`${agent.running} running`} />}
+         {agent.needsYou > 0 && <StatusDot status="needs_person" words={`${agent.needsYou} needs you`} />}
+        </span> : undefined} />)}
+      </div>)}
+      {nav.projects.length === 0 && <Text size="sm" className="rv-nav-hint">No projects yet.</Text>}
+     </div>
+    </Stack>
+    <Stack component="section" aria-labelledby={workHeading} gap={4}>
+     <Text component="h2" id={workHeading} px="xs" fz="sm" c="var(--rv-text-muted)" fw={600}>Workspace</Text>
+     <ActiveWork onNavigate={onNavigate} />
+    </Stack>
+    {shared && <Stack component="section" aria-labelledby={sharedHeading} gap={4}>
+     <Text component="h2" id={sharedHeading} px="xs" fz="sm" c="var(--rv-text-muted)" fw={600}>Shared with me</Text>
+     <div>
+      {nav.shared.agents.map(agent => <MantineNavLink key={agent.agentId} component={NavLink} to={paths.agent(agent.agentId)}
+       {...navigateProps} label={<VisibleText text={agent.name} />} />)}
+      {nav.shared.sessions.map(session => <MantineNavLink key={session.sessionId} component={NavLink} to={paths.session(session.sessionId)}
+       {...navigateProps} label={<VisibleText text={session.title} />} />)}
+     </div>
+    </Stack>}
+   </Stack>
+  </ScrollArea>
   <AccountMenu nav={nav} onNavigate={onNavigate} agentDirectoryOffered={agentDirectoryOffered} />
- </nav>;
+ </Stack>;
 }
 
 function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
@@ -85,7 +89,7 @@ function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  const rows = tasks.data.map(task => workRow(task, undefined, now)).filter(row => row.group !== "done" && row.group !== "stopped")
   .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
  if (rows.length === 0) return <Text size="sm" className="rv-nav-hint">Nothing active.</Text>;
- return <div className="rv-sidebar-scroll rv-sidebar-work-list">
+ return <div className="rv-sidebar-work-list">
   {rows.map(row => <MantineNavLink key={row.id} component={NavLink} to={paths.session(row.task.sessionId ?? row.id)}
    {...navigateProps} className="rv-nav-task" leftSection={<ToneDot tone={row.tone} words={row.line} />}
    label={<span className="rv-nav-task-title"><VisibleText text={row.title} /></span>}

@@ -1,3 +1,4 @@
+import { Stack } from "@mantine/core";
 // "Your GitHub account" (L4-GH, board personal-github / mock 25c): link the GitHub account that is yours, so Rovara knows which commits and pull requests are yours.
 // It is not a way to sign in (that is "Sign-in methods" on Account). Connecting sends you to GitHub and back; Cloud's server keeps the state, the browser only gets
 // GitHub's address. G5 ship: the read, Connect, Unlink and the landing words are the live Account section's (same handlers, same refusals), on this page.
@@ -71,7 +72,7 @@ export function GithubAccountReadScreen() {
  return <>
   <PageHeader title="Your GitHub account" breadcrumbs={[{ label: "Account", href: "/app/account" }, { label: "Your GitHub account" }]} {...(description === "" ? {} : { description })} />
   <ReconnectingLine />
-  <section className="g5-main g5-stack" aria-label="Your GitHub account">
+  <Stack component="section" gap="lg" miw={0} aria-label="Your GitHub account">
    <p className="g5-lede" style={{ margin: 0 }}>Linking tells Rovara which GitHub account is you, so your review comments, approvals and commits on {me.org.name}&apos;s pull requests count as yours.</p>
    {notice !== undefined && <Notice tone={notice.tone === "ok" ? "ok" : "bad"} testId="github-link-notice">{notice.text}</Notice>}
    {github.isError && isNotConnected(github.error) ? <Rows label="GitHub link"><NotOnCode what="Your GitHub account" row level={2} /></Rows>
@@ -91,7 +92,7 @@ export function GithubAccountReadScreen() {
       <Foot>You can link again at any time.</Foot>
      </>}
     </>}</ReadState>}
-  </section>
+  </Stack>
   <Dialog className="g5-dialog" title="Connect your GitHub?" description="You go to GitHub to prove the account is yours, then come back here." open={connecting} onOpenChange={next => { if (!next) close(); }}>
    <div className="g5-dialog-actions"><Button variant="primary" busy={busy} onClick={() => { void start(); }}>Continue to GitHub</Button></div>
    {problem !== undefined && <p role="alert" className="g5-dialog-alert"><VisibleText text={problem} /></p>}

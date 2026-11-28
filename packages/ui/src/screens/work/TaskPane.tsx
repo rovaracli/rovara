@@ -1,3 +1,5 @@
+import { Box, Flex } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { openQuestionsOf } from "../session/UnderstandQuestions.js";
 import { useTaskAction } from "../../api/task-action.js";
 import { useAppHost } from "../../host.js";
@@ -15,6 +17,7 @@ import { failedSections, finishedSections, proofRows, sectionState, stageOf, use
 import { Button } from "../../design/Button.js";
 import { DecisionCard, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { DecisionFrame } from "../../design/DecisionFrame.js";
 import { TaskTimeline, type TaskTimelineItem } from "../../design/TaskTimeline.js";
 import { STEPS } from "../../api/work.js";
@@ -152,6 +155,8 @@ export interface TaskPaneProps {
  row: WorkRow; decisionsError: unknown; onDecided: (taskId: string) => void;
  /** The task alone on its own page: two columns (the stage on the left; the decision, cost and history on the right), no title of its own (the page has the heading). */
  wide?: boolean;
+ /** Give the conversation room by collapsing the task columns when its tray opens. */
+ conversationOpen?: boolean;
  /** The latest task projection failed; retained steps are last-known context only. */
  pageProjection?: "current" | "stale" | undefined;
  /** Existing session controls and conversation retain their own safety state. */
@@ -178,7 +183,9 @@ export interface TaskPaneProps {
  /** The task runs on a person's laptop: the hosted Stop sentence is not drawn (the Mac Stop dialog says its own true words). */
  onMac?: boolean | undefined;
 }
-export function TaskPane({ compact = false, readOnly = false, row, decisionsError, onDecided, wide = false, fullPage, steer, onComment, design, pageProjection, sessionEntry, primary, pageLocked = false, aboutSummary, aboutExtra, planChange, retryOffered = false, railOverride, onMac = false }: TaskPaneProps) {
+export function TaskPane({ compact = false, readOnly = false, row, decisionsError, onDecided, wide = false, conversationOpen = false, fullPage, steer, onComment, design, pageProjection, sessionEntry, primary, pageLocked = false, aboutSummary, aboutExtra, planChange, retryOffered = false, railOverride, onMac = false }: TaskPaneProps) {
+ const desktop = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
+ const split = desktop && !conversationOpen;
  const registerStop = useRegisterTaskStopSlot(), approvalReceipt = useTaskChip() === "checking";
  const [shown, setShown] = useState<Stage>(), stage = shown ?? stageOf(row.step), query = useQueryClient(), host = useAppHost();
  const answerAction = useTaskAction(host, "plan-answers:" + row.id);
@@ -321,7 +328,8 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   return <article className="rv-task-pane rv-task-composition wide" aria-label={"Task: " + row.title} data-task-id={row.id}>
    <h2 className="rv-visually-hidden">This task</h2>
    <TaskActionNotice key={answerAction.pendingKey} pending={answerAction.pending} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />
-   <div className="rv-task-columns"><div className="rv-task-reading">
+   <MantineAppearance><Flex className="rv-task-columns" direction={split ? "row" : "column"} align="stretch" gap="lg">
+    <Box className="rv-task-reading" miw={0} flex={split ? "1 1 0" : undefined}>
     {primary !== undefined ? <>{primary}<div className="rv-task-session-slot">{sessionEntry}</div></> : !hasDecision && plan.isError && (stage === "spec" || stage === "request") ? <>{guard(stageBody())}<div className="rv-task-session-slot">{sessionEntry}</div>{quiet}</> : hasDecision ? <>{guard(decisionPart)}<div className="rv-task-session-slot">{sessionEntry}</div></> : currentCard ? <>{card}{quiet}</> : <><DecisionFrame as="section" title={row.need ?? run?.currentStep?.name ?? row.line} actions={null} className="rv-task-primary">{guard(stageBody())}</DecisionFrame><div className="rv-task-session-slot">{sessionEntry}</div>{quiet}</>}
     {guard(<>
     {shown !== undefined && stage !== "spec" && stage !== "request" && !currentCard && (hasDecision || primary !== undefined) && <div className="rv-task-selected-section">{stageBody()}</div>}
@@ -330,7 +338,10 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
     {section("Activity", events.isError ? "Activity unavailable" : events.data === undefined ? "Loading activity" : events.data.length === 0 ? "Recorded events appear here" : String(events.data.length) + " recorded events", <>{events.isError && !currentCard && <SectionError error={events.error} label="the activity" retry={() => { void events.refetch(); }} />}<TaskSideCards task={row.task} plan={currentPlan} events={events.data ?? []} /></>)}
     {section("About this task", aboutSummary ?? row.project, <>{aboutExtra}<LessonsUsedCard project={row.project} taskId={row.id} /></>)}
     </>)}
-   </div><div>{guard(context)}</div></div>
+   </Box>
+    <Box miw={0} w={split ? "clamp(220px, 29%, 340px)" : "100%"} flex="0 0 auto"
+     display={conversationOpen ? "none" : "block"}>{guard(context)}</Box>
+   </Flex></MantineAppearance>
   </article>;
  }
  return <article className="rv-task-pane" aria-label={"Task: " + row.title} data-task-id={row.id}>

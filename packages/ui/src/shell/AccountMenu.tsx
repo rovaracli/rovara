@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { Avatar, Menu, UnstyledButton } from "@mantine/core";
+import { Avatar, Divider, Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
 import { ChevronsUpDown } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
@@ -36,13 +36,16 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
   ...(nav.features.usage ? [{ label: "Usage", onSelect: go(paths.usage) }] : []),
   { label: "Log out", onSelect: () => { void signOut(); }, separatorBefore: true },
  ];
- return <div className="rv-sidebar-account">
+ return <Stack className="rv-sidebar-account" gap={6} mt="auto">
+  <Divider color="var(--rv-border)" />
   <Menu position="top-start" width={220} returnFocus hideDetached={false} withinPortal={onNavigate === undefined} transitionProps={{ duration: 0 }}>
    <Menu.Target>
-    <UnstyledButton type="button" className="rv-account-trigger" aria-label="Open account menu" data-testid="account-menu">
-     <Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>
-     <span className="rv-account-name"><VisibleText text={nav.me.name} /></span>
-     <ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />
+    <UnstyledButton type="button" w="100%" mih={40} px="xs" py={4} className="rv-account-trigger" aria-label="Open account menu" data-testid="account-menu">
+     <Group gap="xs" wrap="nowrap">
+      <Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>
+      <Text size="sm" truncate flex={1} miw={0}><VisibleText text={nav.me.name} /></Text>
+      <ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />
+     </Group>
     </UnstyledButton>
    </Menu.Target>
    <Menu.Dropdown className="rv-account-menu">
@@ -53,5 +56,5 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
    </Menu.Dropdown>
   </Menu>
   {error !== undefined && <p role="alert" className="rv-nav-hint"><VisibleText text={error} /></p>}
- </div>;
+ </Stack>;
 }

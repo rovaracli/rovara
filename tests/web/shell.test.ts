@@ -50,8 +50,22 @@ it("follows a project link in the sidebar from an agent page whose profile tray 
  f.close();
 });
 it("opens the workspace menu and returns focus when it closes", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });const menu = screen.getByRole("button", { name: "Open workspace menu" });menu.focus();fireEvent.click(menu);
- expect(await screen.findByRole("dialog", { name: "Workspace" })).toBeTruthy();const ids = [...document.querySelectorAll("[id]")].map(element => element.id);expect(new Set(ids).size).toBe(ids.length);fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());await waitFor(() => expect(document.activeElement).toBe(menu));f.close();
+ vi.stubGlobal("innerWidth", 390);
+ const f = shell();
+ try {
+  await screen.findByRole("heading", { name: "Home" });
+  const menu = screen.getByRole("button", { name: "Open workspace menu" });
+  menu.focus();fireEvent.click(menu);
+  expect(await screen.findByRole("dialog", { name: "Workspace" })).toBeTruthy();
+  const ids = [...document.querySelectorAll("[id]")].map(element => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(menu));
+ } finally {
+  f.close();
+  vi.unstubAllGlobals();
+ }
 });
 it("logs out from the account menu through the host without beginning another sign in", async () => {
  const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Log out" }));

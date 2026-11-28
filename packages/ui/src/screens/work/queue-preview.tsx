@@ -1,11 +1,33 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ActionIcon, Button as MantineButton, Paper } from "@mantine/core";
+import { ActionIcon, Box, Button as MantineButton, Flex, Group, Paper, Stack } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { ChevronLeft } from "lucide-react";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Link } from "react-router";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
+
+export function QueueLayout({ page, heading, children, preview, detailOpen, widePreview = false }: {
+ page: "work" | "inbox";
+ heading: ReactNode;
+ children: ReactNode;
+ preview: ReactNode;
+ detailOpen: boolean;
+ widePreview?: boolean;
+}) {
+ const desktop = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
+ const showDetail = !desktop && detailOpen && preview != null;
+ return <Stack component="section" gap="md" className={`rv-qp rv-${page}-preview`} data-testid={page} data-detail-open={detailOpen} data-peek-wide={page === "work" ? widePreview : undefined}>
+  <Box display={showDetail ? "none" : "block"}>{heading}</Box>
+  <Flex direction={desktop ? "row" : "column"} gap="lg" align="flex-start">
+   <Box className="rv-qp-main" miw={0} flex={desktop ? "1 1 0" : undefined} w={desktop ? undefined : "100%"}
+    display={showDetail ? "none" : "block"}>{children}</Box>
+   {preview != null && <Box display={desktop || showDetail ? "block" : "none"} pos={desktop ? "sticky" : "relative"} top={desktop ? 24 : undefined}
+    w={desktop ? (widePreview ? "clamp(330px, 46%, 600px)" : "clamp(290px, 41%, 500px)") : "100%"} flex="0 0 auto">{preview}</Box>}
+  </Flex>
+ </Stack>;
+}
 
 /** One clock for a screen: relative words stay current without every row running its own timer. */
 export function useNow(intervalMs = 30000): number {
@@ -42,10 +64,10 @@ export function clockTime(at: string): string {
 export interface QueueTab { key: string; label: string; /** Shown only when the read behind it was current; absent means Rovara cannot count it. */ count?: string | undefined }
 /** Filters show counts only when the reads behind them are current. */
 export function QueueTabs({ label, value, items, onSelect }: { label: string; value: string; items: readonly QueueTab[]; onSelect: (key: string) => void }) {
- return <Paper withBorder className="rv-qp-tabs" role="group" aria-label={label}>
+ return <Paper withBorder className="rv-qp-tabs" p={5} mb="md"><Group gap={4} role="group" aria-label={label}>
   {items.map(item => <MantineButton key={item.key} type="button" size="compact-sm" variant={value === item.key ? "light" : "subtle"}
    aria-pressed={value === item.key} onClick={() => onSelect(item.key)}>{item.count === undefined ? item.label : `${item.label} · ${item.count}`}</MantineButton>)}
- </Paper>;
+ </Group></Paper>;
 }
 
 /** The reference of a failed read, with a Copy that never needs anything but the page. */

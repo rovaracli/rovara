@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button as MantineButton, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
+import { Button as MantineButton, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
 import { Plus, Workflow } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -41,7 +41,7 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
  const members = useAgentMembers(read.data !== undefined && !read.isError), memberNames = new Map(members.isError ? [] : members.data?.members.map(member => [member.developerId, member.name]));
  const agents = (read.isError ? [] : read.data?.agents ?? []).filter(agent => !denied.has(agent.agentId)), agentNames = new Map(agents.map(agent => [agent.agentId, agent.name])), filtered = agents.filter(agent => (agent.name + " " + agent.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  function update(key: string, value: string) { const next = new URLSearchParams(params);if (value) next.set(key, value);else next.delete(key);setParams(next, { replace: true }); }
- return <section ref={root} className="rv-agent-directory">
+ return <Stack renderRoot={props => <section {...props} ref={root} />} maw={1160} mx="auto" gap="md">
   <PageHeader title="Agent directory" description="Find a method your team can use, inspect it, and put it to work."
    actions={<MantineButton className="rv-agent-new" component={Link} to={paths.newAgent} leftSection={<Plus size={16} aria-hidden="true" />}>New agent</MantineButton>} />
   <Paper withBorder p="md" className="rv-agent-toolbar">
@@ -60,9 +60,9 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
    <p role="alert" data-testid="load-error"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load workflows. Try again."} /></p>
    <Button onClick={() => { void read.refetch(); }}>Try again</Button>
   </> : <>
-   <Text size="sm" className="rv-muted rv-agent-result-count">{agents.length} available{search ? "; searching only this loaded list" : ""}</Text>
-   <ul className="rv-agent-list" aria-label="Shared workflows">
-    {filtered.map(agent => <Paper key={agent.agentId} component="li" withBorder p="lg">
+   <Text size="sm" className="rv-muted">{agents.length} available{search ? "; searching only this loaded list" : ""}</Text>
+   <Flex component="ul" className="rv-agent-list" aria-label="Shared workflows" wrap="wrap" gap="md" m={0} p={0}>
+    {filtered.map(agent => <Paper key={agent.agentId} component="li" withBorder p="lg" flex="1 1 270px" miw={0} maw={400}>
      <Stack gap={9}>
       <Group gap={10} wrap="nowrap">
        <ThemeIcon variant="light" size={34}><Workflow size={17} aria-hidden="true" /></ThemeIcon>
@@ -82,7 +82,7 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
       {agent.needsLaterConnectors && <p><VisibleText text={agent.needsLaterConnectors} /></p>}
      </Stack>
     </Paper>)}
-   </ul>
+   </Flex>
    {filtered.length === 0 && <Paper withBorder p="lg">{search ? "No loaded workflows match your search." : "No workflows in this view yet."}</Paper>}
   </>}
   <Dialog title={profile.isError ? "Workflow details" : profile.data?.agent.name ?? "Workflow details"} className="rv-agent-profile-tray"
@@ -91,5 +91,5 @@ function DirectoryList({ selected }: { selected: string | undefined }) {
    }}>
    {selected && <AgentProfileScreen key={selected} id={selected} contextual />}
   </Dialog>
- </section>;
+ </Stack>;
 }

@@ -1,3 +1,5 @@
+import { Stack } from "@mantine/core";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { useState, type ReactNode } from "react";
 import { PageHeader } from "../../design/PageHeader.js";
 import { IdentityContext, IdentityFreshContext, PinContext, WroteContext, isFresh, servedFacts, useIdentityRead, type WriteKind } from "./read-model.js";
@@ -15,8 +17,8 @@ export function ReadEntry({ children, title, code = "ACCOUNT-READ-FAILED" }: { c
  const current = who ?? seen, wrote = written !== undefined && written.who === current ? written.kind : undefined;
  const note = (kind: WriteKind) => { if (current !== undefined) setWritten({ kind, who: current }); };
  const pin = (node: ReactNode) => { setPinned(node === null || who === undefined ? undefined : { node, who }); };
- return <section className="g5-account-setup-read" aria-label="Account and setup read view"><PinContext.Provider value={pin}><WroteContext.Provider value={{ wrote, note }}><div className="g5-state">
+ return <MantineAppearance><section className="g5-account-setup-read" aria-label="Account and setup read view"><PinContext.Provider value={pin}><WroteContext.Provider value={{ wrote, note }}><Stack className="g5-state" gap="lg" maw={960} miw={0}>
   {title !== undefined && facts === undefined && <PageHeader title={title} />}
   <ReconnectingFrame><ReadState query={identity} label="your account" variant="page" code={code}>{me => <IdentityContext.Provider value={me} key={`${me.org.orgId}:${me.developer.id}`}><IdentityFreshContext.Provider value={isFresh(identity)}>{children}</IdentityFreshContext.Provider></IdentityContext.Provider>}</ReadState></ReconnectingFrame>
- </div>{pinned !== undefined && pinned.who === who ? pinned.node : null}</WroteContext.Provider></PinContext.Provider></section>;
+ </Stack>{pinned !== undefined && pinned.who === who ? pinned.node : null}</WroteContext.Provider></PinContext.Provider></section></MantineAppearance>;
 }

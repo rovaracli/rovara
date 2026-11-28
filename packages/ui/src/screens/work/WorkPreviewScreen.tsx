@@ -1,4 +1,5 @@
-import { ActionIcon, TextInput } from "@mantine/core";
+import { ActionIcon, Box, Group, TextInput } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { Search } from "lucide-react";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { QueueActions } from "./QueueActions.js";
@@ -22,10 +23,9 @@ import { servedReadState } from "../../api/served-read.js";
 import { StaleReads } from "./StaleReads.js";
 import { AgentsRow } from "./AgentsRow.js";
 import { LessonBatchCard } from "./LessonBatchCard.js";
-import { QueuePeek } from "./queue-preview.js";
 import { WorkPeek } from "./WorkPeek.js";
 import { WorkPreviewList, batchId } from "./WorkPreviewList.js";
-import { BackButton, ErrorBlock, readFailureTodo, readFailureWords, QueueEmpty, QueueTabs, QuietNote, updatedWords, useNow } from "./queue-preview.js";
+import { BackButton, ErrorBlock, readFailureTodo, readFailureWords, QueueEmpty, QueueLayout, QueuePeek, QueueTabs, QuietNote, updatedWords, useNow } from "./queue-preview.js";
 import "./work.css";
 import "./work-preview.css";
 
@@ -44,6 +44,7 @@ function WorkPreviewContent() {
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptInvolved = servedReadState(involved), keptLessons = servedReadState(inbox), keptSpend = servedReadState(spend);
  const query = useQueryClient();
  const [searching, setSearching] = useState(false);
+ const narrow = useMediaQuery("(max-width: 639px)", false, { getInitialValueInEffect: false });
  // The ages and the "waiting over a day" rule are worked out against the clock each time the list or the cards are read again.
  const tasksFresh = tasks.isSuccess && tasks.failureCount === 0, decisionsFresh = decisions.isSuccess && decisions.failureCount === 0;
  const own = useMemo(() => (keptTasks.data === undefined || decisions.isPending ? [] : workRows(keptTasks.data, keptDecisions.data ?? [], new Date())), [keptTasks.data, keptDecisions.data, decisions.isPending]);
@@ -86,17 +87,21 @@ function WorkPreviewContent() {
  const peek = keptTasks.data !== undefined && shownBatch !== undefined ? <QueuePeek key={"lessons:" + shownBatch.project} label="Selected lessons" backLabel="Back to Work" onBack={back} project={shownBatch.project} updated="" title="Review lessons" status={null}><fieldset disabled={!inbox.isSuccess || inbox.failureCount > 0} className="rv-qp-action-fields"><LessonBatchCard batch={shownBatch} frozen={!inbox.isSuccess || inbox.failureCount > 0} onDone={() => { back();void query.invalidateQueries({ queryKey: ["learned", "inbox"] }); }} /></fieldset></QueuePeek>
   : keptTasks.data !== undefined && selected !== undefined ? <WorkPeek key={selected.id} row={selected} now={now} back={back} current={tasksFresh && decisionsFresh} onDecided={onDecided} decisionsError={decisions.isError ? decisions.error : undefined} />
   : wanted !== null && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
- return <section className="rv-qp rv-work-preview" data-testid="work" data-peek={peek !== null} data-peek-wide={shownBatch !== undefined} data-detail-open={wanted !== null && !tasks.isError}>
-  <div ref={heading} tabIndex={-1} className="rv-qp-heading">
-   <PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})}
-    actions={<div className="rv-qp-search">
-     <ActionIcon className="rv-qp-search-toggle" variant="subtle" aria-label="Show search" aria-expanded={searching || search !== ""} onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon>
-     <TextInput className="rv-qp-search-field" wrapperProps={{ "data-open": searching || search !== "" }} type="search" label="Search work" labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work"
-      leftSection={<Search size={15} aria-hidden="true" />} value={search} onChange={event => updateFilter("q", event.currentTarget.value)} />
-    </div>} />
-   {visible.length + visibleBatches.length > 0 && tasksFresh && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is your complete work history.</span></p>}
-  </div>
-  <section className="rv-qp-main" aria-label="Work list">
+ const searchExpanded = searching || search !== "";
+ const searchField = <TextInput w={narrow ? "100%" : 220} mt={narrow ? "sm" : 0} type="search" label="Search work"
+  labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work" leftSection={<Search size={15} aria-hidden="true" />}
+  value={search} onChange={event => updateFilter("q", event.currentTarget.value)} />;
+ const headingContent = <div ref={heading} tabIndex={-1} className="rv-qp-heading">
+  <Group justify="space-between" align="flex-start" wrap="nowrap">
+   <Box miw={0} flex={1}><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})} /></Box>
+   {narrow ? <ActionIcon variant="subtle" size={42} aria-label="Show search" aria-expanded={searchExpanded}
+    onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon> : searchField}
+  </Group>
+  {narrow && searchExpanded && searchField}
+  {visible.length + visibleBatches.length > 0 && tasksFresh && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is your complete work history.</span></p>}
+ </div>;
+ return <QueueLayout page="work" heading={headingContent} preview={peek} widePreview={shownBatch !== undefined} detailOpen={wanted !== null && !tasks.isError}>
+  <section aria-label="Work list">
    {(decisions.isError || involved.isError || inboxFailed || (inbox.isSuccess && inbox.data.unavailable.length > 0)) && !tasks.isPending && <div className="rv-qp-notes">
     {decisions.isError && !tasks.isError && <ErrorBlock testId="decisions-unavailable" title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="WORK-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}><VisibleText text={readFailureWords(decisions.error, "Decisions couldn't be loaded.")} /> This is not a confirmed empty queue.</ErrorBlock>}
     {involved.isError && <QuietNote testId="involved-unavailable" actionLabel="Load shared tasks again" onAction={() => { void involved.refetch(); }}>Tasks you're involved in couldn't be loaded. The rest of the list is incomplete.</QuietNote>}
@@ -110,6 +115,5 @@ function WorkPreviewContent() {
    {listBody}
    {tasksFresh && visible.length > 0 && <p className="rv-qp-hint"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> / <kbd>O</kbd> open</p>}
   </section>
-  {peek}
- </section>;
+ </QueueLayout>;
 }

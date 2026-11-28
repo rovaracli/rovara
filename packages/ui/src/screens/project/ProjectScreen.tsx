@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button, Group, Paper, Stack, Tabs, ThemeIcon, Title } from "@mantine/core";
+import { Button, Flex, Group, Paper, Stack, Tabs, ThemeIcon, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
@@ -54,6 +55,7 @@ export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sou
 }
 
 function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
+ const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const host = useAppHost(), { name } = useParams(), [params, setParams] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  const [connection, setConnection] = useState("connecting");
@@ -93,16 +95,18 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   ...(sourcesTabOffered ? [["sources", "Sources"]] as const : []), ["setup", "Setup"], ["settings", "Settings"],
  ] as const;
  return <section className="rv-project rv-mantine-project">
-  <header className="rv-project-header">
-   <Group gap="md" wrap="nowrap" align="flex-start">
-    <ThemeIcon size={46} radius="md" variant="light"><FolderGit2 size={22} strokeWidth={1.7} aria-hidden="true" /></ThemeIcon>
-    <div className="rv-project-heading">
-     <Title order={1} tabIndex={-1} ref={heading}><VisibleText text={data.project.name} /></Title>
-     {data.project.description !== undefined && <p className="rv-muted"><VisibleText text={data.project.description} /></p>}
-    </div>
+  <Stack component="header" gap="sm" mb="lg" className="rv-project-header">
+   <Group justify="space-between" align="flex-start" gap="md">
+    <Group gap="md" wrap="nowrap" align="flex-start" miw={0}>
+     <ThemeIcon size={46} radius="md" variant="light"><FolderGit2 size={22} strokeWidth={1.7} aria-hidden="true" /></ThemeIcon>
+     <div className="rv-project-heading">
+      <Title order={1} tabIndex={-1} ref={heading}><VisibleText text={data.project.name} /></Title>
+      {data.project.description !== undefined && <p className="rv-muted"><VisibleText text={data.project.description} /></p>}
+     </div>
+    </Group>
+    {data.you.canStartWork && <NewSessionMenu project={project} agents={data.agents} />}
    </Group>
-   {data.you.canStartWork && <NewSessionMenu project={project} agents={data.agents} />}
-   <div className="rv-project-facts">
+   <Group gap="md" className="rv-project-facts">
     {data.project.repositories.map(repository => <span key={repository.fullName} className="rv-project-repo">
      <GitBranch size={14} aria-hidden="true" /><VisibleText text={repository.fullName} />
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
@@ -115,16 +119,16 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      : data.project.setup.status === "unknown" ? <span data-testid="setup-unknown">Setup status unknown. Couldn't read it just now.</span>
      : data.you.canEditSettings ? <Link to={setupLink} data-testid="setup-attention-link">Setup needs attention</Link> : <span>Setup needs attention</span>}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
-   </div>
-  </header>
+   </Group>
+  </Stack>
   {!onSetupTab && <Suspense fallback={null}><SetupRepairCard project={project} /></Suspense>}
   <Tabs value={selected} onChange={value => { if (value !== null) setParams(value === "overview" ? {} : { tab: value }, { replace: true }); }} keepMounted={false}>
    <Tabs.List aria-label="Project" className="rv-project-tabs">
     {tabs.map(([value, label]) => <Tabs.Tab key={value} value={value}>{label}</Tabs.Tab>)}
    </Tabs.List>
    <Tabs.Panel value="overview" keepMounted={!onSetupTab} className="rv-project-overview">
-    <div className="rv-project-overview-grid">
-     <Stack gap="lg" className="rv-project-overview-column">
+    <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
+     <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
       {data.you.canStartWork && <div id="start-work"><StartWorkBox project={project} agents={data.agents} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Your running tasks</Title>
@@ -133,7 +137,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
         : <div className="rv-live-list">{data.running.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</div>}
       </Paper>
      </Stack>
-     <Stack gap="lg" className="rv-project-overview-column">
+     <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>
       <Suspense fallback={null}><ProjectChecklist project={project} /></Suspense>
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Agents on this project</Title>
@@ -154,7 +158,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       </Paper>}
       {data.learning !== undefined && <ProjectRepeatsMetric project={project} learning={data.learning} />}
      </Stack>
-    </div>
+    </Flex>
     {data.orgId !== undefined && <section className="rv-project-section"><h2>{ALLOWED_LIST_NAME}</h2>
      <AllowedWebsites orgId={data.orgId} project={project} available={data.project.name === project && data.project.status === "active" && data.you.canEditSettings && !read.isFetching && !read.isError} />
     </section>}

@@ -1,3 +1,5 @@
+import { Flex, Group, Stack } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
@@ -99,11 +101,18 @@ export function Header({ project, trail, meta, readAt, always = false }: { proje
 
 /** A page lead: heading and one plain paragraph on the left, quiet links on the right (the board's head row). */
 export function HeadRow({ title, text, actions }: { title: string; text?: string; actions?: ReactNode }) {
- return <div className="rv-wsr-headrow"><div className="rv-wsr-intro"><h2>{title}</h2>{text !== undefined && <p>{text}</p>}</div>{actions !== undefined && <div className="rv-wsr-actions">{actions}</div>}</div>;
+ return <Group justify="space-between" align="flex-start" gap="md">
+  <Stack className="rv-wsr-intro" flex="1 1 320px" maw="65ch" gap="xs"><h2>{title}</h2>{text !== undefined && <p>{text}</p>}</Stack>
+  {actions !== undefined && <Group gap="sm" className="rv-wsr-actions">{actions}</Group>}
+ </Group>;
 }
 /** The main column with its side rail (the board's two-column read). */
 export function Two({ children, rail }: { children: ReactNode; rail: ReactNode }) {
- return <div className="rv-wsr-two"><div className="rv-wsr-main">{children}</div><aside className="rv-wsr-rail">{rail}</aside></div>;
+ const wide = useMediaQuery("(min-width: 1151px)", false, { getInitialValueInEffect: false });
+ return <Flex direction={wide ? "row" : "column"} gap="lg">
+  <Stack className="rv-wsr-main" gap="lg" miw={0} flex={wide ? 1 : undefined}>{children}</Stack>
+  <Stack component="aside" w={wide ? "clamp(245px, 28%, 330px)" : undefined} gap="lg" miw={0}>{rail}</Stack>
+ </Flex>;
 }
 export function RailCard({ title, children }: { title: string; children: ReactNode }) {
  return <section className="rv-wsr-railcard" aria-label={title}><h2>{title}</h2><div className="rv-wsr-card">{children}</div></section>;

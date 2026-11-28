@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The sidebar (shell rework): no top bar on a wide screen; Projects (about five rows, the rest scroll), the person's active work newest first under "Workspace",
+// The sidebar: no top bar on a wide screen, projects above the person's active work (newest first) under "Workspace",
 // who is signed in at the foot with a menu of Settings and Log out, and a collapse button whose choice this browser remembers.
 import { expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -36,9 +36,8 @@ it("puts Projects above Workspace and who is signed in at the foot, with no acco
  const f = shell();await screen.findByRole("navigation", { name: "Workspace" });
  const regions = within(sidebar()).getAllByRole("region").map(region => region.getAttribute("aria-labelledby") === null ? "" : document.getElementById(region.getAttribute("aria-labelledby")!)?.textContent);
  expect(regions.slice(0, 2)).toEqual(["Projects", "Workspace"]);
- // Every project is listed; the list is the scroll box that shows about five of them.
- const list = section("Projects").querySelector<HTMLElement>(".rv-sidebar-projects-list")!;
- expect(within(list).getAllByRole("link").map(link => link.textContent)).toEqual(projects.map(project => project.name));
+ const projectLinks = within(section("Projects")).getAllByRole("link").filter(link => link.getAttribute("aria-label") !== "Onboard a project");
+ expect(projectLinks.map(link => link.textContent)).toEqual(projects.map(project => project.name));
  expect(within(section("Projects")).getByRole("link", { name: "Onboard a project" }).getAttribute("href")).toBe("/app/onboard");
  const account = screen.getByTestId("account-menu");
  expect(within(account).getByText("Priya Raman")).toBeTruthy();expect(within(account).getByText("PR")).toBeTruthy();
