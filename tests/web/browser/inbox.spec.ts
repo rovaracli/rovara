@@ -5,7 +5,7 @@ import { InboxPage, PROJECT, ProjectPage, SessionPage, seedInbox } from "./pages
 // The person who signs in is Priya. She starts a task here (so Cloud has a session for it); a second row is for a task she did not start here.
 const RUNNING_TASK = "22222222-2222-4222-8222-222222222222";
 
-test("the inbox lists the person's rows with a badge, opens a task, and marks rows read", async ({ page }, testInfo) => {
+test("the inbox lists the person's rows with a badge, opens a task, and marks rows read", async ({ page }) => {
   const title = `Inbox task ${String(Date.now())}`;
   const project = new ProjectPage(page);
   await project.open(PROJECT);
@@ -25,7 +25,6 @@ test("the inbox lists the person's rows with a badge, opens a task, and marks ro
   await expect(inbox.row(title).getByRole("link")).toHaveAttribute("href", `/s/${sessionId}`);
   await expect(inbox.row("Speed up the search index").getByRole("link")).toHaveAttribute("href", `/t/${RUNNING_TASK}`);
   await expect(page.getByText("Your inbox isn't available on this install yet.")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("inbox-list.png") });
 
   // Opening a row opens the task and marks the row read.
   await inbox.row(title).getByRole("link").click();
@@ -41,16 +40,14 @@ test("the inbox lists the person's rows with a badge, opens a task, and marks ro
   await inbox.markAll.click();
   await expect(inbox.badge).toHaveText("");
   await expect(inbox.markAll).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("inbox-all-read.png") });
 
   // A phone-width screen has no sideways scroll and keeps the rows readable.
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(inbox.rows.first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("inbox-phone.png") });
 });
 
-test("a Code with no inbox hides the badge and the screen says so in one sentence", async ({ page }, testInfo) => {
+test("a Code with no inbox hides the badge and the screen says so in one sentence", async ({ page }) => {
   await seedInbox(page, { off: true });
   try {
     await page.goto("/app");
@@ -61,7 +58,6 @@ test("a Code with no inbox hides the badge and the screen says so in one sentenc
     await expect(inbox.unavailable).toHaveText("Your inbox isn't available on this install yet.");
     await expect(inbox.rows).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("inbox-unavailable.png") });
   } finally {
     await seedInbox(page, { off: false, clear: true });
   }

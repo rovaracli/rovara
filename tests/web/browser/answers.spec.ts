@@ -17,7 +17,7 @@ async function violations(page: Page): Promise<string[]> {
   });
 }
 
-test("the Ask box on the Wiki Ask page answers first, with sources, one wiki link and one fixed button", async ({ page }, testInfo) => {
+test("the Ask box on the Wiki Ask page answers first, with sources, one wiki link and one fixed button", async ({ page }) => {
   await setAnswers(page, PROJECT, { answers: "answered" });
   await new WikiPage(page).openView(PROJECT, "ask");
   const ask = new AskBox(page);
@@ -32,7 +32,6 @@ test("the Ask box on the Wiki Ask page answers first, with sources, one wiki lin
   await expect(ask.answer.getByTestId("answer-not-right")).toBeVisible();
   await expect(ask.answer.getByRole("button", { name: "Start a Quick task" })).toBeVisible();
   await expect(ask.answer).not.toContainText(/\$|cost|confidence/iu);
-  await page.screenshot({ path: testInfo.outputPath("answer-wiki-tab.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
 
@@ -45,13 +44,12 @@ test("'Start a Quick task' from an answer starts the task and opens its page", a
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 });
 
-test("with no model set up the answer is the fixed 'not set up' words and nothing to press", async ({ page }, testInfo) => {
+test("with no model set up the answer is the fixed 'not set up' words and nothing to press", async ({ page }) => {
   await new WikiPage(page).openView(PROJECT, "ask");
   const ask = new AskBox(page);
   await ask.ask("How does a refund reach the customer?");
   await expect(ask.answer).toHaveText("Answers are not set up here yet.");
   await expect(ask.answer.getByRole("button")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("answer-not-set-up.png"), fullPage: true });
 });
 
 test("a Code that does not serve answers shows the fixed words, not a dead end", async ({ page }) => {
@@ -62,7 +60,7 @@ test("a Code that does not serve answers shows the fixed words, not a dead end",
   await expect(ask.error).toHaveText("Answers aren't available on this Rovara yet.");
 });
 
-test("the start box: a small change starts Quick at once; a question is answered and nothing starts; a larger change offers Full", async ({ page }, testInfo) => {
+test("the start box: a small change starts Quick at once; a question is answered and nothing starts; a larger change offers Full", async ({ page }) => {
   const project = new ProjectPage(page);
   await setAnswers(page, PROJECT, { answers: "answered", suggest: { kind: "question", classifier: "ok", pick: "answer" } });
   await project.open(PROJECT);
@@ -70,7 +68,6 @@ test("the start box: a small change starts Quick at once; a question is answered
   await project.start.click();
   await expect(page.getByTestId("answer")).toContainText("Refunds go out to the payment provider");
   await expect(page).not.toHaveURL(SessionPage.SHARE_ADDRESS);
-  await page.screenshot({ path: testInfo.outputPath("start-box-answer.png"), fullPage: true });
 
   await setAnswers(page, PROJECT, { answers: "answered", suggest: { kind: "large_change", classifier: "ok", pick: "full" } });
   await project.open(PROJECT);
@@ -79,7 +76,6 @@ test("the start box: a small change starts Quick at once; a question is answered
   const card = new AskBox(page).card;
   await expect(card).toBeVisible();
   await expect(card.getByTestId("start-choice-full")).toContainText("suggested");
-  await page.screenshot({ path: testInfo.outputPath("start-box-card.png"), fullPage: true });
   await startsInNewTab(page, () => card.getByTestId("start-choice-full").click());
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 
@@ -89,7 +85,7 @@ test("the start box: a small change starts Quick at once; a question is answered
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 });
 
-test("the keyboard asks and reads, and a phone-width screen shows the answer without sideways scrolling", async ({ page }, testInfo) => {
+test("the keyboard asks and reads, and a phone-width screen shows the answer without sideways scrolling", async ({ page }) => {
   await setAnswers(page, PROJECT, { answers: "answered" });
   await page.setViewportSize({ width: 390, height: 844 });
   await new WikiPage(page).openView(PROJECT, "ask");
@@ -99,7 +95,5 @@ test("the keyboard asks and reads, and a phone-width screen shows the answer wit
   await expect(ask.answer).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await page.screenshot({ path: testInfo.outputPath("answer-phone.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.screenshot({ path: testInfo.outputPath("answer-phone-dark.png"), fullPage: true });
 });

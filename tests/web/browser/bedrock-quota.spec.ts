@@ -28,7 +28,7 @@ async function mockBedrock(page: Page) {
 
 for (const scheme of ["light", "dark"] as const) {
   for (const [name, size] of [["1440", { width: 1440, height: 900 }], ["390", { width: 390, height: 844 }]] as const) {
-    test(`the own-Bedrock panel names a model with no quota room, ${name} wide, ${scheme}`, async ({ page }, testInfo) => {
+    test(`the own-Bedrock panel names a model with no quota room, ${name} wide, ${scheme}`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.emulateMedia({ colorScheme: scheme });
       await mockBedrock(page);
@@ -44,7 +44,6 @@ for (const scheme of ["light", "dark"] as const) {
       // The panel itself never runs past the screen (the sources table further down the page is not this change's).
       expect(await panel.evaluate((el) => { const box = el.getBoundingClientRect(); return box.right <= document.documentElement.clientWidth && el.scrollWidth <= el.clientWidth; })).toBe(true);
       await panel.scrollIntoViewIfNeeded();
-      await panel.screenshot({ path: testInfo.outputPath(`bedrock-quota-${name}-${scheme}.png`) });
     });
   }
 }

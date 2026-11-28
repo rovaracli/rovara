@@ -13,7 +13,7 @@ async function open(page: Page) {
   return approval;
 }
 
-test("low risk: the card shows the risk, the changes and the passed check; Approve never sends the person to a sign-in page", async ({ page }, testInfo) => {
+test("low risk: the card shows the risk, the changes and the passed check; Approve never sends the person to a sign-in page", async ({ page }) => {
   await setSetupApply(page, PROJECT, { risk: "low" });
   const approval = await open(page);
   await expect(approval.card.getByTestId("setup-approval-risk")).toContainText("Low risk");
@@ -22,7 +22,6 @@ test("low risk: the card shows the risk, the changes and the passed check; Appro
   await expect(approval.card).not.toContainText("ab12ab12");
   await expect(approval.approve).toBeVisible();
   await expect(approval.reject).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("approval-low.png"), fullPage: true });
   const signIns: string[] = [];
   page.on("request", request => { if (request.url().includes("/v1/auth/browser/authorize")) signIns.push(request.url()); });
   const sent = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith(`/v1/web/projects/${PROJECT}/setup-agent/decide`));
@@ -31,7 +30,7 @@ test("low risk: the card shows the risk, the changes and the passed check; Appro
   expect(signIns).toEqual([]);
 });
 
-test("Approve sends the decision bound to what the card read, and the card gives way to the result", async ({ page }, testInfo) => {
+test("Approve sends the decision bound to what the card read, and the card gives way to the result", async ({ page }) => {
   await setSetupApply(page, PROJECT, { risk: "low" });
   const approval = await open(page);
   await expect(approval.card.getByTestId("setup-approval-fresh")).toHaveCount(0);
@@ -42,14 +41,12 @@ test("Approve sends the decision bound to what the card read, and the card gives
   expect(body.seen.artifactDigest).toMatch(/^[0-9a-f]{64}$/u);
   await expect(approval.decided).toContainText("Approved");
   await expect(approval.card).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("approval-approved.png"), fullPage: true });
 });
 
-test("medium and high risk say why; a person who may not approve gets one line and no Approve button", async ({ page }, testInfo) => {
+test("medium and high risk say why; a person who may not approve gets one line and no Approve button", async ({ page }) => {
   await setSetupApply(page, PROJECT, { risk: "medium", changes: [{ area: "test_mocks", risk: "medium" }] });
   let approval = await open(page);
   await expect(approval.card.getByTestId("setup-approval-risk")).toContainText("Medium risk");
-  await page.screenshot({ path: testInfo.outputPath("approval-medium.png"), fullPage: true });
   await setSetupApply(page, PROJECT, { risk: "high", changes: [{ area: "websites", risk: "high" }, { area: "setup_commands", risk: "low" }], canApprove: false, canReject: true });
   approval = await open(page);
   await expect(approval.card.getByTestId("setup-approval-risk")).toContainText("High risk");
@@ -57,39 +54,35 @@ test("medium and high risk say why; a person who may not approve gets one line a
   await expect(approval.card.getByTestId("setup-approval-who")).toHaveText("A company owner or admin approves high-risk changes.");
   await expect(approval.approve).toHaveCount(0);
   await expect(approval.reject).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("approval-high-cannot-approve.png"), fullPage: true });
   await setSetupApply(page, PROJECT, { risk: "high", changes: [{ area: "websites", risk: "high" }], canApprove: false, canReject: false });
   approval = await open(page);
   await expect(approval.card.getByRole("button", { name: /Approve|Reject/u })).toHaveCount(0);
 });
 
-test("a check that is running or failed offers no decision, only Discard", async ({ page }, testInfo) => {
+test("a check that is running or failed offers no decision, only Discard", async ({ page }) => {
   await setSetupApply(page, PROJECT, { check: "checking" });
   let approval = await open(page);
   await expect(approval.card).toContainText("checking it on a fresh workspace");
   await expect(approval.approve).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("approval-checking.png"), fullPage: true });
   await setSetupApply(page, PROJECT, { check: "failed", failedStep: "npm test" });
   approval = await open(page);
   await expect(approval.card.getByRole("alert")).toContainText("failed");
   await expect(approval.card.getByRole("alert")).toContainText("npm test");
   await expect(approval.approve).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("approval-check-failed.png"), fullPage: true });
   await approval.discard.click();
   await expect(approval.decided).toContainText("Discarded");
 });
 
-test("a candidate that moved shows the fixed refusal and a Refresh", async ({ page }, testInfo) => {
+test("a candidate that moved shows the fixed refusal and a Refresh", async ({ page }) => {
   await setSetupApply(page, PROJECT, { risk: "low", moved: true });
   const approval = await open(page);
   await approval.approve.click();
   await expect(approval.problem).toContainText("changed or is no longer waiting");
   await expect(approval.problem.getByRole("button", { name: "Refresh" })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("approval-stale.png"), fullPage: true });
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`the card at phone width, ${scheme}`, async ({ page }, testInfo) => {
+  test(`the card at phone width, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 390, height: 800 });
     await setSetupApply(page, PROJECT, { risk: "high", changes: [{ area: "websites", risk: "high" }, { area: "setup_commands", risk: "low" }, { area: "test_commands", risk: "low" }] });
@@ -97,6 +90,5 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(approval.card).toBeVisible();
     // No sideways scroll at phone width.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`approval-phone-${scheme}.png`), fullPage: true });
   });
 }

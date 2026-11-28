@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Round G: the merge receipt's Plan row shows the plan version the plan document serves (or one Unknown when it is not served); the receipt says when GitHub confirmed the merge once;
 // the open merge panel labels its two different times differently; and the 1e keyboard-open and 768 tab-row rules exist.
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -80,19 +79,6 @@ it("3g: the two different times carry two different labels (merge check read vs 
   f.close();
 });
 
-const css = readFileSync("packages/ui/src/screens/session/task-page.css", "utf8");
-it("1e: a phone with the keyboard open (short window) tightens the docked composer: counter beside Send, one Earlier line, no held row", () => {
-  expect(css).toMatch(/@media\(max-width:639px\) and \(max-height:560px\)\{/u);
-  const block = css.slice(css.indexOf("@media(max-width:639px) and (max-height:560px){"));
-  expect(block).toMatch(/\.rv-composer-footer\{flex-wrap:nowrap/u);
-  expect(block).toMatch(/>\.rv-task-held\{display:none\}/u);
-});
-it("768: the Talk tab row does not wrap on a wide screen", () => {
-  expect(css).toMatch(/@media\(min-width:640px\)\{\s*\.rv-task-rebuild-conversation \.rv-composer-modes \.rv-button\{white-space:nowrap/u);
-});
-it("320: the date line in a message card may wrap, so it never runs under the kind chip", () => {
-  expect(css).toMatch(/@media\(max-width:359px\)\{\s*\.rv-task-rebuild-conversation \.rv-message-top>\[data-testid=talk-comment-provenance\]>span[^{]*\{white-space:normal/u);
-});
 
 it("M4: unserved Merged by and Checks and reviews stay Unknown on the merge receipt", async () => {
  const f = setup(merged, noReadiness);

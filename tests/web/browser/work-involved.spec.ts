@@ -14,7 +14,7 @@ async function control(page: Page, data: Record<string, unknown>): Promise<{ tas
 }
 test.afterEach(async ({ page }) => { await control(page, { reset: true }); });
 
-test("Work lists the tasks I was added to under Involved, apart from my own, and opens one beside the list", async ({ page }, testInfo) => {
+test("Work lists the tasks I was added to under Involved, apart from my own, and opens one beside the list", async ({ page }) => {
   const added = await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
   const work = new WorkPage(page);
   await work.open();
@@ -29,7 +29,6 @@ test("Work lists the tasks I was added to under Involved, apart from my own, and
   await expect(page).toHaveURL(new RegExp(`[?&]task=${added.taskId}`, "u"));
   await expect(work.pane.getByTestId("decision-quiet")).toContainText("You're involved in this task");
   await expect(work.loadError).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("work-involved.png"), fullPage: true });
 });
 
 test("Work shows nothing extra and no error when Code does not serve the involved list yet", async ({ page }) => {
@@ -44,7 +43,7 @@ test("Work shows nothing extra and no error when Code does not serve the involve
   }
 });
 
-test("Home lists the tasks I was added to and each opens in Work", async ({ page }, testInfo) => {
+test("Home lists the tasks I was added to and each opens in Work", async ({ page }) => {
   const added = await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
   const home = new HomePage(page);
   await home.open();
@@ -52,7 +51,6 @@ test("Home lists the tasks I was added to and each opens in Work", async ({ page
   const section = page.getByTestId("home-involved");
   await expect(section).toBeVisible();
   await expect(section.getByRole("link", { name: new RegExp(INVOLVED_TASK, "u") })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("home-involved.png"), fullPage: true });
   await section.getByRole("link", { name: new RegExp(INVOLVED_TASK, "u") }).click();
   await expect(page).toHaveURL(new RegExp(`/app/live\\?task=${added.taskId}`, "u"));
   await expect(new WorkPage(page).paneTitle).toHaveText(INVOLVED_TASK);

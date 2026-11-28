@@ -4,14 +4,13 @@
 import { expect, test } from "@playwright/test";
 import { ROUTES } from "./pages/index.js";
 
-test("the Connections page lists each integration; Disconnect confirms once and shows no sign-in step", async ({ page }, testInfo) => {
+test("the Connections page lists each integration; Disconnect confirms once and shows no sign-in step", async ({ page }) => {
   await page.goto(`${ROUTES.admin.home}/connections`);
   const section = page.getByTestId("company-connections");
   await expect(section).toBeVisible();
   await expect(section.getByTestId("connections-github")).toBeVisible();
   await expect(section.getByTestId("connections-slack")).toBeVisible();
   await expect(section.getByTestId("connections-linear")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("connections.png"), fullPage: true });
   const slack = section.getByTestId("connections-slack");
   if (await slack.getByTestId("slack-disconnect").isVisible()) {
     // Answered here, never by the pretend Code: a real disconnect would leave Slack gone for later specs.
@@ -20,6 +19,5 @@ test("the Connections page lists each integration; Disconnect confirms once and 
     await expect(slack.getByTestId("slack-confirm")).toBeVisible();
     await slack.getByTestId("slack-disconnect-confirm").click();
     await expect(slack.getByTestId("fresh-sign-in")).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("connections-disconnect.png"), fullPage: true });
   }
 });

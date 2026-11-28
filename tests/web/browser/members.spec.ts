@@ -33,7 +33,7 @@ async function openPeople(admin: AdminPage): Promise<void> {
   await admin.open(ROUTES.admin.people);
 }
 
-test("Members shows who can do what and only the role buttons the viewer may use; a change opens its review with no sign-in step", async ({ page }, testInfo) => {
+test("Members shows who can do what and only the role buttons the viewer may use; a change opens its review with no sign-in step", async ({ page }) => {
   const { puts } = await serveMembers(page, () => ({ status: 500, body: {} }));
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.people);
@@ -45,15 +45,13 @@ test("Members shows who can do what and only the role buttons the viewer may use
   await expect(page.getByRole("button", { name: "Make Maya an owner" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make Olu a member" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Make Priya/u })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("members-owner.png"), fullPage: true });
   await page.getByRole("button", { name: "Make Maya an admin" }).click();
   await expect(admin.freshSignIn).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Confirm role change" })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("role-change-review.png"), fullPage: true });
   expect(puts).toHaveLength(0);
 });
 
-test("Make admin sends the role and verifies it against the list", async ({ page }, testInfo) => {
+test("Make admin sends the role and verifies it against the list", async ({ page }) => {
   const { puts } = await serveMembers(page, () => ({ status: 200, body: { developerId: MAYA, role: "admin" } }));
   const admin = new AdminPage(page);
   await openPeople(admin);
@@ -65,10 +63,9 @@ test("Make admin sends the role and verifies it against the list", async ({ page
   const body = puts[0]!.postDataJSON() as Record<string, unknown>;
   expect(Object.keys(body).sort()).toEqual(["expectedRole", "requestId", "role"]);
   expect(body).toMatchObject({ role: "admin", expectedRole: "member" });
-  await page.screenshot({ path: testInfo.outputPath("role-change-verified.png"), fullPage: true });
 });
 
-test("refusals are fixed sentences: the last owner", async ({ page }, testInfo) => {
+test("refusals are fixed sentences: the last owner", async ({ page }) => {
   const answer = { status: 409, body: { error: { code: "LAST_OWNER", message: "server words never shown" } } };
   await serveMembers(page, () => answer);
   const admin = new AdminPage(page);
@@ -77,7 +74,6 @@ test("refusals are fixed sentences: the last owner", async ({ page }, testInfo) 
   await page.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByText("You're the only owner; add another owner first")).toBeVisible();
   await expect(page.getByText("server words never shown")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("role-change-last-owner.png"), fullPage: true });
   await expect(admin.freshSignIn).toHaveCount(0);
 });
 

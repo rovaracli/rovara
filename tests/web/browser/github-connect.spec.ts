@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await home.expectLoaded();
 });
 
-test("a person without GitHub admin rights sends a request, with a link to copy for their admin", async ({ page }, testInfo) => {
+test("a person without GitHub admin rights sends a request, with a link to copy for their admin", async ({ page }) => {
   const github = new GithubConnectPage(page);
   await page.goto(`${ROUTES.firstDay}?step=github`);
   const state = await github.pressConnect();
@@ -17,10 +17,9 @@ test("a person without GitHub admin rights sends a request, with a link to copy 
   await page.waitForURL((url) => url.pathname === ROUTES.firstDay && url.searchParams.get("github") === "result");
   await expect(github.requested).toContainText("Request sent. We'll show it here when your GitHub admin approves.");
   await expect(github.adminLink).toHaveValue("https://github.com/apps/rovara-fake/installations/new");
-  await page.screenshot({ path: testInfo.outputPath("github-requested.png"), fullPage: true });
 });
 
-test("Rovara already on GitHub: a list to choose from; another company's account can't be chosen; choosing connects", async ({ page }, testInfo) => {
+test("Rovara already on GitHub: a list to choose from; another company's account can't be chosen; choosing connects", async ({ page }) => {
   const github = new GithubConnectPage(page);
   await page.goto(`${ROUTES.firstDay}?step=github`);
   const state = await github.pressConnect();
@@ -30,12 +29,11 @@ test("Rovara already on GitHub: a list to choose from; another company's account
   await expect(github.choices.nth(0)).toContainText("We found Rovara on example. Connect it?");
   await expect(github.choices.nth(1)).toContainText("We found Rovara on other-co. It's connected to a different Rovara company.");
   await expect(github.choices.nth(1).getByRole("button")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("github-choose.png"), fullPage: true });
   await github.choices.nth(0).getByRole("button", { name: "Connect it" }).click();
   await expect(github.connected).toHaveText("Connected to example");
 });
 
-test("installed on GitHub and back: 'Connected to example', and the step shows Done from the company's connections", async ({ page }, testInfo) => {
+test("installed on GitHub and back: 'Connected to example', and the step shows Done from the company's connections", async ({ page }) => {
   const github = new GithubConnectPage(page);
   await page.goto(`${ROUTES.firstDay}?step=github`);
   const state = await github.pressConnect();
@@ -44,10 +42,9 @@ test("installed on GitHub and back: 'Connected to example', and the step shows D
   await expect(page.getByTestId("onboard-step-github")).toContainText("Done");
   // The landing address carries one fixed word, never a value GitHub sent.
   expect(new URL(page.url()).search).toBe("?github=result");
-  await page.screenshot({ path: testInfo.outputPath("github-connected.png"), fullPage: true });
 });
 
-test("a return with no Cloud cookie, another state, or a replay does nothing but say 'Start again from Rovara.'", async ({ page, context }, testInfo) => {
+test("a return with no Cloud cookie, another state, or a replay does nothing but say 'Start again from Rovara.'", async ({ page, context }) => {
   const github = new GithubConnectPage(page);
   await page.goto(`${ROUTES.firstDay}?step=github`);
   const state = await github.pressConnect();
@@ -60,5 +57,4 @@ test("a return with no Cloud cookie, another state, or a replay does nothing but
   await github.returnFromGithub({ installation_id: "5001", code: FAKE_GITHUB_CODES.connected, state });
   await expect(github.refused).toHaveText("Start again from Rovara.");
   expect(page.url()).not.toContain(state);
-  await page.screenshot({ path: testInfo.outputPath("github-start-again.png"), fullPage: true });
 });

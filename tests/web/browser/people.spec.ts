@@ -4,7 +4,7 @@ import { FAKE_CODE_URL, PeoplePanel, PROJECT, ProjectPage, SessionPage } from ".
 
 // The People panel on a task's page (web task channel K3), on the pretend Code (it serves the planned People shapes, candidates and add included).
 // The person who signs in is Priya, the owner of the task she starts; Sam is a member of the project and is the person added.
-test("the owner adds a person, changes the role through the confirm step, and removes them", async ({ page }, testInfo) => {
+test("the owner adds a person, changes the role through the confirm step, and removes them", async ({ page }) => {
   const title = `People on a task ${String(Date.now())}`;
   const project = new ProjectPage(page);
   await project.open(PROJECT);
@@ -23,12 +23,10 @@ test("the owner adds a person, changes the role through the confirm step, and re
   // Add Sam from the candidates, to view. The pretend Code commits it at once.
   await people.panel.getByRole("combobox", { name: "Person" }).selectOption({ label: "Sam" });
   await people.panel.getByRole("combobox", { name: "Add as" }).selectOption({ label: "Can view" });
-  await page.screenshot({ path: testInfo.outputPath("people-panel-add.png") });
   await people.panel.getByRole("button", { name: "Add person" }).click();
   await expect(people.row("Sam")).toContainText("Slack");
   await expect(people.row("Sam")).toContainText("Can view");
   await expect(people.message).toHaveText("Done");
-  await page.screenshot({ path: testInfo.outputPath("people-panel-list.png") });
 
   // Making Sam an owner waits for the confirm step on Code's page; the panel offers to open it and waits.
   await people.roleOf("Sam").selectOption({ label: "Owner" });
@@ -36,14 +34,12 @@ test("the owner adds a person, changes the role through the confirm step, and re
   // The button to Code's confirm page shows for an https address only (the pretend Code here is plain http on loopback); the unit tests cover it.
   await expect(people.waiting.getByRole("button", { name: "Open confirmation" })).toHaveCount(0);
   await expect(people.roleOf("Sam")).toBeDisabled();
-  await page.screenshot({ path: testInfo.outputPath("people-panel-waiting.png") });
   // Confirming on Code's page (a stand-in for it); the panel's next read sees the change and finishes.
   const confirmed = await page.request.post(`${FAKE_CODE_URL}/__fake/people-confirm`, { data: {} });
   expect(confirmed.status()).toBe(200);
   await expect(people.waiting).toHaveCount(0, { timeout: 15_000 });
   await expect(people.message).toHaveText("Done");
   await expect(people.roleOf("Sam")).toHaveValue("owner");
-  await page.screenshot({ path: testInfo.outputPath("people-panel-confirmed.png") });
 
   // Removing a person is the role "Removed".
   await people.panel.getByRole("button", { name: "Remove Sam" }).click();
@@ -54,7 +50,7 @@ test("the owner adds a person, changes the role through the confirm step, and re
 
 // D8: Share folds into People. A person a Share made a reader of the task (the earlier Share route, still there) shows in the same People list as a viewer, and is
 // removed from it with the share removal. (Cloud's session offers no Share button today; where one is offered, the unit tests cover it opening this panel.)
-test("a person shared with before shows in the People list as a viewer and can be removed there", async ({ page }, testInfo) => {
+test("a person shared with before shows in the People list as a viewer and can be removed there", async ({ page }) => {
   const title = `Share into People ${String(Date.now())}`;
   const project = new ProjectPage(page);
   await project.open(PROJECT);
@@ -72,7 +68,6 @@ test("a person shared with before shows in the People list as a viewer and can b
   await people.open();
   await expect(people.row("Sam")).toContainText("Can view");
   await expect(people.rows).toHaveCount(2);
-  await page.screenshot({ path: testInfo.outputPath("people-panel-shared-viewer.png") });
   await people.panel.getByRole("button", { name: "Remove Sam" }).click();
   await expect(people.row("Sam")).toHaveCount(0);
   await expect(people.rows).toHaveCount(1);

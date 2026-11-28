@@ -33,12 +33,11 @@ async function pretendSpendLimits(page: Page, state: { usd: number | null; versi
   });
 }
 
-test("the owner maps the files, reads the forecast in pages, builds, stops, continues and reads the report", async ({ page }, testInfo) => {
+test("the owner maps the files, reads the forecast in pages, builds, stops, continues and reads the report", async ({ page }) => {
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
   await expect(panel.row).toHaveAttribute("data-state", "optional");
   await expect(panel.map).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-before-map.png"), fullPage: true });
   await panel.map.click();
   await expect(panel.byId("wiki-forecast-pages")).toHaveText("24");
   await expect(panel.row).toContainText("Pages expected");
@@ -49,16 +48,13 @@ test("the owner maps the files, reads the forecast in pages, builds, stops, cont
   await expect(panel.row.getByRole("checkbox", { name: /Write these first\? web\/src\/billing/u })).not.toBeChecked();
   await panel.row.getByRole("checkbox", { name: /Write these first\? web\/src\/billing/u }).check();
   await panel.row.getByLabel("Notes for the wiki build").fill("Billing is the core.");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-forecast.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
   await panel.build.click();
   await expect(panel.row).toHaveAttribute("data-state", "running");
   await expect(panel.byId("wiki-setup-progress")).toHaveText("6 of 24 pages");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-running.png"), fullPage: true });
   await panel.stop.click();
   await expect(panel.byId("wiki-setup-message")).toContainText("The wiki build was stopped. It kept the pages it finished.");
   await expect(panel.byId("wiki-setup-message")).toContainText("Stopped by Priya.");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-stopped.png"), fullPage: true });
   await panel.continue.click();
   await expect(panel.row).toHaveAttribute("data-state", "running");
   await setWikiSetup(page, PROJECT, { status: "built" });
@@ -72,11 +68,10 @@ test("the owner maps the files, reads the forecast in pages, builds, stops, cont
   await expect(report).toContainText("Skipped: 13 generated or vendored files, 3 lock files, 34 images and other binary files, 2 secret-shaped files (never read).");
   await expect(panel.byId("wiki-setup-result")).not.toContainText("$");
   await expect(panel.byId("wiki-setup-open")).toHaveAttribute("href", /tab=wiki/u);
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-report.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
 
-test("a built wiki: the agents switch starts off, refresh now, and delete asks first", async ({ page }, testInfo) => {
+test("a built wiki: the agents switch starts off, refresh now, and delete asks first", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { status: "built" });
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
@@ -93,7 +88,6 @@ test("a built wiki: the agents switch starts off, refresh now, and delete asks f
   await page.reload();
   await panel.open(PROJECT);
   await panel.byId("wiki-setup-delete").click();
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-delete-confirm.png"), fullPage: true });
   await panel.byId("wiki-setup-delete-no").click();
   await expect(panel.byId("wiki-setup-delete")).toBeVisible();
   await panel.byId("wiki-setup-delete").click();
@@ -103,7 +97,7 @@ test("a built wiki: the agents switch starts off, refresh now, and delete asks f
   await expect(panel.byId("wiki-setup-controls")).toHaveCount(0);
 });
 
-test("nightly upkeep: the owner makes the one choice and confirms; then the switch, the cap saves at once (no step-up), a refused raise shows its words and no sign-in step; each part names its limit", async ({ page }, testInfo) => {
+test("nightly upkeep: the owner makes the one choice and confirms; then the switch, the cap saves at once (no step-up), a refused raise shows its words and no sign-in step; each part names its limit", async ({ page }) => {
   const cap: { usd: number | null; version: number; puts: unknown[]; refuse?: boolean } = { usd: null, version: 0, puts: [] };
   await pretendSpendLimits(page, cap);
   const panel = new WikiSetupPanel(page);
@@ -112,13 +106,11 @@ test("nightly upkeep: the owner makes the one choice and confirms; then the swit
   await expect(panel.byId("wiki-setup-upkeep-state")).toContainText("Nightly upkeep is off.");
   await expect(panel.byId("wiki-setup-cap")).toHaveCount(0);
   await expect(panel.byId("wiki-setup-upkeep-offer")).toHaveText("Keep this project healthy every night");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-offer.png"), fullPage: true });
   await panel.byId("wiki-setup-upkeep-offer").click();
   await expect(panel.byId("wiki-setup-upkeep-confirm")).toContainText("Setup check and mock checks: no AI. Wiki refresh: AI, uses your key.");
   await expect(panel.byId("wiki-setup-upkeep-cap-line")).toHaveText("Monthly cap: set in Spending limits.");
   await expect(panel.byId("wiki-setup-upkeep-cap-line").getByRole("link", { name: "Spending limits" })).toHaveAttribute("href", "/app/admin/money/limits");
   await expect(panel.byId("wiki-setup-upkeep-confirm")).not.toContainText("$");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-confirm.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
   await panel.byId("wiki-setup-upkeep-yes").click();
   await expect(panel.upkeep).toBeChecked();
@@ -138,7 +130,6 @@ test("nightly upkeep: the owner makes the one choice and confirms; then the swit
   await expect(panel.byId("wiki-setup-cap-saved")).toBeVisible();
   expect(cap.puts).toEqual([{ expectedVersion: 0, monthlyUsd: 12.5 }]);
   await expect(panel.byId("wiki-setup-cap")).toContainText("This project has its own cap.");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep.png"), fullPage: true });
   cap.refuse = true;
   await panel.byId("wiki-setup-cap").getByLabel("Monthly cap on nightly upkeep").fill("40");
   await panel.byId("wiki-setup-cap-save").click();
@@ -148,23 +139,21 @@ test("nightly upkeep: the owner makes the one choice and confirms; then the swit
   expect(await violations(page)).toEqual([]);
 });
 
-test("the choice and its confirm in light and dark, with a cap Code states and a link to raise it; axe with contrast in both", async ({ page }, testInfo) => {
+test("the choice and its confirm in light and dark, with a cap Code states and a link to raise it; axe with contrast in both", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { capUsd: 40 });
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
   await panel.byId("wiki-setup-upkeep-offer").click();
   await expect(panel.byId("wiki-setup-upkeep-cap-line")).toContainText("Monthly cap: $40.00.");
   await expect(panel.byId("wiki-setup-upkeep-cap-line").getByRole("link", { name: "Raise the cap" })).toHaveAttribute("href", "/app/admin/money/limits");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-confirm-light.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(panel.byId("wiki-setup-upkeep-confirm")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-confirm-dark.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "light" });
 });
 
-test("a person who cannot give the consent sees no choice (Sam: consent off, then on)", async ({ page }, testInfo) => {
+test("a person who cannot give the consent sees no choice (Sam: consent off, then on)", async ({ page }) => {
   // Sam: reads the project, may not manage it. Consent off: only the state. Consent on and the project switch on: the state says on, still nothing to press.
   await setFakePerson(page, "sam");
   await page.context().clearCookies();
@@ -180,11 +169,10 @@ test("a person who cannot give the consent sees no choice (Sam: consent off, the
   await expect(panel.upkeep).toHaveCount(0);
   await expect(panel.byId("wiki-setup-cap")).toHaveCount(0);
   await expect(panel.row.getByRole("link", { name: /Raise the cap|Spending limits/u })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-reader.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
 
-test("where the operator's ceiling is off, the owner sees one muted line and no controls", async ({ page }, testInfo) => {
+test("where the operator's ceiling is off, the owner sees one muted line and no controls", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { ceilingOff: true });
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
@@ -193,7 +181,6 @@ test("where the operator's ceiling is off, the owner sees one muted line and no 
   await expect(panel.upkeep).toHaveCount(0);
   await expect(panel.byId("wiki-setup-upkeep-state")).toHaveCount(0);
   await expect(panel.byId("wiki-setup-cap")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-upkeep-unavailable.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
 });
 
@@ -211,7 +198,7 @@ test("two companies: the consent one company's owner gives is not another compan
   await expect(panel.byId("wiki-setup-upkeep-state")).toContainText("Nightly upkeep is off.");
 });
 
-test("a person who may not manage (Sam) sees where the wiki stands and no control", async ({ page }, testInfo) => {
+test("a person who may not manage (Sam) sees where the wiki stands and no control", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { status: "built", agentsOn: true });
   await setFakePerson(page, "sam");
   await page.context().clearCookies();
@@ -222,7 +209,6 @@ test("a person who may not manage (Sam) sees where the wiki stands and no contro
   await expect(panel.row.getByRole("button", { name: /^(Build the wiki|Stop|Continue|Refresh now|Delete wiki|Map the files)/u })).toHaveCount(0);
   await expect(panel.row.getByRole("switch")).toHaveCount(0);
   await expect(panel.byId("wiki-setup-agents-state")).toContainText("Agents use the wiki.");
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-viewer.png"), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
 
@@ -239,17 +225,15 @@ test("no AI key: Build says so and cannot be pressed; a Code without the build r
   await expect(page.getByTestId("also-wiki")).toHaveCount(0);
 });
 
-test("phone width and dark mode keep the panel readable", async ({ page }, testInfo) => {
+test("phone width and dark mode keep the panel readable", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { status: "stopped", stop: "budget_used" });
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
   await expect(panel.byId("wiki-setup-message")).toContainText("The wiki build reached its spending limit.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-phone.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(panel.row).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("wiki-setup-dark.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "light" });
   expect(await violations(page, true)).toEqual([]);
@@ -270,28 +254,23 @@ test("allowing nightly upkeep works with the one press, with no sign-in step", a
   expect(puts).toHaveLength(1);
 });
 
-test("Company settings: 'Nightly upkeep for the company: Allowed · Withdraw' with one confirm; withdrawing stops it for the company and the project keeps its switch; light, dark and phone", async ({ page }, testInfo) => {
+test("Company settings: 'Nightly upkeep for the company: Allowed · Withdraw' with one confirm; withdrawing stops it for the company and the project keeps its switch; light, dark and phone", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { consent: true, upkeepOn: true });
   await page.goto("/app/admin/settings");
   const box = page.getByTestId("company-upkeep");
   await expect(box.getByTestId("company-upkeep-state")).toHaveText("Nightly upkeep for the company: Allowed");
-  await page.screenshot({ path: testInfo.outputPath("company-upkeep-allowed.png"), fullPage: true });
   await box.getByTestId("company-upkeep-withdraw").click();
   await expect(box.getByTestId("company-upkeep-confirm")).toContainText("Nightly runs stop for every project now. Projects keep their switch.");
-  await page.screenshot({ path: testInfo.outputPath("company-upkeep-confirm-light.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.screenshot({ path: testInfo.outputPath("company-upkeep-confirm-dark.png"), fullPage: true });
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("company-upkeep-confirm-phone.png"), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 800 });
   await box.getByTestId("company-upkeep-yes").click();
   await expect(box.getByTestId("company-upkeep-state")).toHaveText("Nightly upkeep for the company: Not allowed");
   await expect(box.getByTestId("company-upkeep-allow-where")).toContainText("Withdrawn.");
-  await page.screenshot({ path: testInfo.outputPath("company-upkeep-withdrawn.png"), fullPage: true });
   // The project keeps its own switch: its row still says on, but nothing runs while the company has not allowed it (the project page reads as off, and offers the choice again).
   const panel = new WikiSetupPanel(page);
   await panel.open(PROJECT);
