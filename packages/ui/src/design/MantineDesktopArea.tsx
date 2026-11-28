@@ -1,15 +1,27 @@
-import { Button, Checkbox, Flex, Input, NativeSelect, NavLink, Paper, Switch, Table, Tabs, Textarea, Title } from "@mantine/core";
+import { Button, Checkbox, Flex, Input, NativeSelect, NavLink, Paper, Switch, Table, Tabs, Textarea, Title, type ButtonProps } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import type { CheckboxProps } from "./Checkbox.js";
 import type { SwitchProps } from "./Switch.js";
 import type { TabsProps } from "./Tabs.js";
-import { DesktopControls, type DesktopNavLinkProps } from "./desktop-controls.js";
+import { DesktopControls, type DesktopButtonProps, type DesktopButtonVariant, type DesktopNavLinkProps } from "./desktop-controls.js";
 import { MantineAppearance } from "./MantineAppearance.js";
 
-function MantineButton({ className, color, disabled, ...props }: ComponentProps<"button">) {
- return <Button {...props} disabled={Boolean(disabled)} {...(color === undefined ? {} : { color })} className={`rv-mantine-control ${className ?? ""}`} />;
+const buttonAppearance = {
+ primary: { variant: "filled" },
+ secondary: { variant: "default" },
+ quiet: { variant: "subtle", color: "gray" },
+ danger: { variant: "outline", color: "red" },
+} satisfies Record<DesktopButtonVariant, Pick<ButtonProps, "variant" | "color">>;
+
+function MantineButton({ "data-rv-button-variant": variant = "secondary", color, disabled, ...props }: DesktopButtonProps) {
+ return <Button {...buttonAppearance[variant]} {...props} disabled={Boolean(disabled)} data-disabled={props["aria-disabled"] === true || props["aria-disabled"] === "true"}
+  {...(color === undefined ? {} : { color })} />;
+}
+
+function invalid(value: ComponentProps<"input">["aria-invalid"]) {
+ return value === true || value === "true" || value === "grammar" || value === "spelling";
 }
 
 function MantineHeading(props: ComponentProps<"h1">) {
@@ -22,16 +34,16 @@ function MantineHeader(props: Omit<ComponentProps<"header">, "ref">) {
 }
 
 function MantineInput({ id, className, disabled, required, ref, ...props }: ComponentProps<"input">) {
- return <Input {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} ref={ref}
+ return <Input {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} error={invalid(props["aria-invalid"])} ref={ref}
   classNames={{ input: className ?? "" }} renderRoot={inputProps => <input {...inputProps} {...props} />} />;
 }
 
 function MantineSelect({ id, className, disabled, required, ...props }: Omit<ComponentProps<"select">, "size">) {
- return <NativeSelect {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} classNames={{ input: className ?? "" }} />;
+ return <NativeSelect {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} error={invalid(props["aria-invalid"])} classNames={{ input: className ?? "" }} />;
 }
 
 function MantineTextarea({ id, className, disabled, required, ...props }: ComponentProps<"textarea">) {
- return <Textarea {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} resize="vertical" classNames={{ input: className ?? "" }} />;
+ return <Textarea {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} error={invalid(props["aria-invalid"])} resize="vertical" classNames={{ input: className ?? "" }} />;
 }
 
 function MantineCheckbox({ label, checked, onCheckedChange, disabled = false }: CheckboxProps) {

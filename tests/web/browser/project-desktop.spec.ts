@@ -24,6 +24,10 @@ test("the desktop project and sidebar work under Cloud's content security policy
  await shell.newSession.click();
  await expect(composer.heading).toBeAttached();
  await expect(composer.request).toBeFocused();
+ await expect(composer.request).toHaveCSS("outline-style", "none");
+ await expect(composer.request).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+ await expect(composer.start).toBeDisabled();
+ await expect(composer.start).toHaveCSS("opacity", "1");
  await expect(composer.project).toHaveText(PROJECT);
  await expect(composer.machine).toHaveText("Remote machine");
  await page.evaluate(axeSource);

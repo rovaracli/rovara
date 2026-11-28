@@ -64,7 +64,7 @@ function WorkspaceShell() {
    gap={collapsed ? "md" : "sm"} px={collapsed ? 0 : "sm"} py="md" flex="0 0 auto" align={collapsed ? "center" : "stretch"} bg="var(--rv-bg-raised)">
    <Group wrap="nowrap" justify={collapsed ? "center" : "space-between"} px={collapsed ? 0 : "xs"}>
     {!collapsed && <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>}
-    <ActionIcon ref={toggle} variant="subtle" color="gray" className="rv-sidebar-toggle" size={32} aria-label={toggleLabel} title={toggleLabel}
+    <ActionIcon ref={toggle} variant="subtle" color="gray" size={32} aria-label={toggleLabel} title={toggleLabel}
      aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
    </Group>
    {collapsed && <NewSessionLink project={project} />}

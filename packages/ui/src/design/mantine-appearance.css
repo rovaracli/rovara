@@ -2,6 +2,9 @@
   --mantine-font-family: var(--rv-font-ui);
   --mantine-font-family-headings: var(--rv-font-ui);
   --mantine-font-family-monospace: var(--rv-font-mono);
+  --mantine-color-placeholder: var(--rv-text-muted);
+  --mantine-color-dimmed: var(--rv-text-muted);
+  --mantine-color-disabled-color: var(--rv-text-muted);
   --mantine-color-indigo-filled: var(--mantine-color-indigo-8);
   --mantine-color-indigo-filled-hover: var(--mantine-color-indigo-9);
   --mantine-primary-color-filled: var(--mantine-color-indigo-filled);
@@ -17,19 +20,6 @@
   --mantine-color-indigo-filled-hover: var(--mantine-color-indigo-8);
 }
 
-.rv-mantine-control.rv-button-primary {
-  background: var(--mantine-primary-color-filled);
-  border-color: var(--mantine-primary-color-filled);
-  color: var(--mantine-color-white);
-}
-.rv-mantine-control.rv-button-primary:not(:disabled):hover {
-  background: var(--mantine-primary-color-filled-hover);
-}
-.rv-mantine-control.rv-button .mantine-Button-label {
-  gap: var(--rv-space-2);
-  overflow: visible;
-  white-space: normal;
-}
 :where(.rv-mantine-panel) {
   color: var(--rv-text);
   background: var(--rv-bg-raised);

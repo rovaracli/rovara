@@ -23,7 +23,7 @@ const MACHINE_OPTIONS = [
  { value: "remote", label: "Remote machine" },
  { value: "local", label: "Local machine", disabled: true },
 ];
-const icon = { size: 16, "aria-hidden": true } as const;
+const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 export function NewSessionScreen() {
  const [params] = useSearchParams();
@@ -105,7 +105,7 @@ function SessionComposer({ initialProject, initialAgent }: { initialProject: str
  const cantStartHere = project !== undefined && overview.isSuccess && !projectAllowsStart;
  const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
  return <Flex align="center" justify="center" mih="calc(100dvh - var(--rv-shell-header, 0px) - 2 * var(--mantine-spacing-xl))">
-  <Stack component="form" gap="xs" w="100%" maw={672} aria-label="New session"
+  <Stack component="form" gap="xs" w="100%" maw={640} aria-label="New session"
    onSubmit={event => { event.preventDefault();void start(); }}>
    <h1 tabIndex={-1} className="rv-visually-hidden">New session</h1>
    <Flex gap={4} wrap="wrap" align="center">
@@ -115,12 +115,12 @@ function SessionComposer({ initialProject, initialAgent }: { initialProject: str
     <SessionOptionMenu label="Machine" emptyLabel="Remote machine" icon={<Server {...icon} />}
      options={MACHINE_OPTIONS} value="remote" disabled={locked} />
    </Flex>
-   <Paper ref={promptRef} bd={promptFocused ? "1px solid var(--rv-focus)" : "1px solid var(--rv-border)"}
-    radius="md" px="sm" pt="xs" pb="sm" bg="var(--rv-bg-raised)">
-    <Stack gap="xs">
-     <Textarea data-page-focus="" variant="unstyled" px="xs" styles={{ input: { outline: "none" } }}
+   <Paper ref={promptRef} bd={promptFocused ? "1px solid var(--rv-border-strong)" : "1px solid var(--rv-border)"}
+    radius="lg" p="sm" bg="var(--rv-bg-raised)">
+    <Stack gap={4}>
+     <Textarea data-page-focus="" variant="unstyled"
       aria-label={workflow === undefined ? "What should this session do?" : "What should " + workflow.label + " do?"}
-      placeholder="Describe what you want to build, investigate, or fix" rows={3} resize="vertical"
+      placeholder="Describe what you want to build, investigate, or fix" rows={3} resize="none"
       disabled={locked} value={text} onChange={event => setText(event.currentTarget.value)}
       maxLength={CODE_TEXT_MAX} aria-invalid={text.length > CODE_TEXT_MAX || undefined} />
      <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
@@ -128,8 +128,9 @@ function SessionComposer({ initialProject, initialAgent }: { initialProject: str
        <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows}
         value={workflow?.value ?? null} disabled={locked} onChange={value => { setAgent(value);setSendError(undefined); }} />}
       {text.length >= CODE_TEXT_MAX * 0.9 && <Text size="xs" c="var(--rv-text-muted)">{text.length} / {CODE_TEXT_MAX}</Text>}
-      <ActionIcon type="submit" variant="filled" size={34} loading={busy} disabled={blocked} aria-label="Start session" title="Start session">
-       <ArrowUp size={18} aria-hidden="true" />
+      <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked}
+       aria-label="Start session" title="Start session">
+       <ArrowUp size={17} aria-hidden="true" />
       </ActionIcon>
      </Flex>
     </Stack>

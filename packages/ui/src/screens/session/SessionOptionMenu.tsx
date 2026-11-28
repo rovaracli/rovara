@@ -31,15 +31,15 @@ export function SessionOptionMenu({ label, emptyLabel, icon, options, value, onC
  const visible = options.filter(option => option.label.toLocaleLowerCase().includes(filter));
 
  return <Combobox store={store} position="bottom-start" offset={5} withinPortal={false}
-  width={searchable ? "min(340px, calc(100vw - 40px))" : "min(220px, calc(100vw - 40px))"}
+  radius="md" shadow="md" width={searchable ? "min(340px, calc(100vw - 40px))" : "min(220px, calc(100vw - 40px))"}
   transitionProps={{ duration: 0 }} onOptionSubmit={next => {
    onChange?.(next);
    store.closeDropdown();
    store.focusTarget();
   }}>
   <Combobox.Target targetType="button" withExpandedAttribute>
-   <Button type="button" variant="subtle" color="gray" c="var(--rv-text)" size="compact-sm" mih={32} maw="100%"
-    aria-label={label + ": " + shown} leftSection={icon} rightSection={<ChevronDown size={13} aria-hidden="true" />}
+   <Button type="button" variant="subtle" color="gray" c="var(--rv-text-muted)" size="compact-sm" fw={500} mih={30} maw="100%"
+    aria-label={label + ": " + shown} leftSection={icon} rightSection={<ChevronDown size={12} aria-hidden="true" />}
     onClick={() => store.toggleDropdown("mouse")} disabled={disabled}>
     <Text component="span" size="sm" truncate>{shown}</Text>
    </Button>

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useMatch } from "react-router";
 import { ActionIcon, Badge, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
 import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
@@ -29,9 +29,8 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
   ...(inbox.data?.available === true ? [{ name: "Inbox", label: `Inbox, ${unread} unread`, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
- if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4} className="rv-sidebar-shortcuts">
-  {primary.map(item => <ActionIcon key={item.to} component={NavLink} to={item.to} end={item.to === paths.home} size={36}
-   variant="subtle" aria-label={item.label} title={item.label} {...navigateProps}><item.icon {...iconProps} /></ActionIcon>)}
+ if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
+  {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}
  </Stack>;
  const shared = nav.shared.agents.length + nav.shared.sessions.length > 0;
  return <Stack component="nav" aria-label="Workspace" className="rv-sidebar-nav" gap="sm" mih={0} flex={1}>
@@ -40,27 +39,27 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.count > 0 || item.name === "Inbox" ? <Badge className="rv-nav-count" variant="light" size="sm"
-       aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})} hidden={item.count === 0}>{item.count || ""}</Badge> : undefined} />)}
+      rightSection={item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
+       aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">
       <Text component="h2" id={projectsHeading} fz="sm" c="var(--rv-text-muted)" fw={600}>Projects</Text>
       <ActionIcon component={NavLink} to={paths.onboard} {...navigateProps} variant="subtle" size={26}
-       className="rv-sidebar-add" aria-label="Onboard a project" title="Onboard a project"><FolderPlus {...iconProps} /></ActionIcon>
+       color="gray" aria-label="Onboard a project" title="Onboard a project"><FolderPlus {...iconProps} /></ActionIcon>
      </Group>
      <div>
       {nav.projects.map(project => <div key={project.name} className="rv-nav-project">
        <MantineNavLink component={NavLink} to={paths.project(project.name)} {...navigateProps} leftSection={<FolderGit2 {...iconProps} />}
         label={<VisibleText text={project.name} />} />
        {project.agents.map(agent => <MantineNavLink key={agent.agentId} component={NavLink} to={paths.agent(agent.agentId)}
-        className="rv-nav-agent" {...navigateProps} label={<VisibleText text={agent.name} />} leftSection={<Workflow {...iconProps} />}
-        description={agent.running > 0 || agent.needsYou > 0 ? <span className="rv-nav-agent-status">
+        ps="lg" {...navigateProps} label={<VisibleText text={agent.name} />} leftSection={<Workflow {...iconProps} />}
+        description={agent.running > 0 || agent.needsYou > 0 ? <Group component="span" gap={8} mt={2}>
          {agent.running > 0 && <StatusDot status="running" words={`${agent.running} running`} />}
          {agent.needsYou > 0 && <StatusDot status="needs_person" words={`${agent.needsYou} needs you`} />}
-        </span> : undefined} />)}
+        </Group> : undefined} />)}
       </div>)}
-      {nav.projects.length === 0 && <Text size="sm" className="rv-nav-hint">No projects yet.</Text>}
+      {nav.projects.length === 0 && <Text size="sm" c="dimmed" px="xs">No projects yet.</Text>}
      </div>
     </Stack>
     <Stack component="section" aria-labelledby={workHeading} gap={4}>
@@ -85,6 +84,15 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  </Stack>;
 }
 
+function Shortcut({ to, label, icon: Icon, onClick }: { to: string; label: string; icon: typeof House; onClick?: () => void }) {
+ const end = to === paths.home;
+ const active = useMatch({ path: to, end }) !== null;
+ return <ActionIcon component={NavLink} to={to} end={end} size={36} variant={active ? "light" : "subtle"}
+  color={active ? "indigo" : "gray"} aria-label={label} title={label} {...(onClick === undefined ? {} : { onClick })}>
+  <Icon {...iconProps} />
+ </ActionIcon>;
+}
+
 function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  const tasks = useWorkTasks();
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
@@ -92,11 +100,11 @@ function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  const now = new Date();
  const rows = tasks.data.map(task => workRow(task, undefined, now)).filter(row => row.group !== "done" && row.group !== "stopped")
   .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
- if (rows.length === 0) return <Text size="sm" className="rv-nav-hint">Nothing active.</Text>;
+ if (rows.length === 0) return <Text size="sm" c="dimmed" px="xs">Nothing active.</Text>;
  return <div className="rv-sidebar-work-list">
   {rows.map(row => <MantineNavLink key={row.id} component={NavLink} to={paths.session(row.task.sessionId ?? row.id)}
-   {...navigateProps} className="rv-nav-task" leftSection={<ToneDot tone={row.tone} words={row.line} />}
-   label={<span className="rv-nav-task-title"><VisibleText text={row.title} /></span>}
-   rightSection={<span className="rv-nav-task-age" aria-hidden="true">{row.age}</span>} />)}
+   {...navigateProps} noWrap leftSection={<ToneDot tone={row.tone} words={row.line} />}
+   label={<Text component="span" size="sm" truncate className="rv-nav-task-title"><VisibleText text={row.title} /></Text>}
+   rightSection={<Text component="span" size="xs" c="dimmed" aria-hidden="true">{row.age}</Text>} />)}
  </div>;
 }
