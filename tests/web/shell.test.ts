@@ -28,7 +28,7 @@ function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav =
 }
 it("renders an ordered readable sidebar with waiting counts and status words", async () => {
  const f = shell();await screen.findByRole("heading", { name: "Home", level: 1 });
- expect(screen.getByRole("link", { name: "Home, 3 waiting" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
+ expect(await screen.findByRole("link", { name: "Home, 3 waiting" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
  const links = [...screen.getByRole("navigation", { name: "Workspace" }).querySelectorAll("a")].map(link => link.textContent);
  expect(links.indexOf("Work")).toBeGreaterThan(links.findIndex(text => text?.startsWith("Home")));expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();f.close();
 });
@@ -39,13 +39,13 @@ it("does not call an API for signup or signed out routes", async () => {
  for (const path of ["/app/signup", "/app/signed-out"]) { const f = shell(path);await screen.findByRole("heading", { level: 1 });expect(f.request).not.toHaveBeenCalled();expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();f.close(); }
 });
 it("focuses the new heading on a route change", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });fireEvent.click(screen.getByRole("link", { name: "Work" }));await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Work" })));f.close();
+ const f = shell();await screen.findByRole("heading", { name: "Home" });fireEvent.click(await screen.findByRole("link", { name: "Work" }));await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Work" })));f.close();
 });
 it("follows a project link in the sidebar from an agent page whose profile tray is open", async () => {
  // Opened from the directory, an agent's profile is a tray over the page. It must not take the click meant for the sidebar (it used to close itself and go back instead).
  const f = shell("/app/agents/rovara-code", "light", nav, { fromDirectory: true });
  expect(await screen.findByRole("dialog")).toBeTruthy();
- await userEvent.setup().click(screen.getByRole("link", { name: "payments" }));
+ await userEvent.setup().click(await screen.findByRole("link", { name: "payments" }));
  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/projects/payments"));
  f.close();
 });
@@ -54,7 +54,7 @@ it("opens the workspace menu and returns focus when it closes", async () => {
  expect(await screen.findByRole("dialog", { name: "Workspace" })).toBeTruthy();const ids = [...document.querySelectorAll("[id]")].map(element => element.id);expect(new Set(ids).size).toBe(ids.length);fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());await waitFor(() => expect(document.activeElement).toBe(menu));f.close();
 });
 it("logs out from the account menu through the host without beginning another sign in", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(screen.getByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
+ const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
  await waitFor(() => expect(f.host.signOut).toHaveBeenCalledTimes(1));expect(f.host.signIn).not.toHaveBeenCalled();f.close();
 });
 it("uses exact trial guidance", () => {

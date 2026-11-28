@@ -43,7 +43,7 @@ it("asks once what teammates should call a person whose name is not chosen, and 
  const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));
  await screen.findByRole("heading", { name: "Home", level: 1 });
  expect(screen.getByRole("complementary", { name: "Your name" })).toBeTruthy();expect(screen.getByRole("textbox", { name: QUESTION })).toBeTruthy();
- expect(screen.getByRole("button", { name: "Open account menu" }).textContent).toBe("Member 3fa9");
+ expect(within(await screen.findByRole("button", { name: "Open account menu" })).getByText("Member 3fa9")).toBeTruthy();
  expect(document.querySelector(".rv-app-shell")?.textContent).not.toContain("@");f.close();
 });
 it("fills in the provider's real name, and leaves the field empty for a placeholder", async () => {
@@ -58,7 +58,7 @@ it("saves the name, hides the question and updates the header", async () => {
  fireEvent.change(screen.getByRole("textbox", { name: QUESTION }), { target: { value: "  Priya R  " } });fireEvent.click(screen.getByRole("button", { name: "Save name" }));
  await waitFor(() => expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull());
  expect(saves(f)).toEqual([expect.objectContaining({ path: "/v1/app/me/name", body: { name: "Priya R" } })]);
- await waitFor(() => expect(screen.getByRole("button", { name: "Open account menu" }).textContent).toBe("Priya R"));f.close();
+ expect(await within(await screen.findByRole("button", { name: "Open account menu" })).findByText("Priya R")).toBeTruthy();f.close();
 });
 it("refuses an email address or an empty name without sending anything, and says why", async () => {
  const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("textbox", { name: QUESTION });
@@ -82,7 +82,7 @@ it("can be dismissed, and stays dismissed on this device for this person only", 
 });
 it("lets a person change their name later: the account menu's Settings opens the account page, where the name is changed", async () => {
  const f = shell(navWith({ name: "Priya", nameChosen: true }));await screen.findByRole("heading", { name: "Home", level: 1 });
- const user = userEvent.setup();await user.click(screen.getByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
+ const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));f.close();
 });
 for (const theme of ["light", "dark"] as const) it("has no automated accessibility violations with the question showing in " + theme, async () => {

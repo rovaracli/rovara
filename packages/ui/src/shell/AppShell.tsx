@@ -8,7 +8,7 @@ import { Button } from "../design/Button.js";
 import { Dialog } from "../design/Dialog.js";
 import { Skeleton } from "../design/Skeleton.js";
 import { VisibleText } from "../design/VisibleText.js";
-import { Sidebar } from "./Sidebar.js";
+const Sidebar = lazy(async () => ({ default: (await import("./Sidebar.js")).Sidebar }));
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
 // Guided onboarding PR 13: the admins' "connection needs attention" banner, its own chunk. Web app only (Connections lives in the web admin area), and not inside
@@ -36,8 +36,8 @@ export function AppShell() {
  if (nav.data === undefined) return <PageError error={nav.error} reload={() => host.navigate(host.currentPath())} />;
  return <div className={`rv-app-shell${sheet ? " rv-shell-sheet" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}><a className="rv-skip-link" href="#main">Skip to main content</a>
   {/* Phones and narrow windows: a slim bar with the workspace menu. Wide screens have no top bar; the sidebar carries the name and the account. */}
-  <header className="rv-shell-header"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><Dialog title="Workspace" className="rv-workspace-menu" open={menu} onOpenChange={setMenu} trigger={<Button className="rv-mobile-menu" aria-label="Open workspace menu">Menu</Button>}>{menu && <Sidebar nav={nav.data} onNavigate={() => setMenu(false)} />}</Dialog></header>
-  {!collapsed && <aside className="rv-shell-sidebar"><div className="rv-sidebar-top"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><button type="button" ref={toggle} className="rv-sidebar-toggle" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" onClick={() => setCollapsed(true)}><PanelIcon /></button></div><p className="rv-sidebar-org"><VisibleText text={nav.data.org.name} /></p><Sidebar nav={nav.data} /></aside>}
-  {collapsed && <aside className="rv-shell-sidebar rv-shell-rail"><button type="button" ref={toggle} className="rv-sidebar-toggle" aria-label="Expand sidebar" title="Expand sidebar" aria-expanded="false" onClick={() => setCollapsed(false)}><PanelIcon /></button></aside>}
+  <header className="rv-shell-header"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><Dialog title="Workspace" className="rv-workspace-menu" open={menu} onOpenChange={setMenu} trigger={<Button className="rv-mobile-menu" aria-label="Open workspace menu">Menu</Button>}>{menu && <Suspense fallback={<Skeleton label="Loading workspace menu" />}><Sidebar nav={nav.data} onNavigate={() => setMenu(false)} /></Suspense>}</Dialog></header>
+  {!collapsed && <aside className="rv-shell-sidebar"><div className="rv-sidebar-top"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><button type="button" ref={toggle} className="rv-sidebar-toggle" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" onClick={() => setCollapsed(true)}><PanelIcon /></button></div><p className="rv-sidebar-org"><VisibleText text={nav.data.org.name} /></p><Suspense fallback={null}><Sidebar nav={nav.data} /></Suspense></aside>}
+  {collapsed && <aside className="rv-shell-sidebar rv-shell-rail"><button type="button" ref={toggle} className="rv-sidebar-toggle" aria-label="Expand sidebar" title="Expand sidebar" aria-expanded="false" onClick={() => setCollapsed(false)}><PanelIcon /></button><Suspense fallback={null}><Sidebar nav={nav.data} collapsed /></Suspense></aside>}
   <main id="main" ref={main} tabIndex={-1} className="rv-shell-main" {...(bleed ? { "data-bleed": "true" } : {})}><NamePrompt me={nav.data.me} /><TrialBanner state={nav.data.org.trial?.state} /><Suspense fallback={null}><IntegrationBanner admin={host.kind === "web" && !location.pathname.startsWith("/app/admin") && (nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin")} /></Suspense><Outlet /></main></div>;
 }

@@ -1,7 +1,17 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+
+const license = (name: string) => readFileSync(new URL(`../../node_modules/${name}/LICENSE`, import.meta.url), "utf8").trim();
+const mantineLicense = license("@mantine/core"); // Core and Hooks have the same license.
+const lucideLicense = license("lucide-react");
 export default defineConfig({
- base: "./", plugins: [react()],
+ base: "./", plugins: [react(), {
+  name: "ui-license-notices",
+  generateBundle() {
+   this.emitFile({ type: "asset", name: "ui-licenses.txt", source: `Mantine Core and Hooks\n${mantineLicense}\n\nLucide React\n${lucideLicense}\n` });
+  },
+ }],
  build: {
   assetsInlineLimit: 0, outDir: "dist/app", manifest: true,
   rollupOptions: {

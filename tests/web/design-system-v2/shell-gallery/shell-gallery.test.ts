@@ -85,7 +85,7 @@ it("mounts the selected scene in the real authenticated app shell with landmarks
   expect(screen.getByRole("main").id).toBe("main");expect(screen.getByRole("link", { name: "Skip to main content" }).getAttribute("href")).toBe("#main");
   expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Open workspace menu" }));
-  expect(within(await screen.findByRole("dialog", { name: "Workspace" })).getByRole("link", { name: "Work" })).toBeTruthy();
+  expect(await within(await screen.findByRole("dialog", { name: "Workspace" })).findByRole("link", { name: "Work" })).toBeTruthy();
   expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
  } finally { ui.unmount();router.dispose();query.clear(); }
 });

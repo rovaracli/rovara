@@ -8,11 +8,15 @@ export class ProjectPage {
   readonly text: Locator;
   readonly start: Locator;
   readonly startError: Locator;
+  readonly newSession: Locator;
+  readonly sessionPicker: Locator;
   constructor(page: Page) {
     this.page = page;
     this.text = page.getByTestId("start-work-text");
     this.start = page.getByTestId("start-work-submit");
     this.startError = page.getByTestId("start-work-error");
+    this.newSession = page.getByRole("button", { name: "New session", exact: true });
+    this.sessionPicker = page.getByRole("dialog", { name: "New session" });
   }
   async open(project: string): Promise<void> {
     await this.page.goto(ROUTES.project(project));

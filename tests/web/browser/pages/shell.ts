@@ -4,13 +4,21 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export class ShellPage {
   readonly page: Page;
   readonly accountMenu: Locator;
+  readonly accountSettings: Locator;
+  readonly collapseSidebar: Locator;
+  readonly expandSidebar: Locator;
+  readonly workShortcut: Locator;
   constructor(page: Page) {
     this.page = page;
     this.accountMenu = page.getByTestId("account-menu");
+    this.accountSettings = page.getByRole("menuitem", { name: "Settings", exact: true });
+    this.collapseSidebar = page.getByRole("button", { name: "Collapse sidebar" });
+    this.expandSidebar = page.getByRole("button", { name: "Expand sidebar" });
+    this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Work" });
   }
   /** Signed in as this person: their name is on the account menu. */
   async expectSignedInAs(name: string): Promise<void> {
-    await expect(this.accountMenu).toHaveText(name);
+    await expect(this.accountMenu.getByText(name, { exact: true })).toBeVisible();
   }
 }
 

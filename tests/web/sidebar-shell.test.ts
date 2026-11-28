@@ -43,7 +43,7 @@ it("puts Projects above Workspace and who is signed in at the foot, with no acco
  expect(within(list).getAllByRole("link").map(link => link.textContent)).toEqual(projects.map(project => project.name));
  expect(within(section("Projects")).getByRole("link", { name: "Onboard a project" }).getAttribute("href")).toBe("/app/onboard");
  const account = screen.getByTestId("account-menu");
- expect(account.textContent).toBe("Priya Raman");expect(account.getAttribute("data-initials")).toBe("PR");
+ expect(within(account).getByText("Priya Raman")).toBeTruthy();expect(within(account).getByText("PR")).toBeTruthy();
  expect(sidebar().contains(account)).toBe(true);expect(document.querySelector(".rv-shell-header")?.contains(account)).toBe(false);
  // The empty "Shared with me" section is not drawn.
  expect(within(sidebar()).queryByRole("region", { name: "Shared with me" })).toBeNull();f.close();
@@ -73,12 +73,14 @@ it("opens a menu of Settings, the company pages and Log out from the account at 
 it("collapses the sidebar to a rail, remembers it, and expands it again", async () => {
  const f = shell();const user = userEvent.setup();
  await user.click(await screen.findByRole("button", { name: "Collapse sidebar" }));
- expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();expect(f.host.storage.get(SIDEBAR_STORAGE_KEY)).toBe("collapsed");
+ expect(screen.queryByRole("navigation", { name: /^Workspace$/u })).toBeNull();expect(f.host.storage.get(SIDEBAR_STORAGE_KEY)).toBe("collapsed");
+ const shortcuts = await screen.findByRole("navigation", { name: "Workspace shortcuts" });
+ expect(within(shortcuts).getByRole("link", { name: "Work" }).getAttribute("href")).toBe("/app/live");
  expect(document.querySelector(".rv-app-shell")?.getAttribute("data-sidebar")).toBe("collapsed");
  await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
  expect(await screen.findByRole("navigation", { name: "Workspace" })).toBeTruthy();expect(f.host.storage.get(SIDEBAR_STORAGE_KEY)).toBe("open");f.close();
  const again = shell({ storage: { [SIDEBAR_STORAGE_KEY]: "collapsed" } });
- expect(await screen.findByRole("button", { name: "Expand sidebar" })).toBeTruthy();expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();again.close();
+ expect(await screen.findByRole("button", { name: "Expand sidebar" })).toBeTruthy();expect(screen.queryByRole("navigation", { name: /^Workspace$/u })).toBeNull();again.close();
 });
 it("makes two-letter initials from a name", () => {
  expect(initialsOf("Priya Raman")).toBe("PR");expect(initialsOf("priya")).toBe("PR");expect(initialsOf("  Sam  O Okoye ")).toBe("SO");expect(initialsOf("")).toBe("");

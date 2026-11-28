@@ -1,4 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Button, Group, Paper, Stack, Tabs, ThemeIcon, Title } from "@mantine/core";
+import { FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
@@ -10,11 +12,10 @@ import { useProject } from "../../api/projects.js";
 import { useWikiIndex, wikiOffered } from "../../api/wiki.js";
 import { SKILLS_TAB, skillsOffered, useSkills } from "../../api/skills.js";
 import { ApiError } from "../../api/errors.js";
-import { Button } from "../../design/Button.js";
 import { Money } from "../../design/Money.js";
-import { PageHeader } from "../../design/PageHeader.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
+import { StatusChip } from "../../design/StatusChip.js";
 import { Skeleton } from "../../design/Skeleton.js";
-import { Tabs } from "../../design/Tabs.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
 import { SessionTile } from "../live/SessionTile.js";
@@ -49,9 +50,15 @@ import "../live/live.css";
 import "./project.css";
 const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["setup", "how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
+ return <MantineAppearance><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineAppearance>;
+}
+
+function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const host = useAppHost(), { name } = useParams(), [params, setParams] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  const [connection, setConnection] = useState("connecting");
+ const heading = useRef<HTMLHeadingElement>(null);
+ useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
  const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && params.get("tab") === "wiki";
  const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && params.get("tab") === "skills";
  // Everything setup, read once for the header chip and the Setup tab (the journal and the limits only while the tab is open).
@@ -73,9 +80,104 @@ export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sou
  const tab = params.get("tab");
  if (tab === "wiki" && (wikiTab || wikiPending)) return <Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} /></Suspense>;
  if (tab === "skills" && (skillsTab || skillsPending)) return <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} /></Suspense>;
- const onSetupTab = params.get("tab") === "setup";
- const data = read.data, setupReady = data.project.setup.status === "ready", checking = data.project.setup.status === "checking", budget = data.you.canViewSpend ? data.budget : undefined;
+ const data = read.data;
+ const onSetupTab = tab === "setup";
+ const selected = tab === "lessons" ? "how-we-work" : tab !== null && tabsFor(sourcesTabOffered, wikiTab || wikiPending, skillsTab || skillsPending).has(tab) ? tab : "overview";
+ const setupLink = "/app/projects/" + encodeURIComponent(project) + "?tab=setup";
+ const setupTime = stateTime(setup);
+ const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
- return <section className="rv-project"><PageHeader focusOnMount title={data.project.name} {...(data.project.description === undefined ? {} : { description: data.project.description })} {...(setup.model === undefined ? {} : { status: setup.model.chip, meta: <>{onSetupTab ? setup.model.headline : <Link to={"/app/projects/" + encodeURIComponent(project) + "?tab=setup"} data-testid="setup-attention-link">{setup.model.headline}</Link>}{stateTime(setup) !== undefined && <> · <RelativeTime at={stateTime(setup)!} /></>}</> })} actions={data.you.canStartWork ? <NewSessionMenu project={project} agents={data.agents} /> : undefined} /><Suspense fallback={null}>{params.get("tab") !== "setup" && <SetupRepairCard project={project} />}</Suspense>{!onSetupTab && <Suspense fallback={null}><ProjectChecklist project={project} /></Suspense>}{!onSetupTab && data.you.canStartWork && <div id="start-work"><StartWorkBox project={project} agents={data.agents} /></div>}<div className="rv-project-facts">{data.project.repositories.map(repository => <span key={repository.fullName}><VisibleText text={repository.fullName} /> <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span></span>)}{setup.model !== undefined ? null : setupReady ? <span>Setup checked</span> : checking ? <span>Checking setup</span> : data.project.setup.status === "unknown" ? <span data-testid="setup-unknown">Setup status unknown. Couldn't read it just now.</span> : data.you.canEditSettings ? <Link to={"/app/projects/" + encodeURIComponent(project) + "?tab=setup"} data-testid="setup-attention-link">Setup needs attention</Link> : <span>Setup needs attention</span>}<ProjectChannels project={project} canEdit={data.you.canEditSettings} /></div><Tabs label="Project" value={params.get("tab") === "lessons" ? "how-we-work" : tabsFor(sourcesTabOffered, wikiTab || wikiPending, skillsTab || skillsPending).has(params.get("tab") ?? "") ? params.get("tab")! : "overview"} onValueChange={tab => setParams(tab === "overview" ? {} : { tab }, { replace: true })} items={[{ value: "overview", label: "Overview", content: <><section className="rv-project-section"><h2>Your running tasks</h2>{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}{data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p> : <div className="rv-live-list">{data.running.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</div>}</section>{data.orgId !== undefined && <section className="rv-project-section"><h2>{ALLOWED_LIST_NAME}</h2><AllowedWebsites orgId={data.orgId} project={project} available={data.project.name === project && data.project.status === "active" && data.you.canEditSettings && !read.isFetching && !read.isError} /></section>}{data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Environment</h2><Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense></section>}<MachineSizeCard project={project} canEdit={data.you.canEditSettings} /><div className="rv-project-columns"><section className="rv-project-section"><h2>Agents on this project</h2><ul className="rv-project-agents">{data.agents.map((agent, index) => <li key={AgentIdSchema.safeParse(agent.agentId).success ? agent.agentId : "unknown:" + index}><div>{AgentIdSchema.safeParse(agent.agentId).success ? <Link to={"/app/agents/" + encodeURIComponent(agent.agentId)}><VisibleText text={agent.name} /></Link> : <span><VisibleText text={agent.name} /></span>}{agent.running > 0 && <span className="rv-muted">{agent.running} running</span>}</div><p className="rv-muted"><VisibleText text={agent.description} /></p></li>)}</ul></section>{data.learning !== undefined && <ProjectRepeatsMetric project={project} learning={data.learning} />}{budget !== undefined && <section className="rv-project-section rv-project-budget"><h2 title="UTC billing month">Budget, {month}</h2><p><Money usd={budget.spentUsd} />{budget.limitUsd === undefined ? " spent" : <> of <Money usd={budget.limitUsd} /></>}</p>{budget.mergedPullRequests === 0 ? <p className="rv-muted">No merged pull requests yet this month</p> : budget.costPerMergedPullRequestUsd === undefined ? <p className="rv-muted">Cost per merged pull request unavailable</p> : <p className="rv-muted"><Money usd={budget.costPerMergedPullRequestUsd} /> per merged pull request</p>}</section>}</div></> }, { value: "how-we-work", label: "How we work", content: <Suspense fallback={<Skeleton label="Loading how this project works" />}><HowWeWorkViews project={project} repository={data.project.repositories[0]} /></Suspense> }, // Wiki and Skills are listed here to open them; their pages are drawn above (their own frame), so these two have no body of their own.
-...(wikiTab || wikiPending ? [{ value: "wiki", label: "Wiki", content: null }] : []), ...(skillsTab || skillsPending ? [{ value: "skills", label: SKILLS_TAB, content: null }] : []), ...(sourcesTabOffered ? [{ value: "sources", label: "Sources", content: <Suspense fallback={<Skeleton label="Loading sources" />}><SourcesTab project={project} /></Suspense> }] : []), { value: "setup", label: "Setup", content: <><Suspense fallback={<Skeleton label="Reading setup" />}><SetupTab project={project} data={setup} canChange={data.you.canEditSettings} connection={connection} /></Suspense><EnvironmentPanel project={project} /></> }, { value: "settings", label: "Settings", content: <Suspense fallback={<Skeleton label="Loading Project settings" />}><ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} /></Suspense> }]} /></section>;
+ const tabs = [
+  ["overview", "Overview"], ["how-we-work", "How we work"],
+  ...(wikiTab ? [["wiki", "Wiki"]] as const : []), ...(skillsTab ? [["skills", SKILLS_TAB]] as const : []),
+  ...(sourcesTabOffered ? [["sources", "Sources"]] as const : []), ["setup", "Setup"], ["settings", "Settings"],
+ ] as const;
+ return <section className="rv-project rv-mantine-project">
+  <header className="rv-project-header">
+   <Group gap="md" wrap="nowrap" align="flex-start">
+    <ThemeIcon size={46} radius="md" variant="light"><FolderGit2 size={22} strokeWidth={1.7} aria-hidden="true" /></ThemeIcon>
+    <div className="rv-project-heading">
+     <Title order={1} tabIndex={-1} ref={heading}><VisibleText text={data.project.name} /></Title>
+     {data.project.description !== undefined && <p className="rv-muted"><VisibleText text={data.project.description} /></p>}
+    </div>
+   </Group>
+   {data.you.canStartWork && <NewSessionMenu project={project} agents={data.agents} />}
+   <div className="rv-project-facts">
+    {data.project.repositories.map(repository => <span key={repository.fullName} className="rv-project-repo">
+     <GitBranch size={14} aria-hidden="true" /><VisibleText text={repository.fullName} />
+     <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
+    </span>)}
+    {setup.model !== undefined ? <span className="rv-project-setup-state"><StatusChip {...setup.model.chip} />
+     {onSetupTab ? <span>{setup.model.headline}</span> : <Link to={setupLink} data-testid="setup-attention-link">{setup.model.headline}</Link>}
+     {setupTime !== undefined && <RelativeTime at={setupTime} />}
+    </span> : data.project.setup.status === "ready" ? <span>Setup checked</span>
+     : data.project.setup.status === "checking" ? <span>Checking setup</span>
+     : data.project.setup.status === "unknown" ? <span data-testid="setup-unknown">Setup status unknown. Couldn't read it just now.</span>
+     : data.you.canEditSettings ? <Link to={setupLink} data-testid="setup-attention-link">Setup needs attention</Link> : <span>Setup needs attention</span>}
+    <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
+   </div>
+  </header>
+  {!onSetupTab && <Suspense fallback={null}><SetupRepairCard project={project} /></Suspense>}
+  <Tabs value={selected} onChange={value => { if (value !== null) setParams(value === "overview" ? {} : { tab: value }, { replace: true }); }} keepMounted={false}>
+   <Tabs.List aria-label="Project" className="rv-project-tabs">
+    {tabs.map(([value, label]) => <Tabs.Tab key={value} value={value}>{label}</Tabs.Tab>)}
+   </Tabs.List>
+   <Tabs.Panel value="overview" keepMounted={!onSetupTab} className="rv-project-overview">
+    <div className="rv-project-overview-grid">
+     <Stack gap="lg" className="rv-project-overview-column">
+      {data.you.canStartWork && <div id="start-work"><StartWorkBox project={project} agents={data.agents} /></div>}
+      <Paper withBorder component="section" p="lg" className="rv-project-panel">
+       <Title order={2}>Your running tasks</Title>
+       {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
+       {data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p>
+        : <div className="rv-live-list">{data.running.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</div>}
+      </Paper>
+     </Stack>
+     <Stack gap="lg" className="rv-project-overview-column">
+      <Suspense fallback={null}><ProjectChecklist project={project} /></Suspense>
+      <Paper withBorder component="section" p="lg" className="rv-project-panel">
+       <Title order={2}>Agents on this project</Title>
+       <ul className="rv-project-agents">{data.agents.map((agent, index) => {
+        const valid = AgentIdSchema.safeParse(agent.agentId).success;
+        return <li key={valid ? agent.agentId : "unknown:" + index}>
+         <div>{valid ? <Link to={"/app/agents/" + encodeURIComponent(agent.agentId)}><VisibleText text={agent.name} /></Link> : <span><VisibleText text={agent.name} /></span>}
+          {agent.running > 0 && <span className="rv-muted">{agent.running} running</span>}</div>
+         <p className="rv-muted"><VisibleText text={agent.description} /></p>
+        </li>;
+       })}</ul>
+      </Paper>
+      {budget !== undefined && <Paper withBorder component="section" p="lg" className="rv-project-panel rv-project-budget">
+       <Title order={2} title="UTC billing month">Budget, {month}</Title>
+       <p><Money usd={budget.spentUsd} />{budget.limitUsd === undefined ? " spent" : <> of <Money usd={budget.limitUsd} /></>}</p>
+       {budget.mergedPullRequests === 0 ? <p className="rv-muted">No merged pull requests yet this month</p> : budget.costPerMergedPullRequestUsd === undefined ? <p className="rv-muted">Cost per merged pull request unavailable</p>
+        : <p className="rv-muted"><Money usd={budget.costPerMergedPullRequestUsd} /> per merged pull request</p>}
+      </Paper>}
+      {data.learning !== undefined && <ProjectRepeatsMetric project={project} learning={data.learning} />}
+     </Stack>
+    </div>
+    {data.orgId !== undefined && <section className="rv-project-section"><h2>{ALLOWED_LIST_NAME}</h2>
+     <AllowedWebsites orgId={data.orgId} project={project} available={data.project.name === project && data.project.status === "active" && data.you.canEditSettings && !read.isFetching && !read.isError} />
+    </section>}
+    {data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Environment</h2>
+     <Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense>
+    </section>}
+    <MachineSizeCard project={project} canEdit={data.you.canEditSettings} />
+   </Tabs.Panel>
+   {wikiTab && <Tabs.Panel value="wiki">{null}</Tabs.Panel>}
+   {skillsTab && <Tabs.Panel value="skills">{null}</Tabs.Panel>}
+   <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
+    <HowWeWorkViews project={project} repository={data.project.repositories[0]} />
+   </Suspense></Tabs.Panel>
+   {sourcesTabOffered && <Tabs.Panel value="sources" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading sources" />}>
+    <SourcesTab project={project} />
+   </Suspense></Tabs.Panel>}
+   <Tabs.Panel value="setup" className="rv-project-tab-panel">
+    <Suspense fallback={<Skeleton label="Reading setup" />}><SetupTab project={project} data={setup} canChange={data.you.canEditSettings} connection={connection} /></Suspense>
+    <EnvironmentPanel project={project} />
+   </Tabs.Panel>
+   <Tabs.Panel value="settings" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading Project settings" />}>
+    <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} />
+   </Suspense></Tabs.Panel>
+  </Tabs>
+ </section>;
 }

@@ -1,9 +1,10 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
+import { Avatar, Menu, UnstyledButton } from "@mantine/core";
+import { ChevronsUpDown } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { paths } from "../paths.js";
-import { Menu, type MenuItem } from "../design/Menu.js";
 import { VisibleText } from "../design/VisibleText.js";
 import { ApiError } from "../api/errors.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
@@ -25,7 +26,7 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
  const manager = nav.me.orgRole === "owner" || nav.me.orgRole === "admin";
  const go = (to: string) => () => { onNavigate?.();void navigate(to); };
  async function signOut() { setError(undefined);try { await host.signOut(); } catch (error) { setError(error instanceof ApiError ? error.message : "Couldn't log out. Try again."); } }
- const items: MenuItem[] = [
+ const items: { label: string; onSelect: () => void; separatorBefore?: boolean }[] = [
   { label: "Settings", onSelect: go(paths.account) },
   ...(nav.features.admin && manager ? [{ label: "Admin", onSelect: go(paths.admin.home) }] : []),
   // Owner decision 2026-11-17: the company-wide agent directory is for a company owner or administrator only.
@@ -36,7 +37,21 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
   { label: "Log out", onSelect: () => { void signOut(); }, separatorBefore: true },
  ];
  return <div className="rv-sidebar-account">
-  <Menu align="start" className="rv-account-menu" items={items} trigger={<button type="button" className="rv-account-trigger" aria-label="Open account menu" data-testid="account-menu" data-initials={initialsOf(nav.me.name)}><VisibleText text={nav.me.name} /></button>} />
+  <Menu position="top-start" width={220} returnFocus hideDetached={false} withinPortal={onNavigate === undefined} transitionProps={{ duration: 0 }}>
+   <Menu.Target>
+    <UnstyledButton type="button" className="rv-account-trigger" aria-label="Open account menu" data-testid="account-menu">
+     <Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>
+     <span className="rv-account-name"><VisibleText text={nav.me.name} /></span>
+     <ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />
+    </UnstyledButton>
+   </Menu.Target>
+   <Menu.Dropdown className="rv-account-menu">
+    {items.map(item => <Fragment key={item.label}>
+     {item.separatorBefore && <Menu.Divider />}
+     <Menu.Item onClick={item.onSelect}>{item.label}</Menu.Item>
+    </Fragment>)}
+   </Menu.Dropdown>
+  </Menu>
   {error !== undefined && <p role="alert" className="rv-nav-hint"><VisibleText text={error} /></p>}
  </div>;
 }
