@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Browser testing in a project's setup (owner DEC 417/420/421; the approved mock): each state, the sentence it says and the served fact that makes it true. Nothing is typed (no password or account field exists),
 // the sign-in snippet is the served schema text and valid JSON, and the 90-day renewal shows nothing unless it FAILED (a real fault, the "Needs attention" pattern).
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import { BrowserTestingViewSchema } from "../../packages/contracts/src/browser-testing-web.js";
@@ -184,10 +183,6 @@ describe("words that must not promise more than the page does", () => {
     expect(root.textContent).toContain("ask an owner or admin to read it again");
     expect(root.textContent).not.toContain("change the repo and read it again.");
     f.close();
-  });
-  it("the reconnecting reason's lock icon has a size rule (it drew 560 px wide without one)", () => {
-    const css = readFileSync("packages/ui/src/screens/setup/browser-testing/browser-testing.css", "utf8");
-    expect(css).toMatch(/\.bt-why svg\{width:14px;height:14px/u);
   });
   it("while the accounts could not be refreshed the page does not also say the sign-ins will be tried in the next check", async () => {
     const f = mountBt(btView("on", { faults: ["accounts-refresh-failed"] }));

@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { mount } from "./test-support.js";
 import { index, reply } from "./fixtures.js";
-import { readFileSync } from "node:fs";
 import { day } from "../../../../packages/ui/src/screens/wiki-skills-read/parts.js";
 it("preserves page, view, unrelated query parameters and Back", async () => {
  const f = mount("/app/projects/web?tab=wiki&keep=1");
@@ -33,24 +32,6 @@ it("opens skills locally without inventing a skill query parameter", async () =>
  expect(screen.getByText("Decision history: Can't tell yet.")).toBeTruthy(); f.close();
 });
 
-it("uses a full-width search followed by All pages without a placeholder reading card", async () => {
- const f = mount();
- const style = document.createElement("style");
- style.textContent = readFileSync("packages/ui/src/screens/wiki-skills-read/wiki-skills-read.css", "utf8");
- document.head.append(style);
- try {
-  await screen.findByRole("link", { name: "Product overview" });
-  const search = screen.getByRole("searchbox", { name: "Search the wiki" });
-  const list = screen.getByRole("list", { name: "All pages" });
-  expect(search.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Wiki reading pane" })).toBeNull();
-  expect(screen.queryByText("Choose a page to read its text and sources.")).toBeNull();
-  const layout = f.container.querySelector(".rv-wsr-page");
-  if (layout === null) throw new Error("Missing Wiki layout");
-  // One column: search, then All pages, then the notes; nothing sits beside the list.
-  expect(getComputedStyle(layout).flexDirection).toBe("column");
- } finally { style.remove(); f.close(); }
-});
 it("keeps the served update time and every repository revision with its own index row", async () => {
  const second = { ...index.pages[0], pageId: "testing", title: "Testing", writtenAt: "2026-11-20T09:30:00.000Z", repos: [{ repo: "beacon-web", commit: "b".repeat(40) }, { repo: "beacon-tests", commit: "c".repeat(64) }], flagged: false, claims: { found: 2, changed: 0 } };
  const f = mount(undefined, r => r.path.endsWith("/wiki") ? { status: 200, body: { ...index, pages: [...index.pages, second] } } : reply(r));

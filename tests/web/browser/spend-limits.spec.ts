@@ -17,7 +17,7 @@ async function serve(page: Page): Promise<void> {
   await page.route("**/v1/web/org/members", route => route.fulfill(json({ members: [] })));
 }
 
-test("Spending limits shows nightly upkeep and the answers limit with their defaults and words", async ({ page }, testInfo) => {
+test("Spending limits shows nightly upkeep and the answers limit with their defaults and words", async ({ page }) => {
   await serve(page);
   const admin = new AdminPage(page);
   await admin.open("/app/admin/money/limits");
@@ -31,6 +31,5 @@ test("Spending limits shows nightly upkeep and the answers limit with their defa
   const form = page.getByRole("form", { name: "Set the answers limit" });
   await expect(form.getByLabel(/Monthly limit for this company/u)).toBeVisible();
   await expect(form.getByLabel("Company", { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("spend-limits-upkeep-answers.png"), fullPage: true });
   // The admin area is a desktop page: a narrow window shows its own "use a wider window" notice (admin-narrow), so there is no phone layout to check here.
 });

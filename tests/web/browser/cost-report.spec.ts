@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { AdminPage, FAKE_CODE_URL, ROUTES } from "./pages/index.js";
 
 // Cost and time (Feature A, slice A3) through Cloud on the pretend Code: Cloud reads Code's one-row-per-task report as the signed-in company owner, groups it and sends whole cents; the page
@@ -42,7 +42,6 @@ async function violations(page: Page): Promise<string[]> {
     return result.violations.map((violation) => `${violation.id}: ${JSON.stringify(violation.nodes.map((node) => node.target))}`);
   });
 }
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
 
 test("Cost and time says it is not connected yet while Code has no report, and the nav has the link", async ({ page }) => {
   const admin = new AdminPage(page);
@@ -56,7 +55,7 @@ test("Cost and time says it is not connected yet while Code has no report, and t
   await expect(admin.link("Cost and time")).toHaveAttribute("aria-current", "page");
 });
 
-test("Cost and time draws the four numbers, by feature with No feature last, by project, and a feature's page", async ({ page }, info) => {
+test("Cost and time draws the four numbers, by feature with No feature last, by project, and a feature's page", async ({ page }) => {
   await setReport(page, NORMAL_TASKS, FEATURES);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costReport);
@@ -70,7 +69,6 @@ test("Cost and time draws the four numbers, by feature with No feature last, by 
   await expect(table.getByRole("row").nth(1)).toContainText("$215.67 or more");
   await expect(table.getByRole("row").nth(3)).toContainText("No feature");
   await expect(table).not.toContainText(/Waiting on people|Send-backs/u);
-  await shot(page, info, "normal-feature-light");
   await page.getByRole("tab", { name: "By project" }).click();
   await expect(admin.table("Cost and time by project").getByRole("row").nth(1)).toContainText("web");
   await page.getByRole("tab", { name: "By feature" }).click();
@@ -84,7 +82,6 @@ test("Cost and time draws the four numbers, by feature with No feature last, by 
   await expect(tasks).toContainText("Task 1");
   // The pull-request link and the Back link are restored (WIRING-1).
   await expect(tasks.getByRole("link", { name: "1 merged of 1" }).first()).toHaveAttribute("href", "https://github.com/acme/web/pull/1");
-  await shot(page, info, "feature-light");
   await page.getByRole("link", { name: "Back to Cost and time" }).click();
   await expect(admin.heading("Money")).toBeVisible();
 });
@@ -115,17 +112,16 @@ test("a task titled like a formula is exported with an apostrophe in front", asy
   expect(readFileSync((await download.path()), "utf8")).toContain("\"'=HYPERLINK(");
 });
 
-test("an empty range says so", async ({ page }, info) => {
+test("an empty range says so", async ({ page }) => {
   await setReport(page, [], []);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costReport);
   // SELECTOR (WIRING-1B): the empty range is one line on the rebuilt page.
   await expect(page.getByText("No tasks in this range.")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
-  await shot(page, info, "empty-light");
 });
 
-test("many features are paged 25 a page, and a made-up feature is not found", async ({ page }, info) => {
+test("many features are paged 25 a page, and a made-up feature is not found", async ({ page }) => {
   const tasks = Array.from({ length: 60 }, (_, n) => task(n + 1, { feature: { id: `ft_${n.toString(16).padStart(20, "0")}`, source: "chosen" }, startedAt: inMonth(1 + n), costMicros: (100 - n) * 1_000_000 }));
   const features = Array.from({ length: 60 }, (_, n) => ({ id: `ft_${n.toString(16).padStart(20, "0")}`, name: `Feature ${String(n).padStart(2, "0")}`, state: n % 3 === 0 ? "done" : "open" }));
   await setReport(page, tasks, features);
@@ -134,7 +130,6 @@ test("many features are paged 25 a page, and a made-up feature is not found", as
   // Paging is back (WIRING-1 restore): 25 features a page plus the totals row, as on the live page.
   await expect(admin.table("Cost and time by feature").getByRole("row")).toHaveCount(27);
   await expect(page.getByText("Showing 1 to 25 of 60")).toBeVisible();
-  await shot(page, info, "many-light");
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("Showing 26 to 50 of 60")).toBeVisible();
   await page.goto(ROUTES.admin.costFeature(FT("f")));
@@ -143,22 +138,20 @@ test("many features are paged 25 a page, and a made-up feature is not found", as
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`Cost and time and a feature's page have no accessibility violations in ${scheme}`, async ({ page }, info) => {
+  test(`Cost and time and a feature's page have no accessibility violations in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await setReport(page, NORMAL_TASKS, FEATURES);
     const admin = new AdminPage(page);
     await admin.open(ROUTES.admin.costReport);
     await expect(admin.table("Cost and time by feature")).toBeVisible();
     expect(await violations(page)).toEqual([]);
-    if (scheme === "dark") await shot(page, info, "normal-feature-dark");
     await page.goto(ROUTES.admin.costFeature(F_CHECKOUT));
     await expect(admin.table("Tasks in this feature")).toBeVisible();
     expect(await violations(page)).toEqual([]);
-    if (scheme === "dark") await shot(page, info, "feature-dark");
   });
 }
 
-test("at the narrowest admin width the page does not scroll sideways, and on a phone the whole admin area asks for a larger screen", async ({ page }, info) => {
+test("at the narrowest admin width the page does not scroll sideways, and on a phone the whole admin area asks for a larger screen", async ({ page }) => {
   await setReport(page, NORMAL_TASKS, FEATURES);
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
@@ -166,9 +159,7 @@ test("at the narrowest admin width the page does not scroll sideways, and on a p
   await expect(admin.heading("Money")).toBeVisible();
   await expect(admin.table("Cost and time by feature")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await shot(page, info, "narrow-1024-light");
   await page.emulateMedia({ colorScheme: "dark" });
-  await shot(page, info, "narrow-1024-dark");
   // Every admin page is for a larger screen (AdminLayout): at phone width Cost and time is not drawn and no amount is read.
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 800 });
@@ -176,5 +167,4 @@ test("at the narrowest admin width the page does not scroll sideways, and on a p
   await expect(page.getByTestId("admin-narrow")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await shot(page, info, "phone-light");
 });

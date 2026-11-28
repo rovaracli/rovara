@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { AdminPage, FAKE_CODE_URL, ROUTES } from "./pages/index.js";
 
 // Cost and time actions (lane L4-CR4) through Cloud on the pretend Code, which follows Code's own rules for the five changes: New feature, Rename, Merge into, Mark done or reopen and Move to feature.
@@ -35,19 +35,16 @@ async function violations(page: Page): Promise<string[]> {
     return result.violations.map((violation) => `${violation.id}: ${JSON.stringify(violation.nodes.map((node) => `${JSON.stringify(node.target)} ${node.html.slice(0, 80)} ${node.any.map((check) => check.message).join(" ")}`))}`);
   });
 }
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 
-test("New feature: a name, a confirm, and the new feature's page opens", async ({ page }, info) => {
+test("New feature: a name, a confirm, and the new feature's page opens", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costReport);
   await expect(admin.table("Cost and time by feature")).toBeVisible();
-  await shot(page, info, "actions-report-light");
   await page.getByRole("button", { name: "New feature" }).click();
   await expect(dialog(page).getByRole("button", { name: "Make feature" })).toBeDisabled();
   await dialog(page).getByLabel("Feature name").fill("Billing v3");
-  await shot(page, info, "new-feature-dialog-light");
   await dialog(page).getByRole("button", { name: "Make feature" }).click();
   // SELECTOR (WIRING-1B): the rebuilt feature page titles the page "Manage features" and names the selected feature in a level-2 heading; an empty feature says so in a line.
   await expect(admin.featureHeading("Billing v3")).toBeVisible();
@@ -55,7 +52,7 @@ test("New feature: a name, a confirm, and the new feature's page opens", async (
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("a name that is taken keeps the confirm open with Code's refusal in Cloud's words", async ({ page }, info) => {
+test("a name that is taken keeps the confirm open with Code's refusal in Cloud's words", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costReport);
@@ -64,24 +61,21 @@ test("a name that is taken keeps the confirm open with Code's refusal in Cloud's
   await dialog(page).getByRole("button", { name: "Make feature" }).click();
   await expect(page.getByTestId("report-action-error")).toHaveText("A feature with that name already exists.");
   await expect(dialog(page)).toBeVisible();
-  await shot(page, info, "name-taken-light");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("Rename changes the name, Mark done and Reopen change the state", async ({ page }, info) => {
+test("Rename changes the name, Mark done and Reopen change the state", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costFeature(F_CHECKOUT));
   await expect(admin.table("Tasks in this feature")).toBeVisible();
-  await shot(page, info, "feature-actions-light");
   await page.getByRole("button", { name: "Rename" }).click();
   await expect(dialog(page).getByRole("button", { name: "Rename" })).toBeDisabled();
   await dialog(page).getByLabel("Feature name").fill("Checkout v3");
   await dialog(page).getByRole("button", { name: "Rename" }).click();
   await expect(admin.featureHeading("Checkout v3")).toBeVisible();
   await page.getByRole("button", { name: "Mark done" }).click();
-  await shot(page, info, "mark-done-dialog-light");
   await dialog(page).getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
   await expect(page.getByText("Done", { exact: true }).first()).toBeVisible();
@@ -90,7 +84,7 @@ test("Rename changes the name, Mark done and Reopen change the state", async ({ 
   await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
 });
 
-test("Merge into moves the tasks to the other feature and opens it", async ({ page }, info) => {
+test("Merge into moves the tasks to the other feature and opens it", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costFeature(F_SEARCH));
@@ -99,7 +93,6 @@ test("Merge into moves the tasks to the other feature and opens it", async ({ pa
   await expect(dialog(page)).toContainText("can't be brought back");
   await expect(dialog(page).getByRole("button", { name: "Merge" })).toBeDisabled();
   await dialog(page).getByLabel("Merge into").selectOption({ label: "Checkout v2" });
-  await shot(page, info, "merge-dialog-light");
   await dialog(page).getByRole("button", { name: "Merge" }).click();
   await expect(admin.featureHeading("Checkout v2")).toBeVisible();
   await expect(admin.table("Tasks in this feature").getByRole("row")).toHaveCount(4);
@@ -109,7 +102,7 @@ test("Merge into moves the tasks to the other feature and opens it", async ({ pa
   await expect(page.getByRole("heading", { name: "Rovara can't show this page to you", level: 3 })).toBeVisible();
 });
 
-test("Move to feature files a task from No feature, and No feature takes one back", async ({ page }, info) => {
+test("Move to feature files a task from No feature, and No feature takes one back", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costFeature("none"));
@@ -120,7 +113,6 @@ test("Move to feature files a task from No feature, and No feature takes one bac
   const choices = dialog(page).getByLabel("Move to feature");
   await expect(choices.locator("option")).toHaveText(["Choose a feature", "Checkout v2", "Search"]);
   await choices.selectOption({ label: "Checkout v2" });
-  await shot(page, info, "move-dialog-light");
   await dialog(page).getByRole("button", { name: "Move task" }).click();
   await expect(tasks.getByRole("row")).toHaveCount(2);
   await page.goto(ROUTES.admin.costFeature(F_CHECKOUT));
@@ -132,7 +124,7 @@ test("Move to feature files a task from No feature, and No feature takes one bac
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`the feature page with a confirm open has no accessibility violations in ${scheme}`, async ({ page }, info) => {
+  test(`the feature page with a confirm open has no accessibility violations in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await setReport(page);
     const admin = new AdminPage(page);
@@ -145,16 +137,14 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(dialog(page)).toHaveCSS("opacity", "1");
     await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
     expect(await violations(page)).toEqual([]);
-    if (scheme === "dark") await shot(page, info, "merge-dialog-dark");
   });
 }
 
-test("at the narrowest admin width the feature page with its actions does not scroll sideways", async ({ page }, info) => {
+test("at the narrowest admin width the feature page with its actions does not scroll sideways", async ({ page }) => {
   await setReport(page);
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
   await admin.open(ROUTES.admin.costFeature(F_CHECKOUT));
   await expect(admin.table("Tasks in this feature")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await shot(page, info, "feature-actions-1024-light");
 });

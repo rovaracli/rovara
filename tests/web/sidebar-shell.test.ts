@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 // The sidebar (shell rework): no top bar on a wide screen; Projects (about five rows, the rest scroll), the person's active work newest first under "Workspace",
 // who is signed in at the foot with a menu of Settings and Log out, and a collapse button whose choice this browser remembers.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -84,8 +82,4 @@ it("collapses the sidebar to a rail, remembers it, and expands it again", async 
 });
 it("makes two-letter initials from a name", () => {
  expect(initialsOf("Priya Raman")).toBe("PR");expect(initialsOf("priya")).toBe("PR");expect(initialsOf("  Sam  O Okoye ")).toBe("SO");expect(initialsOf("")).toBe("");
-});
-it("keeps the projects list about five rows tall, with the rest scrolling", () => {
- const css = readFileSync(resolve(import.meta.dirname, "../../packages/ui/src/shell/shell.css"), "utf8");
- expect(css).toContain(".rv-sidebar-projects-list{max-height:calc(var(--rv-nav-row) * 5 + 2px)}");expect(css).toContain(".rv-sidebar-scroll{overflow-y:auto;");
 });

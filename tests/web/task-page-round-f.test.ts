@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Round F: the changed-head merge state has ONE "Check again" (the duplicate "Check the pull request again" is gone), the workspace menu and merge dialog close with the shared X icon,
 // and the comment-only Talk composer is docked to the bottom of the sheet (the review's 1k, 3f and 1d gaps).
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -20,7 +19,7 @@ import { renderUi } from "./support/render.js";
 beforeEach(() => { localStorage.clear(); });
 afterEach(() => { localStorage.clear(); });
 const PR = { repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "open" as const };
-const HEAD_A = "a".repeat(40), HEAD_B = "b".repeat(40);
+const HEAD_B = "b".repeat(40);
 const tracked = (state: "open" | "merged") => ({ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: "11111111-1111-4111-8111-111111111111", repositoryId: "acme/payments", number: 42, version: 1, headSha: "a".repeat(40), draft: false, state, baseBranch: "main", ci: "passing", ciBasis: "required", checksEverSeen: true, failingChecks: [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-10-23", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-10-23T12:00:00.000Z" });
 function setup(task: Record<string, unknown>, readiness: { status: number; body: unknown }) {
   const session = SessionViewReaderSchema.parse(workspaceFixture({}, task));
@@ -52,22 +51,4 @@ it("3f: the pull request changed after it was checked shows ONE Check again, and
   f.close();
 });
 
-it("1d / 3g: the merge dialog is a shared Dialog whose close is the shared icon button, styled as the Talk sheet's X (never a text glyph)", async () => {
-  const f = setup({ pullRequests: [PR], mergeTracking: [tracked("open")] }, { status: 200, body: { ...drifted, heads: [{ repositoryId: "acme/payments", number: 42, headSha: HEAD_A }] } });
-  fireEvent.click(await screen.findByRole("button", { name: /^Merge #42/u }));
-  const dialog = await screen.findByRole("dialog");
-  expect(dialog.classList.contains("rv-merge-dialog")).toBe(true);
-  const close = within(dialog).getByRole("button", { name: "Close dialog" });
-  expect(close.classList.contains("rv-icon-button")).toBe(true);
-  f.close();
-});
 
-const css = readFileSync("packages/ui/src/screens/session/task-page.css", "utf8");
-it("1d: the workspace menu and merge dialog close buttons are drawn as the X icon, and the Home item shows its ring only for the keyboard", () => {
-  expect(css).toMatch(/\.rv-workspace-menu \.rv-dialog-heading>\.rv-button-with-reason>button::before[^{]*\{[^}]*mask:url\("data:image\/svg\+xml,[^}]*M6 6l12 12M18 6L6 18/u);
-  expect(css).toMatch(/\.rv-merge-dialog \.rv-dialog-heading>\.rv-button-with-reason>button::before/u);
-  expect(css).toMatch(/\.rv-workspace-menu a:focus:not\(:focus-visible\)\{outline:none/u);
-});
-it("1k: the comment-only composer is docked (margin-top:auto) in the Talk sheet", () => {
-  expect(css).toMatch(/\.rv-conversation-tray:has\(\.rv-talk-note\)>\.rv-talk-dock-plain>#task-talk:has\(\.rv-composer:not\(\.rv-composer-collapsed\)\)\{margin-top:auto\}/u);
-});

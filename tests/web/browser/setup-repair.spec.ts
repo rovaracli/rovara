@@ -19,7 +19,7 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`the owner reads the repair banner, then the status card's one action and Check again without AI (${scheme})`, async ({ page }, testInfo) => {
+  test(`the owner reads the repair banner, then the status card's one action and Check again without AI (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await setSetupRun(page, PROJECT, "ready", true);
     await setWikiSetup(page, PROJECT, { repair: { step: STEP, fixReady: false, changed: "dependency files" } });
@@ -30,7 +30,6 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(banner).toHaveAttribute("data-tone", "warning");
     await expect(banner.getByTestId("setup-repair-body")).toHaveText(`The project's setup stopped working after recent code changes (${STEP}).`);
     await expect(banner.getByRole("button")).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath(`setup-repair-banner-${scheme}.png`), fullPage: true });
     await banner.getByRole("link", { name: "Open Setup" }).click();
     const tab = new SetupTabPage(page);
     await expect(tab.card).toHaveAttribute("data-state", "repair");
@@ -38,7 +37,6 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(tab.card.getByRole("button", { name: "Fix setup" })).toBeVisible();
     await expect(tab.card).toContainText("Uses your AI, up to $4.00.");
     await expect(page.getByTestId("setup-repair-card")).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath(`setup-repair-${scheme}.png`), fullPage: true });
     expect(await violations(page)).toEqual([]);
     await tab.card.getByRole("button", { name: "Check again without AI" }).click();
     await expect(tab.card.getByTestId("setup-recheck-started")).toContainText("Checking setup again.");
@@ -49,14 +47,13 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("a checked fix waiting turns the action into Approve new setup, in the status card", async ({ page }, testInfo) => {
+test("a checked fix waiting turns the action into Approve new setup, in the status card", async ({ page }) => {
   await setSetupRun(page, PROJECT, "ready", true);
   await setWikiSetup(page, PROJECT, { repair: { step: STEP, fixReady: true } });
   const tab = new SetupTabPage(page);
   await tab.open(PROJECT);
   await expect(tab.card.getByRole("button", { name: "Approve new setup" })).toBeVisible();
   await expect(tab.card.getByRole("button", { name: /^Fix setup/u })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("setup-repair-approve.png"), fullPage: true });
 });
 
 test("a developer reads the same words and who can act, with nothing to press", async ({ page }) => {
@@ -83,13 +80,12 @@ test("there is no banner while the setup works, and none for a Code with no such
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`nightly upkeep says on the setup page that it is paused, in Code's sentence (${scheme})`, async ({ page }, testInfo) => {
+  test(`nightly upkeep says on the setup page that it is paused, in Code's sentence (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await setWikiSetup(page, PROJECT, { mapMade: true, upkeepOn: true, consent: true, paused: "monthly_limit" });
     await new WikiSetupPanel(page).open(PROJECT);
     const upkeep = page.getByTestId("wiki-setup-upkeep");
     await expect(upkeep).toBeVisible();
     await expect(upkeep.getByTestId("wiki-setup-upkeep-paused")).toContainText("Nightly upkeep is paused: this month's upkeep limit is used up.");
-    await page.screenshot({ path: testInfo.outputPath(`upkeep-paused-${scheme}.png`), fullPage: true });
   });
 }

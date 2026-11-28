@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { AdminPage, ROUTES } from "./pages/index.js";
 
 // People and limits (cost report slice A6, decision D2) in Chromium on the pretend Code. The page's data route (Cloud's GET /v1/web/org/people-limits) needs the gateway's
@@ -28,7 +28,6 @@ async function violations(page: Page): Promise<string[]> {
     return result.violations.map((violation) => `${violation.id}: ${JSON.stringify(violation.nodes.map((node) => node.target))}`);
   });
 }
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
 
 test("People and limits is a link in Money, says it is not connected yet while Cloud has no gateway meter, and draws no amount", async ({ page }) => {
   const admin = new AdminPage(page);
@@ -39,7 +38,7 @@ test("People and limits is a link in Money, says it is not connected yet while C
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
-test("People and limits draws the people in name order with spend against their limit, filters by project and links to the limit page", async ({ page }, info) => {
+test("People and limits draws the people in name order with spend against their limit, filters by project and links to the limit page", async ({ page }) => {
   const asked = await serve(page);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.peopleLimits);
@@ -53,7 +52,6 @@ test("People and limits draws the people in name order with spend against their 
   await expect(table.getByRole("columnheader")).toHaveText(["Person", "Spent this month (all projects)", "Monthly limit", "Standing", "Change"]);
   await expect(table.getByRole("button")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/merged|rank|quality|score|total/iu);
-  await shot(page, info, "people-limits-light");
   await page.getByLabel("Show people on").selectOption("web");
   await expect.poll(() => asked.some(search => search === "?project=web")).toBe(true);
   await page.getByRole("link", { name: "Change the limit for Bo Tanaka" }).click();
@@ -71,29 +69,26 @@ test("a refused or failed read draws no amount, in words that echo nothing", asy
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`People and limits has no accessibility violations in ${scheme}`, async ({ page }, info) => {
+  test(`People and limits has no accessibility violations in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await serve(page);
     const admin = new AdminPage(page);
     await admin.open(ROUTES.admin.peopleLimits);
     await expect(admin.table("People and limits")).toBeVisible();
     expect(await violations(page)).toEqual([]);
-    if (scheme === "dark") await shot(page, info, "people-limits-dark");
   });
 }
 
-test("at the narrowest admin width the page does not scroll sideways, and on a phone the admin area asks for a larger screen", async ({ page }, info) => {
+test("at the narrowest admin width the page does not scroll sideways, and on a phone the admin area asks for a larger screen", async ({ page }) => {
   await serve(page);
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(ROUTES.admin.peopleLimits);
   await expect(admin.table("People and limits")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await shot(page, info, "people-limits-narrow-1024");
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(ROUTES.admin.peopleLimits);
   await expect(page.getByTestId("admin-narrow")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await shot(page, info, "people-limits-phone");
 });

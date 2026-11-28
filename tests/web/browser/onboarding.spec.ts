@@ -6,7 +6,7 @@ import { CompanyOnboardingPage, FAKE_INVITE_CODE, HomePage, ROUTES, setFakePerso
 
 test.afterEach(async ({ page }) => { await setFakePerson(page, "sam"); await setNoCompany(page, false); await setFakePerson(page, "priya"); await setNoCompany(page, false); });
 
-test("a person with no company is sent to create one, and lands on the first-day flow once it's made", async ({ page }, testInfo) => {
+test("a person with no company is sent to create one, and lands on the first-day flow once it's made", async ({ page }) => {
   const home = new HomePage(page);
   await home.open();
   await home.expectLoaded();
@@ -17,7 +17,6 @@ test("a person with no company is sent to create one, and lands on the first-day
   expect(new URL(page.url()).pathname).toBe(ROUTES.noCompany);
   await expect(page.getByRole("heading", { name: "You're not in a company yet" })).toBeVisible();
   await expect(page.getByText("Have an invite? Open the link you were sent.")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("no-company.png"), fullPage: true });
   await screens.create.click();
   await expect(screens.createForm).toBeVisible();
   await expect(screens.submit).toBeDisabled();
@@ -25,14 +24,12 @@ test("a person with no company is sent to create one, and lands on the first-day
   await screens.code.fill("inv_wrongcode0001");
   await screens.submit.click();
   await expect(screens.error).toHaveText("This invite code can't be used. Ask the Rovara team for a new one.");
-  await page.screenshot({ path: testInfo.outputPath("create-company-refused.png"), fullPage: true });
   await screens.code.fill(FAKE_INVITE_CODE);
   await screens.submit.click();
   await page.waitForURL((url) => url.pathname === ROUTES.firstDay);
-  await page.screenshot({ path: testInfo.outputPath("first-day.png"), fullPage: true });
 });
 
-test("an invite link carries Code's secret, opens the join page with the company's name, and joins a person with no company through Code's sign-in; a used or broken link says one sentence", async ({ page }, testInfo) => {
+test("an invite link carries Code's secret, opens the join page with the company's name, and joins a person with no company through Code's sign-in; a used or broken link says one sentence", async ({ page }) => {
   const home = new HomePage(page);
   await home.open();
   await home.expectLoaded();
@@ -58,7 +55,6 @@ test("an invite link carries Code's secret, opens the join page with the company
   await expect(page.getByRole("heading", { name: /^Join .+ on Rovara$/u })).toBeVisible();
   // Read once and dropped from the address.
   expect(page.url()).not.toContain(secret);
-  await page.screenshot({ path: testInfo.outputPath("join.png"), fullPage: true });
   await screens.joinSignIn.click();
   await page.waitForURL((url) => url.pathname === ROUTES.join && url.searchParams.get("email") === "mismatch");
   await expect(page.getByRole("heading", { name: "This invite is for another email" })).toBeVisible();
@@ -81,11 +77,9 @@ test("an invite link carries Code's secret, opens the join page with the company
   expect(carrying.every((url) => new URL(url).pathname === "/v1/auth/authorize")).toBe(true);
   expect(page.url()).not.toContain(secret);
   expect(await page.content()).not.toContain(secret);
-  await page.screenshot({ path: testInfo.outputPath("joined.png"), fullPage: true });
   // Used now: the same link can't be used again.
   await page.goto(link.pathname + link.hash);
   await expect(screens.joinUnusable).toHaveText("This invite can't be used. Ask your company admin for a new one.");
   await page.goto(`${ROUTES.join}#invite=${"q".repeat(43)}`);
   await expect(screens.joinUnusable).toHaveText("This invite can't be used. Ask your company admin for a new one.");
-  await page.screenshot({ path: testInfo.outputPath("join-unusable.png"), fullPage: true });
 });

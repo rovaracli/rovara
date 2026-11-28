@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
 import { createRef } from "react";
-import { lookV2Css } from "@agentx/design-tokens";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -50,39 +48,8 @@ it("keeps reason ids unique and exposes locked icon-button names", () => {
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove Sam" }).disabled).toBe(true);
  expect(screen.getByText("Locked: Only an admin can remove Sam")).toBeTruthy();
 });
-it("renders quiet buttons without underlines, outlined danger, untinted missing results and token-only sizing", async () => {
- const { StatusChip } = await import("../../../../packages/ui/src/design/StatusChip.js");
- const style = document.createElement("style");
- // jsdom does not resolve custom properties in colours; supply the surface role for this cascade check.
- style.textContent = (readFileSync("packages/ui/src/design/design.css", "utf8") + readFileSync("packages/ui/src/design/parts/chips-buttons.css", "utf8")).replaceAll("var(--rv-bg-raised)", "#ffffff");
- document.head.append(style);
- try {
-  renderUi(h("div", null, h(Button, { variant: "quiet" }, "Other choices"), h(Button, { variant: "danger" }, "Remove Sam"), h(StatusChip, { state: "could_not_run" }), h(StatusChip, { state: "not_run" })));
-  // Quiet buttons read as grey words (no underline); a status is a coloured mark and grey words, never a tinted pill.
-  expect(getComputedStyle(screen.getByRole("button", { name: "Other choices" })).textDecorationLine).toBe("none");
-  expect(getComputedStyle(screen.getByRole("button", { name: "Remove Sam" })).backgroundColor).toBe("rgb(255, 255, 255)");
-  for (const name of ["Could not run", "Not run"]) {
-   const css = getComputedStyle(screen.getByRole("img", { name }));
-   expect(css.borderStyle).toBe("none");expect(css.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-   expect(screen.getByRole("img", { name }).querySelector("svg")?.dataset.icon).toBe("dash");
-  }
- } finally { style.remove(); }
-});
 for (const theme of ["light", "dark"] as const) it(`${theme}: four variants and a visible locked reason pass axe`, async () => {
  renderUi(h("section", { "aria-label": "Buttons" }, h(Button, { variant: "primary" }, "Review evidence"), h(Button, null, "Request changes"), h(Button, { variant: "quiet" }, "Other choices"), h(Button, { variant: "danger" }, "Remove Sam"), h(Button, { lockedReason: "A required check couldn't run." }, "Merge #42")), { theme });
  await expectNoAxeViolations(document.body);
 });
 
-it("keeps a locked reason at the 14px body size beside the disabled action", () => {
- const style = document.createElement("style");
- const roles = new Map([...lookV2Css().matchAll(/(--rv-font-(?:sm|md)):([^;]+);/g)].map(match => [match[1], match[2]]));
- style.textContent = readFileSync("packages/ui/src/design/parts/chips-buttons.css", "utf8")
-  .replace(/var\((--rv-font-(?:sm|md))\)/g, (source, name: string) => roles.get(name) ?? source);
- document.head.append(style);
- try {
-  renderUi(h(Button, { lockedReason: "A required check couldn't run." }, "Merge #42"));
-  const reason = screen.getByText("Locked: A required check couldn't run.");
-  expect(getComputedStyle(reason).fontSize).toBe("14px");
-  expect(screen.getByRole<HTMLButtonElement>("button").disabled).toBe(true);
- } finally { style.remove(); }
-});

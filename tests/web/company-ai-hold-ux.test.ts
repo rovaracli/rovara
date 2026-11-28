@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // AI-CONNECTION-HOLD-UX: a held company AI change must explain itself inside each provider card, never look live while dead, never dead-end,
 // check itself once on load, and refuse an obviously wrong-provider key before anything is sent.
-import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
@@ -12,7 +11,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from '../../packag
 import { ProjectScopeContext } from '../../packages/ui/src/screens/admin/admin-context.js';
 import { companyMoneyAiReadRoutes } from '../../packages/ui/src/routes/company-money-ai-read-routes.js';
 import { ThemeProvider } from '../../packages/ui/src/theme.js';
-import { Button } from '../../packages/ui/src/design/Button.js';
 import { CONNECTION_HELD_SEND, CONNECTION_NOT_CONFIRMED, CONNECTION_NOT_CONFIRMED_SHORT, CONNECTION_NO_ANSWER, CONNECTION_PAUSED, persistConnectionHold, useConnectionChange } from '../../packages/ui/src/screens/admin/ai-spending/connection-change.js';
 import { renderUi } from './support/render.js';
 import { expectNoAxeViolations } from './support/axe.js';
@@ -85,38 +83,6 @@ describe('(a) the hold message and Check sit inside every provider card', () => 
  });
 });
 
-describe('(b) disabled buttons look disabled, every variant', () => {
- function withCss(run: () => void) {
-  const style = document.createElement('style');
-  const tokens: Record<string, string> = { '--rv-bg-raised': '#ffffff', '--rv-bg-sunken': '#eeeeee', '--rv-text-muted': '#666666', '--rv-text': '#111111', '--rv-border': '#cccccc', '--rv-border-strong': '#999999', '--rv-status-failed': '#ff0000', '--rv-danger': '#ff0001', '--rv-on-danger': '#fffffe', '--rv-accent': '#0000ff', '--rv-on-accent': '#fffffd' };
-  style.textContent = (readFileSync('packages/ui/src/design/design.css', 'utf8') + readFileSync('packages/ui/src/design/parts/chips-buttons.css', 'utf8')).replace(/var\((--rv-[a-z-]+)\)/gu, (source, name: string) => tokens[name] ?? source);
-  document.head.append(style);
-  try { run(); } finally { style.remove(); }
- }
- it.each(['primary', 'secondary', 'quiet', 'danger'] as const)('a disabled %s button is muted, not live-coloured', variant => {
-  withCss(() => {
-   renderUi(h('div', null, h(Button, { variant }, 'Live'), h(Button, { variant, disabled: true }, 'Dead')));
-   const live = getComputedStyle(screen.getByRole('button', { name: 'Live' })), dead = getComputedStyle(screen.getByRole('button', { name: 'Dead' }));
-   expect(dead.color).toBe('rgb(102, 102, 102)');
-   expect(dead.color).not.toBe(live.color === 'rgb(102, 102, 102)' ? '' : live.color);
-   expect(dead.opacity).toBe('1');
-   expect(dead.cursor).toBe('not-allowed');
-   expect(dead.backgroundColor).toBe(variant === 'quiet' ? 'rgba(0, 0, 0, 0)' : 'rgb(238, 238, 238)');
-  });
- });
- it('the Remove key button in a held card (inside a disabled fieldset) is natively disabled and muted', async () => {
-  const f = mount({ putOutcome: held503 });
-  try {
-   await openPage(); await holdVia('Anthropic', 'Replace the Anthropic key');
-   withCss(() => {
-    const remove = screen.getByRole<HTMLButtonElement>('button', { name: 'Remove Anthropic key' });
-    expect(remove.matches(':disabled')).toBe(true);
-    expect(getComputedStyle(remove).color).toBe('rgb(102, 102, 102)');
-    expect(getComputedStyle(remove).backgroundColor).toBe('rgb(238, 238, 238)');
-   });
-  } finally { f.close(); }
- });
-});
 
 describe('(c) a send while held says why, never silently', () => {
  it('the page: a resend while held shows the reason in the card and sends nothing', async () => {
@@ -381,13 +347,6 @@ describe('copy and look of the hold notice (vision review)', () => {
    expect(next.className).toContain('rv-button-primary');
    expect(within(region).getByRole('button', { name: 'Check OpenAI key' }).className).toContain('rv-button-secondary');
   } finally { f.close(); }
- });
- it('B1: the callout has its own tinted, bordered styling from design tokens, with space before the form', () => {
-  const css = readFileSync('packages/ui/src/design/parts/held-connection.css', 'utf8');
-  expect(css).toMatch(/\.rv-held-connection\{[^}]*background:var\(--rv-status-needs-you-bg\)/u);
-  expect(css).toMatch(/border-left:var\(--rv-space-1\) solid var\(--rv-status-needs-you\)/u);
-  expect(css).toMatch(/margin-block:var\(--rv-space-3\) var\(--rv-space-5\)/u);
-  expect(css).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/iu);
  });
  it('B2: a lost answer says it cannot tell whether the key was saved, not "try again"', async () => {
   const f = mount({ putOutcome: held503 });

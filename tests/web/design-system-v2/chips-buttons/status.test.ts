@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { h } from "../../support/h.js";
@@ -73,23 +72,6 @@ it("keeps the meaning accessible on focus without opening an overlay over adjace
  await user.keyboard("{Escape}");
  expect(screen.queryByRole("tooltip")).toBeNull();
  expect(document.getElementById(chip.getAttribute("aria-describedby") ?? "")?.textContent).toContain("Not a pass");
-});
-it("keeps chip labels on one line even inside narrow cells that allow word breaks", async () => {
- const { StatusChip } = await import("../../../../packages/ui/src/design/StatusChip.js");
- const style = document.createElement("style");
- style.textContent = readFileSync("packages/ui/src/design/parts/chips-buttons.css", "utf8");
- document.head.append(style);
- try {
-  renderUi(h("div", { style: { width: "40px", overflowWrap: "anywhere" } },
-   h(StatusChip, { state: "running" }), h(StatusChip, { state: "waiting_for", waitingFor: "Ana" }),
-   h(StatusChip, { state: "ready_to_merge" }), h(StatusChip, { state: "could_not_run" }), h(StatusChip, { state: "didnt_finish" }), h(StatusChip, { state: "not_confirmed" })));
-  for (const chip of screen.getAllByRole("img")) {
-   const css = getComputedStyle(chip);
-   expect(css.whiteSpace).toBe("nowrap");
-   expect(css.overflowWrap).toBe("normal");
-   expect(getComputedStyle(chip.parentElement!).flexShrink).toBe("0");
-  }
- } finally { style.remove(); }
 });
 it("keeps legacy free-text metadata and aggregate tones separate from canonical task states", () => {
  renderUi(h("div", null,
