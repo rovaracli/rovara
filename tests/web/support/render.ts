@@ -5,10 +5,13 @@ import { cleanup, render } from "@testing-library/react";
 if (!HTMLElement.prototype.scrollIntoView) HTMLElement.prototype.scrollIntoView = () => undefined;
 // Mantine uses media queries to follow the app's color scheme. jsdom does not evaluate them.
 if (typeof window.matchMedia !== "function") {
- Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: (media: string) => ({
-  media, matches: media === "(prefers-color-scheme: dark)" && document.documentElement.getAttribute("data-theme") === "dark",
-  addEventListener: () => undefined, removeEventListener: () => undefined,
- }) });
+ Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: (media: string) => {
+  const minWidth = /^\(min-width:\s*(\d+)px\)$/u.exec(media)?.[1];
+  const matches = minWidth === undefined
+   ? media === "(prefers-color-scheme: dark)" && document.documentElement.getAttribute("data-theme") === "dark"
+   : window.innerWidth >= Number(minWidth);
+  return { media, matches, addEventListener: () => undefined, removeEventListener: () => undefined };
+ } });
 }
 // jsdom has no Web Locks API; the Merge section takes its cross-tab claim from it (and offers no in-app merge without it). This is a faithful in-memory exclusive lock: `ifAvailable` calls back with null while it is held.
 if (!("locks" in navigator)) {
