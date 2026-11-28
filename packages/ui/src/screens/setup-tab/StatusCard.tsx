@@ -6,6 +6,7 @@ import { fixedSetupRepairWords, useSetupRepairApi } from "../../api/setup-repair
 import { fixedSetupWords } from "../../api/setup-checklist.js";
 import type { SetupLimitName } from "../../api/setup-limits.js";
 import { Button } from "../../design/Button.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import type { StatusChipProps } from "../../design/StatusChip.js";
 import { setupAgentKey } from "../setup/SetupReview.js";
@@ -47,6 +48,7 @@ export function StatusCard({ project, model, data, decision, locked, onChangeLim
   /** A run was started (or stopped): what was decided in the last view is no longer news. */
   onStarted: () => void;
 }) {
+  const { Panel } = useDesktopControls();
   const api = useSetupAgentApi(), repairApi = useSetupRepairApi(), client = useQueryClient();
   const [busy, setBusy] = useState<"start" | "stop" | "recheck">(), [error, setError] = useState<string>(), [recheckedIn, setRecheckedIn] = useState<string>(), sending = useRef(false);
   // "Checking setup again." belongs to the state the check was asked in; once the card moves on it is not news.
@@ -90,7 +92,7 @@ export function StatusCard({ project, model, data, decision, locked, onChangeLim
     }
   };
 
-  return <section className="rv-setup-card" aria-labelledby="rv-setup-card-title" data-testid="setup-status-card" data-state={model.state} data-chip={model.chip.state}>
+  return <Panel className="rv-setup-card" aria-labelledby="rv-setup-card-title" data-testid="setup-status-card" data-state={model.state} data-chip={model.chip.state}>
     <h2 id="rv-setup-card-title"><Mark chip={model.chip} /><span>{model.title}{model.titleCode !== undefined && <> <code><VisibleText text={model.titleCode} /></code></>}</span></h2>
     {model.body !== undefined && <p className="rv-setup-card-body" data-testid="setup-card-body"><VisibleText text={model.body} /></p>}
     {model.rows !== undefined && <dl className="rv-setup-three" data-testid="setup-card-rows">{model.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd><VisibleText text={row.text} /></dd></div>)}</dl>}
@@ -103,5 +105,5 @@ export function StatusCard({ project, model, data, decision, locked, onChangeLim
     {error !== undefined && <p role="alert" data-testid="setup-run-error"><VisibleText text={error} /></p>}
     {model.readerNote && <p className="rv-muted" data-testid="setup-reader-note">{TAB.readerNote}</p>}
     {decision.problem !== undefined && <div role="alert" data-testid="setup-approval-problem"><p><VisibleText text={decision.problem.message} /></p>{decision.problem.moved && <Button data-testid="setup-approval-refresh" onClick={() => { void data.review.refetch(); }}>Refresh</Button>}</div>}
-  </section>;
+  </Panel>;
 }

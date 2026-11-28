@@ -2,10 +2,12 @@
 // Change name (the shell's NameForm, PUT /v1/app/me/name), Appearance (this browser's theme), Connected sign-ins (Connect / Unlink),
 // and Don't learn from my Slack messages. Your GitHub account's Connect / Unlink are on its own page (/app/account/github).
 import { useState } from "react";
+import { SegmentedControl } from "@mantine/core";
 import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScriptTokenMetadataListSchema, isPlaceholderDisplayName } from "@agentx/contracts/web";
 import { useTheme, type ThemePreference } from "../../theme.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
 import { PageHeader } from "../../design/PageHeader.js";
@@ -24,7 +26,9 @@ const WHEN = [
  ["A task you own is blocked or failed", "With the reason and the next step"],
  ["A task you own finished", "Merged, closed or answered"],
 ] as const;
-const THEMES: readonly (readonly [ThemePreference, string])[] = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
+const THEMES: { value: ThemePreference; label: string }[] = [
+ { value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" },
+];
 /** GitHub's return and the old "?github=connect" address now belong to Your GitHub account; the query is kept. */
 const GITHUB_KEYS = ["github_link", "github"] as const;
 export function AccountReadScreen() {
@@ -49,10 +53,12 @@ function Appearance() {
  const theme = useTheme();
  return <li className="g5-row" aria-label="Appearance">
   <div className="g5-row-main"><h3>Appearance</h3><p className="g5-row-detail">This browser only</p></div>
-  <div className="g5-row-aside"><fieldset className="g5-segmented"><legend className="g5-sr">Appearance</legend>{THEMES.map(([value, word]) => <label key={value}><input type="radio" name="appearance" value={value} checked={theme.preference === value} onChange={() => theme.setPreference(value)} /><span>{word}</span></label>)}</fieldset></div>
+  <div className="g5-row-aside"><SegmentedControl name="appearance" aria-label="Appearance" className="g5-appearance-control"
+   data={THEMES} value={theme.preference} onChange={value => { const option = THEMES.find(item => item.value === value);if (option !== undefined) theme.setPreference(option.value); }} /></div>
  </li>;
 }
 function AccountBody() {
+ const { Table } = useDesktopControls();
  const me = useReadIdentity();
  const keys = useScopedRead("/v1/app/script-tokens", ScriptTokenMetadataListSchema);
  const role = me.developer.orgRole, email = me.developer.email;
@@ -84,13 +90,13 @@ function AccountBody() {
     <Foot>Each company has its own Inbox, Work, Projects and Company. A person in one company sees no list here.</Foot>
    </Section>
    <Section title="What Rovara tells you, and where">
-    <div className="g5-table"><div className="rv-table-wrap rv-table-v2-wrap"><table className="rv-table rv-table-v2" aria-label="What Rovara tells you, and where">
+    <div className="g5-table"><div className="rv-table-wrap rv-table-v2-wrap"><Table className="rv-table rv-table-v2" aria-label="What Rovara tells you, and where">
      <thead><tr><th scope="col">When</th><th scope="col">Inbox</th></tr></thead>
      <tbody>{WHEN.map(([title, detail]) => <tr key={title}>
       <td><strong>{title}</strong><span className="g5-sub">{detail}</span></td>
       <td data-muted>Always</td>
      </tr>)}</tbody>
-    </table></div></div>
+    </Table></div></div>
     <p className="g5-unknown-line">Slack copy of each message <Unknown /></p>
     <Foot>Inbox always has everything; only the Slack copy can be turned off. Rovara sends no email.</Foot>
    </Section>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { SOURCES_TAB_OFFERED } from "../project/sources-tab-gate.js";
@@ -17,7 +18,8 @@ export function Intro({ title, children }: { title: string; children?: ReactNode
 
 /** 4e list rows: a bordered group with one row per item. */
 export function Rows({ label, children }: { label: string; children: ReactNode }) {
- return <ul className="rv-wsr-rows" aria-label={label}>{children}</ul>;
+ const { List } = useDesktopControls();
+ return <List className="rv-wsr-rows" aria-label={label}>{children}</List>;
 }
 export function Row({ title, level = 3, detail, extra, side, children }: { title: ReactNode; level?: 2 | 3; detail?: ReactNode; extra?: ReactNode; side?: ReactNode; children?: ReactNode }) {
  const Heading = level === 2 ? "h2" : "h3";
@@ -34,8 +36,9 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 
 /** A bordered card. `attention` is the quiet amber outline for something that needs a person. */
 export function Card({ title, chip, tone, children, level = 2 }: { title?: string; chip?: ReactNode; tone?: "attention"; children: ReactNode; level?: 2 | 3 }) {
+ const { Panel } = useDesktopControls();
  const Heading = level === 2 ? "h2" : "h3";
- return <section className="rv-wsr-card" data-tone={tone}>{(title !== undefined || chip !== undefined) && <div className="rv-wsr-card-head">{title !== undefined && <Heading>{title}</Heading>}{chip}</div>}{children}</section>;
+ return <Panel className="rv-wsr-card" data-tone={tone}>{(title !== undefined || chip !== undefined) && <div className="rv-wsr-card-head">{title !== undefined && <Heading>{title}</Heading>}{chip}</div>}{children}</Panel>;
 }
 
 type Tone = "ok" | "attention" | "running" | "neutral";
@@ -78,10 +81,11 @@ export type Crumb = { label: string; href?: string };
 const SECTIONS = ([["Tasks", ""], ["How we work", "how-we-work"], ["Sources", "sources"], ["People", "settings"], ["Setup", ""], ["Settings", "settings"]] as const).filter(([label]) => label !== "Sources" || SOURCES_TAB_OFFERED);
 const PILLS = [["Rules", "how-we-work"], ["Learned", "how-we-work"], ["Models by stage", "how-we-work"], ["History", "how-we-work"], ["Wiki", "wiki"], ["Skills", "skills"]] as const;
 export function ProjectTabs({ project, pill }: { project: string; pill: "Wiki" | "Skills" }) {
+ const { NavLink } = useDesktopControls();
  const base = "/app/projects/" + encodeURIComponent(project), to = (tab: string) => tab === "" ? base : base + "?tab=" + tab;
  return <>
-  <nav className="rv-wsr-tabs" aria-label="Project sections">{SECTIONS.map(([label, tab]) => <Link key={label} to={to(tab)} {...(label === "How we work" ? { "aria-current": "page" as const } : {})}>{label}</Link>)}</nav>
-  <nav className="rv-wsr-pills" aria-label="How we work">{PILLS.map(([label, tab]) => <Link key={label} to={to(tab)} {...(label === pill ? { "aria-current": "page" as const } : {})}>{label}</Link>)}</nav>
+  <nav className="rv-wsr-tabs" aria-label="Project sections">{SECTIONS.map(([label, tab]) => <NavLink key={label} to={to(tab)} {...(label === "How we work" ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>
+  <nav className="rv-wsr-pills" aria-label="How we work">{PILLS.map(([label, tab]) => <NavLink key={label} to={to(tab)} {...(label === pill ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>
  </>;
 }
 /** The shared header: project name, one meta line, breadcrumbs to the places the host really has, then the project frame. */

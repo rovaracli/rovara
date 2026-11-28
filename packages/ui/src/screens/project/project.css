@@ -31,6 +31,9 @@
 .rv-project-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 .rv-project-tabs .mantine-Tabs-tab{color:var(--rv-text-muted);font-weight:600;white-space:nowrap}
 .rv-project-tabs .mantine-Tabs-tab[data-active]{color:var(--rv-text)}
+.rv-project-settings{display:grid;gap:var(--rv-space-5);min-width:0}
+.rv-project-settings-card{padding:var(--rv-space-5)}
+.rv-project-settings-card>*+*{margin-block-start:var(--rv-space-3)}
 .rv-project-overview,.rv-project-tab-panel{padding-top:24px}
 .rv-project-overview-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
 .rv-project-overview-column{min-width:0}

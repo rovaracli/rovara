@@ -3,6 +3,12 @@ import { afterEach } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 // jsdom has no layout/scroll implementation; real scrolling is covered by the Chromium journeys.
 if (!HTMLElement.prototype.scrollIntoView) HTMLElement.prototype.scrollIntoView = () => undefined;
+// Mantine's segmented control tracks the active label; jsdom has no layout to observe.
+globalThis.ResizeObserver ??= class {
+ observe(): void { /* no layout */ }
+ unobserve(): void { /* no layout */ }
+ disconnect(): void { /* no layout */ }
+};
 // Mantine uses media queries to follow the app's color scheme. jsdom does not evaluate them.
 if (typeof window.matchMedia !== "function") {
  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: (media: string) => {

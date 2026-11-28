@@ -38,7 +38,7 @@ const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRun
  * first task is selected. The selection is in the address (`?task=`), so a link opens the same task. Loading, could-not-load and empty are said in the list; a route Code
  * does not serve yet says so there, never a spinner. The peek and inline questions reuse the live handlers; retained facts never grant write authority.
  */
-export function WorkPreviewScreen() { return <MantineDesktopArea workspace><QueueActions><WorkPreviewContent /></QueueActions></MantineDesktopArea>; }
+export function WorkPreviewScreen() { return <MantineDesktopArea><QueueActions><WorkPreviewContent /></QueueActions></MantineDesktopArea>; }
 function WorkPreviewContent() {
  const host = useAppHost(), navigate = useNavigate(), [params, setParams] = useSearchParams(), tasks = useWorkTasks(), involved = useInvolvedTasks(), decisions = useDecisions(), inbox = useLessonInbox(), spend = useOrgSpend(), now = useNow();
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptInvolved = servedReadState(involved), keptLessons = servedReadState(inbox), keptSpend = servedReadState(spend);

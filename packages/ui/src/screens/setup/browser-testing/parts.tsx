@@ -1,6 +1,7 @@
 // Small pieces of the Browser testing page (the approved mock's: chips, banners, sections, the key/value summary). They draw only what they are given; none asks Code anything.
 import type { ReactNode } from "react";
 import { VisibleText } from "../../../design/VisibleText.js";
+import { useDesktopControls } from "../../../design/desktop-controls.js";
 import type { Chip } from "./model.js";
 
 const ICONS = {
@@ -30,10 +31,11 @@ export function Notice({ kind, icon, title, children, actions, role, testId }: {
 
 /** A card of the page. `num`: its number, "done" (ticked) or "none" (no mark). */
 export function Section({ id, num, title, right, children, muted = false }: { id: string; num: number | "done" | "none"; title: string; right?: ReactNode; children: ReactNode; /** Not counted yet: the number is drawn quiet. */ muted?: boolean }) {
-  return <section className={`bt-sub ${num === "none" ? "bt-nonum" : ""}`} aria-labelledby={`${id}-h`} data-testid={id}>
+  const { Panel } = useDesktopControls();
+  return <Panel className={`bt-sub ${num === "none" ? "bt-nonum" : ""}`} aria-labelledby={`${id}-h`} data-testid={id}>
     <div className="bt-sh">{num === "done" ? <span className="bt-num bt-num-done" aria-hidden="true"><Icon name="check" /></span> : num !== "none" && <span className={`bt-num ${muted ? "bt-num-off" : ""}`} aria-hidden="true">{num}</span>}<h2 className="bt-st" id={`${id}-h`}><VisibleText text={title} /></h2>{right !== undefined && <span className="bt-sd">{right}</span>}</div>
     <div className="bt-sb">{children}</div>
-  </section>;
+  </Panel>;
 }
 
 export function Item({ name, text, extra, right, dim, testId }: { name: ReactNode; text?: ReactNode; extra?: ReactNode; right?: ReactNode; dim?: boolean; testId?: string }) {

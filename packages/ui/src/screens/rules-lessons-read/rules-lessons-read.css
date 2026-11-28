@@ -297,6 +297,8 @@
 .g4-newer{margin-bottom:var(--rv-space-3)}.g4-newer section{margin:0;padding:var(--rv-space-2) var(--rv-space-3);border-left:3px solid var(--rv-border);font-size:var(--rv-font-sm)}.g4-newer p{margin:0}
 /* G4 ship vision round 1: the active view pill stays visible on a dark page; the Live chip drops under the version text on a phone */
 .g4-pills a[aria-current=page]{background:var(--rv-bg-raised);border-color:var(--rv-text)}
+.g4-pills .mantine-NavLink-root{width:auto;min-height:34px;border-radius:var(--rv-radius-sm)}
+.g4-pills .mantine-NavLink-root[aria-current=page]{background:var(--mantine-primary-color-light);border-color:transparent;color:var(--mantine-primary-color-light-color)}
 @media(max-width:400px){.g4-versions>li{grid-template-columns:var(--rv-space-6) minmax(0,1fr)}.g4-versions>li>.g4-chip{grid-column:2;justify-self:start}}
 /* G4 ship: the New chip sits beside the "From" chip, not mid-row; recipe buttons have a gap; the Share form is set apart from the recipe card */
 .g4-learned .rv-lesson-head{flex-wrap:nowrap;align-items:flex-start}

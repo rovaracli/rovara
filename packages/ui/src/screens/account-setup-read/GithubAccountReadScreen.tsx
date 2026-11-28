@@ -74,12 +74,12 @@ export function GithubAccountReadScreen() {
   <section className="g5-main g5-stack" aria-label="Your GitHub account">
    <p className="g5-lede" style={{ margin: 0 }}>Linking tells Rovara which GitHub account is you, so your review comments, approvals and commits on {me.org.name}&apos;s pull requests count as yours.</p>
    {notice !== undefined && <Notice tone={notice.tone === "ok" ? "ok" : "bad"} testId="github-link-notice">{notice.text}</Notice>}
-   {github.isError && isNotConnected(github.error) ? <Rows label="GitHub link"><NotOnCode what="Your GitHub account" row /></Rows>
+   {github.isError && isNotConnected(github.error) ? <Rows label="GitHub link"><NotOnCode what="Your GitHub account" row level={2} /></Rows>
     : <ReadState query={github} label="your GitHub link" variant="page" code="PERSONAL-GITHUB-READ-FAILED">{(data, at) => <>
      <Rows label="GitHub link">
       {data.linked
-       ? <li className="g5-row" aria-label="Your GitHub account"><RowBody title={<>GitHub · <b data-testid="github-login"><VisibleText text={data.login} /></b></>} detail={<>{data.linkedAt !== undefined && <>Linked <Stamp iso={data.linkedAt} /> · </>}<ReadFrom at={at} /></>} chip={<Pill tone="ok">Linked</Pill>} />{writable && <div className="g5-row-aside"><Button aria-label="Disconnect your GitHub account" onClick={() => { setProblem(undefined); setNotice(undefined); setUnlinking(true); }}>Unlink</Button></div>}</li>
-       : <li className="g5-row" aria-label="Your GitHub account"><RowBody title="GitHub" detail={<>No GitHub account connected. <ReadFrom at={at} /></>} />{writable && <div className="g5-row-aside"><Button variant="primary" onClick={open}>Connect your GitHub</Button></div>}</li>}
+       ? <li className="g5-row" aria-label="Your GitHub account"><RowBody level={2} title={<>GitHub · <b data-testid="github-login"><VisibleText text={data.login} /></b></>} detail={<>{data.linkedAt !== undefined && <>Linked <Stamp iso={data.linkedAt} /> · </>}<ReadFrom at={at} /></>} chip={<Pill tone="ok">Linked</Pill>} />{writable && <div className="g5-row-aside"><Button aria-label="Disconnect your GitHub account" onClick={() => { setProblem(undefined); setNotice(undefined); setUnlinking(true); }}>Unlink</Button></div>}</li>
+       : <li className="g5-row" aria-label="Your GitHub account"><RowBody level={2} title="GitHub" detail={<>No GitHub account connected. <ReadFrom at={at} /></>} />{writable && <div className="g5-row-aside"><Button variant="primary" onClick={open}>Connect your GitHub</Button></div>}</li>}
      </Rows>
      <p className="g5-foot">This does not sign you in with GitHub. It only lets Rovara match your commits and reviews to you. Only you can connect or remove your own account.</p>
      {data.linked && <>

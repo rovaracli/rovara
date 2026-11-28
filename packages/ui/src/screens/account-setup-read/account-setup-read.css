@@ -51,9 +51,9 @@
 .g5-row:first-child{border-top:0}
 .g5-row[data-selected]{background:var(--rv-bg-sunken);box-shadow:inset 3px 0 0 var(--rv-text)}
 .g5-row-main{flex:1 1 0;min-width:0;display:block}
-.g5-row h3{margin:0;display:block;font-size:15px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.g5-row :is(h2,h3){margin:0;display:block;font-size:15px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
 .g5-row p,.g5-row-detail{display:block;margin:2px 0 0;font-size:13px;line-height:1.5;color:var(--rv-text-muted)}
-.g5-row h3+.g5-row-detail:empty{display:none}
+.g5-row :is(h2,h3)+.g5-row-detail:empty{display:none}
 .g5-row-aside{flex:none;max-width:42%;font-size:13px;color:var(--rv-text-muted);text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:var(--rv-space-3)}
 .g5-row-aside[data-chip]{max-width:none}
 .g5-row-aside .rv-status-chip{margin:0}
@@ -228,12 +228,10 @@
 .g5-row-alone{border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised)}
 .g5-row-switch{align-items:flex-start}
 .g5-row-switch .g5-row-aside{align-self:center}
-.g5-segmented{display:inline-flex;margin:0;padding:2px;border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-sunken);gap:2px;min-width:0}
-.g5-segmented label{position:relative;display:inline-flex;cursor:pointer}
-.g5-segmented input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.g5-segmented span{white-space:nowrap;display:inline-flex;align-items:center;min-height:32px;padding:0 var(--rv-space-3);border-radius:calc(var(--rv-radius-md) - 2px);font-size:13px;font-weight:600;color:var(--rv-text-muted)}
-.g5-segmented input:checked+span{background:var(--rv-bg-raised);color:var(--rv-text);box-shadow:0 0 0 1px var(--rv-border)}
-.g5-segmented input:focus-visible+span{outline:2px solid var(--rv-focus);outline-offset:var(--rv-focus-offset)}
+.g5-appearance-control{background:var(--rv-bg-sunken);border:1px solid var(--rv-border)}
+.g5-appearance-control .mantine-SegmentedControl-label{color:var(--rv-text-muted)}
+.g5-appearance-control .mantine-SegmentedControl-label[data-active]{color:var(--rv-text);font-weight:600}
+.g5-appearance-control .mantine-SegmentedControl-indicator{background:var(--rv-bg-raised)}
 .g5-summary-row{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--rv-space-4);min-width:0}
 .g5-summary-row>.g5-summary{flex:1 1 0;min-width:0}
 .g5-summary-row>.rv-button{flex:none}
@@ -327,9 +325,7 @@
  .g5-table .rv-table-v2 td:first-child{flex-basis:100%;font-size:15px;color:var(--rv-text)}
  .g5-table .rv-table-v2 td:first-child strong{font-size:var(--rv-font-lg)}
  .g5-summary-row{flex-direction:column}
- .g5-segmented{width:100%}
- .g5-segmented label{flex:1}
- .g5-segmented span{width:100%;justify-content:center;padding:0 var(--rv-space-2)}
+ .g5-appearance-control{width:100%}
  .g5-table .rv-table-v2 td:not(:first-child){white-space:normal}
  .g5-keys .rv-table-v2 td:last-child{white-space:normal}
  .g5-key-state{flex-wrap:wrap}

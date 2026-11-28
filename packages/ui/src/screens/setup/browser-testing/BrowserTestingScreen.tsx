@@ -2,8 +2,9 @@
 import { useParams } from "react-router";
 import { BrowserTestingPage } from "./BrowserTestingPage.js";
 import { NotFound } from "../../../shell/NotFound.js";
+import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 
 export function BrowserTestingScreen() {
   const { name } = useParams();
-  return name === undefined ? <NotFound /> : <BrowserTestingPage key={name} project={name} />;
+  return <MantineDesktopArea>{name === undefined ? <NotFound /> : <BrowserTestingPage key={name} project={name} />}</MantineDesktopArea>;
 }

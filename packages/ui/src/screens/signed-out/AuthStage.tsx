@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Paper } from "@mantine/core";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import "./signed-out.css";
 
 const WORKFLOW_STEPS = [
@@ -16,7 +18,7 @@ export interface AuthStageProps {
 
 export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer }: AuthStageProps) {
   return (
-    <main className="rv-auth-stage" data-testid={testId}>
+    <MantineDesktopArea><main className="rv-auth-stage" data-testid={testId}>
       <section className="rv-auth-brand" aria-label="About Rovara">
         <div className="rv-auth-brand-top">
           <span className="rv-auth-wordmark">
@@ -73,12 +75,12 @@ export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer }
       </section>
 
       <div className="rv-auth-panel">
-        <div className="rv-auth-card">
+        <Paper withBorder className="rv-auth-card">
           <p className="rv-auth-card-eyebrow">{eyebrow}</p>
           {children}
           {footer !== undefined && <div className="rv-auth-meta">{footer}</div>}
-        </div>
+        </Paper>
       </div>
-    </main>
+    </main></MantineDesktopArea>
   );
 }

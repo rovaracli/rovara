@@ -30,7 +30,7 @@ const kindWords = (kind: string) => (Object.hasOwn(INBOX_KIND_WORDS, kind) ? INB
  * using the shared live mark-read handler. The page reads again every 30 seconds (live updates come later). Rovara Code decides which rows the person may see; this page only draws them.
  * Boards 2a (list and short peek), 2b (first day, caught up, partly loaded), 2d (phone), 2e (phone, a row opens full width) and 10b (320 px).
  */
-export function InboxPreviewScreen() { return <MantineDesktopArea workspace><QueueActions><InboxPreviewContent /></QueueActions></MantineDesktopArea>; }
+export function InboxPreviewScreen() { return <MantineDesktopArea><QueueActions><InboxPreviewContent /></QueueActions></MantineDesktopArea>; }
 function InboxPreviewContent() {
  const host = useAppHost(), api = useMemo(() => createInboxReadApi(host), [host]);
  const inbox = useInfiniteQuery({

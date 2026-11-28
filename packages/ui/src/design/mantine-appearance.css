@@ -26,13 +26,18 @@
   background: var(--mantine-primary-color-filled-hover);
 }
 .rv-mantine-control.rv-button .mantine-Button-label {
+  gap: var(--rv-space-2);
   overflow: visible;
   white-space: normal;
 }
-.rv-mantine-panel {
+:where(.rv-mantine-panel) {
   color: var(--rv-text);
   background: var(--rv-bg-raised);
   border-color: var(--rv-border);
 }
 .rv-mantine-tabs{flex-wrap:wrap}
-.rv-mantine-tabs .mantine-Tabs-tab[data-active]{font-weight:600}
+.rv-mantine-tabs .mantine-Tabs-tab{color:var(--rv-text-muted)}
+.rv-mantine-tabs .mantine-Tabs-tab[data-active]{color:var(--rv-text);font-weight:600}
+.rv-check-row .mantine-Checkbox-label,
+.rv-check-row .mantine-Switch-label{color:var(--rv-text);font-size:inherit}
+.rv-check-row .mantine-Switch-description{color:var(--rv-text-muted)}
