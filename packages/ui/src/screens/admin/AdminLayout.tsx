@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Group, NavLink as MantineNavLink, Stack, Text, ThemeIcon } from "@mantine/core";
+import { Box, Container, Flex, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text, ThemeIcon } from "@mantine/core";
 import { Building2, LayoutGrid } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,28 +55,35 @@ function AdminView() {
  if (!allowed || identity.data === undefined) return <section className="rv-admin-plain"><PageHeader focusOnMount title="Administration unavailable" /><p>Administration is available to company owners and admins in the web app.</p>{identity.isSuccess && role === "member" && <OwnRoleReceipt key={`${location.pathname}:${identity.data.org.orgId}:${identity.data.developer.id}`} initial={ownReceipt} />}<NavLink to="/app">Go to Home</NavLink>{supported && identity.isError && <><p role="alert">{identity.dataUpdatedAt > 0 ? "Couldn't re-check your administration access. Try again." : "Couldn't verify your administration access. Try again."}</p><Button onClick={() => { void identity.refetch(); }}>Try again</Button></>}</section>;
  const outlet = <Outlet context={{ orgId: identity.data.org.orgId, company: identity.data.org.name, developerId: identity.data.developer.id, role, checking: identity.isFetching } satisfies AdminContext} />;
  // A member reaches only the read-only model card, without the admin menu; owners and admins keep the full layout.
- if (modelOnly && !companyAdmin) return <div className="rv-admin-surface">{outlet}</div>;
+ if (modelOnly && !companyAdmin) return <Container className="rv-admin-surface" size={1280} py="xl">{outlet}</Container>;
  const groups = visibleAdminGroups(role === "owner" || role === "admin" ? role : "member", true);
  // A window that gets narrow after the page was shown (or a screenshot tool that briefly makes it narrow) must not unmount the page: the layout stays mounted, only hidden, so an
  // open dialog, a picker or a half-typed form keeps its state, and the message shows beside it. Access is decided above: losing it still leaves the page.
  if (!largeScreen && !wasLarge) return <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>;
  return <>
   {!largeScreen && <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>}
-  <div className="rv-admin" hidden={!largeScreen} aria-busy={identity.isFetching}>
-   <nav aria-label="Administration" className="rv-admin-nav">
-    <Group gap={9} wrap="nowrap" className="rv-admin-context">
-     <ThemeIcon variant="light" size={32}><Building2 size={17} aria-hidden="true" /></ThemeIcon>
-     <div><Text fw={600} size="sm">Administration</Text><Text size="xs" className="rv-muted"><VisibleText text={identity.data.org.name} /></Text></div>
-    </Group>
-    {companyAdmin && <MantineNavLink component={NavLink} to="/app/admin" end label="Overview" leftSection={<LayoutGrid size={15} aria-hidden="true" />} />}
-    <Stack gap={12} className="rv-admin-groups-nav">
-     {groups.map(group => <section key={group.id} aria-labelledby={`rv-admin-group-${group.id}`}>
-      <h2 id={`rv-admin-group-${group.id}`}>{group.title}</h2>
-      {group.links.map(link => <MantineNavLink key={link.to} component={NavLink} to={link.to} label={link.label} />)}
-     </section>)}
-    </Stack>
-   </nav>
-   <div className="rv-admin-surface">{outlet}</div>
-  </div>
+  <Flex className="rv-admin" display={largeScreen ? "flex" : "none"} mih="100dvh" aria-busy={identity.isFetching}>
+   <Box component="nav" aria-label="Administration" className="rv-admin-nav" w="clamp(172px, 14vw, 208px)" flex="0 0 auto"
+    h="100dvh" pos="sticky" top={0} bg="var(--rv-bg-raised)">
+    <ScrollArea h="100%" scrollbars="y" type="auto">
+     <Stack gap="xs" p="sm" py="xl">
+      <Group gap={9} wrap="nowrap" className="rv-admin-context">
+       <ThemeIcon variant="light" size={32}><Building2 size={17} aria-hidden="true" /></ThemeIcon>
+       <div><Text fw={600} size="sm">Administration</Text><Text size="xs" className="rv-muted"><VisibleText text={identity.data.org.name} /></Text></div>
+      </Group>
+      {companyAdmin && <MantineNavLink component={NavLink} to="/app/admin" end label="Overview" leftSection={<LayoutGrid size={15} aria-hidden="true" />} />}
+      <Stack gap="md">
+       {groups.map(group => <Stack component="section" gap={2} key={group.id} aria-labelledby={`rv-admin-group-${group.id}`}>
+        <h2 id={`rv-admin-group-${group.id}`}>{group.title}</h2>
+        {group.links.map(link => <MantineNavLink key={link.to} component={NavLink} to={link.to} label={link.label} />)}
+       </Stack>)}
+      </Stack>
+     </Stack>
+    </ScrollArea>
+   </Box>
+   <Box className="rv-admin-surface" miw={0} flex={1}>
+    <Container size={1360} px="var(--rv-page-gutter)" py="xl">{outlet}</Container>
+   </Box>
+  </Flex>
  </>;
 }

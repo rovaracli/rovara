@@ -2,7 +2,7 @@
 // Change name (the shell's NameForm, PUT /v1/app/me/name), Appearance (this browser's theme), Connected sign-ins (Connect / Unlink),
 // and Don't learn from my Slack messages. Your GitHub account's Connect / Unlink are on its own page (/app/account/github).
 import { useState } from "react";
-import { SegmentedControl } from "@mantine/core";
+import { SegmentedControl, Stack } from "@mantine/core";
 import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScriptTokenMetadataListSchema, isPlaceholderDisplayName } from "@agentx/contracts/web";
@@ -68,7 +68,7 @@ function AccountBody() {
  return <>
   <PageHeader title="Account" description={`${email === undefined ? "" : `${email} · `}${role} of ${me.org.name} · everything here is yours alone`} />
   <ReconnectingLine />
-  <section className="g5-main g5-stack rv-account" aria-label="Your account">
+  <Stack component="section" gap="lg" miw={0} className="rv-account" aria-label="Your account">
    <Section title="You"><Rows>
     <NameReadRow action={<ChangeName />} />
     {email === undefined
@@ -103,6 +103,6 @@ function AccountBody() {
    <Section title="Learning"><Rows>
     <SlackLearningSwitch />
    </Rows></Section>
-  </section>
+  </Stack>
  </>;
 }

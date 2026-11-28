@@ -1,12 +1,11 @@
 /* G3 Wiki, Skills and answer read screens, on the shared design system (tokens and components only).
    Production import and asset-copy entry belong to WIRING. */
-.rv-wiki-skills-read{color:var(--rv-text);font:400 var(--rv-font-md)/1.5 var(--rv-font-ui);min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:var(--rv-space-5)}
+.rv-wiki-skills-read{color:var(--rv-text);font:400 var(--rv-font-md)/1.5 var(--rv-font-ui);overflow-wrap:anywhere}
 .rv-wiki-skills-read h1,.rv-wiki-skills-read h2,.rv-wiki-skills-read h3,.rv-wiki-skills-read p{margin:0}
 .rv-wiki-skills-read .rv-page-header{margin-bottom:calc(var(--rv-space-1) * -1)}
 .rv-wiki-skills-read .rv-page-header h1{font-size:var(--rv-font-xxl);line-height:1.25;letter-spacing:-.01em}
 .rv-wiki-skills-read .rv-page-meta{margin-top:var(--rv-space-3);font-size:var(--rv-font-lg)}
 .rv-wsr-page{display:flex;flex-direction:column;gap:var(--rv-space-5);min-width:0;max-width:var(--rv-reading-width)}
-.rv-wsr-page .rv-wsr-main,.rv-wsr-main{display:flex;flex-direction:column;gap:var(--rv-space-5);min-width:0;max-width:none}
 
 /* Project frame: the sections row and the How we work pills, as on every board */
 .rv-wsr-tabs{display:flex;gap:var(--rv-space-5);border-bottom:1px solid var(--rv-border);margin-bottom:calc(var(--rv-space-2) * -1);overflow-x:auto;scrollbar-width:none}
@@ -22,8 +21,6 @@
 .rv-wsr-pills .mantine-NavLink-root[aria-current=page]{background:var(--mantine-primary-color-light);color:var(--mantine-primary-color-light-color)}
 
 /* Two columns: reading column and a side rail, one column on narrower screens */
-.rv-wsr-two{display:grid;grid-template-columns:minmax(0,var(--rv-reading-width)) minmax(260px,330px);gap:var(--rv-space-6);align-items:start}
-.rv-wsr-rail{display:flex;flex-direction:column;gap:var(--rv-space-5);min-width:0}
 .rv-wsr-railcard{display:flex;flex-direction:column;gap:var(--rv-space-2)}
 .rv-wsr-railcard>h2{font-size:var(--rv-font-sm);font-weight:600}
 .rv-wsr-railcard .rv-wsr-card{padding:var(--rv-space-4) var(--rv-space-5);gap:var(--rv-space-3)}
@@ -33,12 +30,9 @@
 .rv-wsr-versions strong{font-weight:600}
 .rv-wsr-versions span{color:var(--rv-text-muted)}
 .rv-wsr-versions li>span:last-child{grid-column:1/-1}
-@media(max-width:1150px){.rv-wsr-two{grid-template-columns:minmax(0,1fr)}.rv-wsr-page{max-width:none}}
+@media(max-width:1150px){.rv-wsr-page{max-width:none}}
 
 /* Head row: lead on the left, quiet links on the right */
-.rv-wsr-headrow{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--rv-space-4)}
-.rv-wsr-headrow .rv-wsr-intro{flex:1 1 320px;max-width:calc(var(--rv-reading-width) - var(--rv-space-7) * 2)}
-.rv-wsr-actions{display:flex;flex-wrap:wrap;gap:var(--rv-space-3)}
 .rv-wsr-actions .rv-button{text-decoration:none}
 
 /* Headings, sections, quiet text */
@@ -142,7 +136,7 @@
 .rv-wiki-skills-read :focus-visible{outline:2px solid var(--rv-focus);outline-offset:var(--rv-focus-offset)}
 
 @media(max-width:639px){
- .rv-wiki-skills-read,.rv-wsr-page{gap:var(--rv-space-4)}
+ .rv-wsr-page{gap:var(--rv-space-4)}
  .rv-wiki-skills-read .rv-page-header h1{font-size:var(--rv-font-xl)}
  .rv-wiki-skills-read .rv-page-meta{font-size:var(--rv-font-md)}
  .rv-wsr-card{padding:var(--rv-space-4)}
@@ -188,8 +182,6 @@
  .rv-wsr-table tr:first-child{border-top:0}
  .rv-wsr-table td{padding:0;border:0;color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
  .rv-wsr-table td:first-child{flex:0 0 100%;color:var(--rv-text);font-size:var(--rv-font-md)}
- .rv-wsr-headrow{flex-direction:column}
- .rv-wsr-headrow .rv-wsr-intro{flex:0 0 auto}
  .rv-wsr-results{padding:var(--rv-space-3)}
 }
 .rv-wsr-back .rv-button{min-height:0;padding-inline:0;text-decoration:underline;text-underline-offset:3px;font-weight:400}

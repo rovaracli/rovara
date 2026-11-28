@@ -266,6 +266,7 @@ test("Company settings: 'Nightly upkeep for the company: Allowed · Withdraw' wi
   expect(await violations(page, true)).toEqual([]);
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("admin-narrow")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await box.getByTestId("company-upkeep-yes").click();

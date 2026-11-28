@@ -18,8 +18,6 @@
 .rv-task-rebuild .rv-session-more-facts{display:flex;flex-wrap:wrap;gap:var(--rv-space-2) var(--rv-space-4);color:var(--rv-text-muted);font-size:var(--rv-font-sm);margin:0 0 var(--rv-space-3)}
 .rv-task-rebuild .rv-session-status{padding:0;border:0;background:none;display:inline-flex;align-items:center}
 .rv-task-composition.rv-task-pane.wide{border:0;background:transparent;border-radius:0;max-width:none}
-.rv-task-columns{display:grid;grid-template-columns:minmax(0,var(--rv-reading-width)) minmax(220px,1fr);gap:var(--rv-space-6);align-items:start}
-.rv-task-reading{min-width:0}
 .rv-task-reading>.rv-task-content-guard>.rv-pane-decision{position:static;background:transparent;margin:0 0 var(--rv-space-5)}
 .rv-task-reading .rv-decision-frame,.rv-task-primary{margin:0 0 var(--rv-space-5);padding:var(--rv-space-5);border-radius:var(--rv-radius-lg)}
 .rv-task-reading .rv-decision-frame-header{padding:0 0 var(--rv-space-3)}
@@ -57,7 +55,7 @@
 .rv-task-rebuild-conversation .rv-composer-modes{display:flex;flex-wrap:nowrap;gap:0}
 .rv-task-rebuild-conversation .rv-composer-modes>button{flex:1;border-radius:0}
 .rv-task-rebuild-conversation .rv-composer-modes [aria-pressed=true]{color:var(--rv-bg);background:var(--rv-text)}
-@media(max-width:1023px){.rv-task-columns{grid-template-columns:minmax(0,1fr)}.rv-task-context{border-top:1px solid var(--rv-border)}.rv-task-rebuild>.rv-session-header.rv-page-header{grid-template-columns:minmax(0,1fr)}.rv-task-rebuild>.rv-session-header>.rv-session-people{grid-column:1;grid-row:auto}.rv-task-reading .rv-decision-frame{padding:var(--rv-space-4)}}
+@media(max-width:1023px){.rv-task-context{border-top:1px solid var(--rv-border)}.rv-task-rebuild>.rv-session-header.rv-page-header{grid-template-columns:minmax(0,1fr)}.rv-task-rebuild>.rv-session-header>.rv-session-people{grid-column:1;grid-row:auto}.rv-task-reading .rv-decision-frame{padding:var(--rv-space-4)}}
 @media(max-width:639px){.rv-task-section-summary{flex-basis:calc(100% - var(--rv-space-6));margin-inline-start:var(--rv-space-6)}.rv-task-section>summary{gap:var(--rv-space-2)}.rv-task-context{padding-top:var(--rv-space-4)}.rv-task-rebuild>.rv-session-header h1{font-size:var(--rv-font-xl)}.rv-task-rebuild .rv-task-controls{gap:var(--rv-space-2)}.rv-task-rebuild-conversation{width:100vw;max-width:100vw;padding:var(--rv-space-4);border-radius:0}.rv-task-rebuild .rv-session-facts{font-size:var(--rv-font-xs)}}
 
 .rv-task-selected-section{margin-block:var(--rv-space-4)}
@@ -497,9 +495,7 @@ h1:focus-visible,h2:focus-visible,.rv-dialog-heading h2:focus-visible,.rv-task-e
 .rv-task-rebuild-conversation .rv-composer-collapsed .rv-composer-footer .rv-button{height:var(--rv-control-size);align-self:center}
 .rv-task-rebuild-conversation>.rv-dialog-heading>button{font-size:var(--rv-font-xl);min-width:var(--rv-control-size);min-height:var(--rv-control-size)}
 .rv-task-rebuild-conversation .rv-composer-help strong{color:var(--rv-text);font-weight:600}
-/* 1b: with the panel open the rail steps aside and the panel starts below the shell. */
-.rv-task-rebuild[data-talk-open] .rv-task-context{display:none}
-.rv-task-rebuild[data-talk-open] .rv-task-columns{grid-template-columns:minmax(0,1fr);row-gap:0}
+/* The conversation panel starts below the shell. */
 @media(min-width:640px){.rv-task-rebuild-conversation.rv-conversation-tray{top:calc(var(--rv-space-7) + var(--rv-space-4))}}
 /* 3f: room between the action and the box under it. */
 .rv-task-rebuild .rv-merge-top{margin-bottom:var(--rv-space-4)}

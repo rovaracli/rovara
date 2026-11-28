@@ -1,3 +1,4 @@
+import { Stack } from "@mantine/core";
 // Automation keys (board automation-keys / mocks 25d, 25e, 19o). G5 ship: the list is read like the rest of G5 (identity checked before and after, no cache kept, no retry,
 // metadata only: a secret in an answer is dropped by the schema). Revoke stays behind its confirm with one send, and Create is offered only on Code's explicit canCreate grant,
 // in the unchanged CreateAutomationKey form, which owns the show-once secret (component state only; never a URL, storage, cache or log).
@@ -60,7 +61,7 @@ export function AutomationKeysReadScreen() {
  return <>
   <PageHeader title="Automation keys" breadcrumbs={[{ label: "Account", href: "/app/account" }, { label: "Automation keys" }]} description="Keys that let scripts act as you in chosen projects" />
   <ReconnectingLine />
-  <section className="g5-main g5-stack" aria-label="Automation keys">
+  <Stack component="section" gap="lg" miw={0} aria-label="Automation keys">
    {revoked !== undefined && <Notice tone="ok" testId="key-revoked-notice"><VisibleText text={revoked.name} /> is revoked.{revoked.refreshFailed ? ` ${COULDNT_REFRESH}` : ""}</Notice>}
    {shown === undefined
     ? failed ? <><p className="g5-note" role="status">Can&apos;t tell yet what your automation keys are.</p><ErrorBlock code="AUTOMATION-KEYS-READ-FAILED" happened={scriptTokenError(keys.error, "load")} {...(wroteSafe === undefined ? {} : { safe: wroteSafe })} busy={keys.isFetching} onRetry={() => { void keys.refetch(); }} /></>
@@ -86,7 +87,7 @@ export function AutomationKeysReadScreen() {
       <Row mark="none" title={<>Not <VisibleText text={me.org.name} />&apos;s AI key or a connection</>} detail="Those belong to the company and are managed by its owners." aside="Company, Connections" />
      </Rows></Section>
     </>}
-  </section>
+  </Stack>
   <Dialog className="g5-dialog" title="Revoke this automation key?" description="Scripts using this key will stop working. This can't be undone." open={target !== undefined} onOpenChange={open => { if (!open) { setRevoking(undefined); setProblem(undefined); } }}>
    {target !== undefined && <p className="g5-dialog-lede"><VisibleText text={target.name} /> · <code>{target.hint}</code></p>}
    <div className="g5-dialog-actions"><Button variant="danger" busy={busy} onClick={() => { void revoke(); }}>Revoke key</Button><Button disabled={busy} onClick={() => setRevoking(undefined)}>Keep key</Button></div>

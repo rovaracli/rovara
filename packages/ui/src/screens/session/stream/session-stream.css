@@ -1,10 +1,5 @@
 /* The live session view: the header, the stream of what the agent does, and the prompt dock pinned to the bottom. */
 /* Narrow: the title, then the session's list as a strip, then the stream. Wide: the stream on the left and the list (or the open panel) on the right, Cursor style. */
-.rv-stream{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "rail" "main";align-content:start;max-width:800px;margin:0 auto;width:100%;min-width:0;column-gap:var(--rv-space-6)}
-.rv-stream>.rv-session-header{grid-area:head;min-width:0}
-.rv-stream>.rv-stream-rail{grid-area:rail;min-width:0}
-.rv-stream-main{grid-area:main;display:flex;flex-direction:column;min-height:calc(100dvh - 180px);min-width:0}
-.rv-stream-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2)}
 .rv-stream-connection{margin:0 0 var(--rv-space-2)}
 .rv-stream-body{position:relative;flex:1 1 auto;min-width:0;padding:var(--rv-space-3) 0}
 .rv-stream-log{list-style:none;margin:0;padding:0;display:grid;gap:var(--rv-space-2)}
@@ -65,12 +60,8 @@
 .rv-rail-panel-body .rv-activity,.rv-rail-panel-body .rv-people{border:0;padding:0;margin:0}
 .rv-rail-panel-body .rv-activity>summary,.rv-rail-panel-body .rv-people>summary{display:none}
 .rv-rail-panel-body .rv-activity-log{max-height:none}
-@media(max-width:1179px){.rv-stream-rail{margin-bottom:var(--rv-space-2)}.rv-rail-where{display:none}.rv-rail-list button,.rv-rail-list a{width:auto;color:var(--rv-text-muted)}.rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}}
+@media(max-width:1179px){.rv-rail-where{display:none}.rv-rail-list button,.rv-rail-list a{width:auto;color:var(--rv-text-muted)}.rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}}
 @media(min-width:1180px){
- .rv-stream{grid-template-columns:minmax(0,1fr) 210px;grid-template-areas:"head rail" "main rail";grid-template-rows:auto 1fr}
- .rv-stream[data-panel]{grid-template-columns:minmax(0,1fr) minmax(380px,42%)}
- .rv-stream-rail{position:sticky;top:0;align-self:start;max-height:100dvh;overflow:auto;padding:var(--rv-space-6) 0 var(--rv-space-5) var(--rv-space-4);border-inline-start:1px solid transparent}
- .rv-stream[data-panel] .rv-stream-rail{border-inline-start-color:var(--rv-border)}
  .rv-rail-list{flex-direction:column;overflow:visible}
  .rv-stream[data-panel] .rv-rail-list{flex-direction:row;flex-wrap:wrap}
  .rv-stream[data-panel] .rv-rail-list button,.rv-stream[data-panel] .rv-rail-list a{width:auto;color:var(--rv-text-muted)}
@@ -111,11 +102,9 @@
 .rv-rail-where{padding-inline:8px}
 .rv-rail-panel{padding:12px 8px 0}
 .rv-stream-prompt.mantine-Paper-root{border-color:var(--rv-border)}
-.rv-stream-main{min-height:0;gap:12px}
 .rv-stream-dock{margin-top:0;padding-block:6px 12px}
 .rv-stream-dock:has(.rv-stream-status):not(:has(.rv-stream-jump)){position:static}
 .rv-stream-status>p{padding-inline:4px}
 .rv-stream .rv-session-header h1.rv-mantine-heading{font-size:clamp(21px,2.2vw,28px);overflow-wrap:anywhere}
-@media(min-width:1024px){.rv-stream{max-width:none}.rv-stream .rv-session-header h1.rv-mantine-heading{font-size:var(--rv-page-title-size)}}
-@media(min-width:1180px){.rv-stream-rail.mantine-Paper-root{top:24px;max-height:calc(100dvh - 48px)}.rv-stream{row-gap:18px}}
+@media(min-width:1024px){.rv-stream .rv-session-header h1.rv-mantine-heading{font-size:var(--rv-page-title-size)}}
 @media(max-width:600px){.rv-stream-body.mantine-Paper-root{padding:14px 12px}}

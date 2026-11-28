@@ -165,6 +165,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the task page has no accessibility violations (contrast included) in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const task = await openFromWork(page, PLAN_TASK);
+    await task.openSection("Plan and changes");
     await expect(task.pane.getByRole("region", { name: "Spec" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await task.selectStep("Build");

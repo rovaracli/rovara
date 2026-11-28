@@ -16,7 +16,7 @@ import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { VisuallyHidden } from "../../design/VisuallyHidden.js";
-import { ErrorBlock, QuietNote, readFailureTodo, readFailureWords, shortAge, updatedWords } from "../work/queue-preview.js";
+import { QueueLayout, ErrorBlock, QuietNote, readFailureTodo, readFailureWords, shortAge, updatedWords } from "../work/queue-preview.js";
 import { InboxAttentionSection, InboxPeek, useInboxAttention } from "./InboxAttention.js";
 import "./inbox-preview.css";
 import "../work/work-preview.css";
@@ -52,12 +52,12 @@ function InboxPreviewContent() {
  const { needsCount, tasks, now, selected, attention } = state;
  const updated = tasks.isSuccess && tasks.failureCount === 0 && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item" : "items"} shown that ${needsCount === 1 ? "needs" : "need"} you` : "", noticesFailed ? "" : updated, fresh && unread > 0 ? `${String(unread)} unread` : ""].filter(part => part !== "").join(" · ");
- return <section className="rv-qp rv-inbox-preview" data-testid="inbox" data-peek={selected !== undefined} data-detail-open={selected !== undefined}>
-  <div className="rv-qp-heading">
+ const heading = <div className="rv-qp-heading">
    <PageHeader title="Inbox" actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
    {attention.length > 0 && !tasks.isError && !state.decisions.isError && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is everything that needs you.</span></p>}
-  </div>
-  <div className="rv-qp-main">
+ </div>;
+ return <QueueLayout page="inbox" heading={heading} detailOpen={selected !== undefined}
+  preview={selected === undefined ? null : <InboxPeek state={state} />}>
    <StaleReads reads={[...state.retainedReads, keptInbox, keptNotices]} />
    <InboxAttentionSection state={state} noticesFailed={noticesFailed} retryNotices={() => { void notices.refetch(); }} />
    {noticesFailed && attention.length > 0 && <ErrorBlock title="Rovara couldn't load project notices." retryLabel="Check project notices again" onRetry={() => { void notices.refetch(); }} refCode="INBOX-NOTICES-UNREAD" todo={readFailureTodo(notices.error)} testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete. {readFailureWords(notices.error, "")}</ErrorBlock>}
@@ -82,7 +82,5 @@ function InboxPreviewContent() {
     </Link>
    </li>)}</Paper></section>}
    {fresh && inbox.hasNextPage && <Button disabled={inbox.isFetchingNextPage} onClick={() => { void inbox.fetchNextPage(); }}>Show more</Button>}
-  </div>
-  <InboxPeek state={state} />
- </section>;
+ </QueueLayout>;
 }

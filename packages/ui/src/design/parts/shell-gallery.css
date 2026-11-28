@@ -60,7 +60,6 @@
 .rv-ds-loading-rows .rv-skeleton{height:var(--rv-space-4);align-self:center}
 
 /* FIX-1: the mock's page shell and compact 4f forms. All metrics use R1 roles. */
-.rv-shell-sheet .rv-shell-main{padding:0}
 /* Isolated shells escape the capture host's reading column as well as the app shell. */
 .rv-ds-gallery.rv-ds-shell-gallery{position:absolute;top:0;left:calc(50% - 50vw);width:100vw;max-width:none;padding:0;margin:0}
 .rv-ds-gallery.rv-ds-wide-foundation{--rv-gallery-width:min(calc(100vw - var(--rv-gallery-gutter)*2),calc(var(--rv-table-width) + var(--rv-space-7)*3));width:var(--rv-gallery-width);max-width:none;margin-inline:calc((100% - var(--rv-gallery-width))/2)}
@@ -212,7 +211,6 @@
 }
 @media(max-width:359px){.rv-ds-gallery .rv-ds-swatches{grid-template-columns:minmax(0,1fr)}}
 
-.rv-shell-sheet:has([data-shell-scene]){grid-template-rows:minmax(0,1fr)}
 .rv-shell-sheet:has([data-shell-scene])>.rv-shell-header{display:none}
 
 .rv-ds-write-card{max-width:var(--rv-reading-width);min-width:0;overflow-wrap:anywhere;border:calc(var(--rv-space-1)/4) solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised)}

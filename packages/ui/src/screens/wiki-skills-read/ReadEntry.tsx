@@ -1,3 +1,5 @@
+import { Stack } from "@mantine/core";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { servedReadState } from "../../api/served-read.js";
 import { useParams, useSearchParams } from "react-router";
@@ -45,5 +47,5 @@ export function WikiSkillsReadEntry({ project: supplied, slot = "project" }: { p
  const valid = ProjectOverviewProjectSchema.shape.name.safeParse(project);
  if (!valid.success) return <div className="rv-wiki-skills-read"><p role="alert">Project unavailable.</p></div>;
  const frame = { project, pill: slot === "project" && query.get("tab") === "skills" ? "Skills" as const : "Wiki" as const };
- return <div className="rv-wiki-skills-read"><AccessFrameContext.Provider value={frame}><ReadSurfaceContext.Provider value={{ staleSince }}><ReadState read={identity.read} code={slot === "answer" ? "WIKI-ASK-READ-FAILED" : "WIKI-IDENTITY-READ-FAILED"} {...(slot === "answer" ? { header: (confirmed: boolean) => confirmed ? null : <Header project={project} trail={["Wiki", "Ask"]} /> } : {})}>{me !== undefined && <ScopedEntry key={me.org.orgId + ":" + me.developer.id + ":" + project} scopeKey={["g3", identity.token, me.org.orgId, me.developer.id, project]} project={project} slot={slot} readAt={identity.read.dataUpdatedAt > 0 ? readClock(identity.read.dataUpdatedAt) : undefined} />}</ReadState></ReadSurfaceContext.Provider></AccessFrameContext.Provider></div>;
+ return <MantineAppearance><Stack className="rv-wiki-skills-read" gap="lg" miw={0}><AccessFrameContext.Provider value={frame}><ReadSurfaceContext.Provider value={{ staleSince }}><ReadState read={identity.read} code={slot === "answer" ? "WIKI-ASK-READ-FAILED" : "WIKI-IDENTITY-READ-FAILED"} {...(slot === "answer" ? { header: (confirmed: boolean) => confirmed ? null : <Header project={project} trail={["Wiki", "Ask"]} /> } : {})}>{me !== undefined && <ScopedEntry key={me.org.orgId + ":" + me.developer.id + ":" + project} scopeKey={["g3", identity.token, me.org.orgId, me.developer.id, project]} project={project} slot={slot} readAt={identity.read.dataUpdatedAt > 0 ? readClock(identity.read.dataUpdatedAt) : undefined} />}</ReadState></ReadSurfaceContext.Provider></AccessFrameContext.Provider></Stack></MantineAppearance>;
 }
