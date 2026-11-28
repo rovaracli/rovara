@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReadAppNav } from "@agentx/contracts/web";
+import type { ReadAppNav, SessionActivityItem } from "@agentx/contracts/web";
 import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
@@ -31,6 +31,9 @@ import { workspaceTask, type ReadTask } from "../workspace-types.js";
 import { usePageVisible } from "../presence.js";
 import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
+import { useSessionActivity } from "../ActivityPanel.js";
+import { SessionRail, useRailPanel } from "./SessionRail.js";
+import { StreamActivityItem } from "./StreamActivity.js";
 import "../session.css";
 import "../task-page.css";
 import "./session-stream.css";
@@ -63,7 +66,8 @@ function SessionStream({ id }: { id: string }) {
  const read = useSession(id, true, scope), session = read.isError ? undefined : read.data, ready = session !== undefined;
  const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
  const [connection, setConnection] = useState("connecting");
- const { end: followEnd, unseen, jump } = useFollow(timeline.events.length);
+ const activity = useSessionActivity(id, visible && ready), [panel, setPanel] = useRailPanel();
+ const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const active = session !== undefined && ACTIVE.has(session.status);
  useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(session.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
@@ -87,20 +91,23 @@ function SessionStream({ id }: { id: string }) {
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const controls = <div className="rv-stream-controls">
-  <Link className="rv-button rv-button-quiet" to={details} data-testid="session-details-link">Details</Link>
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </div>;
- return <section className="rv-stream" data-testid="session-stream">
+ // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
+ return <section className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  <SessionRail session={session} task={task} detailsHref={details} open={panel} onOpen={setPanel} />
+  <div className="rv-stream-main">
   {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-  <StreamLog session={session} events={timeline.events} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+  <StreamLog session={session} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
   <div className="rv-stream-dock" data-testid="session-dock">
    {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
    <h2 className="rv-visually-hidden">What needs you</h2>
    <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />
   </div>
   <div ref={followEnd} className="rv-stream-end" />
+  </div>
  </section>;
 }
 
@@ -133,24 +140,33 @@ function useFollow(count: number) {
  return { end, unseen: atEnd ? 0 : unseen, jump };
 }
 
+/** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
+function TimelineLine({ event }: { event: StreamEvent }) {
+ const kind = lineKind(event), time = clockTime(event.at);
+ return <li className="rv-stream-line" data-kind={kind}>
+  <span className="rv-stream-mark" aria-hidden="true" />
+  <p><VisibleText text={stripTerminalEscapes(event.text)} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+ </li>;
+}
+
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
-function StreamLog({ session, events, loading, failed, onReload }: { session: ReadSession; events: readonly StreamEvent[]; loading: boolean; failed: boolean; onReload: () => void }) {
+function StreamLog({ session, events, activity, loading, failed, onReload }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void }) {
+ // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
+ const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
+ const lines = [
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} /> })),
+  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} /> })),
+ ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <div className="rv-stream-body">
   <h2 className="rv-visually-hidden">Activity</h2>
   <div role="log" aria-label="What the agent is doing" data-testid="session-stream-log"><ol className="rv-stream-log">
    <li className="rv-stream-line" data-kind="request"><span className="rv-visually-hidden">{session.you.owner ? "You asked: " : visibleText(session.owner.name) + " asked: "}</span><p><VisibleText text={session.title} /></p></li>
-   {events.map(event => {
-    const kind = lineKind(event), time = clockTime(event.at);
-    return <li key={event.eventId} className="rv-stream-line" data-kind={kind}>
-     <span className="rv-stream-mark" aria-hidden="true" />
-     <p><VisibleText text={stripTerminalEscapes(event.text)} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
-    </li>;
-   })}
+   {lines.map(line => line.node)}
   </ol></div>
   {loading && <Skeleton label="Loading the agent's activity" />}
   {failed && <p role="alert" className="rv-stream-note">Rovara couldn't read the agent's activity. <Button variant="quiet" onClick={onReload}>Try again</Button></p>}
-  {!loading && !failed && events.length === 0 && WORKING.has(session.status) && <p className="rv-muted rv-stream-note" data-testid="session-stream-empty">{STREAM_EMPTY}</p>}
-  {WORKING.has(session.status) && events.length > 0 && <p className="rv-stream-working" aria-hidden="true"><span className="rv-stream-pulse" />{session.step === undefined ? WORKING_WORDS : <VisibleText text={session.step} />}</p>}
+  {!loading && !failed && events.length === 0 && activity.length === 0 && WORKING.has(session.status) && <p className="rv-muted rv-stream-note" data-testid="session-stream-empty">{STREAM_EMPTY}</p>}
+  {WORKING.has(session.status) && events.length + activity.length > 0 && <p className="rv-stream-working" aria-hidden="true"><span className="rv-stream-pulse" />{session.step === undefined ? WORKING_WORDS : <VisibleText text={session.step} />}</p>}
  </div>;
 }
 

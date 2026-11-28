@@ -1,5 +1,9 @@
 /* The live session view: the header, the stream of what the agent does, and the prompt dock pinned to the bottom. */
-.rv-stream{display:flex;flex-direction:column;min-height:calc(100dvh - 120px);max-width:800px;margin:0 auto;width:100%;min-width:0}
+/* Narrow: the title, then the session's list as a strip, then the stream. Wide: the stream on the left and the list (or the open panel) on the right, Cursor style. */
+.rv-stream{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "rail" "main";align-content:start;max-width:800px;margin:0 auto;width:100%;min-width:0;column-gap:var(--rv-space-6)}
+.rv-stream>.rv-session-header{grid-area:head;min-width:0}
+.rv-stream>.rv-stream-rail{grid-area:rail;min-width:0}
+.rv-stream-main{grid-area:main;display:flex;flex-direction:column;min-height:calc(100dvh - 180px);min-width:0}
 .rv-stream-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2)}
 .rv-stream-connection{margin:0 0 var(--rv-space-2)}
 .rv-stream-body{position:relative;flex:1 1 auto;min-width:0;padding:var(--rv-space-3) 0}
@@ -43,3 +47,59 @@
 .rv-stream .rv-controls-overflow button{font-size:0;width:36px;min-width:36px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent}
 .rv-stream .rv-controls-overflow button:hover{background:var(--rv-bg-sunken)}
 .rv-stream .rv-controls-overflow button::before{font-size:var(--rv-font-lg);letter-spacing:.12em;content:"\00b7\00b7\00b7" / ""}
+
+/* The session's list: Plan, Changes, Checks, Pull request, Activity, People and the full task page. */
+.rv-rail-where{margin:0 0 var(--rv-space-2);color:var(--rv-text-muted);font-size:var(--rv-font-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-rail-list{list-style:none;margin:0;padding:0;display:flex;gap:var(--rv-space-1);overflow-x:auto;scrollbar-width:none}
+.rv-rail-list button,.rv-rail-list a{display:flex;align-items:center;gap:var(--rv-space-2);width:100%;min-height:32px;padding:0 var(--rv-space-2);border:0;border-radius:var(--rv-radius-sm);background:none;color:var(--rv-text);font:400 var(--rv-font-md)/1.3 var(--rv-font-ui);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
+.rv-rail-list button:hover,.rv-rail-list a:hover{background:var(--rv-bg-sunken)}
+.rv-rail-list button[aria-expanded=true]{background:var(--rv-bg-sunken)}
+.rv-rail-list .rv-rail-unserved{color:var(--rv-text-muted)}
+.rv-rail-list :focus-visible{outline-offset:-2px}
+.rv-rail-icon{width:15px;height:15px;flex:none;color:var(--rv-text-muted)}
+.rv-rail-panel{margin-top:var(--rv-space-3);padding-top:var(--rv-space-3);border-top:1px solid var(--rv-border);min-width:0}
+.rv-rail-panel>header{display:flex;align-items:center;justify-content:space-between;gap:var(--rv-space-3);margin-bottom:var(--rv-space-3)}
+.rv-rail-panel>header h2{font-size:var(--rv-font-md);font-weight:600;margin:0}
+.rv-rail-panel>header h2:focus{outline:none}
+.rv-rail-close{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--rv-radius-sm);background:none;color:var(--rv-text-muted);cursor:pointer}
+.rv-rail-close:hover{background:var(--rv-bg-sunken);color:var(--rv-text)}.rv-rail-close svg{width:14px;height:14px}
+.rv-rail-panel-body{min-width:0;overflow-wrap:anywhere;font-size:var(--rv-font-sm)}
+/* Panels reuse the task page's readers; inside the list they lose their own frames. */
+.rv-rail-panel-body .rv-activity,.rv-rail-panel-body .rv-people{border:0;padding:0;margin:0}
+.rv-rail-panel-body .rv-activity>summary,.rv-rail-panel-body .rv-people>summary{display:none}
+.rv-rail-panel-body .rv-activity-log{max-height:none}
+@media(max-width:1179px){.rv-stream-rail{margin-bottom:var(--rv-space-2)}.rv-rail-where{display:none}.rv-rail-list button,.rv-rail-list a{width:auto;color:var(--rv-text-muted)}.rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}}
+@media(min-width:1180px){
+ .rv-stream{max-width:1120px;grid-template-columns:minmax(0,1fr) 210px;grid-template-areas:"head rail" "main rail";grid-template-rows:auto 1fr}
+ .rv-stream[data-panel]{max-width:1520px;grid-template-columns:minmax(0,1fr) minmax(380px,42%)}
+ .rv-stream-rail{position:sticky;top:0;align-self:start;max-height:100dvh;overflow:auto;padding:var(--rv-space-6) 0 var(--rv-space-5) var(--rv-space-4);border-inline-start:1px solid transparent}
+ .rv-stream[data-panel] .rv-stream-rail{border-inline-start-color:var(--rv-border)}
+ .rv-rail-list{flex-direction:column;overflow:visible}
+ .rv-stream[data-panel] .rv-rail-list{flex-direction:row;flex-wrap:wrap}
+ .rv-stream[data-panel] .rv-rail-list button,.rv-stream[data-panel] .rv-rail-list a{width:auto;color:var(--rv-text-muted)}
+ .rv-stream[data-panel] .rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}
+}
+
+/* The agent's own work in the stream: steps as small grey headings, its words as prose, thinking and tool calls folded to one grey line. */
+.rv-stream-step{margin-top:var(--rv-space-3);color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+.rv-stream-say{min-width:0;overflow-wrap:anywhere}
+.rv-stream-say .rv-markdown{max-width:none;line-height:1.6}.rv-stream-say .rv-markdown>*+*{margin-top:var(--rv-space-3)}
+.rv-stream-say .rv-markdown pre{border-radius:var(--rv-radius-md);overflow-x:auto;white-space:pre}
+.rv-stream-fold>summary,.rv-stream-fold details>summary,.rv-stream-tool summary{cursor:pointer;color:var(--rv-text-muted);font-size:var(--rv-font-sm);list-style:none;min-height:24px;display:flex;align-items:baseline;gap:var(--rv-space-2);min-width:0}
+.rv-stream-fold summary::-webkit-details-marker,.rv-stream-tool summary::-webkit-details-marker{display:none}
+.rv-stream-fold summary:hover,.rv-stream-tool summary:hover{color:var(--rv-text)}
+.rv-stream-fold pre,.rv-stream-tool pre{margin:var(--rv-space-2) 0;padding:var(--rv-space-3);max-height:320px;overflow:auto;border-radius:var(--rv-radius-md);background:var(--rv-bg-sunken);font:var(--rv-font-sm)/1.55 var(--rv-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--rv-text-muted)}
+.rv-stream-tool-name{flex:none;color:var(--rv-text)}
+.rv-stream-tool-args{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--rv-font-mono)}
+.rv-stream-tool-meta{flex:none;margin-left:auto}
+.rv-stream-tool[data-status=failed] .rv-stream-tool-meta{color:var(--rv-status-failed)}
+.rv-stream-tool-label{margin:var(--rv-space-2) 0 0;color:var(--rv-text-muted);font-size:var(--rv-font-xs)}
+.rv-stream-note{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+.rv-stream-note[data-kind=error]{color:var(--rv-status-failed)}
+/* One column that never grows past its track (a long tool line or code block scrolls or ellipsises inside it), lines spaced by kind: tool calls sit close together. */
+.rv-stream-log{grid-template-columns:minmax(0,1fr);gap:0}
+.rv-stream-log>li{min-width:0;margin-top:var(--rv-space-2)}
+.rv-stream-log>li.rv-stream-tool+li.rv-stream-tool{margin-top:0}
+.rv-stream-log>li.rv-stream-say{margin-block:var(--rv-space-3)}
+.rv-stream-log>li.rv-stream-step{margin-top:var(--rv-space-5)}
+.rv-stream-tool details,.rv-stream-fold details,.rv-stream-say details{min-width:0}

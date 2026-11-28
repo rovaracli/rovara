@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen, STREAM_EMPTY } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { toolTarget } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -20,11 +21,12 @@ type Session = ReturnType<typeof workspaceFixture>;
 const evt = (n: number) => "evt_" + n.toString(16).padStart(24, "0");
 const line = (n: number, codeKind: string, text: string, type = codeKind === "status" || codeKind === "error" ? "status" : "step") => ({ eventId: evt(n), at: `2026-11-27T10:0${String(n)}:00.000Z`, type, actor: { kind: type === "status" ? "system" : "agent" }, codeKind, text });
 
-function mount(first: Session, options: { events?: unknown[]; path?: string; answers?: () => { status: number; body: unknown } } = {}) {
+function mount(first: Session, options: { events?: unknown[]; path?: string; answers?: () => { status: number; body: unknown }; activity?: unknown } = {}) {
  let live: Session = first, events = options.events ?? [];
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/activity")) return options.activity === undefined ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : { status: 200, body: options.activity };
   if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events } };
   if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
@@ -101,4 +103,56 @@ it("says the task finished in the dock once it ended, with the way to its change
  await waitFor(() => expect(dock.textContent).toContain("This task finished."));
  expect(within(dock).getByRole("link", { name: "See the changes, proof and pull request" }).getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
  f.close();
+});
+
+// The session page, Cursor style: the agent's own work (its steps, words and tool calls, from Code's activity route) is the middle of the page, and everything else
+// about the task is in the list on the right, each item opening its panel beside the stream.
+const OP = { operationId: "op-1", kind: "task", step: "build", status: "RUNNING", createdAt: "2026-11-27T10:00:30.000Z" };
+const act1 = (sequence: number, type: string, payload: unknown) => ({ operationId: "op-1", sequence, type, timestamp: `2026-11-27T10:0${String(sequence)}:30.000Z`, payload });
+const ACTIVITY = { operations: [OP], active: true, events: [
+ act1(1, "progress", { type: "message_end", message: { role: "assistant", content: [{ type: "thinking", thinking: "Look at the retry first." }, { type: "text", text: "The refund runs **twice** when the retry fires." }] } }),
+ act1(2, "tool_start", { type: "tool_execution_start", toolCallId: "t1", toolName: "read", args: { path: "src/refund.ts" } }),
+ act1(3, "tool_end", { type: "tool_execution_end", toolCallId: "t1", toolName: "read", result: "export function refund() {}", durationMs: 1200 }),
+ act1(4, "tool_start", { type: "tool_execution_start", toolCallId: "t2", toolName: "bash", args: { command: "npm test" } }),
+ act1(5, "tool_end", { type: "tool_execution_end", toolCallId: "t2", toolName: "bash", isError: true, result: "1 failing" }),
+] };
+
+it("shows the agent's own work in the stream: its step, its words, its thinking folded, and each tool call as one line that opens to its result", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "status", "Worker status: RUNNING"), line(2, "tool", "Read src/refund.ts")], activity: ACTIVITY });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.querySelectorAll('[data-kind="tool"]').length).toBe(2));
+ // The timeline's own tool line gives way to the activity's, which carries the arguments and the result; its status line stays.
+ expect(log.textContent).toContain("Worker status: RUNNING");
+ expect([...log.querySelectorAll('[data-kind="tool"] summary')].map(summary => summary.textContent)).toEqual(["Readsrc/refund.ts1.2 s", "Bashnpm testFailed"]);
+ expect(log.querySelector('[data-kind="tool"][data-status="failed"]')).not.toBeNull();
+ expect(log.querySelector('[data-kind="step"]')?.textContent).toBe("Build · running");
+ const say = log.querySelector('[data-kind="message"]')!;
+ expect(say.querySelector("strong")?.textContent).toBe("twice");
+ expect(within(say as HTMLElement).getByText("Thought").closest("details")?.open).toBe(false);
+ f.close();
+});
+
+it("keeps the task's other parts in a list on the right; an item opens its panel beside the stream and Close puts it away", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ const rail = await screen.findByRole("complementary", { name: "About this session" });
+ expect(within(rail).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Plan", "Changes", "Checks", "Pull request", "Activity", "People", "Full task page"]);
+ expect(within(rail).getByTestId("session-details-link").getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
+ fireEvent.click(within(rail).getByRole("button", { name: "Pull request" }));
+ const panel = await within(rail).findByRole("region", { name: "Pull request" });
+ expect(panel.textContent).toContain("acme/payments #42");
+ expect(f.router.state.location.hash).toBe("#pull-request");
+ expect(screen.getByTestId("session-stream").dataset.panel).toBe("pull-request");
+ await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("heading", { name: "Pull request" })));
+ fireEvent.click(within(panel).getByRole("button", { name: "Close Pull request" }));
+ await waitFor(() => expect(within(rail).queryByRole("region")).toBeNull());
+ expect(f.router.state.location.hash).toBe("");
+ await waitFor(() => expect(document.activeElement).toBe(within(rail).getByRole("button", { name: "Pull request" })));
+ f.close();
+});
+
+it("reads a tool call by the argument a person looks for", () => {
+ expect(toolTarget(JSON.stringify({ path: "src/a.ts", limit: 10 }))).toBe("src/a.ts");
+ expect(toolTarget(JSON.stringify({ command: "npm test" }))).toBe("npm test");
+ expect(toolTarget(JSON.stringify({ verdict: "ok" }))).toBe('{"verdict":"ok"}');
+ expect(toolTarget("not json\nsecond line")).toBe("not json");
 });

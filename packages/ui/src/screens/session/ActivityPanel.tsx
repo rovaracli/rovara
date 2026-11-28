@@ -63,7 +63,7 @@ const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1
 const TOOL_WORDS = { running: "Running", done: "Done", failed: "Failed" } as const;
 
 /** A text that may be long: inline when short, else collapsed behind its label. Always text, never markup. */
-function Long({ label, text, className }: { label: string; text: string; className?: string }) {
+export function Long({ label, text, className }: { label: string; text: string; className?: string }) {
  if (text === "") return null;
  if (short(text)) return <div className={"rv-activity-inline " + (className ?? "")}><span className="rv-muted">{label}</span> <code><VisibleText text={text} /></code></div>;
  return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
@@ -89,12 +89,10 @@ function Item({ item }: { item: SessionActivityItem }) {
 }
 
 /**
- * #379: what the task's agent is doing, as it does it: each step, the agent's messages, each tool call and how it ended, retries, notes and errors, oldest at the top. It reads the activity a page at a time
- * after the cursor it was given (soon after new events, less often while quiet, at once while pages come back full), follows the newest unless the person has scrolled up, stops when the session has ended,
- * and catches up from the last cursor when the person comes back to the tab. Every text came from the model or the repository and is shown as text only.
+ * The session's activity as it comes in: polls Rovara Code's activity route a page at a time after the last cursor while `visible`, stops when the session has ended or the route
+ * refuses, and says how the reading is going. The task page's panel and the session stream both draw from it.
  */
-export function ActivityPanel({ id }: { id: string }) {
- const [open, setOpen] = useState(true), page = usePageVisible(), visible = page && open;
+export function useSessionActivity(id: string, visible: boolean) {
  const host = useAppHost(), api = useMemo(() => createSessionActivityApi(host), [host]);
  const [state, setState] = useState<State>({ operations: [], events: [], active: true, load: "loading", trouble: "none" });
  const cursor = useRef<string | undefined>(undefined), [retry, setRetry] = useState(0);
@@ -126,6 +124,18 @@ export function ActivityPanel({ id }: { id: string }) {
  }, [api, id, visible, ended, stopped, retry]);
 
  const items = useMemo(() => withEveryStep(sessionActivityView(state.events, state.operations), state.operations), [state.events, state.operations]);
+ const again = useCallback(() => { setState(old => ({ ...old, trouble: "none" }));setRetry(n => n + 1); }, []);
+ return { state, items, ended, retry: again };
+}
+
+/**
+ * #379: what the task's agent is doing, as it does it: each step, the agent's messages, each tool call and how it ended, retries, notes and errors, oldest at the top. It reads the activity a page at a time
+ * after the cursor it was given (soon after new events, less often while quiet, at once while pages come back full), follows the newest unless the person has scrolled up, stops when the session has ended,
+ * and catches up from the last cursor when the person comes back to the tab. Every text came from the model or the repository and is shown as text only.
+ */
+export function ActivityPanel({ id }: { id: string }) {
+ const [open, setOpen] = useState(true), page = usePageVisible();
+ const { state, items, ended, retry: retryRead } = useSessionActivity(id, page && open);
  const box = useRef<HTMLDivElement>(null), following = useRef(true), [behind, setBehind] = useState(false);
  const onScroll = useCallback(() => { const el = box.current;if (el === null) return;following.current = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK;if (following.current) setBehind(false); }, []);
  const toNewest = useCallback(() => { const el = box.current;if (el === null) return;el.scrollTop = el.scrollHeight;following.current = true;setBehind(false); }, []);
@@ -141,7 +151,7 @@ export function ActivityPanel({ id }: { id: string }) {
    : items.length === 0 ? <p className="rv-muted" data-testid="activity-empty">{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</p>
    : <div ref={box} className="rv-activity-log" role="log" aria-label="Agent activity" tabIndex={0} onScroll={onScroll} data-testid="activity-log">{items.map(item => <Item key={item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} />)}</div>}
   {behind && <Button variant="quiet" onClick={toNewest}>Show newest</Button>}
-  {state.trouble === "stopped" && <div role="alert" className="rv-activity-error"><p>Couldn't load what the agent is doing.</p><Button onClick={() => { setState(old => ({ ...old, trouble: "none" }));setRetry(n => n + 1); }}>Try again</Button></div>}
+  {state.trouble === "stopped" && <div role="alert" className="rv-activity-error"><p>Couldn't load what the agent is doing.</p><Button onClick={retryRead}>Try again</Button></div>}
   {state.load !== "unavailable" && <p className="rv-muted rv-activity-foot" data-testid="activity-state">{ended ? "The session has ended." : state.trouble === "retrying" ? "Couldn't reach Rovara for a moment. Trying again." : state.load === "ready" && state.trouble === "none" ? (page ? "Live. New steps appear within a few seconds." : "Paused while this tab is in the background.") : ""}</p>}
   </div>
  </details>;
