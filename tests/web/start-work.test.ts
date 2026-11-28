@@ -109,13 +109,6 @@ it("startCode returns the session id and url from the route's answer", async () 
  const f = gatewayHost(async () => started()), api = createCodeApi(f.host), result = await api.startCode("payments", "Fix it");
  expect(result).toMatchObject({ kind: "done", value: { sessionId: id } });expect(f.request.mock.calls[0]![0]).toMatchObject({ method: "POST", path: CODE });
 });
-it("lists Rovara Code first in New session and starts it through the code route", async () => {
- const f = setup(), navigate = vi.spyOn(f.host, "navigate");fireEvent.click(await screen.findByRole("button", { name: "New session" }));
- const dialog = screen.getByRole("dialog"), choices = within(dialog).getAllByRole("button").filter(button => button.closest(".rv-project-choices") !== null);
- expect(choices[0]!.textContent).toBe("Describe the work (Rovara Code)");expect(choices[1]!.textContent).toBe("Payments expert");expect(within(dialog).queryByRole("button", { name: "Rovara Code" })).toBeNull();
- fireEvent.click(choices[0]!);fireEvent.change(await screen.findByRole("textbox", { name: /^What should/u }), { target: { value: "Fix the refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start session" }));
- await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));expect(posts(f).map(request => request.path)).toEqual([CODE]);f.close();
-});
 it("routes every Rovara Code call of the runs API to the code route", async () => {
  const f = gatewayHost(async () => started()), api = createRunApi(f.host);
  const result = await api.startWork("rovara-code", { project: "payments", text: "Fix it" });expect(result.kind).toBe("done");

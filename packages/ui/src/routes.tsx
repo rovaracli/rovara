@@ -35,6 +35,7 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { index: true, lazy: async () => ({ Component: (await import("./screens/home/HomeScreen.js")).HomeScreen }) },
  // WIRING-3 (DEC 254zzz386): the rebuilt Work and Inbox own the real routes. Work stays at /app/live; the old split-inbox screens are retired.
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },
+ { path: "sessions/new", lazy: async () => ({ Component: (await import("./screens/session/NewSessionScreen.js")).NewSessionScreen }) },
  { path: "inbox", lazy: async () => ({ Component: (await import("./screens/inbox/InboxPreviewScreen.js")).InboxPreviewScreen }) },
  // The unlinked preview addresses redirect to the real pages and keep the query and the fragment (a saved ?task= or ?item= link still opens the same item).
  { path: "previews/work", element: <PreviewRedirect to="/app/live" /> },

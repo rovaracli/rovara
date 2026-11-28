@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppMeResponseReaderSchema, AppOrgMembersResponseReaderSchema, AppProjectsResponseSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, AppOrgMembersResponseReaderSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
 import { ApiError } from "../../api/errors.js";
 import { createApiClient } from "../../api/client.js";
@@ -19,5 +19,4 @@ export function useAgentMembers(enabled: boolean) {
  const members = useQuery({ queryKey: key, enabled: allowed, gcTime: 0, queryFn: async () => { const result = await api.get("/v1/app/org/members", AppOrgMembersResponseReaderSchema);return { members: result.members.map(person => ({ developerId: person.developerId, name: person.name })) }; } });
  return { ...members, data: allowed && !members.isError ? members.data : undefined, restricted, isPending: restricted ? false : identity.isPending || members.isPending, isError: restricted || identity.isError || members.isError, error: identity.error ?? members.error };
 }
-export function useAgentProjects(enabled: boolean) { const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);return useQuery({ queryKey: ["projects"], enabled, queryFn: () => api.get("/v1/app/projects", AppProjectsResponseSchema) }); }
 export function failureText(error: unknown, fallback: string) { return error instanceof ApiError ? error.message : fallback; }

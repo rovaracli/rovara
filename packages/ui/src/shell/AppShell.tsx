@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { Outlet, useLocation, useMatches } from "react-router";
+import { Outlet, useLocation, useMatch, useMatches } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AppNavReaderSchema } from "@agentx/contracts/web";
 import { ActionIcon, Box, Container, Flex, Group, Stack, Text } from "@mantine/core";
@@ -13,6 +13,7 @@ import { MantineDesktopArea } from "../design/MantineDesktopArea.js";
 import { Skeleton } from "../design/Skeleton.js";
 import { VisibleText } from "../design/VisibleText.js";
 const Sidebar = lazy(async () => ({ default: (await import("./Sidebar.js")).Sidebar }));
+import { NewSessionLink } from "./NewSessionLink.js";
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
 // Guided onboarding PR 13: the admins' "connection needs attention" banner, its own chunk. Web app only (Connections lives in the web admin area), and not inside
@@ -28,6 +29,7 @@ export function AppShell() {
 
 function WorkspaceShell() {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), location = useLocation(), main = useRef<HTMLElement>(null);
+ const project = useMatch("/app/projects/:name/*")?.params.name;
  const [menu, setMenu] = useState(false), bleed = useMatches().some(match => (match.handle as { bleed?: boolean } | undefined)?.bleed === true);
  const [collapsed, setCollapsedState] = useState(() => storedCollapsed(host)), toggle = useRef<HTMLButtonElement>(null);
  const nav = useQuery({ queryKey: ["nav"], queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema) });
@@ -48,17 +50,24 @@ function WorkspaceShell() {
   <a className="rv-skip-link" href="#main">Skip to main content</a>
   <Group component="header" className="rv-shell-header" display={desktop ? "none" : undefined} h={52} px="md" justify="space-between" bg="var(--rv-bg-raised)">
    <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>
-   {!desktop && <Dialog title="Workspace" className="rv-workspace-menu" open={menu} onOpenChange={setMenu} trigger={<Button aria-label="Open workspace menu">Menu</Button>}>
-    {menu && <Suspense fallback={<Skeleton label="Loading workspace menu" />}><Sidebar nav={nav.data} onNavigate={() => setMenu(false)} /></Suspense>}
-   </Dialog>}
+   {!desktop && <Group gap="xs" wrap="nowrap">
+    <NewSessionLink project={project} />
+    <Dialog title="Workspace" className="rv-workspace-menu" open={menu} onOpenChange={setMenu} trigger={<Button aria-label="Open workspace menu">Menu</Button>}>
+     {menu && <Suspense fallback={<Skeleton label="Loading workspace menu" />}><Sidebar nav={nav.data} onNavigate={() => setMenu(false)} /></Suspense>}
+    </Dialog>
+   </Group>}
   </Group>
   {desktop && <Stack component="aside" className="rv-shell-sidebar" pos="sticky" top={0} h="100dvh" w={collapsed ? 56 : 240}
    gap={collapsed ? "md" : "sm"} px={collapsed ? 0 : "sm"} py="md" flex="0 0 auto" align={collapsed ? "center" : "stretch"} bg="var(--rv-bg-raised)">
    <Group wrap="nowrap" justify={collapsed ? "center" : "space-between"} px={collapsed ? 0 : "xs"}>
     {!collapsed && <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>}
-    <ActionIcon ref={toggle} variant="subtle" color="gray" className="rv-sidebar-toggle" size={32} aria-label={toggleLabel} title={toggleLabel}
-     aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
+    <Group gap={4} wrap="nowrap">
+     {!collapsed && <NewSessionLink project={project} />}
+     <ActionIcon ref={toggle} variant="subtle" color="gray" className="rv-sidebar-toggle" size={32} aria-label={toggleLabel} title={toggleLabel}
+      aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
+    </Group>
    </Group>
+   {collapsed && <NewSessionLink project={project} />}
    {!collapsed && <Text size="sm" c="var(--rv-text-muted)" truncate px="xs" mb="sm"><VisibleText text={nav.data.org.name} /></Text>}
    <Suspense fallback={null}><Sidebar nav={nav.data} collapsed={collapsed} /></Suspense>
   </Stack>}
