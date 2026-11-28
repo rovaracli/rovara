@@ -1,4 +1,6 @@
 import { type PreviewV2 } from "@agentx/contracts/web";
+import { Button, Group, Paper, Textarea } from "@mantine/core";
+import { ArrowUpRight } from "lucide-react";
 import { StartEstimateComparison, quoteCostSummary } from "./StartEstimateComparison.js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -15,7 +17,6 @@ import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
 import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import type { SendResult } from "../../api/client.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
-import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { OpenTasksToClose } from "./OpenTasksToClose.js";
 import { OpenedInTab, openStartedSession } from "../session/stream/open-session.js";
@@ -135,5 +136,53 @@ export function StartWorkBox({ project, agents }: { project: string; agents: rea
  const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
  const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
  const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
- return <section className="rv-project-start" aria-label="Start work"><form onSubmit={event => { event.preventDefault();void press(); }}><div className="rv-field"><label htmlFor={field}>What do you need?</label><textarea id={field} data-testid="start-work-text" className="rv-input rv-project-start-text" value={text} disabled={locked} aria-invalid={tooLong || undefined} aria-describedby={field + "-count " + field + "-runs"} onChange={event => { setText(event.target.value);setReviewPath(undefined);setCostChange(undefined);setAskedFor(project); }} onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} /></div><fieldset className="rv-project-start-path" disabled={locked} data-testid="start-path"><legend>How should Rovara run it?</legend>{(["quick", "full"] as const).map(value => <label key={value} className="rv-project-start-path-option"><input type="radio" name={pathName} value={value} checked={(chosen ?? suggested ?? "quick") === value} onChange={() => { setChosen(value);setOffer(undefined);setReviewPath(undefined); }} /><span><strong>{value === "quick" ? "Quick" : "Full"}</strong> <span className="rv-muted">{value === "quick" ? "Rovara works straight from your request. Best for small, clear changes." : "Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work."}</span></span></label>)}{chosen === undefined && suggested !== undefined && <p className="rv-muted" role="status" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</p>}</fieldset><div className="rv-project-start-bar"><p id={field + "-count"} className={tooLong ? "rv-error" : "rv-muted"}>{text.length} / {CODE_TEXT_MAX}</p><Button type="submit" variant="primary" data-testid="start-work-submit" busy={busy} disabled={blocked}>Start</Button></div><p id={field + "-runs"} className="rv-muted"><VisibleText text={runs} /></p>{preview?.project === project && preview.api === api && preview.inputText === text && (preview.quote !== undefined ? <StartEstimateComparison quote={preview.quote} /> : <p className="rv-muted">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + formatUsdMicrodollars(preview.stop) + ". Checked again when work starts."}</p>)}{costChange && <p role="status">{costChange}</p>}{error && <p role="alert" data-testid="start-work-error"><VisibleText text={error} /></p>}{full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}{busy && answersOn && <p className="rv-muted" role="status">{A.SUGGESTING}</p>}{said && <p role="status" data-testid="start-small-talk"><VisibleText text={said} /></p>}{offer && <div className="rv-start-card" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card"><p><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></p><div className="rv-start-card-choices">{choices.map(pick => <Button key={pick} variant={pick === offer.pick ? "primary" : "secondary"} data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>{choiceWords[pick]}{pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}</Button>)}</div></div>}{answer && answer.question.length > 1_000 && <p className="rv-muted" data-testid="start-clipped">Only the first 1,000 characters of your text were asked.</p>}{answer && <AnswerView project={project} answer={answer.value} repositories={repositories} {...(canStart && answer.value.action !== undefined ? { onStart: () => { void fromAnswer.start(taskTextFromAnswer(answer.question, answer.value)); }, starting: fromAnswer.busy } : {})} />}<StartedNotes started={fromAnswer} />{accepted && <p role="status">Work was accepted. <Link to="/app/live">Open Live</Link> to find its session.</p>}{opened !== undefined && !busy && <OpenedInTab sessionId={opened} />}{pending && <ConfirmInBrowser result={pending} subjectKey={["project", project, "overview"]} isApplied={() => false} />}</form></section>;
+ return <Paper withBorder component="section" p="lg" className="rv-project-start" aria-label="Start work">
+  <form onSubmit={event => { event.preventDefault();void press(); }}>
+   <Textarea id={field} label="What do you need?" placeholder="Describe a change or ask about this project"
+    data-testid="start-work-text" classNames={{ input: "rv-project-start-text" }} value={text} disabled={locked}
+    aria-invalid={tooLong || undefined} aria-describedby={field + "-count " + field + "-runs"} minRows={3}
+    onChange={event => { setText(event.target.value);setReviewPath(undefined);setCostChange(undefined);setAskedFor(project); }}
+    onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
+   <fieldset className="rv-project-start-path" disabled={locked} data-testid="start-path">
+    <legend>How should Rovara run it?</legend>
+    <div className="rv-project-start-path-options">
+     {(["quick", "full"] as const).map(value => <label key={value} className="rv-project-start-path-option">
+      <input type="radio" name={pathName} value={value} checked={(chosen ?? suggested ?? "quick") === value}
+       onChange={() => { setChosen(value);setOffer(undefined);setReviewPath(undefined); }} />
+      <span><strong>{value === "quick" ? "Quick" : "Full"}</strong>
+       <span className="rv-muted">{value === "quick" ? "Rovara works straight from your request. Best for small, clear changes." : "Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work."}</span>
+      </span>
+     </label>)}
+    </div>
+    {chosen === undefined && suggested !== undefined && <p className="rv-muted" role="status" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</p>}
+   </fieldset>
+   <Group justify="space-between" className="rv-project-start-bar">
+    <p id={field + "-count"} className={tooLong ? "rv-error" : "rv-muted"}>{text.length} / {CODE_TEXT_MAX}</p>
+    <Button type="submit" rightSection={<ArrowUpRight size={16} aria-hidden="true" />} data-testid="start-work-submit" aria-busy={busy || undefined} loading={busy} disabled={blocked}>Start</Button>
+   </Group>
+   <p id={field + "-runs"} className="rv-muted"><VisibleText text={runs} /></p>
+   {preview?.project === project && preview.api === api && preview.inputText === text && (preview.quote !== undefined
+    ? <StartEstimateComparison quote={preview.quote} />
+    : <p className="rv-muted">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + formatUsdMicrodollars(preview.stop) + ". Checked again when work starts."}</p>)}
+   {costChange && <p role="status">{costChange}</p>}
+   {error && <p role="alert" data-testid="start-work-error"><VisibleText text={error} /></p>}
+   {full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}
+   {busy && answersOn && <p className="rv-muted" role="status">{A.SUGGESTING}</p>}
+   {said && <p role="status" data-testid="start-small-talk"><VisibleText text={said} /></p>}
+   {offer && <div className="rv-start-card" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
+    <p><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></p>
+    <div className="rv-start-card-choices">{choices.map(pick => <Button key={pick} variant={pick === offer.pick ? "filled" : "default"}
+     data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>
+     {choiceWords[pick]}{pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}
+    </Button>)}</div>
+   </div>}
+   {answer && answer.question.length > 1_000 && <p className="rv-muted" data-testid="start-clipped">Only the first 1,000 characters of your text were asked.</p>}
+   {answer && <AnswerView project={project} answer={answer.value} repositories={repositories} {...(canStart && answer.value.action !== undefined
+    ? { onStart: () => { void fromAnswer.start(taskTextFromAnswer(answer.question, answer.value)); }, starting: fromAnswer.busy } : {})} />}
+   <StartedNotes started={fromAnswer} />
+   {accepted && <p role="status">Work was accepted. <Link to="/app/live">Open Live</Link> to find its session.</p>}
+   {opened !== undefined && !busy && <OpenedInTab sessionId={opened} />}
+   {pending && <ConfirmInBrowser result={pending} subjectKey={["project", project, "overview"]} isApplied={() => false} />}
+  </form>
+ </Paper>;
 }

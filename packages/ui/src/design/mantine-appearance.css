@@ -1,0 +1,18 @@
+:root[data-mantine-color-scheme] {
+  --mantine-font-family: var(--rv-font-ui);
+  --mantine-font-family-headings: var(--rv-font-ui);
+  --mantine-font-family-monospace: var(--rv-font-mono);
+  --mantine-color-indigo-filled: var(--mantine-color-indigo-8);
+  --mantine-color-indigo-filled-hover: var(--mantine-color-indigo-9);
+  --mantine-primary-color-filled: var(--mantine-color-indigo-filled);
+  --mantine-primary-color-filled-hover: var(--mantine-color-indigo-filled-hover);
+  --mantine-primary-color-light: var(--mantine-color-indigo-light);
+  --mantine-primary-color-light-hover: var(--mantine-color-indigo-light-hover);
+  --mantine-primary-color-light-color: var(--mantine-color-indigo-light-color);
+  --mantine-radius-default: var(--mantine-radius-md);
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --mantine-color-indigo-filled: var(--mantine-color-indigo-7);
+  --mantine-color-indigo-filled-hover: var(--mantine-color-indigo-8);
+}
