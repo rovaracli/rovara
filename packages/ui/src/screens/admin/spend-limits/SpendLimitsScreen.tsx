@@ -11,6 +11,7 @@ import { ApiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
 import { Button } from "../../../design/Button.js";
 import { Money } from "../../../design/Money.js";
+import { useDesktopControls } from "../../../design/desktop-controls.js";
 import { PageHeader } from "../../../design/PageHeader.js";
 import { Select } from "../../../design/Select.js";
 import { TextField } from "../../../design/TextField.js";
@@ -79,6 +80,7 @@ function Limits({ limits, reload }: { limits: SpendLimitsRead; reload: () => voi
 
 interface TableProps { table: SpendLimitTable; companyId: string; /** The id the add form starts on (from the address). */ initialId: string; people?: PersonName[] | undefined; rows: SpendLimitRow[]; fallback: number | null; max: number; partial: boolean; busy: boolean; send: (table: SpendLimitTable, id: string, version: number, usd: number | null, done: string) => Promise<boolean> }
 function LimitTable({ table, companyId, initialId, people, rows, fallback, max, partial, busy, send }: TableProps) {
+ const { Table } = useDesktopControls();
  const kind = table.scope, key = table.listKey, words = WORDS[kind];
  const names = new Map((people ?? []).map(person => [person.developerId, person.name]));
  const label = (id: string) => (kind === "person" ? names.get(id) ?? shortId(kind, id) : kind === "company" ? "The company" : id);
@@ -92,7 +94,7 @@ function LimitTable({ table, companyId, initialId, people, rows, fallback, max, 
  const addId = kind === "company" ? companyId : newId.trim(), addUsd = parseUsd(newAmount);
  return <AdminSection title={table.title} {...(kind === "company" ? {} : { note: `${String(rows.length)} of ${String(max)}` })}>
   {table.about !== undefined && <p className="rv-muted" data-testid={`spend-${key}-about`}>{table.about}</p>}
-  <div className="rv-table-wrap"><table className="rv-table" data-testid={`spend-${key}-table`}>
+  <div className="rv-table-wrap"><Table className="rv-table" data-testid={`spend-${key}-table`}>
    <caption>{kind === "company" ? <>The company's own monthly limit. Without one, the default applies ({usdOrNone(fallback)}).</> : <>{words.noun} with their own monthly limit. Everyone else keeps the default ({usdOrNone(fallback)}).</>}</caption>
    <thead><tr><th scope="col">{words.idLabel}</th><th scope="col">Monthly limit</th><th scope="col"><VisuallyHidden>Actions</VisuallyHidden></th></tr></thead>
    <tbody>
@@ -107,7 +109,7 @@ function LimitTable({ table, companyId, initialId, people, rows, fallback, max, 
       : <><Button variant="quiet" onClick={() => { setEditing(row.id); setAmount(String(row.monthlyUsd)); }}>Edit</Button> <Button variant="danger" busy={busy} onClick={() => { void send(table, row.id, row.version, null, `Removed the limit for ${label(row.id)}. The default applies again.`); }}>Remove</Button></>}</td>
     </tr>)}
    </tbody>
-  </table></div>
+  </Table></div>
   {full ? (kind === "company" ? null : <p role="status" data-testid={`spend-${key}-full`}>There are too many limits of this kind. Remove some before adding another.</p>)
    : <form aria-label={table.add} onSubmit={event => { event.preventDefault(); if (words.valid(addId) && addUsd !== undefined) void send(table, addId, 0, addUsd, `Saved the limit for ${label(addId)}.`).then(saved => { if (saved) { setNewId(""); setNewAmount(""); } }); }}>
     {kind === "company" ? null : pickable.length > 0

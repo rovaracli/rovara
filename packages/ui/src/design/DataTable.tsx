@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type KeyboardEvent } from "react";
+import { useDesktopControls } from "./desktop-controls.js";
 import "./parts/table-toast-dialog.css";
 export interface Column<Row> { key: string; title: string; render: (row: Row) => ReactNode }
 export interface DataTableSelection { selectedKey?: string; onSelect: (key: string) => void; onOpen: (key: string) => void }
@@ -9,6 +10,7 @@ function isControl(target: EventTarget | null) {
  return target instanceof Element && target.closest("form,input,textarea,select,button,a,[contenteditable],[role='button'],[role='textbox'],[role='combobox']") !== null;
 }
 export function DataTable<Row>({ caption, columns, rows, rowKey, selection }: DataTableProps<Row>) {
+ const { Table } = useDesktopControls();
  const keys = rows.map(rowKey);
  const [focusedKey, setFocusedKey] = useState(selection?.selectedKey);
  const tabKey = focusedKey !== undefined && keys.includes(focusedKey) ? focusedKey : selection?.selectedKey !== undefined && keys.includes(selection.selectedKey) ? selection.selectedKey : keys[0];
@@ -23,8 +25,8 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, selection }: Da
   const nextKey = keys[next];
   if (nextKey !== undefined && next !== index) select(nextKey, event.currentTarget.parentElement?.querySelectorAll("tr")[next]);
  }
- return <div className="rv-table-wrap rv-table-v2-wrap"><table className="rv-table rv-table-v2"><caption>{caption}</caption><thead><tr>{columns.map(column => <th key={column.key} scope="col">{column.title}</th>)}</tr></thead><tbody>{rows.map(row => {
+ return <div className="rv-table-wrap rv-table-v2-wrap"><Table className="rv-table rv-table-v2"><caption>{caption}</caption><thead><tr>{columns.map(column => <th key={column.key} scope="col">{column.title}</th>)}</tr></thead><tbody>{rows.map(row => {
   const key = rowKey(row), selected = selection?.selectedKey === key;
   return <tr key={key} {...(selection ? { tabIndex: tabKey === key ? 0 : -1, "aria-current": selected ? true as const : undefined, onFocus: (event) => { if (event.target === event.currentTarget) setFocusedKey(key); }, onKeyDown: (event) => onKeyDown(event, key), onClick: (event) => { if (!event.defaultPrevented && !isControl(event.target)) select(key, event.currentTarget); } } : {})}>{columns.map(column => <td key={column.key}>{column.render(row)}</td>)}</tr>;
- })}</tbody></table></div>;
+ })}</tbody></Table></div>;
 }

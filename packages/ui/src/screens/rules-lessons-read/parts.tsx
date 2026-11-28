@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { type StatusChipProps } from "../../design/StatusChip.js";
 import { Button } from "../../design/Button.js";
@@ -12,8 +13,9 @@ export function ReadHeader({ crumbs, title, description, meta, status }: { crumb
 }
 /** A titled block of the page. The heading names the region for assistive technology. */
 export function Block({ title, meta, aside, children, id, className = "" }: { title: string; meta?: ReactNode; aside?: ReactNode; children: ReactNode; id?: string; className?: string }) {
+ const { Panel } = useDesktopControls();
  const auto = useId(), headingId = (id ?? auto) + "-title";
- return <section id={id} className={`g4-block ${className}`} aria-labelledby={headingId}><div className="g4-block-head"><h2 id={headingId}>{title}</h2>{aside !== undefined && <p className="g4-aside">{aside}</p>}</div>{meta !== undefined && <p className="g4-block-meta">{meta}</p>}{children}</section>;
+ return <Panel id={id} className={`g4-block ${className}`} aria-labelledby={headingId}><div className="g4-block-head"><h2 id={headingId}>{title}</h2>{aside !== undefined && <p className="g4-aside">{aside}</p>}</div>{meta !== undefined && <p className="g4-block-meta">{meta}</p>}{children}</Panel>;
 }
 /** Label on the left, facts on the right. Rows divide with one quiet rule. */
 export function Rows({ children, label }: { children: ReactNode; label?: string }) { return <div className="g4-rows" role="group" {...(label === undefined ? {} : { "aria-label": label })}>{children}</div>; }

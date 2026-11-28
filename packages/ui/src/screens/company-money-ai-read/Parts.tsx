@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { StatusChip } from '../../design/StatusChip.js';
 /** The one Unknown marker: a fact that is not served. Never a verdict, never repeated as plain text. */
 export function Unknown() {
@@ -28,15 +29,16 @@ export function Facts({ rows }: { rows: ReadonlyArray<readonly [string, ReactNod
 }
 /** A bordered card with an optional sub line under its title. `actions` sit in the card header, right of the title (the boards' Rename / Merge / Mark done). */
 export function Card({ title, sub, label, eyebrow, actions, children }: { title: string; sub?: ReactNode; label?: string; eyebrow?: string; actions?: ReactNode; children: ReactNode }) {
+ const { Panel } = useDesktopControls();
  const head = <>
   {eyebrow !== undefined && <span className="g2-eyebrow">{eyebrow}</span>}
   <h2>{title}</h2>
   {sub !== undefined && <p className="g2-sub">{sub}</p>}
  </>;
- return <section className="g2-card" aria-label={label ?? title}>
+ return <Panel className="g2-card" aria-label={label ?? title}>
   {actions === undefined ? head : <div className="g2-card-head"><div className="g2-card-title">{head}</div><div className="g2-card-actions">{actions}</div></div>}
   {children}
- </section>;
+ </Panel>;
 }
 /** A section on the page background: a heading with an optional quiet line and the section's own actions on its right. */
 export function Section({ title, right, actions, id, label, children }: { title: string; right?: ReactNode; actions?: ReactNode; id?: string; label?: string; children: ReactNode }) {

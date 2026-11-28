@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Group, NavLink as MantineNavLink, Stack, Text, ThemeIcon } from "@mantine/core";
+import { Building2, LayoutGrid } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
@@ -6,6 +8,7 @@ import { useAppHost } from "../../host.js";
 import { createApiClient } from "../../api/client.js";
 import { Button } from "../../design/Button.js";
 import { PageHeader } from "../../design/PageHeader.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { visibleAdminGroups } from "./admin-nav.js";
@@ -21,6 +24,10 @@ function OwnRoleReceipt({ initial }: { initial: boolean }) {
 }
 
 export function AdminLayout() {
+ return <MantineDesktopArea><AdminView /></MantineDesktopArea>;
+}
+
+function AdminView() {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), query = useQueryClient();
  const viewport = useMemo(() => ({ subscribe: (listener: () => void) => host.viewport?.subscribe(listener) ?? (() => undefined), snapshot: () => (host.viewport?.width() ?? 0) >= 1024 }), [host]);
  const largeScreen = useSyncExternalStore(viewport.subscribe, viewport.snapshot, narrowViewport);
@@ -53,5 +60,23 @@ export function AdminLayout() {
  // A window that gets narrow after the page was shown (or a screenshot tool that briefly makes it narrow) must not unmount the page: the layout stays mounted, only hidden, so an
  // open dialog, a picker or a half-typed form keeps its state, and the message shows beside it. Access is decided above: losing it still leaves the page.
  if (!largeScreen && !wasLarge) return <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>;
- return <>{!largeScreen && <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>}<div className="rv-admin" hidden={!largeScreen} aria-busy={identity.isFetching}><nav aria-label="Administration" className="rv-admin-nav"><p className="rv-admin-context">Administration · <VisibleText text={identity.data.org.name} /></p>{companyAdmin && <NavLink to="/app/admin" end>Overview</NavLink>}{groups.map(group => <section key={group.id} aria-labelledby={`rv-admin-group-${group.id}`}><h2 id={`rv-admin-group-${group.id}`}>{group.title}</h2>{group.links.map(link => <NavLink key={link.to} to={link.to}>{link.label}</NavLink>)}</section>)}</nav><div className="rv-admin-surface"><Outlet context={{ orgId: identity.data.org.orgId, company: identity.data.org.name, developerId: identity.data.developer.id, role, checking: identity.isFetching } satisfies AdminContext} /></div></div></>;
+ return <>
+  {!largeScreen && <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>}
+  <div className="rv-admin" hidden={!largeScreen} aria-busy={identity.isFetching}>
+   <nav aria-label="Administration" className="rv-admin-nav">
+    <Group gap={9} wrap="nowrap" className="rv-admin-context">
+     <ThemeIcon variant="light" size={32}><Building2 size={17} aria-hidden="true" /></ThemeIcon>
+     <div><Text fw={600} size="sm">Administration</Text><Text size="xs" className="rv-muted"><VisibleText text={identity.data.org.name} /></Text></div>
+    </Group>
+    {companyAdmin && <MantineNavLink component={NavLink} to="/app/admin" end label="Overview" leftSection={<LayoutGrid size={15} aria-hidden="true" />} />}
+    <Stack gap={12} className="rv-admin-groups-nav">
+     {groups.map(group => <section key={group.id} aria-labelledby={`rv-admin-group-${group.id}`}>
+      <h2 id={`rv-admin-group-${group.id}`}>{group.title}</h2>
+      {group.links.map(link => <MantineNavLink key={link.to} component={NavLink} to={link.to} label={link.label} />)}
+     </section>)}
+    </Stack>
+   </nav>
+   <div className="rv-admin-surface">{outlet}</div>
+  </div>
+ </>;
 }

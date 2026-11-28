@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Button } from "../../design/Button.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 
 /** A titled block of the page. The heading names the region, so tests and screen readers can find it. */
 export function ReadSection({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+ const { Panel } = useDesktopControls();
  const id = `rv-car-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
- return <section className={`rv-car-section ${className}`.trim()} aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>;
+ return <Panel className={`rv-car-section ${className}`.trim()} aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</Panel>;
 }
 
 /** 4e list rows: bordered group, one row per destination or fact. */
