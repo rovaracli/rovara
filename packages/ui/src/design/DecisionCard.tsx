@@ -14,7 +14,6 @@ import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
 import { PlanFeatureLine } from "./PlanFeatureLine.js";
-import { HeldState } from "./HeldState.js";
 import { TaskMark } from "../screens/session/task-marks.js";
 import { useRegisterTaskPlanNoteSlot, useRegisterTaskChip } from "../screens/session/task-slots.js";
 import { TalkLadder } from "../screens/session/TalkParts.js";
@@ -256,11 +255,12 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    {taskPlan && card.riskReasons.length > 0 && <><h4>Risks to know before you decide</h4><ul className="rv-ds-risks">{card.riskReasons.map((reason, index) => <li key={index}><TaskMark kind="attention" /><span><VisibleText text={reason} /></span></li>)}</ul></>}
    {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
    {pane.evalResult !== undefined && <EvalResult {...pane.evalResult} failed />}
-   {taskPlan && tabs === undefined && <div className="rv-ds-plan-step"><span className="rv-ds-step-number">1</span><strong>Review the plan</strong><span className="rv-muted rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</span><span className="rv-ds-meta rv-plan-read">Read by you <HeldState /></span></div>}
+   {/* One grey line for the risk; the numbered "1 Review the plan / 2 Approve plan" steps only repeated the title and the button. */}
+   {taskPlan && tabs === undefined && <p className="rv-ds-meta rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</p>}
    {tabs === undefined ? taskPlan ? <ul className="rv-ds-evidence rv-decision-facts">{facts.filter(([label]) => label !== "Risk").map(([label, value], index) => <li key={index}><span>{label}</span><span className="rv-ds-meta"><VisibleText text={value} /></span></li>)}</ul> : <dl className="rv-kv-list">{facts.map(([label, value], index) => <div key={index} className="rv-kv"><dt><VisibleText text={label} /></dt><dd><VisibleText text={value} /></dd></div>)}</dl>
     : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
-   {taskPlan && tabs === undefined && <div className="rv-ds-plan-step"><span className="rv-ds-step-number">2</span><strong>{heading.replace(/\?$/u, "")}</strong>{approvalLockReason(undefined) !== undefined && <span className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</span>}</div>}
+   {taskPlan && tabs === undefined && approvalLockReason(undefined) !== undefined && <p className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p>}
    {card.risk !== "high" && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
    {taskPlan && <div className="rv-decision-actions-above" ref={setActionRow}>
    <div className="rv-decision-actions">

@@ -138,7 +138,7 @@ function StreamLog({ session, events, loading, failed, onReload }: { session: Re
  return <div className="rv-stream-body">
   <h2 className="rv-visually-hidden">Activity</h2>
   <div role="log" aria-label="What the agent is doing" data-testid="session-stream-log"><ol className="rv-stream-log">
-   <li className="rv-stream-line" data-kind="request"><span className="rv-stream-who">{session.you.owner ? "You asked" : visibleText(session.owner.name) + " asked"}</span><p><VisibleText text={session.title} /></p></li>
+   <li className="rv-stream-line" data-kind="request"><span className="rv-visually-hidden">{session.you.owner ? "You asked: " : visibleText(session.owner.name) + " asked: "}</span><p><VisibleText text={session.title} /></p></li>
    {events.map(event => {
     const kind = lineKind(event), time = clockTime(event.at);
     return <li key={event.eventId} className="rv-stream-line" data-kind={kind}>
@@ -178,7 +178,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
  const ended = ENDED_WORDS[session.status];
  return <div className="rv-stream-status" data-prompt="status" role="status">
   {ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
-   : WORKING.has(session.status) ? <p><span className="rv-stream-pulse" aria-hidden="true" />{session.status === "starting" ? "Setting up the workspace." : WORKING_WORDS} Nothing needs you right now.</p>
+   : WORKING.has(session.status) ? <p>{session.status === "starting" ? "Setting up the workspace. " : ""}Nothing needs you right now.</p>
    : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
  </div>;
 }

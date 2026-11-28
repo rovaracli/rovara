@@ -292,7 +292,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
     if (index === 0 && railOverride !== undefined) return { id: item.step, title: TIMELINE_LABEL[item.step] ?? item.label, state: railOverride.state, detail: railOverride.detail };
     return { id: item.step, title: TIMELINE_LABEL[item.step] ?? item.label,
      state: state === "current" ? "running" : state === "attention" ? "attention" : state === "blocked" || state === "waiting" ? "needs_you" : "next",
-     detail: state === "attention" ? "Needs attention" : state === "current" ? "Current step" : state === "blocked" ? "Blocked" : state === "waiting" ? waitWords : item.step === "request" ? "Submitted" : "Progress not confirmed",
+     detail: state === "attention" ? "Needs attention" : state === "current" ? "Current step" : state === "blocked" ? "Blocked" : state === "waiting" ? waitWords : item.step === "request" ? "Submitted" : undefined,
     };
    }),
   ];

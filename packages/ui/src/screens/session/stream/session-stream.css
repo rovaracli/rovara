@@ -1,15 +1,15 @@
 /* The live session view: the header, the stream of what the agent does, and the prompt dock pinned to the bottom. */
-.rv-stream{display:flex;flex-direction:column;min-height:calc(100dvh - 120px);max-width:960px;margin:0 auto;width:100%;min-width:0}
+.rv-stream{display:flex;flex-direction:column;min-height:calc(100dvh - 120px);max-width:800px;margin:0 auto;width:100%;min-width:0}
 .rv-stream-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2)}
 .rv-stream-connection{margin:0 0 var(--rv-space-2)}
-.rv-stream-body{position:relative;flex:1 1 auto;min-width:0;padding:var(--rv-space-4) 0}
+.rv-stream-body{position:relative;flex:1 1 auto;min-width:0;padding:var(--rv-space-3) 0}
 .rv-stream-log{list-style:none;margin:0;padding:0;display:grid;gap:var(--rv-space-2)}
 .rv-stream-line{display:grid;grid-template-columns:18px minmax(0,1fr);gap:var(--rv-space-2);align-items:baseline;min-width:0}
 .rv-stream-line>p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .rv-stream-mark{width:8px;height:8px;border-radius:999px;margin-left:4px;background:var(--rv-border-strong);transform:translateY(-1px)}
 .rv-stream-time{margin-left:var(--rv-space-2);color:var(--rv-text-subtle);font-size:var(--rv-font-xs);font-family:var(--rv-font-ui);white-space:nowrap}
-.rv-stream-line[data-kind="request"]{grid-template-columns:minmax(0,1fr);gap:var(--rv-space-1);margin-bottom:var(--rv-space-3);padding:var(--rv-space-3) var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-sunken)}
-.rv-stream-who{color:var(--rv-text-muted);font-size:var(--rv-font-xs);text-transform:uppercase;letter-spacing:.04em}
+/* The request reads as the person's own message: a quiet bubble on the right, its "You asked" label for screen readers only. */
+.rv-stream-line[data-kind="request"]{display:block;justify-self:end;max-width:min(80%,640px);margin-bottom:var(--rv-space-3);padding:var(--rv-space-2) var(--rv-space-4);border-radius:var(--rv-radius-lg);background:var(--rv-bg-sunken)}
 .rv-stream-line[data-kind="message"]>p{font-size:var(--rv-font-md)}
 .rv-stream-line[data-kind="message"] .rv-stream-mark{background:var(--rv-text)}
 .rv-stream-line[data-kind="tool"]>p{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
@@ -26,14 +26,20 @@
 @media (prefers-reduced-motion:reduce){.rv-stream-pulse{animation:none}}
 .rv-stream-end{height:1px}
 .rv-stream-jump{position:absolute;top:calc(-1 * var(--rv-space-6) - var(--rv-space-3));left:50%;transform:translateX(-50%);box-shadow:0 2px 8px rgb(0 0 0 / 15%)}
-.rv-stream-dock{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:var(--rv-space-3) 0 var(--rv-space-4);background:var(--rv-bg);border-top:1px solid var(--rv-border)}
-.rv-stream-prompt{max-height:min(48dvh,560px);overflow:auto;padding:var(--rv-space-4);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised);min-width:0}
-.rv-stream-prompt[data-prompt="questions"]{border-color:var(--rv-status-needs-you)}
+.rv-stream-dock{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:var(--rv-space-3) 0 var(--rv-space-4);background:var(--rv-bg)}
+.rv-stream-prompt{max-height:min(72dvh,640px);overflow:auto;padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised);box-shadow:var(--rv-shadow-2,none);min-width:0}
 .rv-stream-prompt>section>h3,.rv-stream-prompt .rv-questions>h3{margin-top:0}
-.rv-stream-status>p{margin:0;padding:var(--rv-space-3) var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised);color:var(--rv-text-muted)}
+.rv-stream-status>p{margin:0;padding:var(--rv-space-1) 0;color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
 /* The questions sit in the prompt's own frame: no second card inside it. */
 .rv-stream-prompt .rv-questions{margin:0;padding:0;border:0;background:none}
 /* On a phone the dock is the end of the page, not pinned over the stream, and a prompt is as tall as it needs. */
 @media (max-width:600px){.rv-stream-dock{position:static}.rv-stream-prompt{max-height:none;padding:var(--rv-space-3)}.rv-stream-line>p{font-size:var(--rv-font-sm)}}
 .rv-stream .rv-session-people{margin:0;padding:0;border:0;align-items:center}
-.rv-stream .rv-session-header{padding-bottom:var(--rv-space-4);border-bottom:1px solid var(--rv-border)}
+.rv-stream .rv-session-header{margin-bottom:0;padding-bottom:var(--rv-space-2)}
+.rv-stream .rv-session-header h1{font-size:var(--rv-font-xl);letter-spacing:-.01em}
+.rv-stream .rv-session-facts{margin-top:var(--rv-space-2)}
+/* One quiet "···" menu holds Follow, Share, Stop and Close task on every screen size; Details stays a plain link beside it. */
+.rv-stream .rv-controls-overflow{display:block}.rv-stream .rv-controls-inline{display:none}
+.rv-stream .rv-controls-overflow button{font-size:0;width:36px;min-width:36px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent}
+.rv-stream .rv-controls-overflow button:hover{background:var(--rv-bg-sunken)}
+.rv-stream .rv-controls-overflow button::before{font-size:var(--rv-font-lg);letter-spacing:.12em;content:"\00b7\00b7\00b7" / ""}

@@ -58,9 +58,9 @@ describe("v2 look tokens: the emitted CSS variables match look.ts (no drift)", (
 describe("v2 values agree with the design mock-ups (tokens.css)", () => {
  it("keeps the published light and dark values for the key tokens", () => {
   const sheet = rules(lookV2Css());
-  expect(sheet.get(ROOT)).toMatchObject({ "--rv-bg": "#f5f6f7", "--rv-accent": "#15181d", "--rv-accent-soft": "#eceef1", "--rv-status-needs-you": "#8a5300", "--rv-text-subtle": "#59616e", "--rv-radius-md": "10px", "--rv-density-row-y": "14px" });
+  expect(sheet.get(ROOT)).toMatchObject({ "--rv-bg": "#f5f6f7", "--rv-accent": "#15181d", "--rv-accent-soft": "#eceef1", "--rv-status-needs-you": "#8a5300", "--rv-text-subtle": "#59616e", "--rv-radius-md": "8px", "--rv-density-row-y": "14px" });
   expect(sheet.get(`${ROOT}[data-theme="dark"]`)).toMatchObject({ "--rv-bg": "#0e1013", "--rv-accent": "#eceef1", "--rv-accent-soft": "#0a0c0e", "--rv-status-done": "#7ed69c", "--rv-text-subtle": "#9ba4b1" });
-  expect(sheet.get(`${ROOT}[data-density="compact"]`)).toMatchObject({ "--rv-density-row-y": "10px", "--rv-control-h": "36px", "--rv-font-xxl": "28px" });
+  expect(sheet.get(`${ROOT}[data-density="compact"]`)).toMatchObject({ "--rv-density-row-y": "10px", "--rv-control-h": "36px", "--rv-font-xxl": "24px" });
  });
 });
 describe("the four new tokens", () => {

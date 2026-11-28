@@ -182,7 +182,10 @@ it.each([
   expect(screen.queryByText(/2 steps finished/u) !== null).toBe(ticks === 2);
   expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Blocked" : status === "STARTING" ? "Setting up" : "");
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
-  expect(within(timeline).getByText("Build").closest("li")?.textContent).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : state === "WAITING" ? "Waiting for your decision" : "Progress not confirmed");
+  // A step with no served progress says nothing under its name (its "next" state is the claim), rather than repeating "Progress not confirmed" on every row.
+  const buildRow = within(timeline).getByText("Build").closest("li")?.textContent ?? "";
+  if (mark === "●" || state === "BLOCKED" || state === "WAITING") expect(buildRow).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : "Waiting for your decision");
+  else expect(buildRow).not.toMatch(/Progress|Current step|Blocked|Waiting/u);
   const buildState = mark === "●" ? "running" : state === "BLOCKED" || state === "WAITING" ? "needs_you" : "next";
   expect(within(timeline).getAllByRole("listitem", { hidden: true }).map(item => item.dataset.state)).toEqual(ticks === 2 ? ["done", buildState, "next", "next"] : ["next", "next", buildState, "next", "next"]);
  } finally { ui.close(); }
@@ -292,7 +295,7 @@ it.each([
  ["no stage", { workflow: { ...workspaceWorkflow(), stage: undefined, state: "RUNNING" } }],
  ["a closed task (no record of how far it got)", { status: "CLOSED", workflow: { ...workspaceWorkflow(), stage: "CLOSED", state: "COMPLETE" } }],
  ["a skipped stage: a custom program may skip or reorder stages and serves no per-stage done", { workflow: { ...workspaceWorkflow(), stage: "VERIFY", state: "RUNNING", program: { steps: [{ id: "build", kind: "build" }, { id: "check", kind: "check" }] } } }],
-] as const)("%s: no section is finished, each reads Progress not confirmed", (_name, patch) => {
+] as const)("%s: no section is finished", (_name, patch) => {
  const task = readTask(coreTask(patch));
  expect(finishedSections(task)).toEqual([]);
  for (const step of FIXED_ORDER) expect(sectionState(task, step)).not.toBe("done");

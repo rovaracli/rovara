@@ -240,7 +240,7 @@ const STAGE_STEP: Record<string, Step> = {
 export const STAGE_ORDER = ["UNDERSTAND", "PLAN", "PLAN_CRITIQUE", "PLAN_REVIEW", "IMPLEMENT", "VERIFY", "REVIEW", "PULL_REQUEST", "WAIT_FOR_MERGE", "MERGED"] as const satisfies readonly WorkflowStage[];
 /**
  * Whether the served stage and the fixed order prove a section finished: the task has started, its workflow is the built-in one, its served stage is one the order knows, and every stage of the section lies strictly before
- * that stage. Anything else (never started, unknown or closed stage, a custom program that may skip or reorder stages) proves nothing, so the section reads "Progress not confirmed".
+ * that stage. Anything else (never started, unknown or closed stage, a custom program that may skip or reorder stages) proves nothing, so the section is not marked done (the rail shows it as a next step with no words under it).
  */
 function sectionFinished(task: ReadTask, step: Step): boolean {
  const stage = STAGE_ORDER.findIndex(name => name === task.workflow?.stage);

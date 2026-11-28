@@ -1,37 +1,37 @@
-/* Sign-in and entry stage, inspired by rovara.dev's indigo night, warm sun accent and soft lavender paper. */
+/* Sign-in and entry stage: the app's own neutral greys (no tint, no gradient), a near-black brand panel and one filled button. */
 .rv-auth-stage {
-  --rv-auth-night: #20265f;
-  --rv-auth-night-deep: #151945;
-  --rv-auth-night-border: rgb(213 216 247 / 0.16);
-  --rv-auth-night-surface: rgb(255 255 255 / 0.06);
-  --rv-auth-sun: #f3ea83;
-  --rv-auth-sun-hover: #fff494;
-  --rv-auth-sun-ink: #16192e;
-  --rv-auth-paper: #f4f3fb;
+  --rv-auth-night: #15181d;
+  --rv-auth-night-deep: #15181d;
+  --rv-auth-night-border: rgb(255 255 255 / 0.12);
+  --rv-auth-night-surface: rgb(255 255 255 / 0.04);
+  --rv-auth-sun: #eceef1;
+  --rv-auth-sun-hover: #ffffff;
+  --rv-auth-sun-ink: #15181d;
+  --rv-auth-paper: #f5f6f7;
   --rv-auth-card: #ffffff;
-  --rv-auth-card-border: #d9d7ed;
-  --rv-auth-card-shadow: 0 20px 50px rgb(18 28 72 / 0.09), 0 2px 8px rgb(18 28 72 / 0.04);
-  --rv-auth-ink: #171735;
-  --rv-auth-body: #474a6e;
-  --rv-auth-muted: #585b7d;
-  --rv-auth-divider: #e4e2f2;
-  --rv-auth-primary-bg: #20265f;
-  --rv-auth-primary-hover: #2d3580;
+  --rv-auth-card-border: #dde1e6;
+  --rv-auth-card-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+  --rv-auth-ink: #15181d;
+  --rv-auth-body: #3d434c;
+  --rv-auth-muted: #59616e;
+  --rv-auth-divider: #e6e8eb;
+  --rv-auth-primary-bg: #15181d;
+  --rv-auth-primary-hover: #2a2f36;
   --rv-auth-primary-ink: #ffffff;
   --rv-auth-secondary-bg: #ffffff;
-  --rv-auth-secondary-hover: #f4f3fb;
-  --rv-auth-secondary-border: #c5c2df;
-  --rv-auth-secondary-ink: #171735;
-  --rv-auth-info-bg: #eeecfa;
-  --rv-auth-info-border: #cfcbe8;
-  --rv-auth-info-ink: #20265f;
+  --rv-auth-secondary-hover: #f5f6f7;
+  --rv-auth-secondary-border: #c9ced5;
+  --rv-auth-secondary-ink: #15181d;
+  --rv-auth-info-bg: #f0f1f3;
+  --rv-auth-info-border: #dde1e6;
+  --rv-auth-info-ink: #15181d;
   --rv-auth-warn-bg: #fdf5da;
   --rv-auth-warn-border: #e5d28f;
   --rv-auth-warn-ink: #664200;
   --rv-auth-danger-bg: #fcebef;
   --rv-auth-danger-border: #e8b5c0;
   --rv-auth-danger-ink: #991f32;
-  --rv-auth-focus: #303b8b;
+  --rv-auth-focus: #1b4fd1;
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(340px, 0.96fr) minmax(0, 1.04fr);
@@ -42,60 +42,60 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .rv-auth-stage {
-    --rv-auth-paper: #0e1021;
-    --rv-auth-card: #161932;
-    --rv-auth-card-border: #2a2f57;
-    --rv-auth-card-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
-    --rv-auth-ink: #f4f4fc;
-    --rv-auth-body: #c4c7e4;
-    --rv-auth-muted: #a9add0;
-    --rv-auth-divider: #292e54;
-    --rv-auth-primary-bg: #f3ea83;
-    --rv-auth-primary-hover: #fff494;
-    --rv-auth-primary-ink: #16192e;
-    --rv-auth-secondary-bg: #1c2040;
-    --rv-auth-secondary-hover: #252b54;
-    --rv-auth-secondary-border: #3d4478;
-    --rv-auth-secondary-ink: #f4f4fc;
-    --rv-auth-info-bg: #202552;
-    --rv-auth-info-border: #38407a;
-    --rv-auth-info-ink: #e2e4fb;
+    --rv-auth-paper: #0e1013;
+    --rv-auth-card: #16191e;
+    --rv-auth-card-border: #2a3038;
+    --rv-auth-card-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+    --rv-auth-ink: #eceef1;
+    --rv-auth-body: #b9c0ca;
+    --rv-auth-muted: #9ba4b1;
+    --rv-auth-divider: #2a3038;
+    --rv-auth-primary-bg: #eceef1;
+    --rv-auth-primary-hover: #ffffff;
+    --rv-auth-primary-ink: #16191e;
+    --rv-auth-secondary-bg: #16191e;
+    --rv-auth-secondary-hover: #1d2127;
+    --rv-auth-secondary-border: #3a414b;
+    --rv-auth-secondary-ink: #eceef1;
+    --rv-auth-info-bg: #1d2127;
+    --rv-auth-info-border: #2a3038;
+    --rv-auth-info-ink: #eceef1;
     --rv-auth-warn-bg: #352910;
     --rv-auth-warn-border: #6b5420;
     --rv-auth-warn-ink: #f5d887;
     --rv-auth-danger-bg: #3d1822;
     --rv-auth-danger-border: #7a3144;
     --rv-auth-danger-ink: #ffb6c0;
-    --rv-auth-focus: #9bb9ff;
+    --rv-auth-focus: #93b4ff;
   }
 }
 
 :root[data-theme="dark"] .rv-auth-stage {
-  --rv-auth-paper: #0e1021;
-  --rv-auth-card: #161932;
-  --rv-auth-card-border: #2a2f57;
-  --rv-auth-card-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
-  --rv-auth-ink: #f4f4fc;
-  --rv-auth-body: #c4c7e4;
-  --rv-auth-muted: #a9add0;
-  --rv-auth-divider: #292e54;
-  --rv-auth-primary-bg: #f3ea83;
-  --rv-auth-primary-hover: #fff494;
-  --rv-auth-primary-ink: #16192e;
-  --rv-auth-secondary-bg: #1c2040;
-  --rv-auth-secondary-hover: #252b54;
-  --rv-auth-secondary-border: #3d4478;
-  --rv-auth-secondary-ink: #f4f4fc;
-  --rv-auth-info-bg: #202552;
-  --rv-auth-info-border: #38407a;
-  --rv-auth-info-ink: #e2e4fb;
+  --rv-auth-paper: #0e1013;
+  --rv-auth-card: #16191e;
+  --rv-auth-card-border: #2a3038;
+  --rv-auth-card-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+  --rv-auth-ink: #eceef1;
+  --rv-auth-body: #b9c0ca;
+  --rv-auth-muted: #9ba4b1;
+  --rv-auth-divider: #2a3038;
+  --rv-auth-primary-bg: #eceef1;
+  --rv-auth-primary-hover: #ffffff;
+  --rv-auth-primary-ink: #16191e;
+  --rv-auth-secondary-bg: #16191e;
+  --rv-auth-secondary-hover: #1d2127;
+  --rv-auth-secondary-border: #3a414b;
+  --rv-auth-secondary-ink: #eceef1;
+  --rv-auth-info-bg: #1d2127;
+  --rv-auth-info-border: #2a3038;
+  --rv-auth-info-ink: #eceef1;
   --rv-auth-warn-bg: #352910;
   --rv-auth-warn-border: #6b5420;
   --rv-auth-warn-ink: #f5d887;
   --rv-auth-danger-bg: #3d1822;
   --rv-auth-danger-border: #7a3144;
   --rv-auth-danger-ink: #ffb6c0;
-  --rv-auth-focus: #9bb9ff;
+  --rv-auth-focus: #93b4ff;
 }
 
 .rv-auth-brand {
@@ -105,11 +105,9 @@
   justify-content: space-between;
   gap: 36px;
   padding: clamp(28px, 4vw, 52px) clamp(28px, 4.5vw, 56px);
-  background:
-    radial-gradient(circle at 16% 10%, rgb(73 88 194 / 0.42), transparent 52%),
-    radial-gradient(circle at 86% 88%, rgb(243 234 131 / 0.11), transparent 46%),
-    linear-gradient(165deg, var(--rv-auth-night) 0%, var(--rv-auth-night-deep) 100%);
-  color: #f7f6fc;
+  background: var(--rv-auth-night);
+  border-inline-end: 1px solid var(--rv-auth-night-border);
+  color: #eceef1;
   overflow: hidden;
 }
 
@@ -157,7 +155,7 @@
   border-radius: 999px;
   border: 1px solid var(--rv-auth-night-border);
   background: var(--rv-auth-night-surface);
-  color: #dfe2fc;
+  color: #d4d8de;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -181,7 +179,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d5d8f7;
+  color: #9ba4b1;
 }
 
 .rv-auth-brand-headline {
@@ -194,13 +192,13 @@
 }
 
 .rv-auth-brand-headline span {
-  color: var(--rv-auth-sun);
+  color: #9ba4b1;
 }
 
 .rv-auth-brand-copy {
   font-size: 15px;
   line-height: 1.6;
-  color: #d8dbf7;
+  color: #b9c0ca;
   max-width: 44ch;
 }
 
@@ -208,10 +206,10 @@
 .rv-auth-preview {
   margin-top: 8px;
   padding: 20px;
-  border-radius: 12px;
+  border-radius: var(--rv-radius-md, 8px);
   border: 1px solid var(--rv-auth-night-border);
   background: rgb(255 255 255 / 0.065);
-  box-shadow: 0 14px 32px rgb(9 12 36 / 0.28);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.3);
   display: grid;
   gap: 14px;
 }
@@ -222,7 +220,7 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid rgb(213 216 247 / 0.14);
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
 }
 
 .rv-auth-preview-task {
@@ -238,7 +236,7 @@
 
 .rv-auth-preview-task span {
   font-size: 12px;
-  color: #c6c9eb;
+  color: #9ba4b1;
 }
 
 .rv-auth-preview-badge {
@@ -247,8 +245,8 @@
   gap: 6px;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgb(243 234 131 / 0.16);
-  border: 1px solid rgb(243 234 131 / 0.34);
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.16);
   color: var(--rv-auth-sun);
   font-size: 12px;
   font-weight: 600;
@@ -273,7 +271,7 @@
 .rv-auth-step-num {
   font-family: var(--rv-font-mono);
   font-size: 12px;
-  color: #b7bce8;
+  color: #9ba4b1;
   padding-top: 2px;
 }
 
@@ -285,12 +283,12 @@
 .rv-auth-step-text strong {
   font-size: 13px;
   font-weight: 600;
-  color: #f7f6fc;
+  color: #eceef1;
 }
 
 .rv-auth-step-text span {
   font-size: 12px;
-  color: #c9ccee;
+  color: #9ba4b1;
   line-height: 1.45;
 }
 
@@ -309,7 +307,7 @@
 }
 
 .rv-auth-step-state[data-state="ready"] {
-  background: rgb(243 234 131 / 0.18);
+  background: rgb(255 255 255 / 0.1);
   color: var(--rv-auth-sun);
 }
 
@@ -321,7 +319,7 @@
 
 .rv-auth-brand-foot {
   font-size: 12px;
-  color: #c2c6e8;
+  color: #9ba4b1;
   letter-spacing: 0.01em;
 }
 
@@ -335,7 +333,7 @@
 .rv-auth-card {
   width: min(440px, 100%);
   padding: clamp(28px, 3.6vw, 40px);
-  border-radius: 14px;
+  border-radius: var(--rv-radius-lg, 10px);
   border: 1px solid var(--rv-auth-card-border);
   background: var(--rv-auth-card);
   box-shadow: var(--rv-auth-card-shadow);
@@ -395,7 +393,7 @@
 
 .rv-auth-notice {
   padding: 12px 14px;
-  border-radius: 9px;
+  border-radius: var(--rv-radius-sm, 6px);
   border: 1px solid var(--rv-auth-info-border);
   background: var(--rv-auth-info-bg);
   color: var(--rv-auth-info-ink);
@@ -531,7 +529,7 @@
   border-radius: 8px;
 }
 
-/* Tablet and mobile: indigo header band above centered card (echoing rovara.dev's top band). */
+/* Tablet and mobile: the dark brand band above a centered card. */
 @media (max-width: 900px) {
   .rv-auth-stage {
     grid-template-columns: minmax(0, 1fr);
