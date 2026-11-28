@@ -24,7 +24,7 @@ test("the list shows who owns the next move for every task and opens a task besi
   await expect(work.fullPage).toBeVisible();
   await expect(work.decision()).toBeVisible();
   // List and pane are side by side on a desktop screen.
-  const list = await work.list.boundingBox(), pane = await work.pane.boundingBox();
+  const list = await work.filterBar.boundingBox(), pane = await work.pane.boundingBox();
   expect(list !== null && pane !== null && pane.x >= list.x + list.width - 1 && Math.abs(pane.y - list.y) < 4).toBe(true);
 });
 

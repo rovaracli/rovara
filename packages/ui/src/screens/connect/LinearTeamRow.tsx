@@ -34,7 +34,7 @@ export function LinearTeamRow({ project, mode, canEdit, skipped = false, onSkip,
  if (mode === "checklist" && skipped && picked === undefined) return wrap(<><p data-testid="linear-skipped">Skipped. You can connect Linear later in Project settings.</p>{onUndoSkip !== undefined && <Button onClick={onUndoSkip}>Set it up now</Button>}</>);
  if (!connected) return wrap(<>
   <p data-testid="linear-not-connected">{status.data.status === "needs_reconnect" ? "Linear needs reconnecting." : "Connect Linear once for your company, then pick this project's team."}</p>
-  {canEdit && <div className="rv-connect-actions"><LinearConnectButton label={status.data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} />{mode === "checklist" && onSkip !== undefined && <Button data-testid="linear-skip" onClick={onSkip}>Set up later</Button>}</div>}
+  {canEdit && <div className="rv-connect-actions"><LinearConnectButton variant={mode === "checklist" ? "secondary" : "primary"} label={status.data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} />{mode === "checklist" && onSkip !== undefined && <Button variant="quiet" data-testid="linear-skip" onClick={onSkip}>Set up later</Button>}</div>}
  </>);
  const workspaceLine = status.data.workspace === undefined ? null : <p className="rv-connect-note">Linear workspace: <VisibleText text={status.data.workspace.name} /></p>;
  if (!canEdit) return wrap(<>{workspaceLine}<p>A company owner or admin, or this project's admin, can pick its Linear team.</p></>);

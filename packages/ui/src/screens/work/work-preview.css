@@ -25,12 +25,15 @@
 .rv-qp-row small{display:flex;min-width:0;font-size:var(--rv-font-md);font-weight:400;line-height:1.4;color:var(--rv-text-muted)}
 .rv-qp-proj{display:none}
 .rv-qp-detail{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:1024px){
+ .rv-work-preview .rv-qp-detail{white-space:normal;overflow-wrap:anywhere}
+}
 .rv-qp-row:focus-visible{outline-offset:-2px}
 .rv-qp-time-inline{display:none;flex:none;white-space:pre}
 .rv-qp-hint{margin:var(--rv-space-3) 0 0;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-qp-hint kbd{display:inline-block;min-width:1.6em;padding:0 var(--rv-space-1);border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);text-align:center;color:var(--rv-text)}
 .rv-qp-note{margin:var(--rv-space-3) 0;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
-.rv-qp-banner{margin-bottom:var(--rv-space-4)}
+.rv-qp-banner:not(:empty){margin-bottom:var(--rv-space-4)}
 .rv-qp-notes{display:grid;gap:var(--rv-space-3);margin-bottom:var(--rv-space-3)}
 .rv-qp .rv-agents-row{margin-bottom:var(--rv-space-3);padding:0;border:0}
 

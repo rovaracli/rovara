@@ -67,7 +67,7 @@ export function SlackChannelRow({ project, mode, canEdit, skipped = false, onSki
  if (mode === "checklist" && skipped && channelId === undefined) return wrap(<><p data-testid="slack-channel-skipped">Skipped. You can link a channel later in Project settings.</p>{onUndoSkip !== undefined && <Button onClick={onUndoSkip}>Link a channel now</Button>}</>);
  if (!linked.data.connected) return wrap(<>
   <p data-testid="slack-channel-not-connected">Add Rovara to Slack first, then pick this project's channel.</p>
-  {canEdit && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="slack-row-add" onClick={() => { void install.start(); }}>Add to Slack</Button>{mode === "checklist" && onSkip !== undefined && <Button data-testid="slack-channel-skip" onClick={onSkip}>Set up later</Button>}</div>}
+  {canEdit && <div className="rv-connect-actions"><Button variant={mode === "checklist" ? "secondary" : "primary"} busy={install.busy} data-testid="slack-row-add" onClick={() => { void install.start(); }}>Add to Slack</Button>{mode === "checklist" && onSkip !== undefined && <Button variant="quiet" data-testid="slack-channel-skip" onClick={onSkip}>Set up later</Button>}</div>}
   {install.error !== undefined && <p role="alert"><VisibleText text={install.error} /></p>}
  </>);
  if (channelId !== undefined && !editing) return wrap(<>

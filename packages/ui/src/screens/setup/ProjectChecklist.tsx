@@ -58,12 +58,12 @@ function AdminNames() {
 }
 
 /** The Setup run row, one line (3.1): where setup stands, as the status card says it, and a link to the Setup tab where the work is done. */
-function SetupRunLine({ project, row, review }: { project: string; row: ProjectSetupChecklist["setupRun"]; review: SetupReviewState }) {
+function SetupRunLine({ project, row, review, nextRequired }: { project: string; row: ProjectSetupChecklist["setupRun"]; review: SetupReviewState; nextRequired: boolean }) {
   const words = review.stage === "checking" ? HEADLINE.checking : review.stage === "approve" ? HEADLINE.approve : review.stage === "review" ? HEADLINE.review
     : row.status === "none" ? HEADLINE.none : row.status === "running" ? HEADLINE.running : row.status === "failed" ? HEADLINE.failed : row.state === "done" ? HEADLINE.verified : HEADLINE.review;
   return <div data-testid="setup-run-row" data-status={row.status}>
     <p role="status" data-testid="setup-run-line">{words}.</p>
-    <p><Link className="rv-button" data-testid="setup-run-open" to={setupTabPath(project)}>{ACTIONS.openSetup}</Link></p>
+    <p><Link className={nextRequired ? "rv-button rv-button-primary" : "rv-button"} data-testid="setup-run-open" to={setupTabPath(project)}>{ACTIONS.openSetup}</Link></p>
   </div>;
 }
 
@@ -118,7 +118,7 @@ export function ProjectChecklist({ project, place = "project" }: { project: stri
    </Row>
    {/* L4-T2: Code says the truth: Done only with an approved setup whose check is ready, Needs you while a proposal or a candidate waits or the check failed, Running while the check goes. The review read below is only ever fresher (it is asked again every 5 s while the check goes), so what it says about a waiting setup wins. */}
    <Row name="setupRun" state={review.stage === "none" || hasNewer(runRow) ? runRow.state : review.stage === "checking" ? "running" : "needs_you"} open={open("setupRun") || waitingNewer(runRow) || runRow.state === "running" || runRow.state === "failed" || review.stage !== "none"}>
-    <SetupRunLine project={project} row={runRow} review={review} />
+    <SetupRunLine project={project} row={runRow} review={review} nextRequired={next === "setupRun"} />
    </Row>
    {/* L4-T5 (owner D9): the AI evals row shows only when the setup run found evals. A finished run that found none leaves nothing to confirm: Code marks the row done by itself, and nothing is shown here. */}
    {!(data.evalConfirm.state === "done" && data.evalConfirm.report === "none") && <Row name="evalConfirm" state={data.evalConfirm.state} open={open("evalConfirm")}>

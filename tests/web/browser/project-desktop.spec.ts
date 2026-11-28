@@ -46,6 +46,7 @@ test("the desktop project and sidebar work under Cloud's content security policy
  for (const colorScheme of ["light", "dark"] as const) {
   await page.emulateMedia({ colorScheme });
   await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme);
+  await expect(shell.workspaceNewSession).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await composer.project.click();
   await expect(page.getByLabel("Search projects")).toBeFocused();
   expect(await violations()).toEqual([]);
