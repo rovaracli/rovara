@@ -21,7 +21,8 @@ it("emits the literal 4e roles and their legacy aliases in both themes", () => {
  for (const theme of ["light", "dark"] as const) {
   const c = LOOK_COLORS[theme];
   expect(keys.map(key => c[key])).toEqual(expected[theme]);
-  for (const [alias, role] of [["accentText", "accent"], ["onAccent", "bgRaised"], ["focus", "statusRunning"], ["danger", "statusFailed"], ["statusPaused", "statusStopped"], ["textSubtle", "textMuted"], ["bgSidebar", "bg"], ["bgPopover", "bgRaised"], ["borderMedium", "borderStrong"], ["accentSoft", "bgSunken"], ["statusInfo", "statusRunning"]] as const) expect(c[alias]).toBe(c[role]);
+  // The focus ring is the muted text grey, not the running blue: a ring that shows after a click must not read as a colour accent.
+  for (const [alias, role] of [["accentText", "accent"], ["onAccent", "bgRaised"], ["focus", "textMuted"], ["danger", "statusFailed"], ["statusPaused", "statusStopped"], ["textSubtle", "textMuted"], ["bgSidebar", "bg"], ["bgPopover", "bgRaised"], ["borderMedium", "borderStrong"], ["accentSoft", "bgSunken"], ["statusInfo", "statusRunning"]] as const) expect(c[alias]).toBe(c[role]);
   expect(contrastRatio(c.text, c.bgSunken)).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(c.text, c.bgSunken)).toBeGreaterThanOrEqual(3);
   expect(contrastRatio(c.focus, c.bgRaised)).toBeGreaterThanOrEqual(3);
