@@ -5,14 +5,14 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  "screens/work/work-preview.css",
  "screens/session/pr-feedback-card.css",
  "screens/inbox/inbox-preview.css",
- // Design system v2: shared part styles, including mounted gallery consumers.
+ // Shared part styles of the design components.
  "design/parts/chips-buttons.css",
  "design/parts/decision-timeline.css",
  "design/parts/table-toast-dialog.css",
  "design/parts/outcome-delivery-held.css",
  // AI connection hold: the held-connection warning callout.
  "design/parts/held-connection.css",
- "design/parts/shell-gallery.css",
+ "design/parts/task-parts.css",
  // The full-screen blocking progress screen (task setup).
  "design/parts/blocking-progress.css",
  // The live session view (the stream and its prompt dock) and the agent's questions as tabs.

@@ -14,7 +14,6 @@
 .rv-admin-surface .rv-table td{padding:var(--rv-space-3) var(--rv-space-4);vertical-align:middle}
 /* Buttons in a row: compact, no stray margins, so text and buttons share one line. */
 .rv-admin-surface .rv-table td .rv-button{min-height:36px;padding:var(--rv-space-1) var(--rv-space-3);margin:0}
-.rv-admin-surface .rv-table td :is(.rv-admin-role-actions,.rv-row-actions){gap:var(--rv-space-2)}
 .rv-admin-surface .rv-table tbody tr:last-child>td{border-bottom:0}
 .rv-admin-surface .rv-table tbody tr:hover>td{background:var(--rv-bg-sunken)}
 .rv-admin-surface .rv-table-wrap{background:var(--rv-bg-raised);border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm);padding:0}
@@ -26,33 +25,29 @@
 .rv-stat-label{font:600 10.5px/1.2 var(--rv-font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--rv-text-subtle)}
 .rv-stat-value{font:600 var(--rv-font-title-size,21px)/1.25 var(--rv-font-ui);overflow-wrap:anywhere}
 .rv-stat-note{font-size:var(--rv-font-xs);color:var(--rv-text-muted)}
-.rv-stat[data-tone=bad] .rv-stat-value{color:var(--rv-status-failed)}.rv-stat[data-tone=warn] .rv-stat-value{color:var(--rv-status-needs-you)}
-.rv-spend-meter{height:8px;border-radius:4px;display:flex;margin:var(--rv-space-2) 0}.rv-spend-meter i{flex:none}.rv-spend-meter u{display:block;height:100%;background:var(--rv-accent-soft);flex:none;text-decoration:none}
-.rv-spend-cell{display:grid;gap:4px;min-width:90px}.rv-spend-cell .rv-meter{min-width:90px}
+.rv-stat[data-tone=bad] .rv-stat-value{color:var(--rv-status-failed)}
+.rv-stat[data-tone=warn] .rv-stat-value{color:var(--rv-status-needs-you)}
+.rv-spend-meter{height:8px;border-radius:4px;display:flex;margin:var(--rv-space-2) 0}
+.rv-spend-meter i{flex:none}
+.rv-spend-meter u{display:block;height:100%;background:var(--rv-accent-soft);flex:none;text-decoration:none}
+.rv-spend-cell{display:grid;gap:4px;min-width:90px}
+.rv-spend-cell .rv-meter{min-width:90px}
 .rv-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rv-spend-flag{font:600 var(--rv-font-xs)/1 var(--rv-font-mono);padding:2px 5px;border-radius:4px;margin-left:6px;background:var(--rv-status-needs-you-bg);color:var(--rv-status-needs-you);white-space:nowrap}
 .rv-spend-flag[data-tone=bad]{background:var(--rv-status-failed-bg);color:var(--rv-status-failed)}
 .rv-not-connected{border:1px dashed var(--rv-border-medium);border-radius:var(--rv-radius-sm);background:var(--rv-bg-sunken);padding:var(--rv-space-3) var(--rv-space-4);font-size:var(--rv-font-sm)}
-.rv-not-connected b{display:block;margin-bottom:2px}.rv-not-connected p{color:var(--rv-text-muted)}
-.rv-admin-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--rv-space-3);margin-block:var(--rv-space-4)}
-.rv-admin-groups .rv-admin-card{margin:0}.rv-admin-groups ul{list-style:none;margin:var(--rv-space-2) 0 0;padding:0;display:grid;gap:var(--rv-space-2)}
-.rv-admin-groups li a{font-weight:500}.rv-admin-groups li span{display:block;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
-.rv-rule{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rv-space-2);align-items:start;padding:var(--rv-density-row-y-dense,9px) 0;border-bottom:1px solid var(--rv-border)}.rv-rule:last-child{border:0}
+.rv-not-connected b{display:block;margin-bottom:2px}
+.rv-not-connected p{color:var(--rv-text-muted)}
 .rv-rule-edit{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:var(--rv-space-2);align-items:end;margin-bottom:var(--rv-space-2)}
-.rv-rule p{overflow-wrap:anywhere}
-.rv-passkeys{list-style:none;margin:0;padding:0}.rv-passkeys li{display:flex;justify-content:space-between;align-items:center;gap:var(--rv-space-3);padding:var(--rv-density-row-y-dense,9px) 0;border-bottom:1px solid var(--rv-border)}.rv-passkeys li:last-child{border:0}
-.rv-passkeys small{display:block;color:var(--rv-text-muted)}
-@media(max-width:1000px){.rv-rule-edit{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.rv-rule-edit{grid-template-columns:minmax(0,1fr)}
+}
 .rv-admin-section{display:grid;gap:var(--rv-space-4);margin-block:var(--rv-space-6);max-width:76ch}
 .rv-admin-search{max-width:40ch;margin-top:var(--rv-space-6)}
 .rv-admin-search input{min-height:44px;border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);background:var(--rv-bg-raised);color:var(--rv-text);padding:var(--rv-space-2)}
 .rv-admin-note{margin-bottom:var(--rv-space-4)}
-.rv-admin-roles{margin:0;display:grid;grid-template-columns:8rem minmax(0,1fr);gap:var(--rv-space-4)}
-.rv-admin-roles dt{font-weight:600}.rv-admin-roles dd{margin:0}
 .rv-admin-role{padding-block:var(--rv-space-4);border-top:1px solid var(--rv-border)}
 .rv-admin-role ul{margin-bottom:0;padding-left:var(--rv-space-6)}
 .rv-admin-surface td{overflow-wrap:anywhere}
-
 .rv-admin-role-review{display:grid;gap:var(--rv-space-3)}
 .rv-admin-role-review p{margin:0;overflow-wrap:anywhere}
 .rv-admin-who{width:100%;border-collapse:collapse;margin-block:var(--rv-space-4)}
@@ -61,17 +56,13 @@
 .rv-admin-who tbody th{width:8rem;font-weight:600}
 .rv-admin-role-buttons{display:flex;flex-wrap:wrap;gap:var(--rv-space-2)}
 .rv-admin-role-actions{display:flex;flex-wrap:wrap;gap:var(--rv-space-3)}
-
 .rv-admin-surface .rv-button[aria-disabled=true],.rv-admin-role-review .rv-button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
-
 /* Lane B: read-only inspection links meet touch target sizing. */
 .rv-admin-b1-link{display:inline-flex;align-items:center;min-height:44px;margin-right:var(--rv-space-4)}
-
 /* Lane B: a readable consequential-change review, using existing theme tokens. */
 .rv-admin-archive-review{display:grid;gap:var(--rv-space-3)}
 .rv-admin-archive-review p,.rv-admin-archive-review label{overflow-wrap:anywhere}
 .rv-admin-archive-review label{display:flex;align-items:flex-start;gap:var(--rv-space-2);min-height:44px}
-
 /* Lane B: read-only branch inspection uses shared theme and wrapping rules. */
 .rv-admin-branch-inspection{display:grid;gap:var(--rv-space-3)}
 .rv-admin-branch-inspection p,.rv-admin-branch-inspection code{overflow-wrap:anywhere}
@@ -81,18 +72,18 @@
 .rv-admin-domains>li{border:1px solid var(--rv-border-strong);border-radius:var(--rv-radius-sm);padding:var(--rv-space-4)}
 .rv-admin-record{display:grid;grid-template-columns:max-content 1fr;gap:var(--rv-space-2) var(--rv-space-4);margin:var(--rv-space-2) 0}
 .rv-admin-record dd{margin:0;overflow-wrap:anywhere}
-.rv-admin-card .rv-section-head,.rv-admin-groups .rv-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--rv-space-3);flex-wrap:wrap;margin-bottom:var(--rv-space-2)}
+.rv-admin-card .rv-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--rv-space-3);flex-wrap:wrap;margin-bottom:var(--rv-space-2)}
 .rv-admin-card .rv-section-head>span{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-admin-card .rv-table-wrap{border:0;background:none;padding:0}
 .rv-admin-card .rv-table th{background:none}
-.rv-admin-card .rv-table :is(th,td):first-child{padding-left:0}.rv-admin-card .rv-table :is(th,td):last-child{padding-right:0}
+.rv-admin-card .rv-table :is(th,td):first-child{padding-left:0}
+.rv-admin-card .rv-table :is(th,td):last-child{padding-right:0}
 .rv-admin-card .rv-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rv-admin-card .rv-field{margin-bottom:var(--rv-space-2)}
 .rv-meter-caption{font-size:var(--rv-font-xs);color:var(--rv-text-muted);margin:0 0 var(--rv-space-2)}
 .rv-people-limits-filter{max-width:22rem;margin-block:var(--rv-space-3,12px)}
 .rv-vertex-guide pre{overflow-x:auto;background:var(--rv-bg-sunken);border:1px solid var(--rv-border-medium);border-radius:var(--rv-radius-sm);padding:var(--rv-space-3);font-size:var(--rv-font-sm)}
 .rv-vertex-guide li[data-redo]{border-left:3px solid var(--rv-border-medium);padding-left:var(--rv-space-3)}
-
 /* Consistent spacing on every admin page. The base reset sets p and h margins to 0, so a page without cards ran its parts
    together. These rules use element-level specificity only (html body ... = 0,0,2+): any page's own class rule still wins. */
 html body :where(.rv-admin-surface) p+p{margin-top:var(--rv-space-2)}
@@ -117,7 +108,6 @@ html body :where(.rv-admin-surface) :where(.rv-button)+:where(section){margin-to
 .rv-admin-who caption{font:600 var(--rv-font-md)/1.3 var(--rv-font-ui)}
 .rv-admin-who th,.rv-admin-who td{padding:var(--rv-space-3) var(--rv-space-4);vertical-align:middle}
 .rv-admin-who thead th{border-top:0;background:var(--rv-bg-sunken);font:600 var(--rv-font-sm)/1.3 var(--rv-font-ui);color:var(--rv-text-muted);padding-block:var(--rv-space-2)}
-
 .rv-admin-nav .mantine-NavLink-label{font-size:inherit}
 .rv-admin-nav .mantine-NavLink-body{min-width:0}
 .rv-admin-nav .mantine-NavLink-section[data-position=left]{margin-inline-end:7px}

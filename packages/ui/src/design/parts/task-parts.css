@@ -1,0 +1,20 @@
+/* Shared parts of the task page: task marks, risk and evidence lists, and the plan card. */
+.rv-ds-mark{display:inline-block;flex-shrink:0;vertical-align:middle;width:var(--rv-space-4);height:var(--rv-space-4)}
+.rv-ds-mark-done{color:var(--rv-status-done)}
+.rv-ds-mark-running{color:var(--rv-status-running)}
+.rv-ds-mark-attention{color:var(--rv-status-needs-you)}
+.rv-ds-mark-next{color:var(--rv-text-muted)}
+.rv-ds-risks{list-style:none;padding:0;display:grid;gap:var(--rv-space-2)}
+.rv-ds-risks li{display:flex;align-items:baseline;gap:var(--rv-space-3)}
+.rv-ds-evidence{list-style:none;padding:0;margin:var(--rv-space-3) 0;border:calc(var(--rv-space-1)/4) solid var(--rv-border);border-radius:var(--rv-radius-md);overflow:hidden}
+.rv-ds-evidence li{display:flex;align-items:center;gap:var(--rv-space-3);min-height:var(--rv-table-row-h);padding:var(--rv-space-3) var(--rv-space-4)}
+.rv-ds-evidence li+li{border-top:calc(var(--rv-space-1)/4) solid var(--rv-border)}
+.rv-ds-evidence li>span:last-child{margin-left:auto;flex-shrink:0}
+@media(max-width:639px){.rv-ds-evidence li{flex-wrap:wrap;gap:var(--rv-space-2)}
+.rv-ds-evidence li>span:last-child{margin-left:var(--rv-space-5);width:100%}
+}
+.rv-ds-evidence .rv-ds-meta{font-weight:400;color:var(--rv-text-muted)}
+.rv-ds-plan-lock{display:inline-flex;align-items:center;gap:var(--rv-space-2)}
+.rv-ds-plan-frame>.rv-decision-frame-body{gap:var(--rv-space-4)}
+.rv-ds-plan-frame>.rv-decision-frame-body>p{margin:0}
+.rv-ds-plan-frame .rv-ds-evidence{margin:0;margin-inline-start:calc(var(--rv-space-5) + var(--rv-space-3))}
