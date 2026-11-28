@@ -13,16 +13,9 @@
 .g5-side .g5-facts dd{text-align:right}
 .g5-cols>aside p{margin:0;font-size:var(--rv-font-lg);line-height:1.6;color:var(--rv-text-muted)}
 
-/* Page header: title and its one muted line share a baseline row; breadcrumbs take their own row */
-.g5-account-setup-read .rv-page-header>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--rv-space-4);align-items:baseline;max-width:100%}
-.g5-account-setup-read .rv-page-header .rv-page-breadcrumbs{grid-column:1/-1}
-.g5-account-setup-read .rv-page-header .rv-page-breadcrumbs ol{margin-bottom:var(--rv-space-3)}
-.g5-account-setup-read .rv-page-header .rv-page-breadcrumbs li{display:inline}
-.g5-account-setup-read .rv-page-header h1{font-size:var(--rv-font-xxl);line-height:1.25;letter-spacing:-.01em;margin:0}
-.g5-account-setup-read .rv-page-header p{margin:0;max-width:none;font-size:var(--rv-font-lg)}
-.g5-account-setup-read .rv-page-header .rv-page-meta{margin:0;font-size:var(--rv-font-lg);flex-wrap:nowrap;column-gap:var(--rv-space-3);align-items:center}
-.g5-account-setup-read .rv-page-header .rv-page-meta>span:not(.rv-status-chip-wrap){min-width:0}
-.g5-account-setup-read .rv-page-header .rv-status-chip{font-size:var(--rv-font-sm)}
+@media(min-width:1024px){
+ .g5-state>.g5-main{max-width:960px}
+}
 
 /* Project frame stand-in: the project page owns the real header and tabs */
 .g5-frame{display:flex;flex-direction:column;gap:var(--rv-space-4);min-width:0}
@@ -279,15 +272,8 @@
 @media(max-width:1150px){
  .g5-cols{grid-template-columns:minmax(0,1fr)}
 }
-@media(min-width:640px){
- .g5-account-setup-read .rv-page-header .rv-page-meta{padding-bottom:0}
-}
 @media(max-width:639px){
  .g5-state,.g5-stack{gap:var(--rv-space-4)}
- .g5-account-setup-read .rv-page-header>div{display:block}
- .g5-account-setup-read .rv-page-header h1{font-size:var(--rv-font-xl);font-size:26px}
- .g5-account-setup-read .rv-page-header p{margin-top:var(--rv-space-2);font-size:var(--rv-font-md)}
- .g5-account-setup-read .rv-page-header .rv-page-meta{margin-top:var(--rv-space-2);flex-wrap:wrap;font-size:var(--rv-font-md)}
  .g5-h>h2,.g5-section>h2{font-size:17px}
  .g5-tabs{gap:var(--rv-space-4)}
  .g5-tabs li{font-size:12px}

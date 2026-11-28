@@ -53,9 +53,11 @@ function InboxPreviewContent() {
  const updated = tasks.isSuccess && tasks.failureCount === 0 && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item" : "items"} shown that ${needsCount === 1 ? "needs" : "need"} you` : "", noticesFailed ? "" : updated, fresh && unread > 0 ? `${String(unread)} unread` : ""].filter(part => part !== "").join(" · ");
  return <section className="rv-qp rv-inbox-preview" data-testid="inbox" data-peek={selected !== undefined} data-detail-open={selected !== undefined}>
-  <div className="rv-qp-main">
+  <div className="rv-qp-heading">
    <PageHeader title="Inbox" actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
    {attention.length > 0 && !tasks.isError && !state.decisions.isError && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is everything that needs you.</span></p>}
+  </div>
+  <div className="rv-qp-main">
    <StaleReads reads={[...state.retainedReads, keptInbox, keptNotices]} />
    <InboxAttentionSection state={state} noticesFailed={noticesFailed} retryNotices={() => { void notices.refetch(); }} />
    {noticesFailed && attention.length > 0 && <ErrorBlock title="Rovara couldn't load project notices." retryLabel="Check project notices again" onRetry={() => { void notices.refetch(); }} refCode="INBOX-NOTICES-UNREAD" todo={readFailureTodo(notices.error)} testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete. {readFailureWords(notices.error, "")}</ErrorBlock>}
