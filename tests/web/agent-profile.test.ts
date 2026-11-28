@@ -22,9 +22,8 @@ it("opens the composer with this workflow and no project selected", async () => 
  expect(link.getAttribute("href")).toBe("/app/sessions/new?agent=" + AGENT_FIXTURE_ID);
  fireEvent.click(link);
  await screen.findByRole("heading", { name: "New session" });
- const project = screen.getByLabelText("Project", { selector: "input" });
- await waitFor(() => expect(project).toHaveProperty("disabled", false));
- expect(project).toHaveProperty("value", "");
+ const project = await screen.findByRole("combobox", { name: "Project: Choose project" });
+ expect(project).toHaveProperty("disabled", false);
  f.close();
 });
 it("keeps the old owner when transfer needs administrator approval", async () => {
@@ -97,7 +96,7 @@ it("confirms archive before writing and only removes Start after the returned vi
 
 it("keeps the excluded code start out of a built-in profile", async () => { const base = agentProfile(), f = renderAgents({ path: "/app/agents/rovara-code", profile: agentProfile({ agent: { ...base.agent, agentId: "rovara-code", builtin: true, owner: undefined, pinnedVersion: 1, latestVersion: 1 } }) });await screen.findByRole("heading", { name: "Payments Expert" });expect(screen.queryByRole("link", { name: "New session with Payments Expert" })).toBeNull();f.close(); });
 
-for (const projectOption of [{ projectRole: "viewer" as const }, { projectStatus: "archived" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "New session with Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByLabelText("Project", { selector: "input" })).toHaveProperty("disabled", true);expect(screen.getByRole("button", { name: "Start session" })).toHaveProperty("disabled", true);f.close(); });
+for (const projectOption of [{ projectRole: "viewer" as const }, { projectStatus: "archived" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "New session with Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByRole("combobox", { name: "Project: Choose project" })).toHaveProperty("disabled", true);expect(screen.getByRole("button", { name: "Start session" })).toHaveProperty("disabled", true);f.close(); });
 
 it("shows at most twenty distinct current tasks for this method and keeps the latest snapshot", async () => {
  const tiles = Array.from({ length: 25 }, (_, index) => liveFixture({ sessionId: "ses_" + String(index).padStart(20, "0"), title: "Work " + index, actions: [] }));

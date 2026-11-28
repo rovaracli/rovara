@@ -27,8 +27,8 @@ export class NewSessionPage {
   constructor(page: Page) {
     this.page = page;
     this.heading = page.getByRole("heading", { name: "New session", exact: true });
-    this.project = page.getByRole("combobox", { name: "Project", exact: true });
-    this.machine = page.getByRole("combobox", { name: "Machine", exact: true });
+    this.project = page.getByRole("combobox", { name: /^Project: /u });
+    this.machine = page.getByRole("combobox", { name: /^Machine: /u });
     this.localMachine = page.getByRole("option", { name: "Local machine", exact: true });
     this.request = page.getByRole("textbox", { name: "What should Rovara Code do?" });
     this.start = page.getByRole("button", { name: "Start session", exact: true });
@@ -36,7 +36,7 @@ export class NewSessionPage {
 
   async selectProject(name: string): Promise<void> {
     await this.project.click();
-    await this.project.fill(name);
+    await this.page.getByLabel("Search projects", { exact: true }).fill(name);
     await this.page.getByRole("option", { name, exact: true }).click();
   }
 }

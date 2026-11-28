@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { NavLink } from "react-router";
 import { ActionIcon, Badge, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
-import { FolderGit2, House, Inbox, ListTodo, Plus, Workflow } from "lucide-react";
+import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
 import { MantineAppearance } from "../design/MantineAppearance.js";
@@ -11,15 +11,16 @@ import { useInboxBadge } from "../api/inbox.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
+import { NewSessionLink } from "./NewSessionLink.js";
 
-type SidebarProps = { nav: ReadAppNav; onNavigate?: () => void; agentDirectoryOffered?: boolean; collapsed?: boolean };
+type SidebarProps = { nav: ReadAppNav; onNavigate?: () => void; agentDirectoryOffered?: boolean; collapsed?: boolean; currentProject?: string | undefined };
 const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 export function Sidebar(props: SidebarProps) {
  return <MantineAppearance><WorkspaceNavigation {...props} /></MantineAppearance>;
 }
 
-function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false }: SidebarProps) {
+function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge();
  const unread = inbox.data?.unread ?? 0;
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
@@ -46,7 +47,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">
       <Text component="h2" id={projectsHeading} fz="sm" c="var(--rv-text-muted)" fw={600}>Projects</Text>
       <ActionIcon component={NavLink} to={paths.onboard} {...navigateProps} variant="subtle" size={26}
-       className="rv-sidebar-add" aria-label="Onboard a project" title="Onboard a project"><Plus {...iconProps} /></ActionIcon>
+       className="rv-sidebar-add" aria-label="Onboard a project" title="Onboard a project"><FolderPlus {...iconProps} /></ActionIcon>
      </Group>
      <div>
       {nav.projects.map(project => <div key={project.name} className="rv-nav-project">
@@ -63,7 +64,10 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
      </div>
     </Stack>
     <Stack component="section" aria-labelledby={workHeading} gap={4}>
-     <Text component="h2" id={workHeading} px="xs" fz="sm" c="var(--rv-text-muted)" fw={600}>Workspace</Text>
+     <Group px="xs" justify="space-between" wrap="nowrap">
+      <Text component="h2" id={workHeading} fz="sm" c="var(--rv-text-muted)" fw={600}>Workspace</Text>
+      {onNavigate === undefined && <NewSessionLink project={currentProject} size={26} />}
+     </Group>
      <ActiveWork onNavigate={onNavigate} />
     </Stack>
     {shared && <Stack component="section" aria-labelledby={sharedHeading} gap={4}>

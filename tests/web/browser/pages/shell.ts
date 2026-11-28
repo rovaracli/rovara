@@ -9,12 +9,14 @@ export class ShellPage {
   readonly expandSidebar: Locator;
   readonly workShortcut: Locator;
   readonly newSession: Locator;
+  readonly workspaceNewSession: Locator;
   constructor(page: Page) {
     this.page = page;
     this.accountMenu = page.getByTestId("account-menu");
     this.accountSettings = page.getByRole("menuitem", { name: "Settings", exact: true });
     this.collapseSidebar = page.getByRole("button", { name: "Collapse sidebar" });
     this.newSession = page.getByRole("link", { name: "New session", exact: true });
+    this.workspaceNewSession = page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: "New session", exact: true });
     this.expandSidebar = page.getByRole("button", { name: "Expand sidebar" });
     this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Work" });
   }

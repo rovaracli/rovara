@@ -1,0 +1,67 @@
+import { useState, type ReactNode } from "react";
+import { Button, Combobox, Group, ScrollArea, Text, useCombobox } from "@mantine/core";
+import { Check, ChevronDown, Search } from "lucide-react";
+
+type SessionOption = { value: string; label: string; disabled?: boolean };
+
+export function SessionOptionMenu({ label, emptyLabel, icon, options, value, onChange, disabled = false, searchable = false }: {
+ label: string;
+ emptyLabel: string;
+ icon: ReactNode;
+ options: readonly SessionOption[];
+ value: string | null;
+ onChange?: (value: string) => void;
+ disabled?: boolean;
+ searchable?: boolean;
+}) {
+ const [search, setSearch] = useState("");
+ const store = useCombobox({
+  onDropdownOpen: () => {
+   if (searchable) store.focusSearchInput();
+   store.updateSelectedOptionIndex("active");
+  },
+  onDropdownClose: source => {
+   store.resetSelectedOption();
+   setSearch("");
+   if (source === "keyboard") store.focusTarget();
+  },
+ });
+ const shown = options.find(option => option.value === value)?.label ?? emptyLabel;
+ const filter = search.trim().toLocaleLowerCase();
+ const visible = options.filter(option => option.label.toLocaleLowerCase().includes(filter));
+
+ return <Combobox store={store} position="bottom-start" offset={5} withinPortal={false}
+  width={searchable ? "min(340px, calc(100vw - 40px))" : "min(220px, calc(100vw - 40px))"}
+  transitionProps={{ duration: 0 }} onOptionSubmit={next => {
+   onChange?.(next);
+   store.closeDropdown();
+   store.focusTarget();
+  }}>
+  <Combobox.Target targetType="button" withExpandedAttribute>
+   <Button type="button" variant="subtle" color="gray" c="var(--rv-text)" size="compact-sm" mih={32} maw="100%"
+    aria-label={label + ": " + shown} leftSection={icon} rightSection={<ChevronDown size={13} aria-hidden="true" />}
+    onClick={() => store.toggleDropdown("mouse")} disabled={disabled}>
+    <Text component="span" size="sm" truncate>{shown}</Text>
+   </Button>
+  </Combobox.Target>
+  <Combobox.Dropdown>
+   {searchable && <Combobox.Search aria-label="Search projects" placeholder="Search projects" value={search}
+    leftSection={<Search size={15} aria-hidden="true" />} onChange={event => {
+     setSearch(event.currentTarget.value);
+     store.updateSelectedOptionIndex();
+    }} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />}
+   <ScrollArea.Autosize mah={244} scrollbars="y" type="auto">
+    <Combobox.Options aria-label={label}>
+     {visible.map(option => <Combobox.Option key={option.value} value={option.value} disabled={option.disabled ?? false}
+      active={option.value === value} aria-selected={option.value === value}>
+      <Group justify="space-between" gap="xs" wrap="nowrap">
+       {option.label}
+       {option.value === value && <Check size={15} aria-hidden="true" />}
+      </Group>
+     </Combobox.Option>)}
+     {visible.length === 0 && <Combobox.Option value="" disabled>No matching projects</Combobox.Option>}
+    </Combobox.Options>
+   </ScrollArea.Autosize>
+  </Combobox.Dropdown>
+ </Combobox>;
+}

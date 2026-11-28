@@ -19,10 +19,10 @@ function enterRequest(text: string) {
 it("defaults to the current project, Rovara Code, and the remote machine", async () => {
  const f = renderAgents({ path: route, reply: async () => ({ status: 202, body: { task: taskFixture({ sessionId }), sessionId } }) });
  const navigate = vi.spyOn(f.host, "navigate");
- const workflow = await screen.findByLabelText("Workflow", { selector: "input" });
- await waitFor(() => expect(workflow).toHaveProperty("value", "Rovara Code"));
- expect(screen.getByLabelText("Project", { selector: "input" })).toHaveProperty("value", "payments");
- expect(screen.getByLabelText("Machine", { selector: "input" })).toHaveProperty("value", "Remote machine");
+ const workflow = await screen.findByRole("combobox", { name: "Workflow: Rovara Code" });
+ expect(workflow.textContent).toBe("Rovara Code");
+ expect(screen.getByRole("combobox", { name: "Project: payments" })).toBeTruthy();
+ expect(screen.getByRole("combobox", { name: "Machine: Remote machine" })).toBeTruthy();
  expect(screen.queryByRole("dialog")).toBeNull();
  fireEvent.click(enterRequest("Fix the duplicate refunds"));
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + sessionId));
@@ -39,7 +39,7 @@ it("sends the selected workflow only once while its start is in flight", async (
  fireEvent.click(start);fireEvent.click(start);
  expect(starts(f)).toMatchObject([{ path: "/v1/app/agents/" + AGENT_FIXTURE_ID + "/runs",
   body: { project: "payments", input: { text: "Investigate the duplicate refund" }, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } }]);
- expect(screen.getByLabelText("Project", { selector: "input" })).toHaveProperty("disabled", true);
+ expect(screen.getByRole("combobox", { name: "Project: payments" })).toHaveProperty("disabled", true);
  expect(navigate).not.toHaveBeenCalled();
  finish({ status: 202, body: { task: taskFixture({ sessionId }) } });
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + sessionId));

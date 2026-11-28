@@ -36,7 +36,10 @@ function WorkspaceShell() {
  const ready = nav.data !== undefined;
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const desktop = wide;
- useEffect(() => { main.current?.querySelector<HTMLElement>("h1")?.focus(); }, [location.pathname, ready]);
+ useEffect(() => {
+  const target = main.current?.querySelector<HTMLElement>("[data-page-focus]") ?? main.current?.querySelector<HTMLElement>("h1");
+  target?.focus();
+ }, [location.pathname, ready]);
  function setCollapsed(next: boolean) {
   setCollapsedState(next);try { host.storage.set(SIDEBAR_STORAGE_KEY, next ? "collapsed" : "open"); } catch { /* A blocked store does not prevent collapsing the sidebar. */ }
   // The button that was pressed goes away with the sidebar (or comes back with it); focus follows to its twin.
@@ -61,15 +64,12 @@ function WorkspaceShell() {
    gap={collapsed ? "md" : "sm"} px={collapsed ? 0 : "sm"} py="md" flex="0 0 auto" align={collapsed ? "center" : "stretch"} bg="var(--rv-bg-raised)">
    <Group wrap="nowrap" justify={collapsed ? "center" : "space-between"} px={collapsed ? 0 : "xs"}>
     {!collapsed && <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>}
-    <Group gap={4} wrap="nowrap">
-     {!collapsed && <NewSessionLink project={project} />}
-     <ActionIcon ref={toggle} variant="subtle" color="gray" className="rv-sidebar-toggle" size={32} aria-label={toggleLabel} title={toggleLabel}
-      aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
-    </Group>
+    <ActionIcon ref={toggle} variant="subtle" color="gray" className="rv-sidebar-toggle" size={32} aria-label={toggleLabel} title={toggleLabel}
+     aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
    </Group>
    {collapsed && <NewSessionLink project={project} />}
    {!collapsed && <Text size="sm" c="var(--rv-text-muted)" truncate px="xs" mb="sm"><VisibleText text={nav.data.org.name} /></Text>}
-   <Suspense fallback={null}><Sidebar nav={nav.data} collapsed={collapsed} /></Suspense>
+   <Suspense fallback={null}><Sidebar nav={nav.data} collapsed={collapsed} currentProject={project} /></Suspense>
   </Stack>}
   <Box component="main" id="main" ref={main} tabIndex={-1} className="rv-shell-main" miw={0} flex={1} data-bleed={bleed || undefined}>
    <Container size={1360} fluid={bleed} px={bleed ? 0 : desktop ? "var(--rv-page-gutter)" : "md"} py={bleed ? 0 : desktop ? "xl" : "lg"}>
