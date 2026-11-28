@@ -118,7 +118,7 @@ it("opens a real changed-file discussion without replacing the work and restores
  const anchor = { target: "change_file" as const, targetId: "acme/payments:src/refund.ts", revision: "+12-3" };
  const f = setup([], undefined, workspaceFixture({ anchors: [anchor] }));f.query.setQueryData(["nav"], navFixture());
  const heading = await screen.findByRole("heading", { name: "Fix duplicate refunds" });
- fireEvent.mouseDown(await screen.findByRole("tab", { name: "Changes" }), { button: 0, ctrlKey: false });
+ fireEvent.click(await screen.findByRole("tab", { name: "Changes" }));
  const source = screen.getByRole<HTMLButtonElement>("button", { name: "Comment on src/refund.ts" });source.focus();fireEvent.click(source);
  await screen.findByRole("dialog", { name: "Discussion of this file" });expect(heading.isConnected).toBe(true);await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Comment" })));
  expect(screen.queryByRole("button", { name: "Message the agent" })).toBeNull();
@@ -131,7 +131,7 @@ it("opens a real changed-file discussion without replacing the work and restores
 it("hides an anchored discussion and cached target when its part disappears", async () => {
  const anchor = { target: "change_file" as const, targetId: "acme/payments:src/refund.ts", revision: "+12-3" };
  const f = setup([messageFixture({ anchor, anchorState: "current", text: "A permitted comment" })], undefined, workspaceFixture({ anchors: [anchor] }));
- await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.mouseDown(screen.getByRole("tab", { name: "Changes" }), { button: 0, ctrlKey: false });fireEvent.click(screen.getByRole("button", { name: "Comment on src/refund.ts" }));await screen.findByText("A permitted comment");
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.click(screen.getByRole("tab", { name: "Changes" }));fireEvent.click(screen.getByRole("button", { name: "Comment on src/refund.ts" }));await screen.findByText("A permitted comment");
  f.setSession(workspaceFixture({ anchors: [], revision: 2, updatedAt: "2026-10-23T13:00:00.000Z", body: { kind: "task", task: taskFixture({ changedFiles: [] }) } }));
  await f.query.invalidateQueries({ queryKey: ["session", SESSION_FIXTURE_ID] });await screen.findByText("That part of this session is no longer available.");
  expect(screen.queryByText("A permitted comment")).toBeNull();expect(screen.queryByText("src/refund.ts")).toBeNull();expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();f.close();

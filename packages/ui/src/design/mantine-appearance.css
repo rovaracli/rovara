@@ -34,3 +34,5 @@
   background: var(--rv-bg-raised);
   border-color: var(--rv-border);
 }
+.rv-mantine-tabs{flex-wrap:wrap}
+.rv-mantine-tabs .mantine-Tabs-tab[data-active]{font-weight:600}

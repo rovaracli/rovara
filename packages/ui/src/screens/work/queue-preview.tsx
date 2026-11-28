@@ -1,4 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ActionIcon, Button as MantineButton, Paper } from "@mantine/core";
+import { ChevronLeft } from "lucide-react";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Link } from "react-router";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
@@ -37,12 +40,12 @@ export function clockTime(at: string): string {
 }
 
 export interface QueueTab { key: string; label: string; /** Shown only when the read behind it was current; absent means Rovara cannot count it. */ count?: string | undefined }
-/**
- * The tabs of a screen. The counts come from the served rows, a count that cannot be known is left out (never "0"). On a phone the row scrolls sideways and
- * a soft edge shows there is more, so no label is cut off with no hint.
- */
+/** Filters show counts only when the reads behind them are current. */
 export function QueueTabs({ label, value, items, onSelect }: { label: string; value: string; items: readonly QueueTab[]; onSelect: (key: string) => void }) {
- return <div className="rv-qp-tabs" role="group" aria-label={label}>{items.map(item => <button key={item.key} type="button" aria-pressed={value === item.key} onClick={() => onSelect(item.key)}>{item.count === undefined ? item.label : `${item.label} · ${item.count}`}</button>)}</div>;
+ return <Paper withBorder className="rv-qp-tabs" role="group" aria-label={label}>
+  {items.map(item => <MantineButton key={item.key} type="button" size="compact-sm" variant={value === item.key ? "light" : "subtle"}
+   aria-pressed={value === item.key} onClick={() => onSelect(item.key)}>{item.count === undefined ? item.label : `${item.label} · ${item.count}`}</MantineButton>)}
+ </Paper>;
 }
 
 /** The reference of a failed read, with a Copy that never needs anything but the page. */
@@ -80,10 +83,9 @@ export function QueueEmpty({ title, children, testId, link }: { title: string; c
  return <section className="rv-qp-empty" data-testid={testId}><h2>{title}</h2><p>{children}</p>{link !== undefined && <Link to={link.to}>{link.label}</Link>}</section>;
 }
 
-const CHEVRON = <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m10 3-5 5 5 5" /></svg>;
-/** Back on a phone (hidden on a desktop, where the list stays beside the peek). */
+/** Back on a phone, where the peek replaces the list. */
 export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
- return <button type="button" className="rv-qp-back" aria-label={label} onClick={onClick}>{CHEVRON}</button>;
+ return <ActionIcon type="button" variant="subtle" className="rv-qp-back" aria-label={label} onClick={onClick}><ChevronLeft size={18} aria-hidden="true" /></ActionIcon>;
 }
 /**
  * The short peek of boards 2a and 2c. On a desktop it sits beside the list: the project and when it was read, the title, the status, one step and Open task.
@@ -93,7 +95,8 @@ export function BackButton({ label, onClick }: { label: string; onClick: () => v
 export function QueuePeek({ label, backLabel, onBack, project, updated, title, titleRef, titleTestId, status, children, openTo, openLabel, footnote }: {
  label: string; backLabel: string; onBack: () => void; project: string; updated: string; title: string; titleRef?: ((element: HTMLHeadingElement | null) => void) | undefined; titleTestId?: string; status: ReactNode; children: ReactNode; openTo?: string | undefined; openLabel?: string; footnote?: string;
 }) {
- return <section className="rv-qp-peek" aria-label={label}>
+ const { Panel } = useDesktopControls();
+ return <Panel className="rv-qp-peek" aria-label={label}>
   <header className="rv-qp-peek-head">
    <BackButton label={backLabel} onClick={onBack} />
    <p className="rv-qp-peek-project"><VisibleText text={project} />{updated !== "" && <span className="rv-qp-peek-updated"> · {updated}</span>}</p>
@@ -101,6 +104,6 @@ export function QueuePeek({ label, backLabel, onBack, project, updated, title, t
   </header>
   <div className="rv-qp-peek-status">{status}{updated !== "" && <span className="rv-qp-peek-age">{updated}</span>}</div>
   <div className="rv-qp-peek-body">{children}</div>
-  {openTo !== undefined && <div className="rv-qp-peek-actions"><Link className="rv-button rv-button-primary" to={openTo}>{openLabel ?? "Open task"}</Link>{footnote !== undefined && <p className="rv-qp-peek-foot">{footnote}</p>}</div>}
- </section>;
+  {openTo !== undefined && <div className="rv-qp-peek-actions"><MantineButton className="rv-qp-open-task" component={Link} to={openTo}>{openLabel ?? "Open task"}</MantineButton>{footnote !== undefined && <p className="rv-qp-peek-foot">{footnote}</p>}</div>}
+ </Panel>;
 }

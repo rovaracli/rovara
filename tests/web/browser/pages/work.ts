@@ -8,6 +8,7 @@ export class WorkPage {
   readonly list: Locator;
   readonly pane: Locator;
   readonly rows: Locator;
+  readonly filters: Locator;
   readonly paneTitle: Locator;
   readonly loadError: Locator;
   readonly empty: Locator;
@@ -21,6 +22,7 @@ export class WorkPage {
     this.pane = page.getByRole("region", { name: "Selected task" });
     // A row is the table row's own button: a task, or a project's lesson batch.
     this.rows = this.list.locator("button.rv-qp-row");
+    this.filters = this.list.getByRole("group", { name: "Filter work" });
     this.paneTitle = page.getByTestId("pane-title");
     this.loadError = page.getByTestId("load-error");
     this.empty = page.getByTestId("work-empty");

@@ -49,6 +49,19 @@ test("j and k move the selection while the list has focus, and the address follo
   await expect(page).toHaveURL(/\/app\/live/u);
 });
 
+test("all filters fit beside the preview on a narrow desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 850 });
+  const work = new WorkPage(page);
+  await work.open();
+  await work.expectLoaded();
+  expect(await work.filters.evaluate(group => group.scrollWidth <= group.clientWidth)).toBe(true);
+  const running = work.filters.getByRole("button", { name: /^Running/u });
+  await running.click();
+  await expect(running).toHaveAttribute("aria-pressed", "true");
+  await expect(work.rowByTitle(RUNNING_TASK)).toBeVisible();
+  await expect(work.rowByTitle(PLAN_TASK)).toHaveCount(0);
+});
+
 test("the spec shows its criteria with ids, asks its question in place, and says what is not connected yet", async ({ page }) => {
   const work = new WorkPage(page);
   await work.open();

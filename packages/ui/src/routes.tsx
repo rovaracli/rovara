@@ -1,4 +1,3 @@
-import { HomeScreen } from "./screens/home/HomeScreen.js";
 import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { type AppNav } from "@agentx/contracts/web";
 import { SignedOutRoute } from "./screens/signed-out/SignedOutRoute.js";
@@ -35,7 +34,7 @@ const g2 = (path: CompanyMoneyAiReadPath, at: string): RouteObject => ({ ...comp
 export function appRoutes(features: AppNav["features"]): RouteObject[] {
  const children: RouteObject[] = [
  { path: "design-system", handle: { bleed: true }, lazy: async () => ({ Component: (await import("./design/DesignSystemGallery.js")).DesignSystemGallery }) },
- { index: true, element: <HomeScreen /> }, // Home.
+ { index: true, lazy: async () => ({ Component: (await import("./screens/home/HomeScreen.js")).HomeScreen }) },
  // WIRING-3 (DEC 254zzz386): the rebuilt Work and Inbox own the real routes. Work stays at /app/live; the old split-inbox screens are retired.
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },
  { path: "inbox", lazy: async () => ({ Component: (await import("./screens/inbox/InboxPreviewScreen.js")).InboxPreviewScreen }) },
