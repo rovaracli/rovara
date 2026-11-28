@@ -946,3 +946,29 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions{display:flex;
 .rv-activity-pre{margin:var(--rv-space-1) 0 0;max-height:20rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:var(--rv-font-xs)/1.5 var(--rv-font-mono);background:var(--rv-bg-raised);border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm);padding:var(--rv-space-2)}
 .rv-activity-foot{margin:var(--rv-space-2) 0 0;font-size:var(--rv-font-xs)}
 .rv-activity-error{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-3);margin-top:var(--rv-space-2);color:var(--rv-danger)}.rv-activity-error p{margin:0}
+
+/* Quiet look (2026-11): one weight of chrome. The header's actions are a single "···" menu, the rail is a small grey list, the spec's open questions are marked by
+   their amber edge (not a filled block), and headings stay at the app's reading sizes. */
+.rv-task-rebuild .rv-session-header h1{font-size:var(--rv-font-xl);line-height:1.3;letter-spacing:-.01em}
+.rv-task-rebuild>.rv-session-header.rv-page-header{margin-bottom:var(--rv-space-5)}
+.rv-task-rebuild .rv-controls-overflow>.rv-button,.rv-task-rebuild .rv-controls-overflow button{font-size:0;width:36px;min-width:36px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent}
+.rv-task-rebuild .rv-controls-overflow>.rv-button:hover,.rv-task-rebuild .rv-controls-overflow button:hover{background:var(--rv-bg-sunken)}
+.rv-task-rebuild .rv-controls-overflow>.rv-button::before,.rv-task-rebuild .rv-controls-overflow button::before{font-size:var(--rv-font-lg);margin:0;content:"\00b7\00b7\00b7" / ""}
+.rv-task-rebuild .rv-ask>summary{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+.rv-task-context>h2{font-size:var(--rv-font-sm);font-weight:400;color:var(--rv-text-muted);margin-bottom:var(--rv-space-3)}
+.rv-task-context .rv-task-timeline{font-size:var(--rv-font-sm)}
+.rv-task-context .rv-task-timeline>li{padding-bottom:var(--rv-space-3);gap:var(--rv-space-2)}
+.rv-task-context .rv-task-timeline>li:not(:last-child)::before{display:none}
+.rv-task-context .rv-task-timeline-marker{flex-basis:16px;width:16px;height:16px;margin-top:2px;background:none!important}
+.rv-task-context .rv-task-timeline>li[data-state=next]>.rv-task-timeline-marker{transform:scale(.6)}
+.rv-task-context .rv-task-timeline-title{font-weight:400}
+.rv-task-context .rv-task-timeline-detail{margin-top:0;font-size:var(--rv-font-xs)}
+.rv-task-rebuild .rv-task-section>summary strong{font-weight:400}
+.rv-decision-frame.rv-ds-plan-frame .rv-ds-plan-step>strong{font-size:var(--rv-font-md)}
+.rv-stream .rv-session-status{padding:0;border:0;background:none}
+.rv-task-rebuild .rv-task-context>h2{font-size:var(--rv-font-sm);font-weight:400;color:var(--rv-text-muted);letter-spacing:0;margin-bottom:var(--rv-space-3)}
+.rv-task-rebuild .rv-plan-risk::before{content:none}
+.rv-task-rebuild .rv-decision-scene-plan .rv-decision-open{text-decoration:none;color:var(--rv-text-muted)}.rv-task-rebuild .rv-decision-scene-plan .rv-decision-open:hover{color:var(--rv-text)}
+.rv-task-rebuild .rv-session-header .rv-page-meta{font-size:var(--rv-font-sm);margin-top:var(--rv-space-2)}
+.rv-task-rebuild .rv-page-breadcrumbs a,.rv-stream .rv-page-breadcrumbs a{text-decoration:none;color:var(--rv-text-muted)}.rv-task-rebuild .rv-page-breadcrumbs a:hover,.rv-stream .rv-page-breadcrumbs a:hover{color:var(--rv-text)}
+.rv-task-rebuild .rv-decision-frame.rv-decision-scene-plan>.rv-decision-frame-header>.rv-decision-frame-title{font-size:var(--rv-font-lg)}

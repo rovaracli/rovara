@@ -74,7 +74,7 @@ it("gives the status sheet its own full-width budget and a tight 12px heading ga
   expect(getComputedStyle(row).gap).toBe("8px");
   expect(getComputedStyle(sheet.querySelector("dl")!).columnGap).toBe("16px");
   expect(readFileSync("packages/ui/src/design/parts/chips-buttons.css", "utf8"))
-   .toContain("font-size:calc(var(--rv-font-sm) + var(--rv-space-1)/4)");
+   .toContain(".rv-status-chip{display:inline-flex;align-items:center;gap:var(--rv-space-1);padding:0;border:0;border-radius:0;font-family:var(--rv-font-ui);font-size:var(--rv-font-sm);font-weight:400");
   // Descriptions remain natural wrapping text; no clipping/ellipsis/nowrap to fake a fit.
   const description = sheet.querySelector("dd")!;
   expect(getComputedStyle(description).whiteSpace).not.toBe("nowrap");

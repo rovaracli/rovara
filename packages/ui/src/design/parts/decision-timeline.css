@@ -105,3 +105,7 @@
  .rv-task-timeline-heading{flex-wrap:wrap;gap:var(--rv-space-1) var(--rv-space-2)}
  .rv-task-timeline-title{flex-basis:min-content}
 }
+
+/* The live plan card has no numbered steps, so its facts are not indented past a number circle (the gallery's shell plan keeps both). */
+.rv-decision-frame.rv-decision-pane.rv-ds-plan-frame>.rv-decision-frame-body>.rv-ds-evidence{margin-inline-start:0}
+.rv-decision-frame .rv-plan-risk{margin:0}

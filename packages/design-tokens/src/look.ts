@@ -118,11 +118,11 @@ export const LOOK_EFFECTS = {
 } as const;
 /** Density remains independent of theme; 4e fixes type and control sizes in both densities. */
 export const LOOK_DENSITY = {
-  comfortable: { rowY: 14, rowYDense: 9, card: 20, gap: 24, controlH: 36, font: { lg: 16, xl: 20, xxl: 28, title: 20 } },
-  compact: { rowY: 10, rowYDense: 5, card: 16, gap: 20, controlH: 36, font: { lg: 16, xl: 20, xxl: 28, title: 20 } },
+  comfortable: { rowY: 14, rowYDense: 9, card: 20, gap: 24, controlH: 36, font: { lg: 16, xl: 20, xxl: 24, title: 20 } },
+  compact: { rowY: 10, rowYDense: 5, card: 16, gap: 20, controlH: 36, font: { lg: 16, xl: 20, xxl: 24, title: 20 } },
 } as const;
 export type Density = keyof typeof LOOK_DENSITY;
-export const LOOK_SHAPE = { radius: { sm: 6, md: 10, lg: 14 }, fontXs: 12, fontSm: 12, fontMd: 14, fontTitle: 'Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', motionFastMs: 150, touchMinPx: 48 } as const;
+export const LOOK_SHAPE = { radius: { sm: 6, md: 8, lg: 10 }, fontXs: 12, fontSm: 12, fontMd: 14, fontTitle: 'Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', motionFastMs: 150, touchMinPx: 48 } as const;
 const kebab = (key: string): string => key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 function colors(theme: "light" | "dark"): string {
  const effects = LOOK_EFFECTS[theme];

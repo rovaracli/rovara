@@ -5,7 +5,7 @@ import "./parts/decision-timeline.css";
 export interface TaskTimelineItem {
  id: string;
  title: string;
- detail?: string;
+ detail?: string | undefined;
  state: "done" | "running" | "needs_you" | "attention" | "next";
  href?: string;
  note?: string;

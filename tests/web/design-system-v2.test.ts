@@ -29,7 +29,7 @@ it("emits the literal 4e roles and their legacy aliases in both themes", () => {
 });
 it("emits fixed type, space, widths and phone targets regardless of density", () => {
  const css = lookV2Css();
- for (const declaration of ["--rv-font-xxl:28px", "--rv-font-xl:20px", "--rv-font-lg:16px", "--rv-font-md:14px", "--rv-font-sm:12px", "--rv-font-xs:12px", "--rv-reading-width:760px", "--rv-table-width:1200px", "--rv-table-row-h:48px", "--rv-control-h:36px", "--rv-focus-offset:2px"]) expect(css).toContain(declaration);
+ for (const declaration of ["--rv-font-xxl:24px", "--rv-font-xl:20px", "--rv-font-lg:16px", "--rv-font-md:14px", "--rv-font-sm:12px", "--rv-font-xs:12px", "--rv-reading-width:760px", "--rv-table-width:1200px", "--rv-table-row-h:48px", "--rv-control-h:36px", "--rv-focus-offset:2px"]) expect(css).toContain(declaration);
  [4, 8, 12, 16, 24, 32, 48].forEach((space, index) => expect(css).toContain(`--rv-space-${String(index + 1)}:${String(space)}px`));
  expect(css).toContain('@media (max-width: 639px){:root[data-look="v2"]{--rv-touch-min:48px}}');
  expect(css).not.toContain("pointer: coarse");

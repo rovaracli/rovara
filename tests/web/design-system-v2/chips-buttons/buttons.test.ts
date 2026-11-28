@@ -50,7 +50,7 @@ it("keeps reason ids unique and exposes locked icon-button names", () => {
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove Sam" }).disabled).toBe(true);
  expect(screen.getByText("Locked: Only an admin can remove Sam")).toBeTruthy();
 });
-it("renders quiet underlines, outlined danger, dashed missing results and token-only sizing", async () => {
+it("renders quiet buttons without underlines, outlined danger, untinted missing results and token-only sizing", async () => {
  const { StatusChip } = await import("../../../../packages/ui/src/design/StatusChip.js");
  const style = document.createElement("style");
  // jsdom does not resolve custom properties in colours; supply the surface role for this cascade check.
@@ -58,11 +58,13 @@ it("renders quiet underlines, outlined danger, dashed missing results and token-
  document.head.append(style);
  try {
   renderUi(h("div", null, h(Button, { variant: "quiet" }, "Other choices"), h(Button, { variant: "danger" }, "Remove Sam"), h(StatusChip, { state: "could_not_run" }), h(StatusChip, { state: "not_run" })));
-  expect(getComputedStyle(screen.getByRole("button", { name: "Other choices" })).textDecorationLine).toBe("underline");
+  // Quiet buttons read as grey words (no underline); a status is a coloured mark and grey words, never a tinted pill.
+  expect(getComputedStyle(screen.getByRole("button", { name: "Other choices" })).textDecorationLine).toBe("none");
   expect(getComputedStyle(screen.getByRole("button", { name: "Remove Sam" })).backgroundColor).toBe("rgb(255, 255, 255)");
   for (const name of ["Could not run", "Not run"]) {
    const css = getComputedStyle(screen.getByRole("img", { name }));
-   expect(css.borderStyle).toBe("dashed");expect(css.backgroundColor).toBe("rgb(255, 255, 255)");
+   expect(css.borderStyle).toBe("none");expect(css.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+   expect(screen.getByRole("img", { name }).querySelector("svg")?.dataset.icon).toBe("dash");
   }
  } finally { style.remove(); }
 });
