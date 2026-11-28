@@ -4,6 +4,7 @@ import { useSetupAgentApi } from "../../api/setup-agent.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { Checkbox } from "../../design/Checkbox.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { VERDICT_WORDS } from "../setup/words.js";
 import { MisreadRow } from "../setup/MisreadRow.js";
@@ -16,6 +17,7 @@ type Ready = SetupAgentView & { proposal: NonNullable<SetupAgentView["proposal"]
  * PROPOSES the ticked commands and starts the check on a second machine; it applies nothing. An item that does not match the code says which command Rovara could not find and can be ticked after that warning; the second machine still checks it. The button is primary only when the status card has no primary of its own, and when it is disabled a line says why.
  */
 export function FoundSetupCard({ project, view, settingsRevision, onProposed, primary }: { project: string; view: Ready; settingsRevision: number; onProposed: () => void; primary: boolean }) {
+  const { Panel } = useDesktopControls();
   const api = useSetupAgentApi();
   const items = setupItemsOf(view.proposal).filter(item => item.kind === "setup" || item.kind === "tests");
   const verdict = (id: string) => view.verification?.[id] ?? "unchecked";
@@ -53,7 +55,7 @@ export function FoundSetupCard({ project, view, settingsRevision, onProposed, pr
       })}</ul>
     </div>;
   };
-  return <section id="setup-found" className="rv-setup-card rv-setup-card-quiet" aria-labelledby="rv-setup-found-title" data-testid="setup-found">
+  return <Panel id="setup-found" className="rv-setup-card rv-setup-card-quiet" aria-labelledby="rv-setup-found-title" data-testid="setup-found">
     <h3 id="rv-setup-found-title">{FOUND.heading}</h3>
     {items.length === 0 ? <p>{FOUND.none}</p> : <>{group("setup", FOUND.install)}{group("tests", FOUND.test)}</>}
     {!checked && <p id="found-why" role="status" className="rv-muted">{FOUND.checking}</p>}
@@ -66,5 +68,5 @@ export function FoundSetupCard({ project, view, settingsRevision, onProposed, pr
       </>
       : <><p role="status" data-testid="found-saved">{FOUND.saved}</p>{done.left.length > 0 && <ul aria-label="Left out">{done.left.map(left => <li key={`${left.id}-${left.reason}`}><VisibleText text={left.id} />: {FOUND.leftOut[left.reason]}</li>)}</ul>}</>}
     {error !== undefined && <p role="alert"><VisibleText text={error} /></p>}
-  </section>;
+  </Panel>;
 }

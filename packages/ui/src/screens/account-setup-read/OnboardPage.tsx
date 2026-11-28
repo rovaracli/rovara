@@ -10,6 +10,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { ProjectOverviewProjectSchema, type AppProjectDetail } from "@agentx/contracts/web";
 import { OnboardScreen } from "../onboarding/OnboardScreen.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { ReadEntry } from "./ReadEntry.js";
 import { CompanySetupProgressRead } from "./CompanySetupProgressRead.js";
 import { SetupWorkflowsReadScreen } from "./SetupWorkflowsReadScreen.js";
@@ -41,6 +42,10 @@ function RunViews({ project }: { project: string }) {
  return <ReadEntry code="SETUP-READ-FAILED"><RunViewsBody project={project} /></ReadEntry>;
 }
 export function OnboardPage() {
+ return <MantineDesktopArea><OnboardContent /></MantineDesktopArea>;
+}
+
+function OnboardContent() {
  const [params] = useSearchParams();
  const parsed = ProjectOverviewProjectSchema.shape.name.safeParse(params.get("project"));
  if (params.get("project") === null || !parsed.success) return <>

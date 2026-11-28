@@ -83,7 +83,7 @@ const SESSION_ID = /^ses_[0-9a-z]{20}$/u, TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1
  */
 export function SessionScreen() {
  const { id } = useParams();
- return <MantineDesktopArea workspace><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><TaskPageContents /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
+ return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><TaskPageContents /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
 function TaskPageContents() {

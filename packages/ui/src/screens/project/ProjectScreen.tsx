@@ -13,7 +13,7 @@ import { useWikiIndex, wikiOffered } from "../../api/wiki.js";
 import { SKILLS_TAB, skillsOffered, useSkills } from "../../api/skills.js";
 import { ApiError } from "../../api/errors.js";
 import { Money } from "../../design/Money.js";
-import { MantineAppearance } from "../../design/MantineAppearance.js";
+import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -50,7 +50,7 @@ import "../live/live.css";
 import "./project.css";
 const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["setup", "how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
- return <MantineAppearance><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineAppearance>;
+ return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
 
 function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {

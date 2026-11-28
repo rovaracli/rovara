@@ -29,7 +29,7 @@ const InvolvedHome = lazy(async () => ({ default: (await import("./InvolvedHome.
 import "./home.css";
 function HomeNotices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }
 export function HomeScreen() {
- return <MantineDesktopArea workspace><HomeContent /></MantineDesktopArea>;
+ return <MantineDesktopArea><HomeContent /></MantineDesktopArea>;
 }
 
 function HomeContent() {

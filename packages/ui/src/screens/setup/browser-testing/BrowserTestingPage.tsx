@@ -7,6 +7,7 @@ import { ApiError } from "../../../api/errors.js";
 import { isAccessEnded } from "../../../api/served-read.js";
 import { Button } from "../../../design/Button.js";
 import { Dialog } from "../../../design/Dialog.js";
+import { useDesktopControls } from "../../../design/desktop-controls.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { browserTestingAbsent } from "../../../api/browser-testing.js";
 import { AccountsCard, ApprovalCard, ApprovedCard, ChangeCard, CheckCard, Intro, ProofCard, ProofEditor, StartCard, type Bt } from "./Cards.js";
@@ -22,7 +23,8 @@ function Crumbs({ project }: { project: string }) {
   </ol></nav>;
 }
 function Head({ project, chip }: { project: string; chip?: ReactNode }) {
-  return <><Crumbs project={project} /><div className="bt-titlerow"><h1 tabIndex={-1}>{BT.title}</h1>{chip}</div></>;
+  const { Heading } = useDesktopControls();
+  return <><Crumbs project={project} /><div className="bt-titlerow"><Heading tabIndex={-1}>{BT.title}</Heading>{chip}</div></>;
 }
 
 /** What a change that did not go as hoped says. The controls stay off while an outcome is unknown. */

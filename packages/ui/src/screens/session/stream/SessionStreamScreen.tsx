@@ -56,7 +56,7 @@ export const WORKING_WORDS = "Rovara is working on it.";
 export function SessionStreamScreen() {
  const id = useParams().id ?? "", [search] = useSearchParams();
  if (!SESSION_ID.test(id) || search.get("view") === "details") return <SessionScreen />;
- return <MantineDesktopArea workspace><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
+ return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
 /** The full task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`). */

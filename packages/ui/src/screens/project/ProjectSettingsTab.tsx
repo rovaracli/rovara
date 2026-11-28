@@ -7,6 +7,7 @@ import { AppProjectLifecycleSchema, PROJECT_LIFECYCLE_WORDS } from "@agentx/cont
 import { useOnboardingApi } from "../../api/onboarding.js";
 import { ApiError } from "../../api/errors.js";
 import { Skeleton } from "../../design/Skeleton.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { ProjectScopeContext, type AdminContext } from "../admin/admin-context.js";
 import { useAdminRead } from "../admin/projects/read.js";
 import { ArchiveProject } from "../admin/projects/ArchiveProject.js";
@@ -20,11 +21,12 @@ import { LocalToolsSetting } from "./LocalToolsSetting.js";
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
 
 function Lifecycle({ project, scope }: { project: string; scope: AdminContext }) {
+ const { Panel } = useDesktopControls();
  const lifecycle = useAdminRead("project-lifecycle", project, `/v1/app/projects/${encodeURIComponent(project)}/lifecycle`, lifecycleReader);
  const settled = !lifecycle.isFetching && !lifecycle.isError && !scope.checking;
  const notYet = lifecycle.error instanceof ApiError && lifecycle.error.code === "NOT_ON_CODE_YET";
  const status = lifecycle.data?.status;
- return <section className="rv-project-section" aria-label="Archive or restore" data-testid="project-settings-lifecycle">
+ return <Panel className="rv-project-settings-card" aria-label="Archive or restore" data-testid="project-settings-lifecycle">
   <h2>Archive or restore</h2>
   {status === "archived" ? <p>This project is archived. New work stops. Running tasks stop at their next step.</p> : <p>Archiving stops new work in this project. Nothing is deleted, and it can be restored.</p>}
   {notYet && <p className="rv-muted">{PROJECT_LIFECYCLE_WORDS.notYet}</p>}
@@ -33,19 +35,20 @@ function Lifecycle({ project, scope }: { project: string; scope: AdminContext })
    <ArchiveProject key={`${scope.orgId}:${scope.developerId}:${project}`} name={project} observedStatus={status} available={settled && status === "active" && lifecycle.data!.actions.includes("archive")} />
    <RestoreProject key={`restore:${scope.orgId}:${scope.developerId}:${project}`} name={project} observedStatus={status} available={settled && status === "archived" && lifecycle.data!.actions.includes("restore")} />
   </>}
- </section>;
+ </Panel>;
 }
 
 export function ProjectSettingsTab({ project, canEdit }: { project: string; canEdit: boolean }) {
+ const { Panel } = useDesktopControls();
  const api = useOnboardingApi();
  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
  if (me.data === undefined) return me.isError ? <p role="alert">Couldn't load your account. Reload this page.</p> : <Skeleton label="Loading Project settings" />;
  const scope: AdminContext = { orgId: me.data.org.orgId, company: me.data.org.name, developerId: me.data.developer.id, role: me.data.developer.orgRole === "owner" || me.data.developer.orgRole === "admin" ? me.data.developer.orgRole : "member", checking: me.isFetching };
- return <ProjectScopeContext.Provider value={scope}><div data-testid="project-settings">
-  <section className="rv-project-section" aria-label="Setup" data-testid="project-settings-setup">
+ return <ProjectScopeContext.Provider value={scope}><div className="rv-project-settings" data-testid="project-settings">
+  <Panel className="rv-project-settings-card" aria-label="Setup" data-testid="project-settings-setup">
    <h2>Setup</h2>
    <p>Setup is managed on the Setup tab. <Link data-testid="project-settings-setup-link" to={`/app/projects/${encodeURIComponent(project)}?tab=setup`}>Open Setup</Link></p>
-  </section>
+  </Panel>
   <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
   <Lifecycle project={project} scope={scope} />
   <ProjectIntegrations project={project} canEdit={canEdit} />

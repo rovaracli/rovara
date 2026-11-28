@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
@@ -15,7 +16,8 @@ export function Section({ title, children, label, note }: { title: string; child
 
 /** 4e list rows: one bordered group, one row per fact. */
 export function Rows({ label, children }: { label?: string; children: ReactNode }) {
- return <ul className="g5-rows" aria-label={label}>{children}</ul>;
+ const { List } = useDesktopControls();
+ return <List className="g5-rows" aria-label={label}>{children}</List>;
 }
 export type RowTone = "ok" | "idle" | "none" | "ban" | "attention" | "running" | "failed";
 const MARKS: Record<RowTone, ReactNode> = {
@@ -33,13 +35,14 @@ export function Mark({ tone }: { tone: RowTone }) {
 export function Chevron() {
  return <svg className="g5-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m6 3 5 5-5 5" /></svg>;
 }
-type BodyProps = { title?: ReactNode; detail?: ReactNode; aside?: ReactNode; chip?: ReactNode; mark?: RowTone; lead?: ReactNode; go?: boolean; children?: ReactNode };
+type BodyProps = { title?: ReactNode; level?: 2 | 3; detail?: ReactNode; aside?: ReactNode; chip?: ReactNode; mark?: RowTone; lead?: ReactNode; go?: boolean; children?: ReactNode };
 /** The inside of one row: optional leading mark or avatar, a title and detail on the left, one text aside and/or one chip on the right. */
-export function RowBody({ title, detail, aside, chip, mark, lead, go, children }: BodyProps) {
+export function RowBody({ title, level = 3, detail, aside, chip, mark, lead, go, children }: BodyProps) {
+ const Heading = level === 2 ? "h2" : "h3";
  return <>
   {mark !== undefined && <span className="g5-row-lead"><Mark tone={mark} /></span>}
   {lead !== undefined && <span className="g5-row-lead" data-wide>{lead}</span>}
-  <div className="g5-row-main">{title !== undefined && <h3>{title}</h3>}{detail !== undefined && <p className="g5-row-detail">{detail}</p>}{children}</div>
+  <div className="g5-row-main">{title !== undefined && <Heading>{title}</Heading>}{detail !== undefined && <p className="g5-row-detail">{detail}</p>}{children}</div>
   {aside !== undefined && <div className="g5-row-aside">{aside}</div>}
   {chip !== undefined && <div className="g5-row-aside" data-chip>{chip}</div>}
   {go === true && <span className="g5-go"><Chevron /></span>}
@@ -143,8 +146,8 @@ export function Notice({ tone, testId, children }: { tone: "ok" | "bad"; testId?
  return <p className="g5-notice" data-tone={tone} role={tone === "ok" ? "status" : "alert"} {...(testId === undefined ? {} : { "data-testid": testId })}>{tone === "ok" ? <Mark tone="ok" /> : <Mark tone="attention" />}<span>{children}</span></p>;
 }
 /** A part Rovara Code does not serve yet: said once, nothing guessed. `row` draws it as one list row. */
-export function NotOnCode({ what, row = false }: { what: string; row?: boolean }) {
- const body = <><RowBody title={what} detail={`Not connected yet. ${what} isn't connected to Rovara Code yet. Nothing is lost; this fills in when it is.`} chip={<Unknown />} /></>;
+export function NotOnCode({ what, row = false, level = 3 }: { what: string; row?: boolean; level?: 2 | 3 }) {
+ const body = <><RowBody title={what} level={level} detail={`Not connected yet. ${what} isn't connected to Rovara Code yet. Nothing is lost; this fills in when it is.`} chip={<Unknown />} /></>;
  return row ? <li className="g5-row" data-testid="not-connected">{body}</li> : <div className="g5-row g5-row-alone" data-testid="not-connected" role="status">{body}</div>;
 }
 

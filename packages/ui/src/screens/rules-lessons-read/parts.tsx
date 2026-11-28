@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { type StatusChipProps } from "../../design/StatusChip.js";
@@ -57,9 +57,10 @@ export const views = [["rules", "Rules"], ["learned", "Learned"], ["models", "Mo
 export type ProjectView = (typeof views)[number][0];
 /** The How we work views, one page each as on the board. Links change only the `view` query; every other query (the host's tab) stays. */
 export function ViewPills({ current }: { current: ProjectView }) {
+ const { NavLink } = useDesktopControls();
  const [params] = useSearchParams();
  const to = (view: ProjectView) => { const next = new URLSearchParams(params);next.delete("tab");next.set("tab", "how-we-work");next.set("view", view);return { search: "?" + next.toString() }; };
- return <nav className="g4-pills" aria-label="How we work">{views.map(([view, label]) => <Link key={view} to={to(view)} replace {...(view === current ? { "aria-current": "page" as const } : {})}>{label}</Link>)}</nav>;
+ return <nav className="g4-pills" aria-label="How we work">{views.map(([view, label]) => <NavLink key={view} to={to(view)} replace {...(view === current ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>;
 }
 /** What a failed read says is safe. Pages that write never say the page only reads, and never say "nothing was changed" after a change went through (they pass `safe`). */
 export const SAFE_AFTER_READ = "Rovara couldn’t read this page.";

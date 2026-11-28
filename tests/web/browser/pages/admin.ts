@@ -62,6 +62,9 @@ export class AccountPage {
     // A dialog opened by the address hides the page from the accessibility tree, so the heading is found by its class.
     await expect(this.page.locator(".g5-account-setup-read h1")).toHaveText("Account");
   }
+  appearance(name: "System" | "Light" | "Dark"): Locator {
+    return this.page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name });
+  }
 }
 
 /** A project's Archive and Restore in the admin area (guided onboarding PR 17): the page's controls and the review dialog. */

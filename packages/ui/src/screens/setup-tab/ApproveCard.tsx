@@ -1,5 +1,6 @@
 import type { SetupApplyView } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { APPROVAL_WORDS as T } from "../setup/words.js";
 import { changeLines, riskReason } from "../setup/SetupApprovalCard.js";
@@ -14,11 +15,12 @@ const SHOWN_CHANGES = 5;
  * status card, the page's one primary place; this card keeps the facts and, while the check has not passed, the way to discard the setup.
  */
 export function ApproveCard({ apply, canManage, decision, newer = false }: { apply: SetupApplyView; canManage: boolean; decision: DecisionState; /** A newer setup beside the one in use: the status card's button only brings the person here, so the answer is given in this card (secondary buttons). */ newer?: boolean }) {
+  const { Panel } = useDesktopControls();
   const lines = changeLines(apply), more = lines.length - SHOWN_CHANGES;
   const unmatched = new Set(apply.usedWithoutMatch ?? []);
   const ready = apply.check.status === "ready", failed = apply.check.status === "failed";
   const mayDecide = ready && apply.approval !== undefined && (apply.canApprove || apply.canReject);
-  return <section id="setup-approve" className="rv-setup-card rv-setup-card-quiet" aria-labelledby="rv-setup-approve-title" data-testid="setup-approval" data-risk={apply.risk} data-check={apply.check.status}>
+  return <Panel id="setup-approve" className="rv-setup-card rv-setup-card-quiet" aria-labelledby="rv-setup-approve-title" data-testid="setup-approval" data-risk={apply.risk} data-check={apply.check.status}>
     <h3 id="rv-setup-approve-title">{newer ? APPROVE.headingNewer : ready ? APPROVE.heading : failed ? APPROVE.headingFailed : APPROVE.headingStale}</h3>
     <p data-testid="setup-approval-check">
       {apply.check.status === "checking" && <span role="status">{APPROVE.checking}</span>}
@@ -44,5 +46,5 @@ export function ApproveCard({ apply, canManage, decision, newer = false }: { app
       {apply.canReject && <Button disabled={decision.busy !== undefined || decision.done} busy={decision.busy === "reject"} data-testid="setup-reject" onClick={() => { void decision.decide("reject"); }}>{"Don't use it"}</Button>}
     </div>}
     {canManage && !ready && <div className="rv-setup-card-actions"><Button busy={decision.busy === "discard"} disabled={decision.busy !== undefined || decision.done} data-testid="setup-discard" onClick={() => { void decision.discard(); }}>{APPROVE.discard}</Button></div>}
-  </section>;
+  </Panel>;
 }

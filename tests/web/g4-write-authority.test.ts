@@ -153,7 +153,7 @@ describe("Suggested rules (own list AND identity)", () => {
 });
 
 describe("Learned and Work lesson controls: the identity read", () => {
- const tab = async (name: string) => fireEvent.mouseDown(await findR("tab", { name }), { button: 0, ctrlKey: false });
+ const tab = async (name: string) => fireEvent.click(await findR("tab", { name }));
  const reply = (request: ApiRequest) => request.method === "GET" ? undefined : request.path.endsWith("/approve") ? ok({ status: "active" }) : ok({});
  it("Keep (Proposed): disabled on a stale identity, an in-flight click sends nothing; fresh sends one [M1, M2]", async () => {
   const { meDown, me } = withMe();

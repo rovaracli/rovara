@@ -1,7 +1,10 @@
-import { Button, Input, Paper, Table, Tabs, Title } from "@mantine/core";
+import { Button, Checkbox, Input, NativeSelect, NavLink, Paper, Switch, Table, Tabs, Textarea, Title } from "@mantine/core";
 import type { ComponentProps, ReactNode } from "react";
+import { Link } from "react-router";
+import type { CheckboxProps } from "./Checkbox.js";
+import type { SwitchProps } from "./Switch.js";
 import type { TabsProps } from "./Tabs.js";
-import { DesktopControls } from "./desktop-controls.js";
+import { DesktopControls, type DesktopNavLinkProps } from "./desktop-controls.js";
 import { MantineAppearance } from "./MantineAppearance.js";
 
 function MantineButton({ className, color, disabled, ...props }: ComponentProps<"button">) {
@@ -17,8 +20,36 @@ function MantineInput({ id, className, disabled, required, ref, ...props }: Comp
   classNames={{ input: className ?? "" }} renderRoot={inputProps => <input {...inputProps} {...props} />} />;
 }
 
+function MantineSelect({ id, className, disabled, required, ...props }: Omit<ComponentProps<"select">, "size">) {
+ return <NativeSelect {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} classNames={{ input: className ?? "" }} />;
+}
+
+function MantineTextarea({ id, className, disabled, required, ...props }: ComponentProps<"textarea">) {
+ return <Textarea {...props} {...(id === undefined ? {} : { id })} disabled={Boolean(disabled)} required={Boolean(required)} resize="vertical" classNames={{ input: className ?? "" }} />;
+}
+
+function MantineCheckbox({ label, checked, onCheckedChange, disabled = false }: CheckboxProps) {
+ return <Checkbox className="rv-check-row" label={label} checked={checked === true} indeterminate={checked === "indeterminate"}
+  aria-checked={checked === "indeterminate" ? "mixed" : checked} disabled={disabled}
+  onChange={event => { if (!event.currentTarget.disabled) onCheckedChange(event.currentTarget.checked); }} />;
+}
+
+function MantineSwitch({ label, checked, onCheckedChange, disabled = false, help }: SwitchProps) {
+ return <Switch className="rv-check-row" label={label} aria-label={label} checked={checked} aria-checked={checked}
+  {...(help === undefined ? {} : { description: help })} disabled={disabled}
+  onChange={event => { if (!event.currentTarget.disabled) onCheckedChange(event.currentTarget.checked); }} />;
+}
+
 function MantinePanel({ className, ...props }: ComponentProps<"section">) {
  return <Paper component="section" withBorder {...props} className={`rv-mantine-panel ${className ?? ""}`} />;
+}
+
+function MantineList({ className, ...props }: ComponentProps<"ul">) {
+ return <Paper component="ul" withBorder {...props} className={`rv-mantine-panel ${className ?? ""}`} />;
+}
+
+function MantineNavLink({ children, to, replace = false, "aria-current": current }: DesktopNavLinkProps) {
+ return <NavLink component={Link} to={to} replace={replace} aria-current={current} active={current === "page"} label={children} />;
 }
 
 function MantineArticle({ className, ...props }: ComponentProps<"article">) {
@@ -39,11 +70,13 @@ function MantineTable(props: ComponentProps<"table">) {
  return <Table {...props} highlightOnHover />;
 }
 
-const controls = { Article: MantineArticle, Button: MantineButton, Heading: MantineHeading, Input: MantineInput, Panel: MantinePanel, Table: MantineTable };
-const workspaceControls = { ...controls, Tabs: MantineTabs };
-const adminControls = { ...controls, Tabs: null };
+const controls = {
+ Article: MantineArticle, Button: MantineButton, Checkbox: MantineCheckbox, Heading: MantineHeading, Input: MantineInput,
+ List: MantineList, NavLink: MantineNavLink, Panel: MantinePanel, Select: MantineSelect, Switch: MantineSwitch,
+ Table: MantineTable, Tabs: MantineTabs, Textarea: MantineTextarea,
+};
 
 /** Share Mantine controls through nested pages and portals in the migrated area. */
-export function MantineDesktopArea({ children, workspace = false }: { children: ReactNode; workspace?: boolean }) {
- return <MantineAppearance><DesktopControls.Provider value={workspace ? workspaceControls : adminControls}>{children}</DesktopControls.Provider></MantineAppearance>;
+export function MantineDesktopArea({ children }: { children: ReactNode }) {
+ return <MantineAppearance><DesktopControls.Provider value={controls}>{children}</DesktopControls.Provider></MantineAppearance>;
 }
