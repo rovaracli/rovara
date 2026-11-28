@@ -1,5 +1,5 @@
 // The protected-resource check, pure: the list and a set of change-set records in; findings out.
-// Ported in shape from the staging pack's G1/G5 (ops/staging-release/gates/lib/cs_gates.py), with the Cloud list in ops/pipeline/protected.json.
+// Ported in shape from the old staging pack's G1/G5 change-set gates, with the Cloud list in ops/pipeline/protected.json.
 // A Replacement of True OR Conditional is a replacement: a same-name change to a custom-named resource previews as Conditional and then FAILS at execution
 // after the old resource is already part of the update (scratch proof 1, 2026-11-24), so the preview must refuse it, not wave it through.
 import type { ChangeRow, ChangeSetRecord } from "../types.ts";
