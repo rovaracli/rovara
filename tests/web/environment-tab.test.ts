@@ -58,7 +58,8 @@ describe("Environment tab: an admin", () => {
     expect(api.getByText("Saved")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-api").textContent).toBe("Revision 3. 2 install lines, 1 check.");
     expect(web.getByText("Not set up")).toBeTruthy();
-    expect(screen.getByTestId("environment-detail-web").textContent).toBe(NOT_SET_UP);
+    expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Suggest from repo or add the install steps yourself.");
+    expect(screen.queryByText(/Get ready/u)).toBeNull();
     expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
     f.close();
   });
@@ -152,6 +153,7 @@ describe("Environment tab: a member", () => {
     const f = mount({ canEdit: false });
     expect((await screen.findByTestId("environment-headline")).textContent).toBe("1 of 2 repositories have a saved setup.");
     expect(screen.queryByTestId("environment-open-web")).toBeNull();
+    expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. A project admin can add one.");
     fireEvent.click(screen.getByTestId("environment-open-api"));
     const text = (await screen.findByTestId("install-text"));
     expect(text.value).toBe("npm ci\nnpm run build");

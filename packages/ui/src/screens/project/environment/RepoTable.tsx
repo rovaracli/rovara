@@ -15,7 +15,8 @@ export function RepoTable({ repos, canEdit, disabled, onOpen }: { repos: readonl
   <Table.Thead><Table.Tr><Table.Th>{WORDS.repo}</Table.Th><Table.Th>{WORDS.status}</Table.Th><Table.Th>{WORDS.detail}</Table.Th><Table.Th><VisuallyHidden>{WORDS.action}</VisuallyHidden></Table.Th></Table.Tr></Table.Thead>
   <Table.Tbody>{repos.map(repo => {
    const { label, tone } = STATE_LABEL[repo.state], action = actionFor(repo, canEdit);
-   const detail = repo.state === "set_up" && repo.current !== undefined ? WORDS.detailSaved(repo.current.revision, repo.current.install.length, repo.current.checks.length) : repo.words;
+   // A repository with no saved setup says Cloud's own sentence, chosen by the state key: Code's words for it point at Get ready, which this page does not offer yet. Every other state shows Code's words.
+   const detail = repo.state === "set_up" && repo.current !== undefined ? WORDS.detailSaved(repo.current.revision, repo.current.install.length, repo.current.checks.length) : repo.state === "not_set_up" ? WORDS.notSetUp(canEdit) : repo.words;
    return <Table.Tr key={repo.repo} data-testid={`environment-repo-${repo.repo}`}>
     <Table.Td fw={600}><VisibleText text={repo.repo} /></Table.Td>
     <Table.Td><ReadinessBadge label={label} tone={tone} /></Table.Td>

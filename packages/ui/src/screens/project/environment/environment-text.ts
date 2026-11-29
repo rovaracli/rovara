@@ -32,6 +32,7 @@ export const WORDS = {
  reconnecting: (time: string) => `Updated ${time}, reconnecting`,
  startTask: "Start a task",
  repo: "Repository", status: "Status", detail: "Detail", action: "Install script",
+ notSetUp: (canEdit: boolean) => canEdit ? "No saved setup yet. Use Suggest from repo or add the install steps yourself." : "No saved setup yet. A project admin can add one.",
  view: "View install script", edit: "Edit install script", add: "Add install script",
  detailSaved: (revision: number, lines: number, checks: number) => `Revision ${String(revision)}. ${plural(lines, "install line", "install lines")}, ${plural(checks, "check", "checks")}.`,
  drawerTitle: (repo: string) => `Install script: ${repo}`,

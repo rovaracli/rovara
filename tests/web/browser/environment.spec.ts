@@ -28,7 +28,8 @@ test("the owner sees every state in Code's words, edits api's install script and
   await env.open();
   await expect(env.headline).toHaveText("1 of 4 repositories have a saved setup.");
   await expect(env.row("web")).toContainText("Not set up");
-  await expect(env.row("web")).toContainText(NOT_SET_UP);
+  await expect(env.row("web")).toContainText("No saved setup yet. Use Suggest from repo or add the install steps yourself.");
+  await expect(env.row("web")).not.toContainText("Get ready");
   await expect(env.row("api")).toContainText("Revision 1. 2 install lines, 1 check.");
   await expect(env.row("legacy")).toContainText("Can't read");
   await expect(env.row("moved")).toContainText("Other address");
