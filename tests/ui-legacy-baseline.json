@@ -640,10 +640,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/project/StartWorkBox.tsx": {
-      "rvClassNames": 15,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/project/TicketUpdatesSettings.tsx": {
       "rvClassNames": 7,
       "cssImports": 0
@@ -844,10 +840,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/NewSessionScreen.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/NoChangeSection.tsx": {
       "rvClassNames": 5,
       "cssImports": 0
@@ -934,6 +926,10 @@
     },
     "packages/ui/src/screens/session/SpecStep.tsx": {
       "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/StartComposer.tsx": {
+      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/SteerBox.tsx": {
