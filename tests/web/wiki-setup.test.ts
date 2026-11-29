@@ -94,8 +94,14 @@ describe("before a build", () => {
   it("no map yet: 'Map the files' (free), then the forecast in pages with no dollar figure", async () => {
     const f = mount(row(), { map: () => ({ status: 200, body: { status: "none", canManage: true } }) });
     const li = await open();
-    fireEvent.click(await screen.findByTestId("wiki-setup-map"));
+    // The first words a person reads must not promise agents the wiki: they get it only when an admin turns the switch on after the build.
+    const mapButton = await screen.findByTestId("wiki-setup-map");
+    expect(li.textContent).toContain("Agents only get it if a project admin turns on Give the wiki to agents.");
+    expect(li.textContent).not.toContain("for people and agents");
+    fireEvent.click(mapButton);
     await screen.findByTestId("wiki-forecast-pages");
+    expect(screen.getByTestId("wiki-setup-forecast").textContent).toContain("Agents only get it if a project admin turns on Give the wiki to agents.");
+    expect(screen.getByTestId("wiki-setup-forecast").textContent).not.toContain("for people and agents");
     expect(calls(f, "POST", ROOT + "/wiki-map")[0]!.body).toEqual({});
     expect(screen.getByTestId("wiki-forecast-pages").textContent).toBe("24");
     // The forecast and the build say pages and no dollar figure (the upkeep cap below is the one place that names dollars: it is a limit a person sets).

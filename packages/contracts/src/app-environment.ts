@@ -87,3 +87,65 @@ export function environmentSaveFrom(current: Pick<EnvironmentRevisionView, "chec
     ...(current?.noAutomatedTests === undefined ? {} : { noAutomatedTests: { looked } }),
   };
 }
+
+// ---- The Get ready run (ENV-UI PR2): Code API 1.10 `environment.session` rows, a HAND COPY of Code's `packages/code-api/src/environment-session.ts` readers (SESSION-1). Tolerant: unknown members pass through,
+// an unknown enum word reads as a safe default. The run's drafts are proposals: nothing is saved until the person saves each with `PUT .../environment/{repo}`.
+export const RUN_STATUSES = ["none", "running", "done", "stopped", "failed"] as const;
+export const RUN_READINESS_KEYS = ["ready", "works_with_limits", "needs_you", "failed", "getting_ready", "not_started"] as const;
+export type RunReadinessKey = (typeof RUN_READINESS_KEYS)[number];
+/** The most the AI may spend in a run and on each repository: Code's fixed numbers (`SESSION_BUDGET_CENTS`, not a setting), copied so the cost can be said before Get ready is pressed. */
+export const RUN_BUDGET_CENTS = { run: 300, repo: 100 } as const;
+export const RUN_ASK_KINDS = ["token", "secret", "address", "version", "choice"] as const;
+const RunSource = z.object({ kind: z.string(), file: z.string().optional().catch(undefined), quote: z.string().optional().catch(undefined) }).passthrough().catch({ kind: "unknown" });
+const RunLine = z.object({ text: z.string().min(1), source: RunSource.optional() }).passthrough();
+const RunCheck = EnvironmentCheckReaderSchema.extend({
+  source: RunSource.optional(),
+  result: z.object({ status: z.string(), seconds: z.number().optional().catch(undefined) }).passthrough().optional().catch(undefined),
+});
+export const RunRepoReaderSchema = z.object({
+  repo: z.string(),
+  startedFrom: z.string().optional().catch(undefined),
+  readiness: z.object({ key: z.enum(RUN_READINESS_KEYS).catch("not_started"), words: z.string().catch(""), detail: z.string().catch("") }).passthrough(),
+  outcome: z.string().optional().catch(undefined),
+  reason: z.string().optional().catch(undefined),
+  // A draft is read member by member: one malformed line or check is dropped and the draft is marked `damaged`, never emptied whole (a save would then wipe a saved list). A damaged draft is reviewed, not saved in one press.
+  draft: z.object({
+    install: z.array(z.unknown()),
+    checks: z.array(z.unknown()),
+    noAutomatedTests: z.object({ looked: z.array(z.string()) }).passthrough().optional().catch(undefined),
+  }).passthrough().transform(draft => {
+    const install = draft.install.flatMap(one => { const line = RunLine.safeParse(one); return line.success ? [line.data] : []; });
+    const checks = draft.checks.flatMap(one => { const check = RunCheck.safeParse(one); return check.success ? [check.data] : []; });
+    return { ...draft, install, checks, damaged: install.length !== draft.install.length || checks.length !== draft.checks.length };
+  }).optional().catch(undefined),
+  verified: z.boolean().optional().catch(undefined),
+  asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined) }).passthrough()).catch([]),
+  notes: z.array(z.string()).catch([]),
+  aiCents: z.number().catch(0),
+}).passthrough();
+export type RunRepoView = z.infer<typeof RunRepoReaderSchema>;
+export const RunViewReaderSchema = z.object({
+  status: z.enum(RUN_STATUSES).catch("failed"),
+  sessionId: z.string().optional().catch(undefined),
+  taskId: z.string().optional().catch(undefined),
+  startedAt: z.string().optional().catch(undefined),
+  stop: z.string().optional().catch(undefined),
+  failure: z.string().optional().catch(undefined),
+  todos: z.array(z.object({ id: z.string(), label: z.string(), state: z.enum(["todo", "doing", "done", "skipped"]).catch("todo") }).passthrough()).catch([]),
+  repos: z.array(RunRepoReaderSchema).catch([]),
+  cost: z.object({ aiCents: z.number().catch(0) }).passthrough().catch({ aiCents: 0 }),
+}).passthrough();
+export type RunView = z.infer<typeof RunViewReaderSchema>;
+export const RunStartedReaderSchema = z.object({ sessionId: z.string(), taskId: z.string() }).passthrough();
+export const RunStartBodySchema = z.object({ requestId: z.string().uuid(), repos: z.array(z.string()).min(1).optional() }).strict();
+export const RunStopBodySchema = z.object({ requestId: z.string().uuid() }).strict();
+export const RunJournalReaderSchema = z.object({
+  entries: z.array(z.object({ n: z.number(), command: z.string(), exitCode: z.number().nullable().optional().catch(undefined), tail: z.string().optional().catch(undefined), timedOut: z.boolean().optional().catch(undefined) }).passthrough()).catch([]),
+  hosts: z.array(z.object({ host: z.string(), state: z.string() }).passthrough()).catch([]),
+}).passthrough();
+export type RunJournal = z.infer<typeof RunJournalReaderSchema>;
+
+/** The save request for a run's draft of one repository: the draft's lines and checks (their source and result are dropped: Code sets sources itself), over the revision the person has now. */
+export function environmentSaveFromDraft(expectedRevision: number, draft: NonNullable<RunRepoView["draft"]>): EnvironmentSaveRequest {
+  return environmentSaveFrom({ revision: expectedRevision, checks: draft.checks, ...(draft.noAutomatedTests === undefined ? {} : { noAutomatedTests: draft.noAutomatedTests }) }, draft.install.map((line) => line.text));
+}

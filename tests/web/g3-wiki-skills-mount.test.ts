@@ -104,6 +104,17 @@ describe("mounted on the real routes", () => {
    expect(await screen.findByRole("heading", { name: "billing" })).toBeTruthy();
   } finally { f.close(); }
  });
+ it("the wiki page does not promise that tasks read the wiki: with the switch off it says they do not, and where an admin turns it on", async () => {
+  const f = mount({ initial: "/app/projects/payments?tab=wiki" });
+  try {
+   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
+   expect(document.body.textContent).not.toContain("Tasks read them before planning");
+   const notice = await screen.findByText(/Tasks are not reading the wiki\./u);
+   expect(notice.textContent).toContain("Give the wiki to agents");
+   expect(notice.textContent).toContain("Settings");
+   expect(notice.textContent).toContain("Project wiki");
+  } finally { f.close(); }
+ });
  it("?tab=skills opens the rebuilt Skills page; a deep link to a page or a view keeps its query", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=skills" });
   try {
@@ -111,7 +122,12 @@ describe("mounted on the real routes", () => {
    expect(screen.queryByTestId("skills-tab")).toBeNull();
   } finally { f.close(); }
   const g = mount({ initial: `/app/projects/payments?tab=wiki&view=disputed` });
-  try { expect(await screen.findByRole("heading", { name: "Corrections to decide" })).toBeTruthy(); } finally { g.close(); }
+  try {
+   expect(await screen.findByRole("heading", { name: "Corrections to decide" })).toBeTruthy();
+   // Code hides a marked section from agents at once; the page must not say tasks keep reading it.
+   expect(document.body.textContent).toContain("A marked section is hidden from agents at once");
+   expect(document.body.textContent).not.toContain("tasks keep reading");
+  } finally { g.close(); }
  });
  it("the Wiki and Skills tabs of the project page still open them (the tabs are the way in)", async () => {
   const f = mount({ initial: "/app/projects/payments" });

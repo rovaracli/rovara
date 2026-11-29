@@ -27,10 +27,10 @@ const rev = (repo: string, revision: number, install: string[], extra: Record<st
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";
 const twoRepos = () => ({ repos: [{ repo: "api", state: "set_up", current: rev("api", 3, ["npm ci", "npm run build"]) }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
 
-interface Options { scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string }
+interface Options { run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string }
 function mount(options: Options = {}) {
   const canEdit = options.canEdit ?? true;
-  const state = { view: options.view ?? twoRepos(), puts: [] as ApiRequest[], scans: [] as string[], reads: 0 };
+  const state = { view: options.view ?? twoRepos(), run: options.run, puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], journals: [] as string[], reads: 0 };
   const f = fakeHost(async request => {
     const path = request.path.split("?")[0]!;
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
@@ -38,7 +38,11 @@ function mount(options: Options = {}) {
     if (path === "/v1/app/me") return { status: 200, body: meFixture() };
     if (path === `${BASE}/environment` && request.method === "GET") { state.reads += 1; return typeof state.view === "function" ? (state.view as () => ApiResponse)() : { status: 200, body: state.view }; }
     if (path === `${BASE}/environment/scan` && request.method === "GET") { state.scans.push(request.path); return options.scan?.() ?? err(404, "NOT_FOUND", "route not found"); }
-    if (path.startsWith(`${BASE}/environment/`) && request.method === "PUT") { state.puts.push(request); return options.put?.(request) ?? { status: 200, body: { repo: "api", revision: 4, digest: "b".repeat(64) } }; }
+    if (path === `${BASE}/environment/session` && request.method === "GET") return state.run === undefined ? err(404, "NOT_FOUND", "route not found") : typeof state.run === "function" ? (state.run as () => ApiResponse)() : { status: 200, body: state.run };
+    if (path === `${BASE}/environment/session` && request.method === "POST") { state.starts.push(request); return options.start?.() ?? { status: 200, body: { sessionId: "s1", taskId: "t1" } }; }
+    if (path === `${BASE}/environment/session/stop` && request.method === "POST") { state.stops.push(request); return options.stop?.() ?? { status: 200, body: { ...(state.run as object), status: "stopped" } }; }
+    if (path === `${BASE}/environment/session/journal`) { state.journals.push(request.path); return { status: 200, body: options.journal ?? { entries: [], hosts: [] } }; }
+    if (path.startsWith(`${BASE}/environment/`) && request.method === "PUT") { state.puts.push(request); return options.put?.(request) ?? { status: 200, body: { repo: decodeURIComponent(path.split("/").pop()!), revision: ((request.body as { expectedRevision: number }).expectedRevision) + 1, digest: "b".repeat(64) } }; }
     return err(404, "NOT_FOUND", "Not found.");
   });
   const query = createQueryClient();
@@ -383,6 +387,248 @@ describe("Environment tab: review fixes (F1-F7)", () => {
     await open("web");
     fireEvent.click(screen.getByTestId("install-suggest"));
     expect((await screen.findByTestId("install-suggest-state")).textContent).toBe("Rovara couldn't read this repository.");
+    f.close();
+  });
+});
+
+// ---- ENV-UI PR2: the Get ready run on the Environment tab (Code API 1.10 `environment.session`)
+const lineOf = (text: string, kind = "scan", file = "package-lock.json") => ({ text, source: { kind, file } });
+const runRepo = (repo: string, key: string, extra: Record<string, unknown> = {}) => ({
+  repo, startedFrom: "scan", readiness: { key, words: key === "ready" ? "Ready" : key === "works_with_limits" ? "Works with limits" : key === "needs_you" ? "Needs you" : key === "failed" ? "Could not get ready" : "Getting ready", detail: `Code's detail for ${key}.` },
+  outcome: key === "ready" ? "ok" : undefined, verified: key === "ready", asks: [], notes: [], aiCents: 0,
+  draft: { install: [lineOf("npm ci"), lineOf("npm run build", "ci", ".github/workflows/ci.yml")], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test", result: { status: "passed", seconds: 12 }, source: { kind: "scan", file: "package.json" } }] },
+  ...extra,
+});
+const runView = (status: string, repos: unknown[], extra: Record<string, unknown> = {}) => ({
+  status, sessionId: "s1", taskId: "t1", startedAt: "2026-11-29T13:00:00.000Z", todos: [{ id: "scan", label: "Read each repository's own files and CI", state: "done" }, { id: "install:api", label: "Run the install lines of api", state: "done" }, { id: "verify:api", label: "Check api on a clean copy", state: "done" }, { id: "install:web", label: "Run the install lines of web", state: status === "running" ? "doing" : "skipped" }, { id: "report", label: "Report what is ready", state: "todo" }],
+  repos, cost: { aiCents: 0 }, ...extra,
+});
+const draftFixture = () => runView("done", [runRepo("api", "ready"), runRepo("web", "works_with_limits", { notes: ["System packages were not installed."] })]);
+
+describe("Environment tab: the Get ready run", () => {
+  it("shows the finished run: to-dos, each repository in Code's words, the proposed lines with where each came from, and the commands' checks", async () => {
+    const f = mount({ run: draftFixture() });
+    expect((await screen.findByTestId("run-todo-count")).textContent).toBe("3 of 5 to-dos done");
+    expect(screen.getByTestId("run-status").textContent).toBe("The run finished.");
+    const api = within(screen.getByTestId("run-repo-api"));
+    expect(api.getByText("Ready")).toBeTruthy();
+    expect(api.getByText("Code's detail for ready.")).toBeTruthy();
+    expect(screen.getByTestId("run-draft-api").textContent).toContain("npm ci found in package-lock.json");
+    expect(screen.getByTestId("run-draft-api").textContent).toContain("npm run build from the CI file .github/workflows/ci.yml");
+    expect(screen.getByTestId("run-draft-api").textContent).toContain("passed (took 12 s)");
+    expect(within(screen.getByTestId("run-repo-web")).getByText("Works with limits")).toBeTruthy();
+    expect(screen.getByTestId("run-repo-web").textContent).toContain("System packages were not installed.");
+    f.close();
+  });
+  it("Save sends one PUT per repository, each over the revision she has now, with the draft's lines and checks and nothing of their sources", async () => {
+    const f = mount({ run: draftFixture() });
+    expect((await screen.findByRole("button", { name: "Save api and web" }))).toBeTruthy();
+    fireEvent.click(screen.getByTestId("run-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(2));
+    const bodies = Object.fromEntries(f.state.puts.map(put => [put.path.split("/").pop()!, put.body]));
+    const draft = { install: [{ text: "npm ci" }, { text: "npm run build" }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] };
+    expect(bodies).toEqual({ api: { expectedRevision: 3, ...draft }, web: { expectedRevision: 0, ...draft } });
+    f.close();
+  });
+  it("after saving, a repository whose saved revision holds the draft says Saved and offers no Save", async () => {
+    const f = mount({ run: draftFixture() });
+    f.state.view = { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 4, ["npm ci", "npm run build"]), checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] };
+    await screen.findByTestId("run-repo-api");
+    await f.query.invalidateQueries({ queryKey: ["environment", "payments"] });
+    expect((await screen.findByTestId("run-saved-api")).textContent).toBe("Saved");
+    expect(screen.queryByTestId("run-saved-web")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save web" })).toBeTruthy();
+    f.close();
+  });
+  it("one repository refused as stale: the others still save, it says 'Saved 1 of 2' with Code's words, and the refused one is never marked Saved", async () => {
+    const STALE = "The Environment changed since you opened it. Reload it and try again.";
+    const f = mount({ run: draftFixture(), put: request => request.path.endsWith("/api") ? err(409, "CHANGE_STALE", STALE) : { status: 200, body: { repo: "web", revision: 1, digest: "b".repeat(64) } } });
+    fireEvent.click(await screen.findByTestId("run-save"));
+    expect((await screen.findByTestId("run-newer-api")).textContent).toContain(STALE);
+    expect(screen.getByText("Saved 1 of 2.")).toBeTruthy();
+    expect(screen.queryByTestId("run-saved-api")).toBeNull();
+    expect(f.state.puts).toHaveLength(2);
+    f.close();
+  });
+  it("Review opens the draft in the editor with its sources; her edit is saved over the revision she has, with the draft's checks", async () => {
+    const f = mount({ run: draftFixture() });
+    fireEvent.click(await screen.findByTestId("run-review-api"));
+    await screen.findByTestId("install-editor");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nnpm run build");
+    expect(screen.getAllByTestId("found-line")).toHaveLength(2);
+    typeLines("npm ci\nnpm run build\nnpm run extra");
+    fireEvent.click(screen.getByTestId("install-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(1));
+    expect(f.state.puts[0]!.body).toEqual({ expectedRevision: 3, install: [{ text: "npm ci" }, { text: "npm run build" }, { text: "npm run extra" }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] });
+    f.close();
+  });
+  it("a member sees the run and 'Waiting for a project admin to save.', with no Save, Review, Get ready or Stop", async () => {
+    const f = mount({ canEdit: false, run: draftFixture() });
+    expect((await screen.findByTestId("run-waiting")).textContent).toBe("Waiting for a project admin to save.");
+    for (const id of ["run-save", "run-review-api", "environment-get-ready", "run-stop"]) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId("run-repo-api")).toBeTruthy();
+    f.close();
+  });
+  it("while it runs there is Stop and no Save; Stop is sent once with its own request id; Get ready cannot be pressed again", async () => {
+    const f = mount({ run: runView("running", [runRepo("api", "ready"), runRepo("web", "getting_ready", { draft: undefined })]) });
+    expect((await screen.findByTestId("run-status")).textContent).toBe("Rovara is getting this project ready.");
+    expect(screen.queryByTestId("run-save")).toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>("environment-get-ready").disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("run-stop"));
+    await waitFor(() => expect(f.state.stops).toHaveLength(1));
+    expect((f.state.stops[0]!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
+    f.close();
+  });
+  it("Get ready sends one start with a fresh request id; with a saved repository the button says 'Update with Rovara'", async () => {
+    const f = mount({ run: runView("none", []) });
+    const button = await screen.findByTestId("environment-get-ready");
+    expect(button.textContent).toBe("Update with Rovara");
+    fireEvent.click(button);
+    await waitFor(() => expect(f.state.starts).toHaveLength(1));
+    expect(f.state.starts[0]!.path).toBe(`${BASE}/environment/session`);
+    expect((f.state.starts[0]!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(screen.queryByTestId("run-panel")).toBeNull();
+    f.close();
+    const first = mount({ run: runView("none", []), view: { repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }] } });
+    expect((await screen.findByTestId("environment-get-ready")).textContent).toBe("Get ready");
+    first.close();
+  });
+  it("a start Code refuses shows Code's words", async () => {
+    const BUSY = "Rovara is already getting this project ready.";
+    const f = mount({ run: runView("none", []), start: () => err(409, "WORKSPACE_BUSY", BUSY) });
+    fireEvent.click(await screen.findByTestId("environment-get-ready"));
+    expect((await screen.findByTestId("environment-start-failed")).textContent).toBe(BUSY);
+    f.close();
+  });
+  it("what needs a person is named by kind and nothing is saved for it; a failed repository offers no Save and the run's stop words are Code's", async () => {
+    const f = mount({ run: runView("failed", [runRepo("api", "needs_you", { asks: [{ kind: "token", name: "NPM_TOKEN", host: "registry.example" }] }), runRepo("web", "failed", { draft: undefined })], { failure: "The run ended early.", cost: { aiCents: 120 } }) });
+    expect((await screen.findByTestId("run-ask")).textContent).toBe("A token for a private package registry is needed. NPM_TOKEN (registry.example)");
+    expect(screen.getByTestId("run-stop-words").textContent).toBe("The run ended early.");
+    expect(screen.getByTestId("run-cost").textContent).toBe("AI used so far: $1.20");
+    expect(screen.queryByTestId("run-save")).toBeNull();
+    expect(screen.queryByTestId("run-review-api")).toBeNull();
+    f.close();
+  });
+  it("the Terminal view shows the commands the run ran, read only, with terminal escapes removed, and reads them only once opened", async () => {
+    const f = mount({ run: draftFixture(), journal: { entries: [{ n: 1, command: "npm ci", exitCode: 0, tail: "\u001b[32madded 12 packages\u001b[0m" }, { n: 2, command: "npm test", exitCode: 1, tail: "1 failed" }], hosts: [] } });
+    await screen.findByTestId("run-terminal");
+    expect(f.state.journals).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Show commands" }));
+    const commands = await screen.findAllByTestId("run-command");
+    expect(commands.map(one => one.textContent)).toEqual(["$ npm ciadded 12 packagesExit code 0", "$ npm test1 failedExit code 1"]);
+    expect(within(screen.getByTestId("run-terminal")).queryAllByRole("textbox")).toHaveLength(0);
+    f.close();
+  });
+  it("an older Code that does not serve the run: no Get ready, no run panel, and the table still works", async () => {
+    const f = mount();
+    await screen.findByTestId("environment-headline");
+    expect(screen.queryByTestId("environment-get-ready")).toBeNull();
+    expect(screen.queryByTestId("run-panel")).toBeNull();
+    f.close();
+  });
+  it("has no accessibility violations", async () => {
+    const f = mount({ run: draftFixture() });
+    await screen.findByTestId("run-panel");
+    await expectNoAxeViolations(document.body);
+    f.close();
+  });
+});
+
+// ---- ENV-UI PR2 review fixes
+describe("Environment tab: Get ready review fixes", () => {
+  it("F1: after a stale refusal the repository is never marked Saved, the bar no longer counts it, and Review shows the newer saved lines before she can save over them", async () => {
+    const f = mount({ run: draftFixture(), put: request => request.path.endsWith("/api") ? err(409, "CHANGE_STALE", "changed") : { status: 200, body: { repo: "web", revision: 1, digest: "b".repeat(64) } } });
+    fireEvent.click(await screen.findByTestId("run-save"));
+    await screen.findByTestId("run-newer-api");
+    f.state.view = { repos: [{ repo: "api", state: "set_up", current: rev("api", 4, ["someone else's line"]) }, { repo: "web", state: "set_up", current: rev("web", 1, ["npm ci", "npm run build"]) }] };
+    await f.query.invalidateQueries({ queryKey: ["environment", "payments"] });
+    await waitFor(() => expect(screen.queryByTestId("run-save")).toBeNull());
+    expect(screen.queryByTestId("run-saved-api")).toBeNull();
+    fireEvent.click(await screen.findByTestId("run-review-api"));
+    expect((await screen.findByTestId("install-newer")).textContent).toContain("Saved now (revision 4), by someone else:");
+    expect(screen.getAllByTestId("newer-line").map(line => line.textContent)).toEqual(["someone else's line"]);
+    expect(f.state.puts).toHaveLength(2);
+    f.close();
+  });
+  it("F2: a repository she reviewed and saved here is not offered to the one-press bar again, and one saved after the run began is offered through Review only", async () => {
+    const f = mount({ run: draftFixture() });
+    fireEvent.click(await screen.findByTestId("run-review-api"));
+    await screen.findByTestId("install-editor");
+    typeLines("npm ci\nmy reviewed edit");
+    fireEvent.click(screen.getByTestId("install-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(1));
+    f.state.view = { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 4, ["npm ci", "my reviewed edit"]), savedAt: "2026-11-29T13:30:00.000Z" } }, twoRepos().repos[1]] };
+    await f.query.invalidateQueries({ queryKey: ["environment", "payments"] });
+    expect((await screen.findByRole("button", { name: "Save web" }))).toBeTruthy();
+    expect(screen.getByTestId("run-reviewed-api")).toBeTruthy();
+    expect(screen.getByTestId("run-since-api").textContent).toContain("Saved since this run started.");
+    expect(screen.getByTestId("run-review-api")).toBeTruthy();
+    expect(f.state.puts).toHaveLength(1);
+    f.close();
+  });
+  it("F2: a setup someone else saved after the run began is skipped by the bar", async () => {
+    const f = mount({ run: draftFixture(), view: { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 4, ["theirs"]), savedAt: "2026-11-29T14:00:00.000Z" } }, twoRepos().repos[1]] } });
+    expect((await screen.findByRole("button", { name: "Save web" }))).toBeTruthy();
+    expect(screen.getByTestId("run-since-api")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("run-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(1));
+    expect(f.state.puts[0]!.path.endsWith("/web")).toBe(true);
+    f.close();
+  });
+  it("F3: before Get ready is pressed it says what the AI may cost, from the one copied constant", async () => {
+    const f = mount({ run: runView("none", []) });
+    expect((await screen.findByTestId("environment-ai-cost")).textContent).toBe("Uses your AI budget only when an install step needs fixing: up to $3.00 for the run, $1.00 per repository.");
+    f.close();
+    const member = mount({ canEdit: false, run: runView("none", []) });
+    await screen.findByTestId("environment-headline");
+    expect(screen.queryByTestId("environment-ai-cost")).toBeNull();
+    member.close();
+  });
+  it("F4: a save whose outcome is unknown says Not confirmed and counts it apart; it never spins forever", async () => {
+    const f = mount({ run: draftFixture(), put: request => request.path.endsWith("/api") ? err(503, "RUNTIME_UNAVAILABLE", "unknown") : { status: 200, body: { repo: "web", revision: 1, digest: "b".repeat(64) } } });
+    fireEvent.click(await screen.findByTestId("run-save"));
+    expect((await screen.findByTestId("run-unknown-api")).textContent).toContain("Not confirmed");
+    expect(screen.getByTestId("run-save-summary").textContent).toBe("Saved 1 of 2; 1 not confirmed.");
+    expect(screen.queryByTestId("run-error-api")).toBeNull();
+    f.close();
+  });
+  it("F5: a start Code accepted but whose answer is lost shows the unknown-outcome words and the run is read again", async () => {
+    const f = mount({ run: runView("none", []), start: () => err(503, "RUNTIME_UNAVAILABLE", "The request's outcome is unknown. Check its status before trying again.") });
+    const reads = () => f.request.mock.calls.filter(([request]) => request.path === `${BASE}/environment/session` && request.method === "GET").length;
+    fireEvent.click(await screen.findByTestId("environment-get-ready"));
+    expect((await screen.findByTestId("environment-start-failed")).textContent).toContain("outcome is unknown");
+    const before = reads();
+    await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(before));
+    expect(reads()).toBeGreaterThanOrEqual(2);
+    f.close();
+  });
+  it("F6: the Terminal asks only for what came after the last command it has, and a failing run read says reconnecting", async () => {
+    const f = mount({ run: runView("running", [runRepo("api", "ready")]), journal: { entries: [{ n: 1, command: "npm ci", exitCode: 0 }, { n: 2, command: "npm test", exitCode: 0 }], hosts: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Show commands" }));
+    await screen.findAllByTestId("run-command");
+    expect(f.state.journals[0]).toBe(`${BASE}/environment/session/journal?after=0`);
+    await waitFor(() => expect(f.state.journals.length).toBeGreaterThanOrEqual(2), { timeout: 6000 });
+    expect(f.state.journals[1]).toBe(`${BASE}/environment/session/journal?after=2`);
+    f.state.run = () => err(500, "INTERNAL", "x") as never;
+    await f.query.invalidateQueries({ queryKey: ["environment", "payments", "run"], exact: true });
+    expect((await screen.findByTestId("run-reconnecting")).textContent).toMatch(/^Updated \d\d:\d\d, reconnecting$/u);
+    f.close();
+  }, 15000);
+  it("F7: one malformed draft line is dropped alone, the draft is marked, and it is saved only through Review, never in one press", async () => {
+    const f = mount({ run: runView("done", [runRepo("api", "ready", { draft: { install: [lineOf("npm ci"), { nonsense: true }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } })]) });
+    expect((await screen.findByTestId("run-draft-api")).textContent).toContain("npm ci");
+    expect(screen.getByTestId("run-damaged-api")).toBeTruthy();
+    expect(screen.queryByTestId("run-save")).toBeNull();
+    fireEvent.click(screen.getByTestId("run-review-api"));
+    expect((await screen.findByTestId<HTMLTextAreaElement>("install-text")).value).toBe("npm ci");
+    expect(f.state.puts).toHaveLength(0);
+    f.close();
+  });
+  it("F7: a draft whose install list is all malformed never saves an empty install over a saved setup", async () => {
+    const f = mount({ run: runView("done", [runRepo("api", "ready", { draft: { install: [{ bad: 1 }, 5], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } })]) });
+    await screen.findByTestId("run-damaged-api");
+    expect(screen.queryByTestId("run-save")).toBeNull();
+    expect(f.state.puts).toHaveLength(0);
     f.close();
   });
 });
