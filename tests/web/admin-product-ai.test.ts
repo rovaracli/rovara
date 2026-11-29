@@ -13,7 +13,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { readProductAi, usdToMicros } from "../../packages/ui/src/api/admin-product-ai.js";
-import { visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -39,9 +38,6 @@ async function open(project = "web") {
 }
 
 describe("product AI keys page", () => {
- it("is a link in AI and connections", () => {
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "ai")!.links.map(link => link.label)).toContain("Product AI keys");
- });
  it("reads only the shape it expects", () => {
   expect(readProductAi({ ...view(true), key: { connected: true, updatedAt: "x" }, evalBudget: "nope" })).toMatchObject({ key: { connected: true }, evalBudget: { calls: 400, costMicros: 4_000_000 } });
   expect(() => readProductAi({ project: "web" })).toThrow();

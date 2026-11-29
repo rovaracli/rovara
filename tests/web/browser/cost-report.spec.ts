@@ -46,13 +46,14 @@ async function violations(page: Page): Promise<string[]> {
 test("Cost and time says it is not connected yet while Code has no report, and the nav has the link", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.costReport);
-  // SELECTOR (WIRING-1B): the rebuilt page is titled "Money" (its Report tab); the nav link is still "Cost and time".
-  await expect(admin.heading("Money")).toBeVisible();
+  // SELECTOR (WIRING-1B): the page is titled "Reports" (the Spending > Reports tab).
+  await expect(admin.heading("Reports")).toBeVisible();
   // SELECTOR: Code has no report yet (501): the rebuilt page says so in one quiet held line and draws no number, instead of the old "isn't connected to Rovara Code yet" card.
   await expect(page.getByText("Rovara can't read this here yet.")).toBeVisible();
   await expect(admin.loading).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(admin.link("Cost and time")).toHaveAttribute("aria-current", "page");
+  await expect(admin.link("Spending")).toHaveAttribute("aria-current", "page");
+  await expect(admin.tab("Reports")).toHaveAttribute("aria-selected", "true");
 });
 
 test("Cost and time draws the four numbers, by feature with No feature last, by project, and a feature's page", async ({ page }) => {
@@ -82,8 +83,8 @@ test("Cost and time draws the four numbers, by feature with No feature last, by 
   await expect(tasks).toContainText("Task 1");
   // The pull-request link and the Back link are restored (WIRING-1).
   await expect(tasks.getByRole("link", { name: "1 merged of 1" }).first()).toHaveAttribute("href", "https://github.com/acme/web/pull/1");
-  await page.getByRole("link", { name: "Back to Cost and time" }).click();
-  await expect(admin.heading("Money")).toBeVisible();
+  await page.getByRole("link", { name: "Back to Reports" }).click();
+  await expect(admin.heading("Reports")).toBeVisible();
 });
 
 test("a filter narrows the report and the CSV is what it shows", async ({ page }) => {
@@ -156,7 +157,7 @@ test("at the narrowest admin width the page does not scroll sideways, and on a p
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(ROUTES.admin.costReport);
-  await expect(admin.heading("Money")).toBeVisible();
+  await expect(admin.heading("Reports")).toBeVisible();
   await expect(admin.table("Cost and time by feature")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.emulateMedia({ colorScheme: "dark" });

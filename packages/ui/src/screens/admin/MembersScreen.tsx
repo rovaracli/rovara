@@ -1,6 +1,6 @@
 import { viewerTime } from "../../design/viewer-time.js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppOrgMembersResponseReaderSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
@@ -62,7 +62,7 @@ export function MembersScreen() {
  return <section aria-busy={read.isFetching}>
   {!fatal && removalReceipt !== undefined && <p role="status">{removalReceipt}</p>}
   {!fatal && receipt?.scope === scope && <p ref={receiptElement} tabIndex={-1} role="status">{receipt.kind === "denied" ? "Role change refused. Company access was checked again." : <><VisibleText text={`${receipt.person}: company role verified: ${roleNames[receipt.role]}.`} /> Checked at <time dateTime={receipt.checkedAt}>{viewerTime(new Date(receipt.checkedAt))}</time>.</>}</p>}
-  <PageHeader focusOnMount title="People" description="Company membership and sign-in methods. Project access also depends on project roles." actions={<Link to={"/app/admin/people/roles" + (search ? "?q=" + encodeURIComponent(search) : "")}>Roles explained</Link>} />
+  <PageHeader focusOnMount title="People" description="Company membership and sign-in methods. Project access also depends on project roles." />
   <WhoCanDoWhat />
   {(role === "owner" || role === "admin") && read.data !== undefined && <PendingHandOvers scope={scope} self={{ developerId, name: members.find(person => person.developerId === developerId)?.name ?? "you" }} people={members.map(person => ({ developerId: person.developerId, name: person.name }))} onFinished={text => { setRemovalReceipt(text);void read.refetch(); }} />}
   {read.isPending ? <Skeleton label="Loading company members" /> : fatal ? <div><p role="alert">{read.error instanceof ApiError && read.error.status === 403 ? "You don't have permission to view company members." : "Couldn't load company members. Try again."}</p><Button onClick={() => { void read.refetch(); }}>Try again</Button></div> : <>

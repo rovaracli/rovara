@@ -30,7 +30,7 @@ it("shows only known-failing policy and leaves model defaults in the consolidate
  expect(kf.textContent).toContain("One currently authorized project maintainer");
  expect(kf.textContent).not.toMatch(/two people|signed in within/iu);
  expect(kf.querySelector("button")).toBeNull();
- expect(screen.getByRole("link", { name: "Back to AI models" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+ expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
  expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/org/model-selection-policy")).toBe(false);
  await expectNoAxeViolations(ui.container);
  ui.unmount();router.dispose();query.clear();

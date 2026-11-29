@@ -12,7 +12,7 @@ export const ROUTES = {
   account: "/app/account",
   /** Setup's company "AI and spending" step (the full payer / model / monthly-limit form). */
   setupAiStep: "/app/onboard?step=ai",
-  /** The admin area (Hybrid 1, DEC 223): five groups in a sidebar. */
+  /** The admin area: seven sections in a sidebar, each with tabs. */
   admin: {
     home: "/app/admin", people: "/app/admin/people", invites: "/app/admin/invites",
     spending: "/app/admin/money/budgets", peopleLimits: "/app/admin/money/people", spendingLimits: "/app/admin/money/limits", costReport: "/app/admin/money/report", costFeature: (id: string) => `/app/admin/money/report/features/${id}`, settings: "/app/admin/settings", howWeWork: "/app/admin/how-we-work", projects: "/app/admin/projects", audit: "/app/admin/audit", aiSpending: "/app/admin/ai-spending",

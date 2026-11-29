@@ -59,7 +59,7 @@ describe('G2 R1/R4/R5 read evidence', () => {
   expect(screen.queryByText(/Read from Rovara/u)).toBeNull();
   const line = document.querySelector('.g2-reconnecting');
   const above = line?.previousElementSibling;
-  expect(above?.matches(path === '/app/admin/money/report?range=all' ? 'nav[aria-label=Money]' : 'header.rv-page-header')).toBe(true);
+  expect(above?.matches('header.rv-page-header')).toBe(true);
   if (path.includes('product-ai')) {
    expect(screen.getByText('Key connected')).toBeTruthy();
    expect(screen.getByRole('heading', { level: 1 }).closest('header')?.textContent).toContain('1 project · 1 with a key');

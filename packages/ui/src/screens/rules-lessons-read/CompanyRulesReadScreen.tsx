@@ -10,5 +10,5 @@ export function CompanyRulesReadScreen() {
    <Row label="Project instructions"><Fact>Instructions in a project&#8217;s repo apply only to that project.</Fact><Fact>A project&#8217;s How we work page explains its repository instructions and the checks that apply.</Fact></Row>
    <Row label="Other company rules"><Held>We can&#8217;t tell yet. Company locks and editing aren&#8217;t available here.</Held></Row>
   </Rows>
-  <p className="g4-quiet g4-foot">Project rules are on each project&#8217;s How we work page, which says that these apply on top. A task keeps the versions it started with. <Link to="/app/admin/ai-spending#ai-models">Back to AI models</Link></p></Block></div>;
+  <p className="g4-quiet g4-foot">Project rules are on each project&#8217;s How we work page, which says that these apply on top. A task keeps the versions it started with. <Link to="/app/admin/ai-spending#ai-models">AI models for each step</Link></p></Block></div>;
 }

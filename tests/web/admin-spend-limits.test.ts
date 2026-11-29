@@ -11,7 +11,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { SPEND_LIMIT_TABLES, limitPath, parseUsd, readPeopleNames, readSpendLimits } from "../../packages/ui/src/api/admin-spend-limits.js";
-import { visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -40,10 +39,6 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("Spending limits page", () => {
- it("is a link in Money for owners and admins, and never for a member", () => {
-  for (const role of ["owner", "admin"] as const) expect(visibleAdminGroups(role, false).find(group => group.id === "money")!.links.map(link => link.label)).toContain("Spending limits");
-  expect(visibleAdminGroups("member", false).flatMap(group => group.links.map(link => link.label))).not.toContain("Spending limits");
- });
 
  it("reads only the shape it expects, and parses a typed amount strictly", () => {
   expect(readSpendLimits(body()).lists["projects"]).toEqual([{ id: "web", monthlyUsd: 40, version: 2 }]);
@@ -63,7 +58,6 @@ describe("Spending limits page", () => {
    expect(document.body.textContent).toMatch(/limit on the agents' AI spending/u);
    expect(document.body.textContent).toMatch(/do not apply to a project's product AI or to lessons' learning/u);
   } finally { f.close(); }
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "money")!.links.find(link => link.label === "Spending limits")!.blurb).toMatch(/agents' AI spending/u);
  });
  it("shows the defaults read-only with the per-task default and a link to the project pages, and the two tables", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));

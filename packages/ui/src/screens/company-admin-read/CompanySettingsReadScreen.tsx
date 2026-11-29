@@ -14,8 +14,6 @@ import { StatusChip } from "../../design/StatusChip.js";
 import { TextArea } from "../../design/TextArea.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { CompanyUpkeep } from "../setup/wiki/CompanyUpkeep.js";
-import { KnowledgeStays } from "../admin/settings/KnowledgeStays.js";
-import { OutboundAddresses } from "../admin/settings/OutboundAddresses.js";
 import { GatewayReadinessBanner } from "../admin/spending/GatewayReadiness.js";
 import { useCompanyReadScope } from "./ReadEntry.js";
 import { ReadState, readIsStale } from "./ReadState.js";
@@ -45,8 +43,8 @@ function RuleList({ rules, compareTo, onlyHere }: { rules: readonly Rule[]; comp
 }
 // One home each: every row opens the live page that edits it.
 const edited: readonly (readonly [string, string, string])[] = [
- ["Money", "Limits, who pays, the report", "/app/admin/money/budgets"],
- ["People", "People, roles, invites", "/app/admin/people"],
+ ["Spending", "Limits, who pays, the report", "/app/admin/money/budgets"],
+ ["People and access", "People, roles, invites", "/app/admin/people"],
  ["Connections", "GitHub, Slack, Linear, AI provider", "/app/admin/connections"],
  ["Projects", "Project setup, working branches, allowed addresses and archiving", "/app/admin/projects"],
  ["How we work", "Company defaults for models, locks, learning and design review", "/app/admin/how-we-work"],
@@ -155,8 +153,6 @@ export function CompanySettingsReadScreen() {
   before={<NoticeLine notice={actions.notice} reload={() => { void read.refetch(); }} />}
   after={<>
    <section className="rv-car-card" aria-labelledby="company-settings-upkeep"><h2 id="company-settings-upkeep">Nightly upkeep for the company</h2><p className="rv-car-lede">One choice for every project.</p><CompanyUpkeep /></section>
-   <KnowledgeStays />
-   <OutboundAddresses />
    <ReadSection title="Edited elsewhere, one home each">
     <Rows>{edited.map(([where, what, to]) => <li key={where}><Link to={to} aria-label={where}><p><span aria-hidden="true" className="rv-car-dash">&ndash;</span>{what}</p><span className="rv-car-row-side"><span className="rv-car-row-label">{where}</span><Chevron /></span></Link></li>)}</Rows>
    </ReadSection>

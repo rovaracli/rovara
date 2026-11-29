@@ -1,7 +1,8 @@
-import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
+import { Link, Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { type AppNav } from "@agentx/contracts/web";
 import { NotFound } from "./shell/NotFound.js";
 import { RouteError } from "./shell/ErrorBoundary.js";
+import { AdminComingLater } from "./screens/admin/AdminComingLater.js";
 import { companyAdminReadRoute, type CompanyAdminReadPath } from "./routes/company-admin-read-routes.js";
 import { accountSetupReadRoutes } from "./routes/account-setup-read-routes.js";
 import { companyMoneyAiReadRoute, type CompanyMoneyAiReadPath } from "./routes/company-money-ai-read-routes.js";
@@ -72,7 +73,13 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "how-we-work", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).CompanyRulesPage }) },
  { path: "how-we-work/recipes", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).SetupRecipesPage }) }, { path: "connections", lazy: async () => ({ Component: (await import("./screens/admin/connections/ConnectionsScreen.js")).ConnectionsScreen }) },
  // Lane C2: read-only company audit.
- g1("audit"), { path: "*", element: <NotFound /> }] });
+ g1("audit"),
+ // Tabs the Admin mock has and no page backs yet: each says plainly that it is coming.
+ { path: "money/alerts", element: <AdminComingLater title="Alerts">Alerts tell the right people when the company, a project or a person gets close to a limit or reaches it, and when spend is unusual.</AdminComingLater> }, { path: "people/teams", element: <AdminComingLater title="Teams">Teams of people, each with a lead, for team limits and team reports.</AdminComingLater> }, { path: "people/sign-in", element: <AdminComingLater title="Sign-in">Single sign-on, provisioning, verified domains, break-glass owners and session length.</AdminComingLater> },
+ { path: "people/api-keys", element: <AdminComingLater title="API keys">{<>Every key in the company, with its owner, what it can do and when it was last used, will be listed here. Your own keys are on <Link to="/app/account/automation-keys">your Account page</Link>.</>}</AdminComingLater> },
+ { path: "audit/agent-runs", element: <AdminComingLater title="Agent runs">One record per agent run: who asked, who approved, what it touched, what it ran and what it cost.</AdminComingLater> }, { path: "audit/export", element: <AdminComingLater title="Export and retention">Where audit events are sent, how long they are kept, and how to check they were not changed.</AdminComingLater> },
+ { path: "data", lazy: async () => ({ Component: (await import("./screens/admin/DataAndPrivacyScreen.js")).DataAndPrivacyScreen }) },
+ { path: "*", element: <NotFound /> }] });
  if (features.chains) children.push({ path: "chains/*", element: <Page title="Chains" /> });
  if (features.describe) children.push({ path: "describe", element: <Page title="Describe an agent" /> });
  children.push({ path: "*", element: <NotFound /> });

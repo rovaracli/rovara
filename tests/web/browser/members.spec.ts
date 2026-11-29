@@ -97,7 +97,7 @@ test("an open role dialog and its refusal survive a narrow window, a focus and a
   await page.getByRole("button", { name: "Close dialog" }).click();
 });
 
-test("Roles explained shows the same who-can-do-what table", async ({ page }) => {
+test("The Roles tab shows the same who-can-do-what table", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.people + "/roles");
   await expect(admin.table("Who can do what")).toContainText("Owner");

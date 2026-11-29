@@ -5,7 +5,7 @@ import { mount } from './harness.js';
 import { FEATURE, scope, report, reply } from './fixtures.js';
 describe('G2 canonical read leaves', () => {
  it.each([
-  ['/app/admin/money/report?range=all', 'Money', 'Refunds'],
+  ['/app/admin/money/report?range=all', 'Reports', 'Refunds'],
   [`/app/admin/money/report/features/${FEATURE}?range=all`, 'Manage features', 'Handle duplicate refunds'],
   ['/app/admin/ai-spending', 'AI and spending', 'fixture-model'],
   ['/app/admin/ai-spending/order', 'Order of AI sources', 'Your Anthropic key'],
@@ -25,7 +25,7 @@ describe('G2 canonical read leaves', () => {
   await screen.findByText('Handle duplicate refunds');
   expect(f.router.state.location.search).toContain('project=web');
   await waitFor(() => expect(f.requests.some(r => r.path.endsWith('?project=web&origin=web&state=open&path=quick'))).toBe(true));
-  expect(screen.getByRole('link', { name: 'Report' }).getAttribute('href')).toBe('/app/admin/money/report?range=all&project=web&origin=web&state=open&path=quick');
+  expect(screen.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/app/admin/money/report?range=all&project=web&origin=web&state=open&path=quick');
  });
  it.each([
   ['/app/admin/money/report?range=last-90', 'Refunds'],

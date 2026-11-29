@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// L4-JA7: "Knowledge stays in Rovara" on Company settings (owners and admins) and "Local coding tools can fetch lessons" on Project settings. Each reads Code's answer through Cloud, sets the ONE choice as the body and
-// nothing else, says only fixed words, and draws nothing while Code serves no such route or the setting cannot be read. The switch on Company settings carries the one fixed sentence the knowledge tools say.
+// L4-JA7: "Knowledge stays in Rovara" on Data and privacy (owners and admins) and "Local coding tools can fetch lessons" on Project settings. Each reads Code's answer through Cloud, sets the ONE choice as the body and
+// nothing else, says only fixed words, and draws nothing while Code serves no such route or the setting cannot be read. The switch on Data and privacy carries the one fixed sentence the knowledge tools say.
 import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
@@ -40,13 +40,13 @@ function mountCompany(role: "owner" | "admin", respond: (r: ApiRequest) => ApiRe
  const identity = AppMeResponseSchema.parse({ developer: { id: me, name: "Priya", orgRole: role }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] });
  const f = fakeHost(async r => (r.path === "/v1/app/nav" ? ok(nav) : r.path === "/v1/app/me" ? ok(identity) : r.path === KNOWLEDGE_STAYS_PATH ? respond(r) : r.path === "/v1/app/org/settings" ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : ok({})));
  const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
- const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/admin/settings"] });
+ const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/admin/data"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...f, ...ui, close: () => { ui.unmount(); router.dispose(); query.clear(); cleanup(); } };
 }
 const writes = (f: { request: { mock: { calls: Array<[ApiRequest]> } } }) => f.request.mock.calls.map(([r]) => r).filter(r => r.method !== "GET");
 
-describe("Knowledge stays in Rovara on Company settings", () => {
+describe("Knowledge stays in Rovara on Data and privacy", () => {
  it("shows the company's switch off with what it means, and on with the one fixed sentence", async () => {
   const off = mountCompany("owner", () => ok({ stays: false }));
   try {
@@ -93,11 +93,11 @@ describe("Knowledge stays in Rovara on Company settings", () => {
   for (const answer of [NOT_ON_CODE, ok({ nope: 1 }), ok({ stays: "yes" }), { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } }]) {
    const f = mountCompany("owner", () => answer);
    try {
-    await screen.findByRole("heading", { name: "Company settings" });
+    await screen.findByRole("heading", { name: "Data and privacy", level: 1 });
     await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === KNOWLEDGE_STAYS_PATH)).toBe(true));
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(screen.queryByTestId("knowledge-stays")).toBeNull();
-    expect(screen.getByTestId("company-upkeep")).toBeTruthy();
+    expect(screen.getByText(/coming in a later update/u)).toBeTruthy();
    } finally { f.close(); }
   }
  });

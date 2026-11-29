@@ -12,7 +12,6 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { readAgentAi } from "../../packages/ui/src/api/admin-agent-ai.js";
 import { Endpoint, parseEndpointModels } from "../../packages/ui/src/screens/admin/agent-ai/AgentAiScreen.js";
-import { visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { ProjectScopeContext } from "../../packages/ui/src/screens/admin/admin-context.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
@@ -38,11 +37,6 @@ function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<A
 const view = (source: string | null, version: number, keyConnected: boolean | null = true) => ({ source, version, canChange: true, anthropicKeyConnected: keyConnected, choices: [{ source: "rovara", available: true }, { source: "anthropic_key", available: true }, { source: "bedrock_byo", available: false }] });
 
 describe("AI for your agents page", () => {
- it("uses the single AI and spending navigation home", () => {
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "ai")!.links.map(link => link.label)).toContain("AI and spending");
-  expect(visibleAdminGroups("admin", false).find(group => group.id === "ai")?.links.map(link => link.label) ?? []).toContain("AI and spending");
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "ai")!.links.map(link => link.label)).not.toContain("AI for your agents");
- });
  it("reads only the shape it expects", () => {
   expect(readAgentAi({ ...view("rovara", 3), choices: [{ source: "rovara", available: true }, { source: "bedrock_byo", available: "yes" }, { source: "<b>", available: true }], anthropicKeyConnected: "no" }))
    .toEqual({ source: "rovara", effectiveSource: null, sourceIsDefault: false, version: 3, available: { rovara: true, anthropic_key: false, bedrock_byo: false, openai_key: false, openrouter_key: false, custom_endpoint: false }, anthropicKeyConnected: null, listed: ["rovara", "anthropic_key", "bedrock_byo"], openaiKeyConnected: null, openrouterKeyConnected: null, endpointConnected: null, keysRevision: null });

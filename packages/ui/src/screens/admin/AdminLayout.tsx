@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Box, Container, Flex, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text, ThemeIcon } from "@mantine/core";
-import { Building2, LayoutGrid } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Box, Container, Flex, Group, NavLink as MantineNavLink, ScrollArea, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
+import { Building2 } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
@@ -11,7 +11,7 @@ import { PageHeader } from "../../design/PageHeader.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
-import { visibleAdminGroups } from "./admin-nav.js";
+import { activeAdminTab, visibleAdminSections } from "./admin-nav.js";
 import "./admin.css";
 import { useAdminContext as scopedAdminContext, type AdminContext } from "./admin-context.js";
 export function useAdminContext() { return scopedAdminContext(); }
@@ -34,7 +34,7 @@ function AdminView() {
  // Remembered once the page has been shown on a large screen: from then on a narrow window only hides it (see the return below); a phone that never had a large screen never mounts it, so reads that are not made on phones are still not made.
  const [wasLarge, setWasLarge] = useState(largeScreen);
  if (largeScreen && !wasLarge) setWasLarge(true);
- const location = useLocation();
+ const location = useLocation(), navigate = useNavigate();
  const modelOnly = /^\/app\/admin\/(?:ai-spending|models(?:\/[^/]+)?|agent-ai|learning-ai|second-review)\/?$/u.test(location.pathname);
  const supported = host.kind === "web" && (host.features.admin || modelOnly);
  // A cached navigation role is not authority to open the directory. Recheck on entry and window focus.
@@ -45,44 +45,46 @@ function AdminView() {
  const role = identity.data?.developer.orgRole;
  // Lane C: the permitted waiting queue is also available to ordinary members.
  const companyAdmin = role === "owner" || role === "admin";
- const waitingOnly = location.pathname === "/app/admin/waiting" && role === "member";
+ const waitingOnly = role === "member" && activeAdminTab(visibleAdminSections("member"), location.pathname)?.tab.members === true;
  const allowed = supported && identity.isSuccess && (companyAdmin || waitingOnly || (modelOnly && role === "member"));
  useEffect(() => {
   // Access lost (or not yet proven): drop the whole admin cache area, lane B project data included. Only the identity check that decides access is kept, or this purge would cancel the recheck itself.
   if (!allowed || (modelOnly && !companyAdmin)) { const adminData = { queryKey: ["admin"], predicate: (entry: { queryKey: readonly unknown[] }) => entry.queryKey[1] !== "identity" }; void query.cancelQueries(adminData); query.removeQueries(adminData); }
  }, [allowed, modelOnly, companyAdmin, query]);
- if (supported && identity.isPending) return <section className="rv-admin-plain" aria-label="Administration access" aria-busy="true"><Skeleton label="Checking administration access" /></section>;
- if (!allowed || identity.data === undefined) return <section className="rv-admin-plain"><PageHeader focusOnMount title="Administration unavailable" /><p>Administration is available to company owners and admins in the web app.</p>{identity.isSuccess && role === "member" && <OwnRoleReceipt key={`${location.pathname}:${identity.data.org.orgId}:${identity.data.developer.id}`} initial={ownReceipt} />}<NavLink to="/app">Go to Home</NavLink>{supported && identity.isError && <><p role="alert">{identity.dataUpdatedAt > 0 ? "Couldn't re-check your administration access. Try again." : "Couldn't verify your administration access. Try again."}</p><Button onClick={() => { void identity.refetch(); }}>Try again</Button></>}</section>;
+ if (supported && identity.isPending) return <Box component="section" px="xl" py={40} aria-label="Administration access" aria-busy="true"><Skeleton label="Checking administration access" /></Box>;
+ if (!allowed || identity.data === undefined) return <Box component="section" px="xl" py={40}><PageHeader focusOnMount title="Administration unavailable" /><p>Administration is available to company owners and admins in the web app.</p>{identity.isSuccess && role === "member" && <OwnRoleReceipt key={`${location.pathname}:${identity.data.org.orgId}:${identity.data.developer.id}`} initial={ownReceipt} />}<NavLink to="/app">Go to Home</NavLink>{supported && identity.isError && <><p role="alert">{identity.dataUpdatedAt > 0 ? "Couldn't re-check your administration access. Try again." : "Couldn't verify your administration access. Try again."}</p><Button onClick={() => { void identity.refetch(); }}>Try again</Button></>}</Box>;
  const outlet = <Outlet context={{ orgId: identity.data.org.orgId, company: identity.data.org.name, developerId: identity.data.developer.id, role, checking: identity.isFetching } satisfies AdminContext} />;
  // A member reaches only the read-only model card, without the admin menu; owners and admins keep the full layout.
  if (modelOnly && !companyAdmin) return <Container className="rv-admin-surface" size={1280} py="xl">{outlet}</Container>;
- const groups = visibleAdminGroups(role === "owner" || role === "admin" ? role : "member", true);
+ const sections = visibleAdminSections(role === "owner" || role === "admin" ? role : "member"), here = activeAdminTab(sections, location.pathname), showTabs = here !== undefined && here.section.tabs.length > 1;
  // A window that gets narrow after the page was shown (or a screenshot tool that briefly makes it narrow) must not unmount the page: the layout stays mounted, only hidden, so an
  // open dialog, a picker or a half-typed form keeps its state, and the message shows beside it. Access is decided above: losing it still leaves the page.
- if (!largeScreen && !wasLarge) return <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>;
+ if (!largeScreen && !wasLarge) return <Box component="section" px="xl" py={40} data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></Box>;
  return <>
-  {!largeScreen && <section className="rv-admin-plain" data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></section>}
+  {!largeScreen && <Box component="section" px="xl" py={40} data-testid="admin-narrow"><PageHeader focusOnMount title="Administration" /><p>Open this on a larger screen to use it. <NavLink to="/app">Go to Home</NavLink></p></Box>}
   <Flex className="rv-admin" display={largeScreen ? "flex" : "none"} mih="100dvh" aria-busy={identity.isFetching}>
-   <Box component="nav" aria-label="Administration" className="rv-admin-nav" w="clamp(200px, 15vw, 224px)" flex="0 0 auto"
-    h="100dvh" pos="sticky" top={0} bg="var(--rv-bg-raised)">
+   <Box component="nav" aria-label="Administration" w="clamp(200px, 15vw, 224px)" flex="0 0 auto" h="100dvh" pos="sticky" top={0} bg="var(--rv-bg-raised)" style={{ borderInlineEnd: "1px solid var(--rv-border)" }}>
     <ScrollArea h="100%" scrollbars="y" type="auto">
      <Stack gap="xs" p="sm" py="xl">
-      <Group gap={9} wrap="nowrap" className="rv-admin-context">
+      <Group gap={9} wrap="nowrap" px={8} pb="sm">
        <ThemeIcon variant="light" size={32}><Building2 size={17} aria-hidden="true" /></ThemeIcon>
        <Box miw={0}><Text fw={600} size="sm">Administration</Text><Text size="xs" c="dimmed" truncate title={visibleText(identity.data.org.name)}><VisibleText text={identity.data.org.name} /></Text></Box>
       </Group>
-      {companyAdmin && <MantineNavLink component={NavLink} to="/app/admin" end label="Overview" leftSection={<LayoutGrid size={15} aria-hidden="true" />} />}
-      <Stack gap="md">
-       {groups.map(group => <Stack component="section" gap={2} key={group.id} aria-labelledby={`rv-admin-group-${group.id}`}>
-        <h2 id={`rv-admin-group-${group.id}`}>{group.title}</h2>
-        {group.links.map(link => <MantineNavLink key={link.to} component={NavLink} to={link.to} label={link.label} />)}
-       </Stack>)}
+      <Stack gap={2}>
+       {sections.map(section => <MantineNavLink key={section.id} component={Link} to={section.tabs[0]!.to} label={section.label} active={here?.section.id === section.id} aria-current={here?.section.id === section.id ? "page" : undefined} />)}
       </Stack>
+      <Text size="xs" c="dimmed" px={8} pt="sm">Each setting lives in one place. Other pages show it as &quot;Company policy&quot;.</Text>
      </Stack>
     </ScrollArea>
    </Box>
    <Box className="rv-admin-surface" miw={0} flex={1}>
-    <Container size={1360} px="var(--rv-page-gutter)" py="xl">{outlet}</Container>
+    <Container size={1360} px="var(--rv-page-gutter)" py="xl">
+     {showTabs && <Stack gap={4} mb="md"><Text component="p" fz={26} fw={600} lh={1.2}>{here.section.label}</Text><Text c="dimmed" maw="85ch">{here.section.blurb}</Text></Stack>}
+     {showTabs ? <Tabs activateTabWithKeyboard={false} value={here.tab.id} onChange={id => { const tab = here.section.tabs.find(item => item.id === id); if (tab !== undefined) void navigate(tab.to); }}>
+      <Tabs.List aria-label={here.section.label} mb="lg">{here.section.tabs.map(tab => <Tabs.Tab key={tab.id} value={tab.id}>{tab.label}</Tabs.Tab>)}</Tabs.List>
+      <Tabs.Panel value={here.tab.id} data-admin-tabbed="">{outlet}</Tabs.Panel>
+     </Tabs> : outlet}
+    </Container>
    </Box>
   </Flex>
  </>;

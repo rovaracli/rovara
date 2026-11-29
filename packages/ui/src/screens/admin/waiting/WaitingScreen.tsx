@@ -29,7 +29,7 @@ function waitingAge(createdAt: string, readAt: number) {
 const absent = (error: unknown) => error instanceof ApiError && (error.status === 501 || error.status === 404 || error.code === "NOT_ON_CODE_YET");
 function WaitingPanel<T>({ read, label, children }: { read: UseQueryResult<T>; label: string; children: (data: T) => ReactNode }) {
  if (read.error instanceof ApiError && read.error.status === 501 && read.error.code === "NOT_ON_CODE_YET") return <section aria-label={label}><p role="status">Not available on this Rovara yet.</p></section>;
- if (read.data === undefined && absent(read.error)) return <section aria-label={label}><p role="status">Nothing waiting.</p></section>;
+ if (read.data === undefined && absent(read.error)) return <section aria-label={label}><p role="status">Nothing is waiting. Every decision is in the audit log.</p></section>;
  return <ReadSection read={read} label={label}>{children}</ReadSection>;
 }
 interface WaitingRow { id: string; kind: string; createdAt: string; confirmUrl: string | undefined; amount?: number }

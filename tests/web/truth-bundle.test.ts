@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // TRUTH-BUNDLE (owner DEC 540: the product never claims a protection or shows a control it does not have). Each change has a screen test, and the removed sentence/box must not render.
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { ADMIN_GROUPS, visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
@@ -115,14 +114,10 @@ it("a failed copy says so in one sentence", async () => {
  app.close();
 });
 
-it("the Admin nav links Automation keys to the Account page that holds them, and a member still sees only the waiting queue", async () => {
- const labels = visibleAdminGroups("admin", false).flatMap(group => group.links);
- expect(labels.find(link => link.label === "Automation keys")?.to).toBe("/app/account/automation-keys");
- expect(visibleAdminGroups("member", false).flatMap(group => group.links.map(link => link.label))).toEqual(["Waiting for people"]);
- expect(ADMIN_GROUPS.flatMap(group => group.links).filter(link => link.to === "/app/account/automation-keys")).toHaveLength(1);
- const app = await mount("/app/admin");
- const nav = await screen.findByRole("navigation", { name: "Administration" });
- expect(within(nav).getByRole("link", { name: "Automation keys" }).getAttribute("href")).toBe("/app/account/automation-keys");
+it("the API keys tab says company-wide keys are not listed yet and links to the Account page that holds your own", async () => {
+ const app = await mount("/app/admin/people/api-keys");
+ const link = await screen.findByRole("link", { name: "your Account page" });
+ expect(link.getAttribute("href")).toBe("/app/account/automation-keys");
  app.close();
 });
 
