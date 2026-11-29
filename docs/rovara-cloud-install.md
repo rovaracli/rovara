@@ -65,12 +65,13 @@ the errors are listed in the deploy step's log.
 Cloud has its own release pipeline, `rovara-cloud-release` (stack `rovara-cloud-release-pipeline`, `CloudReleaseStack` in
 `infra/lib/cloud-release-pipeline.ts`; #381). It is independent of Rovara Code. It reads no Code source, commit, check or
 install, and it never deploys the model gateway: Code's release deploys that. A `vX.Y.Z` tag on `cloud/next` releases
-Cloud's web and app stacks to beta, then to production, each after its own approval.
+Cloud's web and app stacks to beta, then to production. Beta deploys on its own once its preflight passes; production waits
+for a person's approval.
 
 ```mermaid
 flowchart LR
   T[vX.Y.Z tag<br/>on cloud/next] --> S[Source:<br/>PrepLabsAI/Rovara-cloud]
-  S --> BP[Beta preflight<br/>read-only] --> BA{Approve<br/>beta} --> BD[Beta deploy<br/>change sets] --> BR[Beta proof<br/>then last good]
+  S --> BP[Beta preflight<br/>read-only] --> BD[Beta deploy<br/>change sets] --> BR[Beta proof<br/>then last good]
   BR --> PP[Production preflight<br/>joins beta's proof] --> PA{Approve<br/>production} --> PD[Production deploy] --> PR[Production proof<br/>then last good]
 ```
 
@@ -97,10 +98,11 @@ weaker rules with it, and a tag cut before the pipeline existed can still be rel
 
   It then previews the web and app change sets and runs `change-set-integrity` and `protected` on them. A pushed tag
   older than what the environment runs is refused: a rollback is started by hand.
-- **Approve.** A person approves each environment's run. The message names the release (`#{BetaPreflight.SUMMARY_LINE}`).
-  The promotion summary, gates and change sets are in the preflight's build log. Production's preflight takes beta's
-  *proof* state, so production can only run a tag whose beta proof passed in the same execution.
-- **Deploy.** It executes exactly the change sets the preflight made and that were approved: same id, same template hash.
+- **Approve** (production only). A person approves production's run. The message names the release
+  (`#{ProductionPreflight.SUMMARY_LINE}`). The promotion summary, gates and change sets are in the preflight's build log.
+  Beta has no approval: its deploy starts when its preflight passes. Production's preflight takes beta's *proof* state,
+  so production can only run a tag whose beta proof passed in the same execution.
+- **Deploy.** It executes exactly the change sets the preflight made (for production, the ones a person approved): same id, same template hash.
   The release check runs around them: while the change sets execute, `CloudUrl` is asked for `/app` and `/v1/web/me`
   every second, and any 5xx or failed connection fails the release.
 - **Proof.** `web-live` checks three things:
@@ -148,7 +150,7 @@ after a change to `cloud-release-pipeline.ts`: the pipeline never deploys itself
 git tag v<x.y.z> origin/cloud/next && git push origin v<x.y.z>
 ```
 
-Approve beta in the CodePipeline console, check its proof, then decide on production.
+Beta deploys by itself. Check its proof in the CodePipeline console, then approve production.
 
 - **A check-only run** (the first run in each environment, or any time). Start it by hand on the commit of the tag that is
   live, with `PIPELINE_MODE=adopt`. CodePipeline names a source revision by commit only, and the stage CLI releases
@@ -167,7 +169,7 @@ Approve beta in the CodePipeline console, check its proof, then decide on produc
   `node ops/pipeline/stage.ts <env> rollback-plan` (with `ROVARA_EXPECTED_DEPLOY_ACCOUNT` and `AWS_REGION` set)
   prints the exact command. It checks the target against the trunk, what is live, and the rollback
   floors (`ops/pipeline/rollback-floors.json`), which the preflight checks again. A rollback deploys web and app only,
-  beta first, each after its own approval.
+  beta first, then production after its approval.
 
 ### Cutover from Code's pipeline (#381)
 
@@ -190,8 +192,8 @@ scripts. Do these steps in order, so that two pipelines never deploy Cloud's sta
    `rovara-cloud-beta-release`. The beta gateway repository's policy still holds a `ProductionReleasePull` statement that
    names the deleted production build role and grants nothing; remove it the next time that policy is edited.
 3. **Deploy `rovara-cloud-release`** (above). Run it once in check-only mode on the tag that is live. Beta first:
-   approve beta, and check its proof. Then do the same for production.
-4. **Tag the first release through it.** Approve beta, check the proof, then decide on production.
+   it runs without an approval; check its proof. Then approve production.
+4. **Tag the first release through it.** Beta deploys by itself; check the proof, then decide on production.
 
 Keep the old pipeline's records, `/rovara-cloud/<env>/release/last-good`. Code's gateway release reads them once,
 read-only, as its handover check. This pipeline never reads or writes them.

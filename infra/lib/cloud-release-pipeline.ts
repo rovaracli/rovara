@@ -44,11 +44,11 @@ export const CLOUD_RELEASE_SOURCE_ACTION = "GitHub";
 /** The environments it deploys, in order: beta first, production only after beta's proof in the same execution. */
 export const CLOUD_RELEASE_ENVIRONMENTS = ["beta", "production"] as const;
 export type CloudReleaseEnvironment = (typeof CLOUD_RELEASE_ENVIRONMENTS)[number];
-/** The stage CLI's steps each environment runs (ops/pipeline/stage.ts), in order; the approval sits between preflight and web-app. */
+/** The stage CLI's steps each environment runs (ops/pipeline/stage.ts), in order; production's approval (beta has none) sits between preflight and web-app. */
 export const CLOUD_RELEASE_STEPS = ["preflight", "web-app", "proof"] as const;
 /** The pipeline variable a hand-started run sets: release (the default), adopt (check-only: every change set must be empty) or rollback (an older tag, declared). */
 export const CLOUD_RELEASE_MODE_VARIABLE = "PIPELINE_MODE";
-/** What each preflight exports (ops/pipeline/lib/summary.ts renderExports, and PIPELINE_SHA from the build commands); the approval names SUMMARY_LINE. */
+/** What each preflight exports (ops/pipeline/lib/summary.ts renderExports, and PIPELINE_SHA from the build commands); production's approval names SUMMARY_LINE. */
 export const CLOUD_RELEASE_EXPORTED_VARIABLES = ["CLOUD_TAG", "CLOUD_SHA", "CLOUD_MODE", "SUMMARY_LINE", "PIPELINE_SHA"] as const;
 /**
  * The pipeline tree: the stage CLI, its gates and its rules (rollback floors, protected list, gate policy) always run from the trunk, never from the tag being released (the
@@ -90,7 +90,7 @@ export const CLOUD_RELEASE_INSTALL_COMMANDS: readonly string[] = [
 
 /**
  * The build commands: no release logic here, the stage CLI does it all. Around it: the step is one of the three; the previous action's state is found by its artifact NAME
- * (CodeBuild puts a secondary input at $CODEBUILD_SRC_DIR_<name>); the preflight must leave its exports file (the approval names its summary line).
+ * (CodeBuild puts a secondary input at $CODEBUILD_SRC_DIR_<name>); the preflight must leave its exports file (production's approval names its summary line).
  */
 export function cloudReleaseBuildCommands(environment: CloudReleaseEnvironment): string[] {
   return [
@@ -120,13 +120,13 @@ export function cloudReleaseBuildSpec(environment: CloudReleaseEnvironment): cod
 }
 
 /**
- * Cloud's own release pipeline (#381): a vX.Y.Z tag on cloud/next releases Cloud's web and app stacks to beta, then to production, each after its own approval.
+ * Cloud's own release pipeline (#381): a vX.Y.Z tag on cloud/next releases Cloud's web and app stacks to beta, then to production; production waits for a person's approval, beta does not.
  * Nothing in it reads, pins, waits on or deploys Rovara Code, and nothing deploys the model gateway (Code's release deploys it):
  *
  *   Source (the pushed tag, PrepLabsAI/Rovara-cloud only)
  *   -> Beta:       Preflight (read-only: tag on the trunk, gitleaks, own-key backfill, contract drift on the pinned snapshot, rollback floor; change sets previewed and checked)
- *                  -> Approve -> Deploy (the previewed change sets, with the release check) -> Proof (web-live; then last-good)
- *   -> Production: the same, joining only beta's proof of the same execution.
+ *                  -> Deploy (the previewed change sets, with the release check) -> Proof (web-live; then last-good)
+ *   -> Production: the same, with an Approve (a person) between Preflight and Deploy, joining only beta's proof of the same execution.
  *
  * Every step is the stage CLI (`node ops/pipeline/stage.ts <env> <step>`), run from the trunk (the pipeline tree, pinned by beta's preflight), never from the tag it
  * releases, which it builds as the candidate. A hand-started run with PIPELINE_MODE=adopt is the check-only run (every change
@@ -248,16 +248,18 @@ export class CloudReleaseStack extends Stack {
           },
         });
       };
+      // Only production waits for a person (owner decision 2026-11-29): beta's preflight is read-only, so beta goes straight on to its deploy and proof.
+      const approve = environment === "production";
       return {
         stageName: title,
         actions: [
           run("preflight", "Preflight", 1),
-          new actions.ManualApprovalAction({
+          ...(approve ? [new actions.ManualApprovalAction({
             actionName: "Approve", runOrder: 2,
             additionalInformation: `Deploy #{${title}Preflight.SUMMARY_LINE} to Rovara Cloud ${environment}. The preflight's promotion summary, gates and change sets are in its build log.`,
-          }),
-          run("web-app", "Deploy", 3),
-          run("proof", "Proof", 4),
+          })] : []),
+          run("web-app", "Deploy", approve ? 3 : 2),
+          run("proof", "Proof", approve ? 4 : 3),
         ],
       };
     };

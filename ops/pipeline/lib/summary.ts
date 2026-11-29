@@ -1,4 +1,4 @@
-// The promotion summary: what an approver reads before approving an environment's deploy.
+// The promotion summary: what an approver reads before approving production's deploy (beta's deploy needs no approval; the log carries the same lines).
 import type { Manifest, PipelineEnv, PromotionSummary, StageRecord } from "../types.ts";
 
 const short = (sha: string | null): string => (sha === null ? "none" : sha.slice(0, 12));
