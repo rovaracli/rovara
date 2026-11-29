@@ -44,7 +44,7 @@ export function createHomeApi(host: AppHost) {
   },
  };
 }
-export function useHome() {
+export function useHome(enabled = true) {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);
- return useQuery({ queryKey: ["home"], queryFn: () => api.get("/v1/app/home", HomeResponseReaderSchema) });
+ return useQuery({ queryKey: ["home"], queryFn: () => api.get("/v1/app/home", HomeResponseReaderSchema), enabled });
 }

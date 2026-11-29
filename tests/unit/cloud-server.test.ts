@@ -806,7 +806,12 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     const confirmUrl = `https://cloud.example.test/v1/app/approve/plan-${sessionId}`;
     const answer = await home(call, auth.cookie);
     expect(answer).toMatchObject({ total: 1, cards: [{ cardId: `plan:${sessionId}`, kind: "plan", title: "Fix the README typo", sessionId, buttons: [{ action: "confirm", href: confirmUrl, method: "GET" }, { action: "open", href: `https://cloud.example.test/s/${sessionId}` }] }] });
-    expect(JSON.parse((await call("GET", "/v1/web/nav", { cookie: auth.cookie }))!.body)).toMatchObject({ homeCount: 1 });
+    // The app shell opens on the nav, so the nav answers from the access check alone: it does not read the person's tasks from Code (the sidebar's count comes from Home).
+    const seen = code.calls.length;
+    const nav = JSON.parse((await call("GET", "/v1/web/nav", { cookie: auth.cookie }))!.body) as Record<string, unknown>;
+    expect(nav).toHaveProperty("features");
+    expect(nav).not.toHaveProperty("homeCount");
+    expect(code.calls.slice(seen).filter((entry) => /task/u.test(entry.path))).toEqual([]);
     const session = SessionResponseReaderSchema.parse(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}`, { cookie: auth.cookie }))!.body)).session;
     expect(session.approvals).toEqual([{ approvalId: `plan-${sessionId}`, title: "Review the plan", confirmUrl }]);
     expect(isConfirmUrl(confirmUrl, "https://cloud.example.test")).toBe(true);

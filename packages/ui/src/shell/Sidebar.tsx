@@ -7,6 +7,8 @@ import { paths } from "../paths.js";
 import { MantineAppearance } from "../design/MantineAppearance.js";
 import { VisibleText } from "../design/VisibleText.js";
 import { StatusDot, ToneDot } from "../design/StatusDot.js";
+import { useHome } from "../api/home.js";
+import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
@@ -21,11 +23,12 @@ export function Sidebar(props: SidebarProps) {
 }
 
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
- const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge();
+ const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
+ const homeCount = home.data?.total ?? nav.homeCount ?? 0;
  const unread = inbox.data?.unread ?? 0;
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
-  { name: "Home", label: `Home, ${nav.homeCount} waiting`, to: paths.home, icon: House, count: nav.homeCount },
+  { name: "Home", label: `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
   ...(inbox.data?.available === true ? [{ name: "Inbox", label: `Inbox, ${unread} unread`, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
