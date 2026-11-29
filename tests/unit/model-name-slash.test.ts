@@ -44,6 +44,23 @@ describe("a vendor/model name (OpenRouter)", () => {
     expect(browser.steps[0]?.setting).toBe(SLASH);
   });
 
+  it("a live OpenRouter list of up to 512 models, with its optional facts, reads; 513 or a malformed fact does not", () => {
+    const row = (i: number) => ({ model: `vendor/m${String(i)}`, identity: { provider: "openrouter", modelId: `vendor/m${String(i)}` } });
+    const page = (models: unknown[]) => ({ state: { revision: 0, steps: [] }, offered: { version: 1, models } });
+    expect(agentModelsView(page(Array.from({ length: 512 }, (_, i) => row(i))))?.offered).toHaveLength(512);
+    expect(agentModelsView(page(Array.from({ length: 513 }, (_, i) => row(i))))).toBeUndefined();
+    const free = { model: "vendor/m:free", identity: { provider: "openrouter", modelId: "vendor/m:free" }, free: true };
+    const unknown = { model: "openrouter/auto", identity: { provider: "openrouter", modelId: "openrouter/auto" }, priceKnown: false, tested: true, limits: { contextWindow: 200_000, maxOutputTokens: 32_768 } };
+    expect(agentModelsView(page([free, unknown, row(1)]))?.offered).toEqual(["vendor/m:free", "openrouter/auto", "vendor/m1"]);
+    for (const bad of [{ free: false }, { free: "yes" }, { priceKnown: true }, { tested: 1 }, { limits: { contextWindow: 0, maxOutputTokens: 1 } }, { limits: { contextWindow: 1 } }, { limits: { contextWindow: 1, maxOutputTokens: 1.5 } }, { limits: [] }]) {
+      expect(agentModelsView(page([{ ...row(0), ...bad }]))).toBeUndefined();
+    }
+    // A price and "price unknown" cannot both be said.
+    expect(agentModelsView(page([{ ...row(0), priceKnown: false, price: { inputUsdPerMillion: 1, outputUsdPerMillion: 2 } }]))).toBeUndefined();
+    // The browser reads a list of that size too.
+    expect(readAgentModels({ revision: 0, canChange: true, steps: [], offered: Array.from({ length: 512 }, (_, i) => `vendor/m${String(i)}`) }).offered).toHaveLength(512);
+  });
+
   it("an offered row with a bad shape still makes the page unreadable", () => {
     for (const bad of BAD) {
       expect(agentModelsView({ state: { revision: 0, steps: [] }, offered: { version: 1, models: [{ model: bad }] } })).toBeUndefined();

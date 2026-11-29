@@ -19,9 +19,10 @@ export const AGENT_MODELS_CODE_PATH = "/v1/app/agent-models";
 /** The steps Code routes separately, in the order a task runs them (Code's STAGE_IDS). Understand shares the plan's setting, and the security review the code review's. */
 export const AGENT_MODEL_STAGES = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"] as const;
 export type AgentModelStage = typeof AGENT_MODEL_STAGES[number];
-/** The gateway's model names (Code's AGENT_MODEL_NAME). */
-const MODEL_NAME = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62})$/u;
-const OFFERED_MAX = 64;
+/** The gateway's model names (Code's AGENT_MODEL_NAME). A vendor/model name may end in one ":variant" word (OpenRouter's `:free`, `:thinking`). */
+const MODEL_NAME = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62}(?::[a-z0-9][a-z0-9._-]{0,31})?)$/u;
+/** The most models one company's list may hold (Code's OFFERED_AGENT_MODELS_MAX): OpenRouter's live list is several hundred. */
+const OFFERED_MAX = 512;
 const BODY_BYTES_MAX = 1_024;
 /** The reasons that mean "the step follows the company's model" (no step setting: the company's engine model, else the install's). */
 const COMPANY_MODEL_REASONS = new Set(["BUILTIN_DEFAULT", "INSTALL_MODEL"]);
@@ -125,6 +126,17 @@ function stepOf(value: unknown): AgentModelStep | undefined {
   return { stage: value["stage"], setting, effective, refused: refusal !== undefined };
 }
 
+/**
+ * What an offered row may also say about a live OpenRouter model, all optional (Code's OfferedAgentModelSchema): `priceKnown: false` instead of a price, `free: true`,
+ * `tested: true`, `limits` (context window and longest answer). Checked when present so a malformed fact is "couldn't be read"; the card does not show them yet.
+ */
+function optionalFactsOf(entry: Plain): boolean {
+  const { priceKnown, free, tested, limits } = entry;
+  if (priceKnown !== undefined && (priceKnown !== false || entry["price"] !== undefined)) return false;
+  if ((free !== undefined && free !== true) || (tested !== undefined && tested !== true)) return false;
+  return limits === undefined || (plain(limits) && exactly(limits, ["contextWindow", "maxOutputTokens"]) && whole(limits["contextWindow"], 10_000_000) && limits["contextWindow"] >= 1 && whole(limits["maxOutputTokens"], 10_000_000) && limits["maxOutputTokens"] >= 1);
+}
+
 /** Code's AgentModelPage, projected to what the card needs: undefined when anything is off (the card then says "couldn't be read"). */
 export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
   if (!plain(value)) return undefined;
@@ -143,6 +155,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
       if (!plain(price) || !exactly(price, ["inputUsdPerMillion", "outputUsdPerMillion"]) || !money(price["inputUsdPerMillion"]) || !money(price["outputUsdPerMillion"])) return undefined;
       listPrices.set(entry["model"], { input: price["inputUsdPerMillion"], output: price["outputUsdPerMillion"] });
     }
+    if (!optionalFactsOf(entry)) return undefined;
     names.push(entry["model"]);
   }
   if (new Set(names).size !== names.length) return undefined;

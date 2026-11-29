@@ -222,14 +222,14 @@ describe("Code's engine-model answer is checked", () => {
     for (const bad of [
       { ...good, extra: 1 }, { ...good, source: "other" }, { ...good, offered: [] }, { ...good, offered: ["a", "a"] }, { ...good, offered: ["<b>"] },
       { ...good, preselect: "c" }, { ...good, preselect: "a" }, { model: "z", source: "install", offered: ["a", "b"], preselect: "b" }, { ...good, model: 3 },
-      { ...good, offered: Array.from({ length: 201 }, (_, i) => `m${String(i)}`) }, null, [],
+      { ...good, offered: Array.from({ length: 513 }, (_, i) => `m${String(i)}`) }, null, [],
       // Each passes the preselect rule, so only its own check refuses it.
       { model: "a", source: "company", offered: ["a", "<x>"], preselect: "a" }, { model: "a", source: "company", offered: ["a", "a"], preselect: "a" },
-      { model: "a", source: "company", offered: ["a", ...Array.from({ length: 200 }, (_, i) => `m${String(i)}`)], preselect: "a" },
+      { model: "a", source: "company", offered: ["a", ...Array.from({ length: 512 }, (_, i) => `m${String(i)}`)], preselect: "a" },
       { model: "<x>", source: "company", offered: ["a"], preselect: "a" }, { model: null, source: "install", offered: [], preselect: "a" },
       { model: null, source: "install", offered: ["a", 5], preselect: "a" },
     ]) expect(engineModelView(bad)).toBeUndefined();
-    expect(engineModelView({ model: "a", source: "company", offered: ["a", ...Array.from({ length: 199 }, (_, i) => `m${String(i)}`)], preselect: "a" })).toBeDefined();
+    expect(engineModelView({ model: "a", source: "company", offered: ["a", ...Array.from({ length: 511 }, (_, i) => `m${String(i)}`)], preselect: "a" })).toBeDefined();
   });
   it("leaves out an applied amount that doesn't read", () => {
     for (const value of ["x", -1, Number.POSITIVE_INFINITY]) expect(projectSettingsOf({ revision: 1, overrides: {}, values: { model_budget_usd: { value } } })?.appliedUsd).toBeUndefined();
