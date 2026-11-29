@@ -24,7 +24,6 @@ import { ALLOWED_LIST_NAME } from "../admin/projects/allowed-list-name.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
-import { MachineSizeCard } from "./MachineSizeCard.js";
 import { SOURCES_TAB_OFFERED } from "./sources-tab-gate.js";
 // Sources is its own chunk: nothing of it loads until the tab is opened. Lessons live inside How we work as its "Learned" section (DEC 231c), so the old Lessons tab is gone
 // and its address (`?tab=lessons`) opens How we work.
@@ -144,7 +143,6 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     {data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Environment</h2>
      <Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense>
     </section>}
-    <MachineSizeCard project={project} canEdit={data.you.canEditSettings} />
    </Tabs.Panel>
    {wikiTab && <Tabs.Panel value="wiki">{null}</Tabs.Panel>}
    {skillsTab && <Tabs.Panel value="skills">{null}</Tabs.Panel>}

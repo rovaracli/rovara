@@ -592,10 +592,6 @@
       "rvClassNames": 4,
       "cssImports": 0
     },
-    "packages/ui/src/screens/project/MachineSizeCard.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/project/NewerRovaraCodeNotice.tsx": {
       "rvClassNames": 1,
       "cssImports": 0
