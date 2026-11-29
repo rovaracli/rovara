@@ -198,7 +198,7 @@ describe("what needs a warning, and only there", () => {
     const f = mount({ initial: "/app/projects/payments?tab=wiki&page=beacon-api--billing" });
     const a = await article();
     const pending = a.getByRole("group", { name: "Note from Priya" });
-    expect(pending.textContent).toContain("Agents get it after a maintainer approves it.");
+    expect(pending.textContent).toContain("Agents get it after a maintainer approves it, when the wiki is given to agents.");
     expect(pending.textContent).toContain("Always run the refund tests before changing refund.ts.");
     const approved = a.getByRole("group", { name: "Note from Sam" });
     expect(approved.textContent).toContain("Pinned for people, and for agents when the wiki is given to them.");

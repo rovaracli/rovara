@@ -37,7 +37,7 @@ export const T = {
   SOURCE_CLOSE: "Close source",
   DIAGRAM: "Diagram (text form)",
   NOTE_FROM: "Note from",
-  NOTE_PENDING: "Shown to people now. Agents get it after a maintainer approves it.",
+  NOTE_PENDING: "Shown to people now. Agents get it after a maintainer approves it, when the wiki is given to agents.",
   NOTE_APPROVED: "Pinned for people, and for agents when the wiki is given to them. Kept through every refresh.",
   NOTE_FILE: "It points to",
   STALE: "May be stale.",
