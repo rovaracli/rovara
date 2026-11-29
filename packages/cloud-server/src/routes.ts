@@ -88,8 +88,6 @@ export interface RouteContext {
   audit?: CloudAuditStore;
   /** The project's product AI settings (product-ai-routes.ts); absent when this Cloud has none. */
   productAi?: ProductAiBackend;
-  /** Lead 4 J3: the deployment setting for the smart Just answer (handler.ts `answersEnabled`). Absent: off. */
-  answersEnabled?: boolean;
   /** Fixed-shape server events; never log request bodies or answer content. */
   log?: (event: Record<string, unknown>) => void;
 }
@@ -543,7 +541,7 @@ export const ROUTES: Route[] = [
         projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [] })),
         shared: { agents: [], sessions: [] },
         // Each turns on as its routes move to Code (phase 2 onwards). Admin: a company owner or admin, never the install administrator.
-        features: { localAgents: false, usage: false, admin: isCompanyAdmin(who.companyRole), chains: false, notices: false, describe: false, answers: context.answersEnabled === true },
+        features: { localAgents: false, usage: false, admin: isCompanyAdmin(who.companyRole), chains: false, notices: false, describe: false },
       });
     },
   },

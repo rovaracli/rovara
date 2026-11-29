@@ -23,7 +23,7 @@ import { SessionTile } from "../live/SessionTile.js";
 import { AllowedWebsites } from "../admin/projects/AllowedWebsites.js";
 import { ALLOWED_LIST_NAME } from "../admin/projects/allowed-list-name.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
-import { StartWorkBox } from "./StartWorkBox.js";
+import { StartComposer } from "../session/StartComposer.js";
 import { EnvironmentPanel } from "./EnvironmentPanel.js";
 import { ProjectChannels } from "./ProjectChannels.js";
 import { MachineSizeCard } from "./MachineSizeCard.js";
@@ -125,7 +125,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="overview" keepMounted={!onSetupTab} className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
-      {data.you.canStartWork && <div id="start-work"><StartWorkBox project={project} agents={data.agents} /></div>}
+      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Your running tasks</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}

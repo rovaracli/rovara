@@ -219,10 +219,7 @@ set-up command checks the downloaded file against the SHA-256 the gateway pins, 
 before any role is made. A company's saved, sealed role is what turns it on for that company; none saved: `404 not_set_up`. With
 `ModelGatewayUrl` empty the Bedrock routes answer 501.
 
-A named test environment's web stack (not `production`) also has **`AnswersEnabled`** (`1`, the default, or `0`): the server's
-`ROVARA_ANSWERS_ENABLED`, which turns on the smart Just answer's Ask boxes (lead 4 J3, DEC 254z-amend2; on unless set to `0`, also for the local server, DEC 254zzz448). On needs the model gateway's
-answers purpose deployed; Code still decides who may ask. Like the other parameters, a later deploy keeps the value the operator set.
-To turn it off: deploy the web stack with `--parameters AnswersEnabled=0`.
+The smart Just answer (the Ask boxes and the start box's suggestion) has no switch: it is always on, and Code decides who may ask. A Code that does not serve its routes answers "not available on this Rovara yet", which the app says as it is.
 
 ## Release order with Code: Cloud's text parsers ship first
 

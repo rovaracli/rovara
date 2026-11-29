@@ -1,6 +1,6 @@
 // B7's Cloud stack side: with -c rovaraModelGatewayProductAi=on (named test environments only) the server may write the gateway's
 // product key table by company keys and seal keys (GenerateDataKey, GenerateMac), never Decrypt. Off, the Cloud web template is
-// byte for byte what it was, for production and for staging, apart from the approved meter reads and answers switch below.
+// byte for byte what it was, for production and for staging, apart from the approved meter reads below (the answers switch is gone: tests/contract/cloud-web-no-answers-switch.test.ts).
 import { createHash } from "node:crypto";
 import { withoutRoleBoundary } from "../support/without-role-boundary.js";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { Code } from "aws-cdk-lib/aws-lambda";
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { PRODUCT_AI_CONTEXT_KEY, buildAgentXApp } from "../../infra/lib/app.js";
-import { BEDROCK_ROLE_TEMPLATE_URL, CLOUD_ANSWERS_ENABLED_ENV, CLOUD_ANSWERS_ENABLED_PARAMETER, CLOUD_BEDROCK_TEMPLATE_URL_ENV, CLOUD_PRODUCT_AI_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
+import { BEDROCK_ROLE_TEMPLATE_URL, CLOUD_BEDROCK_TEMPLATE_URL_ENV, CLOUD_PRODUCT_AI_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
 import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
@@ -27,10 +27,10 @@ const synth = (environmentName: string, productAi?: boolean) => Template.fromSta
 const BEFORE_CONDITION_CHECK = { production: "db67fcbbc888b0f1d83f7fa6f6fd9796c1dd0f0ab90452a75121897886898dbf", staging: "2520e7cd7500cad24785df29bfcb000c1a1839f9fbf9d75574dbab9b44cbed85" };
 // DEC 254zzz27: only ConditionCheckItem was added to the Companies-table grant; the test below proves the old digests too.
 const BEFORE = { production: "ae8e407d00367b254cbb58aed6a81396aac3fcedced39c3c44749eb9a4caab55", staging: "67347f5063fa512907cdaac2a1f73d6598c269d10c479b3a249733b084e6ec03" };
-// cp-iam + live switches: full merged templates, INCLUDING the boundary. Removing only the meter changes and answers switch restores BEFORE.
+// cp-iam + live switches: full merged templates, INCLUDING the boundary. Removing only the meter changes restores BEFORE.
 // GatewayMeterTableName optional (empty default, the env variable only when set) for an install with no gateway.
 // Owner 2026-11-19: plus Cloud's own name (withoutCustomDomain below takes it out again); before it, 9a1d27ac... (production) and 1ce02d6d... (staging).
-const METER_READ = { production: "b43beba117d07fc2a2a31439f3ed02a61d2d47860660761fdae01fdef75f366c", staging: "3597757c3fb62fd5f7c9e33eaf244af45c0038b949e1b72ff0ae246cadef68e4" };
+const METER_READ = { production: "b43beba117d07fc2a2a31439f3ed02a61d2d47860660761fdae01fdef75f366c", staging: "0c49e4f9584ee3c7949cc43aead63f494bcdc84f8456ddf0224a7630aa2d4cc9" };
 // Less the role boundary (2026-11-17), which every template now carries (tests/contract/cloud-role-boundary.test.ts).
 const sha = (value: Parameters<typeof withoutRoleBoundary>[0]) => createHash("sha256").update(JSON.stringify(withoutRoleBoundary(value))).digest("hex");
 function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof synth> {
@@ -71,28 +71,6 @@ function withOldCompanySetting(template: ReturnType<typeof synth>): ReturnType<t
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(template)) out[key] = key === "Parameters" ? parameters : key === "Resources" ? resources : value;
   return out as ReturnType<typeof synth>;
-}
-
-/**
- * Live switches 2026-11-18 (rule D, additive), extended to production by ANSWERS-ON-PROD: every web stack gains exactly the AnswersEnabled parameter and the server's ROVARA_ANSWERS_ENABLED (its Ref).
- * Taken out again (and checked to be exactly those two), the template must hash to what it was: so nothing else moved.
- */
-function withoutAnswersSwitch(template: ReturnType<typeof synth>): ReturnType<typeof synth> {
-  const parameters = { ...template.Parameters };
-  expect({ ...(parameters[CLOUD_ANSWERS_ENABLED_PARAMETER] as object), Description: "" }).toEqual({ Type: "String", Default: "1", AllowedValues: ["1", "0"], Description: "" });
-  delete parameters[CLOUD_ANSWERS_ENABLED_PARAMETER];
-  let removed = 0;
-  const resources: Record<string, unknown> = {};
-  for (const [id, resource] of Object.entries(template.Resources)) {
-    const variables = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
-    if (resource.Type !== "AWS::Lambda::Function" || variables === undefined || !(CLOUD_ANSWERS_ENABLED_ENV in variables)) { resources[id] = resource; continue; }
-    expect(variables[CLOUD_ANSWERS_ENABLED_ENV]).toEqual({ Ref: CLOUD_ANSWERS_ENABLED_PARAMETER });
-    const rest = Object.fromEntries(Object.entries(variables).filter(([key]) => key !== CLOUD_ANSWERS_ENABLED_ENV));
-    removed++;
-    resources[id] = { ...resource, Properties: { ...resource.Properties, Environment: { ...(resource.Properties.Environment as object), Variables: rest } } };
-  }
-  expect(removed).toBe(1);
-  return { ...template, Parameters: parameters, Resources: resources } as ReturnType<typeof synth>;
 }
 
 /**
@@ -142,18 +120,16 @@ function withoutCustomDomain(template: ReturnType<typeof synth>): ReturnType<typ
 }
 
 describe("Cloud web: product AI settings grants (B7)", () => {
-  it("off: only the approved meter reads, answers switch and own name changed since the pinned templates", () => {
+  it("off: only the approved meter reads and own name changed since the pinned templates", () => {
     for (const [env, productAi] of [["production", undefined], ["staging", undefined], ["staging", false]] as const) {
       const t = synth(env, productAi);
-      // Production gains only the approved parameter and its Ref; staging remains byte-for-byte unchanged.
-      const pinned = env === "production" ? withoutAnswersSwitch(t) : t;
-      expect(createHash("sha256").update(JSON.stringify(pinned)).digest("hex")).toBe(METER_READ[env]);
-      expect(sha(withOldCompanySetting(withoutAnswersSwitch(withoutMeterRead(withoutCustomDomain(t)))))).toBe(BEFORE[env]);
+      expect(createHash("sha256").update(JSON.stringify(t)).digest("hex")).toBe(METER_READ[env]);
+      expect(sha(withOldCompanySetting(withoutMeterRead(withoutCustomDomain(t))))).toBe(BEFORE[env]);
     }
     expect(Object.keys(synth("staging").Parameters)).not.toContain("CompanyId");
   });
   it.each(["production", "staging"] as const)("%s: removing only the approved Companies ConditionCheckItem restores the previous template digest", (env) => {
-    const t = withOldCompanySetting(withoutAnswersSwitch(withoutMeterRead(withoutCustomDomain(synth(env)))));
+    const t = withOldCompanySetting(withoutMeterRead(withoutCustomDomain(synth(env))));
     let changed = 0;
     for (const resource of Object.values(t.Resources)) {
       if (resource.Type !== "AWS::IAM::Policy") continue;

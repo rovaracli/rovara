@@ -6,8 +6,7 @@
 //   POST /v1/app/projects/{p}/code/suggest    -> Code POST /v1/app/projects/{p}/code/suggest    { requestId, text }                                             (StartSuggestResponse)
 //
 // Rules:
-//   - ON unless the deployment says "0" (`answersEnabled`, from ROVARA_ANSWERS_ENABLED; DEC 254zzz448): when off, both routes answer "not available on this Rovara yet" without asking Code, and the nav tells the app to draw no
-//     Ask box (DEC 254z-amend2: hidden until the gateway's answers purpose is merged AND deployed; a setting, not the presence of this code).
+//   - Always on: there is no deployment switch. A Code that does not serve a route answers "not available on this Rovara yet" (`A.notYet`), and the app shows that.
 //   - Code decides who may ask: its live company and project role, on every call (any project role asks; anyone else, another company's project, a missing project and a malformed name all get Code's one 404).
 //     Cloud adds no rule that could widen that. It only refuses earlier: a person Code names no company for gets NOT_IN_COMPANY; a malformed project name or body is refused without asking Code.
 //   - The browser never names a company, a person, a channel or a Code id. The project name goes only into Code's path; the body is rebuilt from known fields (`channel` is always "web").
@@ -238,7 +237,6 @@ export const ANSWERS_ROUTES: Route[] = [
   {
     method: "GET", path: /^\/projects\/([^/]+)\/tasks\/([^/]+)\/answers$/u,
     answer: async context => {
-      if (context.answersEnabled !== true) return A.notYet;
       const at = await scope(context, "answer");
       if ("refusal" in at) return at.refusal;
       const taskId = context.params[1];
@@ -250,7 +248,6 @@ export const ANSWERS_ROUTES: Route[] = [
     // J5: the asker's "Not right" on an answer. Code decides who (only the asker, with a role now); Cloud passes the person's token with an EMPTY body and rebuilds the reply.
     method: "POST", path: /^\/projects\/([^/]+)\/answers\/([^/]+)\/not-right$/u,
     answer: async (context) => {
-      if (context.answersEnabled !== true) return A.notYet;
       const at = await scope(context, "notRight");
       if ("refusal" in at) return at.refusal;
       const given = context.body;
@@ -262,7 +259,6 @@ export const ANSWERS_ROUTES: Route[] = [
   {
     method: "POST", path: /^\/projects\/([^/]+)\/answers$/u,
     answer: async (context) => {
-      if (context.answersEnabled !== true) return A.notYet;
       const at = await scope(context, "answer");
       if ("refusal" in at) return at.refusal;
       const given = bodyOf(context);
@@ -286,7 +282,6 @@ export const ANSWERS_ROUTES: Route[] = [
   {
     method: "POST", path: /^\/projects\/([^/]+)\/code\/suggest$/u,
     answer: async (context) => {
-      if (context.answersEnabled !== true) return A.notYet;
       const at = await scope(context, "suggest");
       if ("refusal" in at) return at.refusal;
       const given = bodyOf(context);

@@ -174,14 +174,14 @@ it("Wiki index search: a results bar over the matches, All pages kept below, Cle
   noWrites(f.container);
  } finally { f.close(); }
 });
-it("Wiki index: Scope and build and Existing answers open read views of the same tab, with no ask control", async () => {
+it("Wiki index: Scope and build and Ask a question open read views of the same tab, with no ask control", async () => {
  const f = mount();
  try {
   fireEvent.click(await screen.findByRole("link", { name: "Scope and build" }));
   await screen.findByRole("heading", { name: "What the wiki is built from" });
   expect(f.router.state.location.search).toContain("view=setup");
   await act(async () => { await f.router.navigate(-1); });
-  fireEvent.click(await screen.findByRole("link", { name: "Existing answers" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Ask a question" }));
   await screen.findByText("Existing answer: Can't tell yet.");
   expect(f.router.state.location.search).toContain("view=ask");
   expect(screen.queryByRole("button", { name: /ask/i })).toBeNull();

@@ -1,6 +1,6 @@
 // The project's Wiki tab (lead 4 W5; designs-2026-11-17/project-wiki-demo-v2.html is the target look): the page tree and a search box on the left, one page at
 // reading width in the middle, "On this page" and "About this page" on the right. Everything is read from Code through Cloud (api/wiki.ts); this tab writes nothing.
-// Search looks through page titles, summaries and page text through Code's W5x route. The Ask box at the bottom (lead 4 J3) is drawn only when this deployment's answers setting is on (the nav's `features.answers`) and stays separate from this page search.
+// Search looks through page titles, summaries and page text through Code's W5x route. The Ask box at the bottom (lead 4 J3) is always drawn and stays separate from this page search.
 import { useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../../../../packages/ui/src/api/errors.js";
@@ -12,7 +12,6 @@ import { VisibleText } from "../../../../packages/ui/src/design/VisibleText.js";
 import { WikiPageView } from "./WikiPageView.js";
 import { DisputedList, GapsList } from "./WikiLists.js";
 import { useProject } from "../../../../packages/ui/src/api/projects.js";
-import { useAnswersEnabled } from "../../../../packages/ui/src/api/answers.js";
 import { AnswerBox } from "../../../../packages/ui/src/screens/answers/AnswerBox.js";
 import { BUILD_STOP_WORDS, T, buildNotice, crumbOf, dotOf, treeOf } from "../../../../packages/ui/src/screens/project/wiki/wiki-text.js";
 import "../../../../packages/ui/src/screens/project/wiki/wiki.css";
@@ -79,8 +78,8 @@ function SearchResults({ index, q, search, open }: { index: WikiIndexResponse; q
 }
 
 export function WikiTab({ project }: { project: string }) {
-  const read = useWikiIndex(project), [params, setParams] = useSearchParams(), answersOn = useAnswersEnabled(), overview = useProject(answersOn ? project : undefined);
-  const ask = answersOn && overview.data !== undefined ? <AnswerBox project={project} repositories={overview.data.project.repositories} canStart={overview.data.you.canStartWork} /> : null;
+  const read = useWikiIndex(project), [params, setParams] = useSearchParams(), overview = useProject(project);
+  const ask = overview.data !== undefined ? <AnswerBox project={project} repositories={overview.data.project.repositories} canStart={overview.data.you.canStartWork} /> : null;
   const [draft, setDraft] = useState(""), [navOpen, setNavOpen] = useState(false), [opened, setOpened] = useState(false), searchId = useId();
   const [debouncedDraft, setDebouncedDraft] = useState("");
   const trimmedDraft = draft.trim();

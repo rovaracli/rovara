@@ -41,7 +41,7 @@ const TEXT = "---\nname: add-queue\ndescription: Add a queue\n---\n\n## When to 
 const FORM = { description: "Add a queue", when: "adding a queue", steps: ["Create the queue."] };
 
 interface Options {
- role?: Role; initial?: string; canDecide?: boolean; answers?: boolean;
+ role?: Role; initial?: string; canDecide?: boolean;
  corrections?: () => ApiResponse; disputed?: () => ApiResponse; write?: (request: ApiRequest) => ApiResponse | undefined; wikiRead?: (path: string) => ApiResponse | undefined; /** Reads of the page wait for this when it returns a promise. */ readGate?: () => Promise<void> | undefined; /** Every read waits for this when it returns a promise (the tab was left and is back: all reads run again, slowly). */ slow?: () => Promise<void> | undefined; /** A write waits for this before it is answered. */ writeGate?: () => Promise<void> | undefined; /** The index read waits for this when it returns a promise (a slow index re-read). */ indexGate?: () => Promise<void> | undefined; /** The corrections reads (the person's permission read among them) wait for this. */ correctionsGate?: () => Promise<void> | undefined; listRead?: () => ApiResponse | undefined; skillRead?: (name: string) => ApiResponse | undefined;
 }
 function mount(options: Options = {}) {
@@ -50,7 +50,7 @@ function mount(options: Options = {}) {
  const sends: ApiRequest[] = [];
  const skills = [skillRow("add-queue", { currentVersion: 2, activeVersion: 1, approvals: 1 }), skillRow("log-ids", { activeVersion: 1, approvals: 2 }), skillRow("old-one", { retired: true, activeVersion: 1, approvals: 2 })];
  const decide = options.canDecide !== false;
- const nav = navFixture({ features: { ...navFixture().features, answers: options.answers === true } });
+ const nav = navFixture();
  const f = fakeHost(async (request: ApiRequest) => {
   const url = new URL(request.path, "https://x.example"), path = url.pathname;
   if (request.method === "GET") await options.slow?.();
@@ -486,9 +486,9 @@ describe("Skills: approve, edit, retire", () => {
 });
 
 describe("Ask", () => {
- it("where answers are offered, Ask a question opens the Ask box: one question = one send; a follow-up keeps the thread", async () => {
+ it("Ask a question opens the Ask box: one question = one send; a follow-up keeps the thread", async () => {
   const answer = { answerId: "ans_aaaaaaaaaaaaaaaaaaaa", threadId: "thr_aaaaaaaaaaaaaaaaaaaa", outcome: "answered", text: "Refunds are in refund.ts. [1]", sources: [{ n: 1, repo: "beacon-api", path: "src/billing/refund.ts", commit: "a".repeat(40), line: 10 }], wikiPages: [], unconfirmed: [] };
-  const f = mount({ initial: "/app/projects/payments?tab=wiki", answers: true, write: () => json(200, answer) });
+  const f = mount({ initial: "/app/projects/payments?tab=wiki", write: () => json(200, answer) });
   try {
    fireEvent.click(await screen.findByRole("link", { name: "Ask a question" }));
    fireEvent.change(await screen.findByTestId("ask-box-text"), { target: { value: "Where are refunds?" } });
@@ -498,14 +498,6 @@ describe("Ask", () => {
    expect(body(f.sends[0])).toMatchObject({ question: "Where are refunds?" });
    expect(await screen.findByTestId("answer")).toBeTruthy();
    expect(await screen.findByTestId("answer-not-right")).toBeTruthy();
-  } finally { f.close(); }
- });
- it("where answers are not offered, the Ask page has no box and sends nothing", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=ask", answers: false });
-  try {
-   expect(await screen.findByText("Existing answer: Can't tell yet.")).toBeTruthy();
-   expect(screen.queryByTestId("ask-box")).toBeNull();
-   expect(f.sends).toHaveLength(0);
   } finally { f.close(); }
  });
 });

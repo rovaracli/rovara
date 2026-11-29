@@ -1,0 +1,284 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ActionIcon, Button, Fieldset, Flex, Group, Paper, Radio, SimpleGrid, Stack, Text, Textarea } from "@mantine/core";
+import { useFocusWithin } from "@mantine/hooks";
+import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
+import { Link } from "react-router";
+import { START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, formatUsdMicrodollars, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
+import { useAgents } from "../../api/agents.js";
+import { fixedAnswerWords, useAnswersApi, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
+import type { SendResult } from "../../api/client.js";
+import { CODE_TEXT_MAX, createCodeApi } from "../../api/code.js";
+import { ApiError } from "../../api/errors.js";
+import { useHowWeWork } from "../../api/how-we-work.js";
+import { useProject, useProjects } from "../../api/projects.js";
+import { createRunApi } from "../../api/runs.js";
+import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { useAppHost } from "../../host.js";
+import { paths } from "../../paths.js";
+import { agentAllows } from "../agents/agent-access.js";
+import { AnswerView } from "../answers/AnswerView.js";
+import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
+import { A, taskTextFromAnswer } from "../answers/answer-text.js";
+import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
+import { StartEstimateComparison, quoteCostSummary } from "../project/StartEstimateComparison.js";
+import { SessionOptionMenu } from "./SessionOptionMenu.js";
+import { OpenedInTab, openStartedSession } from "./stream/open-session.js";
+
+const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
+type Path = "quick" | "full";
+const PATH_WORDS: Record<Path, { name: string; what: string }> = {
+ quick: { name: "Quick", what: "Rovara works straight from your request. Best for small, clear changes." },
+ full: { name: "Full", what: "Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work." },
+};
+
+/**
+ * Which process runs the work, read only from "How we work" data the page already has (it never asks for it): the project's own process by the name its roster gives it, the
+ * built-in one, or just "this project's process" when the page can't say more.
+ */
+function useRunsLine(project: string | undefined, agents: readonly { agentId: string; name: string }[]): string {
+ const loaded = useHowWeWork(project ?? "", false).data;
+ if (loaded === undefined) return "Runs: this project's process";
+ if (loaded.process.kind === "builtin") return "Runs: the built-in process (Rovara Code)";
+ const name = agents.find(agent => agent.agentId === loaded.process.agentId)?.name;
+ return name === undefined ? "Runs: this project's process" : "Runs: " + name + " (Rovara Code)";
+}
+
+/** The answer the box gave in place, with its one "Start a Quick task" button (its own start, so a project is always known here). */
+function AnswerPanel({ project, answer, canStart, repositories }: { project: string; answer: { question: string; value: AnswerResponse } | undefined; canStart: boolean; repositories: React.ComponentProps<typeof AnswerView>["repositories"] }) {
+ const fromAnswer = useStartFromAnswer(project);
+ return <>
+  {answer !== undefined && answer.question.length > 1_000 && <Text size="sm" c="dimmed" data-testid="start-clipped">Only the first 1,000 characters of your text were asked.</Text>}
+  {answer !== undefined && <AnswerView project={project} answer={answer.value} repositories={repositories} {...(canStart && answer.value.action !== undefined
+   ? { onStart: () => { void fromAnswer.start(taskTextFromAnswer(answer.question, answer.value)); }, starting: fromAnswer.busy } : {})} />}
+  <StartedNotes started={fromAnswer} />
+ </>;
+}
+
+/**
+ * The one "start a task" box. `page` is the whole-screen version on /app/sessions/new (project picker, centered); `compact` sits on a project page, whose project it is fixed to.
+ * Both carry the same behaviours: Quick or Full, the spending preview, asking before starting when the text is a question, the person's open tasks to close when the workspace
+ * is full, the process line, and (only when the project has more than Rovara Code) the workflow picker. One request id per attempt at the same text, so a retry never starts twice.
+ */
+export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
+ const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
+ const field = useId(), pathName = useId(), page = variant === "page";
+ const projects = useProjects(page);
+ const [selection, setSelection] = useState(fixed ?? initialProject);
+ const [agent, setAgent] = useState(initialAgent);
+ const projectOptions = page && projects.isSuccess ? projects.data.projects
+  .filter(item => item.status === "active" && projectAllows(item.myRole, "start_tasks") && ProjectOverviewProjectSchema.shape.name.safeParse(item.name).success)
+  .map(item => ({ value: item.name, label: visibleText(item.name) })) : [];
+ const project = fixed ?? (projectOptions.some(item => item.value === selection) ? selection ?? undefined : undefined);
+ const overview = useProject(project);
+ const projectAllowsStart = overview.isSuccess && overview.data.project.name === project && overview.data.project.status === "active" && overview.data.you.canStartWork;
+ const roster = useAgents("all", project, projectAllowsStart);
+ const workflows = [
+  { value: ROVARA_CODE_AGENT_ID, label: "Rovara Code" },
+  ...(projectAllowsStart && roster.isSuccess ? roster.data.agents
+   .filter(item => item.agentId !== ROVARA_CODE_AGENT_ID && item.status === "active" && !item.disabled && agentAllows(item, "use"))
+   .map(item => ({ value: item.agentId, label: visibleText(item.name) })) : []),
+ ];
+ const workflow = workflows.find(option => option.value === agent);
+ const isCode = agent === ROVARA_CODE_AGENT_ID;
+ const runsLine = useRunsLine(project, overview.data?.agents ?? []);
+ const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
+
+ const [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
+ const [error, setError] = useState<string>(), [full, setFull] = useState(false), [opened, setOpened] = useState<string>();
+ const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
+ const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
+ // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
+ const [notesEpoch, setNotesEpoch] = useState(0);
+ const [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
+ const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
+ // Quick or Full, chosen next to Start. Untouched, the classifier decides (its pick is then shown here as the default); once the person picks one, Start sends exactly that.
+ const [chosen, setChosen] = useState<Path>(), [suggested, setSuggested] = useState<Path>();
+ const lastQuote = useRef<PreviewV2 | undefined>(undefined), requested = useRef<string | undefined>(undefined);
+ const sending = useRef(false), intent = useRef<{ project: string; agent: string; text: string; requestId: string } | undefined>(undefined);
+ // The spending-stop preview is a POST: it is sent only after the person acts (their first keystroke in this box for this project), never when the page loads.
+ const [askedFor, setAskedFor] = useState<string>(), asked = project !== undefined && askedFor === project;
+ const tooLong = text.length > CODE_TEXT_MAX, locked = busy || accepted || pending !== undefined;
+ const blocked = locked || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong;
+
+ useEffect(() => {
+  if (!asked || project === undefined || !projectAllowsStart || !isCode || !text.trim() || tooLong) return;
+  const abort = new AbortController();let live = true;
+  const delay = requested.current === project ? 250 : 0;
+  const timer = setTimeout(() => {
+   requested.current = project;
+   void code.previewStart(project, abort.signal, { quoteVersion: 2, inputText: text }).then(value => {
+    if (!live) return;
+    if (value === undefined) { setPreview(undefined);return; }
+    const quote = value.kind === "comparison" ? value : undefined;
+    if (quote !== undefined && lastQuote.current?.project === project && quoteCostSummary(lastQuote.current) !== quoteCostSummary(quote)) setCostChange("Cost estimate changed. " + quoteCostSummary(lastQuote.current) + " → " + quoteCostSummary(quote) + ". Review before starting.");
+    lastQuote.current = quote;
+    setPreview({ project, inputText: text, ...(value.kind === "captured" ? { stop: value.effectiveStopMicrousd } : {}), ...(quote === undefined ? {} : { quote }) });
+   });
+  }, delay);
+  return () => { live = false;clearTimeout(timer);abort.abort(); };
+ }, [code, project, projectAllowsStart, isCode, asked, text, tooLong]);
+
+ /** What the last project or workflow left on screen belongs to it alone. */
+ function forget() {
+  setError(undefined);setFull(false);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;
+ }
+ const changeProject = (value: string | null) => { setSelection(value);setAgent(initialAgent);forget(); };
+ const changeAgent = (value: string) => { setAgent(value);forget(); };
+
+ async function start(path?: Path) {
+  if (sending.current || blocked || project === undefined) return;
+  sending.current = true;setBusy(true);setError(undefined);setFull(false);setOpened(undefined);
+  // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
+  if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
+  try {
+   if (isCode) {
+    const before = preview?.project === project ? preview.quote : undefined;
+    if (before !== undefined) {
+     const refreshed = await code.previewStart(project, undefined, { quoteVersion: 2, inputText: text });
+     if (refreshed?.kind !== "comparison") { setCostChange("Cost comparison unavailable. Start again to continue with spending checked when work starts.");setPreview(undefined);return; }
+     setPreview({ project, inputText: text, quote: refreshed });lastQuote.current = refreshed;
+     const selected = path ?? reviewPath ?? "quick";
+     const changed = quoteCostSummary(before) !== quoteCostSummary(refreshed);
+     if (changed || (selected === "full" && reviewPath !== "full")) {
+      setCostChange(changed ? "Cost estimate changed. " + quoteCostSummary(before) + " → " + quoteCostSummary(refreshed) + ". Review before starting." : "Full path selected. Review before starting.");setReviewPath(selected);return;
+     }
+    }
+   }
+   const result = isCode
+    ? await code.startCode(project, text, intent.current.requestId, path ?? reviewPath)
+    : await runs.startWork(agent, { project, text, requestId: intent.current.requestId });
+   if (result.kind !== "done") { setPending({ project, result });return; }
+   setAccepted(true);
+   // A legacy answer can lack its session id: never guess one, and never send the work a second time.
+   const value = result.value as { sessionId?: unknown; task: { sessionId?: unknown } };
+   const session = SessionIdSchema.safeParse(value.sessionId ?? value.task.sessionId);
+   // The session opens in a new tab and this box is ready for the next task; a blocked tab opens it here instead.
+   if (session.success && openStartedSession(host, session.data)) { setOpened(session.data);setAccepted(false);setText("");setCostChange(undefined);setReviewPath(undefined);intent.current = undefined; }
+  } catch (failure) {
+   // Too many open tasks: the broker's words name an AI-tool command, so the page says it in its own and offers the tasks to close.
+   if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { setFull(true);setError("You have too many open tasks to start more work. Close one of these, then start again."); }
+   else setError(failure instanceof ApiError ? failure.message : "Couldn't start this work. Try again.");
+  } finally { sending.current = false;setBusy(false); }
+ }
+ /** Answers the question in place (answer first, nothing started); an unclear text ends in the one "Start a Quick task" button. */
+ async function ask(question: string) {
+  if (project === undefined) return;
+  sending.current = true;setBusy(true);setError(undefined);
+  try { setAnswer({ question, value: await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) }) }); }
+  catch (failure) { setError(fixedAnswerWords(failure, A.FAILED)); }
+  finally { sending.current = false;setBusy(false); }
+ }
+ /** The first press: ask what the text needs, then do the one obvious thing (small change: Quick, as Slack does; question or unclear: answer first) or show the card. */
+ async function press() {
+  if (blocked || sending.current || project === undefined) return;
+  // Another workflow's runs have no Quick/Full and no classifier: the press starts them.
+  if (!isCode) { void start();return; }
+  if (reviewPath !== undefined) { void start(reviewPath);return; }
+  // A path the person picked is the answer: no classifier, no card.
+  if (chosen !== undefined) { void start(chosen);return; }
+  sending.current = true;setBusy(true);setSuggesting(true);setError(undefined);setSaid(undefined);setOffer(undefined);setAnswer(undefined);
+  let next: "legacy" | "start-quick" | "answer" | undefined;
+  try {
+   const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
+   if (suggestion.kind === "small_talk") setSaid(START_SMALL_TALK_WORDS[suggestion.smallTalk === "greeting" || suggestion.smallTalk === "thanks" || suggestion.smallTalk === "help" || suggestion.smallTalk === "ack" ? suggestion.smallTalk : "help"]);
+   // No classifier is set up here: the box does what it always did.
+   else if (suggestion.classifier === "unavailable") next = "legacy";
+   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: "answer", why: "failed" });
+   else if (suggestion.pick === "quick") { setSuggested("quick");next = "start-quick"; }
+   else if (suggestion.pick === "full") { setSuggested("full");setOffer({ text: text.trim(), pick: "full", why: "large" }); }
+   else next = "answer";
+  } catch (failure) {
+   // A suggestion that cannot be had never blocks the work or guesses a path: the person chooses. A rate refusal says so in its own fixed words, and the choice stays open.
+   // A Code that does not serve the suggestion route (by its code, never its words): the box starts as it always did.
+   if (failure instanceof ApiError && failure.code === "NOT_ON_CODE_YET") next = "legacy";
+   else {
+    if (failure instanceof ApiError && failure.status === 429) setError(fixedAnswerWords(failure, A.FAILED));
+    setOffer({ text: text.trim(), pick: "answer", why: "failed" });
+   }
+  } finally { sending.current = false;setBusy(false);setSuggesting(false); }
+  if (next === "legacy") void start();
+  else if (next === "start-quick") void start("quick");
+  else if (next === "answer") void ask(text.trim());
+ }
+ const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
+ const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
+ const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
+
+ const noProject = page && projects.isSuccess && projectOptions.length === 0;
+ const projectError = project !== undefined && overview.isError;
+ const cantStartHere = project !== undefined && overview.isSuccess && !projectAllowsStart;
+ const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
+ // On a project page the box is for people who can start work there; nobody else is shown it.
+ if (!page && cantStartHere) return null;
+ const label = workflow === undefined ? "What should this session do?" : "What should " + workflow.label + " do?";
+ const shownPath = chosen ?? suggested ?? "quick";
+ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "New session" : "Start work"} data-testid="start-composer" data-variant={variant}
+  onSubmit={event => { event.preventDefault();void press(); }}>
+  {page && <h1 tabIndex={-1} className="rv-visually-hidden">New session</h1>}
+  {page && <Flex gap={4} wrap="wrap" align="center">
+   <SessionOptionMenu label="Project" emptyLabel={projects.isPending ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
+    options={projectOptions} value={project ?? null} onChange={changeProject} searchable
+    disabled={locked || !projects.isSuccess || projectOptions.length === 0} />
+  </Flex>}
+  {!noProject && <Paper ref={promptRef} component="div" withBorder={!page} p={page ? "sm" : "md"} radius="lg" bg="var(--rv-bg-raised)"
+   {...(page ? { bd: promptFocused ? "1px solid var(--rv-border-strong)" : "1px solid var(--rv-border)" } : {})}>
+   <Stack gap="xs">
+    <Textarea id={field} data-testid="start-work-text" {...(page ? { "data-page-focus": "", maxLength: CODE_TEXT_MAX } : {})} variant={page ? "unstyled" : "default"}
+     {...(page ? { "aria-label": label } : { label })}
+     placeholder={page ? "Describe what you want to build, investigate, or fix" : "Describe a change or ask about this project"} rows={3} resize={page ? "none" : "vertical"}
+     disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart ? " " + field + "-runs" : "")}
+     onChange={event => { setText(event.currentTarget.value);setNotesEpoch(epoch => epoch + 1);setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
+     onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
+    {isCode && projectAllowsStart && <Fieldset legend="How should Rovara run it?" disabled={locked} data-testid="start-path" variant="unstyled" p={0} m={0}>
+     <Radio.Group name={pathName} value={shownPath} onChange={value => { setChosen(value === "full" ? "full" : "quick");setOffer(undefined);setReviewPath(undefined); }}>
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+       {(["quick", "full"] as const).map(value => <Radio key={value} value={value} label={PATH_WORDS[value].name} description={PATH_WORDS[value].what} />)}
+      </SimpleGrid>
+     </Radio.Group>
+     {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
+    </Fieldset>}
+    <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
+     {projectAllowsStart && (workflows.length > 1 || !isCode) &&
+      <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
+     <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
+     {page
+      ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
+       aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
+      : <Button type="submit" rightSection={<ArrowUp size={16} aria-hidden="true" />} loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>Start</Button>}
+    </Flex>
+   </Stack>
+  </Paper>}
+  {!noProject && isCode && projectAllowsStart && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
+  {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
+   ? <StartEstimateComparison quote={preview.quote} />
+   : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + formatUsdMicrodollars(preview.stop) + ". Checked again when work starts."}</Text>)}
+  {costChange !== undefined && <Text size="sm" role="status">{costChange}</Text>}
+  {projects.isError && <Text size="sm" role="alert">Couldn't load your projects. <Button variant="subtle" size="compact-sm" onClick={() => { void projects.refetch(); }}>Retry</Button></Text>}
+  {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
+  {projectError && <Text size="sm" role="alert">Couldn't check whether you can start work on this project. <Button variant="subtle" size="compact-sm" onClick={() => { void overview.refetch(); }}>Retry</Button></Text>}
+  {cantStartHere && <Text size="sm" role="alert">You can't start a session on this project. Choose another project.</Text>}
+  {projectAllowsStart && !isCode && roster.isError && <Text size="sm" role="alert">Couldn't check workflow availability. <Button variant="subtle" size="compact-sm" onClick={() => { void roster.refetch(); }}>Retry</Button></Text>}
+  {workflowUnavailable && <Text size="sm" role="alert">This workflow isn't available on this project. Choose a different project or workflow.</Text>}
+  {error !== undefined && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} /></Text>}
+  {full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}
+  {suggesting && <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text>}
+  {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
+  {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
+   <Stack gap="sm">
+    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></Text>
+    <Group gap="xs">{choices.map(pick => <Button key={pick} variant={pick === offer.pick ? "filled" : "default"}
+     data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>
+     {choiceWords[pick]}{pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}
+    </Button>)}</Group>
+   </Stack>
+  </Paper>}
+  {project !== undefined && <AnswerPanel key={project + ":" + notesEpoch} project={project} answer={answer} canStart={canStart} repositories={repositories} />}
+  {opened !== undefined && !busy && <OpenedInTab sessionId={opened} />}
+  {accepted && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
+  {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
+ </Stack>;
+ return page
+  ? <Flex align="center" justify="center" mih="calc(100dvh - var(--rv-shell-header, 0px) - 2 * var(--mantine-spacing-xl))"><Stack w="100%" maw={640}>{form}</Stack></Flex>
+  : <Paper withBorder component="section" p="lg" bg="var(--rv-bg-raised)">{form}</Paper>;
+}
