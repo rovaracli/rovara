@@ -13,13 +13,6 @@ it("mounts account at its canonical leaf with observed account and link facts", 
  expect(document.body.textContent).not.toContain("Your GitHub account is connected. Rovara can now");
  f.close();
 });
-it("mounts existing key metadata at the automation-key leaf", async () => {
- const f = mount("/app/account/automation-keys");
- expect(await screen.findByText("Nightly CI")).toBeTruthy();
- for (const status of ["Active", "Expired", "Revoked"]) expect(screen.getByText(status)).toBeTruthy();
- expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/app/account");
- f.close();
-});
 it("mounts a display-only name slot without a name form", async () => {
  const f = mount("/app/work");
  expect(await screen.findByRole("heading", { name: "Your name" })).toBeTruthy();

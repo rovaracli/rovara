@@ -23,7 +23,6 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "teams", label: "Teams", to: `${A}/people/teams` },
   { id: "roles", label: "Roles", to: `${A}/people/roles` },
   { id: "sign-in", label: "Sign-in", to: `${A}/people/sign-in` },
-  { id: "api-keys", label: "API keys", to: `${A}/people/api-keys` },
  ] },
  { id: "rules", label: "Rules", blurb: "How work is done everywhere.", tabs: [
   { id: "how-we-work", label: "How we work", to: `${A}/how-we-work` },

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SegmentedControl, Stack } from "@mantine/core";
 import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ScriptTokenMetadataListSchema, isPlaceholderDisplayName } from "@agentx/contracts/web";
+import { isPlaceholderDisplayName } from "@agentx/contracts/web";
 import { useTheme, type ThemePreference } from "../../theme.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Button } from "../../design/Button.js";
@@ -16,9 +16,9 @@ import { ConnectedSignIns } from "../account/ConnectedSignIns.js";
 import { SlackLearningSwitch } from "../account/SlackLearningSwitch.js";
 import { NameReadRow } from "./NameReadRow.js";
 import { GithubLinkReadPanel } from "./GithubLinkReadPanel.js";
-import { Foot, GuardedSubmit, LinkRow, Pill, Row, Rows, Section, Unknown, VisibleText } from "./parts.js";
+import { Foot, GuardedSubmit, Pill, Row, Rows, Section, Unknown, VisibleText } from "./parts.js";
 import { ReconnectingLine } from "./reconnecting.js";
-import { COULDNT_REFRESH, rereadFailed, servedFacts, useNoteWrite, useReadIdentity, useScopedRead, useWritable } from "./read-model.js";
+import { COULDNT_REFRESH, rereadFailed, useNoteWrite, useReadIdentity, useWritable } from "./read-model.js";
 
 const ROLE = { owner: "Owner", admin: "Admin", member: "Member" } as Record<string, string>;
 const WHEN = [
@@ -60,11 +60,7 @@ function Appearance() {
 function AccountBody() {
  const { Table } = useDesktopControls();
  const me = useReadIdentity();
- const keys = useScopedRead("/v1/app/script-tokens", ScriptTokenMetadataListSchema);
  const role = me.developer.orgRole, email = me.developer.email;
- // The shared policy decides what is still shown of the keys list (the last good read after a failed re-read; nothing after an access signal).
- const keyFacts = servedFacts(keys).data;
- const activeKeys = keyFacts?.tokens.filter(key => key.status === "active").length;
  return <>
   <PageHeader title="Account" description={`${email === undefined ? "" : `${email} · `}${role} of ${me.org.name} · everything here is yours alone`} />
   <ReconnectingLine />
@@ -80,7 +76,6 @@ function AccountBody() {
     <ConnectedSignIns />
     <Rows label="Identities">
     <GithubLinkReadPanel />
-    <LinkRow to="/app/account/automation-keys" title="Automation keys" detail="Keys that let scripts act as you in chosen projects" {...(activeKeys === undefined ? {} : { aside: `${activeKeys} active` })} />
    </Rows></Section>
    <Section title="Your companies">
     <Rows>

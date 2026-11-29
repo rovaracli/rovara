@@ -6,13 +6,12 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { mount } from "./mount.js";
 import { identity, respond } from "./fixtures.js";
 
-// G5 ship: Account, Your GitHub account and Automation keys now carry the live actions of the pages they replace (name, theme, sign-in connect/unlink, Slack switch, GitHub
-// connect/unlink, key create/revoke). The old "zero write controls" rule is replaced by: nothing is sent until a person presses one of THESE controls, and the setup views
+// G5 ship: Account and Your GitHub account now carry the live actions of the pages they replace (name, theme, sign-in connect/unlink, Slack switch, GitHub
+// connect/unlink). The old "zero write controls" rule is replaced by: nothing is sent until a person presses one of THESE controls, and the setup views
 // (onboard slots, project checklist) stay read-only. Each action's own send/refuse counts are in tests/web/account-setup-mount.test.ts.
 const CONTROLS: Record<string, RegExp> = {
  "/app/account": /^(Change name|Choose a name|Unlink |Connect )/,
  "/app/account/github": /^(Disconnect your GitHub account|Connect your GitHub)$/,
- "/app/account/automation-keys": /^(Create automation key|Revoke )/,
 };
 const buttonNames = () => [...document.querySelectorAll("button:not([data-read-retry]):not([role=switch])")].map(b => b.getAttribute("aria-label") ?? b.textContent ?? "");
 it.each(Object.keys(CONTROLS))("%s sends only reads until a listed control is pressed, including refetch", async path => {
@@ -42,17 +41,6 @@ it("mounted area imports no writer API or writer screen outside the three live a
   if (own === undefined) expect(code).not.toMatch(/\.send(?:Answer)?\(|useMutation|createScriptTokenApi|useOnboardingApi|useSetupAgentApi|useSetupChecklistApi|safe-action|NameForm|screens\/account\//);
   else { expect(code).not.toMatch(/useMutation|useOnboardingApi|useSetupAgentApi|useSetupChecklistApi|safe-action/); expect(code).not.toMatch(own); }
  }
-});
-it("keeps secret fields out of the key DOM and query cache", async () => {
- const f = mount("/app/account/automation-keys", r => {
-  const answer = respond(r);
-  if (r.path !== "/v1/app/script-tokens") return answer;
-  const body = answer.body as { tokens: object[] };
-  return { status: 200, body: { ...body, secret: "SYNTHETIC-SECRET", tokens: body.tokens.map(t => ({ ...t, secret: "SYNTHETIC-SECRET" })) } };
- });
- await screen.findByText("Nightly CI");
- expect(document.body.textContent).not.toContain("SYNTHETIC-SECRET");
- expect(JSON.stringify(f.query.getQueryCache().getAll().map(q => q.state.data))).not.toContain("SYNTHETIC-SECRET"); f.close();
 });
 it.each(["owner", "admin", "member"])("the same personal controls for %s: nothing is role-gated on Account, and no request is a write", async orgRole => {
  const f = mount("/app/account", r => r.path === "/v1/app/me" ? { status: 200, body: { ...identity, developer: { ...identity.developer, orgRole } } } : respond(r));

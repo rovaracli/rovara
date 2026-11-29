@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-// G5 ship: the rebuilt Account, Your GitHub account and Automation keys pages on the REAL router (appRoutes + the shell), and every live action they carry.
+// G5 ship: the rebuilt Account and Your GitHub account pages on the REAL router (appRoutes + the shell), and every live action they carry.
 // Each action allowed sends exactly one write; refused, stale or not permitted sends none. The old screens are gone and the routes are lazy.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
-import { AppNavSchema, AppMeResponseSchema, ScriptTokenMetadataListSchema } from "@agentx/contracts/web";
+import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { accountSetupReadRoutes } from "../../packages/ui/src/routes/account-setup-read-routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
@@ -17,7 +17,6 @@ import { fakeHost } from "./support/fake-host.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
-import { token, secret } from "./support/script-token-fixture.js";
 
 const me = "a".repeat(64);
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
@@ -38,12 +37,11 @@ function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<A
  return { ...f, ...view, router, query, close: () => { view.unmount(); router.dispose(); query.clear(); cleanup(); } };
 }
 const writes = (f: ReturnType<typeof mount>) => f.request.mock.calls.map(([r]) => r).filter(r => r.method !== "GET");
-const base = (r: ApiRequest): ApiResponse | undefined => r.path === "/v1/app/me/sign-ins" ? ok(SIGN_INS) : r.path === "/v1/app/me/github" ? ok({ linked: false }) : r.path === "/v1/app/me/lessons-slack" ? ok({ optOut: false })
- : r.path === "/v1/app/script-tokens" && r.method === "GET" ? ok({ canCreate: true, tokens: [token] }) : undefined;
+const base = (r: ApiRequest): ApiResponse | undefined => r.path === "/v1/app/me/sign-ins" ? ok(SIGN_INS) : r.path === "/v1/app/me/github" ? ok({ linked: false }) : r.path === "/v1/app/me/lessons-slack" ? ok({ optOut: false }) : undefined;
 
 describe("the real routes", () => {
- it("mounts each page at its address: Account, Your GitHub account, Automation keys; the old screens are gone", async () => {
-  for (const [path, heading] of [["/app/account", "Account"], ["/app/account/github", "Your GitHub account"], ["/app/account/automation-keys", "Automation keys"]] as const) {
+ it("mounts each page at its address: Account, Your GitHub account; the old screens are gone", async () => {
+  for (const [path, heading] of [["/app/account", "Account"], ["/app/account/github", "Your GitHub account"]] as const) {
    const f = mount(path, r => base(r) ?? ok({}));
    try {
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeTruthy();
@@ -57,7 +55,8 @@ describe("the real routes", () => {
  it("keeps the pages lazy: no element on the route, no static import of the screens, one chunk module", () => {
   const routes = accountSetupReadRoutes();
   expect(routes.map(route => route.path)).toEqual(["account", "account/github", "account/automation-keys"]);
-  for (const route of routes) { expect(route.lazy).toBeTypeOf("function"); expect(route.element).toBeUndefined(); expect(route.Component).toBeUndefined(); }
+  // The old automation keys address is a plain redirect (KEYS-0); the two pages are lazy.
+  for (const route of routes.filter(route => route.path !== "account/automation-keys")) { expect(route.lazy).toBeTypeOf("function"); expect(route.element).toBeUndefined(); expect(route.Component).toBeUndefined(); }
   const mounted = readFileSync(resolve("packages/ui/src/routes.tsx"), "utf8"), routeFile = readFileSync(resolve("packages/ui/src/routes/account-setup-read-routes.tsx"), "utf8");
   for (const code of [mounted, routeFile]) expect(code).not.toMatch(/import\s[^;]*from\s*"\.\.?\/(?:screens\/account-setup-read|screens\/account)\//);
   expect(routeFile).toMatch(/import\("\.\.\/screens\/account-setup-read\/LazyPages\.js"\)/);
@@ -200,130 +199,14 @@ describe("Your GitHub account", () => {
  });
 });
 
-describe("Automation keys", () => {
- const keysAnswer = (canCreate: boolean | undefined) => ({ ...ScriptTokenMetadataListSchema.parse({ tokens: [token] }), ...(canCreate === undefined ? {} : { canCreate }) });
- it("Create is a button only on Code's canCreate grant; the form sends exactly one POST and the secret is shown once", async () => {
-  let created = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (created = true, { status: 201, body: { token: { ...token, tokenId: "stk_bbbbbbbbbbbbbbbbbbbb", name: "New key" }, secret } }) : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Create automation key" }));
-   const dialog = await screen.findByRole("dialog", { name: "Create automation key" });
-   expect(writes(f)).toHaveLength(0);
-   fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "New key" } });
-   fireEvent.change(within(dialog).getByLabelText("Projects (one name per line)"), { target: { value: "web" } });
-   fireEvent.click(within(dialog).getByRole("button", { name: "Create automation key" }));
-   await within(dialog).findByText(secret);
-   expect(created).toBe(true);
-   expect(writes(f)).toHaveLength(1);
-   expect(writes(f)[0]).toMatchObject({ method: "POST", path: "/v1/app/script-tokens", retry: "never" });
-   expect(JSON.stringify(f.query.getQueryCache().getAll().map(q => q.state.data))).not.toContain(secret);
-   fireEvent.click(within(dialog).getByRole("button", { name: "I've saved the key" }));
-   expect(document.body.textContent).not.toContain(secret);
-  } finally { f.close(); }
- });
- it.each([false, undefined])("no Create when canCreate is %s, whatever the role", async canCreate => {
-  const f = mount("/app/account/automation-keys", r => r.path === "/v1/app/script-tokens" ? ok(keysAnswer(canCreate)) : base(r) ?? ok({}), { role: "owner" });
-  try { await screen.findByText("Nightly CI"); expect(screen.queryByRole("button", { name: /Create/ })).toBeNull(); expect(writes(f)).toHaveLength(0); } finally { f.close(); }
- });
- it("Revoke sends one POST only after the confirm; Keep key sends none", async () => {
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? ok({ token: { ...token, status: "revoked" } }) : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Keep key" }));
-   expect(writes(f)).toHaveLength(0);
-   fireEvent.click(screen.getByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
-   await waitFor(() => expect(writes(f)).toHaveLength(1));
-   expect(writes(f)[0]).toMatchObject({ method: "POST", path: "/v1/app/script-tokens/stk_aaaaaaaaaaaaaaaaaaaa/revoke", retry: "never" });
-  } finally { f.close(); }
- });
- it("a refused revoke sends one POST and keeps the confirm with fixed words", async () => {
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? { status: 403, body: { error: { code: "FORBIDDEN", message: secret } } } : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
-   expect((await screen.findByRole("alert")).textContent).toBe("You can't manage these automation keys.");
-   expect(writes(f)).toHaveLength(1);
-   expect(document.body.textContent).not.toContain(secret);
-  } finally { f.close(); }
- });
- // F1: the show-once secret is held by the frame's own slot (memory only), independent of any later read. Fake secret from the fixtures; nothing real.
+describe("Account: who you are is re-checked", () => {
  const FAILED: ApiResponse = { status: 503, body: { error: { code: "X", message: "x" } } };
- const created = { status: 201, body: { token: { ...token, tokenId: "stk_bbbbbbbbbbbbbbbbbbbb", name: "New key" }, secret } } as const;
- async function submitCreate() {
-  fireEvent.click(await screen.findByRole("button", { name: "Create automation key" }));
-  const dialog = await screen.findByRole("dialog", { name: "Create automation key" });
-  fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "New key" } });
-  fireEvent.change(within(dialog).getByLabelText("Projects (one name per line)"), { target: { value: "web" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create automation key" }));
-  return dialog;
- }
- // Booleans only: a failed assertion must never print the page (it would print the secret).
- const has = (text: string) => (document.body.textContent ?? "").includes(text);
- const listReads = (f: ReturnType<typeof mount>) => f.request.mock.calls.filter(([r]) => r.method === "GET" && r.path === "/v1/app/script-tokens").length;
- it("F1: the new key's secret stays when the list re-read right after Create fails, with the last list and one Reconnecting line beside it, until the person dismisses it", async () => {
-  let failing = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (failing = true, created) : r.path === "/v1/app/script-tokens" && failing ? FAILED : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await submitCreate();
-   await waitFor(() => expect(listReads(f)).toBeGreaterThanOrEqual(2));
-   await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(screen.getAllByText(/Reconnecting/)).toHaveLength(1);
-   expect(has("Nightly CI")).toBe(true);
-   expect(has(secret)).toBe(true);
-   expect(JSON.stringify(f.query.getQueryCache().getAll().map(q => q.state.data))).not.toContain(secret);
-   for (const store of [window.localStorage, window.sessionStorage]) for (let i = 0; i < store.length; i += 1) expect((store.getItem(store.key(i) ?? "") ?? "").includes(secret)).toBe(false);
-   fireEvent.click(screen.getByRole("button", { name: "I've saved the key" }));
-   expect(has(secret)).toBe(false);
-   expect(writes(f)).toHaveLength(1);
-  } finally { f.close(); }
- });
- it("F1: the secret also stays when the identity check inside that re-read fails (the last facts stay too, with one Reconnecting line)", async () => {
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? created : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await screen.findByText("Nightly CI");
-   const answer = f.request.getMockImplementation()!;
-   f.request.mockImplementation(async r => (r.path === "/v1/app/me" ? FAILED : answer(r)));
-   await submitCreate();
-   await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(screen.getAllByText(/Reconnecting/)).toHaveLength(1);
-   expect(has("Nightly CI")).toBe(true);
-   expect(has(secret)).toBe(true);
-   expect(writes(f)).toHaveLength(1);
-  } finally { f.close(); }
- });
- it("F1: access ending (401 on who you are) removes the secret panel with the page", async () => {
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? created : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await screen.findByText("Nightly CI");
-   const answer = f.request.getMockImplementation()!;
-   f.request.mockImplementation(async r => (r.path === "/v1/app/me" ? { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "x" } } } : answer(r)));
-   await submitCreate();
-   await waitFor(() => expect(has("access to this information could not be confirmed")).toBe(true));
-   expect(has(secret)).toBe(false);
-  } finally { f.close(); }
- });
- it("F3: a Revoke dialog already open stays open after a failed re-read (the last list is kept) and its Revoke key button sends nothing on that stale list", async () => {
-  let failing = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? ok({ token: { ...token, status: "revoked" } }) : r.path === "/v1/app/script-tokens" && failing ? FAILED : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   const dialog = await screen.findByRole("dialog", { name: "Revoke this automation key?" });
-   failing = true;
-   await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") });
-   await screen.findByText(/Reconnecting/);
-   expect(screen.getByRole("dialog", { name: "Revoke this automation key?" })).toBe(dialog);
-   fireEvent.click(within(dialog).getByRole("button", { name: "Revoke key" }));
-   await new Promise(resolve => setTimeout(resolve, 50));
-   expect(writes(f)).toHaveLength(0);
-  } finally { f.close(); }
- });
  it("F4: a read is refused when the company differs at the identity re-check although the person and the company name match", async () => {
-  const f = mount("/app/account/automation-keys", r => r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
+  const f = mount("/app/account", r => base(r) ?? ok({}));
   try {
-   await screen.findByText("Nightly CI");
+   await screen.findByRole("list", { name: "Your sign-in methods" });
    const answer = f.request.getMockImplementation()!;
-   // The first two identity answers (the check before and the check after the list read) name another company; every later one fails.
+   // The first two identity answers (the check before and the check after the read) name another company; every later one fails.
    let swapped = 0;
    f.request.mockImplementation(async r => {
     if (r.path !== "/v1/app/me") return answer(r);
@@ -332,8 +215,8 @@ describe("Automation keys", () => {
     const same = await answer(r);
     return { ...same, body: { ...(same.body as { org: object }), org: { ...(same.body as { org: object }).org, orgId: "org_bbbbbbbbbbbbbbbbbbbb" } } };
    });
-   await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") });
-   await waitFor(() => expect(screen.queryByText("Nightly CI")).toBeNull());
+   await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/me/sign-ins") });
+   await waitFor(() => expect(screen.queryByRole("list", { name: "Your sign-in methods" })).toBeNull());
    expect(swapped).toBeGreaterThanOrEqual(1);
    expect(writes(f)).toHaveLength(0);
   } finally { f.close(); }
@@ -348,100 +231,6 @@ describe("Automation keys", () => {
    await waitFor(() => expect(screen.queryByRole("list", { name: "Your sign-in methods" })).toBeNull());
    expect(writes(f)).toHaveLength(0);
   } finally { focusManager.setFocused(undefined); f.close(); }
- });
- it("stale: after a failed re-read the last list may stay (policy) but offers no Revoke and no Create", async () => {
-  let failing = false;
-  const f = mount("/app/account/automation-keys", r => r.path === "/v1/app/script-tokens" && failing ? { status: 503, body: { error: { code: "X", message: "x" } } } : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await screen.findByRole("button", { name: "Revoke Nightly CI" });
-   failing = true;
-   await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") });
-   await screen.findByText(/Reconnecting/);
-   expect(screen.getByText("Nightly CI")).toBeTruthy();
-   expect(screen.queryByRole("button", { name: /^(Revoke|Create)/ })).toBeNull();
-   expect(writes(f)).toHaveLength(0);
-  } finally { f.close(); }
- });
- it("stale: a failed re-read after Create keeps the last list, the Reconnecting line and the secret; no Create is offered while the list is stale", async () => {
-  let failing = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (failing = true, created) : r.path === "/v1/app/script-tokens" && failing ? FAILED : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await submitCreate();
-   await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(has("Nightly CI")).toBe(true); expect(has(secret)).toBe(true);
-   expect(screen.queryByRole("button", { name: "Revoke Nightly CI" })).toBeNull();
-  } finally { f.close(); }
- });
- // F1 across every read outcome (DEC 324): the secret sits beside the frame and only the person dismisses it. Fake secret; booleans only, never printing the page.
- it.each([
-  ["a 503 on the list", (r: ApiRequest) => (r.path === "/v1/app/script-tokens" ? FAILED : undefined)],
-  ["a 504 on the list", (r: ApiRequest) => (r.path === "/v1/app/script-tokens" ? { status: 504, body: {} } : undefined)],
-  ["a 503 on who you are", (r: ApiRequest) => (r.path === "/v1/app/me" ? FAILED : undefined)],
-  ["a network error on both reads", (r: ApiRequest) => { if (r.path === "/v1/app/me" || r.path === "/v1/app/script-tokens") throw new Error("offline"); return undefined; }],
- ])("F1: the secret survives %s after Create; one Reconnecting line; dismissed only by the person", async (_label, failOn) => {
-  let failing = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (failing = true, created) : (failing ? failOn(r) : undefined) ?? (r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({})));
-  try {
-   await screen.findByText("Nightly CI");
-   const answer = f.request.getMockImplementation()!;
-   f.request.mockImplementation(async r => (r.path === "/v1/app/me" && r.method === "GET" && failing ? (failOn(r) ?? answer(r)) : answer(r)));
-   await submitCreate();
-   await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(screen.getAllByText(/Reconnecting/)).toHaveLength(1);
-   expect(has(secret)).toBe(true);
-   await act(async () => { await f.query.refetchQueries(); });
-   expect(has(secret)).toBe(true);
-   expect(has("Nightly CI")).toBe(true);
-   expect(writes(f)).toHaveLength(1);
-   fireEvent.click(screen.getByRole("button", { name: "I've saved the key" }));
-   expect(has(secret)).toBe(false);
-  } finally { f.close(); }
- });
- it("F1: the secret survives a re-read still in flight (the last facts stay visible, no Loading)", async () => {
-  let hang = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (hang = true, created) : r.path === "/v1/app/script-tokens" && hang ? new Promise(() => undefined) : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   await submitCreate();
-   await waitFor(() => expect(f.query.isFetching({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") })).toBe(1));
-   expect(has(secret)).toBe(true); expect(has("Nightly CI")).toBe(true); expect(has("Loading automation keys")).toBe(false);
-  } finally { f.close(); }
- });
- // Post-write read handling: the write went through, so the page says so; it never says "Nothing was changed".
- it("a revoke that succeeded followed by a 503 re-read shows the success and \"Couldn't refresh; reconnecting\", keeps the last list, never says Nothing was changed", async () => {
-  let revoked = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (revoked = true, ok({ token: { ...token, status: "revoked" } })) : r.path === "/v1/app/script-tokens" && revoked ? FAILED : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
-   const notice = await screen.findByTestId("key-revoked-notice");
-   await waitFor(() => expect(notice.textContent).toBe("Nightly CI is revoked. Couldn't refresh; reconnecting."));
-   await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(screen.getByText("Nightly CI", { selector: "strong" })).toBeTruthy();
-   expect(has("Nothing was changed")).toBe(false);
-   expect(writes(f)).toHaveLength(1);
-  } finally { f.close(); }
- });
- it("a revoke that succeeded followed by a 403 re-read clears the list but still says the change went through, never Nothing was changed", async () => {
-  let revoked = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (revoked = true, ok({ token: { ...token, status: "revoked" } })) : r.path === "/v1/app/script-tokens" && revoked ? REFUSED : r.path === "/v1/app/script-tokens" ? ok(keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
-   await screen.findByText(/Your change went through\./);
-   expect(has("Nightly CI is revoked")).toBe(true);
-   expect(screen.queryByRole("button", { name: "Revoke Nightly CI" })).toBeNull();
-   expect(has("Nothing was changed")).toBe(false);
-  } finally { f.close(); }
- });
- it("a revoke followed by a good re-read says the key is revoked with no refresh complaint", async () => {
-  let revoked = false;
-  const f = mount("/app/account/automation-keys", r => r.method === "POST" ? (revoked = true, ok({ token: { ...token, status: "revoked" } })) : r.path === "/v1/app/script-tokens" ? ok(revoked ? { ...keysAnswer(true), tokens: [{ ...token, status: "revoked" }] } : keysAnswer(true)) : base(r) ?? ok({}));
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
-   await waitFor(() => expect(screen.getByTestId("key-revoked-notice").textContent).toBe("Nightly CI is revoked."));
-   expect(screen.queryByText(/Reconnecting/)).toBeNull();
-  } finally { f.close(); }
  });
 });
 

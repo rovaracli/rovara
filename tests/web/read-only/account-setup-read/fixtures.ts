@@ -1,4 +1,4 @@
-import { AppMeResponseReaderSchema, ScriptTokenMetadataListSchema, ProjectSetupChecklistSchema, SetupAgentViewSchema, SetupJournalReplySchema, AgentDirectoryResponseReaderSchema, GithubConnectionsResponseReaderSchema, SlackWorkspaceResponseReaderSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, ProjectSetupChecklistSchema, SetupAgentViewSchema, SetupJournalReplySchema, AgentDirectoryResponseReaderSchema, GithubConnectionsResponseReaderSchema, SlackWorkspaceResponseReaderSchema } from "@agentx/contracts/web";
 import { readMyGithub } from "../../../../packages/ui/src/api/github-link.js";
 import { readMySignIns } from "../../../../packages/ui/src/api/sign-ins.js";
 import { readLessonsSlackSwitch } from "../../../../packages/ui/src/api/lessons-slack.js";
@@ -8,7 +8,6 @@ export const identity = AppMeResponseReaderSchema.parse({ developer: { id: "a".r
 export const github = readMyGithub({ linked: true, login: "priya-dev", linkedAt: "2026-11-17T12:00:00Z" });
 export const signIns = readMySignIns({ signIns: [{ method: "slack", primary: true }] });
 export const learning = readLessonsSlackSwitch({ optOut: true });
-export const keys = ScriptTokenMetadataListSchema.parse({ canCreate: true, tokens: ["active", "expired", "revoked"].map((status, i) => ({ tokenId: `stk_${String(i).repeat(20)}`, name: i === 0 ? "Nightly CI" : `Build ${status}`, hint: "rvst_…aaaaaaaa", projects: ["web"], permissions: ["read", "wiki"], createdAt: "2026-11-17T12:00:00Z", expiresAt: "2026-12-17T12:00:00Z", status, mine: true })) });
 export const checklist = ProjectSetupChecklistSchema.parse({
  project: "web", viewer: { companyRole: "member", projectAdmin: false, canSkip: false },
  progress: { done: 2, total: 8, percent: 25, nextRequired: "setupRun" },
@@ -28,7 +27,7 @@ export const slack = SlackWorkspaceResponseReaderSchema.parse({ workspace: null 
 export const refusal = (status: number): ApiResponse => ({ status, body: { error: { code: "READ_UNAVAILABLE", message: "PRIVATE ERROR DETAIL" } } });
 export function respond(request: ApiRequest): ApiResponse {
  if (request.method !== "GET") throw new Error("G5 attempted a write");
- const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, "/v1/app/script-tokens": keys,
+ const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, 
  "/v1/app/projects/web/setup-status": checklist, "/v1/app/projects/web/setup-agent": run,
  "/v1/app/projects/web/setup-agent/journal": journal, 
  "/v1/app/agents?scope=all": offered, "/v1/app/github/connections": connections, "/v1/app/slack": slack } as Record<string, unknown>)[request.path];
