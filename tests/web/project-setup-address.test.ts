@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Setup tab is gone, but its addresses still work: `/app/projects/<p>/setup` (what Code's website-ask card opens) lands on the project page, a name that is not a project name is not found, and the project page
+// The Setup tab is gone, but its addresses still work: `/app/projects/<p>/setup` (what Code's website-ask card opens) lands on the project's Environment tab (which replaced the Setup tab), a name that is not a project name is not found, and the project page
 // never links to `?tab=setup` or `step=setup`.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
@@ -26,6 +26,7 @@ function mount(initial: string) {
     if (path === "/v1/app/nav") return json(200, nav);
     if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
     if (path === "/v1/app/projects/payments/overview") return json(200, projectFixture());
+    if (path === "/v1/app/projects/payments/environment") return json(200, { repos: [] });
     return json(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   });
   f.storage.set("rovara.theme", "light");
@@ -37,11 +38,11 @@ function mount(initial: string) {
 }
 
 describe("the address Code's website-ask card opens", () => {
-  it("/app/projects/<p>/setup lands on the project page, not a missing page, and the page links to no Setup tab or step", async () => {
+  it("/app/projects/<p>/setup lands on the project's Environment tab, not a missing page, and the page links to no Setup tab or step", async () => {
     const f = mount("/app/projects/payments/setup");
     await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/projects/payments"));
-    expect(f.router.state.location.search).toBe("");
-    await screen.findByRole("heading", { name: "payments" });
+    expect(f.router.state.location.search).toBe("?tab=environment");
+    await screen.findByTestId("environment-tab");
     expect(document.body.innerHTML).not.toContain("tab=setup");
     expect(document.body.innerHTML).not.toContain("step=setup");
     f.close();

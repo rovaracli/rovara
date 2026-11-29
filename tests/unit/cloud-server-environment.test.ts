@@ -6,7 +6,7 @@ import { ROUTES, type RouteContext } from "../../packages/cloud-server/src/route
 
 const [READ, SCAN, SAVE] = ENVIRONMENT_ROUTES;
 const view = { repos: [{ repo: "api", state: "set_up", current: { repo: "api", revision: 1, digest: "a".repeat(64), install: [{ text: "npm ci", source: { kind: "person" } }], checks: [] }, extraFromANewerCode: 1 }, { repo: "web", state: "not_set_up", words: "No setup is saved." }] };
-const context = (reply: unknown | (() => never), parts: { params?: string[]; query?: string; body?: unknown } = {}) => {
+const context = (reply: unknown, parts: { params?: string[]; query?: string; body?: unknown } = {}) => {
   const session = { accessToken: "person" }, json = vi.fn(async () => { if (typeof reply === "function") return (reply as () => never)(); return reply; });
   return { ctx: { client: { json }, session, params: parts.params ?? ["payments"], query: new URLSearchParams(parts.query ?? ""), body: parts.body } as unknown as RouteContext, json, session };
 };

@@ -16,8 +16,7 @@ const rows = () => [
 const scan = { repo: "web", commit: "c".repeat(40), state: "read", scannerVersion: "1", digest: "d".repeat(64), ecosystems: [], versions: [], browserDownloads: [], registries: [], notes: [],
   install: [{ text: "npm ci", source: { kind: "scan", file: "package-lock.json" } }, { text: "npm run build", source: { kind: "ci", file: ".github/workflows/ci.yml" } }],
   checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test", source: { kind: "scan", file: "package.json" } }] };
-// With the drawer open the page behind it is under its overlay, so the check there is of the drawer alone.
-const violations = (page: Page, within?: string) => page.evaluate(async (scope) => (await (window as unknown as { axe: { run(context?: Element): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe.run()).violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.html.slice(0, 160)).join(" | ")}`));
+const violations = (page: Page) => page.evaluate(async () => (await (window as unknown as { axe: { run(): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe.run()).violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.html.slice(0, 160)).join(" | ")}`));
 const settled = (page: Page) => expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
 const shot = async (page: Page, name: string) => { const dir = process.env["ENV_UI_SHOTS"]; if (dir !== undefined) await page.screenshot({ path: join(dir, `${name}.png`), fullPage: true }); };
 
@@ -46,7 +45,7 @@ test("the owner sees every state in Code's words, edits api's install script and
   await expect(env.text).toHaveValue("npm ci\nnpm run build");
   await env.text.fill("npm ci\nnpm run build\nnpm run lint");
   await settled(page);
-  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page, "[role=dialog]")).toEqual([]); await shot(page, `environment-edit-${colorScheme}`); }
+  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-edit-${colorScheme}`); }
   await env.save.click();
   await expect(page.getByTestId("environment-saved")).toHaveText("Saved the install script for api as revision 2.");
   await expect(env.row("api")).toContainText("Revision 2. 3 install lines, 1 check.");
@@ -65,7 +64,7 @@ test("a repository with no saved setup: Suggest from repo fills what its files s
   await expect(page.getByTestId("found-line")).toHaveText(["npm ci found in package-lock.json", "npm run build from the CI file .github/workflows/ci.yml"]);
   await settled(page);
   await page.evaluate(axeSource);
-  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page, "[role=dialog]")).toEqual([]); await shot(page, `environment-suggest-${colorScheme}`); }
+  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-suggest-${colorScheme}`); }
   await env.save.click();
   await expect(env.row("web")).toContainText("Revision 1. 2 install lines, 1 check.");
   expect((await environmentSaves(page))[0]).toMatchObject({ repo: "web", body: { expectedRevision: 0, install: [{ text: "npm ci" }, { text: "npm run build" }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } });
@@ -112,7 +111,7 @@ test("a developer reads the same table and the script, with no way to save or su
   await expect(env.save).toHaveCount(0);
   await expect(env.suggest).toHaveCount(0);
   await page.evaluate(axeSource);
-  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page, "[role=dialog]")).toEqual([]); await shot(page, `environment-member-${colorScheme}`); }
+  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-member-${colorScheme}`); }
 });
 
 test("a read that fails says so with Try again, and an old ?tab=setup address opens the Environment tab", async ({ page }) => {

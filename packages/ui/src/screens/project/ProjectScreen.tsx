@@ -148,7 +148,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    </Tabs.Panel>
    {wikiTab && <Tabs.Panel value="wiki">{null}</Tabs.Panel>}
    {skillsTab && <Tabs.Panel value="skills">{null}</Tabs.Panel>}
-   <Tabs.Panel value="environment" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading the environment" />}>
+   <Tabs.Panel value="environment" pt="md"><Suspense fallback={<Skeleton label="Loading the environment" />}>
     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} />
    </Suspense></Tabs.Panel>
    <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>

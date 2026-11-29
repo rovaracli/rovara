@@ -120,13 +120,3 @@ it("the API keys tab says company-wide keys are not listed yet and links to the 
  expect(link.getAttribute("href")).toBe("/app/account/automation-keys");
  app.close();
 });
-
-it("the Setup tab has no Run a command box on a hosted install, and the old sentence is nowhere", async () => {
- const f = project({ path: "/app/projects/payments?tab=setup" });
- await screen.findByRole("heading", { name: "payments" });
- await screen.findByRole("tab", { name: "Setup" });
- expect(screen.queryByLabelText("Run a command yourself")).toBeNull();
- expect(screen.queryByRole("button", { name: "Run command" })).toBeNull();
- expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/setup-agent/command"))).toBe(false);
- f.unmount();
-});
