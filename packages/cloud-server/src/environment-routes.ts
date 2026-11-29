@@ -3,12 +3,14 @@
 //   PUT /v1/web/projects/{p}/environment/{repo}   -> Code PUT /v1/dev/projects/{p}/environment/{repo}
 //   GET /v1/web/projects/{p}/environment/scan?repo=<name> -> Code GET /v1/dev/projects/{p}/environment/scan?repo=<name>   (one repository per call)
 //   GET|POST /v1/web/projects/{p}/environment/session, POST .../session/stop, GET .../session/journal?after=n -> Code's same paths under /v1/dev (the Get ready run)
+//   POST /v1/web/projects/{p}/environment/session/message {requestId, text} -> Code POST /v1/app/sessions/{session}/messages {requestId, kind: "steer", text}   (PR2b: a message to the run that is going; the session id is the one Code's own read of the run names)
 // Cloud calls Code as the signed-in person and adds no rule of its own: who may save, the stale check, the line limits and the refusal of secrets are Code's, and Code's refusal (status, code, sentence) passes through
 // unchanged, so the person reads Code's words. Cloud only (1) refuses a body that is not the SHAPE of a save (the rules inside it are Code's to judge), and (2) refuses to hand on an answer it cannot read: that is a 502, never a guess. An unknown outcome of the PUT
 // (Code did not answer) passes through as Code's client made it, and the PUT is never sent twice.
 import { z } from "zod";
-import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
+import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { codeOutcomeUnknown } from "./code-client.js";
+import { CODE_NO_SESSION, codeSessionOf, refusalOf } from "./core-task-actions.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 /** The shape of a save, not its rules: Code's strict schema judges every line, check and path and answers in its own words. */
@@ -21,6 +23,10 @@ const UNREADABLE = failure(502, "CODE_UNREADABLE", "The environment could not be
 const base = (project: string) => `/v1/dev/projects/${encodeURIComponent(project)}/environment`;
 
 const TASK = /^[A-Za-z0-9_-]{1,100}$/u;
+const NOT_RUNNING = failure(409, "CONFLICT", "Rovara is not getting this project ready right now, so there is nobody to tell.");
+/** The run is going but Code's read names no usable session (Code falls back to the task id for a task with none): there is nowhere to send the words, and the honest way forward is Stop, then Continue with a note. */
+const NO_SESSION = failure(409, "CONFLICT", "Rovara can't take messages on this run. Press Stop, then Continue with a note.");
+const NO_LEVEL = failure(403, "FORBIDDEN", "Rovara Code doesn't let you message this run.");
 /** The Get ready run (ENV-UI PR2, Code API 1.10 `environment.session`): read, start, stop and the commands it ran. Code decides who may start and stop (the people who may save); a refusal passes through. */
 const RUN_ROUTES: readonly Route[] = [
   {
@@ -68,6 +74,38 @@ const RUN_ROUTES: readonly Route[] = [
       if (!/^\d{1,9}$/u.test(after)) return failure(400, "CONFIG_INVALID", "The request is not valid.");
       const journal = RunJournalReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/journal?after=${after}`));
       return journal.success ? { status: 200, body: journal.data } : UNREADABLE;
+    },
+  },
+  {
+    // NOT Cloud's `POST /v1/app/sessions/{id}/messages`: that is Cloud's own comment store (it has no record of a Get ready run and refuses steer by design). This door is project scoped and sends to CODE's session messages route.
+    // A message to the run that is going. Cloud reads the run from Code (as the person), takes the session id from THAT answer (never from the request) and only while the run is going, then sends the
+    // person's words once as a steer. Code decides who may send (a project administrator who can open the session) and every refusal passes through in Code's words. The answer is the delivery Code recorded.
+    method: "POST", path: /^\/projects\/([^/]+)\/environment\/session\/message$/u,
+    async answer({ client, session, params, body }) {
+      const project = params[0]!;
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      const request = RunMessageBodySchema.safeParse(body);
+      if (!request.success) return failure(400, "CONFIG_INVALID", "The message is not valid.");
+      const run = RunViewReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session`));
+      if (!run.success) return UNREADABLE;
+      if (run.data.status !== "running") return NOT_RUNNING;
+      const target = codeSessionOf({ taskId: run.data.taskId ?? "", ...(run.data.sessionId === undefined ? {} : { sessionId: run.data.sessionId }) });
+      if (target === undefined) return NO_SESSION;
+      let sent: unknown;
+      try {
+        sent = await client.json<unknown>(session, `/v1/app/sessions/${target}/messages`, { method: "POST", body: { requestId: request.data.requestId.toLowerCase(), kind: "steer", text: request.data.text } });
+      } catch (error) {
+        // Code hides a session from a person who holds no level on it ("There is no such session."): fixed words, the same mapping retry and close use.
+        const refusal = refusalOf(error);
+        if (refusal !== undefined && refusal.status === 404 && refusal.message === CODE_NO_SESSION) return NO_LEVEL;
+        throw error;
+      }
+      const delivery = typeof sent === "object" && sent !== null ? (sent as { delivery?: unknown }).delivery : undefined;
+      const answer = RunMessageAnswerSchema.safeParse(typeof delivery === "object" && delivery !== null ? delivery : { state: "queued" });
+      if (answer.success) return { status: 200, body: answer.data };
+      // Code answered 2xx, so the message was taken: an answer that does not read is an unknown outcome, never a refusal.
+      const unknown = codeOutcomeUnknown();
+      return { status: unknown.status, body: unknown.body };
     },
   },
 ];

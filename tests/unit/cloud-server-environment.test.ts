@@ -1,5 +1,6 @@
 // ENV-UI PR1: Cloud forwards a project's Environment to Code as the signed-in person, adds no rule of its own, and never hands on an answer it cannot read.
 import { describe, expect, it, vi } from "vitest";
+import { AgentXErrorCodeSchema, errorStatus } from "../../packages/contracts/src/errors.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { ENVIRONMENT_ROUTES } from "../../packages/cloud-server/src/environment-routes.js";
 import { ROUTES, type RouteContext } from "../../packages/cloud-server/src/routes.js";
@@ -61,6 +62,11 @@ describe("Environment routes", () => {
     const stale = context(() => { throw new CodeError(409, { error: { code: "CHANGE_STALE", message: "changed" } }); }, { params: ["payments", "api"], body: save });
     await expect(SAVE!.answer(stale.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE" } } });
     expect(stale.json).toHaveBeenCalledTimes(1);
+    // A damaged saved setup: Code's refusal (409, ENVIRONMENT_UNREADABLE, its own sentence) passes through, and the code is one Cloud's schema knows.
+    const unreadable = context(() => { throw new CodeError(409, { error: { code: "ENVIRONMENT_UNREADABLE", message: "The saved setup for this repository could not be read." } }); }, { params: ["payments", "api"], body: save });
+    await expect(SAVE!.answer(unreadable.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "ENVIRONMENT_UNREADABLE", message: "The saved setup for this repository could not be read." } } });
+    expect(AgentXErrorCodeSchema.safeParse("ENVIRONMENT_UNREADABLE").success).toBe(true);
+    expect(errorStatus("ENVIRONMENT_UNREADABLE")).toBe(409);
     // Code answered 2xx, so the save happened: a receipt that does not read is an unknown outcome, never a refusal.
     expect(await SAVE!.answer(context({ revision: "two" }, { params: ["payments", "api"], body: save }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
   });
@@ -121,5 +127,87 @@ describe("Environment routes: the Get ready run", () => {
     expect((await RUN_JOURNAL!.answer(c.ctx)).status).toBe(200);
     expect(c.json).toHaveBeenCalledWith(c.session, "/v1/dev/projects/payments/environment/session/journal?after=3");
     expect((await RUN_JOURNAL!.answer(context({}, { query: "after=../x" }).ctx)).status).toBe(400);
+  });
+});
+
+// ---- PR2b (SESSION-2): Continue, the report and a message to the run that is going
+describe("Environment routes: Continue, the report and messages (Code API 1.11 as numbered today)", () => {
+  const [RUN_READ, RUN_START] = ENVIRONMENT_ROUTES.slice(3), MESSAGE = ENVIRONMENT_ROUTES.at(-1)!;
+  const id = "11111111-1111-4111-8111-111111111111", SESSION = `ses_${"a".repeat(20)}`;
+  const repo = { repo: "api", readiness: { key: "needs_you", words: "Needs you", detail: "d" }, baseRevision: 2, change: "differs_from_saved", carriedFrom: "t0", asks: [], notes: [], aiCents: 0 };
+  const view = {
+    status: "stopped", sessionId: SESSION, taskId: "t1", reason: "again", todos: [], repos: [repo], promptLocations: [],
+    summary: { ready: 0, worksWithLimits: 0, needsYou: 1, failed: 0, notStarted: 0, gettingReady: 0, total: 1, headline: "0 of 1 repository is ready." },
+    report: { headline: "0 of 1 repository is ready.", validation: [{ repo: "api", install: "failed", checks: { passed: 0, failed: 0, slow: 0, notRun: 0, total: 0 }, cleanCopy: "not_checked", sources: "" }], actionRequired: [{ repo: "api", fix: "update", words: "Press Update with Rovara." }] },
+    continue: { available: true, repos: ["api"] }, cost: { aiCents: 40, earlierAiCents: 110 }, fromTheFuture: 1,
+  };
+  it("read: the new members come through, an unknown word reads safely, and a Code without them shows none (that absence is how the page hides Continue)", async () => {
+    const body = (await RUN_READ!.answer(context(view).ctx)).body as typeof view;
+    expect(body).toMatchObject({ continue: { available: true, repos: ["api"] }, cost: { aiCents: 40, earlierAiCents: 110 }, report: { actionRequired: [{ fix: "update" }] }, repos: [{ baseRevision: 2, change: "differs_from_saved", carriedFrom: "t0" }], fromTheFuture: 1 });
+    const odd = (await RUN_READ!.answer(context({ ...view, continue: "nope", report: { headline: "h", validation: [{ repo: "api", install: "newer", cleanCopy: "newer" }], actionRequired: [{ repo: "api", fix: "newer", words: "w" }] }, repos: [{ ...repo, change: "newer" }] }).ctx)).body as Record<string, unknown>;
+    expect(odd["continue"]).toBeUndefined();
+    expect(odd).toMatchObject({ report: { validation: [{ install: "not_run", cleanCopy: "not_checked" }], actionRequired: [{ fix: "continue" }] }, repos: [{ change: undefined }] });
+    const older = (await RUN_READ!.answer(context({ status: "done", todos: [], repos: [], cost: { aiCents: 0 } }).ctx)).body as Record<string, unknown>;
+    expect(older["continue"]).toBeUndefined();
+    expect(older["report"]).toBeUndefined();
+  });
+  it("start: a Continue sends the run's task id and the person's note exactly once; a body with anything else is refused before Code", async () => {
+    const body = { requestId: id, continueOf: "t1", note: "use pnpm" };
+    const c = context({ sessionId: "s", taskId: "t2", repos: [{ repo: "api", startedFrom: "scan" }], carried: [{ repo: "web" }] }, { body });
+    const answer = await RUN_START!.answer(c.ctx);
+    expect(answer).toMatchObject({ status: 200, body: { carried: [{ repo: "web" }], repos: [{ repo: "api" }] } });
+    expect(c.json).toHaveBeenCalledTimes(1);
+    expect(c.json).toHaveBeenCalledWith(c.session, "/v1/dev/projects/payments/environment/session", { method: "POST", body });
+    for (const bad of [{ requestId: id, continueOf: "../x" }, { requestId: id, continueOf: "t1", note: "" }, { requestId: id, continueOf: "t1", note: "x".repeat(501) }, { requestId: id, other: 1 }]) { const refused = context({}, { body: bad }); expect((await RUN_START!.answer(refused.ctx)).status).toBe(400); expect(refused.json).not.toHaveBeenCalled(); }
+  });
+  it("start: an older Code refuses continueOf (its strict request), and its words reach the person unchanged", async () => {
+    const c = context(() => { throw new CodeError(400, { error: { code: "CONFIG_INVALID", message: "The request is not valid." } }); }, { body: { requestId: id, continueOf: "t1" } });
+    await expect(RUN_START!.answer(c.ctx)).rejects.toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID" } } });
+  });
+  // Code takes a lower-case request id only; the id has hex letters so lower-casing it is a real change.
+  const MIXED = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE";
+  const sequence = (...replies: unknown[]) => {
+    const json = vi.fn(async () => { const next = replies.shift(); if (next instanceof Error) throw next; return next; });
+    return { ctx: { client: { json }, session: { accessToken: "person" }, params: ["payments"], query: new URLSearchParams(""), body: { requestId: MIXED, text: "use pnpm" } } as unknown as RouteContext, json };
+  };
+  it("message: reads the run first, sends the person's words ONCE to the session Code names (never one from the request) as a steer, and answers Code's delivery", async () => {
+    const c = sequence({ ...view, status: "running" }, { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", delivery: { state: "delivered", at: "2026-11-29T13:00:00.000Z", reason: "kept for the next fix" } });
+    const answer = await MESSAGE.answer(c.ctx);
+    expect(answer).toEqual({ status: 200, body: { state: "delivered", reason: "kept for the next fix" } });
+    expect(c.json).toHaveBeenCalledTimes(2);
+    expect(c.json).toHaveBeenNthCalledWith(1, expect.anything(), "/v1/dev/projects/payments/environment/session");
+    expect(c.json).toHaveBeenNthCalledWith(2, expect.anything(), `/v1/app/sessions/${SESSION}/messages`, { method: "POST", body: { requestId: MIXED.toLowerCase(), kind: "steer", text: "use pnpm" } });
+  });
+  it("message: a run that is not going sends nothing and says so; a run that is going with no usable session sends nothing and says Stop, then Continue with a note", async () => {
+    const notGoing = sequence({ ...view, status: "done" });
+    const stopped = await MESSAGE.answer(notGoing.ctx);
+    expect(stopped).toMatchObject({ status: 409 });
+    expect(JSON.stringify(stopped.body)).toContain("not getting this project ready");
+    expect(notGoing.json).toHaveBeenCalledTimes(1);
+    for (const run of [{ ...view, status: "running", sessionId: "../x" }, { ...view, status: "running", sessionId: "a1b2c3" }, { ...view, status: "running", sessionId: undefined }]) {
+      const c = sequence(run);
+      const answer = await MESSAGE.answer(c.ctx);
+      expect(answer).toMatchObject({ status: 409 });
+      expect(JSON.stringify(answer.body)).toContain("Press Stop, then Continue with a note.");
+      expect(c.json).toHaveBeenCalledTimes(1);
+    }
+  });
+  it("message: Code's 'There is no such session.' (the person holds no level on it) becomes fixed words; any other refusal is unchanged", async () => {
+    const hidden = sequence({ ...view, status: "running" }, new CodeError(404, { error: { code: "NOT_FOUND", message: "There is no such session." } }));
+    expect(await MESSAGE.answer(hidden.ctx)).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: "Rovara Code doesn't let you message this run." } } });
+    const other = sequence({ ...view, status: "running" }, new CodeError(404, { error: { code: "NOT_FOUND", message: "something else" } }));
+    await expect(MESSAGE.answer(other.ctx)).rejects.toMatchObject({ status: 404 });
+  });
+  it("message: a refusal of Code reaches the person unchanged, a delivery Code says it did not make is told as such, and a body that is not a message never reaches Code", async () => {
+    const refused = sequence({ ...view, status: "running" }, new CodeError(403, { error: { code: "SESSION_LEVEL_REQUIRED", message: "You need to be able to use this session." } }));
+    await expect(MESSAGE.answer(refused.ctx)).rejects.toMatchObject({ status: 403, body: { error: { code: "SESSION_LEVEL_REQUIRED" } } });
+    const not = sequence({ ...view, status: "running" }, { delivery: { state: "not_delivered", at: "2026-11-29T13:00:00.000Z", reason: "Only a project administrator can message a getting-ready run." } });
+    expect((await MESSAGE.answer(not.ctx)).body).toEqual({ state: "not_delivered", reason: "Only a project administrator can message a getting-ready run." });
+    for (const body of [{ requestId: id, text: "" }, { requestId: id, text: "x".repeat(2001) }, { requestId: id, text: "ok", kind: "comment" }, { text: "ok" }]) {
+      const c = sequence();
+      (c.ctx as unknown as { body: unknown }).body = body;
+      expect((await MESSAGE.answer(c.ctx)).status).toBe(400);
+      expect(c.json).not.toHaveBeenCalled();
+    }
   });
 });

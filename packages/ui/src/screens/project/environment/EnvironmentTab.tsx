@@ -30,6 +30,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
  const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void read.refetch(); };
  // A Code that does not serve the run (an older one) shows nothing of it; any other failure of the run's read is not guessed at.
  const runServed = !(run.isError && scanAbsent(run.error)), runView = run.data, running = runView?.status === "running", runReady = run.isSuccess || runView !== undefined;
+ // The last press was a Continue (it carried continueOf): its answer is said even when nothing was kept, and its refusal is drawn beside the Continue button.
+ const continued = controls.start.variables?.continueOf !== undefined;
  return <Stack gap="lg">
   <Paper withBorder component="section" p="lg" data-testid="environment-tab" aria-label={WORDS.title}>
    <Stack gap="md">
@@ -45,14 +47,15 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
       {canStartWork && <Button component={Link} to={`/app/projects/${encodeURIComponent(project)}#start-work`} variant="default" data-testid="environment-start">{WORDS.startTask}</Button>}
      </Group>
     </Group>
-    {controls.start.isError && <Alert color="red" role="alert" data-testid="environment-start-failed"><Text size="sm"><VisibleText text={controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed} /></Text></Alert>}
+    {controls.start.isError && !continued && <Alert color="red" role="alert" data-testid="environment-start-failed"><Text size="sm"><VisibleText text={controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed} /></Text></Alert>}
+    {controls.start.isSuccess && continued && <Text size="sm" role="status" data-testid="environment-continued">{RUN.continued(controls.start.data.repos?.length ?? 0, controls.start.data.carried?.length ?? 0)}</Text>}
     {runServed && canEdit === false && running && <Text size="sm" c="dimmed">{RUN.status["running"]}</Text>}
     {stale && <Text size="sm" c="dimmed" role="status" data-testid="environment-stale">{WORDS.reconnecting(clock(staleSince))}</Text>}
     {saved !== undefined && <Text size="sm" role="status" data-testid="environment-saved">{saved}</Text>}
     <RepoTable repos={data.repos} canEdit={canEdit} disabled={stale} onOpen={name => { setSaved(undefined);setOpen({ repo: name }); }} />
    </Stack>
   </Paper>
-  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread}
+  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continueError={controls.start.isError && continued ? (controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed) : undefined} onContinue={more => { controls.start.mutate(more); }}
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}

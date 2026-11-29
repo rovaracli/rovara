@@ -2,7 +2,7 @@
 // A save is sent once, never retried: when its outcome is not known the screen re-reads (`check`) and compares, it never sends again.
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
+import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { ApiError } from "./errors.js";
 import { createApiClient } from "./client.js";
@@ -17,7 +17,10 @@ export function createEnvironmentApi(host: AppHost) {
   scan: (project: string, repo: string) => api.get(base(project) + "/scan?repo=" + encodeURIComponent(repo), ScanRepoReaderSchema),
   /** The Get ready run (Code API 1.10): the current or last run, start (a fresh request id per press), stop, and the commands it ran. */
   run: (project: string) => api.get(base(project) + "/session", RunViewReaderSchema),
-  start: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session", { requestId }, RunStartedReaderSchema, NEVER),
+  /** `continueOf` and `note` only on a Continue (an older Code refuses them, and the page never offers them to it). */
+  start: (project: string, requestId: string, more?: { continueOf: string; note?: string | undefined }) => api.sendAnswer("POST", base(project) + "/session", { requestId, ...(more === undefined ? {} : { continueOf: more.continueOf, ...(more.note === undefined ? {} : { note: more.note }) }) }, RunStartedReaderSchema, NEVER),
+  /** A message to the run that is going: sent once, never retried; the answer is Code's delivery (where it stands and why). */
+  message: (project: string, requestId: string, text: string) => api.sendAnswer("POST", base(project) + "/session/message", { requestId, text }, RunMessageAnswerSchema, NEVER),
   stop: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session/stop", { requestId }, RunViewReaderSchema, NEVER),
   journal: (project: string, after: number) => api.get(base(project) + "/session/journal?after=" + String(after), RunJournalReaderSchema),
   save: (project: string, repo: string, body: EnvironmentSaveRequest) => api.sendAnswer("PUT", base(project) + "/" + encodeURIComponent(repo), body, EnvironmentSavedReaderSchema, NEVER),
@@ -66,7 +69,9 @@ export function useRunControls(project: string) {
  const api = useEnvironmentApi(), query = useQueryClient();
  const after = () => query.invalidateQueries({ queryKey: runKey(project) });
  return {
-  start: useMutation({ mutationFn: () => api.start(project, crypto.randomUUID()), onSettled: after }),
+  start: useMutation({ mutationFn: (more?: { continueOf: string; note?: string | undefined }) => api.start(project, crypto.randomUUID(), more), onSettled: after }),
+  /** `requestId` is the caller's, so a re-send of the same words after an unknown outcome carries the same id and Code takes the message once. */
+  tell: useMutation({ mutationFn: (input: { text: string; requestId: string }) => api.message(project, input.requestId, input.text) }),
   stop: useMutation({ mutationFn: () => api.stop(project, crypto.randomUUID()), onSettled: after }),
  };
 }

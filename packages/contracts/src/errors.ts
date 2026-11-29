@@ -36,6 +36,8 @@ export const AgentXErrorCodeSchema = z.enum([
   "CONFIRMATION_DECLINED",
   "CONFIRMATION_EXPIRED",
   "CHANGE_STALE",
+  // Code API 1.7: a repository's saved Environment is damaged (Code answers 409 with its own plain sentence, which Cloud passes on unchanged).
+  "ENVIRONMENT_UNREADABLE",
   "POLICY_STALE",
   "DRAFT_STALE",
   "ALREADY_IN_ORG",

@@ -27,10 +27,10 @@ const rev = (repo: string, revision: number, install: string[], extra: Record<st
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";
 const twoRepos = () => ({ repos: [{ repo: "api", state: "set_up", current: rev("api", 3, ["npm ci", "npm run build"]) }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
 
-interface Options { run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string }
+interface Options { message?: (request: ApiRequest) => ApiResponse; run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string }
 function mount(options: Options = {}) {
   const canEdit = options.canEdit ?? true;
-  const state = { view: options.view ?? twoRepos(), run: options.run, puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], journals: [] as string[], reads: 0 };
+  const state = { view: options.view ?? twoRepos(), run: options.run, puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], messages: [] as ApiRequest[], journals: [] as string[], reads: 0 };
   const f = fakeHost(async request => {
     const path = request.path.split("?")[0]!;
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
@@ -41,6 +41,7 @@ function mount(options: Options = {}) {
     if (path === `${BASE}/environment/session` && request.method === "GET") return state.run === undefined ? err(404, "NOT_FOUND", "route not found") : typeof state.run === "function" ? (state.run as () => ApiResponse)() : { status: 200, body: state.run };
     if (path === `${BASE}/environment/session` && request.method === "POST") { state.starts.push(request); return options.start?.() ?? { status: 200, body: { sessionId: "s1", taskId: "t1" } }; }
     if (path === `${BASE}/environment/session/stop` && request.method === "POST") { state.stops.push(request); return options.stop?.() ?? { status: 200, body: { ...(state.run as object), status: "stopped" } }; }
+    if (path === `${BASE}/environment/session/message` && request.method === "POST") { state.messages.push(request); return options.message?.(request) ?? { status: 200, body: { state: "delivered" } }; }
     if (path === `${BASE}/environment/session/journal`) { state.journals.push(request.path); return { status: 200, body: options.journal ?? { entries: [], hosts: [] } }; }
     if (path.startsWith(`${BASE}/environment/`) && request.method === "PUT") { state.puts.push(request); return options.put?.(request) ?? { status: 200, body: { repo: decodeURIComponent(path.split("/").pop()!), revision: ((request.body as { expectedRevision: number }).expectedRevision) + 1, digest: "b".repeat(64) } }; }
     return err(404, "NOT_FOUND", "Not found.");
@@ -629,6 +630,271 @@ describe("Environment tab: Get ready review fixes", () => {
     await screen.findByTestId("run-damaged-api");
     expect(screen.queryByTestId("run-save")).toBeNull();
     expect(f.state.puts).toHaveLength(0);
+    f.close();
+  });
+});
+
+// ---- PR2b (SESSION-2): Continue, the message box, the end report and the row chips (Code API 1.11 as numbered today). The page asks whether Code serves them by the `continue` member of its read, never by a version number.
+const SUMMARY = (ready: number, total: number) => ({ ready, worksWithLimits: 0, needsYou: total - ready, failed: 0, notStarted: 0, gettingReady: 0, total, headline: `${String(ready)} of ${String(total)} repositories are ready.` });
+const v2 = (status: string, repos: unknown[], extra: Record<string, unknown> = {}) => runView(status, repos, { reason: "first", promptLocations: [], summary: SUMMARY(1, 2), continue: { available: status !== "running", repos: ["web"] }, ...extra });
+const stoppedAfterOne = () => v2("stopped", [runRepo("api", "ready", { baseRevision: 3, change: "same_as_saved", carriedFrom: "t0" }), runRepo("web", "not_started", { draft: undefined })]);
+const SES = `ses_${"a".repeat(20)}`;
+
+describe("Environment tab: Continue", () => {
+  it("after a Stop it says how many repositories Continue runs AT LEAST, what it may cost for this press and what is kept; one press sends continueOf = the run's task id and nothing else", async () => {
+    const f = mount({ run: stoppedAfterOne(), start: () => ({ status: 200, body: { sessionId: SES, taskId: "t2", repos: [{ repo: "web" }], carried: [{ repo: "api" }] } }) });
+    expect((await screen.findByTestId("run-continue-left")).textContent).toBe("Continue runs at least 1 repository: web.");
+    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Uses your AI budget only if an install step needs fixing: up to $3.00 for this Continue, at most $1.00 of it on one repository.");
+    expect(screen.getByTestId("run-continue").textContent).toContain("Repositories that already worked are kept, at no cost, when their code, setup and machine are unchanged. Rovara says which after you press.");
+    expect(screen.getByTestId("run-continue").textContent).not.toContain("cost nothing");
+    expect(screen.getByTestId("run-headline").textContent).toBe("1 of 2 repositories are ready.");
+    fireEvent.click(screen.getByTestId("run-continue-press"));
+    await waitFor(() => expect(f.state.starts).toHaveLength(1));
+    expect(f.state.starts[0]!.body).toMatchObject({ continueOf: "t1" });
+    expect(Object.keys(f.state.starts[0]!.body as object).sort()).toEqual(["continueOf", "requestId"]);
+    // What Code's answer says it did, not what the button guessed.
+    expect((await screen.findByTestId("environment-continued")).textContent).toBe("Continuing: 1 to run, 1 kept from the earlier run.");
+    f.close();
+  });
+  it("the person's note goes with the press as typed (trimmed), and only then", async () => {
+    const f = mount({ run: stoppedAfterOne() });
+    fireEvent.change(await screen.findByTestId("run-continue-note"), { target: { value: "  use pnpm here  " } });
+    fireEvent.click(screen.getByTestId("run-continue-press"));
+    await waitFor(() => expect(f.state.starts).toHaveLength(1));
+    expect(f.state.starts[0]!.body).toMatchObject({ continueOf: "t1", note: "use pnpm here" });
+    f.close();
+  });
+  it("Update with Rovara stays a plain start: no continueOf, no note", async () => {
+    const f = mount({ run: stoppedAfterOne() });
+    fireEvent.click(await screen.findByTestId("environment-get-ready"));
+    await waitFor(() => expect(f.state.starts).toHaveLength(1));
+    expect(Object.keys(f.state.starts[0]!.body as object)).toEqual(["requestId"]);
+    f.close();
+  });
+  it("an older Code (no `continue` member) shows no Continue, no message box and no report, even for an admin on a run that is going", async () => {
+    const f = mount({ run: runView("running", [runRepo("api", "ready")]) });
+    await screen.findByTestId("run-panel");
+    for (const id of ["run-continue", "run-message", "run-report", "run-headline"]) expect(screen.queryByTestId(id)).toBeNull();
+    f.close();
+    const stopped = mount({ run: runView("stopped", [runRepo("api", "ready")]) });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-continue")).toBeNull();
+    stopped.close();
+  });
+  it("no Continue when nothing is left, while the run goes, or for a member", async () => {
+    const none = mount({ run: v2("done", [runRepo("api", "ready"), runRepo("web", "ready")], { continue: { available: false, repos: [] } }) });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-continue")).toBeNull();
+    none.close();
+    const going = mount({ run: v2("running", [runRepo("api", "ready")], { continue: { available: true, repos: ["web"] } }) });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-continue")).toBeNull();
+    going.close();
+    const member = mount({ canEdit: false, run: stoppedAfterOne() });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-continue")).toBeNull();
+    member.close();
+  });
+  it("Code's refusal of a Continue (the person looked at an old run) shows its words; nothing else started", async () => {
+    const f = mount({ run: stoppedAfterOne(), start: () => err(400, "CONFIG_INVALID", "That is not the project's last run.") });
+    fireEvent.click(await screen.findByTestId("run-continue-press"));
+    // Beside the Continue button, not at the top of the tab.
+    expect((await within(screen.getByTestId("run-continue")).findByTestId("run-continue-failed")).textContent).toBe("That is not the project's last run.");
+    expect(screen.queryByTestId("environment-start-failed")).toBeNull();
+    expect(screen.queryByTestId("environment-continued")).toBeNull();
+    f.close();
+  });
+  it("the cost line shows this run and the earlier ones, so a chain of presses is visible", async () => {
+    const f = mount({ run: v2("stopped", [runRepo("api", "ready")], { cost: { aiCents: 40, earlierAiCents: 110 } }) });
+    expect((await screen.findByTestId("run-cost")).textContent).toBe("AI used: $0.40 in this run, $1.10 before.");
+    f.close();
+  });
+  it("a Continue that kept nothing (Code omits `carried`) still says so: '0 kept from the earlier run'", async () => {
+    const f = mount({ run: stoppedAfterOne(), start: () => ({ status: 200, body: { sessionId: SES, taskId: "t2", repos: [{ repo: "api" }, { repo: "web" }] } }) });
+    fireEvent.click(await screen.findByTestId("run-continue-press"));
+    expect((await screen.findByTestId("environment-continued")).textContent).toBe("Continuing: 2 to run, 0 kept from the earlier run.");
+    f.close();
+  });
+  it("with no repositories named, Continue does not say 'at least 0'", async () => {
+    const f = mount({ run: v2("stopped", [runRepo("api", "ready")], { continue: { available: true, repos: [] } }) });
+    expect((await screen.findByTestId("run-continue-left")).textContent).toBe("Continue runs the repositories that are not finished.");
+    f.close();
+  });
+  it("an empty report headline does not hide the summary's", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { report: { headline: "", validation: [], actionRequired: [] } }) });
+    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    f.close();
+  });
+});
+
+describe("Environment tab: a message to the run that is going", () => {
+  const going = (extra: Record<string, unknown> = {}) => v2("running", [runRepo("api", "ready")], { sessionId: SES, cost: { aiCents: 20 }, ...extra });
+  it("an admin sends it once: the body is the request id and the text, and Code's delivery words are shown as Code wrote them", async () => {
+    const f = mount({ run: going(), message: () => ({ status: 200, body: { state: "delivered", reason: "kept for the next fix" } }) });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "  use pnpm for web  " } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    const sent = await screen.findByTestId("run-message-sent");
+    expect(sent.textContent).toBe("Delivered: kept for the next fix use pnpm for web");
+    expect(f.state.messages).toHaveLength(1);
+    expect(Object.keys(f.state.messages[0]!.body as object).sort()).toEqual(["requestId", "text"]);
+    expect(f.state.messages[0]!.body).toMatchObject({ text: "use pnpm for web" });
+    expect(screen.getByTestId<HTMLTextAreaElement>("run-message-text").value).toBe("");
+    f.close();
+  });
+  it("a message Code did not deliver says so with Code's reason, never 'Delivered'", async () => {
+    const f = mount({ run: going(), message: () => ({ status: 200, body: { state: "not_delivered", reason: "Rovara is not taking messages on this run." } }) });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "try again" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    expect((await screen.findByTestId("run-message-sent")).textContent).toBe("Not delivered: Rovara is not taking messages on this run. try again");
+    f.close();
+  });
+  it("a company admin who did not start the run is refused by Code, and is shown Code's words and the way forward: Stop, then Continue with a note", async () => {
+    const f = mount({ run: going(), message: () => err(403, "SESSION_LEVEL_REQUIRED", "You need to be able to use this session to message it.") });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "try pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    expect((await screen.findByTestId("run-message-refused")).textContent).toContain("You need to be able to use this session to message it.");
+    expect(screen.getByTestId("run-message-stop-first").textContent).toBe("To change what Rovara does, press Stop, then Continue with a note.");
+    f.close();
+  });
+  it("an outcome that is not known says Not confirmed and never sends again by itself", async () => {
+    const f = mount({ run: going(), message: () => err(503, "RUNTIME_UNAVAILABLE", "unknown") });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "try pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    expect((await screen.findByTestId("run-message-unknown")).textContent).toContain("Not confirmed");
+    expect(f.state.messages).toHaveLength(1);
+    f.close();
+  });
+  it("after an unknown outcome the SAME words are sent with the SAME request id (Code takes it once); other words, or any other outcome, are a new message", async () => {
+    let calls = 0;
+    const f = mount({ run: going(), message: () => (calls += 1) === 1 ? err(503, "RUNTIME_UNAVAILABLE", "unknown") : { status: 200, body: { state: "delivered" } } });
+    const text = await screen.findByTestId<HTMLTextAreaElement>("run-message-text");
+    fireEvent.change(text, { target: { value: "use pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    expect((await screen.findByTestId("run-message-unknown")).textContent).toContain("You can send it again: Rovara takes the same message only once.");
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    await screen.findByTestId("run-message-sent");
+    const ids = f.state.messages.map(one => (one.body as { requestId: string }).requestId);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    // It landed, so the next message is a new one even with the same words.
+    fireEvent.change(text, { target: { value: "use pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    await waitFor(() => expect(f.state.messages).toHaveLength(3));
+    expect((f.state.messages[2]!.body as { requestId: string }).requestId).not.toBe(ids[0]);
+    f.close();
+  });
+  it("other words after an unknown outcome are a new request id", async () => {
+    const f = mount({ run: going(), message: () => err(503, "RUNTIME_UNAVAILABLE", "unknown") });
+    const text = await screen.findByTestId<HTMLTextAreaElement>("run-message-text");
+    fireEvent.change(text, { target: { value: "use pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    await screen.findByTestId("run-message-unknown");
+    fireEvent.change(text, { target: { value: "use yarn" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    await waitFor(() => expect(f.state.messages).toHaveLength(2));
+    expect((f.state.messages[1]!.body as { requestId: string }).requestId).not.toBe((f.state.messages[0]!.body as { requestId: string }).requestId);
+    f.close();
+  });
+  it("the Stop-then-Continue hint shows ONLY for the session-level refusal; another refusal shows Code's words and keeps the box", async () => {
+    const f = mount({ run: going(), message: () => err(409, "CONFLICT", "This session already holds as many messages as it can.") });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "try pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    expect((await screen.findByTestId("run-message-refused")).textContent).toContain("This session already holds as many messages as it can.");
+    expect(screen.queryByTestId("run-message-stop-first")).toBeNull();
+    expect(screen.getByTestId("run-message-text")).toBeTruthy();
+    f.close();
+  });
+  it("after the session-level refusal the box goes (the same press would be refused again) and the way forward stays", async () => {
+    const f = mount({ run: going(), message: () => err(403, "SESSION_LEVEL_REQUIRED", "You need to be able to use this session to message it.") });
+    fireEvent.change(await screen.findByTestId("run-message-text"), { target: { value: "try pnpm" } });
+    fireEvent.click(screen.getByTestId("run-message-send"));
+    await screen.findByTestId("run-message-stop-first");
+    expect(screen.queryByTestId("run-message-text")).toBeNull();
+    expect(screen.queryByTestId("run-message-send")).toBeNull();
+    f.close();
+  });
+  it("no box when Code's read names no usable session for a run that is going (it would have nowhere to send)", async () => {
+    const f = mount({ run: going({ sessionId: "a1b2c3" }) });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-message")).toBeNull();
+    f.close();
+  });
+  it("Send is off for an empty message; a member and a finished run show no box", async () => {
+    const f = mount({ run: going() });
+    expect((await screen.findByTestId("run-message-send")).hasAttribute("disabled")).toBe(true);
+    f.close();
+    const member = mount({ canEdit: false, run: going() });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-message")).toBeNull();
+    member.close();
+    const done = mount({ run: v2("done", [runRepo("api", "ready")]) });
+    await screen.findByTestId("run-panel");
+    expect(screen.queryByTestId("run-message")).toBeNull();
+    done.close();
+  });
+});
+
+describe("Environment tab: the end report, the row chips and the save over the row's own revision", () => {
+  const report = { headline: "1 of 2 repositories are ready.",
+    validation: [{ repo: "api", install: "passed", checks: { passed: 1, failed: 0, slow: 0, notRun: 0, total: 1 }, cleanCopy: "checked", sources: "2 from CI, 1 added by Rovara" }, { repo: "web", install: "failed", checks: { passed: 0, failed: 0, slow: 0, notRun: 0, total: 0 }, cleanCopy: "not_checked", sources: "" }],
+    actionRequired: [{ repo: "web", fix: "update", words: "Press Update with Rovara to try again. You can add a note about what to try." }, { repo: "api", fix: "save", words: "Review the setup Rovara found and save it." }] };
+  it("draws Code's report: the headline, what each repository proved, and what to do next in Code's own words with the kind of fix", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready"), runRepo("web", "failed")], { report, continue: { available: false, repos: [] } }) });
+    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    const api = within(screen.getByTestId("run-report-api")), web = within(screen.getByTestId("run-report-web"));
+    expect(api.getByText("Install lines passed")).toBeTruthy();
+    expect(within(screen.getByTestId("run-report-web")).getByText("No checks")).toBeTruthy();
+    expect(api.getByText("1 of 1 check passed")).toBeTruthy();
+    expect(api.getByText("Checked on a clean copy")).toBeTruthy();
+    expect(api.getByText("2 from CI, 1 added by Rovara")).toBeTruthy();
+    expect(web.getByText("Install lines failed")).toBeTruthy();
+    expect(web.getByText("No checks")).toBeTruthy();
+    expect(web.getByText("Not checked on a clean copy")).toBeTruthy();
+    expect(screen.getByTestId("run-action-web").textContent).toBe("web (Update with Rovara) Press Update with Rovara to try again. You can add a note about what to try.");
+    expect(screen.getByTestId("run-action-web").getAttribute("data-fix")).toBe("update");
+    expect(screen.getByTestId("run-action-api").textContent).toBe("api (Save) Review the setup Rovara found and save it.");
+    f.close();
+  });
+  it("the checks line says how many never ran, so '0 of 2 checks passed' does not hide it", async () => {
+    const odd = { ...report, validation: [{ repo: "api", install: "passed", checks: { passed: 0, failed: 0, slow: 0, notRun: 2, total: 2 }, cleanCopy: "checked", sources: "" }] };
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { report: odd }) });
+    expect(within(await screen.findByTestId("run-report-api")).getByText("0 of 2 checks passed, 2 not run")).toBeTruthy();
+    f.close();
+  });
+  it("with nothing to do next the report says so; while the run goes there is no report, only the summary", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { report: { ...report, actionRequired: [] } }) });
+    expect((await screen.findByTestId("run-report-nothing")).textContent).toBe("Nothing is left to do.");
+    f.close();
+    const running = mount({ run: v2("running", [runRepo("api", "ready")], { report: undefined }) });
+    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    expect(screen.queryByTestId("run-report")).toBeNull();
+    running.close();
+  });
+  it("a repository kept from the earlier run says so, and one that still works says 'nothing to save' instead of 'Saved'", async () => {
+    const f = mount({ run: stoppedAfterOne(), view: { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 3, ["npm ci", "npm run build"]), checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] } });
+    expect((await screen.findByTestId("run-kept-api")).textContent).toBe("Kept from the earlier run");
+    expect(screen.getByTestId("run-still-api").textContent).toBe("Still works, nothing to save");
+    expect(screen.queryByTestId("run-saved-api")).toBeNull();
+    expect(screen.queryByTestId("run-kept-web")).toBeNull();
+    f.close();
+  });
+  it("Save sends the revision the ROW was made against (Code's baseRevision), not the one on screen; absent means 0", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready", { baseRevision: 3, change: "differs_from_saved" }), runRepo("web", "works_with_limits", { change: "new" })]) });
+    fireEvent.click(await screen.findByTestId("run-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(2));
+    const bodies = Object.fromEntries(f.state.puts.map(put => [put.path.split("/").pop()!, (put.body as { expectedRevision: number }).expectedRevision]));
+    expect(bodies).toEqual({ api: 3, web: 0 });
+    expect(screen.getByTestId("run-differs-api").textContent).toBe("Different from the saved setup");
+    f.close();
+  });
+  it("a repository saved since the row was made (its revision is not the row's base) is not saved in one press: it says so and is offered through Review", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready", { baseRevision: 2, change: "differs_from_saved" }), runRepo("web", "works_with_limits", { change: "new" })]) });
+    expect((await screen.findByTestId("run-since-api")).textContent).toContain("Saved since this run started.");
+    expect(screen.getByRole("button", { name: "Save web" })).toBeTruthy();
+    fireEvent.click(screen.getByTestId("run-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(1));
+    expect(f.state.puts[0]!.path.endsWith("/web")).toBe(true);
+    expect(screen.getByTestId("run-review-api")).toBeTruthy();
     f.close();
   });
 });

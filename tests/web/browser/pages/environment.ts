@@ -4,7 +4,7 @@ import { PROJECT, ROUTES } from "./routes.js";
 
 type Row = Record<string, unknown>;
 /** Sets a project's pretend Environment on the pretend Code: its rows (as Code serves them), the scan answer per repository, and the failures of the read or the save. Nothing given puts the defaults back (every repository not set up, no scan). */
-export async function setEnvironment(page: Page, options: { repos?: Row[]; scans?: Record<string, { status?: number; body: unknown }>; failRead?: { status: number; code: string; message: string }; failPut?: { status: number; code: string; message: string }; failStart?: { status: number; code: string; message: string }; run?: Row; afterStart?: Row; journal?: unknown } = {}, project = PROJECT): Promise<void> {
+export async function setEnvironment(page: Page, options: { repos?: Row[]; scans?: Record<string, { status?: number; body: unknown }>; failRead?: { status: number; code: string; message: string }; failPut?: { status: number; code: string; message: string }; failStart?: { status: number; code: string; message: string }; run?: Row; afterStart?: Row; startAnswer?: Row; messageAnswer?: { status: number; body: unknown }; journal?: unknown } = {}, project = PROJECT): Promise<void> {
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, ...options } });
   expect(answer.status()).toBe(200);
 }
@@ -13,10 +13,10 @@ export async function environmentSaves(page: Page, project = PROJECT): Promise<A
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, read: true } });
   return ((await answer.json()) as { puts: Array<{ repo: string; body: unknown; person: string }> }).puts;
 }
-/** The Get ready run's starts and stops that reached the pretend Code. */
-export async function environmentRunCalls(page: Page, project = PROJECT): Promise<{ starts: unknown[]; stops: unknown[] }> {
+/** The Get ready run's starts and stops, and the messages to it, that reached the pretend Code. */
+export async function environmentRunCalls(page: Page, project = PROJECT): Promise<{ starts: unknown[]; stops: unknown[]; messages: Array<{ session: string; body: unknown; person: string }> }> {
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, read: true } });
-  return (await answer.json()) as { starts: unknown[]; stops: unknown[] };
+  return (await answer.json()) as { starts: unknown[]; stops: unknown[]; messages: Array<{ session: string; body: unknown; person: string }> };
 }
 /** A saved revision as Code serves it. */
 export const savedRow = (repo: string, revision: number, install: string[]): Row => ({
