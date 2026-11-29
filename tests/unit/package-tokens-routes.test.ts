@@ -195,6 +195,11 @@ describe("Code's refusals", () => {
     }
   });
 
+  it("a legacy Code behind the gateway (Cloud's own 501 NOT_ON_CODE_YET) is 'not on this Rovara yet', not a retry prompt", () => {
+    const legacy = new CodeError(501, { error: { code: "NOT_ON_CODE_YET", message: "/v1/app/company/package-registries isn't connected to Rovara Code yet." } });
+    for (const method of ["GET", "PUT", "DELETE"]) expect(packageTokensRefusal(legacy, method)).toEqual({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: PACKAGE_TOKEN_WORDS.notYet } } });
+  });
+
   it("Code's words are shown only when they carry no token: one that repeats the token, or any token-shaped text, is replaced", async () => {
     for (const message of [`GitHub said no to ${TOKEN}`, "token ghp_AbCdEfGhIjKlMnOp0123 rejected", "github_pat_11AAAAAAA0abcdefghijkl was refused"]) {
       const s = setUp((call) => (call.method === "PUT" && call.path === PACKAGE_REGISTRIES_PATH ? err(400, "CONFIG_INVALID", message) : undefined));
@@ -234,13 +239,13 @@ describe("the token goes nowhere but the one PUT body to Code", () => {
     expect(s.pkgCalls().filter((call) => call.raw?.includes(TOKEN) === true).every((call) => call.method === "PUT" && call.authorization === "Bearer ada-token")).toBe(true);
   });
 
-  it("the log says what was done (connected, replaced, removed) and nothing the person wrote", async () => {
+  it("the log says who did what (saved, removed) and nothing the person wrote", async () => {
     const s = setUp();
     const headers = await s.as("ada-token");
     await s.send("PUT", PATH, headers, put({ scopes: ["@secret-scope-name"] }));
     await s.send("DELETE", PATH, headers, del());
     const mine = s.logs.filter((line) => line.includes("cloud.package_token"));
-    expect(mine.map((line) => (JSON.parse(line) as { action: string }).action)).toEqual(["saved", "removed"]);
+    expect(mine.map((line) => JSON.parse(line) as Record<string, unknown>)).toEqual([{ event: "cloud.package_token", action: "saved", developerId: ID("a") }, { event: "cloud.package_token", action: "removed", developerId: ID("a") }]);
     expect(mine.join("\n")).not.toContain("secret-scope-name");
   });
 });

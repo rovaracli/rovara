@@ -179,9 +179,13 @@ describe("connected, replace and remove", () => {
     f.close();
   });
 
-  it("Remove asks first and sends nothing; confirming sends the revision it saw, and the card then says the token is being removed with no Connect", async () => {
+  it("Remove asks first and sends nothing; confirming sends the revision it saw, and the card then says the token is being removed and offers Connect with the old scopes; connecting then sends the revision it saw", async () => {
     let state: Record<string, unknown> = connected();
-    const f = mount("owner", (r) => { if (r.method === "DELETE") { state = line({ state: "being_removed", revision: 4, scopes: ["@acme"], setAt: "2026-11-28T15:30:00.000Z", setBy: ME, removedAt: "2026-11-29T10:00:00.000Z" }); return { status: 200, body: state }; } return view(state); });
+    const f = mount("owner", (r) => {
+      if (r.method === "DELETE") { state = line({ state: "being_removed", revision: 4, scopes: ["@acme"], setAt: "2026-11-28T15:30:00.000Z", setBy: ME, removedAt: "2026-11-29T10:00:00.000Z" }); return { status: 200, body: state }; }
+      if (r.method === "PUT") { state = connected({ revision: 5, scopes: ["@acme"] }); return { status: 200, body: state }; }
+      return view(state);
+    });
     const box = await card();
     fireEvent.click(await within(box).findByRole("button", { name: "Remove" }));
     const ask = await screen.findByTestId("private-packages-remove-confirm");
@@ -192,7 +196,15 @@ describe("connected, replace and remove", () => {
     expect(calls(f, "DELETE")).toHaveLength(1);
     expect(calls(f, "DELETE")[0]!.body).toMatchObject({ expectedRevision: 3, host: HOST });
     expect(Object.keys(calls(f, "DELETE")[0]!.body as object).sort()).toEqual(["expectedRevision", "host", "requestId"]);
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(ask.textContent).toContain("also delete it in GitHub");
+    expect(screen.getByTestId("private-packages-removing").textContent).toContain("You can connect a new token now.");
+    expect(screen.getAllByText("@acme").length).toBeGreaterThan(1);
+    await paste(TOKEN, []);
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    expect(calls(f, "PUT")[0]!.body).toMatchObject({ expectedRevision: 4, scopes: ["@acme"], token: TOKEN });
+    await waitFor(() => expect(screen.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    expect(leaks(f, TOKEN)).toEqual([]);
     f.close();
   });
 
@@ -203,6 +215,23 @@ describe("connected, replace and remove", () => {
     expect(screen.queryByTestId("private-packages-remove-confirm")).toBeNull();
     expect(calls(f, "DELETE")).toHaveLength(0);
     expect(PackageRegistriesViewSchema.safeParse(view(connected()).body).success).toBe(true);
+    f.close();
+  });
+});
+
+describe("after a stale or unknown answer", () => {
+  it.each([[409, "CHANGE_STALE", "This setting changed since you loaded it. Reload and try again."], [503, "RUNTIME_UNAVAILABLE", "The request's outcome is unknown. Check its status before trying again."]] as const)("a %s %s answer reads Code's state again, resends nothing, and the next try uses the new revision", async (status, code, words) => {
+    let state: Record<string, unknown> = line();
+    let refuse = true;
+    const f = mount("owner", (r) => { if (r.method === "PUT") { if (refuse) { refuse = false; state = connected({ revision: 7 }); return err(status, code, words); } return { status: 200, body: state }; } return view(state); });
+    await formReady();
+    await paste(TOKEN);
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect((await within(await card()).findByTestId("private-packages-stale")).textContent).toContain("the card was out of date");
+    await waitFor(() => expect(calls(f, "GET").length).toBeGreaterThan(1));
+    expect(calls(f, "PUT")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    expect(leaks(f, TOKEN)).toEqual([]);
     f.close();
   });
 });

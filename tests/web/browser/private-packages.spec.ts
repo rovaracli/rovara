@@ -67,7 +67,7 @@ test("Code's refusal words show as Code gave them; the field is empty afterwards
   }
 });
 
-test("connected: Replace shows an empty box and keeps the scopes; Remove asks first, then the card says the token is being removed with no Connect", async ({ page }) => {
+test("connected: Replace shows an empty box and keeps the scopes; Remove asks first, then the card says the token is being removed and offers Connect with the old scopes", async ({ page }) => {
   await setPackageRegistries(page, { row: { state: "set", revision: 2, scopes: ["@example-org", "@example-labs"] } });
   const card = new PrivatePackagesCard(page);
   await card.open();
@@ -83,19 +83,24 @@ test("connected: Replace shows an empty box and keeps the scopes; Remove asks fi
   await expect(card.page.getByTestId("private-packages-remove-confirm")).toContainText("7 days");
   await card.button("Remove token").click();
   await expect(card.state).toHaveText("Being removed");
-  await expect(card.button("Connect")).toHaveCount(0);
-  await expect(card.page.getByTestId("private-packages-removing")).toContainText("7 day");
+  await expect(card.page.getByTestId("private-packages-removing")).toContainText("You can connect a new token now.");
+  await expect(card.card).toContainText("@example-org");
+  await card.token.fill(TOKEN);
+  await card.button("Connect").click();
+  await expect(card.state).toHaveText("Connected");
+  expect(await page.content()).not.toContain(TOKEN);
 });
 
-test("a stale page is refused with Code's words and a reload shows the new state", async ({ page }) => {
+test("a stale page is refused, and the card re-reads Code's state by itself", async ({ page }) => {
   const card = new PrivatePackagesCard(page);
   await card.open();
   await setPackageRegistries(page, { row: { state: "set", revision: 5, scopes: ["@example-org"] } });
   await card.fill(TOKEN, "@example-org");
   await card.button("Connect").click();
-  await expect(card.page.getByTestId("private-packages-error")).toContainText("This setting changed since you loaded it.");
-  await page.reload();
+  await expect(card.page.getByTestId("private-packages-stale")).toContainText("the card was out of date");
   await expect(card.state).toHaveText("Connected");
+  await expect(card.token).toHaveCount(0);
+  expect(await page.content()).not.toContain(TOKEN);
 });
 
 test("a Rovara that does not serve it yet says so in one line", async ({ page }) => {

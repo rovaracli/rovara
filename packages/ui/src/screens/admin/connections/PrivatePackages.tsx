@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppOrgMembersResponseReaderSchema, PACKAGE_REGISTRY_HOST, PACKAGE_TOKEN_GITHUB_URL, PACKAGE_TOKEN_MIN_LENGTH, PackageScopeSchema } from "@agentx/contracts/web";
 import { createPackageTokensApi, packageTokenWords, packageTokensAbsent, packageTokensKey, usePackageTokensApi, type PackageTokenStatus } from "../../../api/package-tokens.js";
 import { useAppHost } from "../../../host.js";
+import { ApiError } from "../../../api/errors.js";
 import { createApiClient } from "../../../api/client.js";
 import { viewerTime } from "../../../design/viewer-time.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -14,6 +15,7 @@ import { useAdminContext } from "../AdminLayout.js";
 
 const when = (at: string | undefined) => { const date = at === undefined ? undefined : new Date(at); return date === undefined || Number.isNaN(date.getTime()) ? "at an unknown time" : `on ${viewerTime(date, { dateStyle: "medium" })}`; };
 const SCOPE_HINT = "An npm scope starts with @ and is lower case, for example @your-org.";
+const SAVED = "Token saved. Rovara keeps it safe and does not show it again.";
 const TOKEN_HINT = "That doesn't look like a GitHub token. Paste the whole token, with no spaces.";
 
 function Instructions({ connected }: { connected: boolean }) {
@@ -35,9 +37,9 @@ function Instructions({ connected }: { connected: boolean }) {
  </Stack>;
 }
 
-function TokenForm({ line, label, onDone, onCancel }: { line: PackageTokenStatus; label: "Connect" | "Replace token"; onDone: (status: PackageTokenStatus) => void; onCancel?: (() => void) | undefined }) {
+function TokenForm({ line, label, onDone, onFailed, onCancel }: { line: PackageTokenStatus; label: "Connect" | "Replace token"; onDone: (status: PackageTokenStatus) => void; onFailed: (error: unknown) => void; onCancel?: (() => void) | undefined }) {
  const api = usePackageTokensApi();
- const [token, setToken] = useState(""), [scopes, setScopes] = useState<string[]>(line.state === "set" ? line.scopes : []), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string>();
+ const [token, setToken] = useState(""), [scopes, setScopes] = useState<string[]>(line.state !== "not_set" ? line.scopes : []), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string>();
  const requestId = useRef<string | undefined>(undefined);
  async function submit() {
   const typed = search.trim() === "" ? [] : [search.trim()];
@@ -53,12 +55,12 @@ function TokenForm({ line, label, onDone, onCancel }: { line: PackageTokenStatus
   try {
    const status = await api.connect({ requestId: id, expectedRevision: line.revision, host: PACKAGE_REGISTRY_HOST, scopes: all, token: value });
    requestId.current = undefined; setSearch(""); onDone(status);
-  } catch (caught) { requestId.current = undefined; setProblem(packageTokenWords(caught, value)); }
+  } catch (caught) { requestId.current = undefined; setProblem(packageTokenWords(caught, value)); onFailed(caught); }
   finally { setBusy(false); }
  }
  return <form data-testid="private-packages-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
   <Stack gap="sm">
-   <TextInput label="GitHub token" type="password" value={token} onChange={(event) => { setToken(event.currentTarget.value); }} autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" description="Pasted once. Rovara never shows it again." />
+   <TextInput label="GitHub token" type="password" value={token} onChange={(event) => { setToken(event.currentTarget.value); }} autoComplete="new-password" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other" description="Pasted once. Rovara never shows it again." />
    <TagsInput label="npm scopes" placeholder="@your-org" description="The npm scopes your private packages use. Press Enter after each one." value={scopes} onChange={setScopes} searchValue={search} onSearchChange={setSearch} splitChars={[",", " "]} />
    {problem !== undefined && <Alert color="red" role="alert" data-testid="private-packages-error"><VisibleText text={problem} /></Alert>}
    <Group><Button type="submit" loading={busy}>{label}</Button>{onCancel !== undefined && <Button variant="default" disabled={busy} onClick={onCancel}>Cancel</Button>}</Group>
@@ -66,14 +68,14 @@ function TokenForm({ line, label, onDone, onCancel }: { line: PackageTokenStatus
  </form>;
 }
 
-function Connected({ line, who, canAct, onChanged }: { line: PackageTokenStatus; who: string; canAct: boolean; onChanged: (status: PackageTokenStatus, said: string) => void }) {
+function Connected({ line, who, canAct, onChanged, onFailed }: { line: PackageTokenStatus; who: string; canAct: boolean; onChanged: (status: PackageTokenStatus, said: string) => void; onFailed: (error: unknown) => void }) {
  const api = usePackageTokensApi();
  const [mode, setMode] = useState<"idle" | "replace" | "remove">("idle"), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
  const removing = line.state === "being_removed";
  async function remove() {
   setBusy(true); setError(undefined);
   try { onChanged(await api.remove({ requestId: crypto.randomUUID(), expectedRevision: line.revision, host: line.host }), "Token removed. Rovara no longer uses it."); setMode("idle"); }
-  catch (caught) { setError(packageTokenWords(caught)); }
+  catch (caught) { setError(packageTokenWords(caught)); onFailed(caught); }
   finally { setBusy(false); }
  }
  return <Stack gap="sm">
@@ -81,13 +83,14 @@ function Connected({ line, who, canAct, onChanged }: { line: PackageTokenStatus;
    <Text>Registry: <b>{line.host}</b></Text>
    <Text>Scopes: <b><VisibleText text={line.scopes.join(", ")} /></b></Text>
    <Text data-testid="private-packages-by">Connected by <VisibleText text={who} /> {when(line.setAt)}.</Text>
-   {removing && <Text data-testid="private-packages-removing">Rovara no longer uses this token and deletes it after a 7 day safety window{line.removedAt === undefined ? "" : `, which began ${when(line.removedAt)}`}. You can connect a new token when that ends.</Text>}
+   {removing && <Text data-testid="private-packages-removing">Rovara no longer uses this token and deletes it after a 7 day safety window{line.removedAt === undefined ? "" : `, which began ${when(line.removedAt)}`}. You can connect a new token now.</Text>}
   </Stack>
   {!removing && canAct && mode === "idle" && <Group><Button onClick={() => { setMode("replace"); }}>Replace token</Button><Button variant="outline" color="red" onClick={() => { setMode("remove"); }}>Remove</Button></Group>}
-  {mode === "remove" && <Alert color="red" title="Remove the token?" data-testid="private-packages-remove-confirm"><Stack gap="xs"><Text>Rovara stops using it right away. Tasks can't install your private packages until a new token is connected. Rovara deletes the token after 7 days.</Text>
+  {mode === "remove" && <Alert color="red" title="Remove the token?" data-testid="private-packages-remove-confirm"><Stack gap="xs"><Text>Rovara stops using it right away. Tasks can't install your private packages until a new token is connected. Rovara deletes the token after 7 days. If the token may have leaked, also delete it in GitHub (Settings, Developer settings, Personal access tokens).</Text>
    <Group><Button color="red" loading={busy} onClick={() => { void remove(); }}>Remove token</Button><Button variant="default" disabled={busy} onClick={() => { setMode("idle"); setError(undefined); }}>Cancel</Button></Group></Stack></Alert>}
   {error !== undefined && <Alert color="red" role="alert"><VisibleText text={error} /></Alert>}
-  {mode === "replace" && <><Instructions connected /><TokenForm line={line} label="Replace token" onCancel={() => { setMode("idle"); }} onDone={(status) => { setMode("idle"); onChanged(status, "Token saved. Rovara keeps it safe and does not show it again."); }} /></>}
+  {removing && canAct && <><Instructions connected={false} /><TokenForm line={line} label="Connect" onFailed={onFailed} onDone={(status) => { onChanged(status, SAVED); }} /></>}
+  {mode === "replace" && <><Instructions connected /><TokenForm line={line} label="Replace token" onFailed={onFailed} onCancel={() => { setMode("idle"); }} onDone={(status) => { setMode("idle"); onChanged(status, SAVED); }} /></>}
  </Stack>;
 }
 
@@ -100,7 +103,7 @@ export function PrivatePackages() {
  const read = useQuery({ queryKey: key, queryFn: async () => (await createPackageTokensApi(host).read()).registries.find((one) => one.host === PACKAGE_REGISTRY_HOST) ?? null, enabled: admin, retry: false, gcTime: 0, refetchOnWindowFocus: false });
  const line = read.data ?? undefined;
  const names = useQuery({ queryKey: [...key, "names"], enabled: admin && line !== undefined && line.state !== "not_set", retry: false, gcTime: 0, refetchOnWindowFocus: false, queryFn: async () => (await createApiClient(host).get("/v1/app/org/members", AppOrgMembersResponseReaderSchema)).members });
- const [said, setSaid] = useState<string>(), result = useRef<HTMLDivElement>(null);
+ const [said, setSaid] = useState<string>(), [stale, setStale] = useState(false), result = useRef<HTMLDivElement>(null);
  useEffect(() => { if (said !== undefined) result.current?.focus(); }, [said]);
  if (!admin) return null;
  const frame = (children: React.ReactNode) => <Card id="private-packages" component="section" withBorder padding="md" mt="lg" data-testid="private-packages" aria-labelledby="private-packages-title">
@@ -109,13 +112,16 @@ export function PrivatePackages() {
  if (read.isError) return frame(packageTokensAbsent(read.error) ? <Text data-testid="private-packages-absent">{packageTokenWords(read.error)}</Text> : <><Text role="alert" data-testid="private-packages-unreadable"><VisibleText text={packageTokenWords(read.error)} /></Text><Group><Button variant="default" onClick={() => { void read.refetch(); }}>Try again</Button></Group></>);
  if (line === undefined) return null;
  const connected = line.state !== "not_set";
- const changed = (status: PackageTokenStatus, message: string) => { query.setQueryData(key, status); setSaid(message); };
+ // A stale answer or an unknown outcome: read Code's state again (nothing is resent; the token is already gone from the page).
+ const failed = (error: unknown) => { if (error instanceof ApiError && (error.code === "CHANGE_STALE" || error.status >= 500)) { setStale(true); void query.invalidateQueries({ queryKey: key }); } };
+ const changed = (status: PackageTokenStatus, message: string) => { query.setQueryData(key, status); setStale(false); setSaid(message); };
  const name = line.setBy === undefined ? undefined : names.data?.find((member) => member.developerId === line.setBy)?.name;
  const who = name ?? (line.setBy === developerId ? "you" : "a company admin");
  const badge = line.state === "set" ? { label: "Connected", color: "green" } : line.state === "being_removed" ? { label: "Being removed", color: "yellow" } : { label: "Not connected", color: "gray" };
  return frame(<>
   <Group gap="xs"><Badge color={badge.color} variant="light" data-testid="private-packages-state">{badge.label}</Badge></Group>
+  {stale && <Alert color="yellow" role="note" data-testid="private-packages-stale">That didn't go through, and the card was out of date. It now shows the current state.</Alert>}
   {said !== undefined && <Alert color="green" role="status" tabIndex={-1} ref={result} data-testid="private-packages-said"><VisibleText text={said} /></Alert>}
-  {connected ? <Connected key={`${String(line.revision)}:${line.state}`} line={line} who={who} canAct onChanged={changed} /> : <><Instructions connected={false} /><TokenForm key={String(line.revision)} line={line} label="Connect" onDone={(status) => { changed(status, "Token saved. Rovara keeps it safe and does not show it again."); }} /></>}
+  {connected ? <Connected key={`${String(line.revision)}:${line.state}`} line={line} who={who} canAct onChanged={changed} onFailed={failed} /> : <><Instructions connected={false} /><TokenForm key={String(line.revision)} line={line} label="Connect" onFailed={failed} onDone={(status) => { changed(status, SAVED); }} /></>}
  </>);
 }

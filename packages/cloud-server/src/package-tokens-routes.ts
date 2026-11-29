@@ -10,7 +10,7 @@
 //   - The answer is rebuilt from the known status fields. A token, a secret version or any other member of Code's answer is never passed on.
 //   - Code's refusal WORDS reach the page as Code gave them, chosen by the error's `code` (never by matching a sentence). They are shown only when they carry no token: text that repeats the token that was sent,
 //     or looks like a GitHub token, is replaced by Cloud's fixed words. Any other code, status or body reads as "couldn't be read or changed just now". An unknown route reads "not on this Rovara yet" (501).
-//   - The token is in the PUT body to Code and nowhere else: not in an answer, a log line, a URL or an error. The log says what was done (saved or removed), never what the person wrote.
+//   - The token is in the PUT body to Code and nowhere else: not in an answer, a log line, a URL or an error. The log says who did what (saved or removed, by their id), never what the person wrote.
 import { CodeError, isCodeOutcomeUnknown } from "./code-client.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -93,8 +93,8 @@ export function packageTokensAnswer(value: unknown): { registries: Status[] } | 
 /** Code's refusal for the page: its own words when they are safe to show (by the error's code), else Cloud's fixed words. `sentToken` is the token of a connect, so words that repeat it never pass. */
 export function packageTokensRefusal(error: CodeError, method: string, sentToken?: string): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  // Code's unknown-route 404 (an older Rovara). A delete's own 404 is "no token is set": Code's words, by the same rule below.
-  if (error.status === 404 && method !== "DELETE") return PACKAGE_TOKEN_ANSWERS.notYet;
+  // Code's unknown-route 404 (an older Rovara), or the 501 Cloud's own client makes when a legacy Code has no /v1/app routes at all. A delete's own 404 is "no token is set": Code's words, by the same rule below.
+  if ((error.status === 404 && method !== "DELETE") || error.status === 501) return PACKAGE_TOKEN_ANSWERS.notYet;
   const body = error.body;
   const inner = plain(body) && plain(body["error"]) ? body["error"] : undefined;
   const code = inner?.["code"], message = inner?.["message"];
@@ -103,18 +103,19 @@ export function packageTokensRefusal(error: CodeError, method: string, sentToken
   return safe ? answer(error.status, code, message) : PACKAGE_TOKEN_ANSWERS.unavailable;
 }
 
-async function authorised(context: RouteContext): Promise<RouteAnswer | undefined> {
-  if ([...context.query.keys()].length > 0) return PACKAGE_TOKEN_ANSWERS.invalid;
+/** A refusal, or (for an owner or admin) the person's id for the log. */
+async function authorised(context: RouteContext): Promise<{ refusal: RouteAnswer } | { developerId: string }> {
+  if ([...context.query.keys()].length > 0) return { refusal: PACKAGE_TOKEN_ANSWERS.invalid };
   let who: Awaited<ReturnType<typeof companyCaller>>;
   try {
     who = await companyCaller(context);
   } catch (error) {
-    if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-    if (error instanceof CodeError) return PACKAGE_TOKEN_ANSWERS.unavailable;
+    if (isCodeOutcomeUnknown(error)) return { refusal: { status: error.status, body: error.body } };
+    if (error instanceof CodeError) return { refusal: PACKAGE_TOKEN_ANSWERS.unavailable };
     throw error;
   }
-  if (refused(who)) return who;
-  return isCompanyAdmin(who.companyRole) ? undefined : PACKAGE_TOKEN_ANSWERS.notAdmin;
+  if (refused(who)) return { refusal: who };
+  return isCompanyAdmin(who.companyRole) ? { developerId: who.developerId } : { refusal: PACKAGE_TOKEN_ANSWERS.notAdmin };
 }
 
 type Asked = { ok: true; value: unknown } | { ok: false; refusal: RouteAnswer };
@@ -137,31 +138,32 @@ async function forward(context: RouteContext, method: "GET" | "PUT" | "DELETE", 
   return line === undefined ? PACKAGE_TOKEN_ANSWERS.unavailable : { status: 200, body: line };
 }
 
-const logged = (context: RouteContext, action: "saved" | "removed"): void => { (context.log ?? ((event) => { console.log(JSON.stringify(event)); }))({ event: "cloud.package_token", action }); };
+/** Who and what was done: the person's id and the action, never the host, scopes or body. */
+const logged = (context: RouteContext, action: "saved" | "removed", developerId: string): void => { (context.log ?? ((event) => { console.log(JSON.stringify(event)); }))({ event: "cloud.package_token", action, developerId }); };
 
 export const PACKAGE_TOKEN_ROUTES: Route[] = [
-  { method: "GET", path: /^\/company\/package-registries$/u, answer: async (context) => (await authorised(context)) ?? forward(context, "GET") },
+  { method: "GET", path: /^\/company\/package-registries$/u, answer: async (context) => { const who = await authorised(context); return "refusal" in who ? who.refusal : forward(context, "GET"); } },
   {
     method: "PUT", path: /^\/company\/package-registries$/u,
     answer: async (context) => {
-      const refusal = await authorised(context);
-      if (refusal !== undefined) return refusal;
+      const who = await authorised(context);
+      if ("refusal" in who) return who.refusal;
       const sent = packageTokenPutBody(context.body);
       if (sent === undefined) return PACKAGE_TOKEN_ANSWERS.invalid;
       const out = await forward(context, "PUT", sent);
-      if (out.status === 200) logged(context, "saved");
+      if (out.status === 200) logged(context, "saved", who.developerId);
       return out;
     },
   },
   {
     method: "DELETE", path: /^\/company\/package-registries$/u,
     answer: async (context) => {
-      const refusal = await authorised(context);
-      if (refusal !== undefined) return refusal;
+      const who = await authorised(context);
+      if ("refusal" in who) return who.refusal;
       const sent = packageTokenDeleteBody(context.body);
       if (sent === undefined) return PACKAGE_TOKEN_ANSWERS.invalid;
       const out = await forward(context, "DELETE", sent);
-      if (out.status === 200) logged(context, "removed");
+      if (out.status === 200) logged(context, "removed", who.developerId);
       return out;
     },
   },
