@@ -18,7 +18,6 @@ export default tseslint.config(
       "**/node_modules/**",
       "cdk.out/**",
       "coverage/**",
-      "tests/fixtures/test-services-escape-project/**",
       "packages/audit-verifier/scripts/**",
       "**/.test-build/**",
       "eslint.config.js",

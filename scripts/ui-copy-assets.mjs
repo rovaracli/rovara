@@ -1,6 +1,6 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-latin-600.woff2", "design/fonts/jetbrains-mono-latin-400.woff2", "design/fonts/Inter-OFL.txt", "design/fonts/JetBrainsMono-OFL.txt", "design/design.css", "design/mantine-appearance.css", "shell/shell.css", "screens/home/home.css", "screens/live/live.css", "screens/work/work.css", "screens/project/project.css", "screens/session/session.css", "screens/session/task-capture-view.css", "screens/session/task-page.css", "screens/builder/builder.css", "screens/agents/agents.css", "screens/onboarding/onboarding.css", "screens/admin/admin.css",
+for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-latin-600.woff2", "design/fonts/jetbrains-mono-latin-400.woff2", "design/fonts/Inter-OFL.txt", "design/fonts/JetBrainsMono-OFL.txt", "design/design.css", "design/mantine-appearance.css", "shell/shell.css", "screens/home/home.css", "screens/live/live.css", "screens/work/work.css", "screens/project/project.css", "screens/session/session.css", "screens/session/task-capture-view.css", "screens/session/task-page.css", "screens/agents/agents.css", "screens/onboarding/onboarding.css", "screens/admin/admin.css",
  // Rebuilt Work/Inbox styles (WIRING-3: mounted on the real /app/work and /app/inbox routes).
  "screens/work/work-preview.css",
  "screens/session/pr-feedback-card.css",
@@ -27,8 +27,6 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  "screens/company-admin-read/company-admin-read.css",
  // Lane C12: owned Connections guidance styles.
  "screens/admin/connections/connections.css",
- // Playbook v1.1: the company How we work page.
- "screens/admin/how-we-work/how-we-work.css",
  // v1.2 learning loop: the Suggested rules section of the project How we work tab.
  "screens/project/learning.css",
  // Learning v2 L3b: the Lessons and Sources tabs (their own lazy chunk).

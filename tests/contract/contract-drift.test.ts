@@ -66,7 +66,7 @@ describe("contract drift against Code's pinned snapshot", () => {
   // Pre-review S4: a hand-written exact reader is read as `XReaderSchema` but is as strict as `XSchema`, so Code is compared with `XSchema`.
   it("compares Code with the strict schema of every hand-written exact reader Cloud reads with, though code writes only its ReaderSchema name", () => {
     const parsed = parsedSchemaNames();
-    expect(HAND_WRITTEN_EXACT_READERS).toHaveLength(25);
+    expect(HAND_WRITTEN_EXACT_READERS).toHaveLength(21);
     const snapshot = readSnapshot();
     const inCode = (name: string) => Object.keys(snapshot.schemas).some((id) => id.endsWith(`#${name}`));
     for (const reader of HAND_WRITTEN_EXACT_READERS) {
@@ -77,15 +77,15 @@ describe("contract drift against Code's pinned snapshot", () => {
       expect(parsed.has(strict), `${strict} is compared`).toBe(true);
     }
     // The destructive-confirmation readers are compared against Code's own schema (the snapshot has them), so a drift in them is seen.
-    for (const name of ["ReviewedProjectArchivePreviewSchema", "ReviewedProjectArchiveOutcomeSchema", "ReviewedProjectRestorePreviewSchema", "ReviewedProjectRestoreOutcomeSchema", "DecisionOutcomeSchema", "OrgServiceStatusSchema"]) expect(inCode(name), `${name} in Code's snapshot`).toBe(true);
+    for (const name of ["ReviewedProjectArchivePreviewSchema", "ReviewedProjectArchiveOutcomeSchema", "ReviewedProjectRestorePreviewSchema", "ReviewedProjectRestoreOutcomeSchema", "DecisionOutcomeSchema"]) expect(inCode(name), `${name} in Code's snapshot`).toBe(true);
     // A forward reader's strict schema is NOT compared just because the reader is named (that is the #1516 failure).
     expect(parsed.has("SessionViewReaderSchema")).toBe(true);
     expect(parsed.has("SessionViewSchema")).toBe(false);
   });
-  // The 5 drifts the exact readers surfaced (expectedProjectIncarnation x4, teamRecord) were fixed in Cloud's contract files (STRICT-READERS-KNOWN-FIELDS), not accepted: with the exact readers compared against Code, these
+  // The 5 drifts the exact readers surfaced (expectedProjectIncarnation x4, and teamRecord in the service-status reader, since removed with its screen) were fixed in Cloud's contract files (STRICT-READERS-KNOWN-FIELDS), not accepted: with the exact readers compared against Code, these
   // schemas show NO drift against an EMPTY accepted list (a regression in the readers, or a Code field they lack, fails here and not only in the whole-gate test).
-  it("compares the 5 schemas the exact readers once surfaced and finds no drift in them, with nothing accepted", async () => {
-    const schemas = ["ReviewedProjectArchivePreviewSchema", "ReviewedProjectArchiveOutcomeSchema", "ReviewedProjectRestorePreviewSchema", "ReviewedProjectRestoreOutcomeSchema", "OrgServiceStatusSchema"];
+  it("compares the 4 schemas the exact readers once surfaced that Cloud still reads and finds no drift in them, with nothing accepted", async () => {
+    const schemas = ["ReviewedProjectArchivePreviewSchema", "ReviewedProjectArchiveOutcomeSchema", "ReviewedProjectRestorePreviewSchema", "ReviewedProjectRestoreOutcomeSchema"];
     const parsed = parsedSchemaNames();
     for (const name of schemas) expect(parsed.has(name), `${name} is compared`).toBe(true);
     const snapshot = readSnapshot();

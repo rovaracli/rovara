@@ -24,7 +24,6 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ProjectScopeContext } from "../../packages/ui/src/screens/admin/admin-context.js";
-import { SignInClientsScreen } from "../../packages/ui/src/screens/admin/access/SignInClientsScreen.js";
 import { ReadSection, checkedTime } from "../../packages/ui/src/screens/admin/models/read.js";
 import { ReadState } from "../../packages/ui/src/screens/admin/projects/read.js";
 import { localWhenWords, whenWords } from "../../packages/ui/src/screens/session/DecisionsCard.js";
@@ -42,12 +41,6 @@ function mountScreen(element: ReactElement, respond: (request: ApiRequest) => Ap
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(ProjectScopeContext.Provider, { value: scope, children: element }) }) }) }));
  return { ...view, query, close() { view.unmount();query.clear(); } };
 }
-it("renders sign-in-client dates in both viewer zones", async () => {
- await inViewerZones(async expected => {
-  const f = mountScreen(h(SignInClientsScreen), () => ({ status: 200, body: { clients: [{ clientId: "test", name: "Test client", kind: "web", createdAt: VIEWER_INSTANT, lastUsedAt: VIEWER_INSTANT }] } }));
-  try { await screen.findByText("Test client");expect(f.container.textContent?.split(expected.date)).toHaveLength(3); } finally { f.close(); }
- });
-});
 it("renders decision and setup-expiry words in both viewer zones", async () => {
  await inViewerZones(async expected => {
   expect(whenWords(VIEWER_INSTANT)).toBe(expected.clock);
@@ -88,13 +81,6 @@ it("renders audit record instants locally while retaining explicitly UTC range i
  } finally { vi.useRealTimers(); }
 });
 
-import { CompanyDomainsScreen } from "../../packages/ui/src/screens/admin/domains/CompanyDomainsScreen.js";
-it("renders the existing company-domain view's dates in both viewer zones", async () => {
- await inViewerZones(async expected => {
-  const f = mountScreen(h(CompanyDomainsScreen), () => ({ status: 200, body: { domains: [{ domain: "acme.example", state: "verified", addedAt: VIEWER_INSTANT, verifiedAt: VIEWER_INSTANT, missingSince: VIEWER_INSTANT, lastCheckedAt: VIEWER_INSTANT, record: { type: "TXT", name: "_rovara-verify.acme.example", value: "rovara-verify=" + "c".repeat(40) } }], max: 20, lostAfterDays: 3 } }));
-  try { await screen.findByText("acme.example");expect(screen.getAllByText(`since ${expected.date}`, { exact: false })).toHaveLength(2);expect(screen.getByText(`Last checked ${expected.date}`, { exact: false })).toBeTruthy();expect(f.container.textContent).not.toContain(" UTC"); } finally { f.close(); }
- });
-});
 
 import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
 import { TaskSideCards } from "../../packages/ui/src/screens/session/TaskSideCards.js";
