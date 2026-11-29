@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ActionIcon, Button, Fieldset, Flex, Group, Paper, Radio, SimpleGrid, Stack, Text, Textarea } from "@mantine/core";
+import { ActionIcon, Button, Fieldset, Flex, Group, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
@@ -232,9 +232,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
     {isCode && projectAllowsStart && <Fieldset legend="How should Rovara run it?" disabled={locked} data-testid="start-path" variant="unstyled" p={0} m={0}>
      <Radio.Group name={pathName} value={shownPath} onChange={value => { setChosen(value === "full" ? "full" : "quick");setOffer(undefined);setReviewPath(undefined); }}>
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-       {(["quick", "full"] as const).map(value => <Radio key={value} value={value} label={PATH_WORDS[value].name} description={PATH_WORDS[value].what} />)}
-      </SimpleGrid>
+      {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks, and the whole page then fails to draw. */}
+      <Flex wrap="wrap" gap="xs">
+       {(["quick", "full"] as const).map(value => <Radio key={value} value={value} label={PATH_WORDS[value].name} description={PATH_WORDS[value].what} flex="1 1 14rem" />)}
+      </Flex>
      </Radio.Group>
      {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
     </Fieldset>}
