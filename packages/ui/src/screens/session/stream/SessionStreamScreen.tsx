@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
+import { Box, Code, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
@@ -37,6 +37,8 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
+import { DetailsToggle } from "./ToolCallLine.js";
+import { splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import "./session-stream.css";
@@ -105,7 +107,7 @@ function SessionStream({ id }: { id: string }) {
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
     <ScrollArea.Autosize mah={wide ? "calc(100dvh - 48px)" : undefined} scrollbars="y" type="auto">
-     <SessionRail session={session} task={task} detailsHref={details} open={panel} onOpen={setPanel} />
+     <SessionRail session={session} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
     </ScrollArea.Autosize>
    </Box>
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
@@ -153,10 +155,11 @@ function useFollow(count: number) {
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
 function TimelineLine({ event }: { event: StreamEvent }) {
- const kind = lineKind(event), time = clockTime(event.at);
+ const kind = lineKind(event), time = clockTime(event.at), { summary, details } = splitJsonTail(stripTerminalEscapes(event.text));
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
-  <p><VisibleText text={stripTerminalEscapes(event.text)} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+  <p><VisibleText text={summary} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+  {details !== undefined && <DetailsToggle><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }
 

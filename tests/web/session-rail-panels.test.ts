@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+// The session page's right-hand list, read the way the full task page reads the same task: the plan from the plan document, the checks from the proof index, the
+// people from the people list, the files from what Code lists and what the agent edited. Code's session read of a task carries none of those parts, so a panel that waited
+// for them said "No plan yet" on a task whose plan was approved. The agent's raw tool arguments stay behind a "Details" toggle.
+import { expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { changedFileRows, repoRelative, splitJsonTail, toolSummary } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { fakeHost } from "./support/fake-host.js";
+import { meFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID, sessionFixture, taskFixture } from "./support/session-fixture.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+const TASK_ID = "11111111-1111-4111-8111-111111111111", PERSON = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
+// What Code's session read of a running task carries: no plan document, no changed files, no proof; only the pull request.
+const session = () => sessionFixture({ kind: "task", status: "running", step: "Building", where: { kind: "cloud" }, body: { kind: "task", task: taskFixture({ pullRequests: [{ repository: "acme/seller-intel", number: 3, url: "https://github.com/acme/seller-intel/pull/3", state: "open" }] }) } });
+const PLAN = { version: 1, approved: true, summary: { headline: "Add the seller intel summary", checks: ["README mentions the summary"] }, requirements: [{ id: "R1", title: "Explain the summary", criteria: [{ id: "R1.1", when: "a seller opens the README", then: "the summary is described", taskIds: ["T1"] }] }], tasks: [{ id: "T1", title: "Edit the README", status: "done", criterionIds: ["R1.1"] }] };
+const PROOF = { items: [{ id: "c1", sha256: "a".repeat(64), title: "Unit tests", kind: "test_report", verdict: "pass", criterionIds: ["R1.1"], stale: false }, { id: "c2", sha256: "b".repeat(64), title: "Plan review", kind: "review", verdict: "pass", criterionIds: [] }] };
+const PEOPLE = { people: { revision: 2, orphaned: false, canManage: false, canTakeOwnership: false, people: [{ personId: PERSON, name: "Priya", role: "owner", you: true, effectiveRole: "owner" }, { personId: OTHER, name: "Sam", role: "viewer", you: false, effectiveRole: "viewer" }] } };
+const OP = { operationId: "op-1", kind: "task", step: "build", status: "RUNNING", createdAt: "2026-11-27T10:00:30.000Z" };
+const act = (sequence: number, type: string, payload: unknown) => ({ operationId: "op-1", sequence, type, timestamp: `2026-11-27T10:0${String(sequence)}:30.000Z`, payload });
+const EDIT_ARGS = { path: "repo/seller-intel/README.md", edits: [{ oldText: "old words", newText: "new words" }] };
+const ACTIVITY = { operations: [OP], active: true, events: [
+ act(1, "tool_start", { type: "tool_execution_start", toolCallId: "t1", toolName: "edit", args: EDIT_ARGS }),
+ act(2, "tool_end", { type: "tool_execution_end", toolCallId: "t1", toolName: "edit", result: "Edited the file" }),
+ act(3, "tool_start", { type: "tool_execution_start", toolCallId: "t2", toolName: "edit", args: { path: "README.md", edits: [{ oldText: "x", newText: "y" }] } }),
+ act(4, "tool_end", { type: "tool_execution_end", toolCallId: "t2", toolName: "edit", result: "Edited the file" }),
+ act(5, "tool_start", { type: "tool_execution_start", toolCallId: "t3", toolName: "submit_plan_check", args: { points: [{ claim: "readme", ok: true }] } }),
+ act(6, "tool_end", { type: "tool_execution_end", toolCallId: "t3", toolName: "submit_plan_check", result: "{\"accepted\":true}" }),
+] };
+
+function mount(options: { path?: string; people?: boolean; activity?: boolean; events?: unknown[] } = {}) {
+ const live = session();
+ const f = fakeHost(async r => {
+  const path = r.path.split("?", 1)[0]!;
+  if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (path.endsWith("/activity")) return options.activity === false ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : { status: 200, body: ACTIVITY };
+  if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (path.endsWith("/events")) return { status: 200, body: { events: options.events ?? [] } };
+  if (path === "/v1/app/decisions") return { status: 404, body: {} };
+  if (path === "/v1/app/tasks/" + TASK_ID + "/documents/plan") return { status: 200, body: PLAN };
+  if (path === "/v1/app/tasks/" + TASK_ID + "/evidence") return { status: 200, body: PROOF };
+  if (path.endsWith("/people")) return options.people === false ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : { status: 200, body: PEOPLE };
+  return { status: 200, body: { session: live } };
+ });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: [options.path ?? "/s/" + SESSION_FIXTURE_ID] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+async function open(name: string) {
+ const rail = await screen.findByRole("complementary", { name: "About this session" });
+ fireEvent.click(within(rail).getByRole("button", { name }));
+ return within(rail).findByRole("region", { name });
+}
+
+it("Plan shows the plan the task page shows: its version, approval, summary, requirement and items", async () => {
+ const f = mount();
+ const panel = await open("Plan");
+ await waitFor(() => expect(panel.textContent).toContain("Add the seller intel summary"));
+ expect(panel.textContent).toContain("Plan v1");
+ expect(panel.textContent).toContain("Approved");
+ expect(panel.textContent).toContain("Explain the summary");
+ expect(panel.textContent).toContain("Edit the README");
+ expect(panel.textContent).not.toContain("No plan yet");
+ f.close();
+});
+
+it("Changes lists each file the agent edited once, repo-relative, with the pull request's diff one press away", async () => {
+ const f = mount();
+ const panel = await open("Changes");
+ await waitFor(() => expect(within(panel).getAllByRole("listitem")).toHaveLength(1));
+ expect(within(panel).getByRole("listitem").textContent).toContain("README.md");
+ expect(panel.textContent).not.toContain("repo/seller-intel");
+ expect(panel.textContent).not.toContain("No changes yet");
+ expect(within(panel).getByRole("button", { name: /View diff for acme\/seller-intel #3/u })).toBeTruthy();
+ f.close();
+});
+
+it("Checks lists the recorded results the task page counts", async () => {
+ const f = mount();
+ const panel = await open("Checks");
+ await waitFor(() => expect(panel.textContent).toContain("2 recorded results"));
+ expect(panel.textContent).toContain("Unit tests");
+ expect(panel.textContent).toContain("Plan review");
+ expect(panel.textContent).not.toContain("No checks");
+ f.close();
+});
+
+it("People names who owns and who can see the task", async () => {
+ const f = mount();
+ const panel = await open("People");
+ await waitFor(() => expect(within(panel).getAllByRole("listitem")).toHaveLength(2));
+ const rows = within(panel).getAllByRole("listitem").map(row => row.textContent);
+ expect(rows[0]).toContain("Priya");
+ expect(rows[0]).toContain("Owner");
+ expect(rows[1]).toContain("Sam");
+ expect(rows[1]).toContain("Can view");
+ f.close();
+});
+
+it("People falls back to the session's owner when Code serves no people list", async () => {
+ const f = mount({ people: false });
+ const panel = await open("People");
+ await waitFor(() => expect(within(panel).getAllByRole("listitem")).toHaveLength(1));
+ expect(panel.textContent).toContain("Priya");
+ f.close();
+});
+
+it("Activity and the main feed say what each tool call did in a line, and keep the raw JSON behind Details", async () => {
+ const f = mount();
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Submitted the plan check"));
+ expect(log.textContent).toContain("Edited README.md");
+ expect(log.textContent).not.toContain("{\"");
+ const panel = await open("Activity");
+ await waitFor(() => expect(panel.textContent).toContain("Submitted the plan check"));
+ expect(panel.textContent).not.toContain("{\"");
+ expect(panel.textContent).not.toContain("Arguments");
+ const toggles = within(panel).getAllByRole("button", { name: "Details" });
+ fireEvent.click(toggles[0]!);
+ await waitFor(() => expect(panel.textContent).toContain("old words"));
+ f.close();
+});
+
+it("the timeline's own tool line with a JSON tail reads as one plain line", async () => {
+ const f = mount({ activity: false, events: [{ eventId: "evt_" + "1".padStart(24, "0"), at: "2026-11-27T10:03:00.000Z", type: "step", actor: { kind: "agent" }, codeKind: "tool", text: "Submit plan check {\"points\":[{\"claim\":\"readme\"}]}" }] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Submitted the plan check"));
+ expect(log.textContent).not.toContain("{\"");
+ expect(within(log).getByRole("button", { name: "Details" })).toBeTruthy();
+ f.close();
+});
+
+it("reads paths, tool calls and files as plain words", () => {
+ expect(repoRelative("repo/seller-intel/README.md")).toBe("README.md");
+ expect(repoRelative("/work/repo/seller-intel/src/a.ts")).toBe("src/a.ts");
+ expect(repoRelative("./README.md")).toBe("README.md");
+ expect(repoRelative("src/repo/a.ts")).toBe("src/repo/a.ts");
+ expect(toolSummary("edit", JSON.stringify(EDIT_ARGS))).toBe("Edited README.md");
+ expect(toolSummary("edit", "{\"path\":\"repo/x/a.ts\",\"edits\":[{\"oldText\":\"cut sho")).toBe("Edited a.ts");
+ expect(toolSummary("bash", "{\"command\":\"npm test\"}")).toBe("Ran a command");
+ expect(toolSummary("submit_plan_check", "{\"points\":[]}")).toBe("Submitted the plan check");
+ expect(splitJsonTail("Submit plan check {\"a\":1}")).toEqual({ summary: "Submitted the plan check", details: "{\"a\":1}" });
+ expect(splitJsonTail("Read src/refund.ts")).toEqual({ summary: "Read src/refund.ts", details: undefined });
+ expect(changedFileRows([{ repository: "acme/x", path: "repo/x/README.md", added: 2, removed: 1 }, { repository: "acme/x", path: "README.md", added: 1, removed: 0 }], ["README.md", "src/a.ts"]))
+  .toEqual([{ repository: "acme/x", path: "README.md", added: 2, removed: 1 }, { path: "src/a.ts" }]);
+});
