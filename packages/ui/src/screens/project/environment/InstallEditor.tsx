@@ -13,13 +13,15 @@ const textOf = (revision: EnvironmentRevisionView | undefined): string => (revis
 type Phase = { kind: "editing" } | { kind: "refused"; error: ApiError; reload: boolean } | { kind: "unknown"; sent: string[] } | { kind: "checked"; saved: boolean };
 const problemOf = (error: unknown): string => error instanceof ApiError && error.status !== 0 ? error.message : WORDS.actionFailed;
 
-export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onChanged }: { project: string; repo: EnvironmentRepoView; canEdit: boolean; disabled: boolean; onSaved: (revision: number) => void; onChanged: () => void }) {
+/** A run's draft for this repository, to review and save (the same parts as a scan: lines and checks with where each came from). */
+export type Proposal = ScanRepoView & { noAutomatedTests?: { looked: string[] } | undefined };
+export function InstallEditor({ project, repo, canEdit, disabled, proposal, onSaved, onChanged }: { project: string; repo: EnvironmentRepoView; canEdit: boolean; disabled: boolean; proposal?: Proposal | undefined; onSaved: (revision: number) => void; onChanged: () => void }) {
  const api = useEnvironmentApi(), save = useSaveEnvironment(project);
  // What the person opened: the revision the save is made over, and its checks, which are sent back unchanged.
- const [opened, setOpened] = useState(repo.current), [text, setText] = useState(textOf(repo.current)), [phase, setPhase] = useState<Phase>({ kind: "editing" }), [note, setNote] = useState<string>(), [newer, setNewer] = useState<EnvironmentRevisionView>(), [trouble, setTrouble] = useState<string>();
+ const [opened, setOpened] = useState(repo.current), [text, setText] = useState(proposal === undefined ? textOf(repo.current) : proposal.install.map(line => line.text).join("\n")), [phase, setPhase] = useState<Phase>({ kind: "editing" }), [note, setNote] = useState<string>(), [newer, setNewer] = useState<EnvironmentRevisionView | undefined>(proposal === undefined ? undefined : repo.current), [trouble, setTrouble] = useState<string>();
  // "Suggest from repo" (SCAN): what the repository's own files say. It fills the lines; the checks it found are saved with them unless the person leaves one out.
- const [scan, setScan] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "absent" } | { kind: "failed"; message: string } | { kind: "done"; view: ScanRepoView }>({ kind: "idle" }), [left, setLeft] = useState<ReadonlySet<string>>(new Set());
- const suggestible = canEdit && repo.state === "not_set_up" && opened === undefined && scan.kind !== "absent";
+ const [scan, setScan] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "absent" } | { kind: "failed"; message: string } | { kind: "done"; view: Proposal }>(proposal === undefined ? { kind: "idle" } : { kind: "done", view: proposal }), [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+ const suggestible = canEdit && proposal === undefined && repo.state === "not_set_up" && opened === undefined && scan.kind !== "absent";
  async function suggest() {
   setScan({ kind: "loading" });
   try {
@@ -34,7 +36,7 @@ export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onCha
  async function send() {
   const lines = linesOf(text);
   setNote(undefined);setTrouble(undefined);
-  try { const saved = await save.mutateAsync({ repo: repo.repo, body: environmentSaveFrom(opened ?? (proposed === undefined ? undefined : { checks: proposed.checks.filter(check => !left.has(check.id)) }), lines) });onSaved(saved.revision); }
+  try { const saved = await save.mutateAsync({ repo: repo.repo, body: environmentSaveFrom(proposed === undefined ? opened : { ...(opened === undefined ? {} : { revision: opened.revision }), checks: proposed.checks.filter(check => !left.has(check.id)), ...(proposed.noAutomatedTests === undefined ? {} : { noAutomatedTests: proposed.noAutomatedTests }) }, lines) });onSaved(saved.revision); }
   catch (error) {
    if (saveOutcomeUnknown(error)) { setPhase({ kind: "unknown", sent: lines });return; }
    if (error instanceof ApiError) {
@@ -83,7 +85,7 @@ export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onCha
    {newer.install.length === 0 ? <Text size="sm" c="dimmed">{WORDS.newerNone}</Text> : newer.install.map((line, index) => <Text key={`m${String(index)}`} size="sm" data-testid="newer-line"><code><VisibleText text={line.text} /></code></Text>)}
    <Group><Button size="xs" variant="default" onClick={() => { setText(textOf(newer));setNote(undefined); }} data-testid="install-use-newer">{WORDS.useThese}</Button></Group>
   </Stack></Alert>}
-  {opened !== undefined && opened.checks.length > 0 && <Stack gap={2} data-testid="install-checks">
+  {opened !== undefined && proposed === undefined && opened.checks.length > 0 && <Stack gap={2} data-testid="install-checks">
    <Text size="sm" fw={600}>{WORDS.checksTitle}</Text>
    {opened.checks.map(check => <Text key={check.id} size="sm"><VisibleText text={`${check.label}: `} /><code><VisibleText text={check.text} /></code></Text>)}
   </Stack>}

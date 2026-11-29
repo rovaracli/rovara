@@ -194,14 +194,14 @@ describe("what needs a warning, and only there", () => {
     f.close();
   });
 
-  it("shows pinned notes read only: a pending note says agents wait for a maintainer, an approved one says it is pinned for both; no write control exists", async () => {
+  it("shows pinned notes read only: a pending note says agents wait for a maintainer, an approved one says it is pinned for people, and for agents when the wiki is given to them; no write control exists", async () => {
     const f = mount({ initial: "/app/projects/payments?tab=wiki&page=beacon-api--billing" });
     const a = await article();
     const pending = a.getByRole("group", { name: "Note from Priya" });
-    expect(pending.textContent).toContain("Agents get it after a maintainer approves it.");
+    expect(pending.textContent).toContain("Agents get it after a maintainer approves it, when the wiki is given to agents.");
     expect(pending.textContent).toContain("Always run the refund tests before changing refund.ts.");
     const approved = a.getByRole("group", { name: "Note from Sam" });
-    expect(approved.textContent).toContain("Pinned for people and agents.");
+    expect(approved.textContent).toContain("Pinned for people, and for agents when the wiki is given to them.");
     expect(approved.textContent).toContain("beacon-api/src/billing/webhooks.ts");
     for (const name of [/mark wrong/iu, /add a note/iu, /pin note/iu]) expect(screen.queryByRole("button", { name })).toBeNull();
     // The Ask box (always on) is a separate feature below the page; no note control exists.

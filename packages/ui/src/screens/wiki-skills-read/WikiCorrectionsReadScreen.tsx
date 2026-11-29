@@ -25,7 +25,7 @@ export function WikiCorrectionsReadScreen({ view, canResolve = false }: { view: 
  const counts = disputed.data === undefined ? undefined : [plural(disputed.data.items.length, "disputed section", "disputed sections") + (disputed.data.more ? " or more" : ""), ...(gaps.data === undefined || gaps.isFetching || gaps.isError ? [] : [plural(gaps.data.items.length, "gap", "gaps") + (gaps.data.more ? " or more" : "")])].join(" · ");
  return <ReadState read={view === "gaps" ? gaps : disputed} label={view === "gaps" ? "the unanswered questions" : "the disputed sections"} code="WIKI-CORRECTIONS-READ-FAILED" back={back} header={(confirmed, readAt) => <Header project={project} trail={["Wiki", "Corrections"]} {...(confirmed && counts !== undefined ? { meta: "Wiki corrections · " + counts, readAt } : {})} />}>{(view === "gaps" ? gaps.data : disputed.data) !== undefined && <div className="rv-wsr-page">
   <ReadState read={disputed} quiet label="the disputed sections"><>{disputed.data !== undefined && <>
-   <div className="rv-wsr-intro"><h2>Corrections to decide</h2><p>Marks that say a wiki section is wrong. Until a maintainer decides, tasks keep reading the section with the mark attached.</p></div>
+   <div className="rv-wsr-intro"><h2>Corrections to decide</h2><p>Marks that say a wiki section is wrong. A marked section is hidden from agents at once, until a maintainer decides.</p></div>
    {closed.size > 0 && <Notice role="status">{T.DISPUTED_RESOLVED}</Notice>}
    <Failed error={act.error} />
    {disputed.data.items.map((item, at) => <Card key={item.flagId} tone="attention" level={3} title={item.pageTitle} chip={<Chip tone="attention">Disputed</Chip>}>

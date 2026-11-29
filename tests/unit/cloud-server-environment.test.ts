@@ -76,3 +76,50 @@ describe("Environment routes", () => {
     expect(none.json).not.toHaveBeenCalled();
   });
 });
+
+describe("Environment routes: the Get ready run", () => {
+  const RUN = ENVIRONMENT_ROUTES.slice(3);
+  const [RUN_READ, RUN_START, RUN_STOP, RUN_JOURNAL] = RUN;
+  const view = { status: "done", todos: [{ id: "scan", label: "Read", state: "done" }], repos: [{ repo: "api", readiness: { key: "ready", words: "Ready", detail: "d" }, draft: { install: [{ text: "npm ci", source: { kind: "scan" } }], checks: [] }, future: 1 }], cost: { aiCents: 0 }, more: true };
+  const id = "11111111-1111-4111-8111-111111111111";
+  it("read: asks Code as the person (a named run too), passes unknown members, reads an unknown enum as a safe word, and a damaged answer is a 502", async () => {
+    const c = context(view, { query: "task=abc" });
+    const answer = await RUN_READ!.answer(c.ctx);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ more: true, repos: [{ future: 1 }] });
+    expect(c.json).toHaveBeenCalledWith(c.session, "/v1/dev/projects/payments/environment/session?task=abc");
+    expect((await RUN_READ!.answer(context({ ...view, status: "from_the_future", repos: [{ repo: "api", readiness: { key: "newer" } }] }).ctx)).body).toMatchObject({ status: "failed", repos: [{ readiness: { key: "not_started" } }] });
+    expect((await RUN_READ!.answer(context("nope").ctx)).status).toBe(502);
+    expect((await RUN_READ!.answer(context(view, { query: "task=../x" }).ctx)).status).toBe(400);
+  });
+  it("start and stop: send exactly the request once, refuse a body that is not one before Code, pass Code's refusals through", async () => {
+    const started = context({ sessionId: "s", taskId: "t", repos: [] }, { body: { requestId: id } });
+    expect((await RUN_START!.answer(started.ctx)).status).toBe(200);
+    expect(started.json).toHaveBeenCalledTimes(1);
+    expect(started.json).toHaveBeenCalledWith(started.session, "/v1/dev/projects/payments/environment/session", { method: "POST", body: { requestId: id } });
+    for (const body of [{}, { requestId: "x" }, { requestId: id, extra: 1 }]) { const c = context({}, { body }); expect((await RUN_START!.answer(c.ctx)).status).toBe(400); expect(c.json).not.toHaveBeenCalled(); }
+    // Code accepted (2xx) but the answer does not read: the run may have started, so it is an unknown outcome, never "could not be read".
+    expect(await RUN_START!.answer(context({ nope: true }, { body: { requestId: id } }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
+    expect(await RUN_STOP!.answer(context("x", { body: { requestId: id } }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
+    const busy = context(() => { throw new CodeError(409, { error: { code: "WORKSPACE_BUSY", message: "busy" } }); }, { body: { requestId: id } });
+    await expect(RUN_START!.answer(busy.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "WORKSPACE_BUSY" } } });
+    const stopped = context(view, { body: { requestId: id } });
+    expect((await RUN_STOP!.answer(stopped.ctx)).status).toBe(200);
+    expect(stopped.json).toHaveBeenCalledWith(stopped.session, "/v1/dev/projects/payments/environment/session/stop", { method: "POST", body: { requestId: id } });
+    expect((await RUN_STOP!.answer(context(view, { body: {} }).ctx)).status).toBe(400);
+  });
+  it("read: one malformed draft member is dropped alone and the draft is marked damaged; a draft that is not an object reads as no draft", async () => {
+    const odd = { ...view, repos: [{ repo: "api", readiness: { key: "ready", words: "Ready", detail: "d" }, draft: { install: [{ text: "npm ci" }, { x: 1 }], checks: [{ id: "u", label: "U", text: "t" }, 7] } }, { repo: "web", readiness: { key: "ready", words: "Ready", detail: "d" }, draft: "nope" }] };
+    const body = (await RUN_READ!.answer(context(odd).ctx)).body as { repos: Array<{ draft?: { install: unknown[]; checks: unknown[]; damaged: boolean } }> };
+    expect(body.repos[0]!.draft).toMatchObject({ install: [{ text: "npm ci" }], checks: [{ id: "u" }], damaged: true });
+    expect(body.repos[1]!.draft).toBeUndefined();
+    const whole = (await RUN_READ!.answer(context({ ...view, repos: [{ repo: "api", readiness: { key: "ready", words: "R", detail: "d" }, draft: { install: [{ text: "npm ci" }], checks: [] } }] }).ctx)).body as { repos: Array<{ draft?: { damaged: boolean } }> };
+    expect(whole.repos[0]!.draft?.damaged).toBe(false);
+  });
+  it("journal: asks for the entries after a number, and refuses anything that is not a number", async () => {
+    const c = context({ entries: [{ n: 1, command: "npm ci", exitCode: 0 }], hosts: [] }, { query: "after=3" });
+    expect((await RUN_JOURNAL!.answer(c.ctx)).status).toBe(200);
+    expect(c.json).toHaveBeenCalledWith(c.session, "/v1/dev/projects/payments/environment/session/journal?after=3");
+    expect((await RUN_JOURNAL!.answer(context({}, { query: "after=../x" }).ctx)).status).toBe(400);
+  });
+});

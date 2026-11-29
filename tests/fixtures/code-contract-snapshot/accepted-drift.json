@@ -111,92 +111,10 @@
     ]
   },
   {
-    "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: only set when the broker's poll answers `companyOff`, which no broker code returns (worker/src/setup-agent-run.ts:355-357; grep `companyOff` finds only the worker). Left accepted: the check still fails on any NEW drift.",
-    "keys": [
-      "setup-agent-web.ts#SetupAgentViewSchema summary.cannot unknown-field: Code sends \"cannot\"; Cloud's object is strict and does not list it"
-    ]
-  },
-  {
-    "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: only an unattended repair-draft run sets it (worker/src/setup-agent-run.ts:306-308), and that automatic path is off until every lock is open (core/setup-agent/repair-draft.ts header: system-runs gate, upkeep switch, enforced cap); also to confirm that a repair run is not the project's setup-agent view. Left accepted: the check still fails on any NEW drift.",
-    "keys": [
-      "setup-agent-web.ts#SetupAgentViewSchema summary.pause unknown-field: Code sends \"pause\"; Cloud's object is strict and does not list it"
-    ]
-  },
-  {
     "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: Code's broker has no `setup-draft/apply` route at either ref (no `setup-draft` route in broker/src; code-contract-v0 lists it \"later\"), so nothing sends the answer. Left accepted: the check still fails on any NEW drift.",
     "keys": [
       "setup-proposal.ts#SetupApplyResponseSchema results[].outcome enum: Code can send \"proposed\": not in Cloud's list",
       "setup-proposal.ts#SetupApplyResponseSchema results[].proposalDigest unknown-field: Code sends \"proposalDigest\"; Cloud's object is strict and does not list it"
-    ]
-  },
-  {
-    "why": "Class (D) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: Cloud builds the state itself from Code's hosted view (cloud-server/src/saved-env-routes.ts:190-215) and writes none of these keys; Code never sends this shape. Left accepted: the check still fails on any NEW drift.",
-    "keys": [
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.draft.looked unknown-field: Code sends \"looked\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.approval.approvalId unknown-field: Code sends \"approvalId\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.approval.askedByYou unknown-field: Code sends \"askedByYou\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.approval.waitingFor unknown-field: Code sends \"waitingFor\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.approval.youConfirm unknown-field: Code sends \"youConfirm\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.dependencySeeds unknown-field: Code sends \"dependencySeeds\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.seedRisks unknown-field: Code sends \"seedRisks\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.draft.looked unknown-field: Code sends \"looked\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.approval.approvalId unknown-field: Code sends \"approvalId\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.approval.askedByYou unknown-field: Code sends \"askedByYou\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.approval.waitingFor unknown-field: Code sends \"waitingFor\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.approval.youConfirm unknown-field: Code sends \"youConfirm\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.dependencySeeds unknown-field: Code sends \"dependencySeeds\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.seedRisks unknown-field: Code sends \"seedRisks\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.draft.looked unknown-field: Code sends \"looked\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.approval.approvalId unknown-field: Code sends \"approvalId\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.approval.askedByYou unknown-field: Code sends \"askedByYou\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.approval.waitingFor unknown-field: Code sends \"waitingFor\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.approval.youConfirm unknown-field: Code sends \"youConfirm\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.dependencySeeds unknown-field: Code sends \"dependencySeeds\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.seedRisks unknown-field: Code sends \"seedRisks\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema draft.looked unknown-field: Code sends \"looked\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.approval.approvalId unknown-field: Code sends \"approvalId\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.approval.askedByYou unknown-field: Code sends \"askedByYou\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.approval.waitingFor unknown-field: Code sends \"waitingFor\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.approval.youConfirm unknown-field: Code sends \"youConfirm\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.dependencySeeds unknown-field: Code sends \"dependencySeeds\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.seedRisks unknown-field: Code sends \"seedRisks\"; Cloud's object is strict and does not list it"
-    ]
-  },
-  {
-    "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: `proposal.environment` is passed through from Code unchanged (saved-env-routes.ts:213), but hosted Code never stores a proposal: only the local app calls proposeTestEnvironment (broker/src/local/app/test-environment.ts:215); the hosted GET carries a proposal only if one exists. Left accepted: the check still fails on any NEW drift.",
-    "keys": [
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].backing(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].backing(5).kind enum: Code can send \"vendor_test\": not the literal Cloud allows",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].backing(6).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].config.model unknown-field: Code sends \"model\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].fallback(1).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].seeds[](1).lock unknown-field: Code sends \"lock\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].workingBacking(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvApplyAnswerSchema state.proposal.environment.dependencies[].workingBacking(4).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].backing(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].backing(5).kind enum: Code can send \"vendor_test\": not the literal Cloud allows",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].backing(6).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].config.model unknown-field: Code sends \"model\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].fallback(1).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].seeds[](1).lock unknown-field: Code sends \"lock\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].workingBacking(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvApproveAnswerSchema state.proposal.environment.dependencies[].workingBacking(4).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].backing(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].backing(5).kind enum: Code can send \"vendor_test\": not the literal Cloud allows",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].backing(6).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].config.model unknown-field: Code sends \"model\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].fallback(1).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].seeds[](1).lock unknown-field: Code sends \"lock\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].workingBacking(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvRequestApprovalAnswerSchema state.proposal.environment.dependencies[].workingBacking(4).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].backing(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].backing(5).kind enum: Code can send \"vendor_test\": not the literal Cloud allows",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].backing(6).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].config.model unknown-field: Code sends \"model\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].fallback(1).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].seeds[](1).lock unknown-field: Code sends \"lock\"; Cloud's object is strict and does not list it",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].workingBacking(3).awsServices limit: Code allows up to 64 items; Cloud allows 24",
-      "test-environment-wire.ts#TestEnvironmentStateSchema proposal.environment.dependencies[].workingBacking(4).provenance unknown-field: Code sends \"provenance\"; Cloud's object is strict and does not list it"
     ]
   }
 ]

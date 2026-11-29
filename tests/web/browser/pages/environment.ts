@@ -4,7 +4,7 @@ import { PROJECT, ROUTES } from "./routes.js";
 
 type Row = Record<string, unknown>;
 /** Sets a project's pretend Environment on the pretend Code: its rows (as Code serves them), the scan answer per repository, and the failures of the read or the save. Nothing given puts the defaults back (every repository not set up, no scan). */
-export async function setEnvironment(page: Page, options: { repos?: Row[]; scans?: Record<string, { status?: number; body: unknown }>; failRead?: { status: number; code: string; message: string }; failPut?: { status: number; code: string; message: string } } = {}, project = PROJECT): Promise<void> {
+export async function setEnvironment(page: Page, options: { repos?: Row[]; scans?: Record<string, { status?: number; body: unknown }>; failRead?: { status: number; code: string; message: string }; failPut?: { status: number; code: string; message: string }; failStart?: { status: number; code: string; message: string }; run?: Row; afterStart?: Row; journal?: unknown } = {}, project = PROJECT): Promise<void> {
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, ...options } });
   expect(answer.status()).toBe(200);
 }
@@ -12,6 +12,11 @@ export async function setEnvironment(page: Page, options: { repos?: Row[]; scans
 export async function environmentSaves(page: Page, project = PROJECT): Promise<Array<{ repo: string; body: unknown; person: string }>> {
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, read: true } });
   return ((await answer.json()) as { puts: Array<{ repo: string; body: unknown; person: string }> }).puts;
+}
+/** The Get ready run's starts and stops that reached the pretend Code. */
+export async function environmentRunCalls(page: Page, project = PROJECT): Promise<{ starts: unknown[]; stops: unknown[] }> {
+  const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/environment`, { data: { project, read: true } });
+  return (await answer.json()) as { starts: unknown[]; stops: unknown[] };
 }
 /** A saved revision as Code serves it. */
 export const savedRow = (repo: string, revision: number, install: string[]): Row => ({
@@ -28,6 +33,8 @@ export class EnvironmentPage {
   readonly text: Locator;
   readonly save: Locator;
   readonly suggest: Locator;
+  readonly getReady: Locator;
+  readonly run: Locator;
   constructor(page: Page) {
     this.page = page;
     this.tab = page.getByTestId("environment-tab");
@@ -36,6 +43,8 @@ export class EnvironmentPage {
     this.text = page.getByTestId("install-text");
     this.save = page.getByTestId("install-save");
     this.suggest = page.getByTestId("install-suggest");
+    this.getReady = page.getByTestId("environment-get-ready");
+    this.run = page.getByTestId("run-panel");
   }
   async open(project = PROJECT): Promise<void> { await this.page.goto(`${ROUTES.project(project)}?tab=environment`); await expect(this.headline).toBeVisible(); }
   row(repo: string): Locator { return this.page.getByTestId(`environment-repo-${repo}`); }
