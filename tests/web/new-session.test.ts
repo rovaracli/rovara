@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import type { ApiResponse } from "../../packages/ui/src/host.js";
+import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AGENT_FIXTURE_ID } from "./support/agent-fixture.js";
 import { renderAgents } from "./support/agent-render.js";
 import { taskFixture } from "./support/session-fixture.js";
@@ -9,20 +9,23 @@ import { taskFixture } from "./support/session-fixture.js";
 const sessionId = "ses_bbbbbbbbbbbbbbbbbbbb";
 const route = "/app/sessions/new?project=payments";
 const customWorkflowRoute = route + "&agent=" + AGENT_FIXTURE_ID;
-const starts = (view: ReturnType<typeof renderAgents>) => view.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST");
+const starts = (view: ReturnType<typeof renderAgents>) => view.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && !request.path.endsWith("/code/suggest") && !request.path.endsWith("/start-preview"));
+// A Rovara with no classifier set up: the first press of a Rovara Code start asks, hears "unavailable", and starts as it always did.
+const NO_CLASSIFIER = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
+const asking = (reply: (request: ApiRequest) => Promise<ApiResponse>) => async (request: ApiRequest): Promise<ApiResponse> => request.path.endsWith("/code/suggest") ? NO_CLASSIFIER : request.path.endsWith("/start-preview") ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : reply(request);
 
 function enterRequest(text: string) {
  fireEvent.change(screen.getByRole("textbox", { name: /^What should/u }), { target: { value: text } });
  return screen.getByRole("button", { name: "Start session" });
 }
 
-it("defaults to the current project, Rovara Code, and the remote machine", async () => {
- const f = renderAgents({ path: route, reply: async () => ({ status: 202, body: { task: taskFixture({ sessionId }), sessionId } }) });
+it("defaults to the current project and Rovara Code, with no machine choice", async () => {
+ const f = renderAgents({ path: route, reply: asking(async () => ({ status: 202, body: { task: taskFixture({ sessionId }), sessionId } })) });
  const navigate = vi.spyOn(f.host, "navigate");
  const workflow = await screen.findByRole("combobox", { name: "Workflow: Rovara Code" });
  expect(workflow.textContent).toBe("Rovara Code");
  expect(screen.getByRole("combobox", { name: "Project: payments" })).toBeTruthy();
- expect(screen.getByRole("combobox", { name: "Machine: Remote machine" })).toBeTruthy();
+ expect(screen.queryByRole("combobox", { name: /^Machine/u })).toBeNull();
  expect(screen.queryByRole("dialog")).toBeNull();
  fireEvent.click(enterRequest("Fix the duplicate refunds"));
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + sessionId));
@@ -32,7 +35,7 @@ it("defaults to the current project, Rovara Code, and the remote machine", async
 
 it("sends the selected workflow only once while its start is in flight", async () => {
  let finish: (response: ApiResponse) => void = () => undefined;
- const f = renderAgents({ path: customWorkflowRoute, reply: async () => new Promise<ApiResponse>(resolve => { finish = resolve; }) });
+ const f = renderAgents({ path: customWorkflowRoute, reply: asking(async () => new Promise<ApiResponse>(resolve => { finish = resolve; })) });
  const navigate = vi.spyOn(f.host, "navigate");
  await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
  const start = enterRequest("Investigate the duplicate refund");
@@ -48,7 +51,7 @@ it("sends the selected workflow only once while its start is in flight", async (
 
 it("keeps the draft and request identity when a start is refused and retried", async () => {
  const reply = vi.fn(async () => ({ status: 403, body: { error: { code: "BUDGET_EXHAUSTED", message: "The project has reached its monthly budget." } } }));
- const f = renderAgents({ path: customWorkflowRoute, reply });
+ const f = renderAgents({ path: customWorkflowRoute, reply: asking(reply) });
  const input = await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
  fireEvent.click(enterRequest("Investigate refunds"));
  await screen.findByText("The project has reached its monthly budget.");
@@ -81,7 +84,7 @@ it("waits for a project with permission before offering to start", async () => {
 });
 
 it("offers Work when a legacy accepted response has no session ID", async () => {
- const f = renderAgents({ path: customWorkflowRoute, reply: async () => ({ status: 202, body: { task: taskFixture() } }) });
+ const f = renderAgents({ path: customWorkflowRoute, reply: asking(async () => ({ status: 202, body: { task: taskFixture() } })) });
  await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
  fireEvent.click(enterRequest("Investigate refunds"));
  expect((await screen.findByRole("link", { name: "Open Live" })).getAttribute("href")).toBe("/app/live");

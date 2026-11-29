@@ -93,7 +93,7 @@ for (const [status, code] of [[501, "NOT_ON_CODE_YET"], [404, "NOT_FOUND"]] as c
  const f = mount({ path: "/app/admin/waiting", role: "member", respond: async r => r.path === "/v1/app/approvals?status=PENDING" || r.path === "/v1/app/spend-requests" ? { status, body: { error: { code, message: r.path + " isn't connected to Rovara Code yet." } } } : { status: 200, body: r.path === "/v1/app/me" ? { developer: { id: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } : {} } });
  await screen.findByRole("heading", { name: "Waiting for people" });
  // TRIAGE-UAT-0530 item 5d: a missing route is unavailable, not an empty queue.
- const words = status === 501 ? "Not available on this Rovara yet." : "Nothing waiting.";
+ const words = status === 501 ? "Not available on this Rovara yet." : "Nothing is waiting. Every decision is in the audit log.";
  await waitFor(() => expect(screen.getAllByText(words)).toHaveLength(2));
  for (const panel of [screen.getByRole("region", { name: "Approvals" }), screen.getByRole("region", { name: "Spending requests" })]) { expect(within(panel).getByRole("status").textContent).toBe(words);expect(within(panel).queryByRole("alert")).toBeNull();expect(within(panel).queryByRole("button")).toBeNull(); }
  expect(screen.queryByRole("alert")).toBeNull();expect(screen.queryByText(/Couldn't load/)).toBeNull();expect(screen.queryByRole("button", { name: /^Retry/ })).toBeNull();expect(screen.queryByText(/isn't connected to Rovara Code yet/)).toBeNull();f.close();
@@ -112,7 +112,7 @@ it("preserves the exact Bedrock warning and strips setup identities", async () =
 
 it("keeps waiting reachable with a member's real navigation projection", async () => {
  const f = mount({ path: "/app/admin/waiting", role: "member", enabled: false, respond: async r => ({ status: 200, body: r.path === "/v1/app/me" ? { developer: { id: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } : bodies[r.path] ?? {} }) });
- await screen.findByRole("heading", { name: "Waiting for people" });expect(screen.getAllByRole("link", { name: "Waiting for people" }).length).toBeGreaterThan(0);expect(screen.queryByRole("link", { name: "AI models" })).toBeNull();f.close();
+ await screen.findByRole("heading", { name: "Waiting for people" });expect(screen.getByRole("link", { name: "Spending" })).toBeTruthy();expect(screen.queryByRole("link", { name: "AI models" })).toBeNull();f.close();
 });
 
 it("rechecks waiting permissions on same-person admin demotion without retaining admin rows", async () => {

@@ -14,7 +14,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 const TASK = "11111111-1111-4111-8111-111111111111";
 for (const path of ["/app/sessions/" + TASK, "/s/" + SESSION_FIXTURE_ID]) it(`a reader asks from the production task route ${path}`, async () => {
- const nav = navFixture({ features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false, answers: true } });
+ const nav = navFixture({ features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false } });
  const session = sessionFixture({ body: { kind: "task", task: taskFixture() }, you: { level: "view", owner: false, following: false, actions: ["watch"] } });
  const f = fakeHost(async request => {
   const url = request.path.split("?")[0]!;

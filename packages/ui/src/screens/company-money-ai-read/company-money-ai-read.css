@@ -11,10 +11,6 @@
 .rv-company-money-ai-read h2 { margin: 0; font-size: var(--rv-font-xl); line-height: 1.35; font-weight: 600; }
 .rv-company-money-ai-read p { margin: 0; }
 .rv-company-money-ai-read a { color: var(--rv-text); text-underline-offset: 3px; }
-/* Money context tabs: the page's siblings, one row under the title. */
-.rv-company-money-ai-read .g2-context-tabs { display: flex; gap: var(--rv-space-5); border-bottom: 1px solid var(--rv-border); padding-bottom: var(--rv-space-3); color: var(--rv-text-muted); overflow-x: auto; }
-.rv-company-money-ai-read .g2-ctab { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-size: var(--rv-font-md); color: var(--rv-text-muted); text-decoration: none; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; line-height: 1.4; min-height: var(--rv-control-size); }
-.rv-company-money-ai-read .g2-ctab[aria-pressed=true] { color: var(--rv-text); font-weight: 600; text-decoration: underline; text-underline-offset: 15px; }
 /* Sections and cards. */
 .rv-company-money-ai-read .g2-sec { display: grid; gap: var(--rv-space-3); min-width: 0; }
 .rv-company-money-ai-read .g2-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rv-space-2) var(--rv-space-4); }
@@ -93,9 +89,6 @@
  .rv-admin-surface:has(.rv-company-money-ai-read) { padding: var(--rv-space-4); }
  .rv-company-money-ai-read h2 { font-size: var(--rv-font-lg); }
  .rv-company-money-ai-read .g2-card { padding: var(--rv-space-4); }
- .rv-company-money-ai-read .g2-context-tabs { gap: var(--rv-space-4); flex-wrap: nowrap; }
- .rv-company-money-ai-read .g2-ctab { font-size: var(--rv-font-sm); }
- .rv-company-money-ai-read .g2-ctab[aria-pressed=true] { text-underline-offset: 8px; }
  .rv-company-money-ai-read .g2-kv > div { grid-template-columns: 96px minmax(0, 1fr); gap: var(--rv-space-3); }
  .rv-company-money-ai-read .g2-row { padding: var(--rv-space-3) var(--rv-space-3); gap: var(--rv-space-3); }
  .rv-company-money-ai-read .g2-row:has(.g2-end) { flex-direction: column; align-items: flex-start; gap: var(--rv-space-1); }

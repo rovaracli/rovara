@@ -16,7 +16,7 @@ export const KNOWLEDGE_STAYS_WORDS = {
  ON: "Saved. Team knowledge stays inside Rovara.", OFF: "Saved. Coding tools can read team knowledge again, project by project.",
 } as const;
 
-/** The company's switch on Company settings (owners and admins; Code decides again). Hidden while Code serves no such route or the setting cannot be read. */
+/** The company's switch on Data and privacy (owners and admins; Code decides again). Hidden while Code serves no such route or the setting cannot be read. */
 export function KnowledgeStays() {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), client = useQueryClient();
  const [busy, setBusy] = useState(false), [message, setMessage] = useState<{ kind: "status" | "alert"; text: string }>();

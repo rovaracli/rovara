@@ -8,10 +8,11 @@
 import { describe, expect, it } from "vitest";
 import type * as zod from "zod";
 import {
-  OrgServiceStatusReaderSchema, OrgServiceStatusSchema,
   ReviewedProjectArchiveOutcomeReaderSchema, ReviewedProjectArchiveOutcomeSchema, ReviewedProjectArchivePreviewReaderSchema, ReviewedProjectArchivePreviewSchema,
   ReviewedProjectRestoreOutcomeReaderSchema, ReviewedProjectRestoreOutcomeSchema, ReviewedProjectRestorePreviewReaderSchema, ReviewedProjectRestorePreviewSchema,
 } from "../../packages/contracts/src/web.js";
+// The org service status reader has no screen and is not exported from the web entry any more (the Service status screen was removed); its file stays because the pinned Code snapshot lists it.
+import { OrgServiceStatusReaderSchema, OrgServiceStatusSchema } from "../../packages/contracts/src/app-service-status.js";
 
 const orgId = "org_abcdefghij0123456789", at = "2026-11-26T04:00:00.000Z";
 type Row = Record<string, unknown>;

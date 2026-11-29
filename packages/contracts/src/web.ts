@@ -128,7 +128,11 @@ export * from "./stage-model-publish-refusal.js";
 export * from "./app-project-slack.js";
 
 export { TaskStopEditablePolicySchema, type TaskStopEditablePolicy, TaskStopPendingChangeSchema, TaskStopEditingContextSchema, TaskStopEditBodySchema, TaskStopDecisionBodySchema, TaskStopEditResultSchema, taskStopEditKind } from "./task-stop-editing.js";
-export * from "./app-service-status.js";
+// Three modules that no browser code reads stay in the browser import graph: Code's pinned snapshot lists them (contract-drift requires web-safe-files.json to equal its file list), so
+// they leave only with a snapshot re-take. Their readers (the ReaderSchema names) are not exported: a reader keeps a strict object or a closed enum, which decouple-t2 refuses.
+export { OrgServiceStatusSchema, type OrgServiceStatus } from "./app-service-status.js";
+export { JiraOrgAdminMutationBodySchema, type JiraOrgAdminMutationBody } from "./jira-org-admin-web.js";
+export { TrackerPeopleMutationBodySchema, type TrackerPeople, type TrackerPeopleMutationBody } from "./tracker-people-web.js";
 
 // Proof and evidence (W4/W5): browser-safe schemas for the evidence view, decision cards and the test environment.
 export * from "./evidence.js";
@@ -165,8 +169,6 @@ export * from "./app-lessons-extras.js";
 export * from "./team-record-sources.js";
 
 export * from "./company-domains-web.js";
-export { JiraOrgAdminMutationBodySchema, JiraOrgAdminResultReaderSchema, type JiraOrgAdminMutationBody } from "./jira-org-admin-web.js";
-export { TrackerPeopleReaderSchema, TrackerPeopleMutationBodySchema, TrackerPeopleResultReaderSchema, type TrackerPeople, type TrackerPeopleMutationBody } from "./tracker-people-web.js";
 export * from "./app-design-review-company.js";
 export * from "./app-known-failing.js";
 export * from "./app-saved-env.js";

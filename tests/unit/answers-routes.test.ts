@@ -36,7 +36,7 @@ const goodAnswer = (extra: Record<string, unknown> = {}) => ({
 });
 const NOT_SET_UP = { threadId: "t-1234", outcome: "not_set_up", text: "", honesty: ANSWER_WORDS.notSetUp, unconfirmed: [], sources: [], wikiPages: [] };
 
-function setUp(options: { enabled?: boolean; override?: Override } = {}) {
+function setUp(options: { override?: Override } = {}) {
   const calls: CodeCall[] = [];
   const logged: Array<Record<string, unknown>> = [];
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -70,7 +70,7 @@ function setUp(options: { enabled?: boolean; override?: Override } = {}) {
   const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "projects:members", fetch: fetchImpl });
   const handler = createCloudHandler({
     client, store, work: new LocalWorkSessionStore(), origin: "https://cloud.example.test", org: { orgId: "acme", name: "Acme", plan: "test" },
-    callbackPath: "/callback", secureCookies: true, log: (event) => { logged.push(event); }, now: () => new Date(Date.UTC(2026, 10, 17)), ...(options.enabled === false ? {} : { answersEnabled: true }),
+    callbackPath: "/callback", secureCookies: true, log: (event) => { logged.push(event); }, now: () => new Date(Date.UTC(2026, 10, 17)),
   });
   const cookies = new Map<string, { cookie: string; "x-rovara-csrf": string }>();
   const as = async (token: string) => {
@@ -113,25 +113,6 @@ describe("the fixed words and limits", () => {
     expect(START_SUGGEST_WORDS.rate).toBe("You've asked for a lot of suggestions lately. Try again a little later.");
     expect(ANSWER_SOURCES_MAX).toBe(8);
     expect(Object.keys(START_SMALL_TALK_WORDS)).toEqual(["greeting", "thanks", "help", "ack"]);
-  });
-});
-
-describe("off unless the deployment says so (DEC 254z-amend2)", () => {
-  it("both routes say 'not available on this Rovara yet' and never ask Code; the nav says no Ask box", async () => {
-    const w = setUp({ enabled: false });
-    for (const [path, body] of [[ASK, ask()], [SUGGEST, text()]] as const) {
-      const res = await w.send("POST", path, await w.as("pam-token"), body);
-      expect(asFixed(res)).toEqual(fixed("notYet"));
-    }
-    expect(w.calls).toEqual([]);
-  });
-
-  it("the nav reports the setting: on when set, off when not", async () => {
-    for (const enabled of [true, false]) {
-      const w = setUp({ enabled });
-      const res = await w.send("GET", "/v1/web/nav", await w.as("pam-token"));
-      expect(res.body.features.answers).toBe(enabled);
-    }
   });
 });
 
@@ -403,12 +384,6 @@ describe("starting from the start box names its path", () => {
 });
 
 describe("Not right (lead 4 J5)", () => {
-  it("is off unless the deployment says so and never asks Code then", async () => {
-    const w = setUp({ enabled: false });
-    expect(asFixed(await w.send("POST", NOT_RIGHT, await w.as("pam-token"), {}))).toEqual(fixed("notYet"));
-    expect(w.calls).toEqual([]);
-  });
-
   it("passes the person's own token, the project and answer only in Code's path, an EMPTY body, and reads Code's reply field by field", async () => {
     const w = setUp();
     const res = await w.send("POST", NOT_RIGHT, { ...await w.as("pam-token"), "x-rovara-company": B }, {});
@@ -477,9 +452,7 @@ describe("task-aware Ask deployment and history", () => {
   for (const target of [HISTORY + "?person=pam", HISTORY.replace(TASK, "bad")]) expect((await w.send("GET", target, await w.as("pam-token"))).status).toBe(400);
   expect((await w.send("GET", HISTORY, await w.as("pam-token"), { person: "pam" })).status).toBe(400);
  });
- it("history checks sign-in/company and the existing Answers availability before Code", async () => {
-  const off = setUp({ enabled: false, override: served });
-  expect((await off.send("GET", HISTORY, await off.as("pam-token"))).status).toBe(501);expect(off.codeCalls()).toEqual([]);
+ it("history checks sign-in/company before Code", async () => {
   const w = setUp({ override: served });
   expect((await w.send("GET", HISTORY, await w.as("nob-token"))).status).toBeGreaterThanOrEqual(400);expect(w.codeCalls()).toEqual([]);
  });

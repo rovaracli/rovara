@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
 // @vitest-environment jsdom
-// Lead 4 slice J3: the smart Just answer in the web app. The Ask box (wiki tab, "Ask about this task") and the start box's routing (DEC 173) appear ONLY when the deployment's answers setting is on (the nav's
-// `features.answers`); with it off nothing is drawn and no answers request is made, and the start box starts Quick exactly as before. An answer shows its text with source marks, up to four sources, one wiki
+// Lead 4 slice J3: the smart Just answer in the web app. The Ask box (wiki tab, "Ask about this task") and the start box's routing (DEC 173) are always on: there is no deployment switch. An answer shows its text with source marks, up to four sources, one wiki
 // page link, an honesty line and at most one fixed button; "not set up" says so in fixed words with nothing to press; no cost, no score. Refusals are Cloud's fixed words.
 import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -37,13 +36,13 @@ const NOT_SET_UP = { threadId: "t-1234", outcome: "not_set_up", text: "", honest
 
 interface Options {
   notRight?: (body: any) => ApiResponse;
-  on?: boolean; canStart?: boolean; ask?: (body: any) => ApiResponse; suggest?: (body: any) => ApiResponse; start?: (body: any) => ApiResponse; initial?: string;
+  canStart?: boolean; ask?: (body: any) => ApiResponse; suggest?: (body: any) => ApiResponse; start?: (body: any) => ApiResponse; initial?: string;
 }
 function mount(options: Options = {}, element: "wiki" | "project" | "task" = "wiki") {
   const overview = projectFixture({ you: { role: "contributor", canStartWork: options.canStart !== false, canEditSettings: false, canViewSpend: false } });
   const repositories: Array<{ name?: string; fullName: string; defaultBranch: string }> = [{ name: "web", fullName: "acme/web", defaultBranch: "main" }];
   overview.project.repositories = repositories;
-  const nav = navFixture({ features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false, ...(options.on === false ? {} : { answers: true }) } });
+  const nav = navFixture();
   const f = fakeHost(async (request: ApiRequest) => {
     const path = request.path;
     if (path === "/v1/app/me") return json(200, meFixture());
@@ -73,34 +72,6 @@ const startBox = async (f: ReturnType<typeof mount>, value: string) => {
   fireEvent.click(screen.getByTestId("start-work-submit"));
   return f;
 };
-
-describe("off unless the deployment's setting is on (DEC 254z-amend2)", () => {
-  it("draws no Ask box on the wiki tab and makes no answers request", async () => {
-    const f = mount({ on: false });
-    await screen.findByTestId("wiki-page");
-    expect(screen.queryByTestId("ask-box")).toBeNull();
-    expect(f.posts("/answers")).toEqual([]);
-    f.close();
-  });
-
-  it("draws no 'Ask about this task' and makes no request", async () => {
-    const f = mount({ on: false }, "task");
-    await waitFor(() => expect(f.request).toHaveBeenCalled());
-    expect(screen.queryByTestId("task-answers")).toBeNull();
-    expect(screen.queryByText("Ask about this task")).toBeNull();
-    f.close();
-  });
-
-  it("the start box starts Quick exactly as it always did: one press, the legacy body, no suggestion", async () => {
-    const f = await startBox(mount({ on: false }, "project"), "Fix the typo in the README");
-    await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
-    expect((f.posts("/code")[0]!.body as any).path).toBeUndefined();
-    expect(Object.keys(f.posts("/code")[0]!.body as object).sort()).toEqual(["input", "requestId"]);
-    expect(f.posts("/code/suggest")).toEqual([]);
-    expect(f.posts("/answers")).toEqual([]);
-    f.close();
-  });
-});
 
 describe("the Ask box on the wiki tab", () => {
   it("asks once and shows the answer first: text with source marks, four sources, one wiki link, the honesty line, one fixed button, no cost", async () => {
@@ -502,15 +473,15 @@ describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the req
     f.close();
   });
 
-  it("with the classifier off the choice still works: Full is sent as \"full\"; untouched stays the legacy body (no path)", async () => {
-    const full = mount({ on: false }, "project");
+  it("with no classifier set up the choice still works: Full is sent as \"full\"; untouched stays the legacy body (no path)", async () => {
+    const full = mount({ suggest: () => json(200, { kind: "unknown", classifier: "unavailable", pick: "answer" }) }, "project");
     await typeWork("Rebuild the billing module");
     fireEvent.click(radio(/^Full/u));
     press();
     await waitFor(() => expect(full.posts("/code")).toHaveLength(1));
     expect((full.posts("/code")[0]!.body as any).path).toBe("full");
     full.close(); cleanup();
-    const plain = mount({ on: false }, "project");
+    const plain = mount({ suggest: () => json(200, { kind: "unknown", classifier: "unavailable", pick: "answer" }) }, "project");
     await typeWork("Fix the typo");
     press();
     await waitFor(() => expect(plain.posts("/code")).toHaveLength(1));

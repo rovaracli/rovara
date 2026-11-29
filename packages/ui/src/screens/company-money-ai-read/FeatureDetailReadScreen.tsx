@@ -20,9 +20,9 @@ export function FeatureDetailReadScreen() {
  const loaded = freshFacts(read);
  // Not gated on isFetching: a refused change re-reads the page, and unmounting the buttons would close the open confirm and lose Cloud's sentence (the action host fences every send on the latest read).
  const canChange = !read.isError && loaded?.canChange === true;
- const crumbs = [{ label: 'Company', href: '/app/admin' }, { label: 'Money', href: '/app/admin/money/budgets' }, { label: 'Report', href: REPORT_HOME + filters.carry }];
+ const crumbs = [{ label: 'Spending', href: '/app/admin/money/budgets' }, { label: 'Reports', href: REPORT_HOME + filters.carry }];
  return <>
-  <PageHeader title="Manage features" breadcrumbs={crumbs} actions={<Link className="rv-button rv-button-secondary" to={REPORT_HOME + filters.carry}>Back to Cost and time</Link>} {...(loaded === undefined ? {} : { description: `Which tasks the report groups into each feature.${servedReadState(read).staleSince === undefined ? ` · Read from Rovara ${readTime(loaded.asOf)}` : ''}` })} focusOnMount />
+  <PageHeader title="Manage features" breadcrumbs={crumbs} actions={<Link className="rv-button rv-button-secondary" to={REPORT_HOME + filters.carry}>Back to Reports</Link>} {...(loaded === undefined ? {} : { description: `Which tasks the report groups into each feature.${servedReadState(read).staleSince === undefined ? ` · Read from Rovara ${readTime(loaded.asOf)}` : ''}` })} focusOnMount />
   <ReadState read={read} label="Features">{data => {
    const projects = Array.from(new Set(data.tasks.map(task => task.project)));
    const listed = data.features.some(feature => feature.id === data.feature.id) || data.feature.none ? data.features : [{ id: data.feature.id, name: data.feature.name, ...(data.feature.state === undefined ? {} : { state: data.feature.state }) }, ...data.features];

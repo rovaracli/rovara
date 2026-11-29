@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:browser": "playwright test -c tests/web/browser/playwright.config.ts",
     "typecheck": "tsc -b --pretty false",
+    "ui:ratchet:update": "node scripts/ui-legacy-ratchet.ts update",
     "typecheck:all": "tsc -b --pretty false && node scripts/typecheck-baseline.ts check",
     "typecheck:changed": "tsc -b --pretty false && node scripts/typecheck-baseline.ts check --changed",
     "typecheck:baseline": "tsc -b --pretty false && node scripts/typecheck-baseline.ts update",

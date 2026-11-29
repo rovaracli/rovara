@@ -217,7 +217,7 @@ describe('the report pages', () => {
   const links = within(tasks).getAllByRole('link', { name: '1 merged of 1' });
   expect(links.length).toBeGreaterThan(0);
   for (const link of links) { expect(link.getAttribute('href')).toBe('https://github.com/acme/web/pull/7'); expect(link.getAttribute('rel')).toContain('noopener'); }
-  expect(screen.getByRole('link', { name: 'Back to Cost and time' }).getAttribute('href')).toBe('/app/admin/money/report?range=all&project=web');
+  expect(screen.getByRole('link', { name: 'Back to Reports' }).getAttribute('href')).toBe('/app/admin/money/report?range=all&project=web');
  });
  it('the report\'s selected-feature card links the pull request too', async () => {
   const withPr = readFeatureDetail.parse({ ...detail, tasks: [{ ...detail.tasks[0]!, state: 'merged', prsOpened: 1, prsMerged: 1, prLinks: ['https://github.com/acme/web/pull/7'] }] });

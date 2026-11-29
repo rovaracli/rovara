@@ -12,7 +12,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { lineState, readCompanySettings, readOrgSpend, spendSummary } from "../../packages/ui/src/api/admin-company.js";
-import { ADMIN_GROUPS, visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -79,33 +78,6 @@ describe("spending numbers", () => {
  });
 });
 
-describe("admin navigation", () => {
- it("groups the pages into five groups, not 14 flat tabs", () => {
-  const groups = visibleAdminGroups("owner", false);
-  expect(groups.map(group => group.title)).toEqual(["People and access", "Money", "Work and rules", "AI and connections", "Oversight"]);
-  const all = groups.flatMap(group => group.links.map(link => link.label));
-  expect(all).toEqual(expect.arrayContaining(["People", "Invites", "Spending", "Company settings", "How we work", "Audit"]));
-  expect(all).not.toContain("Sign-in clients");expect(all).not.toContain("Health");
-  expect(all).not.toContain("Sign-in factors");
-  expect(ADMIN_GROUPS.flatMap(g => g.links).find(l => l.label === "Spending")?.blurb).toBe("Spent this month and what is left.");
- });
- it("hides owner-only and switched-off pages, and shows a member only the waiting queue", () => {
-  expect(visibleAdminGroups("owner", false).flatMap(group => group.links.map(link => link.label))).not.toContain("Company domains");
-  expect(visibleAdminGroups("owner", true).flatMap(group => group.links.map(link => link.label))).not.toContain("Second opinion");
-  expect(visibleAdminGroups("member", false).flatMap(group => group.links.map(link => link.label))).toEqual(["Waiting for people"]);
- });
- it("draws the groups as headings in the sidebar and marks the current page", async () => {
-  const f = mount("/app/admin/people", r => ok(r.path.endsWith("/members") ? { members: [maya] } : {}));
-  try {
-   const nav = await screen.findByRole("navigation", { name: "Administration" });
-   expect(within(nav).getAllByRole("heading").map(heading => heading.textContent)).toEqual(["People and access", "Money", "Work and rules", "AI and connections", "Oversight"]);
-   expect(within(nav).getByRole("link", { name: "People" }).getAttribute("aria-current")).toBe("page");
-   expect(within(nav).getByRole("link", { name: "Spending" }).getAttribute("href")).toBe("/app/admin/money/budgets");
-   expect(within(nav).queryByRole("link", { name: "Company domains" })).toBeNull();expect(within(nav).queryByRole("link", { name: "Tracker people" })).toBeNull();
-  } finally { f.close(); }
- });
-});
-
 describe("Spending", () => {
  it("shows spent, held and left with the projects and people behind them", async () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({})));
@@ -119,7 +91,7 @@ describe("Spending", () => {
    // Per-person spending is not on this page at all (owner rule D2): not the table, not the names, not a merged count; only a link to People and limits.
    expect(screen.queryByRole("table", { name: "Spending by person" })).toBeNull();
    expect(document.body.textContent).not.toMatch(/Priya Raman|Sam Okoye|company default/u);
-   expect(screen.getAllByRole("link", { name: "People and limits" }).map(link => link.getAttribute("href"))).toEqual(["/app/admin/money/people", "/app/admin/money/people"]);
+   expect(screen.getAllByRole("link", { name: "People and limits" }).map(link => link.getAttribute("href"))).toEqual(["/app/admin/money/people"]);
    expect(screen.queryByText("Not connected yet")).toBeNull();
    expect(screen.queryByText("This month's budget is used up")).toBeNull();
   } finally { f.close(); }
@@ -219,7 +191,7 @@ describe("Overview", () => {
 describe("Company settings", () => {
  it("says not connected yet when Cloud has no company settings, and still links the other pages", async () => {
   const f = mount("/app/admin/settings", r => (r.path === "/v1/app/org/settings" ? NOT_ON_CODE : ok({})));
-  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(screen.getAllByRole("link", { name: "Projects" })).toHaveLength(2); } finally { f.close(); }
+  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(screen.getAllByRole("link", { name: "Projects" })).toHaveLength(1); } finally { f.close(); }
  });
  it("shows the rules and who may start work, and no approval window (owner DEC 254zzz73)", async () => {
   const f = mount("/app/admin/settings", r => (r.path === "/v1/app/org/settings" ? ok(settingsBody()) : ok({})));

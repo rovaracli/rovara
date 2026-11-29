@@ -33,5 +33,4 @@ export const RECIPES_TEXT = {
  CHANGE_WENT_THROUGH: "Your change went through.",
  FAILED: "Rovara couldn't complete this request. Try again.",
  SIGN_IN_AGAIN: "Sign in again",
- BACK: "Back to How we work",
 } as const;

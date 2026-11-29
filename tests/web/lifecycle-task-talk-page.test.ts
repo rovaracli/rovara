@@ -38,7 +38,7 @@ function setup(question = false, merge = false) {
  });
  const persist = f.host.storage.set.bind(f.host.storage);
  f.host.storage.set = (key, value) => { const reads = (JSON.parse(value) as { reads?: Record<string, { health?: string }> } | null)?.reads ?? {};if (refuseHealthSave && Object.entries(reads).some(([resource, read]) => resource.startsWith("messages:") && ["reading", "refused"].includes(read.health ?? ""))) throw new Error("simulated read-health persistence failure");persist(key, value); };
- const query = createQueryClient();query.setQueryData(["nav"], navFixture(question ? { features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false, answers: true } } : {}));
+ const query = createQueryClient();query.setQueryData(["nav"], navFixture());
  const mount = (route = "/app/sessions/:id") => { const router = createMemoryRouter([{ path: route, element: h(SessionScreen, {}) }], { initialEntries: [route.replace(":id", SESSION_FIXTURE_ID)] });const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));return () => { ui.unmount();router.dispose(); }; };
  return { ...f, query, mount, fail: (status: number) => { failure = status; }, post: (status: number) => { postStatus = status; }, answer: (status: number) => { answerStatus = status; }, failRefusedHealthSave: () => { refuseHealthSave = true; }, recoverStorage: () => { refuseHealthSave = false; } };
 }

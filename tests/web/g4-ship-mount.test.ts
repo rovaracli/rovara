@@ -159,6 +159,6 @@ describe("the rebuilt pages are lazy and the old addresses keep working", () => 
  it("the company Rules and Setup recipes addresses mount the rebuilt pages", async () => {
   mount({ path: "/app/admin/how-we-work" });
   expect(await findR("heading", { level: 1, name: "Rules" })).toBeTruthy();
-  expect(await findR("link", { name: "Back to AI models" })).toBeTruthy();
+  expect(await findR("link", { name: "AI models for each step" })).toBeTruthy();
  });
 });

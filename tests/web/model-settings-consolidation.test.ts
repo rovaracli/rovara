@@ -128,10 +128,10 @@ for (const role of ["owner", "admin", "member"] as const) it.each(["/app/admin/a
   if (path === "/app/admin/models/steps") expect(f.router.state.location.hash).toBe("#ai-models");
   if (role === "member") {
    expect(screen.queryByRole("navigation", { name: "Administration" })).toBeNull();
-   expect(screen.queryByRole("link", { name: "People" })).toBeNull();
+   expect(screen.queryByRole("link", { name: "People and access" })).toBeNull();
   } else {
    const menu = screen.getByRole("navigation", { name: "Administration" });
-   expect(within(menu).getByRole("link", { name: "People" }).getAttribute("href")).toBe("/app/admin/people");
+   expect(within(menu).getByRole("link", { name: "People and access" }).getAttribute("href")).toBe("/app/admin/people");
   }
  } finally { f.close(); }
 });

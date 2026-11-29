@@ -29,12 +29,12 @@ async function violations(page: Page): Promise<string[]> {
   });
 }
 
-test("People and limits is a link in Money, says it is not connected yet while Cloud has no gateway meter, and draws no amount", async ({ page }) => {
+test("People and limits is a tab in Spending, says it is not connected yet while Cloud has no gateway meter, and draws no amount", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.peopleLimits);
   await expect(admin.heading("People and limits")).toBeVisible();
   await admin.expectNotConnected("People and limits");
-  await expect(admin.link("People and limits")).toHaveAttribute("aria-current", "page");
+  await expect(admin.tab("People and limits")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 

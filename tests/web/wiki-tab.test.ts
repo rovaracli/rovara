@@ -203,8 +203,9 @@ describe("what needs a warning, and only there", () => {
     const approved = a.getByRole("group", { name: "Note from Sam" });
     expect(approved.textContent).toContain("Pinned for people and agents.");
     expect(approved.textContent).toContain("beacon-api/src/billing/webhooks.ts");
-    for (const name of [/mark wrong/iu, /add a note/iu, /pin note/iu, /^ask/iu]) expect(screen.queryByRole("button", { name })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: /note|ask/iu })).toBeNull();
+    for (const name of [/mark wrong/iu, /add a note/iu, /pin note/iu]) expect(screen.queryByRole("button", { name })).toBeNull();
+    // The Ask box (always on) is a separate feature below the page; no note control exists.
+    expect(screen.queryByRole("textbox", { name: /note/iu })).toBeNull();
     f.close();
   });
 

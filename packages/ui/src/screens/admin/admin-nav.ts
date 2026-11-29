@@ -1,35 +1,60 @@
-// The admin area's navigation: five groups instead of 14 flat tabs (Hybrid 1, DEC 223; the UX audit found 14 tabs on two rows).
-export interface AdminLink { to: string; label: string; /** Shown on the Overview under the link. */ blurb: string; /** Only for these roles (the page and its routes refuse others too). */ ownerOnly?: boolean; /** Hidden while a probe says the page is off. */ key?: "second-review" }
-export interface AdminGroup { id: string; title: string; links: readonly AdminLink[] }
-export const ADMIN_GROUPS: readonly AdminGroup[] = [
- { id: "people", title: "People and access", links: [
-  { to: "/app/admin/people", label: "People", blurb: "Who is in the company, their roles and how they sign in." },
-  { to: "/app/admin/invites", label: "Invites", blurb: "Invites and pre-approved emails: who may join." },
+// The admin area's navigation: seven sections, each with in-page tabs (setup redesign, mock "Admin"). One table drives the side menu, the tab bar and who sees what.
+// A tab points at a page that already exists, or at a "coming in a later update" page where the mock has a tab with no page yet.
+export interface AdminTab {
+ id: string; label: string; to: string;
+ /** Hidden from members. Only the waiting queue is open to every member (the page and its routes refuse others too). */
+ members?: true;
+}
+export interface AdminSection { id: string; label: string; /** One line under the section title, drawn above the tabs of a section that has them. */ blurb: string; tabs: readonly AdminTab[] }
+const A = "/app/admin";
+export const ADMIN_SECTIONS: readonly AdminSection[] = [
+ { id: "overview", label: "Overview", blurb: "What needs an admin, and how money, people and rules stand today.", tabs: [{ id: "overview", label: "Overview", to: A }] },
+ { id: "spending", label: "Spending", blurb: "Money in one place: what was spent, the limits, and requests waiting on someone.", tabs: [
+  { id: "overview", label: "Overview", to: `${A}/money/budgets` },
+  { id: "limits", label: "Limits", to: `${A}/money/limits` },
+  { id: "people-limits", label: "People and limits", to: `${A}/money/people` },
+  { id: "requests", label: "Requests", to: `${A}/waiting`, members: true },
+  { id: "reports", label: "Reports", to: `${A}/money/report` },
+  { id: "alerts", label: "Alerts", to: `${A}/money/alerts` },
  ] },
- { id: "money", title: "Money", links: [
-  { to: "/app/admin/money/budgets", label: "Spending", blurb: "Spent this month and what is left." },
-  { to: "/app/admin/money/people", label: "People and limits", blurb: "Each person's spending this month against their monthly limit. Owners and admins only." },
-  { to: "/app/admin/money/limits", label: "Spending limits", blurb: "A monthly limit on agents' AI spending for one project or one person, over the company default." },
-  { to: "/app/admin/money/report", label: "Cost and time", blurb: "What work cost and how long it took, by feature and by project." },
+ { id: "people", label: "People and access", blurb: "Who can sign in, how, and what each role can do.", tabs: [
+  { id: "members", label: "Members", to: `${A}/people` },
+  { id: "invites", label: "Invites", to: `${A}/invites` },
+  { id: "teams", label: "Teams", to: `${A}/people/teams` },
+  { id: "roles", label: "Roles", to: `${A}/people/roles` },
+  { id: "sign-in", label: "Sign-in", to: `${A}/people/sign-in` },
+  { id: "api-keys", label: "API keys", to: `${A}/people/api-keys` },
  ] },
- { id: "work", title: "Work and rules", links: [
-  { to: "/app/admin/projects", label: "Projects", blurb: "Project setup, working branches and archiving." },
-  { to: "/app/admin/how-we-work", label: "How we work", blurb: "Company policy for marking tests as already failing." },
-  { to: "/app/admin/settings", label: "Company settings", blurb: "Company rules and who may start work." },
+ { id: "rules", label: "Rules", blurb: "How work is done everywhere.", tabs: [
+  { id: "how-we-work", label: "How we work", to: `${A}/how-we-work` },
+  { id: "recipes", label: "Setup recipes", to: `${A}/how-we-work/recipes` },
+  { id: "settings", label: "Company settings", to: `${A}/settings` },
+  { id: "projects", label: "Projects", to: `${A}/projects` },
  ] },
- { id: "ai", title: "AI and connections", links: [
-  { to: "/app/admin/ai-spending", label: "AI and spending", blurb: "Who pays for the AI, the model Rovara uses, and the company's monthly limit." },
-  { to: "/app/admin/product-ai", label: "Product AI keys", blurb: "A project's own AI key for its tests, and what its evals may spend." },
-  { to: "/app/admin/connections", label: "Connections", blurb: "Slack, GitHub, Jira and other connected tools." },
-  { to: "/app/account/automation-keys", label: "Automation keys", blurb: "Your own keys that let scripts act as you in chosen projects. They live on your Account page." },
+ { id: "connections", label: "Connections", blurb: "Where Rovara reads code, talks to your team and gets AI.", tabs: [
+  { id: "connections", label: "Connections", to: `${A}/connections` },
+  { id: "ai", label: "AI and spending", to: `${A}/ai-spending` },
+  { id: "product-ai", label: "Product AI keys", to: `${A}/product-ai` },
  ] },
- { id: "oversight", title: "Oversight", links: [
-  { to: "/app/admin/audit", label: "Audit", blurb: "Who did what, and when." },
-  { to: "/app/admin/waiting", label: "Waiting for people", blurb: "Items waiting on a person." },
+ { id: "audit", label: "Audit log", blurb: "Who did what, and when.", tabs: [
+  { id: "events", label: "Events", to: `${A}/audit` },
+  { id: "agent-runs", label: "Agent runs", to: `${A}/audit/agent-runs` },
+  { id: "export", label: "Export and retention", to: `${A}/audit/export` },
  ] },
+ { id: "data", label: "Data and privacy", blurb: "What Rovara keeps, for how long, and who at Rovara can see it.", tabs: [{ id: "data", label: "Data and privacy", to: `${A}/data` }] },
 ];
-/** The groups a person sees: owner-only links and the probed-off page are left out, and an empty group is not drawn. */
-export function visibleAdminGroups(role: "owner" | "admin" | "member", secondReviewOff: boolean): AdminGroup[] {
- if (role === "member") return [{ id: "oversight", title: "Oversight", links: ADMIN_GROUPS.find(group => group.id === "oversight")!.links.filter(link => link.to.endsWith("/waiting")) }];
- return ADMIN_GROUPS.map(group => ({ ...group, links: group.links.filter(link => (link.ownerOnly !== true || role === "owner") && !(link.key === "second-review" && secondReviewOff)) })).filter(group => group.links.length > 0);
+type Role = "owner" | "admin" | "member";
+/** The sections a person sees, each with the tabs they may open; a section with none is left out. A member sees only the waiting queue. */
+export function visibleAdminSections(role: Role): AdminSection[] {
+ return ADMIN_SECTIONS.map(section => ({ ...section, tabs: section.tabs.filter(tab => role !== "member" || tab.members === true) })).filter(section => section.tabs.length > 0);
+}
+/** The tab an address belongs to: the most specific one whose address is the path or a parent of it (`/people/roles` is Roles, not Members). */
+export function activeAdminTab(sections: readonly AdminSection[], pathname: string): { section: AdminSection; tab: AdminTab } | undefined {
+ const path = pathname.replace(/\/+$/u, "");
+ let best: { section: AdminSection; tab: AdminTab } | undefined;
+ for (const section of sections) for (const tab of section.tabs) {
+  if (path !== tab.to && !(tab.to !== A && path.startsWith(`${tab.to}/`))) continue;
+  if (best === undefined || tab.to.length > best.tab.to.length) best = { section, tab };
+ }
+ return best;
 }

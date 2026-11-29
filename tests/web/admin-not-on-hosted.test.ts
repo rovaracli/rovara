@@ -83,7 +83,7 @@ for (const [label, answer] of [
 
 for (const status of [501, 404, 200]) it(`never exposes a standalone second-review editor when the old probe would answer ${String(status)}`, async () => {
  const f = mount({ path: "/app/admin/people", respond: answering([], { "/v1/app/org/second-review": { status, body: {} } }) });
- await screen.findByRole("link", { name: "People" });
+ await screen.findByRole("link", { name: "People and access" });
  expect(screen.queryByRole("link", { name: "Second opinion" })).toBeNull();
  expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/org/second-review")).toBe(false);
  f.close();

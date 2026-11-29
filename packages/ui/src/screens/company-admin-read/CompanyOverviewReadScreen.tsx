@@ -50,15 +50,15 @@ export function CompanyOverviewReadScreen() {
   before={<><GatewayReadinessBanner readiness={readiness} /><OverBudget /><CompanyRepeatsLine enabled={!members.isPending} /></>}
   after={<>  <ReadSection title="Company pages">
    <Rows label="Company destinations">
-    <Destination to="/app/admin/people" label="Open People" title="People">{known === undefined ? "Roles and project access" : <><span data-testid="overview-people">{people(known.members.length)}</span> · {known.members.filter(member => member.role === "owner" || member.role === "admin").length} owners and admins · roles and project access</>}</Destination>
-    <Destination to="/app/admin/money/budgets" label="Open Spending" title="Money"><MoneyLine /> · limits, who pays, the report</Destination>
+    <Destination to="/app/admin/people" label="Open People and access" title="People and access">{known === undefined ? "Roles and project access" : <><span data-testid="overview-people">{people(known.members.length)}</span> · {known.members.filter(member => member.role === "owner" || member.role === "admin").length} owners and admins · roles and project access</>}</Destination>
+    <Destination to="/app/admin/money/budgets" label="Open Spending" title="Spending"><MoneyLine /> · limits, who pays, the report</Destination>
     <Destination to="/app/admin/connections" label="Open Connections" title="Connections">GitHub, Slack, Linear, AI provider</Destination>
     <Destination to="/app/admin/how-we-work" label="Open How we work" title="Rules">How we work: company defaults that apply to every project</Destination>
-    <Destination to="/app/admin/audit" label="Open company audit" title="Audit">Who changed what</Destination>
-    <Destination to="/app/admin/settings" label="Open company settings" title="Settings">Company rules, who may start work and nightly upkeep</Destination>
+    <Destination to="/app/admin/audit" label="Open Audit log" title="Audit log">Who changed what</Destination>
+    <Destination to="/app/admin/settings" label="Open company settings" title="Company settings">Company rules, who may start work and nightly upkeep</Destination>
     <Destination to="/app/agents" label="Open Agents" title="Agents">A read-only directory of what runs {visibleText(scope.company)}&apos;s tasks</Destination>
    </Rows>
-   <p className="rv-car-note">Each fact is read from the page it opens. Nothing is edited on this page. Every company page is also in the menu.</p>
+   <p className="rv-car-note">Each fact is read from the page it opens. Nothing is edited on this page. Every section is also in the menu.</p>
   </ReadSection>
  </>}>{() => <>
   <ReadSection title="Needs an owner or admin">

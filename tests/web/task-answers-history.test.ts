@@ -23,7 +23,7 @@ function mount(options: { pending?: boolean; old?: boolean; empty?: boolean; fai
  let canStart = options.canStart ?? false;
  let who = meFixture(), taskId = TASK, status = options.old ? 501 : options.failure ?? 200;
  let entries = options.empty ? [] : [entry("answer-new", options.sameSecond ? "2026-11-22T13:00:00.500Z" : "2026-11-22T13:00:00.000Z", "New question"), entry("answer-old", options.sameSecond ? "2026-11-22T13:00:00Z" : "2026-11-22T12:00:00.000Z", "Old question")];
- const nav = navFixture({ features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false, answers: true } });
+ const nav = navFixture({ features: { localAgents: false, usage: false, admin: false, chains: false, notices: false, describe: false } });
  const f = fakeHost(async request => {
   if (request.path === "/v1/app/me") return ok(who);
   if (request.path === "/v1/app/nav") return ok(nav);

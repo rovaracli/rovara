@@ -11,7 +11,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { changeLimitPath, peopleLimitsPath, readPeopleLimits, standing } from "../../packages/ui/src/api/admin-people-limits.js";
-import { visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
@@ -63,10 +62,6 @@ describe("People and limits: the reader and the words", () => {
   expect(peopleLimitsPath("web")).toBe("/v1/app/org/people-limits?project=web");
   expect(peopleLimitsPath("../x")).toBe("/v1/app/org/people-limits");
   expect(changeLimitPath(AL)).toBe(`/app/admin/money/limits?person=${AL}`);
- });
- it("is a link in Money for owners and admins, and never for a member", () => {
-  for (const role of ["owner", "admin"] as const) expect(visibleAdminGroups(role, false).find(group => group.id === "money")!.links.map(link => link.label)).toContain("People and limits");
-  expect(visibleAdminGroups("member", false).flatMap(group => group.links.map(link => link.label))).not.toContain("People and limits");
  });
 });
 

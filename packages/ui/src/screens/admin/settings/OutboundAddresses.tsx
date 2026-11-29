@@ -1,4 +1,4 @@
-// L4-EGR: "Rovara's outbound addresses", one read-only line in Company settings (owners and admins; the page decides who sees it, Code and Cloud decide again). The company can allow these
+// L4-EGR: "Rovara's outbound addresses", one read-only line in Data and privacy (owners and admins; the page decides who sees it, Code and Cloud decide again). The company can allow these
 // addresses in its own firewall. They belong to this Rovara, so every company on it has the same ones, and the line says so. Nothing here changes anything.
 // It draws nothing while loading, when there are no addresses yet (an older Rovara), or when they can't be read: no error is shown for a line that is only information.
 import { EGRESS_ADDRESSES_PATH, EGRESS_NOTICE_DAYS, readEgressAddresses } from "../../../api/egress-addresses.js";

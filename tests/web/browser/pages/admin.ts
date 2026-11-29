@@ -1,18 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ROUTES } from "./routes.js";
 
-/** The admin area: the grouped sidebar on the left, the page on the right (Hybrid 1, DEC 223). */
+/** The admin area: seven sections in a sidebar on the left, the section's tabs and the page on the right. */
 export class AdminPage {
   readonly page: Page;
   readonly nav: Locator;
-  readonly groupHeadings: Locator;
   readonly notConnected: Locator;
   readonly freshSignIn: Locator;
   readonly loading: Locator;
   constructor(page: Page) {
     this.page = page;
     this.nav = page.getByRole("navigation", { name: "Administration" });
-    this.groupHeadings = this.nav.getByRole("heading");
     this.notConnected = page.getByTestId("not-connected");
     this.freshSignIn = page.getByTestId("fresh-sign-in");
     this.loading = page.getByRole("progressbar");
@@ -24,6 +22,10 @@ export class AdminPage {
   link(name: string): Locator {
     return this.nav.getByRole("link", { name, exact: true });
   }
+  /** A tab inside the current section (Spending: Limits, Requests, ...). */
+  tab(name: string): Locator {
+    return this.page.getByRole("tab", { name, exact: true });
+  }
   heading(name: string): Locator {
     return this.page.getByRole("heading", { name, level: 1 });
   }
@@ -34,7 +36,7 @@ export class AdminPage {
   table(name: string): Locator {
     return this.page.getByRole("table", { name });
   }
-  /** WIRING-1B: on the rebuilt Cost and time pages the page title is "Money" / "Manage features"; the selected feature is a level-2 heading in its card. */
+  /** WIRING-1B: on the rebuilt Cost and time pages the page title is "Reports" / "Manage features"; the selected feature is a level-2 heading in its card. */
   featureHeading(name: string): Locator {
     return this.page.getByRole("heading", { name, level: 2 });
   }

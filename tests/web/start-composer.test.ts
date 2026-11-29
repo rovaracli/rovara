@@ -1,0 +1,271 @@
+// @vitest-environment jsdom
+// UI-COMPOSER-1: one "start a task" box. The same StartComposer is mounted on /app/sessions/new (variant "page") and on the project page (variant "compact"):
+// every journey below runs through both entry points, so a behaviour that only one of them has fails here.
+import { expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
+import { NewSessionScreen } from "../../packages/ui/src/screens/session/NewSessionScreen.js";
+import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
+import { Announcer } from "../../packages/ui/src/design/Announcer.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { AGENT_FIXTURE_ID, agentDirectory } from "./support/agent-fixture.js";
+import { fakeHost } from "./support/fake-host.js";
+import { navFixture, meFixture } from "./support/fixtures.js";
+import { h } from "./support/h.js";
+import { projectFixture } from "./support/project-fixture.js";
+import { renderUi } from "./support/render.js";
+import { taskFixture } from "./support/session-fixture.js";
+
+const SESSION = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/code";
+const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
+const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
+const ENTRIES = ["page", "compact"] as const;
+type Entry = (typeof ENTRIES)[number];
+type Options = { initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
+
+function mount(entry: Entry, options: Options = {}) {
+ const overview = options.overview ?? projectFixture();
+ const f = fakeHost(async request => {
+  const path = request.path;
+  if (request.method === "GET") {
+   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+   if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
+   if (path.startsWith("/v1/app/agents?")) return { status: 200, body: options.roster ?? agentDirectory() };
+   if (path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: "active", latestRevision: 1, repositories: [], myRole: overview.you.canStartWork ? "contributor" : "viewer", setup: { status: "ready" } })) } };
+   if (path.endsWith("/machine-size")) return { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } };
+   if (path.endsWith("/setup-agent/limits")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+   return { status: 200, body: overview };
+  }
+  if (path.endsWith("/start-preview")) return options.preview?.() ?? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } };
+  if (path.endsWith("/code/suggest")) return (await options.reply?.(request)) ?? NOT_SET_UP;
+  return (await options.reply?.(request)) ?? started();
+ });
+ const query = createQueryClient();
+ // The nav says nothing about answers: the composer must not need it.
+ query.setQueryData(["nav"], navFixture());
+ const initial = options.initial ?? (entry === "page" ? "/app/sessions/new?project=payments" : "/app/projects/payments");
+ const routes = h(Routes, {}, h(Route, { path: "/app/sessions/new", element: h(NewSessionScreen, {}) }), h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }));
+ const router = h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: routes }) });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: router }) }));
+ const posts = (suffix?: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && (suffix === undefined ? !request.path.endsWith("/start-preview") && !request.path.endsWith("/code/suggest") : request.path.endsWith(suffix)));
+ return { ...f, ...ui, query, posts, close() { ui.unmount(); query.clear(); } };
+}
+const box = () => screen.findByRole("textbox", { name: /^What should .* do\?$/u });
+const submit = () => screen.getByTestId<HTMLButtonElement>("start-work-submit");
+// The page variant shows its box at once and starts only after the project's overview says the person may: wait for that.
+const type = async (value: string) => { fireEvent.change(await box(), { target: { value } }); await waitFor(() => expect(submit().disabled).toBe(false)); await screen.findByTestId("start-path"); };
+const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+
+for (const entry of ENTRIES) {
+ it(entry + ": the box is the one StartComposer, and it carries Quick/Full, the process line and the cost preview slot", async () => {
+  const f = mount(entry);
+  const composer = await screen.findByTestId("start-composer");
+  expect(composer.getAttribute("data-variant")).toBe(entry);
+  expect(screen.getAllByTestId("start-composer")).toHaveLength(1);
+  expect(within(await screen.findByTestId("start-path")).getByText("How should Rovara run it?")).toBeTruthy();
+  expect(radio(/^Quick/u).checked).toBe(true);
+  expect(await screen.findByText(/^Runs: /u)).toBeTruthy();
+  f.close();
+ });
+
+ it(entry + ": Quick or Full the person picked is what is sent, and no suggestion is asked", async () => {
+  const f = mount(entry);
+  await type("Rebuild the billing module");
+  fireEvent.click(radio(/^Full/u));
+  fireEvent.click(submit());
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect(f.posts(CODE)[0]).toMatchObject({ path: CODE, body: { path: "full", input: { text: "Rebuild the billing module" } } });
+  expect(f.posts("/code/suggest")).toHaveLength(0);
+  f.close();
+ });
+
+ it(entry + ": untouched, a Rovara with no classifier set up starts exactly as before (no path in the body) and opens the session", async () => {
+  const f = mount(entry), navigate = vi.spyOn(f.host, "navigate");
+  await type("Fix the typo");
+  fireEvent.click(submit());
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+  expect(f.posts("/code/suggest")).toHaveLength(1);
+  expect(Object.keys(f.posts(CODE)[0]!.body as object).sort()).toEqual(["input", "requestId"]);
+  f.close();
+ });
+
+ it(entry + ": the Ask suggestion path answers a question in place and starts nothing, without the nav saying answers are on", async () => {
+  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } } : request.path.endsWith("/answers") ? { status: 200, body: { answerId: "a1234567890", outcome: "answered", text: "Refunds last thirty days.", citations: [], claims: 0 } } : started() });
+  await type("How do refunds work?");
+  fireEvent.click(submit());
+  await waitFor(() => expect(f.posts("/code/suggest")).toHaveLength(1));
+  await waitFor(() => expect(f.posts("/answers")).toHaveLength(1));
+  expect(f.posts(CODE)).toHaveLength(0);
+  f.close();
+ });
+
+ it(entry + ": a larger change offers the choice card and starts only on the click", async () => {
+  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } : started() });
+  await type("Rewrite the billing module");
+  fireEvent.click(submit());
+  const card = await screen.findByTestId("start-choice-card");
+  expect(f.posts(CODE)).toHaveLength(0);
+  fireEvent.click(within(card).getByTestId("start-choice-full"));
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect((f.posts(CODE)[0]!.body as { path?: string }).path).toBe("full");
+  f.close();
+ });
+
+ it(entry + ": the spending preview is asked only after the first keystroke, once for the same text, and shown beside Start", async () => {
+  const f = mount(entry, { preview: async () => ({ status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "captured", effectiveStopMicrousd: 750000 } }) });
+  const field = await box();
+  await new Promise(resolve => setTimeout(resolve, 60));
+  expect(f.posts("/start-preview")).toHaveLength(0);
+  fireEvent.change(field, { target: { value: "F" } });
+  expect(await screen.findByText(/Effective spending stop: \$0.75/u)).toBeTruthy();
+  fireEvent.change(field, { target: { value: "F" } });
+  await new Promise(resolve => setTimeout(resolve, 60));
+  expect(f.posts("/start-preview")).toHaveLength(1);
+  expect(f.posts(CODE)).toHaveLength(0);
+  f.close();
+ });
+
+ it(entry + ": a refused start keeps the text, and the retry reuses the same request id", async () => {
+  let refuse = true;
+  const f = mount(entry, { reply: request => request.path === CODE && refuse ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } : request.path.endsWith("/code/suggest") ? NOT_SET_UP : started() });
+  const field = await box();
+  await type("Fix the duplicate refunds");
+  fireEvent.click(submit());
+  await screen.findByText("Rovara can't start work right now. Try again shortly.");
+  expect(field).toHaveProperty("value", "Fix the duplicate refunds");
+  refuse = false;
+  fireEvent.click(submit());
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(2));
+  const [first, second] = f.posts(CODE);
+  expect((first!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
+  expect(second!.body).toEqual(first!.body);
+  f.close();
+ });
+
+ it(entry + ": the agent picker appears only when the project has more than Rovara Code", async () => {
+  const many = mount(entry);
+  await box();
+  expect(await screen.findByRole("combobox", { name: "Workflow: Rovara Code" })).toBeTruthy();
+  many.close();
+  const only = mount(entry, { roster: { agents: [] } });
+  await box();
+  await waitFor(() => expect(only.request.mock.calls.some(([request]) => request.path.startsWith("/v1/app/agents?"))).toBe(true));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(screen.queryByRole("combobox", { name: /^Workflow/u })).toBeNull();
+  only.close();
+ });
+
+ it(entry + ": a Code that does not serve the suggestion route starts as before (no path, no choice card)", async () => {
+  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Answers aren't available on this Rovara yet." } } } : started() }), navigate = vi.spyOn(f.host, "navigate");
+  await type("Fix the typo");
+  fireEvent.click(submit());
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+  expect(screen.queryByTestId("start-choice-card")).toBeNull();
+  expect(Object.keys(f.posts(CODE)[0]!.body as object).sort()).toEqual(["input", "requestId"]);
+  f.close();
+ });
+
+ it(entry + ": other suggestion failures still offer the choice and start nothing", async () => {
+  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } : started() });
+  await type("Fix the typo");
+  fireEvent.click(submit());
+  await screen.findByTestId("start-choice-card");
+  expect(f.posts(CODE)).toHaveLength(0);
+  f.close();
+ });
+
+ it(entry + ": the notes of a start made from an answer stay until the text changes", async () => {
+  let gate: (response: ApiResponse) => void = () => undefined, hold = false;
+  const answer = { answerId: "a1234567890", threadId: "t-1234", outcome: "answered", text: "Refunds last thirty days.", unconfirmed: [], honesty: "I checked the code.", wikiPages: [], sources: [], action: { kind: "quick_task", label: "Start a Quick task", title: "Change the refund window" } };
+  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? (hold ? new Promise<ApiResponse>(resolve => { gate = resolve; }) : { status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } }) : request.path.endsWith("/answers") ? { status: 200, body: answer } : started() });
+  f.host.openTab = vi.fn(() => true);
+  const field = await box();
+  await type("How do refunds work?");
+  fireEvent.click(submit());
+  fireEvent.click(await screen.findByRole("button", { name: "Start a Quick task" }));
+  await screen.findByTestId("session-opened-in-tab");
+  // The next press clears the answer, but not the note about the task started from it.
+  hold = true;
+  fireEvent.click(submit());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Start a Quick task" })).toBeNull());
+  expect(screen.getByTestId("session-opened-in-tab")).toBeTruthy();
+  gate({ status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } });
+  fireEvent.change(field, { target: { value: "Something else" } });
+  await waitFor(() => expect(screen.queryByTestId("session-opened-in-tab")).toBeNull());
+  f.close();
+ });
+
+ it(entry + ": a project the person cannot start work on hides the box", async () => {
+  const f = mount(entry, { overview: projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }) });
+  if (entry === "compact") await screen.findByRole("heading", { name: "payments" });
+  else await screen.findByText("No projects where you can start work are available.");
+  expect(screen.queryByRole("textbox", { name: /^What should/u })).toBeNull();
+  expect(screen.queryByTestId("start-work-submit")).toBeNull();
+  expect(f.posts()).toHaveLength(0);
+  f.close();
+ });
+}
+
+it("the project picker is only on the page variant, and the machine placeholder is gone", async () => {
+ const page = mount("page");
+ expect(await screen.findByRole("combobox", { name: "Project: payments" })).toBeTruthy();
+ expect(screen.queryByRole("combobox", { name: /^Machine/u })).toBeNull();
+ page.close();
+ const compact = mount("compact");
+ await box();
+ expect(screen.queryByRole("combobox", { name: /^Project:/u })).toBeNull();
+ compact.close();
+});
+
+// The workflow menu is a Mantine Combobox that jsdom cannot open (its dropdown stays display:none), so the other agent is chosen the way a link does: /app/sessions/new?agent=.
+// Both variants send through the same function; the picker's own journey is in the browser specs.
+it("starting with another agent sends the run to that agent, without Quick/Full or a suggestion", async () => {
+ const f = mount("page", { initial: "/app/sessions/new?project=payments&agent=" + AGENT_FIXTURE_ID, reply: request => request.path === "/v1/app/agents/" + AGENT_FIXTURE_ID + "/runs" ? { status: 202, body: { task: taskFixture({ sessionId: SESSION }) } } : started() }), navigate = vi.spyOn(f.host, "navigate");
+ fireEvent.change(await screen.findByRole("textbox", { name: "What should Payments Expert do?" }), { target: { value: "Investigate refunds" } });
+ expect(screen.queryByTestId("start-path")).toBeNull();
+ await waitFor(() => expect(submit().disabled).toBe(false));
+ fireEvent.click(submit());
+ await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+ expect(f.posts().map(request => request.path)).toEqual(["/v1/app/agents/" + AGENT_FIXTURE_ID + "/runs"]);
+ expect(f.posts("/code/suggest")).toHaveLength(0);
+ f.close();
+});
+
+it("the page variant grabs focus on arrival and limits the text to the route's maximum; the compact one does neither", async () => {
+ const page = mount("page");
+ const pageBox = await box();
+ expect(pageBox.hasAttribute("data-page-focus")).toBe(true);
+ expect(pageBox.getAttribute("maxlength")).toBe("4000");
+ page.close();
+ const compact = mount("compact");
+ const compactBox = await box();
+ expect(compactBox.hasAttribute("data-page-focus")).toBe(false);
+ expect(compactBox.hasAttribute("maxlength")).toBe(false);
+ compact.close();
+});
+
+it("the compact variant has a labelled Start button that says it is busy while sending; the page keeps the arrow", async () => {
+ let finish: (response: ApiResponse) => void = () => undefined;
+ const compact = mount("compact", { reply: request => request.path.endsWith("/code/suggest") ? NOT_SET_UP : new Promise<ApiResponse>(resolve => { finish = resolve; }) });
+ await type("Fix the typo");
+ const start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });
+ expect(start.textContent).toContain("Start");
+ expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
+ fireEvent.click(start);
+ await waitFor(() => expect(start.getAttribute("aria-busy")).toBe("true"));
+ finish(started());
+ compact.close();
+ const page = mount("page");
+ await box();
+ expect(screen.getByRole("button", { name: "Start session" })).toBeTruthy();
+ page.close();
+});
+
+it("the text field never points at an element that is not drawn", async () => {
+ const f = mount("page", { initial: "/app/sessions/new?project=payments&agent=" + AGENT_FIXTURE_ID });
+ const field = await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
+ for (const id of (field.getAttribute("aria-describedby") ?? "").split(/\s+/u).filter(Boolean)) expect(document.getElementById(id), id).not.toBeNull();
+ f.close();
+});

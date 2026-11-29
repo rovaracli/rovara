@@ -4,16 +4,13 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { mount } from './harness.js';
 import { FEATURE, denied, failed, reply, detail } from './fixtures.js';
 describe('G2 screens are composed from the shared design system, in the approved boards\' structure', () => {
- it('money report: Money title, the four Money tabs, the feature table with a totals row and the selected-feature card, the live New feature control', async () => {
+ it('money report: Reports title, the feature table with a totals row and the selected-feature card, the live New feature control', async () => {
   const f = mount('/app/admin/money/report?range=all');
-  const heading = await screen.findByRole('heading', { level: 1, name: 'Money' });
-  const header = heading.closest('header.rv-page-header');
-  expect(header).not.toBeNull();
-  const crumbs = within(header as HTMLElement).getByRole('navigation', { name: 'Breadcrumb' });
-  expect(within(crumbs).getAllByRole('link').map(link => link.textContent)).toEqual(['Company']);
-  const money = screen.getByRole('navigation', { name: 'Money' });
-  expect(within(money).getAllByRole('link').map(link => link.textContent)).toEqual(['Limits', 'Spending', 'Who pays']);
-  expect(within(money).getAllByRole('button').map(button => button.textContent)).toEqual(['Report']);
+  const heading = await screen.findByRole('heading', { level: 1, name: 'Reports' });
+  expect(heading.closest('header.rv-page-header')).not.toBeNull();
+  // The admin shell's Spending tabs replace the page's own Money tab row and Company breadcrumb.
+  expect(screen.queryByRole('navigation', { name: 'Money' })).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
   const table = await screen.findByRole('table', { name: 'Cost and time by feature' });
   expect(table.classList.contains('rv-table-v2')).toBe(true);
   expect(within(table).getByRole('row', { name: /Task work in this report/u })).toBeTruthy();
@@ -22,13 +19,6 @@ describe('G2 screens are composed from the shared design system, in the approved
   expect(await within(card).findByRole('table', { name: 'Tasks in Refunds' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'New feature' })).toBeTruthy();
   expect(f.requests.every(request => request.method === 'GET')).toBe(true);
- });
- // WIRING-1 restore: who pays and the monthly limit are changed on the AI page, so the Money tab is a link to its Spending section (it used to say it is not read here).
- it('"Who pays" links to the AI page\'s Spending section', async () => {
-  mount('/app/admin/money/report?range=all');
-  await screen.findByRole('table', { name: 'Cost and time by feature' });
-  expect(within(screen.getByRole('navigation', { name: 'Money' })).getByRole('link', { name: 'Who pays' }).getAttribute('href')).toBe('/app/admin/ai-spending#ai-spending');
-  expect(screen.queryByText('Who pays is not read on this page.')).toBeNull();
  });
  it('rows carry a phone summary line and a decorative chevron; the filter controls sit behind one disclosure', async () => {
   mount('/app/admin/money/report?range=all');

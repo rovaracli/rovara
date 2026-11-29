@@ -1,4 +1,5 @@
-import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
+import type { ReactNode } from "react";
+import { Link, Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { type AppNav } from "@agentx/contracts/web";
 import { NotFound } from "./shell/NotFound.js";
 import { RouteError } from "./shell/ErrorBoundary.js";
@@ -26,6 +27,8 @@ function PreviewRedirect({ to }: { to: string }) {
  const location = useLocation();
  return <Navigate to={{ pathname: to, search: location.search, hash: location.hash }} replace />;
 }
+// A tab the Admin mock has and no page backs yet. Lazy: AdminComingLater is in the admin chunk, and a static import here would put that whole chunk in the initial JavaScript.
+const comingLater = (path: string, title: string, children: ReactNode): RouteObject => ({ path, lazy: async () => { const { AdminComingLater } = await import("./screens/admin/AdminComingLater.js"); return { Component: () => <AdminComingLater title={title}>{children}</AdminComingLater> }; } });
 // G1 (company administration): the rebuilt Overview, Settings and Audit pages, lazy, on their existing addresses.
 const g1 = (path: CompanyAdminReadPath): RouteObject => companyAdminReadRoute(path);
 // WIRING-1B: the rebuilt company money / AI pages (G2) own the real report, feature, AI and Product AI addresses; each is lazy (its own chunk, outside the initial bundle).
@@ -72,7 +75,13 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "how-we-work", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).CompanyRulesPage }) },
  { path: "how-we-work/recipes", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).SetupRecipesPage }) }, { path: "connections", lazy: async () => ({ Component: (await import("./screens/admin/connections/ConnectionsScreen.js")).ConnectionsScreen }) },
  // Lane C2: read-only company audit.
- g1("audit"), { path: "*", element: <NotFound /> }] });
+ g1("audit"),
+ // Tabs the Admin mock has and no page backs yet: each says plainly that it is coming. The page is loaded when the tab is opened: it lives in the admin chunk, which the first screen must not load.
+ comingLater("money/alerts", "Alerts", "Alerts tell the right people when the company, a project or a person gets close to a limit or reaches it, and when spend is unusual."), comingLater("people/teams", "Teams", "Teams of people, each with a lead, for team limits and team reports."), comingLater("people/sign-in", "Sign-in", "Single sign-on, provisioning, verified domains, break-glass owners and session length."),
+ comingLater("people/api-keys", "API keys", <>Every key in the company, with its owner, what it can do and when it was last used, will be listed here. Your own keys are on <Link to="/app/account/automation-keys">your Account page</Link>.</>),
+ comingLater("audit/agent-runs", "Agent runs", "One record per agent run: who asked, who approved, what it touched, what it ran and what it cost."), comingLater("audit/export", "Export and retention", "Where audit events are sent, how long they are kept, and how to check they were not changed."),
+ { path: "data", lazy: async () => ({ Component: (await import("./screens/admin/DataAndPrivacyScreen.js")).DataAndPrivacyScreen }) },
+ { path: "*", element: <NotFound /> }] });
  if (features.chains) children.push({ path: "chains/*", element: <Page title="Chains" /> });
  if (features.describe) children.push({ path: "describe", element: <Page title="Describe an agent" /> });
  children.push({ path: "*", element: <NotFound /> });

@@ -270,7 +270,7 @@ it("nightly upkeep Withdraw: one confirm, then exactly ONE PUT with the id and a
 });
 it("Knowledge stays: one press = exactly ONE PUT of the switch", async () => {
  let stays = false;
- const app = await mount("/app/admin/settings", r => r.path === "/v1/app/company/lessons/local-tools" ? (r.method === "PUT" ? (stays = (r.body as { stays: boolean }).stays, ok({ stays })) : ok({ stays })) : serve(() => ok({}), settings)(r));
+ const app = await mount("/app/admin/data", r => r.path === "/v1/app/company/lessons/local-tools" ? (r.method === "PUT" ? (stays = (r.body as { stays: boolean }).stays, ok({ stays })) : ok({ stays })) : serve(() => ok({}), settings)(r));
  const card = within(await screen.findByTestId("knowledge-stays"));
  fireEvent.click(card.getByRole("switch"));
  await waitFor(() => expect(sent(app)).toHaveLength(1));
@@ -290,7 +290,7 @@ it("Overview: a refused member read hides the people count but not the company p
  await screen.findByText("Rovara couldn't read this page");
  expect((await screen.findByTestId("overview-spend")).textContent).toContain("spent this month");
  expect(screen.queryByTestId("overview-people")).toBeNull();
- expect(screen.getByRole("link", { name: "Open People" }).getAttribute("href")).toBe("/app/admin/people");
+ expect(screen.getByRole("link", { name: "Open People and access" }).getAttribute("href")).toBe("/app/admin/people");
  app.close();
 });
 it("the project page keeps the live working-branches controls INSIDE the panel for a maintainer, and unusable for a viewer (the full action set is proved by admin-working-branches.test.ts)", async () => {

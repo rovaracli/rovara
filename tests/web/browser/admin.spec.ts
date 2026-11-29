@@ -17,20 +17,26 @@ async function serve(page: Page, path: string, body: unknown, status = 200): Pro
   await page.route(`**/v1/web${path}`, route => (route.request().method() === "GET" ? route.fulfill(json(body, status)) : route.fallback()));
 }
 
-test("the admin area has five groups in a sidebar, not 14 flat tabs", async ({ page }) => {
+test("the admin area has seven sections in a sidebar, with the pages of a section as tabs", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open();
-  await expect(admin.groupHeadings).toHaveText(["People and access", "Money", "Work and rules", "AI and connections", "Oversight"]);
+  await expect(admin.nav.getByRole("link")).toHaveText(["Overview", "Spending", "People and access", "Rules", "Connections", "Audit log", "Data and privacy"]);
   await expect(admin.link("Overview")).toHaveAttribute("aria-current", "page");
   // The sidebar is a column beside the page, not a row of tabs above it.
   const nav = await admin.nav.boundingBox(), main = await page.locator(".rv-admin-surface").boundingBox();
   expect(nav !== null && main !== null && main.x >= nav.x + nav.width - 1 && Math.abs(main.y - nav.y) < 80).toBe(true);
-  await expect(admin.link("Sign-in factors")).toHaveCount(0);
-  // Pages that are not available yet are not in the sidebar (DEC 254zzz113/115/116, #235).
-  await expect(admin.link("Sign-in clients")).toHaveCount(0);
-  await admin.link("Audit").click();
+  await admin.link("Spending").click();
+  await expect(admin.tab("Limits")).toBeVisible();
+  // One visible title: the section's, above the tabs. The page's own h1 stays for screen readers only (a 1 px box), so the title is not drawn twice.
+  await expect(page.getByText("Money in one place: what was spent, the limits, and requests waiting on someone.")).toBeVisible();
+  const inner = await page.locator("main h1").first().boundingBox();
+  expect(inner === null || inner.width <= 2).toBe(true);
+  await expect(admin.tab("Overview")).toHaveAttribute("aria-selected", "true");
+  await admin.tab("Alerts").click();
+  await expect(page.getByText("This part of Administration is coming in a later update.")).toBeVisible();
+  await admin.link("Audit log").click();
   await expect(admin.heading("Audit")).toBeVisible();
-  await expect(admin.link("Audit")).toHaveAttribute("aria-current", "page");
+  await expect(admin.link("Audit log")).toHaveAttribute("aria-current", "page");
 });
 
 test("Spending shows a read error without inventing amounts when Cloud has no gateway meter", async ({ page }) => {

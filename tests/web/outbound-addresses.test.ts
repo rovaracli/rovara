@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// L4-EGR: "Rovara's outbound addresses", one read-only line in Company settings for owners and admins. The line names the addresses, says every company on this Rovara shares them and promises 30 days'
+// L4-EGR: "Rovara's outbound addresses", one read-only line in Data and privacy for owners and admins. The line names the addresses, says every company on this Rovara shares them and promises 30 days'
 // notice before they change. It sends one GET and nothing else, draws nothing while loading, when there are none yet, or when they can't be read (no error for a line that is only information), and never
 // draws an answer that is not exactly the contract.
 // Mutants (each killed by the named test, run by hand): O1 the line drawn for a plain member; O2 drawn with an empty list; O3 an unreadable answer drawn as a line or an error; O4 a private or malformed
@@ -32,15 +32,15 @@ function mount(role: "owner" | "admin" | "member", respond: (r: ApiRequest) => A
   const identity = AppMeResponseSchema.parse({ developer: { id: me, name: "Priya", orgRole: role }, org: { orgId, name: "Acme", plan: "team" }, identities: [] });
   const f = fakeHost(async (r) => (r.path === "/v1/app/nav" ? { status: 200, body: nav } : r.path === "/v1/app/me" ? { status: 200, body: identity } : r.path === "/v1/app/org/settings" ? err(404, "NOT_FOUND", "route not found") : r.path === "/v1/app/company/system-runs" ? err(404, "NOT_FOUND", "route not found") : respond(r)));
   const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
-  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/admin/settings"] });
+  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/admin/data"] });
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
   return { ...f, ...ui, close: () => { ui.unmount(); router.dispose(); query.clear(); } };
 }
 const asked = (f: ReturnType<typeof mount>) => f.request.mock.calls.map(([request]) => request).filter((request) => request.path === EGRESS_ADDRESSES_PATH);
 /** Waits until the page and the read have both settled (the upkeep section is drawn last of the page's own reads). */
-const settled = async (f: ReturnType<typeof mount>) => { await screen.findByRole("heading", { name: "Company settings" }); await waitFor(() => expect(asked(f).length).toBeGreaterThan(0)); await new Promise((resolve) => setTimeout(resolve, 30)); };
+const settled = async (f: ReturnType<typeof mount>) => { await screen.findByRole("heading", { name: "Data and privacy", level: 1 }); await waitFor(() => expect(asked(f).length).toBeGreaterThan(0)); await new Promise((resolve) => setTimeout(resolve, 30)); };
 
-describe("Rovara's outbound addresses, on Company settings", () => {
+describe("Rovara's outbound addresses, on Data and privacy", () => {
   it("an owner sees the line with both addresses, the sharing sentence and the 30 days; the page has no accessibility violations (O5)", async () => {
     const f = mount("owner", () => ok(ADDRESSES));
     const line = await screen.findByTestId("outbound-addresses");

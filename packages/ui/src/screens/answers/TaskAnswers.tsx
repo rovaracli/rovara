@@ -6,23 +6,22 @@ import { ApiError } from "../../api/errors.js";
 import type { AnswerAskBody, AnswerResponse } from "../../api/answers.js";
 import { createApiClient } from "../../api/client.js";
 import { useAppHost } from "../../host.js";
-import { createAnswersApi, useAnswersEnabled } from "../../api/answers.js";
+import { createAnswersApi } from "../../api/answers.js";
 import { AnswerBox } from "./AnswerBox.js";
 import { A } from "./answer-text.js";
 import { assertSessionIdentity, beginSessionRead, bindSessionRead, finishSessionRead, isCurrentSessionRead, sessionScope, useSessionIdentity } from "../../api/session-safety.js";
 import { talkRead } from "../session/talk-lifecycle.js";
 
 /**
- * "Ask about this task" on the session page (DEC 254z-amend2): the project's answers with task context only after Code serves its task-history read. The retained history is scoped to the current company, person and task. Drawn ONLY when this deployment's answers setting is on (the nav says so), which is turned
- * on only once the gateway's answers purpose is merged and deployed; otherwise nothing is drawn and no request is made. The old session Ask route is not used on hosted Cloud.
+ * "Ask about this task" on the session page (DEC 254z-amend2): the project's answers with task context only after Code serves its task-history read. The retained history is scoped to the current company, person and task. The old session Ask route is not used on hosted Cloud.
  */
 export function TaskAnswers({ project, title, submitQuestion, pending, authorityLost = false, scope, taskId }: { project: string; title: string; taskId?: string | undefined; pending?: boolean | undefined; authorityLost?: boolean | undefined; scope?: string | undefined; submitQuestion?: ((body: AnswerAskBody) => Promise<AnswerResponse>) | undefined }) {
-  const enabled = useAnswersEnabled(), host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);
-  const identity = useSessionIdentity(host, enabled && taskId !== undefined);
+  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);
+  const identity = useSessionIdentity(host, taskId !== undefined);
   const subject = "task-answers:" + project + ":" + taskId;
   const history = useQuery({
     queryKey: ["task-answer-history", identity.data?.companyId, identity.data?.personId, project, taskId],
-    enabled: enabled && taskId !== undefined && identity.data !== undefined,
+    enabled: taskId !== undefined && identity.data !== undefined,
     retry: false, staleTime: 0, gcTime: 0, refetchOnMount: "always", structuralSharing: false,
     queryFn: async () => {
       const who = identity.data!;
@@ -36,8 +35,7 @@ export function TaskAnswers({ project, title, submitQuestion, pending, authority
       } catch (error) { finishSessionRead(host, fence, issue, error);throw error; }
     },
   });
-  const overview = useQuery({ queryKey: ["project", project, "overview", identity.data?.companyId, identity.data?.personId], enabled, queryFn: () => talkRead(host, scope, "question-authority", () => api.get("/v1/app/projects/" + encodeURIComponent(ProjectOverviewProjectSchema.shape.name.parse(project)) + "/overview", ProjectOverviewReaderSchema)) });
-  if (!enabled) return null;
+  const overview = useQuery({ queryKey: ["project", project, "overview", identity.data?.companyId, identity.data?.personId], queryFn: () => talkRead(host, scope, "question-authority", () => api.get("/v1/app/projects/" + encodeURIComponent(ProjectOverviewProjectSchema.shape.name.parse(project)) + "/overview", ProjectOverviewReaderSchema)) });
   // Keep the native disclosure mounted while its contents wait for fresh reads.
   const content = () => {
     if (taskId !== undefined) {

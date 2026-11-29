@@ -14,7 +14,7 @@ beforeEach(() => localStorage.clear());
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false } as const;
 const walk = (routes: RouteObject[], found = new Map<string, RouteObject>()): Map<string, RouteObject> => { for (const route of routes) { if (route.path !== undefined) found.set(route.path, route); if (route.children) walk(route.children, found); } return found; };
 const REAL = [
- ["/app/admin/money/report?range=all", "Money", "Refunds"],
+ ["/app/admin/money/report?range=all", "Reports", "Refunds"],
  [`/app/admin/money/report/features/${FEATURE}?range=all`, "Manage features", "Handle duplicate refunds"],
  ["/app/admin/ai-spending", "AI and spending", "fixture-model"],
  ["/app/admin/ai-spending/order", "Order of AI sources", "Your Anthropic key"],
@@ -79,13 +79,14 @@ describe("the real router mounts the rebuilt company money / AI pages", () => {
    expect(f.requests.some(request => request.path.startsWith("/v1/app/org/report"))).toBe(false);
   } finally { f.view.unmount(); f.router.dispose(); f.client.clear(); }
  });
- it("the admin navigation still links the money and AI pages, and an admin reaches the report from it", async () => {
+ it("the admin shell opens the report as a Spending tab and still reaches the AI pages as Connections tabs", async () => {
   const f = mountReal("/app/admin/money/report?range=all", async request => reply(request));
   try {
-   await screen.findByRole("heading", { name: "Money", level: 1 });
+   await screen.findByRole("heading", { name: "Reports", level: 1 });
    const nav = screen.getByRole("navigation", { name: "Administration" });
-   const hrefs = Array.from(nav.querySelectorAll("a")).map(link => link.getAttribute("href"));
-   for (const href of ["/app/admin/money/report", "/app/admin/ai-spending", "/app/admin/product-ai"]) expect(hrefs).toContain(href);
+   expect(within(nav).getByRole("link", { name: "Spending" }).getAttribute("aria-current")).toBe("page");
+   expect(within(screen.getByRole("tablist", { name: "Spending" })).getByRole("tab", { name: "Reports" }).getAttribute("aria-selected")).toBe("true");
+   expect(within(nav).getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/app/admin/connections");
   } finally { f.view.unmount(); f.router.dispose(); f.client.clear(); }
  });
 

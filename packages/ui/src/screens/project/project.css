@@ -8,7 +8,6 @@
 .rv-hww-actions{display:flex;flex-wrap:wrap;gap:var(--rv-space-3);align-items:center;margin:var(--rv-space-5) 0}.rv-hww-actions p{margin:0;flex-basis:100%}.rv-hww-history{list-style:none;padding:0;margin:0}.rv-hww-history li{padding:var(--rv-space-4) 0;border-bottom:1px solid var(--rv-border)}.rv-hww-history h3{font-size:var(--rv-font-md);margin:0}
 @media(max-width:767px){.rv-hww-row{grid-template-columns:minmax(0,1fr);gap:var(--rv-space-2)}}
 
-.rv-project-start{max-width:76ch;margin:var(--rv-space-4) 0 var(--rv-space-6)}.rv-project-start-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--rv-space-3);margin-top:var(--rv-space-2)}.rv-project-start p{margin:var(--rv-space-2) 0}.rv-project-start-bar p{margin:0}
 .rv-hww-models{display:grid;gap:var(--rv-space-3);min-width:0}.rv-hww-models p{margin:0;overflow-wrap:anywhere}.rv-hww-result{display:grid;gap:var(--rv-space-1)}.rv-hww-pickers{display:grid;gap:var(--rv-space-3);max-width:32rem}.rv-hww-pickers .rv-field,.rv-hww-pickers select{min-width:0;max-width:100%}
 
 .rv-hww-record{display:grid;gap:var(--rv-space-3);margin:var(--rv-space-4) 0 0;padding-top:var(--rv-space-3);border-top:1px solid var(--rv-border)}.rv-hww-record-item{display:grid;gap:var(--rv-space-1);min-width:0}.rv-hww-record p{margin:0;overflow-wrap:anywhere}.rv-hww-record-title{font-weight:600}.rv-hww-record-inline{margin:var(--rv-space-2) 0 0;padding-top:var(--rv-space-2);font-size:var(--rv-font-sm)}
@@ -16,7 +15,6 @@
 /* Design review (DR11): the stage card's settings editor. */
 .rv-design-setting{display:grid;gap:var(--rv-space-4);margin-top:var(--rv-space-5);padding-top:var(--rv-space-4);border-top:1px solid var(--rv-border)}.rv-design-setting h4{margin:0}.rv-design-field{display:grid;gap:var(--rv-space-2);min-width:0}.rv-design-people{border:0;margin:0;padding:0;display:grid;gap:var(--rv-space-2);min-width:0}.rv-design-people legend{padding:0;margin-bottom:var(--rv-space-2);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 
-.rv-project-start-path{border:0;margin:var(--rv-space-3) 0;padding:0;display:grid;gap:var(--rv-space-2)}.rv-project-start-path legend{font-weight:600;margin-bottom:var(--rv-space-1);padding:0}.rv-project-start-path-option{display:flex;gap:var(--rv-space-2);align-items:flex-start;cursor:pointer}.rv-project-start-path-option input{margin-top:.25rem}
 
 .rv-project-header>div,.rv-project-heading{min-width:0}
 .rv-project-header .mantine-ThemeIcon-root{flex:none}
@@ -32,23 +30,11 @@
 .rv-project-settings-card>*+*{margin-block-start:var(--rv-space-3)}
 .rv-project-overview,.rv-project-tab-panel{padding-top:24px}
 .rv-project-overview-column>.rv-checklist,.rv-project-overview-column>.rv-project-section{margin:0}
-.rv-project-panel,.rv-mantine-project .rv-project-start,.rv-mantine-project .rv-checklist{border-color:var(--rv-border);background:var(--rv-bg-raised)}
+.rv-project-panel,.rv-mantine-project .rv-checklist{border-color:var(--rv-border);background:var(--rv-bg-raised)}
 .rv-project-panel>h2,.rv-mantine-project .rv-checklist-head h2{font-size:var(--rv-font-lg);margin-bottom:10px}
 .rv-project-panel .rv-live-list{margin:0}
-.rv-mantine-project .rv-project-start{margin:0;max-width:none}
-.rv-project-start .mantine-Textarea-label{font-size:var(--rv-font-lg);font-weight:600;margin-bottom:8px}
-.rv-project-start-path-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.rv-mantine-project .rv-project-start-path-option{min-width:0;padding:var(--rv-space-2);border-radius:var(--rv-radius-sm)}
-.rv-project-start-path-option:hover{background:var(--rv-bg-sunken)}
-.rv-project-start-path-option:has(input:checked){background:var(--mantine-color-indigo-light)}
-.rv-project-start-path-option input{accent-color:var(--mantine-primary-color-filled);flex:none}
-.rv-project-start-path-option strong,.rv-project-start-path-option .rv-muted{display:block}
-.rv-project-start-path-option .rv-muted{font-size:var(--rv-font-sm);line-height:1.45}
-.rv-mantine-project .rv-project-start-bar{margin-top:14px}
-.rv-mantine-project .rv-project-start-bar p,.rv-project-start [id$="-runs"]{font-size:var(--rv-font-sm)}
 .rv-mantine-project .rv-checklist .rv-button-primary{background:var(--mantine-primary-color-filled);border-color:var(--mantine-primary-color-filled);color:var(--mantine-color-white)}
 .rv-mantine-project .rv-checklist .rv-button-primary:hover{background:var(--mantine-primary-color-filled-hover)}
 .rv-mantine-project .rv-checklist-progress progress{width:72px;accent-color:var(--mantine-primary-color-filled)}
 .rv-mantine-project .rv-checklist-head h2{margin-bottom:0}
 .rv-mantine-project .rv-checklist-progress{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
-@media(max-width:479px){.rv-project-start-path-options{grid-template-columns:minmax(0,1fr)}}

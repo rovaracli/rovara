@@ -29,19 +29,19 @@ function gatewayHost(...args: Parameters<typeof fakeHost>) {
  const f = fakeHost(...args);
  f.host.transport.request = async input => {
   const response = await f.request(input), body = response.body;
-  return response.status === 200 && body !== null && typeof body === "object" && !Array.isArray(body) ? { ...response, body: { ...body, requestId: "mock-gateway-request" } } : response;
+  return response.status === 200 && !input.path.endsWith("/code/suggest") && body !== null && typeof body === "object" && !Array.isArray(body) ? { ...response, body: { ...body, requestId: "mock-gateway-request" } } : response;
  };
  return f;
 }
-function setup(value = projectFixture(), options: { theme?: "light" | "dark"; send?: (request: ApiRequest) => Promise<ApiResponse>; seed?: unknown; preview?: () => Promise<ApiResponse>; get?: (request: ApiRequest) => ApiResponse | undefined } = {}) {
- const f = gatewayHost(async request => request.path.endsWith("/start-preview") ? options.preview?.() ?? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/machine-size") ? { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } } : request.path.endsWith("/setup-agent/limits") ? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } : request.method === "GET" ? (options.get?.(request) ?? { status: 200, body: value }) : options.send ? options.send(request) : started());
+function setup(value = projectFixture(), options: { theme?: "light" | "dark"; send?: (request: ApiRequest) => Promise<ApiResponse>; seed?: unknown; preview?: () => Promise<ApiResponse>; suggest?: ApiResponse; get?: (request: ApiRequest) => ApiResponse | undefined } = {}) {
+ const f = gatewayHost(async request => request.path.endsWith("/code/suggest") ? options.suggest ?? { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } } : request.path.endsWith("/start-preview") ? options.preview?.() ?? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/machine-size") ? { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } } : request.path.endsWith("/setup-agent/limits") ? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } : request.method === "GET" ? (options.get?.(request) ?? { status: 200, body: value }) : options.send ? options.send(request) : started());
  const query = createQueryClient();
  if (options.seed !== undefined) query.setQueryData([...howWeWorkKey("payments"), "view"], options.seed);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme: options.theme ?? "light" });
  return { ...f, ...ui, query, close() { ui.unmount();query.clear(); } };
 }
-const posts = (f: ReturnType<typeof setup>) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && !request.path.endsWith("/start-preview"));
-const box = () => screen.findByRole("textbox", { name: "What do you need?" });
+const posts = (f: ReturnType<typeof setup>) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && !request.path.endsWith("/start-preview") && !request.path.endsWith("/code/suggest"));
+const box = () => screen.findByRole("textbox", { name: "What should Rovara Code do?" });
 it("posts the text to the project's code route and opens the returned session", async () => {
  const f = setup(), navigate = vi.spyOn(f.host, "navigate");
  fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
@@ -76,7 +76,7 @@ it("sends once while a start is in flight and disables the box", async () => {
  let finish: ((value: ApiResponse) => void) | undefined;const send = vi.fn(async () => new Promise<ApiResponse>(resolve => { finish = resolve; }));
  const f = setup(undefined, { send }), navigate = vi.spyOn(f.host, "navigate"), input = await box();fireEvent.change(input, { target: { value: "Add a retry" } });
  const start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });fireEvent.click(start);fireEvent.click(start);fireEvent.keyDown(input, { key: "Enter", metaKey: true });
- expect(send).toHaveBeenCalledTimes(1);expect((input as HTMLTextAreaElement).disabled).toBe(true);expect(start.disabled).toBe(true);
+ expect((input as HTMLTextAreaElement).disabled).toBe(true);expect(start.disabled).toBe(true);await waitFor(() => expect(send).toHaveBeenCalledTimes(1));await new Promise(resolve => setTimeout(resolve, 30));expect(send).toHaveBeenCalledTimes(1);
  finish?.(started());await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
 it("counts characters and cannot submit text over 4,000 characters or blank text", async () => {
@@ -89,7 +89,7 @@ it("counts characters and cannot submit text over 4,000 characters or blank text
 });
 it("shows no box to a viewer", async () => {
  const f = setup(projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }));await screen.findByRole("heading", { name: "payments" });
- expect(screen.queryByRole("textbox", { name: "What do you need?" })).toBeNull();expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
+ expect(screen.queryByRole("textbox", { name: "What should Rovara Code do?" })).toBeNull();expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
 });
 it("shows PROCESS_UNAVAILABLE's message and does not navigate", async () => {
  const f = setup(undefined, { send: async () => ({ status: 400, body: { error: { code: "PROCESS_UNAVAILABLE", message: PROCESS_START_REFUSED_MESSAGE } } }) }), navigate = vi.spyOn(f.host, "navigate");
@@ -183,7 +183,7 @@ it("says plainly that the spending stop is not shown yet when the preview answer
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "unknown" } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  expect((await screen.findByText("Spending stop: not shown yet. It is checked when work starts.")).className).toContain("rv-muted");
+  expect(await screen.findByText("Spending stop: not shown yet. It is checked when work starts.")).toBeTruthy();
   expect(screen.queryByText(/Effective spending stop:/)).toBeNull();expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(posts(f)).toHaveLength(1));
  } finally { f.close(); }
@@ -286,8 +286,7 @@ it.each([
 });
 it("reviews Full with unchanged visible ranges without claiming the estimate changed", async () => {
  const { quoteFixture } = await import("./support/start-preview-fixture.js");
- const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }), send: async r => r.path.endsWith("/start-suggest") ? { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } : started() });
- f.query.setQueryData(["nav"], { features: { answers: true } });
+ const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }), suggest: { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } });
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } }); await screen.findByRole("region", { name: "Quick and Full cost estimates" });
   fireEvent.click(screen.getByRole("button", { name: "Start" }));

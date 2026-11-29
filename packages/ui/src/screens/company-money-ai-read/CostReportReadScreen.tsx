@@ -1,5 +1,5 @@
 import { servedReadState } from '../../api/served-read.js';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageHeader } from '../../design/PageHeader.js';
 import { DataTable } from '../../design/DataTable.js';
@@ -20,7 +20,6 @@ const timeText = (ms: number | undefined, soFar: boolean | undefined) => ms === 
 const stateText = (group: Group) => group.key === 'none' ? 'None' : group.state === 'done' ? 'Done' : group.state === 'open' ? 'Open' : undefined;
 // Who pays and the monthly limit are changed on the AI page's Spending section.
 const PAGE_ROWS = 25;
-const MONEY_TABS = [['Limits', '/app/admin/money/limits'], ['Spending', '/app/admin/money/budgets'], ['Who pays', '/app/admin/ai-spending#ai-spending']] as const;
 
 /** The board's selected-feature card: the feature's own facts and task table, from its own served read. */
 function SelectedFeature({ id, name, filters }: { id: string; name: string; filters: Filters }) {
@@ -59,13 +58,8 @@ export function CostReportReadScreen() {
  const filters = useReadReportFilters(), read = useMoneyAiRead('report', REPORT_PATH + filters.query, reportReader);
  const [by, setBy] = useState<'feature' | 'project'>('feature');
  const [picked, setPicked] = useState<string>(), [page, setPage] = useState(0);
- const tab = (label: string, active: boolean, onClick: () => void): ReactNode => <button type="button" className="g2-ctab" aria-pressed={active} onClick={onClick}>{label}</button>;
  return <>
-  <PageHeader title="Money" breadcrumbs={[{ label: 'Company', href: '/app/admin' }]} focusOnMount />
-  <nav className="g2-context-tabs" aria-label="Money">
-   {MONEY_TABS.map(([label, href]) => <Link key={label} className="g2-ctab" to={href}>{label}</Link>)}
-   {tab('Report', true, () => undefined)}
-  </nav>
+  <PageHeader title="Reports" focusOnMount />
   <ReadState read={read} label="Cost report">{data => {
    const groups = [...(by === 'feature' ? data.byFeature : data.byProject)].sort((a, b) => Number(a.key === 'none') - Number(b.key === 'none'));
    // 25 rows a page, as the live page had: data beyond the first page stays reachable. The totals row (all groups) is always last.

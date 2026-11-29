@@ -14,7 +14,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { readLearningAi } from "../../packages/ui/src/api/admin-learning-ai.js";
-import { visibleAdminGroups } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -37,11 +36,6 @@ const reasons = [{ reason: "lessons_off", message: "Lessons are switched off for
 const view = (connected: boolean) => ({ revision: connected ? 3 : 2, canChange: true, accounts: { anthropic: connected ? { connected: true, updatedAt: Date.UTC(2026, 10, 15) } : { connected: false }, openai: { connected: false }, gemini: { connected: false } }, removed: [], learningCap: { monthlyUsdMicros: 20_000_000, companyMonthlyUsdMicros: 500_000_000 }, lessonsOn: true, pausedNow: connected ? [] : ["no_provider"], pauseReasons: reasons });
 
 describe("learning AI key page", () => {
- it("uses the single AI and spending navigation home", () => {
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "ai")!.links.map(link => link.label)).toContain("AI and spending");
-  expect(visibleAdminGroups("admin", false).find(group => group.id === "ai")?.links.map(link => link.label) ?? []).toContain("AI and spending");
-  expect(visibleAdminGroups("owner", false).find(group => group.id === "ai")!.links.map(link => link.label)).not.toContain("Learning AI key");
- });
  it("reads only the shape it expects", () => {
   expect(readLearningAi({ ...view(true), accounts: { anthropic: { connected: true, updatedAt: "x" }, mistral: { connected: true } }, pausedNow: ["<b>", "no_provider"], removed: [{ provider: "mistral", recoverUntil: 1 }] }))
    .toMatchObject({ accounts: { anthropic: { connected: true }, openai: { connected: false } }, pausedNow: ["no_provider"], removed: [] });

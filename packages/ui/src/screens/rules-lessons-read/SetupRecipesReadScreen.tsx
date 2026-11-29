@@ -5,7 +5,6 @@ import { ReadState } from "./ReadState.js";
 import { Chip, Held, Notice, ReadHeader, Row, Rows, when } from "./parts.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { Button } from "../../design/Button.js";
-import { Link } from "react-router";
 import { ScopeEditor, useRecipeActions } from "../admin/how-we-work/recipe-actions.js";
 import { ShareRecipeForm } from "../admin/how-we-work/ShareRecipeForm.js";
 import { RECIPES_TEXT } from "../admin/how-we-work/recipes-text.js";
@@ -23,7 +22,7 @@ export function SetupRecipesReadScreen() {
  <ReadState read={read} scope="page" refName="SETUP-RECIPES" safe={act.wrote ? RECIPES_TEXT.CHANGE_WENT_THROUGH : undefined}>{data => {
   const recipe = data.recipes.find(one => one.recipeId === opened) ?? data.recipes[0];
   return <>
-  <p className="g4-intro">A recipe is a project&#8217;s recorded setup, saved so that a new project with the same kind of repo can start from it. A recipe is a starting point: the new project&#8217;s own setup run still has to pass before any task starts. <Link to="/app/admin/how-we-work">Back to How we work</Link></p>
+  <p className="g4-intro">A recipe is a project&#8217;s recorded setup, saved so that a new project with the same kind of repo can start from it. A recipe is a starting point: the new project&#8217;s own setup run still has to pass before any task starts.</p>
   {data.unreadable.length > 0 && <section aria-label={RECIPES_TEXT.UNREADABLE} className="g4-unreadable"><Notice>Some recipes couldn&#8217;t be read. This list is incomplete. {RECIPES_TEXT.UNREADABLE_HELP}</Notice>
    {data.unreadable.map(id => <div key={id} className="g4-actions"><code><VisibleText text={id} /></code><Button variant="danger" busy={act.busy === "remove:" + id} disabled={act.busy !== undefined || frozen} onClick={() => { void act.run("remove:" + id, () => act.api.removeUnreadable(id), "Removed."); }}>Remove</Button></div>)}</section>}
   {recipe === undefined ? <Held>No readable recipes were returned.</Held> : <>

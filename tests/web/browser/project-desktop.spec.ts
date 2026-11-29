@@ -29,18 +29,14 @@ test("the desktop project and sidebar work under Cloud's content security policy
  await expect(composer.start).toBeDisabled();
  await expect(composer.start).toHaveCSS("opacity", "1");
  await expect(composer.project).toHaveText(PROJECT);
- await expect(composer.machine).toHaveText("Remote machine");
+ // UI-COMPOSER-1 deleted the Local/Remote machine menu (a disabled placeholder): the composer has no Machine control.
+ await expect(composer.machine).toHaveCount(0);
  await page.evaluate(axeSource);
  const violations = () => page.evaluate(async () => {
   const { axe } = window as unknown as { axe: { run(): Promise<{ violations: { id: string }[] }> } };
   return (await axe.run()).violations.map(violation => violation.id);
  });
- await composer.machine.click();
- await expect(composer.localMachine).toBeDisabled();
  expect(await violations()).toEqual([]);
- await page.keyboard.press("ArrowDown");
- await page.keyboard.press("Enter");
- await expect(composer.machine).toHaveText("Remote machine");
  await shell.expandSidebar.click();
  await expect(shell.accountMenu).toBeVisible();
  for (const colorScheme of ["light", "dark"] as const) {
@@ -55,7 +51,7 @@ test("the desktop project and sidebar work under Cloud's content security policy
  }
  await page.setViewportSize({ width: 390, height: 800 });
  await expect(shell.newSession).toBeVisible();
- await expect(composer.machine).toHaveText("Remote machine");
+ await expect(composer.machine).toHaveCount(0);
  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  expect(blockedStyles).toEqual([]);
 });

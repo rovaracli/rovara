@@ -16,7 +16,7 @@ import { projectFixture } from "./support/project-fixture.js";
 import { taskFixture } from "./support/session-fixture.js";
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const id = "ses_bbbbbbbbbbbbbbbbbbbb";
-// StartWorkBox asks POST .../start-preview only after the person starts typing (never on load); a project page that is not testing the spending stop answers it "disabled" and does not count it as a start or a write.
+// The start box (StartComposer) asks POST .../start-preview only after the person starts typing (never on load); a project page that is not testing the spending stop answers it "disabled" and does not count it as a start or a write.
 function setup(value = projectFixture(), options: { path?: string; theme?: "light" | "dark" } = {}) {
  let body: unknown = value, status = 200;
  const f = fakeHost(async request => request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/start-preview") ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : request.method === "GET" ? { status, body } : { status: 202, body: { task: taskFixture({ sessionId: id }) } });
@@ -68,7 +68,7 @@ it("starts through the canonical runs API with a fresh default request id for ea
  const writes = f.request.mock.calls.map(([request]) => request.body as { requestId: string });expect(writes.every(body => /^[0-9a-f-]{36}$/u.test(body.requestId))).toBe(true);expect(new Set(writes.map(body => body.requestId)).size).toBe(2);expect(f.request.mock.calls.every(([request]) => request.path === "/v1/app/agents/agt_aaaaaaaaaaaaaaaaaaaa/runs")).toBe(true);
 });
 it("focuses the loaded project heading once and leaves an active form alone during refresh", async () => {
- const f = setup();const heading = await screen.findByRole("heading", { name: "payments" });await waitFor(() => expect(document.activeElement).toBe(heading));const focus = vi.spyOn(heading, "focus");const input = screen.getByRole("textbox", { name: "What do you need?" });input.focus();f.answer(projectFixture({ project: { ...projectFixture().project, description: "Updated project purpose" } }));await f.query.invalidateQueries({ queryKey: ["project", "payments", "overview"] });await screen.findByText("Updated project purpose");expect(document.activeElement).toBe(input);expect(focus).not.toHaveBeenCalled();f.close();
+ const f = setup();const heading = await screen.findByRole("heading", { name: "payments" });await waitFor(() => expect(document.activeElement).toBe(heading));const focus = vi.spyOn(heading, "focus");const input = screen.getByRole("textbox", { name: "What should Rovara Code do?" });input.focus();f.answer(projectFixture({ project: { ...projectFixture().project, description: "Updated project purpose" } }));await f.query.invalidateQueries({ queryKey: ["project", "payments", "overview"] });await screen.findByText("Updated project purpose");expect(document.activeElement).toBe(input);expect(focus).not.toHaveBeenCalled();f.close();
 });
 
 it("offers company-pinned address settings to an own-project maintainer without admin navigation", async () => {
