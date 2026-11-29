@@ -113,10 +113,3 @@ it("a failed copy says so in one sentence", async () => {
  expect((await screen.findByRole("alert")).textContent).toContain("Couldn't copy.");
  app.close();
 });
-
-it("the API keys tab says company-wide keys are not listed yet and links to the Account page that holds your own", async () => {
- const app = await mount("/app/admin/people/api-keys");
- const link = await screen.findByRole("link", { name: "your Account page" });
- expect(link.getAttribute("href")).toBe("/app/account/automation-keys");
- app.close();
-});

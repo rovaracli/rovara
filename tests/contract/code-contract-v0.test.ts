@@ -63,7 +63,7 @@ describe("code contract v0 tables", () => {
     // Plus the smart Just answer's ask and the start box's suggestion, both off unless the deployment's answers setting is on (lead 4 J3), and "Not right" on an answer (lead 4 J5).
     // Plus the Cost and time actions (lane L4-CR4): a new feature, rename, merge, mark done or reopen, and move a task, each passed to Code's own route as the person (Code decides): 5 rows.
     // Plus the session's decisions and answers (L4-B5, Code's task log read as the person): 1 row.
-    // Plus script-token list, create and revoke, mirrored from Code's app routes: 3 rows.
+    // (The script-token list, create and revoke rows are not served today: KEYS-0 unmounted them, -3 rows.)
     // (The person's own sign-in factors row, L4-MF4, is gone: owner DEC 254zzz73 removed step-up and its confirmation email and passkeys: -1 row.)
     // Plus the saved environment panel read (forwarded to Code's own route) and the start preview (answered here as unknown) (L4-MF1): existing rows, now T (the start preview's owner is now Cloud: c): 2.
     // Plus the company's one control over nightly upkeep (L4-P3): read and change: 2 rows.
@@ -89,7 +89,7 @@ describe("code contract v0 tables", () => {
         // Plus browser testing in a project's setup (owner DEC 417/420/421): the read and seven changes (refresh, choices, check, decision, discard, pause, resume), passed to Code as the person: 8 rows (on top of SETUP-WIKI-CLOUD-FIXES' +1: 199 → 200 → 208).
     // Plus a session's live activity (#379, Code's activity route read as the person): 1 row.
     // Plus the company's private package token (PKG-TOKEN-UI): status, connect or replace, remove, passed to Code as the person: 3 rows (209 → 212).
-    expect(counts.appCloudServerToday).toBe(212);
+    expect(counts.appCloudServerToday).toBe(209);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {
@@ -123,14 +123,14 @@ describe("code contract v0 tables", () => {
     expect(pathPattern("/v1/auth/.well-known/jwks.json").test("/v1/auth/xwell-known/jwks.json")).toBe(false);
   });
 
-  it("mirrors Code's script-token app routes, full scope and POST revoke", () => {
+  it("lists Code's script-token app routes as routes Cloud does not serve or call until the keys lane ships (KEYS-0)", () => {
     for (const [method, path, id] of [
       ["GET", "/v1/app/script-tokens", "scriptTokens.list"],
       ["POST", "/v1/app/script-tokens", "scriptTokens.create"],
       ["POST", "/v1/app/script-tokens/stk_aaaaaaaaaaaaaaaaaaaa/revoke", "scriptTokens.revoke"],
     ] as const) {
-      expect(matchCodeRoute(method, path)?.route).toMatchObject({ id, scope: "full", cloudCallsToday: true, awsApi: "yes" });
-      expect(APP_ROUTES.find(row => row.codeRoutes.includes(id))?.cloudServerToday).toBe(true);
+      expect(matchCodeRoute(method, path)?.route).toMatchObject({ id, scope: "full", cloudCallsToday: false, awsApi: "yes" });
+      expect(APP_ROUTES.find(row => row.codeRoutes.includes(id))?.cloudServerToday).toBe(false);
     }
     expect(matchCodeRoute("DELETE", "/v1/app/script-tokens/stk_aaaaaaaaaaaaaaaaaaaa")).toBeUndefined();
   });

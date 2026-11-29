@@ -76,8 +76,6 @@ describe("unknown writes survive audited adapters (review F1)", () => {
     ["/me/sign-ins/github", {}, "DELETE"],
     ["/me/lessons-slack", { optOut: true }, "PUT"],
     ["/projects/payments/intake/updates", { requestId: ID, settings: { comments: true, changeStatus: false, statuses: {} } }, "PUT"],
-    ["/script-tokens/stk_aaaaaaaaaaaaaaaaaaaa/revoke", {}, "POST"],
-    
   ] as const)("%s %j %s tells the browser to check status after one dispatch", async (path, body, method) => {
     const w = await world();
     const answer = await w.call(`/v1/web${path}`, body, method);

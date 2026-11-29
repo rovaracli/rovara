@@ -49,7 +49,6 @@ import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
 import { INBOX_ROUTES } from "./inbox-routes.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
-import { SCRIPT_TOKEN_ROUTES } from "./script-token-routes.js";
 import { REPORT_ROUTES } from "./report-routes.js";
 import { PLAN_FEATURE_ROUTES } from "./plan-feature-routes.js";
 import { PEOPLE_LIMITS_ROUTES } from "./people-limits-routes.js";
@@ -1163,7 +1162,7 @@ export const ROUTES: Route[] = [
   ...TASK_LOG_ROUTES,
   // A session's live activity (#379): Code decides who may read; Cloud cuts each event to what the shared formatter reads.
   ...SESSION_ACTIVITY_ROUTES,
-  ...SCRIPT_TOKEN_ROUTES,
+  // API keys stay out of the product until the full keys lane ships (KEYS-0): script-token-routes.ts is not mounted, so Cloud answers these addresses 404 and never asks Code.
   // The project Wiki tab's reads (lead 4 W5): Code decides who may read; Cloud passes the person's token, rebuilds each answer for that project only, and answers in fixed words.
   ...WIKI_ROUTES,
   // L4-MF1: the saved environment image read (forwarded to Code) and the start preview (answered here: unknown).

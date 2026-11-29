@@ -4,7 +4,6 @@ import { ReadEntry } from "./ReadEntry.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import type { ComponentProps } from "react";
 import { AccountReadScreen } from "./AccountReadScreen.js";
-import { AutomationKeysReadScreen } from "./AutomationKeysReadScreen.js";
 import { GithubAccountReadScreen } from "./GithubAccountReadScreen.js";
 import "./account-setup-read.css";
 
@@ -14,4 +13,3 @@ function AccountEntry(props: ComponentProps<typeof ReadEntry>) {
 
 export function AccountPage() { return <AccountEntry title="Account" code="ACCOUNT-READ-FAILED"><AccountReadScreen /></AccountEntry>; }
 export function GithubAccountPage() { return <AccountEntry title="Your GitHub account" code="PERSONAL-GITHUB-READ-FAILED"><GithubAccountReadScreen /></AccountEntry>; }
-export function AutomationKeysPage() { return <AccountEntry title="Automation keys" code="AUTOMATION-KEYS-READ-FAILED"><AutomationKeysReadScreen /></AccountEntry>; }

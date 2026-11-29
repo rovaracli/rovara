@@ -1,18 +1,16 @@
-import { ActionIcon, NavLink, Paper } from "@mantine/core";
+import { ActionIcon, NavLink, Paper, Text } from "@mantine/core";
 import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, Pencil, Users, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { ReadSession } from "../SessionHeader.js";
 import { SESSION_TABS } from "../Workspace.js";
-import { PlanTab } from "../PlanTab.js";
 import { DesignTab } from "../DesignTab.js";
-import { EvidenceTab } from "../EvidenceTab.js";
-import { ChangesTab } from "../ChangesTab.js";
 import { PullRequestTab } from "../PullRequestTab.js";
-import { ActivityPanel } from "../ActivityPanel.js";
-import { PeoplePanel } from "../PeoplePanel.js";
+import type { useSessionActivity } from "../ActivityPanel.js";
+import { readTask } from "../../../api/work.js";
 import type { ReadTask } from "../workspace-types.js";
+import { RailActivity, RailChanges, RailChecks, RailPeople, RailPlan } from "./RailPanels.js";
 
 type View = { session: ReadSession; task: ReadTask | undefined };
 type TabValue = (typeof SESSION_TABS)[number]["value"];
@@ -22,13 +20,14 @@ const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 /**
  * What the session page keeps beside the stream, Cursor style: a short list (Plan, Changes, Checks, Pull request, Activity, People) whose items open their
- * panel next to the agent's work, and the full task page one link away. Each panel is the full task page's own reader; a part Code has not served yet says so.
+ * panel next to the agent's work, and the full task page one link away. Plan, Checks and People read the same documents the full task page reads (the session read of a
+ * task does not carry them); a part with nothing yet says so in its panel.
  */
 export const RAIL_PANELS = [
- { id: "plan", label: "Plan", served: (view: View) => served("plan", view), empty: "No plan yet. It appears once Rovara writes one." },
+ { id: "plan", label: "Plan", served: () => true, empty: "" },
  { id: "design", label: "Design", served: (view: View) => served("design", view), empty: "", hiddenUntilServed: true },
- { id: "changes", label: "Changes", served: (view: View) => served("changes", view), empty: "No changes yet." },
- { id: "checks", label: "Checks", served: (view: View) => served("tests", view), empty: "No checks have run yet." },
+ { id: "changes", label: "Changes", served: () => true, empty: "" },
+ { id: "checks", label: "Checks", served: () => true, empty: "" },
  { id: "pull-request", label: "Pull request", served: (view: View) => served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
  { id: "activity", label: "Activity", served: () => true, empty: "" },
  { id: "people", label: "People", served: () => true, empty: "" },
@@ -43,7 +42,7 @@ export function useRailPanel(): [RailPanel | undefined, (next: RailPanel | undef
  return [open, set];
 }
 
-export function SessionRail({ session, task, detailsHref, open, onOpen }: { session: ReadSession; task: ReadTask | undefined; detailsHref: string; open: RailPanel | undefined; onOpen: (panel: RailPanel | undefined) => void }) {
+export function SessionRail({ session, task, activity, detailsHref, open, onOpen }: { session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; detailsHref: string; open: RailPanel | undefined; onOpen: (panel: RailPanel | undefined) => void }) {
  const view = { session, task }, heading = useRef<HTMLHeadingElement>(null), last = useRef<RailPanel | undefined>(undefined);
  const panels = RAIL_PANELS.filter(panel => !("hiddenUntilServed" in panel) || panel.served(view));
  useEffect(() => {
@@ -70,18 +69,22 @@ export function SessionRail({ session, task, detailsHref, open, onOpen }: { sess
     <h2 id="rv-rail-panel-heading" ref={heading} tabIndex={-1}>{current.label}</h2>
     <ActionIcon type="button" size="sm" variant="subtle" aria-label={"Close " + current.label} onClick={() => onOpen(undefined)}><X {...iconProps} /></ActionIcon>
    </header>
-   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, current.served(view) ? undefined : current.empty)}</div>
+   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, current.served(view) ? undefined : current.empty)}</div>
   </section>}
  </Paper>;
 }
 
-function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, empty: string | undefined): ReactNode {
- if (id === "activity") return <ActivityPanel key={"activity-" + session.sessionId} id={session.sessionId} />;
- if (id === "people") return <PeoplePanel key={session.sessionId} id={session.sessionId} />;
- if (empty !== undefined || task === undefined) return <p className="rv-muted">{empty ?? "Nothing to show yet."}</p>;
- if (id === "plan") return <PlanTab session={session} task={task} />;
+function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, empty: string | undefined): ReactNode {
+ if (id === "activity") return <RailActivity activity={activity} />;
+ if (id === "people") return <RailPeople key={session.sessionId} session={session} />;
+ // The task's id, from the strict reader or, when that one refuses the task, from the tolerant one the full task page uses.
+ const taskId = task?.taskId ?? (session.body.kind === "task" ? readTask(session.body.task)?.taskId : undefined);
+ if (id === "changes") return <RailChanges session={session} task={task} activity={activity.items} />;
+ if (empty !== undefined) return <Text size="sm" c="dimmed">{empty}</Text>;
+ if (taskId === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
+ if (id === "plan") return <RailPlan taskId={taskId} />;
+ if (id === "checks") return <RailChecks taskId={taskId} />;
+ if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
  if (id === "design") return <DesignTab task={task} />;
- if (id === "changes") return <ChangesTab session={session} task={task} />;
- if (id === "checks") return <EvidenceTab task={task} sessionId={session.sessionId} />;
  return <PullRequestTab task={task} />;
 }

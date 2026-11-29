@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { ROUTES, type RouteContext } from "../../packages/cloud-server/src/routes.js";
+import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
+import { SCRIPT_TOKEN_ROUTES } from "../../packages/cloud-server/src/script-token-routes.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { token, secret } from "../web/support/script-token-fixture.js";
 
@@ -8,7 +9,7 @@ const requestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const body = { requestId, name: "Nightly CI", projects: ["web"], permissions: ["read"], days: 30 };
 function setup(method = "GET", path = "/script-tokens", reply: unknown = { tokens: [token] }, fresh = true, input: unknown = body) {
  const json = vi.fn(async () => { if (reply instanceof Error) throw reply; return reply; });
- const route = ROUTES.find(row => row.method === method && row.path.test(path));
+ const route = SCRIPT_TOKEN_ROUTES.find(row => row.method === method && row.path.test(path));
  const ctx = {
   client: { json }, session: { accessToken: fresh ? `e30.${Buffer.from(JSON.stringify({ step_up_at: now / 1000 - 20, step_up_amr: "passkey" })).toString("base64url")}.sig` : "none", access: { developerId: "person", company: { companyId: "org", role: "member" } } },
   now: () => new Date(now), body: input, params: route?.path.exec(path)?.slice(1) ?? [], query: new URLSearchParams(),

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AppNavSchema, AppMeResponseSchema, ScriptTokenMetadataListSchema } from "@agentx/contracts/web";
+import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -14,7 +14,6 @@ import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
-import { token, secret } from "./support/script-token-fixture.js";
 
 const me = "a".repeat(64);
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
@@ -23,9 +22,7 @@ const FAILED: ApiResponse = { status: 503, body: { error: { code: "X", message: 
 const REFUSAL = "Can't tell yet: this page hasn't confirmed it is up to date. Nothing was changed.";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const ME = "/v1/app/me", SIGN_INS = "/v1/app/me/sign-ins", GITHUB = "/v1/app/me/github", SLACK = "/v1/app/me/lessons-slack", KEYS = "/v1/app/script-tokens";
-const keysAnswer = { ...ScriptTokenMetadataListSchema.parse({ tokens: [token] }), canCreate: true };
-const created = { status: 201, body: { token: { ...token, tokenId: "stk_bbbbbbbbbbbbbbbbbbbb", name: "New key" }, secret } } as const;
+const ME = "/v1/app/me", SIGN_INS = "/v1/app/me/sign-ins", GITHUB = "/v1/app/me/github", SLACK = "/v1/app/me/lessons-slack";
 /** Sign-ins as Code serves them: GitHub is how the person signed in, Slack is connected (Unlink Slack) unless `slack: false` (Connect Slack). */
 const signIns = (slack: boolean) => ({ signIns: [{ method: "github", primary: true }, ...(slack ? [{ method: "slack", primary: false, linkedAt: "2026-11-10T00:00:00Z" }] : [])] });
 
@@ -42,13 +39,10 @@ function mount(path: string, scene: Scene = {}) {
   if (r.method === "PUT" && r.path === SLACK) return ok({ optOut: true });
   if (r.method === "POST" && r.path === "/v1/app/me/sign-ins/link") return ok({ authorizeUrl: "https://slack.com/openid/connect/authorize?state=x" });
   if (r.method === "POST" && r.path === "/v1/app/me/github/link") return ok({ authorizeUrl: "https://github.com/login/oauth/authorize?state=x" });
-  if (r.method === "POST" && r.path === KEYS) return created;
-  if (r.method === "POST") return ok({ token: { ...token, status: "revoked" } });
   if (r.method === "DELETE") return ok({ unlinked: true });
   if (r.path === SIGN_INS) return ok(signIns(scene.slack ?? true));
   if (r.path === GITHUB) return ok(scene.linked === false ? { linked: false } : { linked: true, login: "priya-dev", linkedAt: "2026-11-17T12:00:00Z" });
   if (r.path === SLACK) return ok({ optOut: false });
-  if (r.path === KEYS) return ok(keysAnswer);
   return ok({});
  });
  const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
@@ -67,7 +61,6 @@ type Page = ReturnType<typeof mount>;
 const writes = (f: Page) => f.request.mock.calls.map(([r]) => r).filter(r => r.method !== "GET");
 const has = (text: string) => (document.body.textContent ?? "").includes(text);
 const settle = () => new Promise(resolve => setTimeout(resolve, 40));
-const identityKey = (f: Page) => f.query.getQueryCache().findAll({ queryKey: ["g5-account-setup", ME], exact: true })[0]!.queryKey;
 
 describe("Change name (AccountReadScreen ChangeName + NameForm)", () => {
  it("fresh: one PUT", async () => {
@@ -286,77 +279,15 @@ describe("your GitHub account (GithubAccountReadScreen)", () => {
  });
 });
 
-describe("Automation keys (AutomationKeysReadScreen)", () => {
- it("fresh: Revoke sends one POST", async () => {
-  const f = mount("/app/account/automation-keys");
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   fireEvent.click(within(await screen.findByRole("dialog", { name: "Revoke this automation key?" })).getByRole("button", { name: "Revoke key" }));
-   await waitFor(() => expect(writes(f)).toHaveLength(1));
-  } finally { f.close(); }
- });
- it("stale: Revoke and Create are hidden; a Revoke key already open is refused with zero sends and says why", async () => {
-  const f = mount("/app/account/automation-keys");
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Revoke Nightly CI" }));
-   await screen.findByRole("dialog", { name: "Revoke this automation key?" });
-   await f.goStale(KEYS);
-   fireEvent.click(within(screen.getByRole("dialog", { name: "Revoke this automation key?" })).getByRole("button", { name: "Revoke key" }));
-   await settle();
-   expect(writes(f)).toHaveLength(0);
-   expect(has(REFUSAL)).toBe(true);
-   fireEvent.click(within(screen.getByRole("dialog", { name: "Revoke this automation key?" })).getByRole("button", { name: "Keep key" }));
-   expect(screen.queryByRole("button", { name: /^(Revoke|Create automation key)/ })).toBeNull();
-  } finally { f.close(); }
- });
- it("fresh: Create sends one POST and the secret is shown once", async () => {
-  const f = mount("/app/account/automation-keys");
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Create automation key" }));
-   const dialog = await screen.findByRole("dialog", { name: "Create automation key" });
-   fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "New key" } });
-   fireEvent.change(within(dialog).getByLabelText("Projects (one name per line)"), { target: { value: "api" } });
-   fireEvent.click(within(dialog).getByRole("button", { name: "Create automation key" }));
-   await waitFor(() => expect(has(secret)).toBe(true));
-   expect(writes(f)).toHaveLength(1);
-  } finally { f.close(); }
- });
- it("stale: the Create form already open is refused with zero sends (the key's secret is never asked for)", async () => {
-  const f = mount("/app/account/automation-keys");
-  try {
-   fireEvent.click(await screen.findByRole("button", { name: "Create automation key" }));
-   const dialog = await screen.findByRole("dialog", { name: "Create automation key" });
-   fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "New key" } });
-   fireEvent.change(within(dialog).getByLabelText("Projects (one name per line)"), { target: { value: "api" } });
-   await f.goStale(KEYS);
-   fireEvent.click(within(screen.getByRole("dialog", { name: "Create automation key" })).getByRole("button", { name: "Create automation key" }));
-   await settle();
-   expect(writes(f)).toHaveLength(0);
-   expect(has(REFUSAL)).toBe(true);
-   expect(has(secret)).toBe(false);
-  } finally { f.close(); }
- });
- it("stale identity: no Revoke and no Create button", async () => {
-  const f = mount("/app/account/automation-keys");
-  try {
-   await screen.findByRole("button", { name: "Revoke Nightly CI" });
-   await f.goStale(ME);
-   expect(screen.queryByRole("button", { name: /^(Revoke|Create automation key)/ })).toBeNull();
-   expect(identityKey(f)).toBeDefined();
-  } finally { f.close(); }
- });
-});
-
 describe("the one Reconnecting line sits right under the page header (G2's placement)", () => {
  it.each([
   ["/app/account", SIGN_INS, "Account"],
   ["/app/account/github", GITHUB, "Your GitHub account"],
-  ["/app/account/automation-keys", KEYS, "Automation keys"],
  ])("%s: one line, directly after the header, before the page body", async (path, readPath, title) => {
   const f = mount(path);
   try {
    await screen.findByRole("heading", { level: 1, name: title });
-   await waitFor(() => expect(document.querySelector("section[aria-label='Your account'], section[aria-label='Your GitHub account'], section[aria-label='Automation keys']")).not.toBeNull());
+   await waitFor(() => expect(document.querySelector("section[aria-label='Your account'], section[aria-label='Your GitHub account']")).not.toBeNull());
    await f.goStale(readPath);
    const lines = document.querySelectorAll("[data-stale-line]");
    expect(lines).toHaveLength(1);

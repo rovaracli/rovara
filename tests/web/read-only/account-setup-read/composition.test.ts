@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { mount } from "./mount.js";
 import { identity, refusal, respond } from "./fixtures.js";
 
 // Layout composition on the shared design system. Zero write controls stay asserted in read-only.test.ts and setup.test.ts.
-it("account is one page: title, grouped sections of rows, and links to the GitHub page and key list only", async () => {
+it("account is one page: title, grouped sections of rows, and links to the GitHub page only", async () => {
  const f = mount("/app/account");
  expect(await screen.findByRole("heading", { name: "Account", level: 1 })).toBeTruthy();
  await screen.findByText("priya-dev");
  expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["You", "Signing in and identities", "Your companies", "What Rovara tells you, and where", "Learning"]);
  expect(document.querySelectorAll("ul.g5-rows")).toHaveLength(5);
  expect(screen.getByText("Linked").closest(".g5-pill")).not.toBeNull();
- expect(screen.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["/app/account/github", "/app/account/automation-keys"]);
+ expect(screen.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["/app/account/github"]);
  expect(screen.getByText("Other companies")).toBeTruthy();
  f.close();
 });
@@ -32,33 +32,6 @@ it("one failed section is unknown on its own and the rest of the page stays", as
  await waitFor(() => expect(document.querySelector(".g5-unknown")?.textContent).toContain("Can't tell yet"));
  expect(screen.getByText("priya-dev")).toBeTruthy();
  expect(screen.getByRole("button", { name: "Check again" }).hasAttribute("data-read-retry")).toBe(true);
- f.close();
-});
-it("the shared read policy: a 503 re-read keeps the details with one 4f line; a 403 hides them behind the 4e block", async () => {
- for (const status of [503, 403]) {
-  let failed = false;
-  const f = mount("/app/account/automation-keys", r => failed && r.path === "/v1/app/script-tokens" ? refusal(status) : respond(r));
-  await screen.findByText("Nightly CI"); failed = true;
-  await act(async () => { await f.query.refetchQueries(); });
-  if (status === 503) {
-   const line = await screen.findByText(/Updated .+ · Reconnecting/);
-   expect(line.hasAttribute("data-stale-line")).toBe(true);
-   expect(document.querySelectorAll("[data-stale-line]")).toHaveLength(1);
-   expect(screen.getByText("Nightly CI")).toBeTruthy();
-  } else {
-   await waitFor(() => expect(screen.queryByText("Nightly CI")).toBeNull());
-   expect(screen.getByRole("alert")).toBeTruthy();
-  }
-  f.close();
- }
-});
-it("automation keys are one table with Key, Last used and State columns and a breadcrumb back", async () => {
- const f = mount("/app/account/automation-keys");
- await screen.findByText("Nightly CI");
- expect(screen.getAllByRole("columnheader").map(h => h.textContent)).toEqual(["Key", "Last used", "State"]);
- expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
- expect(document.body.textContent).toContain("3 keys · 1 active");
- expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
  f.close();
 });
 it("project checklist lists all eight rows, each with a state mark and its state in words", async () => {
