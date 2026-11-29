@@ -472,7 +472,7 @@ describe("Environment tab: the Get ready run", () => {
     const f = mount({ run: runView("running", [runRepo("api", "ready"), runRepo("web", "getting_ready", { draft: undefined })]) });
     expect((await screen.findByTestId("run-status")).textContent).toBe("Rovara is getting this project ready.");
     expect(screen.queryByTestId("run-save")).toBeNull();
-    expect((screen.getByTestId("environment-get-ready") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("environment-get-ready").disabled).toBe(true);
     fireEvent.click(screen.getByTestId("run-stop"));
     await waitFor(() => expect(f.state.stops).toHaveLength(1));
     expect((f.state.stops[0]!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
