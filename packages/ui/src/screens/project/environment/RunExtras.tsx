@@ -1,0 +1,71 @@
+// PR2b (SESSION-2): the parts of the Get ready run that only a Code with Continue serves (`serves2`): the Continue bar, the message box for a run that is going, and the end report. Everything Code words (the headline, each
+// repository's next step, the delivery reason) is shown as Code wrote it; Cloud adds only labels and fixed sentences. A Code without these members shows none of them. Mantine only.
+import { useState } from "react";
+import { Alert, Button, Group, Stack, Table, Text, Textarea, Title, VisuallyHidden } from "@mantine/core";
+import { RUN_BUDGET_CENTS, RUN_MESSAGE_MAX, RUN_NOTE_MAX, serves2, type RunMessageAnswer, type RunReport, type RunView } from "@agentx/contracts/web";
+import { ApiError } from "../../../api/errors.js";
+import { saveOutcomeUnknown, useRunControls } from "../../../api/environment.js";
+import { VisibleText } from "../../../design/VisibleText.js";
+import { WORDS, RUN } from "./environment-text.js";
+
+/** Press Continue: the repositories that are not finished run again, the rest are kept. One POST with the run's task id and the person's own note, if any. Shown to a person who may start a run, only when Code says there is something to continue. */
+export function ContinueBar({ view, disabled, pending, onContinue }: { view: RunView; disabled: boolean; pending: boolean; onContinue: (more: { continueOf: string; note?: string }) => void }) {
+ const [note, setNote] = useState("");
+ const left = view.continue?.repos ?? [];
+ if (!serves2(view) || view.continue?.available !== true || view.taskId === undefined || view.status === "running") return null;
+ const taskId = view.taskId, trimmed = note.trim();
+ return <Stack gap="xs" data-testid="run-continue">
+  <Text size="sm" data-testid="run-continue-left">{RUN.continueLeft(left)}</Text>
+  <Text size="sm" c="dimmed">{RUN.continueKept}</Text>
+  <Text size="sm" c="dimmed" data-testid="run-continue-cost">{RUN.continueCost(RUN_BUDGET_CENTS.run, RUN_BUDGET_CENTS.repo)}</Text>
+  <Textarea label={RUN.noteLabel} description={RUN.noteHelp} value={note} maxLength={RUN_NOTE_MAX} rows={3} onChange={event => { setNote(event.currentTarget.value); }} data-testid="run-continue-note" />
+  <Group><Button loading={pending} disabled={disabled} onClick={() => { onContinue({ continueOf: taskId, ...(trimmed === "" ? {} : { note: trimmed }) }); }} data-testid="run-continue-press">{pending ? RUN.continuing : RUN.continue}</Button></Group>
+ </Stack>;
+}
+
+interface Sent { text: string; answer: RunMessageAnswer }
+/** A message to the run that is going. Shown to a person who may start a run. It is sent once, never again by itself, and the answer is Code's delivery: where it stands and Code's reason. A refusal for a session level (a company
+ * admin who did not start the run) is shown in Code's words with the fixed way forward: Stop, then Continue with a note. */
+export function MessageBox({ project, view }: { project: string; view: RunView }) {
+ const { tell } = useRunControls(project);
+ const [text, setText] = useState(""), [sent, setSent] = useState<readonly Sent[]>([]), [unknown, setUnknown] = useState(false);
+ if (!serves2(view) || view.status !== "running") return null;
+ const trimmed = text.trim();
+ const send = () => {
+  setUnknown(false);
+  tell.mutate(trimmed, { onSuccess: answer => { setSent(earlier => [...earlier, { text: trimmed, answer }].slice(-5));setText(""); }, onError: error => { setUnknown(saveOutcomeUnknown(error)); } });
+ };
+ const refused = tell.isError && !unknown && tell.error instanceof ApiError ? tell.error : undefined;
+ return <Stack gap="xs" data-testid="run-message">
+  <Title order={4}>{RUN.tellTitle}</Title>
+  <Textarea label={RUN.tellLabel} description={RUN.tellHelp} value={text} maxLength={RUN_MESSAGE_MAX} rows={3} onChange={event => { setText(event.currentTarget.value); }} data-testid="run-message-text" />
+  <Group><Button size="xs" loading={tell.isPending} disabled={trimmed === ""} onClick={send} data-testid="run-message-send">{tell.isPending ? RUN.tellSending : RUN.tellSend}</Button></Group>
+  {sent.map((one, index) => <Text key={`m${String(index)}`} size="sm" role="status" data-testid="run-message-sent" data-state={one.answer.state}>
+   <Text span fw={600}>{one.answer.state === "not_delivered" ? RUN.tellNotDelivered : one.answer.state === "queued" ? RUN.tellQueued : RUN.tellDelivered}</Text>{one.answer.reason === undefined ? "" : ": "}{one.answer.reason === undefined ? null : <VisibleText text={one.answer.reason} />} <Text span c="dimmed"><VisibleText text={one.text} /></Text>
+  </Text>)}
+  {unknown && <Alert color="yellow" title={WORDS.notConfirmed} role="alert" data-testid="run-message-unknown"><Text size="sm">{RUN.tellUnknown}</Text></Alert>}
+  {refused !== undefined && <Alert color="red" role="alert" data-testid="run-message-refused"><Stack gap={2}><Text size="sm"><VisibleText text={refused.message} /></Text>{refused.code === "SESSION_LEVEL_REQUIRED" && <Text size="sm" data-testid="run-message-stop-first">{RUN.tellStopFirst}</Text>}</Stack></Alert>}
+  {tell.isError && !unknown && refused === undefined && <Alert color="red" role="alert" data-testid="run-message-failed"><Text size="sm">{RUN.tellFailed}</Text></Alert>}
+ </Stack>;
+}
+
+/** The end of the run in Code's fixed words: what each repository proved, and what a person does next. Cloud words only the labels. */
+export function ReportBlock({ report }: { report: RunReport }) {
+ return <Stack gap="sm" data-testid="run-report">
+  <Title order={4}>{RUN.reportTitle}</Title>
+  {report.validation.length > 0 && <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="run-report-table">
+   <Table.Thead><Table.Tr><Table.Th>{WORDS.repo}</Table.Th><Table.Th>{RUN.reportInstall}</Table.Th><Table.Th>{RUN.reportChecks}</Table.Th><Table.Th>{RUN.reportCopy}</Table.Th><Table.Th>{RUN.reportSources}</Table.Th></Table.Tr></Table.Thead>
+   <Table.Tbody>{report.validation.map(row => <Table.Tr key={row.repo} data-testid={`run-report-${row.repo}`}>
+    <Table.Td fw={600}><VisibleText text={row.repo} /></Table.Td>
+    <Table.Td>{RUN.install[row.install] ?? RUN.install["not_run"]}</Table.Td>
+    <Table.Td>{RUN.checks(row.checks.passed, row.checks.total, row.checks.failed, row.checks.slow)}</Table.Td>
+    <Table.Td>{RUN.cleanCopy[row.cleanCopy]}</Table.Td>
+    <Table.Td>{row.sources === "" ? <VisuallyHidden>none</VisuallyHidden> : <VisibleText text={row.sources} />}</Table.Td>
+   </Table.Tr>)}</Table.Tbody>
+  </Table></Table.ScrollContainer>}
+  {report.actionRequired.length === 0 ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>
+   : <Stack gap={4} data-testid="run-report-actions"><Text size="sm" fw={600}>{RUN.reportNext}</Text>{report.actionRequired.map((action, index) => <Text key={`${action.repo}:${String(index)}`} size="sm" data-fix={action.fix} data-testid={`run-action-${action.repo}`}>
+    <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={action.words} />
+   </Text>)}</Stack>}
+ </Stack>;
+}

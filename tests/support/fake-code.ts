@@ -567,13 +567,25 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   // ENV-UI PR1 (Code API 1.7, ENVREC and SCAN): each project's saved Environment per repository (`GET/PUT /v1/dev/projects/{p}/environment[/{repo}]`) and the free scan (`.../environment/scan?repo=`). Set by the specs through
   // /__fake/environment: the repositories' states, the scan answer per repository (or a refusal, e.g. 404 as a Code without the scan answers), and `failRead` / `failPut`. Every save that arrives is kept in `puts`. Code's rules are kept:
   // anyone who may use the project reads, a company admin or the project's administrator saves, a save over another revision than the current one is CHANGE_STALE.
-  interface FakeEnvironment { repos: Map<string, Record<string, unknown>>; scans: Map<string, { status?: number; body: unknown }>; puts: Array<{ repo: string; body: unknown; person: string }>; failRead?: FakeFailure; failPut?: FakeFailure; /** The Get ready run (Code API 1.10): its read, what it reads after a start, the commands it ran, and the starts and stops that arrived. */ run?: Record<string, unknown>; afterStart?: Record<string, unknown>; journal?: unknown; failStart?: FakeFailure; starts: unknown[]; stops: unknown[] }
+  interface FakeEnvironment { repos: Map<string, Record<string, unknown>>; scans: Map<string, { status?: number; body: unknown }>; puts: Array<{ repo: string; body: unknown; person: string }>; failRead?: FakeFailure; failPut?: FakeFailure; /** The Get ready run (Code API 1.10): its read, what it reads after a start, the commands it ran, and the starts and stops that arrived. */ run?: Record<string, unknown>; afterStart?: Record<string, unknown>; journal?: unknown; failStart?: FakeFailure; /** PR2b (SESSION-2): what a start answers (a Continue says what it kept), the messages to the run that arrived, and what Code answers to one (a delivery, or a refusal). */ startAnswer?: Record<string, unknown>; messages: Array<{ session: string; body: unknown; person: string }>; messageAnswer?: { status: number; body: unknown }; starts: unknown[]; stops: unknown[] }
   const environments = new Map<string, FakeEnvironment>();
   const NOT_SET_UP_WORDS = "No setup is saved for this repository yet. Run Get ready to save one.";
   const environmentOf = (name: string): FakeEnvironment => {
     let one = environments.get(name);
-    if (one === undefined) { one = { repos: new Map((project(name)?.repositories ?? []).map((entry) => [entry.name, { repo: entry.name, state: "not_set_up", words: NOT_SET_UP_WORDS }] as const)), scans: new Map(), puts: [], starts: [], stops: [] }; environments.set(name, one); }
+    if (one === undefined) { one = { repos: new Map((project(name)?.repositories ?? []).map((entry) => [entry.name, { repo: entry.name, state: "not_set_up", words: NOT_SET_UP_WORDS }] as const)), scans: new Map(), puts: [], messages: [], starts: [], stops: [] }; environments.set(name, one); }
     return one;
+  };
+  // PR2b: Code's own messages route (`POST /v1/app/sessions/{session}/messages`), for the session of a project's run. A message is kept in `messages`; Code's rule is kept: only a project administrator or a company owner or admin sends.
+  const sessionMessageAnswer = (path: string, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
+    const match = /^\/v1\/app\/sessions\/(ses_[0-9a-z]{20})\/messages$/u.exec(path);
+    if (match === null) return undefined;
+    const found = [...environments].find(([, one]) => one.run?.["sessionId"] === match[1]);
+    if (found === undefined) return failure(404, "NOT_FOUND", "There is no such session.");
+    const [name, one] = found;
+    one.messages.push({ session: match[1]!, body, person: person.key });
+    if (one.messageAnswer !== undefined) return one.messageAnswer;
+    if (!person.administrator && roleIn(person, name) !== "administrator") return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "not_delivered", at: now().toISOString(), reason: "Only a project administrator can message a getting-ready run." } } };
+    return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "delivered", at: now().toISOString() } } };
   };
   const environmentAnswer = (method: string, path: string, search: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
     const match = /^\/v1\/dev\/projects\/([^/]+)\/environment(?:\/([^/]+(?:\/[^/]+)?))?$/u.exec(path);
@@ -599,7 +611,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
         one.starts.push(body);
         if (one.failStart !== undefined) return failure(one.failStart.status, one.failStart.code, one.failStart.message);
         if (one.afterStart !== undefined) one.run = one.afterStart;
-        return { status: 202, body: { sessionId: "run-1", taskId: "run-1", repos: [] } };
+        return { status: 202, body: one.startAnswer ?? { sessionId: "run-1", taskId: "run-1", repos: [] } };
       }
       one.stops.push(body);
       one.run = { ...one.run, status: "stopped" };
@@ -2115,14 +2127,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           // ENV-UI PR1: sets one project's pretend Environment: `repos` (each row as Code serves it), `scans` (repo -> { status?, body }), `failRead`, `failPut`; `read: true` answers the saves that arrived.
           const given = JSON.parse(await readBody(request)) as Record<string, unknown>;
           if (typeof given["project"] !== "string" || project(given["project"]) === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "project" } });
-          if (given["read"] === true) { const seen = environmentOf(given["project"]); return send(200, { puts: seen.puts, starts: seen.starts, stops: seen.stops }); }
+          if (given["read"] === true) { const seen = environmentOf(given["project"]); return send(200, { puts: seen.puts, starts: seen.starts, stops: seen.stops, messages: seen.messages }); }
           environments.delete(given["project"]);
           const one = environmentOf(given["project"]);
           if (Array.isArray(given["repos"])) one.repos = new Map((given["repos"] as Array<Record<string, unknown>>).map((row) => [String(row["repo"]), row] as const));
           if (typeof given["scans"] === "object" && given["scans"] !== null) one.scans = new Map(Object.entries(given["scans"] as Record<string, { status?: number; body: unknown }>));
           for (const key of ["failRead", "failPut", "failStart"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as FakeFailure;
-          for (const key of ["run", "afterStart"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as Record<string, unknown>;
+          for (const key of ["run", "afterStart", "startAnswer"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as Record<string, unknown>;
           if (given["journal"] !== undefined) one.journal = given["journal"];
+          if (typeof given["messageAnswer"] === "object" && given["messageAnswer"] !== null) one.messageAnswer = given["messageAnswer"] as { status: number; body: unknown };
           return send(200, { project: given["project"] });
         }
         if (method === "POST" && url.pathname === "/__fake/wiki") {
@@ -2416,6 +2429,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (who === undefined && /\/intake\/updates$/u.test(url.pathname)) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
           if (updateAnswer !== undefined) return send(updateAnswer.status, updateAnswer.body);
           if (answer !== undefined) return send(answer.status, answer.body);
+        }
+        if (method === "POST" && /^\/v1\/app\/sessions\/ses_[0-9a-z]{20}\/messages$/u.test(url.pathname)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = sessionMessageAnswer(url.pathname, who, parsed);
+          if (answered !== undefined) return send(answered.status, answered.body);
         }
         if (url.pathname.startsWith("/v1/dev/projects/") && /\/environment(?:\/|$)/u.test(url.pathname)) {
           const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];

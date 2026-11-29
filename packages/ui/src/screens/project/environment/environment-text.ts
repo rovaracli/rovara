@@ -69,4 +69,23 @@ export const RUN = {
  costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to $${(run / 100).toFixed(2)} for the run, $${(repo / 100).toFixed(2)} per repository.`,
  terminal: "Terminal (view)", terminalNone: "No commands have run yet.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
+ // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.
+ continue: "Continue", continuing: "Continuing",
+ // `continue.repos` is at least what a Continue runs (a repository whose code, saved setup or machine image changed runs too), so the words say "at least"; the start's own answer is the truth afterwards.
+ continueLeft: (names: readonly string[]) => `Continue runs at least ${String(names.length)} ${names.length === 1 ? "repository" : "repositories"}: ${names.join(", ")}.`,
+ continueKept: "Repositories that already worked, with the same code and setup, are kept and cost nothing.",
+ continueCost: (run: number, repo: number) => `Uses your AI budget only if an install step needs fixing: up to $${(run / 100).toFixed(2)} for this Continue, at most $${(repo / 100).toFixed(2)} of it on one repository.`,
+ continued: (running: number, kept: number) => `Continuing: ${String(running)} to run, ${String(kept)} kept from the earlier run.`,
+ noteLabel: "Note for Rovara (optional)", noteHelp: "Rovara reads it if it has to fix an install step. Up to 500 characters.",
+ aiBoth: (now: number, before: number) => `AI used: $${(now / 100).toFixed(2)} in this run, $${(before / 100).toFixed(2)} before.`,
+ kept: "Kept from the earlier run", stillWorks: "Still works, nothing to save", differs: "Different from the saved setup",
+ tellTitle: "Tell Rovara", tellLabel: "Message for Rovara", tellSend: "Send", tellSending: "Sending",
+ tellHelp: "Say what to try on a repository that fails, such as another package manager or a working folder. It can't change limits, open addresses or take secrets.",
+ tellDelivered: "Delivered", tellNotDelivered: "Not delivered", tellQueued: "Sent, not confirmed yet", tellFailed: "Couldn't send. Try again.", tellStopFirst: "To change what Rovara does, press Stop, then Continue with a note.",
+ tellUnknown: "Rovara didn't hear back, so it may have got your message. Look at the run before you send it again.",
+ reportTitle: "Report", reportNothing: "Nothing is left to do.", reportNext: "What to do next", reportInstall: "Install", reportChecks: "Checks", reportCopy: "Clean copy", reportSources: "Where the lines came from",
+ install: { passed: "Install lines passed", failed: "Install lines failed", not_checked: "Install lines not checked", not_run: "Install lines not run" } as Readonly<Record<string, string>>,
+ cleanCopy: { checked: "Checked on a clean copy", not_checked: "Not checked on a clean copy" } as Readonly<Record<string, string>>,
+ checks: (passed: number, total: number, failed: number, slow: number) => total === 0 ? "No checks" : `${String(passed)} of ${String(total)} ${total === 1 ? "check" : "checks"} passed${failed > 0 ? `, ${String(failed)} failed` : ""}${slow > 0 ? `, ${String(slow)} slow` : ""}`,
+ fix: { ask: "Needs you", update: "Update with Rovara", save: "Save", code_change: "Change the code", continue: "Continue" } as Readonly<Record<string, string>>,
 } as const;

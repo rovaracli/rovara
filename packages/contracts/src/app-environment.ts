@@ -90,11 +90,16 @@ export function environmentSaveFrom(current: Pick<EnvironmentRevisionView, "chec
 
 // ---- The Get ready run (ENV-UI PR2): Code API 1.10 `environment.session` rows, a HAND COPY of Code's `packages/code-api/src/environment-session.ts` readers (SESSION-1). Tolerant: unknown members pass through,
 // an unknown enum word reads as a safe default. The run's drafts are proposals: nothing is saved until the person saves each with `PUT .../environment/{repo}`.
+// PR2b (SESSION-2, Code API 1.11 as numbered today; the batch may renumber it): `summary`, `report`, `continue`, per-row `baseRevision` / `change` / `carriedFrom`, `cost.earlierAiCents`, and the start's `continueOf` / `note`.
+// The page never tests a version number: it asks `serves2(view)`, which is true when Code's read carries the `continue` member (an older Code has none, so every new control stays hidden).
 export const RUN_STATUSES = ["none", "running", "done", "stopped", "failed"] as const;
 export const RUN_READINESS_KEYS = ["ready", "works_with_limits", "needs_you", "failed", "getting_ready", "not_started"] as const;
 export type RunReadinessKey = (typeof RUN_READINESS_KEYS)[number];
-/** The most the AI may spend in a run and on each repository: Code's fixed numbers (`SESSION_BUDGET_CENTS`, not a setting), copied so the cost can be said before Get ready is pressed. */
+/** The most the AI may spend in a run (one press of Get ready or Continue) and on each repository: Code's fixed numbers (`SESSION_BUDGET_CENTS`, not a setting), copied so the cost can be said before the press (a hand copy until Code's package is installable). */
 export const RUN_BUDGET_CENTS = { run: 300, repo: 100 } as const;
+export const RUN_CHANGES = ["new", "same_as_saved", "differs_from_saved"] as const;
+/** What a person does next about a repository, as Code names it (the words are Code's; these are only the kinds). */
+export const RUN_FIX_KINDS = ["ask", "update", "save", "code_change", "continue"] as const;
 export const RUN_ASK_KINDS = ["token", "secret", "address", "version", "choice"] as const;
 const RunSource = z.object({ kind: z.string(), file: z.string().optional().catch(undefined), quote: z.string().optional().catch(undefined) }).passthrough().catch({ kind: "unknown" });
 const RunLine = z.object({ text: z.string().min(1), source: RunSource.optional() }).passthrough();
@@ -119,11 +124,33 @@ export const RunRepoReaderSchema = z.object({
     return { ...draft, install, checks, damaged: install.length !== draft.install.length || checks.length !== draft.checks.length };
   }).optional().catch(undefined),
   verified: z.boolean().optional().catch(undefined),
+  /** The saved revision this row was made against (absent when nothing was saved: 0). A Save of the row is over this revision, never the one on screen. */
+  baseRevision: z.number().int().min(0).optional().catch(undefined),
+  /** How the row's lines compare with what is saved. Words read `undefined` when Code sent a new one. */
+  change: z.enum(RUN_CHANGES).optional().catch(undefined),
+  /** The earlier run this row was kept from (Continue): the repository was not run again. */
+  carriedFrom: z.string().optional().catch(undefined),
   asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined) }).passthrough()).catch([]),
   notes: z.array(z.string()).catch([]),
   aiCents: z.number().catch(0),
 }).passthrough();
 export type RunRepoView = z.infer<typeof RunRepoReaderSchema>;
+const RunSummary = z.object({
+  ready: z.number().catch(0), worksWithLimits: z.number().catch(0), needsYou: z.number().catch(0), failed: z.number().catch(0), notStarted: z.number().catch(0), gettingReady: z.number().catch(0), total: z.number().catch(0), headline: z.string().catch(""),
+}).passthrough();
+/** The end of a run in Code's fixed words: the headline, what each repository proved, and what a person does next. Cloud draws it and words none of it. */
+export const RunReportReaderSchema = z.object({
+  headline: z.string().catch(""),
+  validation: z.array(z.object({
+    repo: z.string(),
+    install: z.enum(["passed", "failed", "not_checked", "not_run"]).catch("not_run"),
+    checks: z.object({ passed: z.number().catch(0), failed: z.number().catch(0), slow: z.number().catch(0), notRun: z.number().catch(0), total: z.number().catch(0) }).passthrough().catch({ passed: 0, failed: 0, slow: 0, notRun: 0, total: 0 }),
+    cleanCopy: z.enum(["checked", "not_checked"]).catch("not_checked"),
+    sources: z.string().catch(""),
+  }).passthrough()).catch([]),
+  actionRequired: z.array(z.object({ repo: z.string(), fix: z.enum(RUN_FIX_KINDS).catch("continue"), words: z.string().catch("") }).passthrough()).catch([]),
+}).passthrough();
+export type RunReport = z.infer<typeof RunReportReaderSchema>;
 export const RunViewReaderSchema = z.object({
   status: z.enum(RUN_STATUSES).catch("failed"),
   sessionId: z.string().optional().catch(undefined),
@@ -133,11 +160,41 @@ export const RunViewReaderSchema = z.object({
   failure: z.string().optional().catch(undefined),
   todos: z.array(z.object({ id: z.string(), label: z.string(), state: z.enum(["todo", "doing", "done", "skipped"]).catch("todo") }).passthrough()).catch([]),
   repos: z.array(RunRepoReaderSchema).catch([]),
-  cost: z.object({ aiCents: z.number().catch(0) }).passthrough().catch({ aiCents: 0 }),
+  /** How the run was started: the first press, or again (a person's press after a run). Read as a word only. */
+  reason: z.string().optional().catch(undefined),
+  /** Counts by readiness and the one headline sentence (Code's words). Absent from an older Code. */
+  summary: RunSummary.optional().catch(undefined),
+  /** The end of the run, once it is not going. Absent from an older Code and while the run goes. */
+  report: RunReportReaderSchema.optional().catch(undefined),
+  /** Press Continue to run the repositories that are not finished. `repos` is AT LEAST what a Continue runs (a ready repository whose code, saved setup or machine image changed runs too): the start's answer is the truth.
+   * ABSENT from a Code that does not serve Continue: that absence, not a version number, is what hides the new controls. A member that does not read counts as absent. */
+  continue: z.object({ available: z.boolean().catch(false), repos: z.array(z.string()).catch([]) }).passthrough().optional().catch(undefined),
+  cost: z.object({ aiCents: z.number().catch(0), earlierAiCents: z.number().optional().catch(undefined) }).passthrough().catch({ aiCents: 0 }),
 }).passthrough();
 export type RunView = z.infer<typeof RunViewReaderSchema>;
-export const RunStartedReaderSchema = z.object({ sessionId: z.string(), taskId: z.string() }).passthrough();
-export const RunStartBodySchema = z.object({ requestId: z.string().uuid(), repos: z.array(z.string()).min(1).optional() }).strict();
+/** Whether this Code serves the SESSION-2 run (Continue, the report, messages): its read carries the `continue` member. Never a version number. */
+export const serves2 = (view: Pick<RunView, "continue"> | undefined): boolean => view?.continue !== undefined;
+export const RunStartedReaderSchema = z.object({
+  sessionId: z.string(), taskId: z.string(),
+  repos: z.array(z.object({ repo: z.string() }).passthrough()).optional().catch(undefined),
+  /** The repositories kept from the earlier run (a Continue): they are not run again. */
+  carried: z.array(z.object({ repo: z.string() }).passthrough()).optional().catch(undefined),
+}).passthrough();
+/** `continueOf`: the project's last run, which this press continues; `note`: what the person typed with the press (1 to 500 characters, never text a program made). An older Code refuses both. */
+export const RUN_NOTE_MAX = 500;
+export const RunStartBodySchema = z.object({
+  requestId: z.string().uuid(), repos: z.array(z.string()).min(1).optional(),
+  continueOf: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u).optional(), note: z.string().min(1).max(RUN_NOTE_MAX).optional(),
+}).strict();
+/** A message to a run that is going (Code's own messages route; Cloud sends it to the run's session, read from Code, never one the browser names). */
+export const RUN_MESSAGE_MAX = 2000;
+export const RunMessageBodySchema = z.object({ requestId: z.string().uuid(), text: z.string().min(1).max(RUN_MESSAGE_MAX) }).strict();
+/** What Code answered to a message, rebuilt from the members the page draws: where it stands and Code's words for why. */
+export const RunMessageAnswerSchema = z.object({
+  state: z.enum(["queued", "delivered", "not_delivered"]).catch("queued"),
+  reason: z.string().optional().catch(undefined),
+});
+export type RunMessageAnswer = z.infer<typeof RunMessageAnswerSchema>;
 export const RunStopBodySchema = z.object({ requestId: z.string().uuid() }).strict();
 export const RunJournalReaderSchema = z.object({
   entries: z.array(z.object({ n: z.number(), command: z.string(), exitCode: z.number().nullable().optional().catch(undefined), tail: z.string().optional().catch(undefined), timedOut: z.boolean().optional().catch(undefined) }).passthrough()).catch([]),
