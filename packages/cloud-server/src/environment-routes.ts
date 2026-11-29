@@ -41,7 +41,10 @@ const RUN_ROUTES: readonly Route[] = [
       const request = RunStartBodySchema.safeParse(body);
       if (!request.success) return failure(400, "CONFIG_INVALID", "The request is not valid.");
       const started = RunStartedReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session`, { method: "POST", body: request.data }));
-      return started.success ? { status: 200, body: started.data } : UNREADABLE;
+      if (started.success) return { status: 200, body: started.data };
+      // Code answered 2xx, so the run did start: an answer that does not read is an unknown outcome, never "could not be read".
+      const unknown = codeOutcomeUnknown();
+      return { status: unknown.status, body: unknown.body };
     },
   },
   {
@@ -52,7 +55,9 @@ const RUN_ROUTES: readonly Route[] = [
       const request = RunStopBodySchema.safeParse(body);
       if (!request.success) return failure(400, "CONFIG_INVALID", "The request is not valid.");
       const view = RunViewReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/stop`, { method: "POST", body: request.data }));
-      return view.success ? { status: 200, body: view.data } : UNREADABLE;
+      if (view.success) return { status: 200, body: view.data };
+      const unknown = codeOutcomeUnknown();
+      return { status: unknown.status, body: unknown.body };
     },
   },
   {

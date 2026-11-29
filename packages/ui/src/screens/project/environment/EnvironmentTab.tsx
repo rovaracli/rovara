@@ -13,12 +13,13 @@ import { NotFound } from "../../../shell/NotFound.js";
 import { GetReady } from "./GetReady.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
+import { RUN_BUDGET_CENTS } from "@agentx/contracts/web";
 import { RUN, WORDS, headline } from "./environment-text.js";
 
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 export function EnvironmentTab({ project, canEdit, canStartWork }: { project: string; canEdit: boolean; canStartWork: boolean }) {
  const read = useEnvironment(project), run = useEnvironmentRun(project), controls = useRunControls(project), query = useQueryClient();
- const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>();
+ const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
  const { data, staleSince } = servedReadState(read);
  if (read.isPending) return <Skeleton label={WORDS.loading} />;
  if (data === undefined) {
@@ -28,7 +29,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
  const stale = staleSince !== undefined, saves = data.repos.filter(repo => repo.state === "set_up").length, repo = data.repos.find(one => one.repo === open?.repo);
  const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void read.refetch(); };
  // A Code that does not serve the run (an older one) shows nothing of it; any other failure of the run's read is not guessed at.
- const runServed = !(run.isError && scanAbsent(run.error)), runView = run.data, running = runView?.status === "running";
+ const runServed = !(run.isError && scanAbsent(run.error)), runView = run.data, running = runView?.status === "running", runReady = run.isSuccess || runView !== undefined;
  return <Stack gap="lg">
   <Paper withBorder component="section" p="lg" data-testid="environment-tab" aria-label={WORDS.title}>
    <Stack gap="md">
@@ -37,9 +38,10 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
       <Title order={2}>{WORDS.title}</Title>
       <Text data-testid="environment-headline">{headline(saves, data.repos.length)}</Text>
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
+      {canEdit && runServed && runReady && !running && <Text size="sm" c="dimmed" data-testid="environment-ai-cost">{RUN.costBefore(RUN_BUDGET_CENTS.run, RUN_BUDGET_CENTS.repo)}</Text>}
      </Stack>
      <Group gap="sm">
-      {canEdit && runServed && <Button loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : saves > 0 ? RUN.again : RUN.start}</Button>}
+      {canEdit && runServed && runReady && <Button loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : saves > 0 ? RUN.again : RUN.start}</Button>}
       {canStartWork && <Button component={Link} to={`/app/projects/${encodeURIComponent(project)}#start-work`} variant="default" data-testid="environment-start">{WORDS.startTask}</Button>}
      </Group>
     </Group>
@@ -50,11 +52,11 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
     <RepoTable repos={data.repos} canEdit={canEdit} disabled={stale} onOpen={name => { setSaved(undefined);setOpen({ repo: name }); }} />
    </Stack>
   </Paper>
-  {runServed && runView !== undefined && runView.status !== "none" && <GetReady project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} onChanged={reread}
+  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread}
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}
-    onSaved={revision => { setSaved(WORDS.saved(repo.repo, revision));setOpen(undefined); }} onChanged={reread} />}
+    onSaved={revision => { setSaved(WORDS.saved(repo.repo, revision));setReviewed(new Set([...reviewed, repo.repo]));setOpen(undefined); }} onChanged={reread} />}
   </Drawer>
  </Stack>;
 }

@@ -153,6 +153,7 @@ test("the owner presses Get ready, reads what Rovara proposes for each repositor
   await env.getReady.click();
   await expect(env.run).toBeVisible();
   await expect(page.getByTestId("run-todo-count")).toHaveText("3 of 3 to-dos done");
+  await expect(page.getByTestId("run-draft-web")).toContainText("passed (took 12 s)");
   await expect(page.getByTestId("run-repo-web")).toContainText("Ready");
   await expect(page.getByTestId("run-repo-api")).toContainText("Works with limits");
   await expect(page.getByTestId("run-draft-web")).toContainText("npm run build from the CI file .github/workflows/ci.yml");

@@ -1,8 +1,8 @@
 // ENV-UI PR1: a project's saved Environment, one record per repository. Reads and saves go through Cloud to Code (Code API 1.7); Code decides who may save and says why a save is refused.
 // A save is sent once, never retried: when its outcome is not known the screen re-reads (`check`) and compares, it never sends again.
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView } from "@agentx/contracts/web";
+import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { ApiError } from "./errors.js";
 import { createApiClient } from "./client.js";
@@ -19,7 +19,7 @@ export function createEnvironmentApi(host: AppHost) {
   run: (project: string) => api.get(base(project) + "/session", RunViewReaderSchema),
   start: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session", { requestId }, RunStartedReaderSchema, NEVER),
   stop: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session/stop", { requestId }, RunViewReaderSchema, NEVER),
-  journal: (project: string) => api.get(base(project) + "/session/journal?after=0", RunJournalReaderSchema),
+  journal: (project: string, after: number) => api.get(base(project) + "/session/journal?after=" + String(after), RunJournalReaderSchema),
   save: (project: string, repo: string, body: EnvironmentSaveRequest) => api.sendAnswer("PUT", base(project) + "/" + encodeURIComponent(repo), body, EnvironmentSavedReaderSchema, NEVER),
  };
 }
@@ -43,18 +43,30 @@ export const runKey = (project: string) => ["environment", project, "run"] as co
 /** The run, read again every few seconds while it goes (Code raises no event for it yet). A Code without the run answers 404 or 501: `scanAbsent` says so and the page draws nothing of it. */
 export function useEnvironmentRun(project: string) {
  const api = useEnvironmentApi();
- return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), refetchInterval: query => query.state.data?.status === "running" ? 3000 : false });
+ // While a run goes: every 3 s, and after a failed read slower and slower (up to 30 s), so a broken connection is not hammered.
+ return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), refetchInterval: query => query.state.data?.status !== "running" ? false : query.state.status === "error" ? Math.min(30_000, 3000 * 2 ** query.state.fetchFailureCount) : 3000 });
 }
+/** The commands the run ran. Each read asks only for what came after the last one it has (`after=<n>`), and one more read is made when the run ends so its last commands appear. */
 export function useRunJournal(project: string, enabled: boolean, running: boolean) {
- const api = useEnvironmentApi();
- return useQuery({ queryKey: [...runKey(project), "journal"], enabled, queryFn: () => api.journal(project), refetchInterval: running ? 3000 : false });
+ const api = useEnvironmentApi(), seen = useRef<{ entries: RunJournal["entries"]; hosts: RunJournal["hosts"] }>({ entries: [], hosts: [] });
+ const read = useQuery({
+  queryKey: [...runKey(project), "journal"], enabled, refetchInterval: running ? 3000 : false,
+  queryFn: async () => {
+   const last = seen.current.entries.at(-1)?.n ?? 0, next = await api.journal(project, last);
+   seen.current = { entries: [...seen.current.entries, ...next.entries.filter(entry => entry.n > last)], hosts: next.hosts };
+   return seen.current;
+  },
+ });
+ const wasRunning = useRef(running);
+ useEffect(() => { if (wasRunning.current && !running && enabled) void read.refetch(); wasRunning.current = running; }, [running, enabled, read]);
+ return read;
 }
 /** Start or stop the run. Each press sends its own request id once; the run is read again afterwards. */
 export function useRunControls(project: string) {
  const api = useEnvironmentApi(), query = useQueryClient();
  const after = () => query.invalidateQueries({ queryKey: runKey(project) });
  return {
-  start: useMutation({ mutationFn: () => api.start(project, crypto.randomUUID()), onSuccess: after }),
-  stop: useMutation({ mutationFn: () => api.stop(project, crypto.randomUUID()), onSuccess: after }),
+  start: useMutation({ mutationFn: () => api.start(project, crypto.randomUUID()), onSettled: after }),
+  stop: useMutation({ mutationFn: () => api.stop(project, crypto.randomUUID()), onSettled: after }),
  };
 }
