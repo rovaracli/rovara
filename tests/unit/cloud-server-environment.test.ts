@@ -164,9 +164,11 @@ describe("Environment routes: Continue, the report and messages (Code API 1.11 a
     const c = context(() => { throw new CodeError(400, { error: { code: "CONFIG_INVALID", message: "The request is not valid." } }); }, { body: { requestId: id, continueOf: "t1" } });
     await expect(RUN_START!.answer(c.ctx)).rejects.toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID" } } });
   });
+  // Code takes a lower-case request id only; the id has hex letters so lower-casing it is a real change.
+  const MIXED = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE";
   const sequence = (...replies: unknown[]) => {
     const json = vi.fn(async () => { const next = replies.shift(); if (next instanceof Error) throw next; return next; });
-    return { ctx: { client: { json }, session: { accessToken: "person" }, params: ["payments"], query: new URLSearchParams(""), body: { requestId: id.toUpperCase(), text: "use pnpm" } } as unknown as RouteContext, json };
+    return { ctx: { client: { json }, session: { accessToken: "person" }, params: ["payments"], query: new URLSearchParams(""), body: { requestId: MIXED, text: "use pnpm" } } as unknown as RouteContext, json };
   };
   it("message: reads the run first, sends the person's words ONCE to the session Code names (never one from the request) as a steer, and answers Code's delivery", async () => {
     const c = sequence({ ...view, status: "running" }, { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", delivery: { state: "delivered", at: "2026-11-29T13:00:00.000Z", reason: "kept for the next fix" } });
@@ -174,14 +176,27 @@ describe("Environment routes: Continue, the report and messages (Code API 1.11 a
     expect(answer).toEqual({ status: 200, body: { state: "delivered", reason: "kept for the next fix" } });
     expect(c.json).toHaveBeenCalledTimes(2);
     expect(c.json).toHaveBeenNthCalledWith(1, expect.anything(), "/v1/dev/projects/payments/environment/session");
-    expect(c.json).toHaveBeenNthCalledWith(2, expect.anything(), `/v1/app/sessions/${SESSION}/messages`, { method: "POST", body: { requestId: id, kind: "steer", text: "use pnpm" } });
+    expect(c.json).toHaveBeenNthCalledWith(2, expect.anything(), `/v1/app/sessions/${SESSION}/messages`, { method: "POST", body: { requestId: MIXED.toLowerCase(), kind: "steer", text: "use pnpm" } });
   });
-  it("message: a run that is not going, or a session id that is not Code's, sends nothing", async () => {
-    for (const run of [{ ...view, status: "done" }, { ...view, status: "running", sessionId: "../x" }, { ...view, status: "running", sessionId: undefined }]) {
+  it("message: a run that is not going sends nothing and says so; a run that is going with no usable session sends nothing and says Stop, then Continue with a note", async () => {
+    const notGoing = sequence({ ...view, status: "done" });
+    const stopped = await MESSAGE.answer(notGoing.ctx);
+    expect(stopped).toMatchObject({ status: 409 });
+    expect(JSON.stringify(stopped.body)).toContain("not getting this project ready");
+    expect(notGoing.json).toHaveBeenCalledTimes(1);
+    for (const run of [{ ...view, status: "running", sessionId: "../x" }, { ...view, status: "running", sessionId: "a1b2c3" }, { ...view, status: "running", sessionId: undefined }]) {
       const c = sequence(run);
-      expect(await MESSAGE.answer(c.ctx)).toMatchObject({ status: 409 });
+      const answer = await MESSAGE.answer(c.ctx);
+      expect(answer).toMatchObject({ status: 409 });
+      expect(JSON.stringify(answer.body)).toContain("Press Stop, then Continue with a note.");
       expect(c.json).toHaveBeenCalledTimes(1);
     }
+  });
+  it("message: Code's 'There is no such session.' (the person holds no level on it) becomes fixed words; any other refusal is unchanged", async () => {
+    const hidden = sequence({ ...view, status: "running" }, new CodeError(404, { error: { code: "NOT_FOUND", message: "There is no such session." } }));
+    expect(await MESSAGE.answer(hidden.ctx)).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: "Rovara Code doesn't let you message this run." } } });
+    const other = sequence({ ...view, status: "running" }, new CodeError(404, { error: { code: "NOT_FOUND", message: "something else" } }));
+    await expect(MESSAGE.answer(other.ctx)).rejects.toMatchObject({ status: 404 });
   });
   it("message: a refusal of Code reaches the person unchanged, a delivery Code says it did not make is told as such, and a body that is not a message never reaches Code", async () => {
     const refused = sequence({ ...view, status: "running" }, new CodeError(403, { error: { code: "SESSION_LEVEL_REQUIRED", message: "You need to be able to use this session." } }));

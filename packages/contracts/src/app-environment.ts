@@ -174,6 +174,10 @@ export const RunViewReaderSchema = z.object({
 export type RunView = z.infer<typeof RunViewReaderSchema>;
 /** Whether this Code serves the SESSION-2 run (Continue, the report, messages): its read carries the `continue` member. Never a version number. */
 export const serves2 = (view: Pick<RunView, "continue"> | undefined): boolean => view?.continue !== undefined;
+/** Code's session id (`ses_` and 20 characters): the only form a message to the run is sent to. The one copy for Cloud's route, its `codeSessionOf` and the page. */
+export const CODE_SESSION_ID = /^ses_[0-9a-z]{20}$/u;
+/** Whether a message can be sent to this run now: Code serves it, the run is going, and Code's read names a usable session. The page hides the box by this; the route checks the same. */
+export const mayMessage = (view: Pick<RunView, "continue" | "status" | "sessionId">): boolean => serves2(view) && view.status === "running" && view.sessionId !== undefined && CODE_SESSION_ID.test(view.sessionId);
 export const RunStartedReaderSchema = z.object({
   sessionId: z.string(), taskId: z.string(),
   repos: z.array(z.object({ repo: z.string() }).passthrough()).optional().catch(undefined),

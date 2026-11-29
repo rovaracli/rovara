@@ -60,7 +60,7 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
 
 /** What happened to a repository's save in this panel. `newer`: a refusal said a newer setup is saved, so nothing is saved here until the person has read it in Review. */
 type Result = { kind: "saved" } | { kind: "error"; message: string } | { kind: "unknown" } | { kind: "newer"; message: string };
-export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, continuing, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; onContinue: (more: { continueOf: string; note?: string }) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
+export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, continuing, continueError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; continueError?: string | undefined; onContinue: (more: { continueOf: string; note?: string }) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
  const controls = useRunControls(project), save = useSaveEnvironment(project);
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
  const running = view.status === "running", envOf = (name: string) => env.repos.find(one => one.repo === name);
@@ -88,7 +88,7 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
      <Title order={3}>{RUN.title}</Title>
      <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>
      {(view.stop ?? view.failure) !== undefined && view.status !== "running" && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
-     {(view.report?.headline ?? view.summary?.headline ?? "") !== "" && <Text size="sm" fw={600} data-testid="run-headline"><VisibleText text={view.report?.headline ?? view.summary?.headline ?? ""} /></Text>}
+     {(view.report?.headline || view.summary?.headline || "") !== "" && <Text size="sm" fw={600} data-testid="run-headline"><VisibleText text={view.report?.headline || view.summary?.headline || ""} /></Text>}
      {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
      {reconnectingAt !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="run-reconnecting">{WORDS.reconnecting(reconnectingAt)}</Text>}
     </Stack>
@@ -133,7 +133,7 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
    })}</Stack>
    {canEdit && <MessageBox project={project} view={view} />}
    {view.report !== undefined && !running && <ReportBlock report={view.report} />}
-   {canEdit && <ContinueBar view={view} disabled={disabled} pending={continuing} onContinue={onContinue} />}
+   {canEdit && <ContinueBar view={view} disabled={disabled} pending={continuing} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>
     : <Text size="sm" role="status" data-testid="run-waiting">{RUN.waitingAdmin}</Text>)}

@@ -70,7 +70,8 @@ export function useRunControls(project: string) {
  const after = () => query.invalidateQueries({ queryKey: runKey(project) });
  return {
   start: useMutation({ mutationFn: (more?: { continueOf: string; note?: string | undefined }) => api.start(project, crypto.randomUUID(), more), onSettled: after }),
-  tell: useMutation({ mutationFn: (text: string) => api.message(project, crypto.randomUUID(), text) }),
+  /** `requestId` is the caller's, so a re-send of the same words after an unknown outcome carries the same id and Code takes the message once. */
+  tell: useMutation({ mutationFn: (input: { text: string; requestId: string }) => api.message(project, input.requestId, input.text) }),
   stop: useMutation({ mutationFn: () => api.stop(project, crypto.randomUUID()), onSettled: after }),
  };
 }

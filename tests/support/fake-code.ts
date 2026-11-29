@@ -584,7 +584,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     const [name, one] = found;
     one.messages.push({ session: match[1]!, body, person: person.key });
     if (one.messageAnswer !== undefined) return one.messageAnswer;
-    if (!person.administrator && roleIn(person, name) !== "administrator") return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "not_delivered", at: now().toISOString(), reason: "Only a project administrator can message a getting-ready run." } } };
+    if (!person.administrator && roleIn(person, name) !== "administrator") return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "not_delivered", at: now().toISOString(), reason: "only a project administrator can message a getting-ready run" } } };
     return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "delivered", at: now().toISOString() } } };
   };
   const environmentAnswer = (method: string, path: string, search: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {

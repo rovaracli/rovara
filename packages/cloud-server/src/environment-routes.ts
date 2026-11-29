@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { codeOutcomeUnknown } from "./code-client.js";
+import { CODE_NO_SESSION, codeSessionOf, refusalOf } from "./core-task-actions.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 /** The shape of a save, not its rules: Code's strict schema judges every line, check and path and answers in its own words. */
@@ -22,9 +23,10 @@ const UNREADABLE = failure(502, "CODE_UNREADABLE", "The environment could not be
 const base = (project: string) => `/v1/dev/projects/${encodeURIComponent(project)}/environment`;
 
 const TASK = /^[A-Za-z0-9_-]{1,100}$/u;
-/** Code's session id (`ses_` and 20 characters): the only form a message is sent to. */
-const CODE_SESSION = /^ses_[0-9a-z]{20}$/u;
 const NOT_RUNNING = failure(409, "CONFLICT", "Rovara is not getting this project ready right now, so there is nobody to tell.");
+/** The run is going but Code's read names no usable session (Code falls back to the task id for a task with none): there is nowhere to send the words, and the honest way forward is Stop, then Continue with a note. */
+const NO_SESSION = failure(409, "CONFLICT", "Rovara can't take messages on this run. Press Stop, then Continue with a note.");
+const NO_LEVEL = failure(403, "FORBIDDEN", "Rovara Code doesn't let you message this run.");
 /** The Get ready run (ENV-UI PR2, Code API 1.10 `environment.session`): read, start, stop and the commands it ran. Code decides who may start and stop (the people who may save); a refusal passes through. */
 const RUN_ROUTES: readonly Route[] = [
   {
@@ -75,6 +77,7 @@ const RUN_ROUTES: readonly Route[] = [
     },
   },
   {
+    // NOT Cloud's `POST /v1/app/sessions/{id}/messages`: that is Cloud's own comment store (it has no record of a Get ready run and refuses steer by design). This door is project scoped and sends to CODE's session messages route.
     // A message to the run that is going. Cloud reads the run from Code (as the person), takes the session id from THAT answer (never from the request) and only while the run is going, then sends the
     // person's words once as a steer. Code decides who may send (a project administrator who can open the session) and every refusal passes through in Code's words. The answer is the delivery Code recorded.
     method: "POST", path: /^\/projects\/([^/]+)\/environment\/session\/message$/u,
@@ -85,9 +88,18 @@ const RUN_ROUTES: readonly Route[] = [
       if (!request.success) return failure(400, "CONFIG_INVALID", "The message is not valid.");
       const run = RunViewReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session`));
       if (!run.success) return UNREADABLE;
-      const target = run.data.sessionId;
-      if (run.data.status !== "running" || target === undefined || !CODE_SESSION.test(target)) return NOT_RUNNING;
-      const sent = await client.json<unknown>(session, `/v1/app/sessions/${target}/messages`, { method: "POST", body: { requestId: request.data.requestId.toLowerCase(), kind: "steer", text: request.data.text } });
+      if (run.data.status !== "running") return NOT_RUNNING;
+      const target = codeSessionOf({ taskId: run.data.taskId ?? "", ...(run.data.sessionId === undefined ? {} : { sessionId: run.data.sessionId }) });
+      if (target === undefined) return NO_SESSION;
+      let sent: unknown;
+      try {
+        sent = await client.json<unknown>(session, `/v1/app/sessions/${target}/messages`, { method: "POST", body: { requestId: request.data.requestId.toLowerCase(), kind: "steer", text: request.data.text } });
+      } catch (error) {
+        // Code hides a session from a person who holds no level on it ("There is no such session."): fixed words, the same mapping retry and close use.
+        const refusal = refusalOf(error);
+        if (refusal !== undefined && refusal.status === 404 && refusal.message === CODE_NO_SESSION) return NO_LEVEL;
+        throw error;
+      }
       const delivery = typeof sent === "object" && sent !== null ? (sent as { delivery?: unknown }).delivery : undefined;
       const answer = RunMessageAnswerSchema.safeParse(typeof delivery === "object" && delivery !== null ? delivery : { state: "queued" });
       if (answer.success) return { status: 200, body: answer.data };
