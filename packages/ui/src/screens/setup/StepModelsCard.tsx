@@ -22,6 +22,9 @@ export const STEP_MODELS_WORDS = Object.freeze({
  readError: "Couldn't load the step models. Try again.",
  saved: "Saved.",
  noPrice: "Price unavailable.",
+ priceUnknown: "Price unknown - not counted against limits until reported",
+ free: "Free, rate-limited, and the provider may keep or use your prompts.",
+ tested: "Tested",
  refused: "No offered model can run this step now. Pick another model for it.",
 });
 const W = STEP_MODELS_WORDS;
@@ -77,7 +80,8 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
    const companions = group.stage === "plan" ? ["understand", "plan"] : group.stage === "code_review" ? ["code_review", "security_review"] : [group.stage];
    const results = companions.map(stage => data.steps.find(s => s.stage === stage)).filter(s => s !== undefined);
    const runs = step.effective;
-   const price = priceText(runs?.priceUsdPerMillion);
+   const facts = runs === null ? undefined : data.facts?.[runs.model];
+   const price = facts?.priceKnown === false ? W.priceUnknown : priceText(runs?.priceUsdPerMillion);
    const current = step.setting === null ? defaultModelText(step.refused ? null : runs?.model === undefined ? null : names(runs.model)) : `Your choice: ${names(step.setting)}`;
    const stale = step.setting !== null && !data.offered.includes(step.setting) ? [{ value: step.setting, label: `${names(step.setting)} (no longer offered)`, disabled: true }] : [];
    return <Fragment key={group.stage}><li data-testid={`step-model-${group.stage}`}>
@@ -87,9 +91,9 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
      : <p><b>{group.label}</b></p>}
     {!compact && <p><VisibleText text={current} /></p>}
     {data.canChange && step.setting !== null && <Button disabled={busy} onClick={() => { void change(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
-    {(!compact || step.refused || runs === null) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
-     : <>Runs on <VisibleText text={names(runs.model)} />{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span></>}</p>}
-    {results.filter(result => result.stage !== group.stage && (result.refused || result.effective?.model !== runs?.model)).map(result => <p key={result.stage}>{result.stage === "understand" ? "Understand" : "Security review"}: {result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <><VisibleText text={names(result.effective.model)} />. {priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>)}
+    {(!compact || step.refused || runs === null || facts !== undefined) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
+     : <>Runs on <VisibleText text={names(runs.model)} />{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
+    {results.filter(result => result.stage !== group.stage && (result.refused || result.effective?.model !== runs?.model)).map(result => <p key={result.stage}>{result.stage === "understand" ? "Understand" : "Security review"}: {result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <><VisibleText text={names(result.effective.model)} />. {data.facts?.[result.effective.model]?.priceKnown === false ? W.priceUnknown : priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>)}
     {!compact && <p className="rv-muted">Serving source is checked when the task runs. Changes apply at the next model selection, not during a call.</p>}
    </li>{automatic}</Fragment>;
   })}</ul>

@@ -249,6 +249,13 @@ describe("the projection", () => {
       expect(agentModelsView(page([{ model: "zai.glm-5", price }]))).toBeUndefined();
     }
   });
+  it("an offered row's tested, free and price-unknown facts reach the browser view; a plain list carries none", () => {
+    const or = (model: string, facts: object = {}) => ({ model, identity: { provider: "openrouter", modelId: model }, ...facts });
+    const page = (models: unknown[]) => ({ state: { revision: 0, steps: [] }, offered: { version: 1, models } });
+    const view = agentModelsView(page([or("vendor/a", { tested: true }), or("vendor/b:free", { free: true, priceKnown: false, limits: { contextWindow: 1000, maxOutputTokens: 100 } }), or("vendor/c")]));
+    expect(view?.facts).toEqual({ "vendor/a": { tested: true }, "vendor/b:free": { free: true, priceKnown: false } });
+    expect(agentModelsView(page([or("vendor/c")]))).not.toHaveProperty("facts");
+  });
   it("a set change becomes Code's model identity", () => {
     expect(agentModelsChange({ action: "set", stage: "plan", model: "claude-fable-5-2", expectedRevision: 2 })).toEqual({ action: "set", stage: "plan", choice: { model: { provider: "anthropic", modelId: "claude-fable-5-2" } }, expectedRevision: 2 });
   });

@@ -23,12 +23,25 @@ export interface StepModelRead {
  effective: { model: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
  refused: boolean;
 }
-export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean }
+/** What an offered live model says about itself (only the facts it carries): no known price, free (rate-limited, provider may keep prompts), tested by Rovara. */
+export interface ModelFacts { priceKnown?: false; free?: true; tested?: true }
+export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts> }
+
+function readFacts(raw: unknown): Record<string, ModelFacts> | undefined {
+ if (raw === undefined) return undefined;
+ if (!isRecord(raw)) throw new Error("not the company's step models");
+ const facts: Record<string, ModelFacts> = {};
+ for (const [model, one] of Object.entries(raw)) {
+  if (!MODEL.test(model) || !isRecord(one) || (one["priceKnown"] !== undefined && one["priceKnown"] !== false) || (one["free"] !== undefined && one["free"] !== true) || (one["tested"] !== undefined && one["tested"] !== true)) throw new Error("not the company's step models");
+  facts[model] = { ...(one["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(one["free"] === true ? { free: true as const } : {}), ...(one["tested"] === true ? { tested: true as const } : {}) };
+ }
+ return facts;
+}
 
 export function readAgentModels(body: unknown): AgentModelsRead {
  const fail = () => new Error("not the company's step models");
  if (!isRecord(body) || typeof body["revision"] !== "number" || !Number.isSafeInteger(body["revision"]) || body["revision"] < 0 || typeof body["canChange"] !== "boolean") throw fail();
- const offered = body["offered"], steps = body["steps"];
+ const offered = body["offered"], steps = body["steps"], facts = readFacts(body["facts"]);
  if (!Array.isArray(offered) || offered.length === 0 || !offered.every(id => typeof id === "string" && MODEL.test(id)) || !Array.isArray(steps)) throw fail();
  const read: StepModelRead[] = steps.map((step: unknown) => {
   if (!isRecord(step) || typeof step["stage"] !== "string" || !STAGES.includes(step["stage"]) || typeof step["refused"] !== "boolean") throw fail();
@@ -44,7 +57,7 @@ export function readAgentModels(body: unknown): AgentModelsRead {
   }
   return { stage: step["stage"] as StepStage, setting, effective, refused: step["refused"] };
  });
- return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"] };
+ return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }) };
 }
 
 /** "$3 in / $15 out per million tokens", or undefined when the price isn't known. */

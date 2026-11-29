@@ -93,7 +93,9 @@ export interface AgentModelStep {
   effective: { model: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
   refused: boolean;
 }
-export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[] }
+/** What the card says about a live model (optional on an offered row; only the facts a row carries are kept). */
+export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true }
+export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts> }
 
 function stepOf(value: unknown): AgentModelStep | undefined {
   if (!plain(value) || !isStage(value["stage"])) return undefined;
@@ -128,7 +130,7 @@ function stepOf(value: unknown): AgentModelStep | undefined {
 
 /**
  * What an offered row may also say about a live OpenRouter model, all optional (Code's OfferedAgentModelSchema): `priceKnown: false` instead of a price, `free: true`,
- * `tested: true`, `limits` (context window and longest answer). Checked when present so a malformed fact is "couldn't be read"; the card does not show them yet.
+ * `tested: true`, `limits` (context window and longest answer). Checked when present so a malformed fact is "couldn't be read". The first three reach the card (agentModelsView `facts`); `limits` is checked only.
  */
 function optionalFactsOf(entry: Plain): boolean {
   const { priceKnown, free, tested, limits } = entry;
@@ -146,6 +148,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
   if (!plain(state) || !whole(state["revision"], Number.MAX_SAFE_INTEGER - 1) || !Array.isArray(state["steps"]) || state["steps"].length > AGENT_MODEL_STAGES.length) return undefined;
   if (!plain(offered) || offered["version"] !== 1 || !Array.isArray(offered["models"]) || offered["models"].length === 0 || offered["models"].length > OFFERED_MAX) return undefined;
   const names: string[] = [];
+  const facts: Record<string, AgentModelFacts> = {};
   // DEC 254zzz96 (2): the gateway's list price of an offered model, when it published one (Code passes it through untouched).
   const listPrices = new Map<string, { input: number; output: number }>();
   for (const entry of offered["models"] as unknown[]) {
@@ -156,6 +159,9 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
       listPrices.set(entry["model"], { input: price["inputUsdPerMillion"], output: price["outputUsdPerMillion"] });
     }
     if (!optionalFactsOf(entry)) return undefined;
+    if (entry["priceKnown"] !== undefined || entry["free"] !== undefined || entry["tested"] !== undefined) {
+      facts[entry["model"]] = { ...(entry["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(entry["free"] === true ? { free: true as const } : {}), ...(entry["tested"] === true ? { tested: true as const } : {}) };
+    }
     names.push(entry["model"]);
   }
   if (new Set(names).size !== names.length) return undefined;
@@ -168,7 +174,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
     steps.push(listed === undefined ? step : { ...step, effective: { ...step.effective!, priceUsdPerMillion: listed } });
   }
   steps.sort((a, b) => AGENT_MODEL_STAGES.indexOf(a.stage) - AGENT_MODEL_STAGES.indexOf(b.stage));
-  return { revision: state["revision"], steps, offered: names };
+  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }) };
 }
 
 const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);
