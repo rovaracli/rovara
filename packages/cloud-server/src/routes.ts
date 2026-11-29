@@ -28,7 +28,7 @@ import { SETUP_CHECKLIST_ROUTES, projectSetupStatusOf } from "./setup-checklist-
 import { codeOwnerOf, openTaskByCodeId } from "./open-task.js";
 import { WIKI_ROUTES } from "./wiki-routes.js";
 import { KNOWN_FAILING_ROUTES, knownFailingOverview } from "./known-failing-routes.js";
-import { SAVED_ENV_ROUTES } from "./saved-env-routes.js";
+import { START_PREVIEW_ROUTES } from "./start-preview-routes.js";
 import { WIKI_CORRECTION_ROUTES } from "./wiki-corrections-routes.js";
 import { WIKI_SETUP_ROUTES } from "./wiki-setup-routes.js";
 import { EVAL_CHECK_ROUTES } from "./eval-check-routes.js";
@@ -39,8 +39,6 @@ import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
 import { MERGE_ROUTES } from "./merge-routes.js";
-import { SETUP_REPAIR_ROUTES } from "./setup-repair-routes.js";
-import { SETUP_LIMITS_ROUTES } from "./setup-limits-routes.js";
 import { LESSONS_ROUTES } from "./lessons-routes.js";
 import { KNOWLEDGE_SWITCH_ROUTES } from "./knowledge-switch-routes.js";
 import { GRADUATION_ROUTES } from "./lessons-graduation-routes.js";
@@ -59,7 +57,7 @@ import { TASK_LOG_ROUTES } from "./task-log-routes.js";
 import { SESSION_ACTIVITY_ROUTES } from "./session-activity-routes.js";
 import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
-import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
+import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
 import { parseAnswersBody } from "./answers.js";
 
 /** The deployment's plan words. The company itself (its id and name) is never the deployment's: it comes from Code's access check (company-caller.ts). */
@@ -150,85 +148,6 @@ const feedbackUnreadable: RouteAnswer = { status: 502, body: { error: { code: "R
 const sessionNotFound: RouteAnswer = { status: 404, body: { error: { code: "SESSION_NOT_FOUND", message: "That session doesn't exist, or you can't see it." } } };
 const badRequest = (message: string): RouteAnswer => ({ status: 400, body: { error: { code: "CONFIG_INVALID", message } } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-/** A project name in a path, as the lessons routes take it (lessons-routes.ts PROJECT). */
-const PROJECT_IN_PATH = "([A-Za-z0-9][A-Za-z0-9._-]{0,99})";
-/** DEC 253q (d): the only members of an eval confirm Cloud passes on to Code (Code validates them strictly). */
-const evalConfirmNotOnCode = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Confirming an eval isn't connected to Rovara Code yet." } } };
-const evalConfirmRefused: RouteAnswer = { status: 403, body: { error: { code: "FORBIDDEN", message: "Only a company owner, admin or project maintainer confirms the eval." } } };
-/** A company owner or admin (Code's company role), or the project's maintainer (its "administrator" access, roleOf). Code re-checks the role live. */
-function confirmsEval(access: CodeAccess, companyRole: CompanyRole, project: string): boolean {
-  if (isCompanyAdmin(companyRole)) return true;
-  const entry = mine(access, project);
-  return entry !== undefined && roleOf(entry.access) === "maintainer";
-}
-
-// L4-EVC (DEC 254zzz20 D5, D6, D8): the setup flow's ONE eval card. Code serves four hosted routes under /v1/app/projects/{p}/setup-agent/ (the card's read, ONE approval, a decision on a waiting spend
-// item, and the opt-in health check); Cloud forwards each as the signed-in person. Each POST names only its own keys (Code validates them strictly): nothing that names a company, a role or a payer is
-// ever forwarded, at the top or inside `seen`.
-export const EVAL_APPROVE_KEYS = ["taskId", "reportDigest", "selection", "paths", "approve", "seen"] as const;
-export const EVAL_DECIDE_KEYS = ["requestId", "outcome", "seen"] as const;
-export const EVAL_HEALTH_KEYS = ["requestId", "seenCostMicros"] as const;
-/** The members of `seen` that are passed on: the dollars the person was shown (approve), or the offer's revision and digest (decide). */
-const EVAL_SEEN_KEYS = { approve: ["perCheckHighMicros", "monthlyCapMicros"], decide: ["revision", "artifactDigest"] } as const;
-const evalCardNotOnCode: RouteAnswer = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "The eval card isn't connected to Rovara Code yet." } } };
-const evalCardRefused: RouteAnswer = { status: 403, body: { error: { code: "FORBIDDEN", message: "Only a company owner, admin or project maintainer can answer for the eval's spend." } } };
-const EVAL_UNAVAILABLE_ON_INSTALL = "Approving an eval's spend isn't available on this install yet.";
-/** L4-EVW4 (DEC 254zzz43): a person's act on the wrapper card names its request id, the act and (to open a pull request) the eval; nothing else. Code's own refusal that no code host is wired for it reads as "not connected yet". */
-export const EVAL_WRAPPER_KEYS = ["requestId", "action", "selection"] as const;
-const EVAL_WRAPPER_UNAVAILABLE_ON_INSTALL = "Setting up the file Rovara needs to read your eval isn't available on this install yet.";
-
-/** Code's fixed refusal the eval card turns into Cloud's own: not served yet (its unknown-route 404, or the install has no eval approval). Any other refusal is Code's own. */
-function evalCardRefusal(error: unknown): RouteAnswer | undefined {
-  if (!(error instanceof CodeError)) return undefined;
-  const answered = (error.body as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
-  if (error.status === 404 && answered?.code === "NOT_FOUND" && (answered.message === "route not found" || answered.message === EVAL_UNAVAILABLE_ON_INSTALL || answered.message === EVAL_WRAPPER_UNAVAILABLE_ON_INSTALL)) return evalCardNotOnCode;
-  return undefined;
-}
-
-/** One member of the browser's `seen` handed on: only the named keys of a plain object; anything else goes as sent (Code refuses it). */
-function evalSeen(value: unknown, keys: readonly string[]): unknown {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
-  const given = value as Record<string, unknown>;
-  const kept: Record<string, unknown> = {};
-  for (const key of keys) if (Object.hasOwn(given, key)) kept[key] = given[key];
-  return kept;
-}
-
-/** The eval card's read or one of its acts, forwarded to Code's own path as the person. A POST is for a company owner or admin, or the project's maintainer (Code re-checks live), except the wrapper card's "Check now" (a read); the read is for anyone in the company. */
-function evalCardRoute(method: "GET" | "POST", tail: "eval" | "eval-approve" | "eval-decide" | "eval-health" | "eval-wrapper", keys: readonly string[], seenKeys?: readonly string[]): Route {
-  return {
-    method, path: new RegExp(`^/projects/${PROJECT_IN_PATH}/setup-agent/${tail}$`, "u"),
-    answer: async ({ client, session, params, body }) => {
-      const project = params[0]!;
-      const membership = companyOf(session.access);
-      if (membership === undefined) return NOT_IN_COMPANY;
-      const path = `/v1/app/projects/${encodeURIComponent(project)}/setup-agent/${tail}`;
-      try {
-        if (method === "GET") return ok(await client.json<unknown>(session, path));
-        if (body === null || typeof body !== "object" || Array.isArray(body)) return confirmsEval(session.access, membership.companyRole, project) ? badRequest("Send the eval answer as a JSON object.") : evalCardRefused;
-        const given = body as Record<string, unknown>;
-        // "Check now" on the wrapper card only reads the default branch: any member of the project may ask it (Code decides who may see the project). Every other act is for a company owner, admin or the project's maintainer.
-        const readOnly = tail === "eval-wrapper" && given["action"] === "check";
-        if (!readOnly && !confirmsEval(session.access, membership.companyRole, project)) return evalCardRefused;
-        const forwarded: Record<string, unknown> = {};
-        for (const key of keys) if (Object.hasOwn(given, key)) forwarded[key] = key === "seen" ? evalSeen(given[key], seenKeys ?? []) : given[key];
-        return ok(await client.json<unknown>(session, path, { method: "POST", body: forwarded }));
-      } catch (error) {
-        const refusal = evalCardRefusal(error);
-        if (refusal !== undefined) return refusal;
-        throw error;
-      }
-    },
-  };
-}
-const EVAL_CARD_ROUTES: Route[] = [
-  evalCardRoute("GET", "eval", []),
-  evalCardRoute("POST", "eval-approve", EVAL_APPROVE_KEYS, EVAL_SEEN_KEYS.approve),
-  evalCardRoute("POST", "eval-decide", EVAL_DECIDE_KEYS, EVAL_SEEN_KEYS.decide),
-  evalCardRoute("POST", "eval-health", EVAL_HEALTH_KEYS),
-  evalCardRoute("POST", "eval-wrapper", EVAL_WRAPPER_KEYS),
-];
 
 async function readTask(context: RouteContext, taskId: string): Promise<CodeTask> {
   const { task } = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(taskId)}`, { headers: TASK_VIEW });
@@ -675,20 +594,6 @@ export const ROUTES: Route[] = [
     answer: async ({ client, session, params }) => {
       const body = await client.json<{ members?: Array<{ developerId: string; name: string; role: string }> }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members`);
       return ok({ members: (body.members ?? []).map((member) => ({ developerId: member.developerId, name: member.name, role: ROLE_OF_MEMBER[member.role] ?? "contributor", source: "grant" })) });
-    },
-  },
-  {
-    // POST /v1/web/projects/{p}/setup-agent/eval-confirm: remains unavailable on Cloud. Keep the company and project role checks
-    // so unauthorized callers receive the same fixed refusal as other company actions.
-    method: "POST", path: new RegExp(`^/projects/${PROJECT_IN_PATH}/setup-agent/eval-confirm$`, "u"),
-    answer: async ({ session, params, body }) => {
-      const project = params[0]!;
-      // The sign-in's latest access answer: Code re-checks the role live on its own route, so this only spares Code a call it would refuse.
-      const membership = companyOf(session.access);
-      if (membership === undefined) return NOT_IN_COMPANY;
-      if (!confirmsEval(session.access, membership.companyRole, project)) return evalConfirmRefused;
-      if (body === null || typeof body !== "object" || Array.isArray(body)) return badRequest("Send the eval confirmation as a JSON object.");
-      return evalConfirmNotOnCode;
     },
   },
   {
@@ -1250,7 +1155,6 @@ export const ROUTES: Route[] = [
   ...INBOX_ROUTES,
   // The project setup checklist and the hosted setup run (guided onboarding PR 9): Code decides who may; Cloud passes the person's token and fixed words.
   ...SETUP_CHECKLIST_ROUTES,
-  ...EVAL_CARD_ROUTES,
   ...PEOPLE_ROUTES,
   // The admin's People and limits read (cost report slice A6): each member's spend this month against their limit, by name, company owners and admins only.
   ...PEOPLE_LIMITS_ROUTES,
@@ -1261,7 +1165,7 @@ export const ROUTES: Route[] = [
   // The project Wiki tab's reads (lead 4 W5): Code decides who may read; Cloud passes the person's token, rebuilds each answer for that project only, and answers in fixed words.
   ...WIKI_ROUTES,
   // L4-MF1: the saved environment image read (forwarded to Code) and the start preview (answered here: unknown).
-  ...SAVED_ENV_ROUTES,
+  ...START_PREVIEW_ROUTES,
   ...KNOWN_FAILING_ROUTES,
   // The wiki's corrections (lead 4 C1): Code decides who may add notes, mark wrong, approve and resolve; Cloud passes the person's token and rebuilds each answer.
   ...WIKI_CORRECTION_ROUTES,
@@ -1275,10 +1179,6 @@ export const ROUTES: Route[] = [
   ...MERGE_ROUTES,
   ...TASK_START_REQUEST_ROUTES,
   ...GITHUB_DISCONNECT_PREVIEW_ROUTES,
-  // L4-U5: the "Setup needs repair" card on a project's setup page and its "Re-check setup" button, passed to Code as the person; Code decides who may.
-  ...SETUP_REPAIR_ROUTES,
-  // SETUP-LIMITS: a project's setup-run limits (read, change), passed to Code as the person; Code decides who may and what a number may be.
-  ...SETUP_LIMITS_ROUTES,
   // The admin portal's Cost and time report (Feature A, slice A3): Code's one-row-per-task read, grouped here for a company owner or admin.
   ...REPORT_ROUTES,
   // The plan card's available feature choices (lead 4 PCF); filing and creation use the Cost and time report actions below.

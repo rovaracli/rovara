@@ -18,10 +18,10 @@ function TaskPreviewRedirect() {
  const { id } = useParams(), location = useLocation();
  return <Navigate to={{ pathname: "/s/" + encodeURIComponent(id ?? ""), search: location.search, hash: location.hash }} replace />;
 }
-/** `/app/projects/<p>/setup` (the address Code's website-ask card opens) lands on the project's checklist (on the project page, where every member can read it), never on the old Setup step. */
+/** `/app/projects/<p>/setup` (the address Code's website-ask card opens) lands on the project page: the checklist and the allowed websites are there. The Setup tab it once opened is gone. */
 function ProjectSetupRedirect() {
  const { name } = useParams();
- return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name), search: "?tab=setup" }} replace />;
+ return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name) }} replace />;
 }
 function PreviewRedirect({ to }: { to: string }) {
  const location = useLocation();

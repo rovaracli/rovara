@@ -10,19 +10,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { SETUP_REPAIR_NEW_TAIL, SETUP_REPAIR_OLD_TAIL, SETUP_REPAIR_SENTENCES } from "../../packages/contracts/src/app-setup-repair.js";
 import { WIKI_SETUP_CODE_WORDS } from "../../packages/contracts/src/app-wiki-setup.js";
 import { CODE_IN_PROGRESS, CODE_NO_PENDING, CODE_NOT_ADMIN, CODE_OWN_MEMBERSHIP, CODE_OWNER_ONLY } from "../../packages/cloud-server/src/member-routes.js";
 import { CODE_CONSENT_WORDS } from "../../packages/cloud-server/src/wiki-setup-routes.js";
-import * as repairRoutes from "../../packages/cloud-server/src/setup-repair-routes.js";
-import { setupRepairBodyStep, SETUP_REPAIR_ACTIONS, SETUP_REPAIR_CHANGED_MAX } from "../../packages/cloud-server/src/setup-repair-routes.js";
 import { evaluateCodeExpression, flatten, Unreadable, type ReadCodeFile } from "./text-eval.js";
 import { CLOUD_ROOT } from "./run.js";
 
 export const TEXT_PATH = path.join(CLOUD_ROOT, "tests/fixtures/code-contract-snapshot/code-text.json");
-
-/** A step with the characters a failing command line has, so a parser that mishandles brackets or quotes shows. */
-export const PROBE_STEP = "setup step 2 (npm ci in ./web) exited 1";
 
 export interface TextValue {
   /** A name inside the rule; an object-valued expression is flattened to `label.member`. */
@@ -44,9 +38,6 @@ export interface TextRule {
   readonly check?: (values: Readonly<Record<string, string>>) => string[];
 }
 
-/** A Cloud export by name, for a parser another branch adds: read at run time so a Cloud without it FAILS the rule with a clear line instead of failing to compile. */
-const cloudExport = (name: string): unknown => (repairRoutes as unknown as Record<string, unknown>)[name];
-const flatStrings = (value: unknown): string[] => (typeof value === "string" ? [value] : typeof value === "object" && value !== null ? Object.values(value).flatMap(flatStrings) : []);
 
 const equalsRule = (id: string, cloud: string, codeFile: string, pairs: ReadonlyArray<readonly [label: string, expr: string, cloudText: string]>): TextRule => ({
   id, cloud, codeFile,
@@ -54,63 +45,14 @@ const equalsRule = (id: string, cloud: string, codeFile: string, pairs: Readonly
   accepts: (text, key) => pairs.some(([label, , cloudText]) => label === key && text === cloudText),
 });
 
-const ROWS_FILE = "packages/broker/src/core/setup-agent/recheck-rows.ts";
 
 export const TEXT_RULES: readonly TextRule[] = [
-  {
-    id: "setup-repair-card-body",
-    cloud: "packages/cloud-server/src/setup-repair-routes.ts BODY_STEP (strict template of the card's sentence; anything else refuses the whole read)",
-    codeFile: "packages/broker/src/core/setup-agent/recheck-rows.ts",
-    values: [
-      { label: "card-body", expr: `setupRepairCardOf(${JSON.stringify(PROBE_STEP)}).body` },
-      { label: "tail", expr: "SETUP_WORK_CONTINUES_TAIL", optional: true },
-    ],
-    // The tail must be one of the two Cloud knows, and the whole sentence must come back with the probe step in it.
-    accepts: (text, key) => (key === "card-body" ? setupRepairBodyStep(text) === PROBE_STEP : text === SETUP_REPAIR_NEW_TAIL || text === SETUP_REPAIR_OLD_TAIL),
-  },
   {
     id: "wiki-build-words",
     cloud: "packages/cloud-server/src/wiki-setup-routes.ts KNOWN_SENTENCES / PASS_WORDS (an answer carrying any other sentence refuses the read)",
     codeFile: "packages/contracts/src/wiki-build.ts",
     values: [{ label: "words", expr: "WIKI_BUILD_WORDS" }],
     accepts: (text) => (Object.values(WIKI_SETUP_CODE_WORDS) as string[]).includes(text),
-  },
-  equalsRule("setup-repair-card-words", "packages/cloud-server/src/setup-repair-routes.ts SETUP_REPAIR_ACTIONS and the card's title (exact match of the words Code puts on the card's actions and title)", ROWS_FILE, [
-    ["fixSetup", "SETUP_REPAIR_WORDS.fixSetup", SETUP_REPAIR_ACTIONS["fix_setup"] ?? ""],
-    ["approveNewSetup", "SETUP_REPAIR_WORDS.approveNewSetup", SETUP_REPAIR_ACTIONS["approve_new_setup"] ?? ""],
-    ["title", "SETUP_REPAIR_WORDS.title", SETUP_REPAIR_SENTENCES.title],
-  ]),
-  {
-    // The setup-agent's repair card (the Setup tab's `repair` field): the fixed words after the card's sentence, and the "Fix setup" label with Code's budget in it.
-    id: "setup-agent-repair-words",
-    cloud: "packages/cloud-server/src/setup-repair-routes.ts SETUP_AGENT_REPAIR_WORDS / SETUP_AGENT_FIX_LABEL (a card whose words are not these is refused)",
-    codeFile: "packages/broker/src/core/setup-agent/repair-draft.ts",
-    values: [
-      { label: "words", expr: "REPAIR_WORDS" },
-      { label: "fix-label-400", expr: "fixSetupLabel(400)" },
-      { label: "fix-label-150", expr: "fixSetupLabel(150)" },
-    ],
-    accepts: (text, key) => {
-      // A Cloud without the parser is reported once by `check`, not once per word.
-      if (key.startsWith("words.")) return cloudExport("SETUP_AGENT_REPAIR_WORDS") === undefined || flatStrings(cloudExport("SETUP_AGENT_REPAIR_WORDS")).includes(text);
-      const label = cloudExport("SETUP_AGENT_FIX_LABEL");
-      return label === undefined || (label instanceof RegExp && label.test(text));
-    },
-    check: () => (cloudExport("SETUP_AGENT_REPAIR_WORDS") === undefined || cloudExport("SETUP_AGENT_FIX_LABEL") === undefined ? ["Cloud has no strict parser for the setup-agent repair words yet (SETUP_AGENT_REPAIR_WORDS / SETUP_AGENT_FIX_LABEL in setup-repair-routes.ts): the branch that adds it must merge with this rule"] : []),
-  },
-  {
-    // `changed` is Code's `setupDriftWords(classes)`: every class word joined ("a, b and c"). Cloud's card parser cuts it at SETUP_REPAIR_CHANGED_MAX: eight or more classes at once refused the whole card on staging and prod.
-    id: "setup-repair-changed-words",
-    cloud: "packages/cloud-server/src/setup-repair-routes.ts SETUP_REPAIR_CHANGED_MAX (the longest `changed` text the card parser takes)",
-    codeFile: "packages/contracts/src/setup-snapshot.ts",
-    values: [{ label: "words", expr: "SETUP_WATCH_WORDS" }],
-    accepts: () => true,
-    check: (values) => {
-      const words = Object.entries(values).filter(([key]) => key.startsWith("words.")).map(([, word]) => word);
-      // setupDriftWords: all but the last joined with ", ", then " and " and the last (the longest text a drift of every class gives).
-      const longest = words.length < 2 ? (words[0]?.length ?? 0) : words.slice(0, -1).join(", ").length + " and ".length + words[words.length - 1]!.length;
-      return longest > SETUP_REPAIR_CHANGED_MAX ? [`Code's longest \`changed\` text (setupDriftWords of all ${String(words.length)} classes) is ${String(longest)} characters; Cloud's card parser takes at most ${String(SETUP_REPAIR_CHANGED_MAX)} (SETUP_REPAIR_CHANGED_MAX), so a drift in enough classes at once refuses the whole card`] : [];
-    },
   },
   equalsRule("upkeep-consent-words", "packages/cloud-server/src/wiki-setup-routes.ts CODE_CONSENT_WORDS (exact match of Code's 403 message)", "packages/contracts/src/upkeep.ts", [
     ["notAllowed", "SYSTEM_RUNS_CONSENT_WORDS.notAllowed", CODE_CONSENT_WORDS.notAllowed],

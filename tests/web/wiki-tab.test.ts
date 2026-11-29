@@ -138,7 +138,7 @@ describe("numbered sources", () => {
     fireEvent.click(a.getAllByRole("button", { name: /^Source 2: beacon-api\/src\/billing\/refund\.ts, lines 12-40$/u })[0]!);
     const pop = await screen.findByRole("dialog", { name: "Source 2" });
     expect(within(pop).queryByRole("link")).toBeNull();
-    expect(within(pop).getByText("A file this claim cites changed since the page was written. The claim may be out of date.")).toBeTruthy();
+    expect(within(pop).getByText("This claim was marked as possibly out of date. It may be wrong.")).toBeTruthy();
     f.close();
   });
 
@@ -182,7 +182,7 @@ describe("what needs a warning, and only there", () => {
     const f = mount({ initial: "/app/projects/payments?tab=wiki&page=beacon-api--billing" });
     const a = await article();
     expect(a.getAllByText("May be stale.")).toHaveLength(2);
-    expect(a.getByText("A file this paragraph cites changed since this page was written.")).toBeTruthy();
+    expect(a.getByText("A claim in this paragraph was marked as possibly out of date.")).toBeTruthy();
     expect(a.getByRole("region", { name: "Pinned notes" })).toBeTruthy();
     expect(a.getByText("A source was not found when this was last checked.")).toBeTruthy();
     expect(a.getAllByText("Marked wrong.")).toHaveLength(1);

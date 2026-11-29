@@ -645,3 +645,22 @@ describe("the logs say what was done, never what the person wrote (M16)", () => 
     expect(lines.join("\n")).not.toContain(RID);
   });
 });
+
+describe("Code's newer facts about a stopped build are read tolerantly", () => {
+  const read = async (extra: Record<string, unknown>) => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") ? json(200, buildView(true, extra)) : undefined));
+    return (await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"))).body as Record<string, unknown>;
+  };
+  it("needsLimit with one of Code's fixed sentences, and a count of pages not written, reach the app; the strict schema reads them", async () => {
+    const body = await read({ canContinue: false, needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
+    expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
+  });
+  it("a next step that is not one of Code's sentences, a needsLimit without one, or a bad count is dropped, never a refusal of the state", async () => {
+    for (const extra of [{ needsLimit: true, nextStep: "Do something else" }, { needsLimit: true }, { nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit }, { notWritten: -1 }, { notWritten: "3" }]) {
+      const body = await read(extra);
+      expect(body, JSON.stringify(extra)).not.toHaveProperty("nextStep");
+      expect(body, JSON.stringify(extra)).not.toHaveProperty("notWritten");
+      expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ status: "stopped" });
+    }
+  });
+});

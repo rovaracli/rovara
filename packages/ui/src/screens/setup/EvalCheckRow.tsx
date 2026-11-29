@@ -24,6 +24,7 @@ export const EVAL_CHECK_ROW_WORDS = {
   none: "None of these",
   noneChosen: "No eval check is chosen.",
   noneFound: "Rovara found no check in your workflow files that looks like an eval.",
+  noWorkflows: "No workflow files found. Add a CI job that runs your evals and Rovara will show its result.",
   unknown: "Rovara couldn't read your workflow files just now, so it can't suggest a check.",
   noOne: "A company owner, admin or this project's admin chooses the eval check.",
   basisName: "its name says it is an eval",
@@ -91,7 +92,7 @@ export function EvalCheckRow({ project, alone = false, bare = false }: { project
       <ul className="rv-checklist-chips" aria-label={W.title}>{proposals.items.map((item) => <Proposal key={`${item.name}|${item.source ?? ""}`} item={item} busy={busy || (confirmed !== null && sameCheck(confirmed, item))} onUse={() => { void choose(`use:${item.name}|${item.source ?? ""}`, { name: item.name, ...(item.source === undefined ? {} : { source: item.source }) }); }} />)}</ul>
       {proposals.cut && <p className="rv-muted" data-testid="eval-check-cut">{W.cut}</p>}
     </>}
-    {view.canManage && proposals !== null && proposals.verdict === "none_found" && <p data-testid="eval-check-none-found">{W.noneFound}</p>}
+    {view.canManage && proposals !== null && proposals.verdict === "none_found" && <p data-testid="eval-check-none-found">{proposals.reason === "no_workflows" ? W.noWorkflows : W.noneFound}</p>}
     {view.canManage && proposals !== null && proposals.verdict === "unknown" && <p data-testid="eval-check-unknown">{W.unknown} <Button onClick={() => { void read.refetch(); }}>{W.retry}</Button></p>}
     {view.canManage && (confirmed !== null || (proposals !== null && proposals.verdict === "proposals")) && <div className="rv-connect-actions">
       <Button busy={busy} disabled={busy} data-testid="eval-check-none" onClick={() => { void choose("none", null); }}>{confirmed === null ? W.none : W.clear}</Button>

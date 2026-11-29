@@ -27,7 +27,6 @@ import { ProjectScopeContext } from "../../packages/ui/src/screens/admin/admin-c
 import { ReadSection, checkedTime } from "../../packages/ui/src/screens/admin/models/read.js";
 import { ReadState } from "../../packages/ui/src/screens/admin/projects/read.js";
 import { localWhenWords, whenWords } from "../../packages/ui/src/screens/session/DecisionsCard.js";
-import { expiresText } from "../../packages/ui/src/screens/setup/limits-text.js";
 import { mount as mountCompanyAdmin } from "./read-only/company-admin-read/mount.js";
 import { reply as companyAdminReply } from "./read-only/company-admin-read/fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -45,7 +44,6 @@ it("renders decision and setup-expiry words in both viewer zones", async () => {
  await inViewerZones(async expected => {
   expect(whenWords(VIEWER_INSTANT)).toBe(expected.clock);
   expect(localWhenWords(VIEWER_INSTANT)).toBe(expected.clock);
-  expect(expiresText("2026-11-21T01:30:00.000Z")).toBe(`It expires at ${expected.timestamp}.`);
   expect(checkedTime(VIEWER_INSTANT)).toBe(expected.timestamp);
  });
 });
@@ -85,7 +83,6 @@ it("renders audit record instants locally while retaining explicitly UTC range i
 import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
 import { TaskSideCards } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { KnownFailingMarks } from "../../packages/ui/src/screens/project/KnownFailingMarks.js";
-import { EnvironmentPanel } from "../../packages/ui/src/screens/project/EnvironmentPanel.js";
 import { dateWords } from "../../packages/ui/src/screens/project/lessons/lessons-text.js";
 import { EvidenceTab } from "../../packages/ui/src/screens/session/EvidenceTab.js";
 import { taskFixture } from "./support/session-fixture.js";
@@ -118,15 +115,6 @@ it("renders known-failing mark dates locally in both viewer zones", async () => 
  await inViewerZones(async expected => {
   const f = mountScreen(h(KnownFailingMarks, { project: "web" }), () => ({ status: 200, body: { max: 500, marks: [{ name: "unit", checkId: "check", markedBy: "b".repeat(64), markedByName: "Maya", markedByYou: false, markedAt: VIEWER_INSTANT, epoch: 1 }] } }));
   try { expect(await screen.findByText(`Check check · Marked by Maya on ${expected.date}`)).toBeTruthy(); } finally { f.close(); }
- });
-});
-it("renders saved-environment build and failure dates locally in both viewer zones", async () => {
- await inViewerZones(async expected => {
-  const f = mountScreen(h(EnvironmentPanel, { project: "web" }), () => ({ status: 200, body: { health: "needs_repair", canReset: false, image: { builtAt: VIEWER_INSTANT, ageDays: 3, status: "stale" }, lastFailure: { at: VIEWER_INSTANT, reason: "secrets_found" } } }));
-  try {
-   expect(await screen.findByText(`Saved copy built 3 days ago (${expected.date}). A task could not use it, so a new one is due.`)).toBeTruthy();
-   expect(screen.getByText(`The last build failed on ${expected.date} (secrets found).`)).toBeTruthy();
-  } finally { f.close(); }
  });
 });
 it("formats lesson dates locally rather than slicing the UTC date", async () => {

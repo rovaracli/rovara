@@ -9,8 +9,7 @@ import { learningModelRefusal } from "../../packages/cloud-server/src/learning-m
 import { roleRefusal, removalRefusal } from "../../packages/cloud-server/src/member-routes.js";
 import { createRefusal } from "../../packages/cloud-server/src/project-create-routes.js";
 import { lifecycleRefusal } from "../../packages/cloud-server/src/project-lifecycle-routes.js";
-import { setupRefusal, approvalRefusal } from "../../packages/cloud-server/src/setup-checklist-routes.js";
-import { setupRepairRefusal } from "../../packages/cloud-server/src/setup-repair-routes.js";
+import { setupRefusal } from "../../packages/cloud-server/src/setup-checklist-routes.js";
 import { systemRunsRefusal } from "../../packages/cloud-server/src/system-runs-routes.js";
 import { wikiCorrectionRefusal } from "../../packages/cloud-server/src/wiki-corrections-routes.js";
 import { wikiSetupRefusal } from "../../packages/cloud-server/src/wiki-setup-routes.js";
@@ -50,8 +49,8 @@ const adapters: Array<[string, (error: CodeError) => RouteAnswer]> = [
   ["eval check", evalCheckRefusal], ["company knowledge", error => knowledgeSwitchRefusal(error, "company")], ["project knowledge", error => knowledgeSwitchRefusal(error, "project")],
   ["learning model", learningModelRefusal], ["member role", roleRefusal], ["member removal", removalRefusal], ["project create", createRefusal], ["project lifecycle", lifecycleRefusal],
   ["setup run", error => setupRefusal("run", error)], ["setup skip", error => setupRefusal("skip", error)],
-  ["setup confirm", error => approvalRefusal("confirm", error)], ["setup discard", error => approvalRefusal("discard", error)], ["setup decide", error => approvalRefusal("decide", error)],
-  ["setup repair", setupRepairRefusal], ["system runs", systemRunsRefusal], ["wiki correction", wikiCorrectionRefusal],
+  
+  ["system runs", systemRunsRefusal], ["wiki correction", wikiCorrectionRefusal],
   ["wiki upkeep", error => wikiSetupRefusal("upkeep", error)], ["wiki map", error => wikiSetupRefusal("map", error)],
 ];
 

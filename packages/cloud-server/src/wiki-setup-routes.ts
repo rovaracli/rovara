@@ -38,6 +38,9 @@ export const WIKI_SETUP_CODE_WORDS = Object.freeze({
   noMap: "Map the project's files first, then build the wiki.",
   nothingToContinue: "There is no stopped wiki build to continue.",
   raiseCap: "This wiki build already used its spending limit. Raise the limit, then continue.",
+  raiseCapOwnLimit: "This wiki build used its own spending limit, and that limit cannot be changed from this page yet. The pages it finished are kept and can be read. Refresh now writes the pages that are missing.",
+  builtWithGaps: "Wiki built, but some pages could not be written. The report lists them. Refresh now tries them again.",
+  nothingToRefreshNow: "No page is marked wrong, changed or missing, so there is nothing to refresh.",
   built: "Wiki built.",
   budget_used: "The wiki build reached its spending limit. It kept the pages it finished.",
   pages_used: "The wiki build reached its page limit. It kept the pages it finished.",
@@ -261,6 +264,9 @@ export function buildAnswer(value: unknown): Record<string, unknown> {
       },
     }),
     ...(v["canContinue"] === undefined ? {} : { canContinue: flag(v["canContinue"]) }),
+    // Code's newer facts about a stopped build (read tolerantly: absent on today's Code; a value that does not read is dropped, never a refusal of the state).
+    ...(v["needsLimit"] === true && typeof v["nextStep"] === "string" && KNOWN_SENTENCES.has(v["nextStep"]) ? { needsLimit: true as const, nextStep: v["nextStep"] } : {}),
+    ...(whole(v["notWritten"], 1, 1_000) ? { notWritten: v["notWritten"] } : {}),
     // A name is display only: one that does not read is shown as W2's own word, never a refusal of the state.
     ...(stoppedBy === undefined ? {} : { stoppedBy: { name: text(stoppedBy["name"], 200) ? stoppedBy["name"] : "a former member", at: need(when(stoppedBy["at"]), stoppedBy["at"]) } }),
     canManage: flag(v["canManage"]), aiKey,

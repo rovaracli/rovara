@@ -96,7 +96,8 @@ export function evalCheckAnswer(value: unknown, project: string): Record<string,
         };
       });
       need((verdict === "proposals") === (items.length > 0) && typeof proposals["cut"] === "boolean", undefined);
-      return { verdict, items, cut: proposals["cut"] };
+      // Code's sibling fact on `none_found`: every repository has no workflow files (a lasting answer). Read tolerantly: any other value, or the fact on another verdict, is left out.
+      return { verdict, ...(verdict === "none_found" && proposals["reason"] === "no_workflows" ? { reason: "no_workflows" as const } : {}), items, cut: proposals["cut"] };
     })(),
     explanation: W.explanation,
   };
