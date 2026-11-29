@@ -305,6 +305,38 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     upkeepConsent.set(key, given.allowed);
     return { status: 200, body: view() };
   };
+  // PKG-TOKEN-UI: Code's `GET`/`PUT`/`DELETE /v1/app/company/package-registries` (core host): the company's one GitHub Packages token. Any live member reads the status line; only an owner or admin writes. The pretend Code keeps no token
+  // (it checks the shape, as Code does, and forgets the value). Set by the specs through /__fake/package-registries: `off` makes Code answer its unknown-route 404; `row` presets the status line.
+  const PKG_HOST = "npm.pkg.github.com";
+  interface FakePkgRow { state: "set" | "being_removed"; revision: number; scopes: string[]; setAt: string; setBy: string; removedAt?: string }
+  const pkgRows = new Map<string, FakePkgRow>();
+  let pkgOff = false;
+  const pkgStatus = (key: string) => { const row = pkgRows.get(key); return row === undefined ? { host: PKG_HOST, state: "not_set", revision: 0, scopes: [] as string[] } : { host: PKG_HOST, ...row }; };
+  const packageRegistriesAnswer = (method: string, person: Person, body: unknown): { status: number; body: unknown } => {
+    if (pkgOff) return failure(404, "NOT_FOUND", "route not found");
+    if (companyless.has(person.developerId)) return failure(403, "FORBIDDEN", "You are not in a company.");
+    const key = companyConsentKey(person);
+    if (method === "GET") return { status: 200, body: { registries: [pkgStatus(key)] } };
+    if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can change the company's package tokens.");
+    const given = body as { requestId?: unknown; expectedRevision?: unknown; host?: unknown; scopes?: unknown; token?: unknown } | undefined;
+    if (typeof given?.requestId !== "string" || typeof given.expectedRevision !== "number" || given.host !== PKG_HOST) return failure(400, "CONFIG_INVALID", "Rovara can hold a package token for GitHub Packages (npm.pkg.github.com) only, for now.");
+    if (given.expectedRevision !== (pkgRows.get(key)?.revision ?? 0)) return failure(409, "CHANGE_STALE", "This setting changed since you loaded it. Reload and try again.");
+    if (method === "DELETE") {
+      const row = pkgRows.get(key);
+      if (row === undefined || row.state !== "set") return failure(404, "NOT_FOUND", "No package token is set for that host.");
+      pkgRows.set(key, { ...row, state: "being_removed", revision: row.revision + 1, removedAt: new Date().toISOString() });
+      return { status: 200, body: pkgStatus(key) };
+    }
+    const token = typeof given.token === "string" ? given.token : "";
+    if (token.startsWith("github_pat_")) return failure(400, "CONFIG_INVALID", "GitHub Packages' npm registry needs a classic token, not a fine-grained one.");
+    if (!token.startsWith("ghp_") || token.length < 16) return failure(400, "CONFIG_INVALID", "GitHub Packages' npm registry needs a classic personal access token (it starts with ghp_).");
+    if (token.startsWith("ghp_rejected")) return failure(400, "CONFIG_INVALID", "GitHub did not accept this token.");
+    if (token.startsWith("ghp_toobroad")) return failure(400, "CONFIG_INVALID", "That token can do more than read packages. Use a classic token with the read:packages scope (read:org, read:user and user:email are also fine and nothing else), made by a machine user that can only read packages.");
+    if (token.startsWith("ghp_unchecked")) return failure(503, "RUNTIME_UNAVAILABLE", "Rovara could not check this token with GitHub just now, so nothing was saved. Try again.");
+    const scopes = Array.isArray(given.scopes) ? (given.scopes as string[]).filter((one) => typeof one === "string").sort() : [];
+    pkgRows.set(key, { state: "set", revision: (pkgRows.get(key)?.revision ?? 0) + 1, scopes, setAt: new Date().toISOString(), setBy: person.developerId });
+    return { status: 200, body: pkgStatus(key) };
+  };
   const upkeepView = (name: string, one: FakeWikiSetup, person: Person, manage: boolean) => {
     if (one.legacyUpkeep === true) return { enabled: one.upkeepOn, canManage: manage, available: true };
     const available = one.ceilingOff !== true, admin = person.administrator && !companyless.has(person.developerId);
@@ -532,6 +564,43 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     return undefined;
   };
   const roleIn = (person: Person, name: string) => project(name)?.members.get(person.developerId);
+  // ENV-UI PR1 (Code API 1.7, ENVREC and SCAN): each project's saved Environment per repository (`GET/PUT /v1/dev/projects/{p}/environment[/{repo}]`) and the free scan (`.../environment/scan?repo=`). Set by the specs through
+  // /__fake/environment: the repositories' states, the scan answer per repository (or a refusal, e.g. 404 as a Code without the scan answers), and `failRead` / `failPut`. Every save that arrives is kept in `puts`. Code's rules are kept:
+  // anyone who may use the project reads, a company admin or the project's administrator saves, a save over another revision than the current one is CHANGE_STALE.
+  interface FakeEnvironment { repos: Map<string, Record<string, unknown>>; scans: Map<string, { status?: number; body: unknown }>; puts: Array<{ repo: string; body: unknown; person: string }>; failRead?: FakeFailure; failPut?: FakeFailure }
+  const environments = new Map<string, FakeEnvironment>();
+  const NOT_SET_UP_WORDS = "No setup is saved for this repository yet. Run Get ready to save one.";
+  const environmentOf = (name: string): FakeEnvironment => {
+    let one = environments.get(name);
+    if (one === undefined) { one = { repos: new Map((project(name)?.repositories ?? []).map((entry) => [entry.name, { repo: entry.name, state: "not_set_up", words: NOT_SET_UP_WORDS }] as const)), scans: new Map(), puts: [] }; environments.set(name, one); }
+    return one;
+  };
+  const environmentAnswer = (method: string, path: string, search: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
+    const match = /^\/v1\/dev\/projects\/([^/]+)\/environment(?:\/([^/]+))?$/u.exec(path);
+    if (match === null) return undefined;
+    const name = decodeURIComponent(match[1]!), tail = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+    if (project(name) === undefined || companyless.has(person.developerId) || !wikiReads(person, name)) return failure(404, "NOT_FOUND", "project not found");
+    const one = environmentOf(name);
+    if (method === "GET" && tail === undefined) return one.failRead === undefined ? { status: 200, body: { repos: [...one.repos.values()] } } : failure(one.failRead.status, one.failRead.code, one.failRead.message);
+    if (method === "GET" && tail === "scan") {
+      const repo = search.get("repo") ?? "";
+      if (!project(name)!.repositories.some((entry) => entry.name === repo)) return failure(404, "NOT_FOUND", "That repository is not one of this project's.");
+      const scan = one.scans.get(repo);
+      return scan === undefined ? failure(404, "NOT_FOUND", "route not found") : { status: scan.status ?? 200, body: scan.body };
+    }
+    if (method !== "PUT" || tail === undefined) return undefined;
+    one.puts.push({ repo: tail, body, person: person.key });
+    if (one.failPut !== undefined) return failure(one.failPut.status, one.failPut.code, one.failPut.message);
+    if (!person.administrator && roleIn(person, name) !== "administrator") return failure(403, "FORBIDDEN", "Only the project's administrator, or a company owner or admin, can save the environment.");
+    const row = one.repos.get(tail), request = body as { expectedRevision?: number; install?: Array<{ text: string }>; checks?: Array<Record<string, unknown>>; noAutomatedTests?: { looked: string[] } };
+    if (row === undefined) return failure(404, "NOT_FOUND", "That repository is not one of this project's.");
+    const current = (row["current"] as { revision: number } | undefined)?.revision ?? 0;
+    if (request.expectedRevision !== current) return failure(409, "CHANGE_STALE", "The Environment changed since you opened it. Reload it and try again.");
+    const revision = current + 1, digest = createHash("sha256").update(`${name}/${tail}/${String(revision)}/${JSON.stringify(request)}`).digest("hex");
+    one.repos.set(tail, { repo: tail, state: "set_up", current: { repo: tail, revision, parent: current, repoUrl: `https://github.com/example/${tail}`, digest, savedAt: now().toISOString(), savedBy: { kind: "person", id: person.developerId }, via: "person",
+      install: (request.install ?? []).map((line) => ({ text: line.text, source: { kind: "person" } })), checks: (request.checks ?? []).map((check) => ({ ...check, source: { kind: "person" } })), ...(request.noAutomatedTests === undefined ? {} : { noAutomatedTests: { at: now().toISOString(), looked: request.noAutomatedTests.looked } }) } });
+    return { status: 200, body: { repo: tail, revision, digest } };
+  };
   // Guided onboarding PR 9: the checklist read (Code #841's rule: any member of the company reads, a company admin or the project's admin sets rows aside) and the hosted
   // setup run (Code #844's rule: a company owner/admin or the project's admin manages, a project user reads, anyone else "project not found").
   const runOf = (name: string): FakeRun => setupRuns.get(name) ?? { status: "none" };
@@ -2025,6 +2094,18 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           savedEnvModes.set(given.project, given.mode as SavedEnvMode);
           return send(200, { mode: given.mode });
         }
+        if (method === "POST" && url.pathname === "/__fake/environment") {
+          // ENV-UI PR1: sets one project's pretend Environment: `repos` (each row as Code serves it), `scans` (repo -> { status?, body }), `failRead`, `failPut`; `read: true` answers the saves that arrived.
+          const given = JSON.parse(await readBody(request)) as Record<string, unknown>;
+          if (typeof given["project"] !== "string" || project(given["project"]) === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "project" } });
+          if (given["read"] === true) return send(200, { puts: environmentOf(given["project"]).puts });
+          environments.delete(given["project"]);
+          const one = environmentOf(given["project"]);
+          if (Array.isArray(given["repos"])) one.repos = new Map((given["repos"] as Array<Record<string, unknown>>).map((row) => [String(row["repo"]), row] as const));
+          if (typeof given["scans"] === "object" && given["scans"] !== null) one.scans = new Map(Object.entries(given["scans"] as Record<string, { status?: number; body: unknown }>));
+          for (const key of ["failRead", "failPut"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as FakeFailure;
+          return send(200, { project: given["project"] });
+        }
         if (method === "POST" && url.pathname === "/__fake/wiki") {
           const given = JSON.parse(await readBody(request)) as { project?: unknown; state?: unknown; off?: unknown; broken?: unknown };
           if (typeof given.project !== "string" || project(given.project) === undefined || (given.state !== undefined && !["ready", "none", "building", "stopped"].includes(given.state as string))) return send(400, { error: { code: "CONFIG_INVALID", message: "project, and state ready, none, building or stopped" } });
@@ -2274,6 +2355,24 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           }
           return send(200, { ok: true });
         }
+        if (method === "POST" && url.pathname === "/__fake/package-registries") {
+          const given = JSON.parse(raw) as { reset?: unknown; off?: unknown; row?: Partial<FakePkgRow> & { person?: string } };
+          if (given.reset === true) { pkgRows.clear(); pkgOff = false; return send(200, { ok: true }); }
+          if (given.off === true) { pkgOff = true; return send(200, { ok: true }); }
+          const row = given.row;
+          if (row === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "reset, off or row" } });
+          pkgRows.set(FAKE_COMPANY_ID === companyOfPerson(current) ? "main" : companyOfPerson(current), { state: row.state ?? "set", revision: row.revision ?? 1, scopes: row.scopes ?? ["@example-org"], setAt: row.setAt ?? "2026-11-28T15:30:00.000Z", setBy: row.setBy ?? current.developerId, ...(row.removedAt === undefined ? {} : { removedAt: row.removedAt }) });
+          return send(200, { ok: true });
+        }
+        if (url.pathname === "/v1/app/company/package-registries" && (method === "GET" || method === "PUT" || method === "DELETE")) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = packageRegistriesAnswer(method, who, parsed);
+          return send(answered.status, answered.body);
+        }
         if (url.pathname === "/v1/app/company/system-runs" && (method === "GET" || method === "PUT")) {
           const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
           const who = bearer === undefined ? undefined : access.get(bearer);
@@ -2298,6 +2397,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (who === undefined && /\/intake\/updates$/u.test(url.pathname)) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
           if (updateAnswer !== undefined) return send(updateAnswer.status, updateAnswer.body);
           if (answer !== undefined) return send(answer.status, answer.body);
+        }
+        if (url.pathname.startsWith("/v1/dev/projects/") && /\/environment(?:\/|$)/u.test(url.pathname)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = environmentAnswer(method, url.pathname, url.searchParams, who, parsed);
+          if (answered !== undefined) return send(answered.status, answered.body);
         }
         // Code serves its decision cards on its own `/v1/app/decisions...` (core host, L4-MF1); the contract rows still carry the historical `/v1/dev/client/decisions...`, which real Code never served and
         // Cloud no longer asks. The fake answers the real path with the same cards, and the contract path too (the "answers every route in the contract" test reads the rows as they are); a spec that wants to

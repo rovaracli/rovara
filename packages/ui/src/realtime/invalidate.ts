@@ -6,7 +6,7 @@ export function queryKeysFor(notice: RealtimeNotice): unknown[][] {
  // "work" is the task page's and the Work page's reads (plan, proof, build activity, comments): they change when the session does.
  case "session.updated": return [["session", notice.sessionId], ["live"], ["work"]];
  case "session.event": return [["session", notice.sessionId, "events"], ["session", notice.sessionId, "messages"]];
- case "home.changed": return [["home"]];
+ case "home.changed": return [["home"], ["environment"]];
  default: return [];
  }
 }

@@ -78,6 +78,9 @@ export const WIKI_SETUP_CODE_WORDS = Object.freeze({
   noMap: "Map the project's files first, then build the wiki.",
   nothingToContinue: "There is no stopped wiki build to continue.",
   raiseCap: "This wiki build already used its spending limit. Raise the limit, then continue.",
+  raiseCapOwnLimit: "This wiki build used its own spending limit, and that limit cannot be changed from this page yet. The pages it finished are kept and can be read. Refresh now writes the pages that are missing.",
+  builtWithGaps: "Wiki built, but some pages could not be written. The report lists them. Refresh now tries them again.",
+  nothingToRefreshNow: "No page is marked wrong, changed or missing, so there is nothing to refresh.",
   built: "Wiki built.",
   budget_used: "The wiki build reached its spending limit. It kept the pages it finished.",
   pages_used: "The wiki build reached its page limit. It kept the pages it finished.",
@@ -178,7 +181,13 @@ export const WikiSetupBuildSchema = z.object({
   /** One of Code's fixed sentences about how the build ended. */
   message: z.string().max(300).optional(),
   summary: z.object({ pagesPlanned: pages, pagesWritten: pages, pagesKeptFromEarlier: pages, claimsKept: count, claimsDropped: count }).strict().optional(),
+  /** A stopped build with pages left that a Continue would be accepted for now. */
   canContinue: z.boolean().optional(),
+  /** Pages are left but there is no room under the build's own spending limit: Continue is not offered and `nextStep` (one of Code's fixed sentences) says what is true. */
+  needsLimit: z.literal(true).optional(),
+  nextStep: z.string().max(400).optional(),
+  /** Pages the build finished without writing; the report lists them and Refresh now writes them again. */
+  notWritten: z.number().int().min(0).max(1_000).optional(),
   stoppedBy: z.object({ name: line(200), at: isoTime }).strict().optional(),
   canManage: z.boolean(),
   aiKey: z.enum(WIKI_SETUP_AI_KEY_STATES),

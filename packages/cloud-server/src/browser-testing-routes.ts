@@ -39,11 +39,14 @@ export const BROWSER_TESTING_ANSWERS = Object.freeze({
 const CORE_NOT_YET = "That is not on the core engine on this install yet.";
 const A = BROWSER_TESTING_ANSWERS;
 const BEFORE_ANY_CHANGE: ReadonlySet<string> = new Set([BROWSER_TESTING_CODE_SENTENCES.sandboxUnavailable, BROWSER_TESTING_CODE_SENTENCES.auditUnavailable]);
-
 const CODES = new Set(["NOT_FOUND", "FORBIDDEN", "CONFIG_INVALID", "CHANGE_STALE", "WORKSPACE_BUSY", "RUNTIME_UNAVAILABLE", "AUDIT_UNAVAILABLE", "IDEMPOTENCY_CONFLICT", "REAUTH_REQUIRED", "PROJECT_ARCHIVED"]);
 /** Code's refusal in fixed words: its own sentence only when it is exactly one of the known ones; else Cloud's. Only Code's exact unknown-route 404 (or the core host's "not on the core engine yet") means "not on Code yet"; a 409 in unknown words is the "changed while you were looking" sentence. */
+/** Code's own facts about a failure (siblings of its code and message, read tolerantly): `writes: "none"` says it changed nothing before failing; `reason: "route_not_served"` says this part is not served here. */
+const codeFact = (error: CodeError, key: string): unknown => (plain(error.body) && plain(error.body["error"]) ? error.body["error"][key] : undefined);
+const leftNothingChanged = (error: CodeError): boolean => codeFact(error, "writes") === "none";
 export function browserTestingRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return A.outcomeUnknown;
+  if (codeFact(error, "reason") === "route_not_served") return A.notYet;
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   const message = typeof body?.["message"] === "string" ? body["message"] : undefined, code = typeof body?.["code"] === "string" ? body["code"] : undefined;
   if (error.status === 404 && ((code === "NOT_FOUND" && message === "route not found") || message === CORE_NOT_YET)) return A.notYet;
@@ -80,7 +83,7 @@ async function viaCode(context: RouteContext, project: string, tail: string, ini
     if (error instanceof CodeError) {
       const refusal = browserTestingRefusal(error);
       // A change Code may have made: a 5xx that is not one of the refusals Code makes BEFORE any change is the one unknown-outcome answer.
-      if (init.method !== undefined && error.status >= 500 && !BEFORE_ANY_CHANGE.has((refusal.body as { error: { message: string } }).error.message)) return A.outcomeUnknown;
+      if (init.method !== undefined && error.status >= 500 && !leftNothingChanged(error) && !BEFORE_ANY_CHANGE.has((refusal.body as { error: { message: string } }).error.message)) return A.outcomeUnknown;
       return refusal;
     }
     throw error;

@@ -39,15 +39,10 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  "screens/connect/connect.css",
  // Guided onboarding PR 9: the project setup checklist.
  "screens/setup/checklist.css",
- "screens/setup-tab/setup-tab.css",
  // Lead 4 W5: the project Wiki tab.
  "screens/project/wiki/wiki.css",
- // L4-D2: the setup approval card.
- "screens/setup/approval-card.css",
  // The "AI and spending" page and onboarding step: its cards.
  "screens/setup/ai-spend.css",
- // L4-U5: the "Setup needs repair" card and the paused upkeep notice.
- "screens/setup/setup-repair.css",
  // W6: the wiki row on the setup checklist.
  "screens/setup/wiki/wiki-setup.css",
  // DEC 417/420/421: Browser testing in a project's setup (its page and its checklist row).

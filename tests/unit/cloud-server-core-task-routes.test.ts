@@ -10,8 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
-import { TEST_ENVIRONMENT_WORDS } from "../../packages/cloud-server/src/saved-env-routes.js";
-import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema, TestEnvApproveAnswerSchema, TestEnvironmentStateSchema } from "../../packages/contracts/src/web.js";
+import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
 import { CORE_TASK_ROUTES as F, renamed, type Answer } from "../fixtures/code-core-task-routes.js";
 
 type Obj = Record<string, unknown>;
@@ -307,84 +306,6 @@ describe("3. Readers, the events timeline, comments and People of a core task re
     expect(read.status).toBe(200);
     expect(SessionResponseReaderSchema.parse(read.body).session.you).toMatchObject({ owner: false, level: "view" });
     expect((await w.send("GET", web(""), undefined, await w.signIn("eve"))).status).toBe(404);
-  });
-});
-
-// ------------------------------------------------------------------------------------------------------------------------------------------------- 4. Test environment
-describe("4. The test environment's proposal and its approval", () => {
-  const T = F.testenv;
-  const PATH = "/v1/web/projects/payments/test-environment";
-  const proposal = T.read.body["proposal"] as Obj;
-  const envCode = (approve: Answer, options: { read?: Answer; after?: Answer } = {}) => (call: Call): Answer | undefined => {
-    if (call.who === "eve") return T.readOther;
-    if (call.method === "GET" && call.path === "/v1/app/projects/payments/test-environment") return call.who === "ada" && approved ? options.after ?? T.readAfter : options.read ?? T.read;
-    if (call.method === "POST" && call.path === "/v1/app/projects/payments/test-environment/approve") { if (approve.status === 200) approved = true; return approve; }
-    return undefined;
-  };
-  let approved = false;
-  const approveBody = (over: Obj = {}) => ({ digest: T.seen.digest, expectedRevision: 0, requestId: REQUEST_ID, ...over });
-
-  it("the read offers Code's proposal with its whole body, a summary, Code's change lines, and what approving needs; the app's own reader takes it", async () => {
-    approved = false;
-    const w = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved));
-    const res = await w.send("GET", PATH, undefined, await w.signIn("ada"));
-    expect(res.status).toBe(200);
-    const state = TestEnvironmentStateSchema.parse(res.body);
-    expect(state.proposal).toMatchObject({ digest: T.seen.digest, risk: proposal["risk"], proved: true, environment: proposal["environment"], needs: { freshSignIn: false, secondPerson: false }, check: { status: "ready" } });
-    expect(state.proposal!.summary).toMatchObject({ tier: "sandbox", selectionMethod: "full", roundBudgetMin: 30, services: 1, repositories: [{ repositoryId: "partner-service", setupCommands: 1, checks: [{ id: "unit", label: "Unit tests", kind: "test" }] }] });
-    expect(state.draft.notes).toEqual(proposal["changes"]);
-  });
-
-  it("Approve forwards Code's own body for the proposal Code holds now, then answers the approval with the state Code reads after it", async () => {
-    approved = false;
-    const w = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved));
-    const res = await w.send("POST", `${PATH}/approve`, approveBody(), await w.signIn("ada"));
-    expect(res.status).toBe(200);
-    const answer = TestEnvApproveAnswerSchema.parse(res.body);
-    expect(answer).toMatchObject({ revision: 1, digest: T.seen.digest, replayed: false });
-    expect(answer.state.proposal).toBeUndefined();
-    expect(answer.state.draft.notes).toEqual([TEST_ENVIRONMENT_WORDS.approved(1)]);
-    expect(w.asked(/^POST \/v1\/app\/projects\//u).map((call) => call.body)).toEqual([{ requestId: REQUEST_ID, revision: proposal["nextRevision"], artifactDigest: T.seen.digest }]);
-  });
-
-  it("a proposal that is not the one the person saw (another digest, or the approved revision moved on) sends nothing; a body in another shape is refused", async () => {
-    for (const body of [approveBody({ digest: "f".repeat(64) }), approveBody({ expectedRevision: 1 })]) {
-      approved = false;
-      const w = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved));
-      expect(await w.send("POST", `${PATH}/approve`, body, await w.signIn("ada"))).toEqual({ status: 409, body: { error: { code: "CHANGE_STALE", message: TEST_ENVIRONMENT_WORDS.stale } } });
-      expect(w.asked(/approve$/u)).toEqual([]);
-    }
-    for (const body of [{ digest: T.seen.digest, expectedRevision: 0 }, approveBody({ extra: 1 }), approveBody({ requestId: "x" }), approveBody({ expectedRevision: -1 })]) {
-      const w = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved));
-      expect((await w.send("POST", `${PATH}/approve`, body, await w.signIn("ada"))).status, JSON.stringify(body)).toBe(400);
-      expect(w.calls.filter((call) => call.path.includes("test-environment"))).toEqual([]);
-    }
-  });
-
-  it("Code's refusals become fixed words: not allowed (any 403, an old REAUTH_REQUIRED too), it changed, no such project", async () => {
-    for (const [answer, expected] of [
-      [{ status: 403, body: { error: { code: "REAUTH_REQUIRED", message: "SENSITIVE old words" } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: TEST_ENVIRONMENT_WORDS.notAllowed } } }],
-      [T.approveDeveloper, { status: 403, body: { error: { code: "FORBIDDEN", message: TEST_ENVIRONMENT_WORDS.notAllowed } } }],
-      [T.approveStale, { status: 409, body: { error: { code: "CHANGE_STALE", message: TEST_ENVIRONMENT_WORDS.stale } } }],
-      [T.approveNoGrant, { status: 404, body: { error: { code: "NOT_FOUND", message: "project not found" } } }],
-      [T.approveOtherCompany, { status: 404, body: { error: { code: "NOT_FOUND", message: "project not found" } } }],
-    ] as const) {
-      approved = false;
-      const w = setUp("00000000-0000-4000-8000-000000000001", envCode(answer));
-      expect(await w.send("POST", `${PATH}/approve`, approveBody(), await w.signIn("ada")), JSON.stringify(answer)).toEqual(expected);
-    }
-  });
-
-  it("auth: another company's person, and a member Code lets read no such project, read and approve nothing", async () => {
-    approved = false;
-    const eve = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved));
-    const headers = await eve.signIn("eve");
-    expect((await eve.send("GET", PATH, undefined, headers)).status).toBe(404);
-    expect((await eve.send("POST", `${PATH}/approve`, approveBody(), headers)).status).toBe(404);
-    expect(eve.asked(/approve$/u)).toEqual([]);
-    const sam = setUp("00000000-0000-4000-8000-000000000001", envCode(T.approved, { read: T.readNoGrant }));
-    expect((await sam.send("POST", `${PATH}/approve`, approveBody(), await sam.signIn("sam"))).status).toBe(404);
-    expect(sam.asked(/approve$/u)).toEqual([]);
   });
 });
 

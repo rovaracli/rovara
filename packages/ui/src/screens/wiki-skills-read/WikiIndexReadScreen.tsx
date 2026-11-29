@@ -21,6 +21,8 @@ function PageChips({ row }: { row: WikiIndexEntry }) {
 function PageRow({ row, to }: { row: WikiIndexEntry; to: string }) {
  return <Row title={<Link to={to}>{row.title}</Link>} detail={row.summary} extra={<p className="rv-wsr-meta">{row.repos.length === 0 ? <span>Source revision: Can&apos;t tell yet.</span> : row.repos.map(revision => <span key={revision.repo + ":" + revision.commit}>{revision.repo} at <abbr title={revision.commit}>{revision.commit.slice(0, 7)}</abbr></span>)}</p>} side={<><PageChips row={row} /><p className="rv-wsr-meta"><span>Updated <time dateTime={row.writtenAt}>{day(row.writtenAt)}</time></span></p></>} />;
 }
+/** The words for why a build stopped (Code serves a short word; the person never reads the word itself). */
+const STOP_WORDS: Readonly<Record<string, string>> = Object.freeze({ cap: "a limit was reached", failed: "it did not finish" });
 export function WikiIndexReadScreen() {
  const { project } = useScope();
  const read = useRead("index", "wiki", WikiIndexResponseSchema), [params] = useSearchParams(), [search, setSearch] = useState("");
@@ -52,9 +54,9 @@ export function WikiIndexReadScreen() {
  : view === "ask" ? <ProjectAnswerReadPanel readAt={readClock(read.dataUpdatedAt)} />
  : page !== null ? <WikiPageReadScreen key={page} pageId={page} marked={index.pages.find(row => row.pageId === page)?.flagged === true} />
  : <div className="rv-wsr-page">
- <HeadRow title={"What Rovara knows about " + project} text="Short pages Rovara wrote from the repo, finished tasks and kept lessons. Tasks read them before planning, and every page lists the files it was built from." actions={<>{index.state !== "empty" && <Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "setup" })}>Scope and build</Link>}<Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "ask" })}>Ask a question</Link></>} />
+ <HeadRow title={"What Rovara knows about " + project} text="Short pages Rovara wrote from the repo's code. Tasks read them before planning, and every page lists the files it was built from." actions={<>{index.state !== "empty" && <Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "setup" })}>Scope and build</Link>}<Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "ask" })}>Ask a question</Link></>} />
  {!index.agentsEnabled && <Notice>Tasks are not reading the wiki.</Notice>}
- {index.lastBuild !== undefined && <Notice>Last build: {LAST_BUILD[index.lastBuild.state] ?? index.lastBuild.state}{index.lastBuild.stopReason === undefined ? "" : " · " + index.lastBuild.stopReason}</Notice>}
+ {index.lastBuild !== undefined && <Notice>Last build: {LAST_BUILD[index.lastBuild.state] ?? index.lastBuild.state}{STOP_WORDS[index.lastBuild.stopReason ?? ""] === undefined ? "" : " · " + STOP_WORDS[index.lastBuild.stopReason ?? ""]}</Notice>}
  <label className="rv-wsr-search"><span>Search the wiki</span><input type="search" className="rv-input" placeholder="Search page titles, summaries and text" maxLength={80} value={search} onChange={event => { setSearch(event.target.value); }} /></label>
  {search !== "" && (() => { const hits = found.data?.query === wanted ? found.data.results : undefined, count = serverSearch ? hits?.length : matches.length, pending = serverSearch && hits === undefined && !found.isError; return <div className="rv-wsr-resultcard"><div className="rv-wsr-results" role="status"><span>{pending ? "Searching the wiki" : (count === 1 ? "1 result" : String(count ?? 0) + " results")} for “{search}”</span><Button variant="quiet" onClick={() => { setSearch(""); }}>Clear</Button></div>
   {serverSearch ? (found.isError ? <Notice role="alert">{fixedWikiWords(found.error, T.SEARCH_FAILED)}</Notice> : hits === undefined ? <Notice>Searching the wiki…</Notice> : hits.length > 0 ? <Rows label="Search results">{hits.map(hit => <Row key={hit.pageId} title={<Link to={href({ tab: "wiki", page: hit.pageId })}>{hit.title}</Link>} detail={hit.snippet} />)}</Rows> : <Notice>{T.NO_RESULTS}</Notice>)

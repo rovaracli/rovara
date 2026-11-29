@@ -1,11 +1,14 @@
-// Every sentence of the Browser testing page and its checklist row (owner DEC 417, 420, 421; the approved mock, MOCK-NOTES "Sentence -> served fact"). Each is true for what the page's read serves: nothing says
+// Every sentence of the Browser testing page and its row under "Also set up" on the project's Settings tab (owner DEC 417, 420, 421; the approved mock, MOCK-NOTES "Sentence -> served fact"). Each is true for what the page's read serves: nothing says
 // a sign-in worked that was not tried, nothing says "nothing was changed", and nothing mentions a password, an address or an account to type (there is none). The start command, the health path, a kind of user's name and
 // the sign-in file are the customer's own repository's text and are drawn as text only.
 import { BROWSER_TESTING_CODE_SENTENCES as CODE } from "@agentx/contracts/web";
 
 export const BT = {
   title: "Browser testing",
-  lede: "Rovara starts your app in a test sandbox and tries each change in a real browser before it reaches review.",
+  lede: "For a supported app, Rovara can start it in a test sandbox and try a change in a real browser before it reaches review.",
+  /** What Code's docs/e2e-onboarding.md "Supported stacks" says a browser check needs. Said wherever browser testing is offered, so nobody finds a limit only after starting. Nothing beyond that doc is claimed. */
+  limits: "A browser check can run only for a Node app with a start script and an npm lockfile (not pnpm, yarn or bun), with no database or other outside service, no private package registry, and no secrets (environment names with TOKEN, SECRET, PASSWORD or API_KEY are refused). Other apps stay unavailable.",
+
   // the chips
   chipNone: "Not set up", chipDraft: "Draft", chipChecking: "Checking", chipFailed: "Check failed", chipWaiting: "Waiting for approval", chipOn: "On", chipPaused: "Paused", chipFault: "Needs attention", chipReading: "Reading…",
   // reads
@@ -121,17 +124,6 @@ export const BT = {
   rereadFailed: "Rovara couldn't read this project's browser testing just now, so nothing was sent. Try again.",
   sendFailed: "That couldn't be done just now. Try again.",
   unknownTitle: "Rovara didn't hear back about that change.", unknownText: "It may or may not have gone through. Check what Rovara has now before you try again.", checkNow: "Check", checkedNow: "Checked. This is what Rovara has now.",
-  // checklist row
-  rowTitle: "Browser testing",
-  rowNone: "Rovara starts your app in a sandbox and tries each change in a real browser, using what your repo says about how the app starts and which users it has. An owner or admin approves.",
-  rowSetUp: "Set up browser testing", rowOpen: "Open browser testing", rowReview: "Review and approve", rowReviewChange: "Review the change", rowContinue: "Continue setting up",
-  rowChecked: (when: string) => `Checked ${when}. Waiting for an owner or admin to approve.`,
-  rowOn: (when: string, kinds: string[]) => `On since ${when}. ${kinds.length === 0 ? "Rovara tests signed-out pages." : `Rovara signs in as ${kinds.join(" and ")}, with a fresh test login for each check.`}`,
-  rowOnNoDate: (kinds: string[]) => `On. ${kinds.length === 0 ? "Rovara tests signed-out pages." : `Rovara signs in as ${kinds.join(" and ")}, with a fresh test login for each check.`}`,
-  rowNewer: (when: string) => `On with the version approved ${when}. A change is waiting for approval.`, rowNewerUnchecked: (when: string) => `On with the version approved ${when}. Rovara found a change that needs checking and approving.`,
-  rowPaused: "Paused. Tasks started from now on get no browser checks.",
-  rowDraft: "Set up is started. Check the setup, then an owner or admin approves.", rowChecking: "Rovara is checking the setup.", rowFailed: "The last check of the setup failed.",
-  rowFault: "Something needs attention. Open the page to see what.",
 } as const;
 
 /** The fixed sentences a refusal may reach the person in are the contract's; the rest of a failure is one line. */

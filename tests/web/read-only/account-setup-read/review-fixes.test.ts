@@ -112,20 +112,6 @@ it("rejects metadata if the session changes between identity preflight and respo
  await act(async () => { await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") }); });
  expect(screen.queryByText("Other company CI")).toBeNull(); expect(checks).toBeGreaterThan(1); f.close();
 });
-it("lets a person refresh a successful running-read and see the terminal state with GET only", async () => {
- const { fireEvent, within } = await import("@testing-library/react");
- let finished = false;
- const f = mount("/app/onboard?project=web", r => {
-  const answer = respond(r);
-  return r.path.endsWith("setup-agent") && finished ? { status: 200, body: { ...(answer.body as object), status: "ready" } } : answer;
- });
- await screen.findByText("Setup is running"); finished = true;
- fireEvent.click(within(screen.getByRole("region", { name: "Setup run progress" })).getByRole("button", { name: "Check again" }));
- expect(await screen.findByText("Setup run is ready")).toBeTruthy();
- expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true); f.close();
-});
-
-
 it("review31: a scoped identity refusal drops all account facts until a fresh identity succeeds", async () => {
  let lost = false;
  const f = mount("/app/account", r => lost && r.path === "/v1/app/me" ? refusal(403) : respond(r));
@@ -149,67 +135,6 @@ it("review31: a scoped identity refusal drops all account facts until a fresh id
   expect(await screen.findByText("Priya")).toBeTruthy();
   expect(await screen.findByText("priya-dev")).toBeTruthy();
   expect(await screen.findByText(PRIMARY)).toBeTruthy();
-  expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
-  expect(f.host.signIn).not.toHaveBeenCalled();
- } finally { f.close(); }
-});
-
-it.each([
- { stage: "preflight", status: 401 },
- { stage: "preflight", status: 403 },
- { stage: "preflight", status: 404 },
- { stage: "postflight", status: 403 },
- { stage: "postflight", status: 404 },
-])("review31: setup Check again drops sibling facts after identity $stage fails with the access signal $status", async ({ stage, status }) => {
- let lost = false, checks = 0;
- const f = mount("/app/onboard?project=web", r => {
-  if (lost && r.path === "/v1/app/me") {
-   checks++;
-   if (stage === "postflight" && checks === 1) return respond(r);
-   return refusal(status);
-  }
-  return respond(r);
- });
- try {
-  await screen.findByText("25% complete");
-  await screen.findByText("npm run check");
-  await screen.findByText("Setup is running");
-  lost = true;
-  fireEvent.click(within(screen.getByRole("region", { name: "Setup run progress" })).getByRole("button", { name: "Check again" }));
-  await waitFor(() => expect({
-   run: screen.queryByText("Setup is running")?.textContent ?? null,
-   checklist: screen.queryByText("25% complete")?.textContent ?? null,
-   journal: screen.queryByText("npm run check")?.textContent ?? null,
-  }).toEqual({ run: null, checklist: null, journal: null }));
-  expect(document.body.textContent).toContain("Can't tell yet");
-  expect(checks).toBeGreaterThanOrEqual(stage === "postflight" ? 2 : 1);
-  expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
-  expect(f.host.signIn).not.toHaveBeenCalled();
- } finally { f.close(); }
-});
-
-it.each([
- { stage: "preflight", status: 502 }, { stage: "preflight", status: 503 }, { stage: "postflight", status: 502 },
-])("review31 (DEC 324): a transient identity failure ($status at $stage) keeps the setup facts with ONE Reconnecting line", async ({ stage, status }) => {
- let lost = false, checks = 0;
- const f = mount("/app/onboard?project=web", r => {
-  if (lost && r.path === "/v1/app/me") {
-   checks++;
-   if (stage === "postflight" && checks === 1) return respond(r);
-   return refusal(status);
-  }
-  return respond(r);
- });
- try {
-  await screen.findByText("25% complete"); await screen.findByText("npm run check"); await screen.findByText("Setup is running");
-  lost = true;
-  fireEvent.click(within(screen.getByRole("region", { name: "Setup run progress" })).getByRole("button", { name: "Check again" }));
-  await screen.findByText(/Updated .+ · Reconnecting/);
-  expect(screen.getAllByText(/Reconnecting/)).toHaveLength(1);
-  expect(screen.getByText("Setup is running")).toBeTruthy();
-  expect(screen.getByText("25% complete")).toBeTruthy();
-  expect(screen.getByText("npm run check")).toBeTruthy();
-  expect(document.body.textContent).not.toContain("PRIVATE ERROR DETAIL");
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
   expect(f.host.signIn).not.toHaveBeenCalled();
  } finally { f.close(); }

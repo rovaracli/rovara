@@ -187,16 +187,16 @@ describe("while and after a build", () => {
     f.close();
   });
 
-  it("stopped at the build's limit says so in Code's sentence and offers Continue; a refusal of Continue shows only a fixed sentence", async () => {
-    const stopped = build({ status: "stopped", stop: "budget_used", message: WORDS.budget_used, canContinue: true, summary: { pagesPlanned: 40, pagesWritten: 12, pagesKeptFromEarlier: 0, claimsKept: 70, claimsDropped: 2 }, wiki: { pages: 12, refreshPages: 0 } });
+  it("stopped at the build's own limit with no room left (needsLimit): Code's sentence says what is true and no Continue is offered", async () => {
+    const stopped = build({ status: "stopped", stop: "budget_used", message: WORDS.budget_used, needsLimit: true, nextStep: WORDS.raiseCapOwnLimit, summary: { pagesPlanned: 40, pagesWritten: 12, pagesKeptFromEarlier: 0, claimsKept: 70, claimsDropped: 2 }, wiki: { pages: 12, refreshPages: 0 } });
     const f = mount(row(), { build: () => ({ status: 200, body: stopped }), post: () => err(402, "BUDGET_EXCEEDED", WORDS.raiseCap) });
     const li = await open();
     expect((await screen.findByTestId("wiki-setup-message")).textContent).toBe(WORDS.budget_used);
     expect(screen.getByTestId("wiki-setup-result").textContent).not.toMatch(/\$/u);
     expect(li.textContent).toContain("reached its spending limit");
-    // Code refuses Continue after the build's limit was used (it asks to raise the limit) and this page cannot raise it: no button is drawn, and the page says so.
+    // Code says there is no room left under the build's own limit (needsLimit) and this page cannot change it: no button is drawn, and the page says what Code says.
     expect(screen.queryByTestId("wiki-setup-continue")).toBeNull();
-    expect(screen.getByTestId("wiki-setup-raise-cap").textContent).toContain("Raising it is not something this page can do yet");
+    expect(screen.getByTestId("wiki-setup-raise-cap").textContent).toBe(WORDS.raiseCapOwnLimit);
     f.close();
     const other = build({ status: "stopped", stop: "repo_unreadable", message: WORDS.repo_unreadable, canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
     const g = mount(row(), { build: () => ({ status: 200, body: other }), post: () => err(503, "RUNTIME_UNAVAILABLE", LEAK) });

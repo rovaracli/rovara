@@ -12,6 +12,7 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { navFixture, meFixture } from "./support/fixtures.js";
+import { setupScene } from "./support/work-inbox-scenes.js";
 import { CARDS, EVENTS, ID, PLAN, PROOF, QUESTION_SESSION, NOW, TASKS, decisionsView, task } from "./support/work-fixture.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 
@@ -75,6 +76,12 @@ it("Inbox setup uses a successful scoped zero-project read and offers no invente
  const f = mount("/app/inbox?tab=setup");expect(await screen.findByText("You're not in a project yet")).toBeTruthy();
  expect(screen.getByTestId("inbox-attention").textContent).toContain("Ask your company's admins");
  expect(screen.queryByRole("button", { name: /Ask Ana/u })).toBeNull();expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);f.close();
+});
+it("Inbox setup counts only the rows still shown: Code's 25% (it counts the removed setup run and evals) does not list a project whose shown rows are done, and never says review setup", async () => {
+ const done = { ...setupScene, invites: { state: "skipped" }, firstTask: { state: "done", hasTask: true, canStart: false } };
+ const f = mount("/app/inbox?tab=setup", { "/v1/app/nav": { status: 200, body: navFixture({ projects: [{ name: "web", agents: [] }] }) }, "/v1/app/projects/web/setup-status": { status: 200, body: done } });
+ expect(await screen.findByText("No unfinished setup shown in these project reads.")).toBeTruthy();
+ expect(screen.queryByText(/review setup|review AI evals/u)).toBeNull();f.close();
 });
 it("Inbox setup refusal never retains the cached project or its link", async () => {
  const f = mount("/app/inbox?tab=setup");await screen.findByText("You're not in a project yet");
