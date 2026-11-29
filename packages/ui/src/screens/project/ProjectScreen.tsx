@@ -35,13 +35,15 @@ const SourcesTab = lazy(async () => ({ default: (await import("./lessons/Sources
 const KnownFailingMarks = lazy(async () => ({ default: (await import("./KnownFailingMarks.js")).KnownFailingMarks }));
 // The project's setup checklist (shown until the project is set up) and Project settings, each its own chunk.
 const ProjectChecklist = lazy(async () => ({ default: (await import("../setup/ProjectChecklist.js")).ProjectChecklist }));
+// The Environment tab (ENV-UI PR1): each repository's saved install script. Its own chunk.
+const EnvironmentTab = lazy(async () => ({ default: (await import("./environment/EnvironmentTab.js")).EnvironmentTab }));
 const ProjectSettingsTab = lazy(async () => ({ default: (await import("./ProjectSettingsTab.js")).ProjectSettingsTab }));
 // The project's Wiki and Skills (leads 4 W5 and L4-JA), rebuilt on the design system: their own chunk. A tab is offered only when Code serves the list (the index / skills list reads once and is kept for a minute); the pages
 // load when the tab is opened. They draw their own project frame (header, project tabs, How we work pills), so the host shows nothing else of the project page while one is open.
 const WikiSkillsPages = lazy(async () => ({ default: (await import("../wiki-skills-read/ReadEntry.js")).WikiSkillsReadEntry }));
 import "../live/live.css";
 import "./project.css";
-const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
+const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["environment", "how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
@@ -73,12 +75,12 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  if (tab === "wiki" && (wikiTab || wikiPending)) return <Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} /></Suspense>;
  if (tab === "skills" && (skillsTab || skillsPending)) return <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} /></Suspense>;
  const data = read.data;
- // The old Setup tab is gone (its optional parts live on Settings under "Also set up"): its address opens Settings.
- const selected = tab === "lessons" ? "how-we-work" : tab === "setup" ? "settings" : tab !== null && tabsFor(sourcesTabOffered, wikiTab || wikiPending, skillsTab || skillsPending).has(tab) ? tab : "overview";
+ // The old Setup tab is gone (its optional parts live on Settings under "Also set up"); its address opens the Environment tab, which replaces it.
+ const selected = tab === "lessons" ? "how-we-work" : tab === "setup" ? "environment" : tab !== null && tabsFor(sourcesTabOffered, wikiTab || wikiPending, skillsTab || skillsPending).has(tab) ? tab : "overview";
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [
-  ["overview", "Overview"], ["how-we-work", "How we work"],
+  ["overview", "Overview"], ["environment", "Environment"], ["how-we-work", "How we work"],
   ...(wikiTab ? [["wiki", "Wiki"]] as const : []), ...(skillsTab ? [["skills", SKILLS_TAB]] as const : []),
   ...(sourcesTabOffered ? [["sources", "Sources"]] as const : []), ["settings", "Settings"],
  ] as const;
@@ -146,6 +148,9 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    </Tabs.Panel>
    {wikiTab && <Tabs.Panel value="wiki">{null}</Tabs.Panel>}
    {skillsTab && <Tabs.Panel value="skills">{null}</Tabs.Panel>}
+   <Tabs.Panel value="environment" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading the environment" />}>
+    <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} />
+   </Suspense></Tabs.Panel>
    <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
     <HowWeWorkViews project={project} repository={data.project.repositories[0]} />
    </Suspense></Tabs.Panel>

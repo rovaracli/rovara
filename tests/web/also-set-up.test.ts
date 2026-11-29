@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The old project Setup tab is gone (owner 2026-11-29). What a person still used from it lives on the project's Settings tab, in "Also set up": the eval check from your CI, the AI eval line, browser testing
-// and the wiki build. An admin sees it; a member does not. The browser testing row always says a state with its reason, and an old `?tab=setup` address lands on Settings.
+// and the wiki build. An admin sees it; a member does not. The browser testing row always says a state with its reason, and an old `?tab=setup` address lands on the Environment tab.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -110,11 +110,11 @@ describe("the browser testing row always says a state and why", () => {
 });
 
 describe("the removed Setup tab", () => {
-  it("has no Setup tab, and the old ?tab=setup address lands on Settings without a crash", async () => {
-    const f = mount({ path: "/app/projects/payments?tab=setup" });
-    expect(await screen.findByTestId("settings-also")).toBeTruthy();
+  it("has no Setup tab, and the old ?tab=setup address lands on the Environment tab, which replaced it", async () => {
+    const f = mount({ path: "/app/projects/payments?tab=setup", route: request => request.path.split("?")[0] === `${BASE}/environment` ? { status: 200, body: { repos: [] } } : undefined });
+    expect(await screen.findByTestId("environment-tab")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Setup" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
     f.close();
   });
   it("the project header no longer links to a setup page, and no setup route is read", async () => {

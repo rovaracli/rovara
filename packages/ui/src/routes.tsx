@@ -18,10 +18,10 @@ function TaskPreviewRedirect() {
  const { id } = useParams(), location = useLocation();
  return <Navigate to={{ pathname: "/s/" + encodeURIComponent(id ?? ""), search: location.search, hash: location.hash }} replace />;
 }
-/** `/app/projects/<p>/setup` (the address Code's website-ask card opens) lands on the project page: the checklist and the allowed websites are there. The Setup tab it once opened is gone. */
+/** `/app/projects/<p>/setup` (the address Code's website-ask card opens) lands on the project's Environment tab, which replaced the Setup tab it once opened. */
 function ProjectSetupRedirect() {
  const { name } = useParams();
- return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name) }} replace />;
+ return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name), search: "?tab=environment" }} replace />;
 }
 function PreviewRedirect({ to }: { to: string }) {
  const location = useLocation();
@@ -45,7 +45,7 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "previews/inbox", element: <PreviewRedirect to="/app/inbox" /> },
  { path: "projects/:name/browser-testing", lazy: async () => ({ Component: (await import("./screens/setup/browser-testing/BrowserTestingScreen.js")).BrowserTestingScreen }) },
  { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/project/ProjectScreen.js")).ProjectScreen }) },
- // An address ask's card ("Open the setup", from Code) opens `/app/projects/<p>/setup`: the project's checklist is where the setup run, its journal and its address asks are decided.
+ // An address ask's card ("Open the setup", from Code) opens `/app/projects/<p>/setup`: the project's Environment tab replaced the Setup tab it opened.
  { path: "projects/:name/setup", element: <ProjectSetupRedirect /> }, { path: "sessions/:id", lazy: async () => ({ Component: (await import("./screens/session/stream/SessionStreamScreen.js")).SessionStreamScreen }) },
  // Retire the preview at the canonical task address.
  { path: "task-preview/:id", element: <TaskPreviewRedirect /> },

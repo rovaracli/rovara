@@ -29,6 +29,7 @@ import { codeOwnerOf, openTaskByCodeId } from "./open-task.js";
 import { WIKI_ROUTES } from "./wiki-routes.js";
 import { KNOWN_FAILING_ROUTES, knownFailingOverview } from "./known-failing-routes.js";
 import { START_PREVIEW_ROUTES } from "./start-preview-routes.js";
+import { ENVIRONMENT_ROUTES } from "./environment-routes.js";
 import { WIKI_CORRECTION_ROUTES } from "./wiki-corrections-routes.js";
 import { WIKI_SETUP_ROUTES } from "./wiki-setup-routes.js";
 import { EVAL_CHECK_ROUTES } from "./eval-check-routes.js";
@@ -1166,6 +1167,8 @@ export const ROUTES: Route[] = [
   ...WIKI_ROUTES,
   // L4-MF1: the saved environment image read (forwarded to Code) and the start preview (answered here: unknown).
   ...START_PREVIEW_ROUTES,
+  // ENV-UI PR1: a project's saved Environment per repository (Code API 1.7), forwarded as the person; Code decides who may save.
+  ...ENVIRONMENT_ROUTES,
   ...KNOWN_FAILING_ROUTES,
   // The wiki's corrections (lead 4 C1): Code decides who may add notes, mark wrong, approve and resolve; Cloud passes the person's token and rebuilds each answer.
   ...WIKI_CORRECTION_ROUTES,

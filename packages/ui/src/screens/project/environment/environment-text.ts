@@ -1,0 +1,47 @@
+// The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
+import type { EnvironmentState } from "@agentx/contracts/web";
+
+export type Tone = "good" | "neutral" | "warn" | "bad";
+export const STATE_LABEL: Readonly<Record<EnvironmentState, { label: string; tone: Tone }>> = {
+ set_up: { label: "Saved", tone: "good" },
+ not_set_up: { label: "Not set up", tone: "neutral" },
+ unreadable: { label: "Can't read", tone: "bad" },
+ address_changed: { label: "Other address", tone: "warn" },
+ too_large: { label: "Too large", tone: "warn" },
+ unknown: { label: "Unknown", tone: "neutral" },
+};
+const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+/** The one sentence at the top, from the repositories' states only: it says "saved", never "ready" (Code serves no readiness yet). */
+export function headline(saved: number, total: number): string {
+ if (total === 0) return "This project has no repositories.";
+ if (saved === 0) return "No setup is saved yet.";
+ if (saved === total) return total === 1 ? "This repository has a saved setup." : `All ${String(total)} repositories have a saved setup.`;
+ return `${String(saved)} of ${String(total)} repositories have a saved setup.`;
+}
+/** Where a suggested line came from: Cloud's labels for the two kinds Code names, with Code's file; any other kind is just "found in the repository". */
+export function sourceWords(source: { kind: string; file?: string | undefined } | undefined): string {
+ const file = source?.file;
+ if (source?.kind === "ci") return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
+ return file === undefined ? "found in the repository" : `found in ${file}`;
+}
+export const WORDS = {
+ title: "Environment",
+ sub: "Tasks install a repository's saved install lines before they start.",
+ loading: "Reading the environment",
+ readFailed: "Couldn't read the environment. Try again.", retry: "Try again",
+ reconnecting: (time: string) => `Updated ${time}, reconnecting`,
+ startTask: "Start a task",
+ repo: "Repository", status: "Status", detail: "Detail", action: "Install script",
+ view: "View install script", edit: "Edit install script", add: "Add install script",
+ detailSaved: (revision: number, lines: number, checks: number) => `Revision ${String(revision)}. ${plural(lines, "install line", "install lines")}, ${plural(checks, "check", "checks")}.`,
+ drawerTitle: (repo: string) => `Install script: ${repo}`,
+ label: "One command per line, run in this order", noLines: "No install lines are saved.",
+ memberNote: "A project admin can change this.",
+ save: "Save", saving: "Saving", cancel: "Close", reload: "Reload",
+ saved: (repo: string, revision: number) => `Saved the install script for ${repo} as revision ${String(revision)}.`,
+ reloaded: (revision: number) => `Reloaded. The saved setup is now revision ${String(revision)}; your lines are unchanged.`,
+ notConfirmed: "Not confirmed", notConfirmedBody: "Rovara didn't hear back, so this may or may not have been saved. Check before you try again.", check: "Check",
+ checkSaved: "It was saved.", checkNotSaved: "It was not saved. Your lines are still here.",
+ suggest: "Suggest from repo", suggestFailed: "Couldn't read the repository. Try again.", suggestPartial: "Only part of the repository could be read.",
+ found: "What Rovara found in the repository. Edit the lines above, then save.", foundNothing: "Nothing to install was found in this repository's files.", checkWord: "Check",
+} as const;
