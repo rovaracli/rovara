@@ -18,7 +18,7 @@ test("the owner sees the checklist without a setup run row, and Set up later set
   await expect(checklist.row("invites")).toContainText("Skipped (optional)");
 });
 
-test("Settings holds Also set up, Archive, Slack and Linear; the old Setup address lands there; Home still offers Finish setting up", async ({ page }) => {
+test("Settings holds Also set up, Archive, Slack and Linear; the old Setup address lands on the Environment tab; Home still offers Finish setting up", async ({ page }) => {
   const checklist = new SetupChecklistPage(page);
   await checklist.openSettings(PROJECT);
   await expect(new AlsoSetUpPage(page).section).toBeVisible();
@@ -27,8 +27,8 @@ test("Settings holds Also set up, Archive, Slack and Linear; the old Setup addre
   await expect(page.getByTestId("project-integrations")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Setup" })).toHaveCount(0);
   await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
-  await expect(page.getByTestId("settings-also")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("environment-tab")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
   const home = new HomePage(page);
   await page.goto(ROUTES.home);
   await home.expectLoaded();
