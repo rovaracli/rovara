@@ -567,16 +567,16 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   // ENV-UI PR1 (Code API 1.7, ENVREC and SCAN): each project's saved Environment per repository (`GET/PUT /v1/dev/projects/{p}/environment[/{repo}]`) and the free scan (`.../environment/scan?repo=`). Set by the specs through
   // /__fake/environment: the repositories' states, the scan answer per repository (or a refusal, e.g. 404 as a Code without the scan answers), and `failRead` / `failPut`. Every save that arrives is kept in `puts`. Code's rules are kept:
   // anyone who may use the project reads, a company admin or the project's administrator saves, a save over another revision than the current one is CHANGE_STALE.
-  interface FakeEnvironment { repos: Map<string, Record<string, unknown>>; scans: Map<string, { status?: number; body: unknown }>; puts: Array<{ repo: string; body: unknown; person: string }>; failRead?: FakeFailure; failPut?: FakeFailure }
+  interface FakeEnvironment { repos: Map<string, Record<string, unknown>>; scans: Map<string, { status?: number; body: unknown }>; puts: Array<{ repo: string; body: unknown; person: string }>; failRead?: FakeFailure; failPut?: FakeFailure; /** The Get ready run (Code API 1.10): its read, what it reads after a start, the commands it ran, and the starts and stops that arrived. */ run?: Record<string, unknown>; afterStart?: Record<string, unknown>; journal?: unknown; failStart?: FakeFailure; starts: unknown[]; stops: unknown[] }
   const environments = new Map<string, FakeEnvironment>();
   const NOT_SET_UP_WORDS = "No setup is saved for this repository yet. Run Get ready to save one.";
   const environmentOf = (name: string): FakeEnvironment => {
     let one = environments.get(name);
-    if (one === undefined) { one = { repos: new Map((project(name)?.repositories ?? []).map((entry) => [entry.name, { repo: entry.name, state: "not_set_up", words: NOT_SET_UP_WORDS }] as const)), scans: new Map(), puts: [] }; environments.set(name, one); }
+    if (one === undefined) { one = { repos: new Map((project(name)?.repositories ?? []).map((entry) => [entry.name, { repo: entry.name, state: "not_set_up", words: NOT_SET_UP_WORDS }] as const)), scans: new Map(), puts: [], starts: [], stops: [] }; environments.set(name, one); }
     return one;
   };
   const environmentAnswer = (method: string, path: string, search: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
-    const match = /^\/v1\/dev\/projects\/([^/]+)\/environment(?:\/([^/]+))?$/u.exec(path);
+    const match = /^\/v1\/dev\/projects\/([^/]+)\/environment(?:\/([^/]+(?:\/[^/]+)?))?$/u.exec(path);
     if (match === null) return undefined;
     const name = decodeURIComponent(match[1]!), tail = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
     if (project(name) === undefined || companyless.has(person.developerId) || !wikiReads(person, name)) return failure(404, "NOT_FOUND", "project not found");
@@ -587,6 +587,23 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if (!project(name)!.repositories.some((entry) => entry.name === repo)) return failure(404, "NOT_FOUND", "That repository is not one of this project's.");
       const scan = one.scans.get(repo);
       return scan === undefined ? failure(404, "NOT_FOUND", "route not found") : { status: scan.status ?? 200, body: scan.body };
+    }
+    // The Get ready run: read by anyone who may use the project, started and stopped by who may save.
+    if (tail === "session" || tail === "session/stop" || tail === "session/journal") {
+      if (one.run === undefined) return failure(404, "NOT_FOUND", "route not found");
+      const mayRun = person.administrator || roleIn(person, name) === "administrator";
+      if (method === "GET" && tail === "session") return { status: 200, body: one.run };
+      if (method === "GET") return { status: 200, body: one.journal ?? { entries: [], hosts: [] } };
+      if (!mayRun) return failure(403, "FORBIDDEN", "Only the project's administrator, or a company owner or admin, can start or stop it.");
+      if (tail === "session") {
+        one.starts.push(body);
+        if (one.failStart !== undefined) return failure(one.failStart.status, one.failStart.code, one.failStart.message);
+        if (one.afterStart !== undefined) one.run = one.afterStart;
+        return { status: 202, body: { sessionId: "run-1", taskId: "run-1", repos: [] } };
+      }
+      one.stops.push(body);
+      one.run = { ...one.run, status: "stopped" };
+      return { status: 202, body: one.run };
     }
     if (method !== "PUT" || tail === undefined) return undefined;
     one.puts.push({ repo: tail, body, person: person.key });
@@ -2098,12 +2115,14 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           // ENV-UI PR1: sets one project's pretend Environment: `repos` (each row as Code serves it), `scans` (repo -> { status?, body }), `failRead`, `failPut`; `read: true` answers the saves that arrived.
           const given = JSON.parse(await readBody(request)) as Record<string, unknown>;
           if (typeof given["project"] !== "string" || project(given["project"]) === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "project" } });
-          if (given["read"] === true) return send(200, { puts: environmentOf(given["project"]).puts });
+          if (given["read"] === true) { const seen = environmentOf(given["project"]); return send(200, { puts: seen.puts, starts: seen.starts, stops: seen.stops }); }
           environments.delete(given["project"]);
           const one = environmentOf(given["project"]);
           if (Array.isArray(given["repos"])) one.repos = new Map((given["repos"] as Array<Record<string, unknown>>).map((row) => [String(row["repo"]), row] as const));
           if (typeof given["scans"] === "object" && given["scans"] !== null) one.scans = new Map(Object.entries(given["scans"] as Record<string, { status?: number; body: unknown }>));
-          for (const key of ["failRead", "failPut"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as FakeFailure;
+          for (const key of ["failRead", "failPut", "failStart"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as FakeFailure;
+          for (const key of ["run", "afterStart"] as const) if (typeof given[key] === "object" && given[key] !== null) one[key] = given[key] as Record<string, unknown>;
+          if (given["journal"] !== undefined) one.journal = given["journal"];
           return send(200, { project: given["project"] });
         }
         if (method === "POST" && url.pathname === "/__fake/wiki") {

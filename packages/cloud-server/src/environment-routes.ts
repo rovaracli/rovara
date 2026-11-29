@@ -2,11 +2,12 @@
 //   GET /v1/web/projects/{p}/environment          -> Code GET /v1/dev/projects/{p}/environment
 //   PUT /v1/web/projects/{p}/environment/{repo}   -> Code PUT /v1/dev/projects/{p}/environment/{repo}
 //   GET /v1/web/projects/{p}/environment/scan?repo=<name> -> Code GET /v1/dev/projects/{p}/environment/scan?repo=<name>   (one repository per call)
+//   GET|POST /v1/web/projects/{p}/environment/session, POST .../session/stop, GET .../session/journal?after=n -> Code's same paths under /v1/dev (the Get ready run)
 // Cloud calls Code as the signed-in person and adds no rule of its own: who may save, the stale check, the line limits and the refusal of secrets are Code's, and Code's refusal (status, code, sentence) passes through
 // unchanged, so the person reads Code's words. Cloud only (1) refuses a body that is not the SHAPE of a save (the rules inside it are Code's to judge), and (2) refuses to hand on an answer it cannot read: that is a 502, never a guess. An unknown outcome of the PUT
 // (Code did not answer) passes through as Code's client made it, and the PUT is never sent twice.
 import { z } from "zod";
-import { EnvironmentSavedReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
+import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { codeOutcomeUnknown } from "./code-client.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
@@ -18,6 +19,53 @@ const failure = (status: number, code: string, message: string): RouteAnswer => 
 const NOT_FOUND = failure(404, "PROJECT_NOT_FOUND", "That project doesn't exist, or you can't use it.");
 const UNREADABLE = failure(502, "CODE_UNREADABLE", "The environment could not be read.");
 const base = (project: string) => `/v1/dev/projects/${encodeURIComponent(project)}/environment`;
+
+const TASK = /^[A-Za-z0-9_-]{1,100}$/u;
+/** The Get ready run (ENV-UI PR2, Code API 1.10 `environment.session`): read, start, stop and the commands it ran. Code decides who may start and stop (the people who may save); a refusal passes through. */
+const RUN_ROUTES: readonly Route[] = [
+  {
+    method: "GET", path: /^\/projects\/([^/]+)\/environment\/session$/u,
+    async answer({ client, session, params, query }) {
+      const project = params[0]!, task = query.get("task");
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      if (task !== null && !TASK.test(task)) return failure(400, "CONFIG_INVALID", "Name one run.");
+      const view = RunViewReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session${task === null ? "" : `?task=${encodeURIComponent(task)}`}`));
+      return view.success ? { status: 200, body: view.data } : UNREADABLE;
+    },
+  },
+  {
+    method: "POST", path: /^\/projects\/([^/]+)\/environment\/session$/u,
+    async answer({ client, session, params, body }) {
+      const project = params[0]!;
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      const request = RunStartBodySchema.safeParse(body);
+      if (!request.success) return failure(400, "CONFIG_INVALID", "The request is not valid.");
+      const started = RunStartedReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session`, { method: "POST", body: request.data }));
+      return started.success ? { status: 200, body: started.data } : UNREADABLE;
+    },
+  },
+  {
+    method: "POST", path: /^\/projects\/([^/]+)\/environment\/session\/stop$/u,
+    async answer({ client, session, params, body }) {
+      const project = params[0]!;
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      const request = RunStopBodySchema.safeParse(body);
+      if (!request.success) return failure(400, "CONFIG_INVALID", "The request is not valid.");
+      const view = RunViewReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/stop`, { method: "POST", body: request.data }));
+      return view.success ? { status: 200, body: view.data } : UNREADABLE;
+    },
+  },
+  {
+    method: "GET", path: /^\/projects\/([^/]+)\/environment\/session\/journal$/u,
+    async answer({ client, session, params, query }) {
+      const project = params[0]!, after = query.get("after") ?? "0";
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      if (!/^\d{1,9}$/u.test(after)) return failure(400, "CONFIG_INVALID", "The request is not valid.");
+      const journal = RunJournalReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/journal?after=${after}`));
+      return journal.success ? { status: 200, body: journal.data } : UNREADABLE;
+    },
+  },
+];
 
 export const ENVIRONMENT_ROUTES: readonly Route[] = [
   {
@@ -55,4 +103,5 @@ export const ENVIRONMENT_ROUTES: readonly Route[] = [
       return { status: unknown.status, body: unknown.body };
     },
   },
+  ...RUN_ROUTES,
 ];

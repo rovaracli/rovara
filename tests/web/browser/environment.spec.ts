@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { EnvironmentPage, PROJECT, ROUTES, environmentSaves, savedRow, setEnvironment, setFakePerson } from "./pages/index.js";
+import { EnvironmentPage, PROJECT, ROUTES, environmentRunCalls, environmentSaves, savedRow, setEnvironment, setFakePerson } from "./pages/index.js";
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";
@@ -127,4 +127,85 @@ test("a read that fails says so with Try again, and an old ?tab=setup address op
   await setEnvironment(page, { repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(new EnvironmentPage(page).headline).toHaveText("No setup is saved yet.");
+});
+
+// ---- ENV-UI PR2: the Get ready run on the tab
+const line = (text: string, kind = "scan", file = "package-lock.json") => ({ text, source: { kind, file } });
+const runRepo = (repo: string, key: string, extra: Record<string, unknown> = {}) => ({
+  repo, startedFrom: "scan", readiness: { key, words: key === "ready" ? "Ready" : key === "needs_you" ? "Needs you" : "Works with limits", detail: key === "ready" ? "Every install line ran and passed on a clean copy of the code." : "The setup is a draft; it was not fully proved on a clean copy." },
+  outcome: key === "ready" ? "ok" : undefined, verified: key === "ready", asks: [], notes: [], aiCents: 0,
+  draft: { install: [line("npm ci"), line("npm run build", "ci", ".github/workflows/ci.yml")], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test", result: { status: "passed", seconds: 12 }, source: { kind: "scan", file: "package.json" } }] },
+  ...extra,
+});
+const todos = [{ id: "scan", label: "Read each repository's own files and CI", state: "done" }, { id: "install:web", label: "Run the install lines of web", state: "done" }, { id: "report", label: "Report what is ready", state: "done" }];
+const finished = (repos: unknown[]) => ({ status: "done", sessionId: "run-1", taskId: "run-1", todos, repos, cost: { aiCents: 0 } });
+
+test("the owner presses Get ready, reads what Rovara proposes for each repository, and saves both with one press: one PUT each", async ({ page }) => {
+  await setEnvironment(page, {
+    repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }, { repo: "api", state: "not_set_up", words: NOT_SET_UP }],
+    run: { status: "none", todos: [], repos: [], cost: { aiCents: 0 } },
+    afterStart: finished([runRepo("web", "ready"), runRepo("api", "works_with_limits", { notes: ["System packages were not installed."] })]),
+    journal: { entries: [{ n: 1, command: "npm ci", exitCode: 0, tail: "added 12 packages" }], hosts: [] },
+  });
+  const env = new EnvironmentPage(page);
+  await env.open();
+  await expect(env.run).toHaveCount(0);
+  await env.getReady.click();
+  await expect(env.run).toBeVisible();
+  await expect(page.getByTestId("run-todo-count")).toHaveText("3 of 3 to-dos done");
+  await expect(page.getByTestId("run-repo-web")).toContainText("Ready");
+  await expect(page.getByTestId("run-repo-api")).toContainText("Works with limits");
+  await expect(page.getByTestId("run-draft-web")).toContainText("npm run build from the CI file .github/workflows/ci.yml");
+  await page.getByRole("button", { name: "Show commands" }).click();
+  await expect(page.getByTestId("run-command")).toContainText("npm ci");
+  await page.evaluate(axeSource);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme);
+    await page.waitForTimeout(400);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, `environment-run-${colorScheme}`);
+  }
+  await page.getByTestId("run-save").click();
+  await expect(env.row("web")).toContainText("Revision 1. 2 install lines, 1 check.");
+  await expect(env.row("api")).toContainText("Revision 1. 2 install lines, 1 check.");
+  await expect(page.getByTestId("run-saved-web")).toBeVisible();
+  const saves = await environmentSaves(page);
+  expect(saves.map(save => save.repo).sort()).toEqual(["api", "web"]);
+  expect(saves[0]!.body).toMatchObject({ expectedRevision: 0, install: [{ text: "npm ci" }, { text: "npm run build" }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] });
+  expect(JSON.stringify(saves)).not.toContain("source");
+  expect((await environmentRunCalls(page)).starts).toHaveLength(1);
+});
+
+test("a developer reads the run and is told to wait for a project admin: no Get ready, Stop, Review or Save", async ({ page }) => {
+  await setFakePerson(page, "sam");
+  await setEnvironment(page, { repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }], run: finished([runRepo("web", "ready")]) });
+  const env = new EnvironmentPage(page);
+  await env.open();
+  await expect(page.getByTestId("run-repo-web")).toContainText("Ready");
+  await expect(page.getByTestId("run-waiting")).toHaveText("Waiting for a project admin to save.");
+  for (const id of ["run-save", "run-review-web", "environment-get-ready", "run-stop"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.evaluate(axeSource);
+  for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-run-member-${colorScheme}`); }
+});
+
+test("while it runs the owner can stop it; what needs a person is named and not saved; Code's refusal to start shows its words", async ({ page }) => {
+  await setEnvironment(page, {
+    repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }],
+    run: { ...finished([runRepo("web", "needs_you", { asks: [{ kind: "token", name: "NPM_TOKEN", host: "registry.example" }] })]), status: "running", cost: { aiCents: 40 } },
+  });
+  const env = new EnvironmentPage(page);
+  await env.open();
+  await expect(page.getByTestId("run-status")).toHaveText("Rovara is getting this project ready.");
+  await expect(page.getByTestId("run-ask")).toContainText("A token for a private package registry is needed. NPM_TOKEN (registry.example)");
+  await expect(page.getByTestId("run-cost")).toHaveText("AI used so far: $0.40");
+  await expect(env.getReady).toBeDisabled();
+  await page.getByTestId("run-stop").click();
+  await expect(page.getByTestId("run-status")).toHaveText("The run was stopped.");
+  expect((await environmentRunCalls(page)).stops).toHaveLength(1);
+  await expect(page.getByTestId("run-save")).toHaveCount(0);
+  await setEnvironment(page, { repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }], run: { status: "none", todos: [], repos: [], cost: { aiCents: 0 } }, failStart: { status: 409, code: "WORKSPACE_BUSY", message: "Rovara is already getting this project ready." } });
+  await env.open();
+  await env.getReady.click();
+  await expect(page.getByTestId("environment-start-failed")).toHaveText("Rovara is already getting this project ready.");
 });

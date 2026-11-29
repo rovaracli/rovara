@@ -7,7 +7,7 @@ export { FAKE_CODE_URL, LessonsPage, setLessons } from "./lessons.js";
 export { ConnectPage, FAKE_LINEAR_CODES, FAKE_SLACK_CODES } from "./connect.js";
 export { CompanyOnboardingPage, FAKE_GITHUB_CODES, FAKE_INVITE_CODE, GithubConnectPage, setFakePerson, setNoCompany } from "./onboarding.js";
 export { InboxPage, seedInbox } from "./inbox.js";
-export { EnvironmentPage, environmentSaves, savedRow, setEnvironment } from "./environment.js";
+export { EnvironmentPage, environmentRunCalls, environmentSaves, savedRow, setEnvironment } from "./environment.js";
 export { PrivatePackagesCard, setPackageRegistries } from "./private-packages.js";
 export { ProjectPage } from "./project.js";
 export { RepoPickerPage, resetCreatedProjects } from "./repo-picker.js";

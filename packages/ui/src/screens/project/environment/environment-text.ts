@@ -22,6 +22,7 @@ export function headline(saved: number, total: number): string {
 export function sourceWords(source: { kind: string; file?: string | undefined } | undefined): string {
  const file = source?.file;
  if (source?.kind === "ci") return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
+ if (source?.kind === "agent") return "added by Rovara while getting ready";
  return file === undefined ? "found in the repository" : `found in ${file}`;
 }
 export const WORDS = {
@@ -46,5 +47,22 @@ export const WORDS = {
  notConfirmed: "Not confirmed", notConfirmedBody: "Rovara didn't hear back, so this may or may not have been saved. Check before you try again.", check: "Check",
  checkSaved: "It was saved.", checkNotSaved: "It was not saved. Your lines are still here.",
  suggest: "Suggest from repo", suggestFailed: "Couldn't read the repository. Try again.", suggestPartial: "Only part of the repository could be read.", suggestUnavailable: "Rovara couldn't read this repository.",
- found: "What Rovara found in the repository. Edit the lines above, then save.", foundNothing: "Nothing to install was found in this repository's files.", checkWord: "Check",
+ found: "What Rovara proposes, and where each line came from. Edit the lines above, then save.", foundNothing: "Nothing to install was found in this repository's files.", checkWord: "Check",
+} as const;
+
+/** The Get ready run: Cloud's labels. What Code says about a repository's readiness (its words and detail) is shown as Code wrote it; these are the run's own parts. */
+export const RUN_TONE: Readonly<Record<string, Tone>> = { ready: "good", works_with_limits: "warn", needs_you: "warn", failed: "bad", getting_ready: "neutral", not_started: "neutral" };
+export const RUN = {
+ start: "Get ready", again: "Update with Rovara", starting: "Starting", stop: "Stop", stopping: "Stopping",
+ title: "Getting ready",
+ status: { running: "Rovara is getting this project ready.", done: "The run finished.", stopped: "The run was stopped.", failed: "The run could not finish." } as Readonly<Record<string, string>>,
+ todos: (done: number, total: number) => `${String(done)} of ${String(total)} to-dos done`,
+ ai: (cents: number) => `AI used so far: $${(cents / 100).toFixed(2)}`,
+ asks: { token: "A token for a private package registry is needed.", secret: "A secret the install needs.", address: "The install reaches an address that is not allowed yet.", version: "The install needs a tool version a person has to choose.", choice: "The install needs a choice only a person can make." } as Readonly<Record<string, string>>,
+ review: "Review", save: "Save", saveAll: (n: number) => n === 1 ? "Save this setup" : `Save ${String(n)} setups`,
+ saved: "Saved", waitingAdmin: "Waiting for a project admin to save.",
+ draftEmpty: "Rovara proposes no install lines for this repository.",
+ savedSome: (done: number, total: number) => `Saved ${String(done)} of ${String(total)}.`, reload: "Reload",
+ terminal: "Terminal (view)", terminalNone: "No commands have run yet.", terminalOpen: "Show commands", terminalClose: "Hide commands",
+ startFailed: "Couldn't start. Try again.",
 } as const;
