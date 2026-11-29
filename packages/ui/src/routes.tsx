@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams, type RouteObject } from "react-router";
+import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { type AppNav } from "@agentx/contracts/web";
 import { NotFound } from "./shell/NotFound.js";
 import { RouteError } from "./shell/ErrorBoundary.js";
@@ -51,7 +51,7 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "task-preview/:id", element: <TaskPreviewRedirect /> },
  { path: "agents/:id?", lazy: async () => ({ Component: (await import("./screens/agents/DirectoryScreen.js")).DirectoryScreen }) }, { path: "agents/new", element: <ModelSettingsRedirect section="ai-models" /> },
  { path: "agents/:id/edit", element: <ModelSettingsRedirect section="ai-models" /> },
- // G5 ship: Account, Your GitHub account and Automation keys (the rebuilt pages, with the old page's live actions), lazy.
+ // G5 ship: Account and Your GitHub account (the rebuilt pages, with the old page's live actions), lazy.
  ...accountSetupReadRoutes(),
  { path: "onboard", lazy: async () => ({ Component: (await import("./screens/account-setup-read/OnboardPage.js")).OnboardPage }) },
  ];
@@ -78,7 +78,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  g1("audit"),
  // Tabs the Admin mock has and no page backs yet: each says plainly that it is coming. The page is loaded when the tab is opened: it lives in the admin chunk, which the first screen must not load.
  comingLater("money/alerts", "Alerts", "Alerts tell the right people when the company, a project or a person gets close to a limit or reaches it, and when spend is unusual."), comingLater("people/teams", "Teams", "Teams of people, each with a lead, for team limits and team reports."), comingLater("people/sign-in", "Sign-in", "Single sign-on, provisioning, verified domains, break-glass owners and session length."),
- comingLater("people/api-keys", "API keys", <>Every key in the company, with its owner, what it can do and when it was last used, will be listed here. Your own keys are on <Link to="/app/account/automation-keys">your Account page</Link>.</>),
+ // API keys stay out of the product until the full keys lane ships (KEYS-0): the old address lands on Admin home.
+ { path: "people/api-keys", element: <PreviewRedirect to="/app/admin" /> },
  comingLater("audit/agent-runs", "Agent runs", "One record per agent run: who asked, who approved, what it touched, what it ran and what it cost."), comingLater("audit/export", "Export and retention", "Where audit events are sent, how long they are kept, and how to check they were not changed."),
  { path: "data", lazy: async () => ({ Component: (await import("./screens/admin/DataAndPrivacyScreen.js")).DataAndPrivacyScreen }) },
  { path: "*", element: <NotFound /> }] });

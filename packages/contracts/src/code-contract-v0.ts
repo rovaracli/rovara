@@ -1002,10 +1002,10 @@ export const CODE_ROUTES: readonly CodeRouteSpec[] = [
   spec("company.linear.team.put", "PUT", "/v1/dev/company/linear/projects/{project}", "Pick a project's Linear team", "full", ["admin"], "no", false, "none", true),
   spec("company.linear.team.clear", "DELETE", "/v1/dev/company/linear/projects/{project}", "Clear a project's Linear team", "full", ["admin"], "no", false, "none", true),
   spec("company.audit.records", "GET", "/v1/dev/client/company/audit/records", "Engine audit records, for a company administrator (lane AU)", "full", ["admin"], "no", false, "none"),
-  // Settings: the person's script tokens
-  spec("scriptTokens.list", "GET", "/v1/app/script-tokens", "The caller's tokens, or company tokens Code lets them manage", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)", true),
-  spec("scriptTokens.create", "POST", "/v1/app/script-tokens", "Make a script token; secret shown once", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)", true),
-  spec("scriptTokens.revoke", "POST", "/v1/app/script-tokens/{tokenId}/revoke", "Revoke one", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)", true),
+  // Settings: the person's script tokens. Cloud does not call these until the keys lane ships (KEYS-0, owner decision 2026-11-29).
+  spec("scriptTokens.list", "GET", "/v1/app/script-tokens", "The caller's tokens, or company tokens Code lets them manage", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)"),
+  spec("scriptTokens.create", "POST", "/v1/app/script-tokens", "Make a script token; secret shown once", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)"),
+  spec("scriptTokens.revoke", "POST", "/v1/app/script-tokens/{tokenId}/revoke", "Revoke one", "full", ["settings"], "yes", true, "core-host/dev-routes.ts:455-476 (code/next 5b8f7f504)"),
   // Lessons (PrepLabsAI/Rovara#713, LM8 part 1): served by code/next once merged and wired (its Step 6); until then every route answers 404 LESSONS_SWITCHED_OFF "Lessons are off."
   spec("lessons.list", "GET", `${DP}/lessons`, "One page of a project's lessons (query: list=proposed|approved|retired, since, limit 1..100, cursor)", "full", ["home", "how-we-work"], "no", false, "none", true),
   spec("lessons.approve", "POST", `${DP}/lessons/{lessonId}/approve`, "Keep a proposed lesson: the version read, or an edit of it", "full", ["how-we-work"], "no", false, "none", true),
@@ -1483,9 +1483,9 @@ PUT /v1/app/org/model-selection-policy | g | later | | company-model-policy |
 POST /v1/app/org/model-selection-policy/preview | g | later | | company-model-policy |
 GET /v1/app/me/notifications | c | settings | | notifications |
 PUT /v1/app/me/notifications | c | settings | | notifications | L
-GET /v1/app/script-tokens | k | settings | scriptTokens.list | script-tokens | T
-POST /v1/app/script-tokens | k | settings | scriptTokens.create | script-tokens | T
-POST /v1/app/script-tokens/{tokenId}/revoke | k | settings | scriptTokens.revoke | script-tokens | T
+GET /v1/app/script-tokens | k | settings | scriptTokens.list | script-tokens |
+POST /v1/app/script-tokens | k | settings | scriptTokens.create | script-tokens |
+POST /v1/app/script-tokens/{tokenId}/revoke | k | settings | scriptTokens.revoke | script-tokens |
 POST /v1/app/me/identities/slack | k | settings | | shell/SlackLink |
 DELETE /v1/app/me/identities/slack | k | settings | channelLinks.remove | shell/SlackLink |
 POST /v1/app/me/identities/github | k | settings | | shell/GithubLink |

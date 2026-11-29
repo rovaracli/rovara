@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { mount } from "./mount.js";
-import { connections, identity, keys, refusal, respond } from "./fixtures.js";
+import { connections, identity, refusal, respond } from "./fixtures.js";
 
 /** The primary sign-in row (G5 ship: one row per method; this is its detail line). */
 const PRIMARY = "how you first signed in";
@@ -61,27 +61,27 @@ it("review5 (DEC 324): an unreadable sign-ins refetch keeps the last list with o
 
 it("keeps the last facts visible while the identity is read again (DEC 324); no Reconnecting line for a read still in flight", async () => {
  let changed = false;
- const f = mount("/app/account/automation-keys", r => changed && r.path === "/v1/app/me" ? new Promise(() => undefined) : respond(r));
- await screen.findByText("Nightly CI"); changed = true;
+ const f = mount("/app/account", r => changed && r.path === "/v1/app/me" ? new Promise(() => undefined) : respond(r));
+ await screen.findByText("priya-dev"); changed = true;
  act(() => { void f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/me") }); });
  await waitFor(() => expect(f.query.isFetching({ predicate: q => q.queryKey.includes("/v1/app/me") })).toBe(1));
- expect(screen.getByText("Nightly CI")).toBeTruthy();
+ expect(screen.getByText("priya-dev")).toBeTruthy();
  expect(screen.queryByText(/Reconnecting/)).toBeNull(); f.close();
 });
 it("rejects scoped metadata from a changed session while the parent identity read is deferred", async () => {
  let changed = false, checks = 0;
- const f = mount("/app/account/automation-keys", r => {
+ const f = mount("/app/account", r => {
   if (!changed) return respond(r);
   if (r.path === "/v1/app/me") {
    checks++;
    if (checks > 1) return new Promise(() => undefined);
    return { status: 200, body: { ...identity, developer: { ...identity.developer, id: "b".repeat(64) }, org: { ...identity.org, orgId: "org_other" } } };
   }
-  return { status: 200, body: { ...keys, tokens: [{ ...keys.tokens[0], name: "Other company CI" }] } };
+  return { status: 200, body: { linked: true, login: "other-company-dev", linkedAt: "2026-11-17T12:00:00Z" } };
  });
- await screen.findByText("Nightly CI"); changed = true;
- await act(async () => { await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") }); });
- expect(screen.queryByText("Other company CI")).toBeNull();
+ await screen.findByText("priya-dev"); changed = true;
+ await act(async () => { await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/me/github") }); });
+ expect(screen.queryByText("other-company-dev")).toBeNull();
  expect(checks).toBeGreaterThan(0); f.close();
 });
 it.each(["suspended", "uninstalled", undefined])("does not call GitHub connected for status %s", async status => {
@@ -98,7 +98,7 @@ it("holds the project roster the owning API rejects, and does not ask the admin-
 });
 it("rejects metadata if the session changes between identity preflight and response", async () => {
  let changed = false, checks = 0;
- const f = mount("/app/account/automation-keys", r => {
+ const f = mount("/app/account", r => {
   if (!changed) return respond(r);
   if (r.path === "/v1/app/me") {
    checks++;
@@ -106,11 +106,11 @@ it("rejects metadata if the session changes between identity preflight and respo
    if (checks > 2) return new Promise(() => undefined);
    return { status: 200, body: { ...identity, developer: { ...identity.developer, id: "b".repeat(64) } } };
   }
-  return { status: 200, body: { ...keys, tokens: [{ ...keys.tokens[0], name: "Other company CI" }] } };
+  return { status: 200, body: { linked: true, login: "other-company-dev", linkedAt: "2026-11-17T12:00:00Z" } };
  });
- await screen.findByText("Nightly CI"); changed = true;
- await act(async () => { await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/script-tokens") }); });
- expect(screen.queryByText("Other company CI")).toBeNull(); expect(checks).toBeGreaterThan(1); f.close();
+ await screen.findByText("priya-dev"); changed = true;
+ await act(async () => { await f.query.refetchQueries({ predicate: q => q.queryKey.includes("/v1/app/me/github") }); });
+ expect(screen.queryByText("other-company-dev")).toBeNull(); expect(checks).toBeGreaterThan(1); f.close();
 });
 it("review31: a scoped identity refusal drops all account facts until a fresh identity succeeds", async () => {
  let lost = false;

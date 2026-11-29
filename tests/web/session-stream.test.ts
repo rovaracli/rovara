@@ -7,7 +7,6 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen, STREAM_EMPTY } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
-import { toolTarget } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -123,7 +122,14 @@ it("shows the agent's own work in the stream: its step, its words, its thinking 
  await waitFor(() => expect(log.querySelectorAll('[data-kind="tool"]').length).toBe(2));
  // The timeline's own tool line gives way to the activity's, which carries the arguments and the result; its status line stays.
  expect(log.textContent).toContain("Worker status: RUNNING");
- expect([...log.querySelectorAll('[data-kind="tool"] summary')].map(summary => summary.textContent)).toEqual(["Readsrc/refund.ts1.2 s", "Bashnpm testFailed"]);
+ const tools = [...log.querySelectorAll('[data-kind="tool"]')].map(tool => tool.textContent);
+ expect(tools[0]).toContain("Read src/refund.ts");
+ expect(tools[0]).toContain("1.2 s");
+ expect(tools[1]).toContain("Ran a command");
+ expect(tools[1]).toContain("Failed");
+ // The arguments and the result wait behind Details, not on the line.
+ expect(log.textContent).not.toContain("npm test");
+ expect(log.textContent).not.toContain("export function refund");
  expect(log.querySelector('[data-kind="tool"][data-status="failed"]')).not.toBeNull();
  expect(log.querySelector('[data-kind="step"]')?.textContent).toBe("Build · running");
  const say = log.querySelector('[data-kind="message"]')!;
@@ -148,11 +154,4 @@ it("keeps the task's other parts in a list on the right; an item opens its panel
  expect(f.router.state.location.hash).toBe("");
  await waitFor(() => expect(document.activeElement).toBe(within(rail).getByRole("button", { name: "Pull request" })));
  f.close();
-});
-
-it("reads a tool call by the argument a person looks for", () => {
- expect(toolTarget(JSON.stringify({ path: "src/a.ts", limit: 10 }))).toBe("src/a.ts");
- expect(toolTarget(JSON.stringify({ command: "npm test" }))).toBe("npm test");
- expect(toolTarget(JSON.stringify({ verdict: "ok" }))).toBe('{"verdict":"ok"}');
- expect(toolTarget("not json\nsecond line")).toBe("not json");
 });

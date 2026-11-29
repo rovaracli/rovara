@@ -51,10 +51,6 @@ export function RowBody({ title, level = 3, detail, aside, chip, mark, lead, go,
 export function Row({ label, selected, ...body }: BodyProps & { label?: string; selected?: boolean }) {
  return <li className="g5-row" aria-label={label} {...(selected ? { "data-selected": "" } : {})}><RowBody {...body} /></li>;
 }
-/** A row that opens another page: the whole row is the link, with a chevron. */
-export function LinkRow({ to, label, ...body }: BodyProps & { to: string; label?: string }) {
- return <li className="g5-row g5-row-link" aria-label={label}><Link to={to}><RowBody {...body} go /></Link></li>;
-}
 /** The inside of a row that opens another page: the whole row is the link, with a chevron. For a row that is itself a read (`rowLabel`). */
 export function LinkBody({ to, ...body }: BodyProps & { to: string }) {
  return <Link className="g5-rowlink" to={to}><RowBody {...body} go /></Link>;

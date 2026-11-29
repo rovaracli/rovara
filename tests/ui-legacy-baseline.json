@@ -1029,7 +1029,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/session/stream/SessionRail.tsx": {
-      "rvClassNames": 7,
+      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/stream/SessionStreamScreen.tsx": {
@@ -1037,7 +1037,7 @@
       "cssImports": 3
     },
     "packages/ui/src/screens/session/stream/StreamActivity.tsx": {
-      "rvClassNames": 10,
+      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/task-capture-evidence.tsx": {

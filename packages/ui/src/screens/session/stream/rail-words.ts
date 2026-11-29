@@ -1,0 +1,152 @@
+import type { SessionActivityItem } from "@agentx/contracts/web";
+
+// Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
+
+/** A step's worker name as words: `plan_critic` reads "Plan critic". */
+export function stepWords(label: string): string {
+ const words = label.replace(/[_-]+/gu, " ").trim();
+ return words === "" ? label : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The repositories a task is known to work in, by the folder name the agent's workspace keeps each under (`repo/<name>/`): name to "owner/name" (undefined when only the folder is known). */
+export type RepoNames = ReadonlyMap<string, string | undefined>;
+export const NO_REPOS: RepoNames = new Map();
+/** The folder names of `owner/name` repository names. */
+export function repoNamesOf(repositories: Iterable<string | undefined>): RepoNames {
+ const names = new Map<string, string | undefined>();
+ for (const repository of repositories) if (repository !== undefined && repository !== "") names.set(repository.split("/").pop()!, repository);
+ return names;
+}
+const IN_REPO = /^(?:\/(?:[^/]+\/)*?|)repo\/([^/]+)\/(.+)$/u;
+const tidy = (path: string): string => path.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/u, "");
+/**
+ * A file path split into its repository and the path inside it. The agent's workspace keeps each checkout under `repo/<name>/`, so `repo/seller-intel/README.md` is
+ * `README.md` of seller-intel, but only when `<name>` is a repository the task is known to use; any other path (a project's own `repo/utils/x.ts`) is kept as it is.
+ */
+export function repoPath(path: string, repos: RepoNames = NO_REPOS): { repository?: string; path: string } {
+ const clean = tidy(path), match = IN_REPO.exec(clean);
+ if (match === null || !repos.has(match[1]!)) return { path: clean };
+ const repository = repos.get(match[1]!);
+ return repository === undefined ? { path: match[2]! } : { repository, path: match[2]! };
+}
+export const repoRelative = (path: string, repos: RepoNames = NO_REPOS): string => repoPath(path, repos).path;
+
+const fieldsOf = (args: string): Record<string, unknown> | undefined => {
+ try {
+  const value = JSON.parse(args) as unknown;
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+ } catch { return undefined; }
+};
+/** One string argument of a tool call; a call cut short by the clip is not valid JSON, so its first such field is still found. */
+function field(args: string, keys: readonly string[]): string | undefined {
+ const fields = fieldsOf(args);
+ for (const key of keys) {
+  const value = fields?.[key];
+  if (typeof value === "string" && value !== "") return value;
+  if (fields === undefined) {
+   const found = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`, "u").exec(args)?.[1];
+   if (found !== undefined && found !== "") return found.replaceAll("\\/", "/");
+  }
+ }
+ return undefined;
+}
+const PATH_KEYS = ["path", "file_path", "filePath", "file", "filename"] as const;
+const EDIT = new Set(["edit", "str_replace", "str_replace_editor", "apply_patch", "multi_edit", "multiedit", "replace", "patch"]);
+const WRITE = new Set(["write", "create", "create_file", "write_file", "save"]);
+const READ = new Set(["read", "read_file", "view", "open", "cat"]);
+const RUN = new Set(["bash", "shell", "sh", "exec", "run", "command", "run_command", "execute", "terminal"]);
+const LIST = new Set(["ls", "list", "list_files"]);
+const SEARCH = new Set(["grep", "search", "find", "glob", "rg", "ripgrep", "find_files"]);
+const SHORT = 60;
+const short = (text: string): string => (text.length <= SHORT ? text : text.slice(0, SHORT - 1) + "…");
+
+/** The path a tool call is about, repo-relative, or undefined when its arguments name none. */
+export function toolPath(args: string, repos: RepoNames = NO_REPOS): string | undefined {
+ const path = field(args, PATH_KEYS);
+ return path === undefined ? undefined : repoRelative(path, repos);
+}
+
+/** What a tool call did, as one plain line a person reads ("Edited README.md", "Ran a command", "Submitted the plan check"). Never the arguments themselves. */
+export function toolSummary(name: string, args: string, repos: RepoNames = NO_REPOS): string {
+ const key = name.trim().toLowerCase(), path = toolPath(args, repos);
+ if (EDIT.has(key)) return path === undefined ? "Edited a file" : "Edited " + path;
+ if (WRITE.has(key)) return path === undefined ? "Wrote a file" : "Wrote " + path;
+ if (READ.has(key)) return path === undefined ? "Read a file" : "Read " + path;
+ if (RUN.has(key)) return "Ran a command";
+ if (LIST.has(key)) return path === undefined ? "Listed files" : "Listed " + path;
+ if (SEARCH.has(key)) { const pattern = field(args, ["pattern", "query"]); return pattern === undefined ? "Searched the code" : "Searched for " + short(pattern); }
+ const submitted = /^submit[\s_-]+(.+)$/u.exec(key)?.[1];
+ if (submitted !== undefined) return "Submitted the " + submitted.replace(/[_-]+/gu, " ").trim();
+ return "Used " + stepWords(key).toLowerCase();
+}
+
+/** Text that is a JSON object or array (what a tool call's arguments and result are made of). */
+export function looksLikeJson(text: string): boolean {
+ const trimmed = text.trim();
+ return (trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"));
+}
+
+const isTool = (key: string): boolean => EDIT.has(key) || WRITE.has(key) || READ.has(key) || RUN.has(key) || LIST.has(key) || SEARCH.has(key) || /^submit_/u.test(key);
+/**
+ * A timeline line of a tool call that carries a JSON blob after its words ("Submit plan check {"points":[…]}"): its plain summary and the blob apart, so the blob can sit
+ * behind "Details". Only a line of kind "tool" whose words start with a tool name is split; every other line (a status, an error, a note) comes back whole, whatever it carries.
+ */
+export function splitJsonTail(text: string, kind: string, repos: RepoNames = NO_REPOS): { summary: string; details: string | undefined } {
+ const whole = { summary: text, details: undefined };
+ const at = text.search(/[{[]/u);
+ if (kind !== "tool" || at <= 0) return whole;
+ const head = text.slice(0, at).trim(), tail = text.slice(at).trim();
+ if (head === "" || !looksLikeJson(tail)) return whole;
+ const key = head.toLowerCase().replace(/\s+/gu, "_");
+ if (isTool(key)) return { summary: toolSummary(key, tail, repos), details: tail };
+ return isTool(head.split(/\s+/u)[0]!.toLowerCase()) ? { summary: head, details: tail } : whole;
+}
+
+/** The words a failed tool call gives for its failure: an `error` or `message` field when the result is JSON, else its first line, clipped. */
+export function failureLine(result: string): string {
+ const fields = fieldsOf(result), said = fields === undefined ? undefined : [fields["error"], fields["message"]].find((value): value is string => typeof value === "string" && value !== "");
+ const line = (said ?? result).split(/\r?\n/u).find(each => each.trim() !== "")?.trim() ?? "";
+ return line.length <= 160 ? line : line.slice(0, 159) + "…";
+}
+
+const EDITING = new Set([...EDIT, ...WRITE]);
+/** The files the agent edited or wrote, once each, in the order it first touched them. A path under `repo/<name>/` is that repository's file when the task is known to use `<name>` (or the same file is also named without the folder). */
+export function editedPaths(items: readonly SessionActivityItem[], repos: RepoNames = NO_REPOS): Array<{ repository?: string; path: string }> {
+ const raw = new Set<string>();
+ for (const item of items) {
+  if (item.kind !== "tool" || !EDITING.has(item.name.trim().toLowerCase())) continue;
+  const path = field(item.args, PATH_KEYS);
+  if (path !== undefined) raw.add(tidy(path));
+ }
+ // `repo/seller-intel/README.md` beside a plain `README.md`: the folder is a checkout's, even when no pull request or served file names the repository yet.
+ const known = new Map(repos);
+ for (const path of raw) { const match = IN_REPO.exec(path); if (match !== null && raw.has(match[2]!) && !known.has(match[1]!)) known.set(match[1]!, undefined); }
+ const seen = new Set<string>(), found: Array<{ repository?: string; path: string }> = [];
+ for (const path of raw) {
+  const file = repoPath(path, known), key = (file.repository ?? "") + "\u0000" + file.path;
+  if (!seen.has(key)) { seen.add(key);found.push(file); }
+ }
+ return found;
+}
+
+export interface ChangedFile { repository?: string | undefined; path: string; added?: number | undefined; removed?: number | undefined }
+/** A file Code listed, its path inside its repository. */
+export const servedPath = (file: { repository: string; path: string }, repos: RepoNames = NO_REPOS): string => repoRelative(file.path, new Map([...repos, ...repoNamesOf([file.repository])]));
+/**
+ * The changed files of a task, one row per file and repository: Code's served list, and the files the agent edited that Code's list leaves out. Paths are relative to their
+ * repository, so `repo/seller-intel/README.md` and `README.md` of seller-intel are one file, while `README.md` of two repositories stay two rows. A file Code counted keeps its counts.
+ */
+export function changedFileRows(served: readonly { repository: string; path: string; added: number; removed: number }[] | undefined, edited: ReadonlyArray<{ repository?: string; path: string }> = [], repos: RepoNames = NO_REPOS): ChangedFile[] {
+ const rows = new Map<string, ChangedFile>();
+ for (const file of served ?? []) {
+  const path = servedPath(file, repos), key = file.repository + "\u0000" + path, old = rows.get(key);
+  rows.set(key, { repository: file.repository, path, added: Math.max(old?.added ?? 0, file.added), removed: Math.max(old?.removed ?? 0, file.removed) });
+ }
+ // An edit with no repository (a plain path in the agent's own checkout) belongs to the task's repository when only one is known.
+ const repositories = new Set([...rows.values(), ...edited].flatMap(row => row.repository === undefined ? [] : [row.repository])), only = repositories.size === 1 ? [...repositories][0] : undefined;
+ for (const file of edited) {
+  const repository = file.repository ?? only, key = (repository ?? "") + "\u0000" + file.path;
+  if (!rows.has(key)) rows.set(key, repository === undefined ? { path: file.path } : { repository, path: file.path });
+ }
+ return [...rows.values()];
+}
