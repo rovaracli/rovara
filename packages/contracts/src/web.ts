@@ -93,6 +93,7 @@ export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
+export * from "./app-package-tokens.js";
 // Lead 4 J3: the smart Just answer's web door and the start box's path suggestion.
 export * from "./app-answers.js";
 export * from "./app-setup-repair.js";
@@ -172,6 +173,7 @@ export * from "./company-domains-web.js";
 export * from "./app-design-review-company.js";
 export * from "./app-known-failing.js";
 export * from "./app-saved-env.js";
+export * from "./app-environment.js";
 export * from "./app-second-review.js";
 
 export * from "./task-stop-enrollment.js";

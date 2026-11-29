@@ -6,6 +6,7 @@ import { createReadClient } from "../../api/read-client.js";
 import { useDecisions } from "../../api/decisions-read.js";
 import { lessonsOff, notServed, useLessonInbox } from "../../api/learned-read.js";
 import { setupChecklistKey, useSetupChecklistReads } from "../../api/setup-checklist-read.js";
+import { checklistProgress } from "../../api/setup-checklist.js";
 import { useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
 import { servedReadState } from "../../api/served-read.js";
 import { useAppHost } from "../../host.js";
@@ -19,7 +20,7 @@ import { ErrorBlock, QueueEmpty, readFailureTodo, readFailureWords, QuietNote, Q
 
 type Tab = "needs" | "waiting" | "setup";
 export interface AttentionItem { detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string }
-const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", setupRun: "review setup", evalConfirm: "review AI evals", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
+const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
 
 /** Attention is a bounded projection of current personal reads, never a company-wide queue or an all-clear. The preview only navigates. */
 export function useInboxAttention(noticesFailed: boolean) {
@@ -37,7 +38,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const needs = keptDecisions.data !== undefined ? rows.filter(row => row.group === "you") : [];
  const waiting = keptDecisions.data !== undefined ? rows.filter(row => row.group === "others") : [];
  const batches = keptLessons.data?.state === "on" ? keptLessons.data.batches : [];
- const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && servedReadState(read).data!.progress.percent < 100 ? [{ project: projects[index]!.name, data: servedReadState(read).data! }] : []);
+ const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
  const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision?.card.next.text, id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: row.decision?.card.question ?? row.task.workflow?.blockReason ?? row.line, at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
 
  const many = new Set(rows.map(row => row.project)).size > 1;
@@ -96,7 +97,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
    {projects.length > 0 && <p className="rv-muted">Setup for up to three projects shown. Rovara can't tell yet whether all company setup is complete.</p>}
    {checks.some(read => read.isPending) && <p role="status">Reading project setup…</p>}
    {checks.some(read => read.isError) && <ErrorBlock title="Rovara couldn't read some project setup." retryLabel="Reload setup" onRetry={() => { for (const read of checks) if (read.isError) void read.refetch(); }} refCode="INBOX-SETUP-UNREAD" todo={readFailureTodo(checks.find(read => read.isError)?.error)}>Some setup could not be read. Rovara can't tell yet what remains.</ErrorBlock>}
-   <ol>{unfinished.map(({ project, data }) => <li key={project}><Link to={paths.project(project)}><VisibleText text={project} /></Link><p>{data.progress.percent}% done{data.progress.nextRequired === null ? "." : " · Next: " + (NEXT[data.progress.nextRequired] ?? "open the checklist")}</p></li>)}</ol>
+   <ol>{unfinished.map(({ project, progress }) => <li key={project}><Link to={paths.project(project)}><VisibleText text={project} /></Link><p>{progress.percent}% done{progress.next === undefined ? "." : " · Next: " + (NEXT[progress.next] ?? "open the checklist")}</p></li>)}</ol>
    {navFresh && projects.length > 0 && checks.every(read => read.isSuccess) && unfinished.length === 0 && <p>No unfinished setup shown in these project reads.</p>}
   </section>}
  </section>;

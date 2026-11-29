@@ -10,6 +10,7 @@ import { useAdminContext } from "../AdminLayout.js";
 import "./connections.css";
 import { SlackWorkspaceEvidence } from "./SlackWorkspaceEvidence.js";
 import { CompanyConnections } from "../../connect/CompanyConnections.js";
+import { PrivatePackages } from "./PrivatePackages.js";
 import { checkedTime, isNotOnThisRovara, ReadSection, useAdminRead } from "../models/read.js";
 const connectionsSchema = z.object({ connections: z.array(z.object({ connectionId: z.string().max(100), type: z.string().max(64), label: z.string().max(200), hasCredential: z.boolean(), identity: z.enum(["service", "personal"]).optional(), updatedAt: z.string().max(40), lastCheck: z.object({ ok: z.boolean(), at: z.string().max(40) }).optional() })).max(1000) });
 const githubSchema = z.object({ installations: z.array(z.object({ installationId: z.number().int().positive(), accountLogin: z.string().max(100), status: z.enum(["active", "suspended", "removed"]) })).max(1000) });
@@ -77,6 +78,7 @@ function ConnectionsView({ role }: { role: "owner" | "admin" | "member" }) {
  const registry = useAdminRead("connections", "/v1/app/connections", connectionsSchema), github = useAdminRead("github", "/v1/app/github/installations", githubSchema);
  return <section><PageHeader focusOnMount title="Connections" description="Company configuration and stored checks. No live checks run when you open this page." />
  <CompanyConnections role={role} />
+ {(role === "owner" || role === "admin") && <PrivatePackages />}
  <h2>GitHub installations (operator records)</h2><ReadSection read={github} label="GitHub installations">{data => data.installations.length === 0 ? <p>Not configured. Ask a company admin to arrange the GitHub App connection using a linked GitHub identity.</p> : <><DataTable caption="Company GitHub installations" rows={data.installations} rowKey={i => String(i.installationId)} columns={[{ key: "account", title: "Account", render: i => <VisibleText text={i.accountLogin} /> }, { key: "status", title: "Status", render: i => i.status === "active" ? "Installed · current health unknown" : "Needs action" }]} /><p>Fix connection: a company admin must review the GitHub App installation, suspension and repository permissions with the GitHub organization owner. Stored installation status does not verify delivery.</p><h3>Installation guidance</h3>{data.installations.map(i => <GitHubGuidance key={i.installationId} installation={i} />)}</>}</ReadSection>
  {!notServed(requests.error) && <><h3>GitHub installation requests</h3><ReadSection read={requests} label="GitHub installation requests">{data => data.requests.length === 0 ? <p>No installation requests returned.</p> : <ul>{data.requests.map((r, i) => <li key={i}><VisibleText text={r.accountLogin ?? "GitHub organization not yet returned"} />: {r.status === "waiting" ? "Waiting for GitHub admin" : r.status === "connected" ? "Connected request · see installation status" : r.status === "expired" ? "Expired" : r.status === "cancelled" ? "Cancelled" : "Needs action"}. Requested {checkedTime(r.requestedAt)}.</li>)}</ul>}</ReadSection></>}
  <h2>Slack (operator records)</h2><SlackWorkspaceEvidence /><SlackGuidance />

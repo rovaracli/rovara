@@ -153,25 +153,6 @@ test("the choice and its confirm in light and dark, with a cap Code states and a
   await page.emulateMedia({ colorScheme: "light" });
 });
 
-test("a person who cannot give the consent sees no choice (Sam: consent off, then on)", async ({ page }) => {
-  // Sam: reads the project, may not manage it. Consent off: only the state. Consent on and the project switch on: the state says on, still nothing to press.
-  await setFakePerson(page, "sam");
-  await page.context().clearCookies();
-  const panel = new WikiSetupPanel(page);
-  await panel.open(PROJECT);
-  await expect(panel.byId("wiki-setup-upkeep-state")).toContainText("Nightly upkeep is off.");
-  await expect(panel.byId("wiki-setup-upkeep-offer")).toHaveCount(0);
-  await expect(panel.byId("wiki-setup-upkeep-needs-admin")).toHaveCount(0);
-  await expect(panel.upkeep).toHaveCount(0);
-  await setWikiSetup(page, PROJECT, { consent: true, upkeepOn: true });
-  await panel.open(PROJECT);
-  await expect(panel.byId("wiki-setup-upkeep-state")).toContainText("Nightly upkeep is on.");
-  await expect(panel.upkeep).toHaveCount(0);
-  await expect(panel.byId("wiki-setup-cap")).toHaveCount(0);
-  await expect(panel.row.getByRole("link", { name: /Raise the cap|Spending limits/u })).toHaveCount(0);
-  expect(await violations(page)).toEqual([]);
-});
-
 test("where the operator's ceiling is off, the owner sees one muted line and no controls", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { ceilingOff: true });
   const panel = new WikiSetupPanel(page);
@@ -198,17 +179,14 @@ test("two companies: the consent one company's owner gives is not another compan
   await expect(panel.byId("wiki-setup-upkeep-state")).toContainText("Nightly upkeep is off.");
 });
 
-test("a person who may not manage (Sam) sees where the wiki stands and no control", async ({ page }) => {
+test("a person who may not manage (Sam) gets no Also set up section, so no wiki build row and no control", async ({ page }) => {
   await setWikiSetup(page, PROJECT, { status: "built", agentsOn: true });
   await setFakePerson(page, "sam");
   await page.context().clearCookies();
-  const panel = new WikiSetupPanel(page);
-  await panel.open(PROJECT);
-  await expect(panel.byId("wiki-setup-read-only")).toContainText("Only project admins can build the wiki or change these settings.");
-  await expect(panel.byId("wiki-setup-message")).toContainText("Wiki built.");
-  await expect(panel.row.getByRole("button", { name: /^(Build the wiki|Stop|Continue|Refresh now|Delete wiki|Map the files)/u })).toHaveCount(0);
-  await expect(panel.row.getByRole("switch")).toHaveCount(0);
-  await expect(panel.byId("wiki-setup-agents-state")).toContainText("Agents use the wiki.");
+  await page.goto(`/app/projects/${PROJECT}?tab=settings`);
+  await expect(page.getByTestId("project-settings")).toBeVisible();
+  await expect(page.getByTestId("settings-also")).toHaveCount(0);
+  await expect(page.getByTestId("also-wiki")).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
 });
 
@@ -220,8 +198,8 @@ test("no AI key: Build says so and cannot be pressed; a Code without the build r
   await expect(panel.byId("wiki-setup-connect-key")).toContainText("Connect an AI key to build the wiki.");
   await expect(panel.byId("wiki-setup-connect-key").getByRole("link", { name: "Connect an AI key" })).toHaveAttribute("href", "/app/admin/ai-spending");
   await setWikiSetup(page, PROJECT, { off: true });
-  await page.goto(`/app/projects/${PROJECT}?tab=setup`);
-  await expect(page.getByTestId("setup-tab")).toBeVisible();
+  await page.goto(`/app/projects/${PROJECT}?tab=settings`);
+  await expect(page.getByTestId("settings-also")).toBeVisible();
   await expect(page.getByTestId("also-wiki")).toHaveCount(0);
 });
 

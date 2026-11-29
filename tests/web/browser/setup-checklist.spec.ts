@@ -1,60 +1,34 @@
-// Guided onboarding PR 9 in the browser, on the pretend Code (Code #841's checklist and #844's hosted setup run): Priya, the company owner, sees the project's
-// checklist on its page (a failed setup run with its failing command and last lines), runs setup again and stops it, sets Invite teammates aside, opens
-// Project settings (a line to the Setup tab, Archive, Slack and Linear, spend), and sees "Finish setting up" on Home. Screenshots go to the test output folder.
+// The project checklist and the project's Settings in the browser, on the pretend Code (Code #841's checklist): Priya, the company owner, sees the checklist on the project's page with no setup run row, sets Invite
+// teammates aside, opens Settings ("Also set up", Archive, Slack and Linear, spend), follows the old `?tab=setup` address to Settings, and sees "Finish setting up" on Home.
+// The Setup tab is gone (owner 2026-11-29); tasks run without a setup.
 import { expect, test } from "@playwright/test";
-import { HomePage, PROJECT, ROUTES, SetupChecklistPage, SetupTabPage, setEvalCard, setSetupRun } from "./pages/index.js";
+import { AlsoSetUpPage, HomePage, PROJECT, ROUTES, SetupChecklistPage, setSetupRun } from "./pages/index.js";
 
-// The setup run and the eval card both go back to the pretend Code's defaults, so no spec depends on the order they run in (batch 12 review L3).
-test.afterEach(async ({ page }) => { await setSetupRun(page, PROJECT, "none");await setEvalCard(page, PROJECT, "default"); });
+// The checklist goes back to the pretend Code's default, so no spec depends on the order they run in (batch 12 review L3).
+test.afterEach(async ({ page }) => { await setSetupRun(page, PROJECT, "none"); });
 
-test("the owner works through the project: a failed run on the Setup tab, Run setup again, Stop; the checklist row is one line and Set up later sets Invite teammates aside", async ({ page }) => {
-  await setSetupRun(page, PROJECT, "failed");
+test("the owner sees the checklist without a setup run row, and Set up later sets Invite teammates aside", async ({ page }) => {
   const checklist = new SetupChecklistPage(page);
   await checklist.open(PROJECT);
-  await expect(checklist.row("setupRun")).toHaveAttribute("data-state", "failed");
-  await expect(checklist.runRow.getByTestId("setup-run-line")).toHaveText("Setup failed.");
-  await checklist.runRow.getByRole("link", { name: "Open Setup" }).click();
-  const tab = new SetupTabPage(page);
-  await expect(tab.card).toBeVisible();
-  await expect(tab.card).toHaveAttribute("data-state", "failed");
-  await expect(tab.card).toContainText("Setup failed at:");
-  await expect(tab.card).toContainText("npm test");
-  await expect(tab.card).toContainText("A test command failed.");
-  await expect(page.getByTestId("project-checklist")).toHaveCount(0);
-  await tab.start.click();
-  await expect(tab.card).toHaveAttribute("data-state", "running");
-  await expect(tab.stop).toBeVisible();
-  await tab.stop.click();
-  await expect(tab.card).toHaveAttribute("data-state", "stopped_person");
-  await checklist.open(PROJECT);
+  await expect(checklist.row("setupRun")).toHaveCount(0);
+  await expect(checklist.row("evalConfirm")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Setup" })).toHaveCount(0);
   await checklist.skip("invites").click();
   await expect(checklist.row("invites")).toHaveAttribute("data-state", "skipped");
   await expect(checklist.row("invites")).toContainText("Skipped (optional)");
 });
 
-test("a finished run, the verified Setup tab that stays after the checklist is gone, Project settings' one line, and Home's Finish setting up card", async ({ page }) => {
-  await setSetupRun(page, PROJECT, "ready");
+test("Settings holds Also set up, Archive, Slack and Linear; the old Setup address lands on the Environment tab; Home still offers Finish setting up", async ({ page }) => {
   const checklist = new SetupChecklistPage(page);
-  await checklist.open(PROJECT);
-  // L4-T2: a run that ended with a proposal nobody approved is not Done.
-  await expect(checklist.row("setupRun")).toHaveAttribute("data-state", "needs_you");
-  await setSetupRun(page, PROJECT, "ready", true);
-  await checklist.open(PROJECT);
-  await expect(checklist.row("setupRun")).toHaveAttribute("data-state", "done");
-  // L4-EVC: a finished run brings the eval card; with no card, the row keeps the checks the run reported.
-  await expect(checklist.row("evalConfirm")).toContainText("Approve the cost of running your evals");
-  await setEvalCard(page, PROJECT, "none");
-  await checklist.open(PROJECT);
-  await expect(checklist.row("evalConfirm")).toContainText("npm test");
-  const tab = new SetupTabPage(page);
-  await tab.open(PROJECT);
-  await expect(tab.card).toHaveAttribute("data-state", "verified");
-  await expect(tab.card).toContainText("Setup approved.");
-  await expect(tab.start).toHaveAttribute("class", /rv-button-secondary/u);
   await checklist.openSettings(PROJECT);
-  await expect(checklist.settingsSetupLink).toHaveAttribute("href", `/app/projects/${PROJECT}?tab=setup`);
+  await expect(new AlsoSetUpPage(page).section).toBeVisible();
+  await expect(page.getByTestId("also-aievals-line")).toHaveText("Not available yet.");
   await expect(page.getByRole("button", { name: "Review archive" })).toBeVisible();
   await expect(page.getByTestId("project-integrations")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Setup" })).toHaveCount(0);
+  await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
+  await expect(page.getByTestId("environment-tab")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
   const home = new HomePage(page);
   await page.goto(ROUTES.home);
   await home.expectLoaded();

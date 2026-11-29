@@ -1,18 +1,10 @@
 // Guided onboarding PR 9 (design section 1 "Project setup checklist"; DEC 254j, 254k, 254l, 254n item 3, 254o c): the project checklist's read, its "Set up
-// later" change and the hosted setup run, answered from Rovara Code as the signed-in person, with their own token.
+// later" change and the setup run's journal, answered from Rovara Code as the signed-in person, with their own token.
 //
 //   GET  /v1/app/projects/{p}/setup-status              -> Code GET  /v1/dev/client/projects/{p}/setup-status          (#841; any member of the company)
 //   PUT  /v1/app/projects/{p}/setup-status/skips        -> Code PUT  /v1/dev/client/projects/{p}/setup-status/skips    (#841; owner/admin or project admin)
-//   PUT  /v1/app/projects/{p}/setup-status/eval-none    -> Code PUT  /v1/dev/client/projects/{p}/setup-status/eval-none (L2-5 c; the same people: "this project runs no evals")
-//   GET  /v1/app/projects/{p}/setup-agent               -> Code GET  /v1/app/projects/{p}/setup-agent                  (#844; owner/admin or project admin manage, a project user reads)
-//   POST /v1/app/projects/{p}/setup-agent   {requestId} -> Code POST /v1/app/projects/{p}/setup-agent                  (start, or Re-run setup: a re-run only proposes)
-//   POST /v1/app/projects/{p}/setup-agent/stop {requestId} -> Code POST .../setup-agent/stop
-//   GET  /v1/app/projects/{p}/setup-agent/journal?after=n  -> Code GET .../setup-agent/journal?after=n
-//   POST /v1/app/projects/{p}/setup-agent/confirm {requestId, expectedRevision, itemIds?, useAnyway?} -> Code POST .../setup-agent/confirm  ("Use this setup": a candidate and its check; L4-D, Code #899)
-//   POST /v1/app/projects/{p}/setup-agent/discard {requestId}                              -> Code POST .../setup-agent/discard  (drop the waiting candidate)
-//   POST /v1/app/projects/{p}/setup-agent/decide {requestId, outcome, seen, reason?}       -> Code POST .../setup-agent/decide   (approve or reject: Code's risk-based approver rule)
-//   POST /v1/app/projects/{p}/setup-agent/host-decide {requestId, host, outcome, seen, reason?} -> Code POST .../setup-agent/host-decide (allow or refuse an address a setup run asked for: Code's rule is a live company owner or admin; Cloud adds none)
-//   The setup-run read also carries Code's `apply` (the waiting candidate: risk, changes, who approves, the check, the approval binding), rebuilt field by field (L4-D2).
+//   GET  /v1/app/projects/{p}/setup-agent/journal?after=n  -> Code GET .../setup-agent/journal?after=n                   (a task page's site notice reads it)
+//   The setup run itself (start, stop, confirm, discard, decide, host-decide, the run read, eval-none) is not here any more: the Setup tab that called it was removed (owner 2026-11-29).
 //
 // Rules:
 //   - Code decides who may read and change (its live company role and project grant). Cloud adds no rule that could widen that; it only refuses earlier:
@@ -28,8 +20,6 @@ import { isCodeOutcomeUnknown, CodeError, SignInEnded } from "./code-client.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
-import { setupAgentRepairView } from "./setup-repair-routes.js";
-import { Unreadable as CardUnreadable } from "./wiki-routes.js";
 
 export const SETUP_CHECKLIST_WORDS = Object.freeze({
   notFound: "project not found",
@@ -61,7 +51,6 @@ const A = SETUP_CHECKLIST_ANSWERS;
 
 /** Code's project names (AGENTX_NAME_PATTERN; a company-named project's id is the name plus a short suffix, which fits). */
 const PROJECT_NAME = /^[a-z][a-z0-9-]{0,62}$/u;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const ROW_STATES = ["done", "needs_you", "running", "optional", "skipped", "failed"] as const;
 const ROWS = ["repos", "setupRun", "evalConfirm", "aiAndSpend", "slackChannel", "linear", "invites", "firstTask"] as const;
@@ -181,12 +170,6 @@ export function skipBody(value: unknown): { row: (typeof SKIPPABLE)[number]; ski
   return { row: value["row"], skipped: value["skipped"] };
 }
 
-/** The browser's start or stop, strictly: `{requestId}` (a UUID) and nothing else. Limits, payer and goal never come from the browser. */
-export function runBody(value: unknown): { requestId: string } | undefined {
-  if (!plain(value) || Object.keys(value).length !== 1 || typeof value["requestId"] !== "string" || !UUID.test(value["requestId"])) return undefined;
-  return { requestId: value["requestId"] };
-}
-
 type Kind = "checklist" | "skip" | "run";
 /** Code's refusal in Cloud's fixed words. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "project not found". */
 export function setupRefusal(kind: Kind, error: CodeError): RouteAnswer {
@@ -229,8 +212,6 @@ async function scope(context: RouteContext): Promise<{ project: string; companyI
 const statusPath = (project: string) => `/v1/dev/client/projects/${encodeURIComponent(project)}/setup-status`;
 const runPath = (project: string, tail = "") => `/v1/app/projects/${encodeURIComponent(project)}/setup-agent${tail}`;
 
-/** Code's setup-run answer: a plain object whose status is a known word and whose `canManage`, when sent, is a boolean. */
-const runAnswerOk = (value: unknown): boolean => plain(value) && oneOf(value["status"], RUN_STATUSES) && (value["canManage"] === undefined || typeof value["canManage"] === "boolean");
 /** One address ask of the journal as Code sends it: a host, a known state, and (open asks only) whether this person may decide it and the id and digest it is decided on. Anything else is unreadable. */
 const hostAskOk = (ask: unknown): boolean => {
   if (!plain(ask) || typeof ask["host"] !== "string" || !HOST_NAME.test(ask["host"]) || !oneOf(ask["status"], ["open", "approved", "refused"] as const)) return false;
@@ -240,188 +221,11 @@ const hostAskOk = (ask: unknown): boolean => {
   return ask["status"] === "open" && plain(approval) && typeof approval["requestId"] === "string" && HOST_REQUEST_ID.test(approval["requestId"]) && whole(approval["revision"], 1)
     && typeof approval["artifactDigest"] === "string" && HEX64.test(approval["artifactDigest"]) && approval["kind"] === "setup_host" && approval["risk"] === "high";
 };
-const journalOk = (value: unknown): boolean => plain(value) && oneOf(value["status"], RUN_STATUSES) && Array.isArray(value["entries"]) && value["entries"].length <= 400 && Array.isArray(value["hostAsks"]) && value["hostAsks"].length <= 50 && value["hostAsks"].every(hostAskOk);
-
-// ---- L4-D2: the setup approval (confirm, discard, decide) and the `apply` card the run's read carries -------------------------------------------------------------------------------------------------
-
-/** The sentences Code says for a setup approval's fixed refusals (core/setup-agent/apply.ts, core-host/setup-approval.ts, setup-run-routes.ts). A Code message is passed on ONLY when it is exactly one of these: what the app reads is this file's copy, never the text Code sent. */
-export const SETUP_APPROVAL_CODE_WORDS: readonly string[] = Object.freeze([
-  "There is no setup from Rovara to use. Ask Rovara to set the project up first.",
-  "Rovara found this setup for an earlier version of the project's settings. Set the project up again.",
-  "Rovara could not finish checking where each suggestion came from. Try again in a minute.",
-  "None of the suggestions can be used: each one failed its check, or is a command Rovara does not carry into a project's setup.",
-  "That suggestion is not part of this setup.",
-  "The setup has no test command to prove, so there is nothing to use yet.",
-  // L4-T5: Code's own sentence now says what to do next (the one above is an older Code's).
-  "The setup has no test command to prove, so there is nothing to use yet. Add a test command to the project's setup, or run the setup again.",
-  "The commands could not be made into the project's setup.",
-  // L4-T5: what a person can really do with the waiting setup, by where its check stands. (An older Code's "Decide it, or discard it, first." is not passed on: a failed check could only be discarded.)
-  "Another setup is waiting for your approval. Approve or reject it, or discard it, first.",
-  "Another setup is still being checked on a fresh machine. Wait for the check to finish, or discard it, first.",
-  "Another setup can't be approved: its check on a fresh machine did not pass. Discard it, then use this one.",
-  "Another setup is waiting. If its check passed, approve or reject it; otherwise discard it. Then use this one.",
-  "A command in this setup is too long to show whole, so it cannot be approved.",
-  "There is no setup waiting for a decision. Open the project's setup again.",
-  // The owner chose "address" (2026-11-24). Code sends the new sentence; the old one is still accepted while a Code on the old words runs beside this Cloud (rollout skew), and is said in the new words.
-  "This setup change reaches outside the project's commands (an address, a secret, a registry, an integration or something Rovara does not recognise), so a company owner or admin must approve it.",
-  "This setup change reaches outside the project's commands (a website, a secret, a registry, an integration or something Rovara does not recognise), so a company owner or admin must approve it.",
-  "Only the project's maintainers, or a company owner or admin, can decide this setup.",
-  "Your approval could not be proved just now, so nothing was decided. Try again.",
-]);
-export const SETUP_APPROVAL_WORDS = Object.freeze({
-  stale: "This setup changed or is no longer waiting for a decision. Refresh to see where it stands.",
-  conflict: "This was already sent. Refresh to see where the setup stands.",
-  cannotDecide: "Only the project's maintainers, or a company owner or admin, can decide this setup.",
-  approvalNotYet: "Approving a setup isn't available on this Rovara yet.",
-  audit: "The record of this change could not be written, so nothing was done. Try again.",
-});
-const AW = SETUP_APPROVAL_WORDS;
-
-const RISKS = ["low", "medium", "high"] as const;
-/** Code's setup change areas (core/setup-agent/setup-risk.ts AREA_ORDER; `prompt_locations` since L4-EVP). */
-const AREAS = ["setup_commands", "test_commands", "test_mocks", "prompt_locations", "websites", "registries", "integrations", "dev_container", "other"] as const;
-/** The most item ids one "Use this setup" names, and its answer lists (Code's SetupConfirmRequestSchema / SetupConfirmReplySchema: 128). */
-const CONFIRM_IDS_MAX = 128;
-const CHECK_STATES = ["unchecked", "outdated", "checking", "failed", "ready"] as const;
-const APPROVERS = ["maintainer", "admin"] as const;
-const LEFT_OUT = ["unverified", "refused_command", "not_a_command_item", "too_many", "invalid_command"] as const;
 const HEX64 = /^[0-9a-f]{64}$/u;
-const DECISION_ID = /^setup-[A-Za-z0-9_-]{2,122}$/u;
-/** One command line as Code shows it: a bounded string (a command may hold any character; the app shows it through its visible-text reader). */
-const line = (value: unknown): value is string => typeof value === "string" && value.length >= 1 && value.length <= 2_000;
-const lines = (value: unknown, max: number): value is string[] => Array.isArray(value) && value.length <= max && value.every(line);
-
-/** Code's waiting candidate (`apply` on the setup-run read), rebuilt from known fields only; throws Unreadable on anything off. */
-export function applyAnswer(value: unknown): Plain {
-  need(plain(value), undefined);
-  const v = value as Plain, check = v["check"], approval = v["approval"], changes = v["changes"];
-  need(whole(v["candidateRevision"], 1) && whole(v["baseRevision"], 0) && lines(v["setup"], 64) && lines(v["readiness"], 64), undefined);
-  // L4-EVP: the prompt locations the candidate adds, one plain line each ("repo/path: function Name"), as Code words them; at most Code's PROMPT_LOCATIONS_MAX.
-  const locations = v["promptLocations"];
-  need(locations === undefined || (Array.isArray(locations) && locations.length <= 40 && locations.every((one) => text(one, 1_100))), undefined);
-  need(plain(check) && oneOf(check["status"], CHECK_STATES) && (check["failedStep"] === undefined || text(check["failedStep"], 1_000)), undefined);
-  need(oneOf(v["risk"], RISKS) && oneOf(v["approver"], APPROVERS) && typeof v["canApprove"] === "boolean" && typeof v["canReject"] === "boolean", undefined);
-  need(Array.isArray(changes) && changes.length <= 16 && changes.every((one) => plain(one) && oneOf(one["area"], AREAS) && oneOf(one["risk"], RISKS)), undefined);
-  need(approval === undefined || (plain(approval) && typeof approval["requestId"] === "string" && DECISION_ID.test(approval["requestId"]) && whole(approval["revision"], 1) && typeof approval["artifactDigest"] === "string" && HEX64.test(approval["artifactDigest"])
-    && approval["kind"] === "setup" && oneOf(approval["risk"], RISKS)), undefined);
-  const without = v["usedWithoutMatch"];
-  need(without === undefined || lines(without, 64), undefined);
-  const c = check as Plain, a = approval as Plain | undefined;
-  return {
-    candidateRevision: v["candidateRevision"], baseRevision: v["baseRevision"], setup: [...(v["setup"] as string[])], readiness: [...(v["readiness"] as string[])],
-    ...(locations === undefined ? {} : { promptLocations: [...(locations as string[])] }),
-    ...(without === undefined || (without as string[]).length === 0 ? {} : { usedWithoutMatch: [...(without as string[])] }),
-    check: { status: c["status"], ...(c["failedStep"] === undefined ? {} : { failedStep: c["failedStep"] }) },
-    risk: v["risk"], changes: (changes as Plain[]).map((one) => ({ area: one["area"], risk: one["risk"] })), approver: v["approver"], canApprove: v["canApprove"], canReject: v["canReject"],
-    ...(a === undefined ? {} : { approval: { requestId: a["requestId"], revision: a["revision"], artifactDigest: a["artifactDigest"], kind: "setup", risk: a["risk"] } }),
-  };
-}
-
-/** The browser's "Use this setup", strictly: `{requestId, expectedRevision, itemIds?, useAnyway?}` and nothing else. `useAnyway` names ticked items the page warned about; Code decides whether it counts. */
-export function confirmBody(value: unknown): { requestId: string; expectedRevision: number; itemIds?: string[]; useAnyway?: string[] } | undefined {
-  if (!plain(value) || Object.keys(value).some((key) => key !== "requestId" && key !== "expectedRevision" && key !== "itemIds" && key !== "useAnyway")) return undefined;
-  const ids = value["itemIds"], anyway = value["useAnyway"];
-  if (typeof value["requestId"] !== "string" || !UUID.test(value["requestId"]) || !whole(value["expectedRevision"], 0, 1_000_000_000)) return undefined;
-  if (ids !== undefined && !(Array.isArray(ids) && ids.length <= CONFIRM_IDS_MAX && ids.every((id) => text(id, 100)))) return undefined;
-  if (anyway !== undefined && !(Array.isArray(anyway) && anyway.length <= CONFIRM_IDS_MAX && anyway.every((id) => text(id, 100)))) return undefined;
-  return { requestId: value["requestId"], expectedRevision: value["expectedRevision"], ...(ids === undefined ? {} : { itemIds: [...ids] }), ...(anyway === undefined ? {} : { useAnyway: [...anyway] }) };
-}
-
-export interface DecideBody { requestId: string; outcome: "approve" | "reject"; seen: { revision: number; artifactDigest: string }; reason?: string }
-/** The browser's decision, strictly: the id Code offered, the answer, the revision and digest the person saw, and an optional reason. Nothing else. */
-export function decideBody(value: unknown): DecideBody | undefined {
-  if (!plain(value) || Object.keys(value).some((key) => key !== "requestId" && key !== "outcome" && key !== "seen" && key !== "reason")) return undefined;
-  const seen = value["seen"], reason = value["reason"];
-  if (typeof value["requestId"] !== "string" || !DECISION_ID.test(value["requestId"]) || !oneOf(value["outcome"], ["approve", "reject"] as const)) return undefined;
-  if (!plain(seen) || Object.keys(seen).length !== 2 || !whole(seen["revision"], 1) || typeof seen["artifactDigest"] !== "string" || !HEX64.test(seen["artifactDigest"])) return undefined;
-  if (reason !== undefined && !(typeof reason === "string" && reason.length <= 500 && !CONTROL.test(reason))) return undefined;
-  return { requestId: value["requestId"], outcome: value["outcome"], seen: { revision: seen["revision"], artifactDigest: seen["artifactDigest"] }, ...(reason === undefined ? {} : { reason }) };
-}
-
-/** Code's answer to "Use this setup", rebuilt from known fields; throws Unreadable on anything off. */
-function confirmAnswer(value: unknown): Plain {
-  need(plain(value), undefined);
-  const v = value as Plain, left = v["left"];
-  need(HEX64.test(typeof v["digest"] === "string" ? v["digest"] : "") && Array.isArray(v["used"]) && v["used"].length <= CONFIRM_IDS_MAX && v["used"].every((id) => text(id, 100)) && Array.isArray(v["unchecked"]) && v["unchecked"].length <= CONFIRM_IDS_MAX && v["unchecked"].every((id) => text(id, 100)), undefined);
-  need(Array.isArray(left) && left.length <= 200 && left.every((one) => plain(one) && text(one["id"], 100) && oneOf(one["reason"], LEFT_OUT)) && typeof v["proved"] === "boolean" && v["next"] === "check" && (v["candidateRevision"] === undefined || whole(v["candidateRevision"], 1)), undefined);
-  return {
-    digest: v["digest"], used: [...(v["used"] as string[])], unchecked: [...(v["unchecked"] as string[])], left: (left as Plain[]).map((one) => ({ id: one["id"], reason: one["reason"] })),
-    ...(v["candidateRevision"] === undefined ? {} : { candidateRevision: v["candidateRevision"] }), proved: v["proved"], next: "check",
-  };
-}
-
-type ApprovalKind = "confirm" | "discard" | "decide";
-/** Code's sentences from before it said "address", as the new sentence: an old Code's message is passed on, in today's words. */
-export const SETUP_CODE_WORDS_REWRITE: ReadonlyMap<string, string> = new Map([[`This setup change reaches outside the project's commands (a website, a secret, a registry, an integration or something Rovara does not recognise), so a company owner or admin must approve it.`, `This setup change reaches outside the project's commands (an address, a secret, a registry, an integration or something Rovara does not recognise), so a company owner or admin must approve it.`], [`A website for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.`, `An address for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.`], [`That website is not waiting for a decision any more. Open the project's setup again.`, `That address is not waiting for a decision any more. Open the project's setup again.`]]);
-const saidOf = (list: readonly string[], message: unknown): string | undefined => { const found = typeof message === "string" ? list.find((words) => words === message) : undefined; return found === undefined ? undefined : SETUP_CODE_WORDS_REWRITE.get(found) ?? found; };
-/** Code's refusal of a setup approval act in Cloud's fixed words. Only a message that is exactly one of Code's fixed sentences is said (as this file's copy of it); anything else is by code and status. */
-export function approvalRefusal(kind: ApprovalKind, error: CodeError): RouteAnswer {
-  if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
-  const code = body?.["code"], said = saidOf(SETUP_APPROVAL_CODE_WORDS, body?.["message"]);
-  if (error.status === 404) {
-    if (code === "NOT_FOUND" && body?.["message"] === "route not found") return A.runNotYet;
-    if (code === "NOT_FOUND" && body?.["message"] === "Approving a project's setup isn't available on this install yet.") return answer(501, "NOT_ON_CODE_YET", AW.approvalNotYet);
-    return A.notFound;
-  }
-  if (error.status === 403) return said !== undefined ? answer(403, "FORBIDDEN", said) : kind === "decide" ? answer(403, "FORBIDDEN", AW.cannotDecide) : A.runNotAllowed;
-  if (error.status === 400) return said !== undefined ? answer(400, "CONFIG_INVALID", said) : A.invalid;
-  if (error.status === 409) {
-    if (code === "IDEMPOTENCY_CONFLICT") return answer(409, "IDEMPOTENCY_CONFLICT", AW.conflict);
-    if (code === "WORKSPACE_BUSY") return said !== undefined ? answer(409, "WORKSPACE_BUSY", said) : A.busy;
-    if (said !== undefined) return answer(409, code === "PROJECT_REVISION_MISMATCH" ? "PROJECT_REVISION_MISMATCH" : "CHANGE_STALE", said);
-    return kind === "decide" ? answer(409, "CHANGE_STALE", AW.stale) : A.stale;
-  }
-  if (error.status === 503 && code === "AUDIT_UNAVAILABLE") return answer(503, "AUDIT_UNAVAILABLE", AW.audit);
-  return A.unavailable;
-}
-// ---- the address a setup run asked for: allow or refuse (Code's host-decide) ----------------------------------------------------------------------------------------------------------------------
-
 /** Code's host name pattern (contracts setup-run.ts HOST_PATTERN): lower case, at least one dot. */
 const HOST_NAME = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const HOST_REQUEST_ID = /^host-[A-Za-z0-9_-]{2,122}$/u;
-/** The sentences Code says for an address decision's fixed refusals (setup-run-routes.ts, setup-approval.ts). A Code message is passed on only when it is exactly one of these. */
-export const SETUP_HOST_CODE_WORDS: readonly string[] = Object.freeze([
-  // The owner chose "address" (2026-11-24): Code now sends the first two; the "website" sentences are still accepted while a Code on the old words runs beside this Cloud (rollout skew), and are said in the new words.
-  "An address for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
-  "That address is not waiting for a decision any more. Open the project's setup again.",
-  "A website for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
-  "That website is not waiting for a decision any more. Open the project's setup again.",
-  "Your approval could not be proved just now, so nothing was decided. Try again.",
-]);
-export const SETUP_HOST_WORDS = Object.freeze({
-  cannotDecide: "An address for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
-  notWaiting: "That address is not waiting for a decision any more. Open the project's setup again.",
-  notYet: "Allowing an address isn't available on this Rovara yet.",
-});
-export interface HostDecideBody { requestId: string; host: string; outcome: "approve" | "reject"; seen: { revision: number; artifactDigest: string }; reason?: string }
-/** The browser's address decision, strictly: the id Code offered, the host, the answer, the revision and digest the person saw, and an optional reason. Nothing else. */
-export function hostDecideBody(value: unknown): HostDecideBody | undefined {
-  if (!plain(value) || Object.keys(value).some((key) => key !== "requestId" && key !== "host" && key !== "outcome" && key !== "seen" && key !== "reason")) return undefined;
-  const seen = value["seen"], reason = value["reason"];
-  if (typeof value["requestId"] !== "string" || !HOST_REQUEST_ID.test(value["requestId"]) || typeof value["host"] !== "string" || !HOST_NAME.test(value["host"]) || !oneOf(value["outcome"], ["approve", "reject"] as const)) return undefined;
-  if (!plain(seen) || Object.keys(seen).length !== 2 || !whole(seen["revision"], 1) || typeof seen["artifactDigest"] !== "string" || !HEX64.test(seen["artifactDigest"])) return undefined;
-  if (reason !== undefined && !(typeof reason === "string" && reason.length <= 500 && !CONTROL.test(reason))) return undefined;
-  return { requestId: value["requestId"], host: value["host"], outcome: value["outcome"], seen: { revision: seen["revision"], artifactDigest: seen["artifactDigest"] }, ...(reason === undefined ? {} : { reason }) };
-}
-/** Code's refusal of an address decision in Cloud's fixed words: a Code sentence only when it is exactly a fixed one (then as this file's copy), else by code and status. Never the browser's or Code's other text. */
-export function hostRefusal(error: CodeError): RouteAnswer {
-  if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
-  const code = body?.["code"], said = saidOf(SETUP_HOST_CODE_WORDS, body?.["message"]);
-  if (error.status === 404) {
-    if (code === "NOT_FOUND" && (body?.["message"] === "route not found" || body?.["message"] === "Approving a project's setup isn't available on this install yet.")) return answer(501, "NOT_ON_CODE_YET", SETUP_HOST_WORDS.notYet);
-    return A.notFound;
-  }
-  if (error.status === 403) return answer(403, "FORBIDDEN", said ?? SETUP_HOST_WORDS.cannotDecide);
-  if (error.status === 400) return A.invalid;
-  if (error.status === 409) {
-    if (code === "IDEMPOTENCY_CONFLICT") return answer(409, "IDEMPOTENCY_CONFLICT", AW.conflict);
-    return answer(409, "CHANGE_STALE", said ?? SETUP_HOST_WORDS.notWaiting);
-  }
-  if (error.status === 503 && code === "AUDIT_UNAVAILABLE") return answer(503, "AUDIT_UNAVAILABLE", AW.audit);
-  return A.unavailable;
-}
+const journalOk = (value: unknown): boolean => plain(value) && oneOf(value["status"], RUN_STATUSES) && Array.isArray(value["entries"]) && value["entries"].length <= 400 && Array.isArray(value["hostAsks"]) && value["hostAsks"].length <= 50 && value["hostAsks"].every(hostAskOk);
 
 /** What the project overview and the lists say about the project's setup: Code's REAL checklist, never a fixed word. Ready only for an approved setup whose check on a fresh machine is ready; a check going (the approved
  *  setup's, or a candidate's) is checking; an approved setup whose check failed or went stale says so; everything else (no setup yet, a proposal nobody used, a run that failed) is unchecked, which is "needs attention". */
@@ -479,108 +283,6 @@ const skipRoute: Route = {
   },
 };
 
-/** The browser's "no evals" choice, strictly: `{noEvals}` (true sets it for the latest finished setup run, false takes it back) and nothing else (Code's ProjectSetupEvalNoneBodySchema). */
-export function evalNoneBody(value: unknown): { noEvals: boolean } | undefined {
-  if (!plain(value) || Object.keys(value).length !== 1 || typeof value["noEvals"] !== "boolean") return undefined;
-  return { noEvals: value["noEvals"] };
-}
-
-const evalNoneRoute: Route = {
-  method: "PUT", path: /^\/projects\/([^/]+)\/setup-status\/eval-none$/u,
-  answer: async (context) => {
-    const at = await scope(context);
-    if ("refusal" in at) return at.refusal;
-    const given = evalNoneBody(context.body);
-    if (given === undefined) return A.invalid;
-    // Code decides who may (a company owner or admin, or the project's admin: the same people as a skip) and against which setup run.
-    const got = await fromCode(context, "skip", `${statusPath(at.project)}/eval-none`, { method: "PUT", body: given });
-    if ("refusal" in got) return got.refusal;
-    const v = got.value;
-    if (!plain(v) || v["project"] !== at.project || v["noEvals"] !== given.noEvals || !(v["taskId"] === null || text(v["taskId"], 160))) return A.unavailable;
-    return { status: 200, body: { project: at.project, noEvals: given.noEvals, taskId: v["taskId"] } };
-  },
-};
-
-const runReadRoute: Route = {
-  method: "GET", path: /^\/projects\/([^/]+)\/setup-agent$/u,
-  answer: async (context) => {
-    const at = await scope(context);
-    if ("refusal" in at) return at.refusal;
-    const got = await fromCode(context, "run", runPath(at.project));
-    if ("refusal" in got) return got.refusal;
-    if (!runAnswerOk(got.value)) return A.unavailable;
-    // The waiting candidate (L4-D2) is rebuilt from its known fields; an unreadable one is no answer at all (never a card with a guessed risk or approver).
-    const { repair, ...kept } = got.value as Plain;
-    // Code's admin card of a broken setup (`repair`, with the automatic draft's part in it) is forwarded only rebuilt from what reads; one that does not read is dropped from this answer, never a refusal of the read (nothing on the page needs it).
-    let card: Plain | undefined;
-    if (repair !== undefined) {
-      try { card = setupAgentRepairView(repair); } catch (error) { if (!(error instanceof CardUnreadable)) throw error; console.log(JSON.stringify({ event: "cloud.setup_agent_repair_dropped", project: at.project })); }
-    }
-    const read: Plain = { ...kept, ...(card === undefined ? {} : { repair: card }) };
-    if (read["apply"] === undefined) return { status: 200, body: read };
-    try { return { status: 200, body: { ...read, apply: applyAnswer(read["apply"]) } }; } catch (error) { if (error instanceof Unreadable) return A.unavailable; throw error; }
-  },
-};
-
-/** One approval act (confirm, discard or decide): the checked body goes to Code as the person; Code's answer is rebuilt and its refusals are Cloud's fixed words. */
-function approvalRoute<B>(tail: ApprovalKind | "host-decide", check: (body: unknown) => B | undefined, rebuild: (value: unknown, project: string, sent: B) => Plain, event: string, describe: (sent: B) => Record<string, string | string[]>, refuse: (error: CodeError) => RouteAnswer = (error) => approvalRefusal(tail as ApprovalKind, error)): Route {
-  return {
-    method: "POST", path: new RegExp(`^/projects/([^/]+)/setup-agent/${tail}$`, "u"),
-    answer: async (context) => {
-      const at = await scope(context);
-      if ("refusal" in at) return at.refusal;
-      const given = check(context.body);
-      if (given === undefined) return A.invalid;
-      let value: unknown;
-      try {
-        value = await context.client.json<unknown>(context.session, runPath(at.project, `/${tail}`), { method: "POST", body: given });
-      } catch (error) {
-        // An ended sign-in is not a CodeError: it reaches the handler, which signs the person out.
-        if (error instanceof CodeError) return refuse(error);
-        throw error;
-      }
-      let rebuilt: Plain;
-      try { rebuilt = rebuild(value, at.project, given); } catch (error) { if (error instanceof Unreadable) return A.unavailable; throw error; }
-      console.log(JSON.stringify({ event, project: at.project, ...describe(given) }));
-      return { status: 200, body: rebuilt };
-    },
-  };
-}
-
-/** What the log line of a confirm adds: the item ids a person ticked although the page said they do not match the code (a list; the body already bounds it to 128 ids of at most 100 characters), and how many. Nothing when there are none. */
-export const confirmLogDetails = (sent: { useAnyway?: string[] }): Record<string, string | string[]> => (sent.useAnyway === undefined || sent.useAnyway.length === 0 ? {} : { useAnyway: [...sent.useAnyway], useAnywayCount: String(sent.useAnyway.length) });
-const confirmRoute = approvalRoute("confirm", confirmBody, (value) => confirmAnswer(value), "cloud.setup_confirm", confirmLogDetails);
-const discardRoute = approvalRoute("discard", runBody, (value) => { need(plain(value) && typeof value["discarded"] === "boolean", undefined); return { discarded: (value as Plain)["discarded"] }; }, "cloud.setup_discard", () => ({}));
-const decideRoute = approvalRoute("decide", decideBody, (value, project, sent) => {
-  need(plain(value) && value["project"] === project && oneOf(value["decision"], ["approved", "rejected"] as const) && value["decision"] === (sent.outcome === "approve" ? "approved" : "rejected")
-    && oneOf(value["risk"], RISKS) && whole(value["revision"], 1) && typeof value["replayed"] === "boolean", undefined);
-  const v = value as Plain;
-  return { project, decision: v["decision"], risk: v["risk"], revision: v["revision"], replayed: v["replayed"] };
-}, "cloud.setup_decide", (sent) => ({ outcome: sent.outcome }));
-
-const hostDecideRoute = approvalRoute("host-decide", hostDecideBody, (value, project, sent) => {
-  need(plain(value) && value["project"] === project && value["host"] === sent.host && oneOf(value["decision"], ["approved", "refused"] as const) && value["decision"] === (sent.outcome === "approve" ? "approved" : "refused") && typeof value["replayed"] === "boolean", undefined);
-  const v = value as Plain;
-  return { project, host: sent.host, decision: v["decision"], replayed: v["replayed"] };
-}, "cloud.setup_host_decide", (sent) => ({ outcome: sent.outcome }), hostRefusal);
-
-function runChangeRoute(tail: "" | "/stop"): Route {
-  return {
-    method: "POST", path: new RegExp(`^/projects/([^/]+)/setup-agent${tail}$`, "u"),
-    answer: async (context) => {
-      const at = await scope(context);
-      if ("refusal" in at) return at.refusal;
-      const given = runBody(context.body);
-      if (given === undefined) return A.invalid;
-      const got = await fromCode(context, "run", runPath(at.project, tail), { method: "POST", body: given });
-      if ("refusal" in got) return got.refusal;
-      if (!runAnswerOk(got.value)) return A.unavailable;
-      console.log(JSON.stringify({ event: tail === "" ? "cloud.setup_run_start" : "cloud.setup_run_stop", project: at.project }));
-      return { status: 200, body: got.value };
-    },
-  };
-}
-
 const journalRoute: Route = {
   method: "GET", path: /^\/projects\/([^/]+)\/setup-agent\/journal$/u,
   answer: async (context) => {
@@ -596,4 +298,4 @@ const journalRoute: Route = {
   },
 };
 
-export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute, evalNoneRoute, runReadRoute, runChangeRoute(""), runChangeRoute("/stop"), journalRoute, confirmRoute, discardRoute, decideRoute, hostDecideRoute];
+export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute, journalRoute];

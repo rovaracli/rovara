@@ -17,7 +17,7 @@ const writes = (view: BrowserTestingView) => view.canManage;
 
 export function Intro({ bt, view, project }: CardProps) {
   return <div className="bt-card bt-stack" data-testid="bt-intro">
-    <div><h2 className="bt-h">{BT.introTitle(project)}</h2><p className="bt-lead bt-mt">{BT.introLead}</p></div>
+    <div><h2 className="bt-h">{BT.introTitle(project)}</h2><p className="bt-lead bt-mt">{BT.introLead}</p><p className="bt-lead bt-mt" data-testid="bt-limits">{BT.limits}</p></div>
     <ol className="bt-need">{BT.need.map(([bold, rest]) => <li key={bold}><div><b>{bold}</b><span>{rest}</span></div></li>)}</ol>
     {writes(view) ? <div className="bt-btnrow"><Button variant="primary" disabled={!bt.canChange} busy={bt.busy === "refresh"} onClick={() => { void bt.act.startSetup(); }}>{BT.start}</Button></div>
       : <div className="bt-note"><Icon name="info" /><span>{BT.onlyAdminsSetUp}</span></div>}

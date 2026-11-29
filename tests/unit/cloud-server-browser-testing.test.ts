@@ -254,6 +254,30 @@ describe("review (lead 4 Opus, fedbc9de7): a change Code may have made is never 
   });
 });
 
+describe("Code says what it left changed: `writes: \"none\"` and `reason: \"route_not_served\"` (read tolerantly, never by sentence)", () => {
+  const said = (extra: Record<string, unknown>, message = C.unreadable) => json(503, { error: { code: "RUNTIME_UNAVAILABLE", message, ...extra } });
+  it.each([["/refresh", { requestId: UUID }], ["/decision", DECISION], ["/pause", { requestId: UUID }]] as const)("a 5xx that says writes none on %s is a refusal in Code's words, not 'may or may not have gone through'", async (tail, sent) => {
+    const w = setUp(() => said({ writes: "none" }));
+    expect(await w.send("POST", WEB(tail), await admin(w), sent), tail).toMatchObject({ status: 503, body: { error: { message: C.unreadable } } });
+  });
+  it("the same 5xx without the fact (today's Code) stays the unknown-outcome answer on every change", async () => {
+    for (const [tail, sent] of [["/refresh", { requestId: UUID }], ["/decision", DECISION], ["/pause", { requestId: UUID }]] as const) {
+      const w = setUp(() => said({}));
+      expect(await w.send("POST", WEB(tail), await admin(w), sent), tail).toMatchObject({ body: { error: { message: W.outcomeUnknown } } });
+    }
+  });
+  it("a 5xx with no Code words at all is still unknown, even when it carries the fact in a body that is not Code's error shape", async () => {
+    const w = setUp(() => json(504, { writes: "none", message: "Endpoint request timed out" }));
+    expect(await w.send("POST", WEB("/refresh"), await admin(w), { requestId: UUID })).toMatchObject({ body: { error: { message: W.outcomeUnknown } } });
+  });
+  it("a part Code says is not served here reads 'not on Code yet', on any status, whatever its words", async () => {
+    for (const status of [404, 501, 503]) {
+      const w = setUp(() => json(status, { error: { code: "NOT_FOUND", message: "anything", reason: "route_not_served" } }));
+      expect(await w.send("GET", WEB(""), await admin(w)), String(status)).toMatchObject({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: W.notYet } } });
+    }
+  });
+});
+
 describe("review (lead 4 Opus, fedbc9de7): the decision's own read must be THIS project's", () => {
   it("a decision answer whose page read names another project is refused whole (unknown outcome), never shown", async () => {
     const w = setUp(() => json(200, { ...DECIDED, view: btView("on", { project: "other" }) }));

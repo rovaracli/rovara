@@ -62,7 +62,7 @@ export class WikiSetupPanel {
   get agents(): Locator { return this.row.getByRole("switch", { name: "Give the wiki to agents" }); }
   get upkeep(): Locator { return this.row.getByRole("switch", { name: "Nightly upkeep" }); }
   async open(project: string): Promise<void> {
-    await this.page.goto(`${ROUTES.project(project)}?tab=setup`);
+    await this.page.goto(`${ROUTES.project(project)}?tab=settings`);
     await this.page.getByTestId("also-wiki-open").click();
     await expect(this.row).toBeVisible();
   }

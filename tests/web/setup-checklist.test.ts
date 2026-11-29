@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// Guided onboarding PR 9: the project setup checklist (Code #841 through Cloud), the Setup run row and Re-run setup (Code #844), Project settings for project
-// admins, and Home's "Finish setting up" card. Rows come from the read, never a saved position; one required row is open at a time; optional rows can be set
-// aside; a person who can't change the project sees it read-only with the admins' names; start/stop show only when Code says canManage; refusals show
-// Cloud's fixed words only.
+// Guided onboarding PR 9: the project setup checklist (Code #841 through Cloud), Project settings for project admins, and Home's "Finish setting up" card. Rows come from the read,
+// never a saved position; one required row is open at a time; optional rows can be set aside; a person who can't change the project sees it read-only; refusals show Cloud's fixed
+// words only. The setup run, AI evals, Slack and Linear rows left with the Setup tab (2026-11-29).
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -13,6 +12,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ProjectChecklist } from "../../packages/ui/src/screens/setup/ProjectChecklist.js";
 import { CompanySetupLine } from "../../packages/ui/src/screens/setup/CompanySetupLine.js";
+import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { ProjectSettingsTab } from "../../packages/ui/src/screens/project/ProjectSettingsTab.js";
 import { FinishSetup } from "../../packages/ui/src/screens/home/FinishSetup.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -39,15 +39,12 @@ function checklist(extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-const runView = (status: string, canManage: boolean) => ({ status, basedOnRevision: 3, limits: { commands: 40, sameStepTries: 3, wallClockMin: 45, budgetCents: 400, hostAsks: 5 }, canManage });
 
-interface Options { status?: () => ApiResponse; run?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown }
+interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request) => {
     if (request.path === "/v1/app/projects/web/setup-status") return options.status?.() ?? { status: 200, body: checklist() };
     if (request.path === "/v1/app/projects/web/setup-status/skips") return options.post?.(request) ?? { status: 200, body: { project: "web", row: (request.body as { row: string }).row, skipped: (request.body as { skipped: boolean }).skipped, skippedRows: [] } };
-    if (request.path === "/v1/app/projects/web/setup-agent" && request.method === "GET") return options.run?.() ?? { status: 200, body: runView("failed", true) };
-    if (request.path.startsWith("/v1/app/projects/web/setup-agent") && request.method === "POST") return options.post?.(request) ?? { status: 200, body: runView("running", true) };
     if (request.path.startsWith("/v1/app/projects/web/setup-agent/journal")) return { status: 200, body: { status: "failed", entries: [], hostAsks: [] } };
     if (request.path === "/v1/app/org/members") return { status: 200, body: { members: [{ developerId: "b".repeat(64), name: "Priya", role: "admin", joinedAt: "2026-10-23", identities: [] }, { developerId: "c".repeat(64), name: "Sam", role: "member", joinedAt: "2026-10-23", identities: [] }] } };
     if (request.path === "/v1/app/github/connections") return { status: 200, body: { installations: [{ installationId: 11, accountLogin: "acme", connectedAt: "2026-11-17T00:00:00Z", connectedBy: { kind: "operator" } }] } };
@@ -66,66 +63,39 @@ function mount(element: ReactElement, options: Options = {}) {
 const calls = (f: ReturnType<typeof mount>, method: string, path: string) => f.request.mock.calls.map(([request]) => request).filter((request) => request.method === method && request.path === path);
 
 describe("the project checklist", () => {
-  it("shows every row's state from the read, with only the next required row open", async () => {
+  it("shows the rows that are still here with their state, the progress over them, and only the next required row open", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }));
     await screen.findByTestId("project-checklist");
-    expect(screen.getByTestId("checklist-progress").textContent).toContain("25% done (2 of 8)");
+    expect(screen.getByTestId("checklist-progress").textContent).toContain("50% done (2 of 4)");
     const state = (row: string) => screen.getByTestId(`checklist-row-${row}`).getAttribute("data-state");
     // DEC 263: the done/default AI row has no Needs you step or connect action; all other Code states stay visible.
     expect(screen.queryByTestId("checklist-row-aiAndSpend")).toBeNull();
     expect(screen.queryByTestId("checklist-ai-connect")).toBeNull();
-    expect(["repos", "setupRun", "evalConfirm", "slackChannel", "linear", "invites", "firstTask"].map(state)).toEqual(["done", "failed", "needs_you", "optional", "optional", "optional", "needs_you"]);
+    expect(["repos", "invites", "firstTask"].map(state)).toEqual(["done", "optional", "needs_you"]);
     const open = (row: string) => (screen.getByTestId(`checklist-row-${row}`).querySelector("details") as HTMLDetailsElement).open;
-    expect(open("setupRun")).toBe(true);
+    expect(open("firstTask")).toBe(true);
     expect(open("repos")).toBe(false);
-    expect(open("evalConfirm")).toBe(false);
     expect(within(screen.getByTestId("checklist-row-repos")).getByText("acme/api")).toBeTruthy();
     await expectNoAxeViolations(document.body);
     f.close();
   });
 
-  // L4-T5 (owner D9): the row is "AI evals", it shows only when evals were found, and a finished run that found none is done by itself with no row at all.
-  it("the AI evals row: named AI evals, and absent when Code says the run found none (done by itself)", async () => {
-    const found = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ evalConfirm: { state: "needs_you", report: "reported", suites: [{ selection: "npm run evals", questions: 12 }] } }) }) });
-    const row = await screen.findByTestId("checklist-row-evalConfirm");
-    expect(row.querySelector("summary")!.textContent).toContain("AI evals");
-    expect(row.textContent).not.toContain("Confirm how work is checked");
-    found.close();
-    const none = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 4, total: 8, percent: 50, nextRequired: "firstTask" }, setupRun: { state: "done", status: "ready", approval: "approved", check: { status: "ready" } }, evalConfirm: { state: "done", report: "none" } }) }) });
-    await screen.findByTestId("project-checklist");
-    expect(screen.queryByTestId("checklist-row-evalConfirm")).toBeNull();
-    expect(screen.queryByText(/AI evals/u)).toBeNull();
-    expect(screen.queryByTestId("checklist-eval-no-evals")).toBeNull();
-    // The other rows are still there, and the progress is Code's.
-    expect(screen.getByTestId("checklist-row-repos")).toBeTruthy();
-    expect(screen.getByTestId("checklist-progress").textContent).toContain("50% done (4 of 8)");
-    none.close();
-  });
-
-  it("the AI evals row's words: waiting on the setup run, a person's 'no evals' (with its undo), and nothing found yet from an older Code", async () => {
-    const blocked = mount(h(ProjectChecklist, { project: "web" }));
-    expect((await screen.findByTestId("checklist-row-evalConfirm")).textContent).toContain("After the setup run, Rovara looks for AI evals in your repos.");
-    blocked.close();
-    const answered = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ setupRun: { state: "done", status: "ready", approval: "approved", check: { status: "ready" } }, evalConfirm: { state: "done", report: "no_evals", noEvals: { confirmedAt: "2026-11-17T10:00:00.000Z" } } }) }) });
-    expect((await screen.findByTestId("checklist-eval-no-evals-set")).textContent).toBe("No AI evals for this project: Rovara checks work with the project's own tests.");
-    expect(screen.getByTestId("checklist-eval-no-evals-undo").textContent).toBe("This project has AI evals after all");
-    answered.close();
-    const older = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ setupRun: { state: "done", status: "ready", approval: "approved", check: { status: "ready" } }, evalConfirm: { state: "needs_you", report: "none" } }) }) });
-    expect((await screen.findByTestId("checklist-eval-none")).textContent).toBe("Rovara has not found AI evals in this project yet. Run setup again, or edit the test commands.");
-    expect(screen.getByTestId("checklist-eval-no-evals").textContent).toBe("This project has no AI evals");
-    older.close();
-  });
-
-  it("the Setup run row is one line with the state and a link to the Setup tab; the work is done there, not here", async () => {
+  // Owner 2026-11-29: the Setup tab is gone and tasks run without a setup. The setup run, the AI evals, the Slack channel and the Linear team have no row here (Slack and Linear are on Settings).
+  it("has no setup run, AI evals, Slack or Linear row, and nothing links to a Setup tab; the first task says what it waits for", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }));
-    const row = await screen.findByTestId("setup-run-row");
-    expect(within(row).getByTestId("setup-run-line").textContent).toBe("Setup failed.");
-    expect(within(row).getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/app/projects/web?tab=setup");
-    expect(within(row).queryAllByRole("button")).toHaveLength(0);
-    expect(row.innerHTML).not.toContain("step=setup");
-    expect(screen.queryByTestId("checklist-row-wiki")).toBeNull();
-    expect(screen.queryByTestId("checklist-row-evalCheck")).toBeNull();
-    expect(screen.queryByTestId("checklist-row-browserTesting")).toBeNull();
+    await screen.findByTestId("project-checklist");
+    for (const row of ["setupRun", "evalConfirm", "slackChannel", "linear"]) expect(screen.queryByTestId(`checklist-row-${row}`), row).toBeNull();
+    expect(screen.queryByTestId("setup-run-row")).toBeNull();
+    expect(screen.queryByText(/Setup run|AI evals|Open Setup/u)).toBeNull();
+    expect(document.body.innerHTML).not.toContain("tab=setup");
+    expect(screen.getByTestId("checklist-row-firstTask").textContent).toContain("Finish the steps above first.");
+    f.close();
+  });
+
+  it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null }, aiAndSpend: { state: "needs_you", source: "default", companyModelSaved: false, modelBudgetUsd: null } }) }) });
+    expect((await screen.findByTestId("checklist-progress")).textContent).toContain("25% done (1 of 4)");
+    expect(screen.getByTestId("checklist-ai-needs-you")).toBeTruthy();
     f.close();
   });
 
@@ -145,7 +115,7 @@ describe("the project checklist", () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ invites: { state: "skipped" } }) }) });
     expect((await screen.findByTestId("checklist-row-invites")).textContent).toContain("Skipped (optional)");
     f.close();
-    const g = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null } }) }) });
+    const g = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ invites: { state: "skipped" }, firstTask: { state: "done", hasTask: true, canStart: false } }) }) });
     await waitFor(() => expect(calls(g, "GET", "/v1/app/projects/web/setup-status")).toHaveLength(1));
     expect(screen.queryByTestId("project-checklist")).toBeNull();
     g.close();
@@ -161,7 +131,7 @@ describe("the project checklist", () => {
     f.close();
   });
   it("is read-only for a person who can't change the project, pointing to the company's admins without asking for the admin-only members list", async () => {
-    const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ viewer: { companyRole: "member", projectAdmin: false, canSkip: false } }) }), run: () => ({ status: 200, body: runView("failed", false) }) });
+    const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ viewer: { companyRole: "member", projectAdmin: false, canSkip: false } }) }) });
     expect(await screen.findByText("Ask your company's admins to finish setup.")).toBeTruthy();
     expect(calls(f, "GET", "/v1/app/org/members")).toHaveLength(0);
     expect(screen.queryByTestId("checklist-skip-invites")).toBeNull();
@@ -180,24 +150,25 @@ describe("the project checklist", () => {
   });
 
   it("the first task is offered only when Code says it can start", async () => {
-    const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ firstTask: { state: "needs_you", hasTask: false, canStart: true }, progress: { done: 6, total: 8, percent: 75, nextRequired: "firstTask" } }) }) });
+    const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ firstTask: { state: "needs_you", hasTask: false, canStart: true } }) }) });
     expect((await screen.findByTestId("checklist-start-task")).getAttribute("href")).toBe("/app/projects/web#start-work");
     f.close();
   });
 });
 
 describe("Project settings", () => {
-  it("a manager gets Archive and one line that points at the Setup tab; no Re-run setup and no Re-check", async () => {
-    const f = mount(h(ProjectSettingsTab, { project: "web", canEdit: true }), { run: () => ({ status: 200, body: runView("ready", true) }) });
+  it("a manager gets Archive and Also set up, no link to a Setup tab, no Re-run setup and no Re-check", async () => {
+    const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }));
     expect(await screen.findByRole("button", { name: "Review archive" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/app/projects/web?tab=setup");
+    expect(screen.getByTestId("settings-also")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open Setup" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Re-run setup|Re-check setup/u })).toBeNull();
     expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
     f.close();
   });
 
   it("explains an archived project's running tasks consistently and accessibly", async () => {
-    const f = mount(h(ProjectSettingsTab, { project: "web", canEdit: true }), { archived: true });
+    const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }), { archived: true });
     try {
       const summary = await screen.findByText("This project is archived. New work stops. Running tasks stop at their next step.");
       expect(summary.textContent).not.toMatch(/existing work continues/i);
@@ -206,7 +177,7 @@ describe("Project settings", () => {
   });
 
   it("a project user gets no Archive", async () => {
-    const f = mount(h(ProjectSettingsTab, { project: "web", canEdit: false }), { role: "member", run: () => ({ status: 200, body: runView("ready", false) }) });
+    const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: false }) }), { role: "member" });
     await screen.findByTestId("project-settings-lifecycle-none");
     expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
     expect(screen.queryByRole("button", { name: "Re-run setup" })).toBeNull();
@@ -220,7 +191,7 @@ describe("Home", () => {
     const f = mount(h(FinishSetup, {}));
     const card = await screen.findByTestId("home-finish-setup");
     expect(card.textContent).toContain("Finish setting up web");
-    expect(card.textContent).toContain("25% done. Next: review and approve the setup.");
+    expect(card.textContent).toContain("50% done. Next: start your first task.");
     f.close();
   });
 
