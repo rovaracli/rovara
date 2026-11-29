@@ -8,7 +8,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
-import { changedFileRows, repoRelative, splitJsonTail, toolSummary } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { changedFileRows, editedPaths, repoNamesOf, repoRelative, splitJsonTail, toolSummary } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -137,17 +137,55 @@ it("the timeline's own tool line with a JSON tail reads as one plain line", asyn
  f.close();
 });
 
+const REPOS = repoNamesOf(["acme/seller-intel"]);
+const editItem = (path: string, name = "edit") => ({ kind: "tool" as const, operationId: "op-1", sequence: 1, at: "2026-11-27T10:00:00.000Z", toolCallId: path, name, args: JSON.stringify({ path }), status: "done" as const });
+
 it("reads paths, tool calls and files as plain words", () => {
- expect(repoRelative("repo/seller-intel/README.md")).toBe("README.md");
- expect(repoRelative("/work/repo/seller-intel/src/a.ts")).toBe("src/a.ts");
+ expect(repoRelative("repo/seller-intel/README.md", REPOS)).toBe("README.md");
+ expect(repoRelative("/work/repo/seller-intel/src/a.ts", REPOS)).toBe("src/a.ts");
  expect(repoRelative("./README.md")).toBe("README.md");
- expect(repoRelative("src/repo/a.ts")).toBe("src/repo/a.ts");
- expect(toolSummary("edit", JSON.stringify(EDIT_ARGS))).toBe("Edited README.md");
- expect(toolSummary("edit", "{\"path\":\"repo/x/a.ts\",\"edits\":[{\"oldText\":\"cut sho")).toBe("Edited a.ts");
+ expect(repoRelative("src/repo/a.ts", REPOS)).toBe("src/repo/a.ts");
+ // A project's own top-level `repo/` folder keeps its real path unless `repo/<name>` is a repository the task uses.
+ expect(repoRelative("repo/utils/x.ts", REPOS)).toBe("repo/utils/x.ts");
+ expect(repoRelative("repo/utils/x.ts")).toBe("repo/utils/x.ts");
+ expect(toolSummary("edit", JSON.stringify(EDIT_ARGS), REPOS)).toBe("Edited README.md");
+ expect(toolSummary("edit", "{\"path\":\"repo/seller-intel/a.ts\",\"edits\":[{\"oldText\":\"cut sho", REPOS)).toBe("Edited a.ts");
  expect(toolSummary("bash", "{\"command\":\"npm test\"}")).toBe("Ran a command");
  expect(toolSummary("submit_plan_check", "{\"points\":[]}")).toBe("Submitted the plan check");
- expect(splitJsonTail("Submit plan check {\"a\":1}")).toEqual({ summary: "Submitted the plan check", details: "{\"a\":1}" });
- expect(splitJsonTail("Read src/refund.ts")).toEqual({ summary: "Read src/refund.ts", details: undefined });
- expect(changedFileRows([{ repository: "acme/x", path: "repo/x/README.md", added: 2, removed: 1 }, { repository: "acme/x", path: "README.md", added: 1, removed: 0 }], ["README.md", "src/a.ts"]))
-  .toEqual([{ repository: "acme/x", path: "README.md", added: 2, removed: 1 }, { path: "src/a.ts" }]);
+ expect(splitJsonTail("Submit plan check {\"a\":1}", "tool")).toEqual({ summary: "Submitted the plan check", details: "{\"a\":1}" });
+ expect(splitJsonTail("Read src/refund.ts", "tool")).toEqual({ summary: "Read src/refund.ts", details: undefined });
+});
+
+it("never rewrites or hides a line that is not a tool call", () => {
+ for (const [text, kind] of [["Build failed {\"error\":\"tsc exit 2\"}", "error"], ["Error: {\"code\":\"E1\"}", "error"], ["Plan approved {\"v\":1}", "status"], ["Plan approved {\"v\":1}", "tool"], ["Task {\"id\":1}", "tool"]] as const)
+  expect(splitJsonTail(text, kind)).toEqual({ summary: text, details: undefined });
+ expect(splitJsonTail("Read src/a.ts {\"lines\":10}", "tool")).toEqual({ summary: "Read src/a.ts", details: "{\"lines\":10}" });
+});
+
+it("keeps a file once per repository: the same name in two repositories is two files, and a served file never hides another repository's edit", () => {
+ const two = repoNamesOf(["acme/a", "acme/b"]);
+ const edited = editedPaths([editItem("repo/a/README.md"), editItem("repo/b/README.md"), editItem("repo/a/README.md", "write")], two);
+ expect(edited).toEqual([{ repository: "acme/a", path: "README.md" }, { repository: "acme/b", path: "README.md" }]);
+ expect(changedFileRows([{ repository: "acme/a", path: "README.md", added: 1, removed: 0 }], edited, two)).toEqual([{ repository: "acme/a", path: "README.md", added: 1, removed: 0 }, { repository: "acme/b", path: "README.md" }]);
+ // A checkout no pull request names yet keeps its folder in the path, so it hides nothing and is hidden by nothing.
+ expect(changedFileRows([{ repository: "acme/a", path: "README.md", added: 1, removed: 0 }], editedPaths([editItem("repo/c/README.md")], repoNamesOf(["acme/a"])), repoNamesOf(["acme/a"])).map(row => row.path)).toEqual(["README.md", "repo/c/README.md"]);
+ // The same file named with and without its checkout's folder is one file, even before a repository is known.
+ expect(editedPaths([editItem("repo/seller-intel/README.md"), editItem("README.md")])).toEqual([{ path: "README.md" }]);
+ expect(changedFileRows([{ repository: "acme/x", path: "repo/x/README.md", added: 2, removed: 1 }, { repository: "acme/x", path: "README.md", added: 1, removed: 0 }], [{ path: "README.md" }, { path: "src/a.ts" }]))
+  .toEqual([{ repository: "acme/x", path: "README.md", added: 2, removed: 1 }, { repository: "acme/x", path: "src/a.ts" }]);
+});
+
+it("a failed tool call says why on its line, outside Details", async () => {
+ const failing = { ...ACTIVITY, events: [
+  act(1, "tool_start", { type: "tool_execution_start", toolCallId: "t9", toolName: "bash", args: { command: "npm test" } }),
+  act(2, "tool_end", { type: "tool_execution_end", toolCallId: "t9", toolName: "bash", isError: true, result: "tsc exit 2: Cannot find name 'refund'\nmore output" }),
+ ] };
+ const f = mount();
+ f.request.mockImplementation(async r => r.path.split("?", 1)[0]!.endsWith("/activity") ? { status: 200, body: failing } : r.path === "/v1/app/me" ? { status: 200, body: meFixture() } : r.path.endsWith("/presence") ? { status: 200, body: { viewingNow: [] } } : r.path.endsWith("/messages") || r.path.split("?", 1)[0]!.endsWith("/events") ? { status: 200, body: { messages: [], events: [] } } : r.path === "/v1/app/decisions" ? { status: 404, body: {} } : { status: 200, body: { session: session() } });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Ran a command"));
+ expect(log.textContent).toContain("Failed");
+ expect(log.textContent).toContain("tsc exit 2: Cannot find name 'refund'");
+ expect(log.textContent).not.toContain("more output");
+ f.close();
 });

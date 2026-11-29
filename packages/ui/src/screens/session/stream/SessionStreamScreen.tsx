@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Code, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
@@ -37,7 +37,7 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
-import { DetailsToggle } from "./ToolCallLine.js";
+import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
 import { splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
@@ -100,7 +100,7 @@ function SessionStream({ id }: { id: string }) {
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
- return <Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
+ return <RepoNamesProvider repositories={repositoriesOf(task)}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
@@ -121,8 +121,11 @@ function SessionStream({ id }: { id: string }) {
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>
   </Flex>
- </Stack>;
+ </Stack></RepoNamesProvider>;
 }
+
+/** The repositories the task names (its pull requests and its changed files). */
+export const repositoriesOf = (task: ReadTask | undefined): (string | undefined)[] => [...(task?.pullRequests ?? []).map(pull => pull.repository), ...(task?.changedFiles ?? []).map(file => file.repository)];
 
 type StreamEvent = ReturnType<typeof useSessionTimeline>["events"][number];
 /** How a line of the stream looks: a tool call, the agent's own words, a progress note, a status change or an error. */
@@ -155,7 +158,7 @@ function useFollow(count: number) {
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
 function TimelineLine({ event }: { event: StreamEvent }) {
- const kind = lineKind(event), time = clockTime(event.at), { summary, details } = splitJsonTail(stripTerminalEscapes(event.text));
+ const kind = lineKind(event), time = clockTime(event.at), { summary, details } = splitJsonTail(stripTerminalEscapes(event.text), kind, useContext(RepoNamesContext));
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   <p><VisibleText text={summary} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>

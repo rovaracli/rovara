@@ -1,8 +1,15 @@
-import { useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useMemo, useState, type ReactNode } from "react";
 import { Box, Button, Code, Group, Stack, Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { VisibleText } from "../../../design/VisibleText.js";
-import { toolSummary } from "./rail-words.js";
+import { failureLine, NO_REPOS, repoNamesOf, toolSummary, type RepoNames } from "./rail-words.js";
+
+/** The repositories the session's task works in, so a path in a tool call reads relative to its repository. */
+export const RepoNamesContext = createContext<RepoNames>(NO_REPOS);
+export function RepoNamesProvider({ repositories, children }: { repositories: readonly (string | undefined)[]; children: ReactNode }) {
+ const key = repositories.join("\u0000"), names = useMemo(() => repoNamesOf(key.split("\u0000")), [key]);
+ return <RepoNamesContext.Provider value={names}>{children}</RepoNamesContext.Provider>;
+}
 
 /** A "Details" toggle: what is inside stays out of the page (and out of reach of a reader scanning it) until it is pressed. */
 export function DetailsToggle({ label = "Details", children }: { label?: string; children: ReactNode }) {
@@ -15,15 +22,17 @@ export function DetailsToggle({ label = "Details", children }: { label?: string;
 
 const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1_000 ? `${String(Math.round(ms))} ms` : `${(ms / 1_000).toFixed(1)} s`);
 
-/** One tool call as a person reads it: a plain line (what it did, and how long or whether it failed), with its arguments and result behind Details. */
+/** One tool call as a person reads it: a plain line (what it did, and how long or whether it failed, with a failure's own words under it), with its arguments and result behind Details. */
 export function ToolCallLine({ item }: { item: Extract<SessionActivityItem, { kind: "tool" }> }) {
+ const repos = useContext(RepoNamesContext);
  const status = item.status === "failed" ? "Failed" : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
  const hasDetails = item.args !== "" || (item.result !== undefined && item.result !== "");
  return <Stack gap={2}>
   <Group gap="xs" wrap="wrap" align="baseline">
-   <Text size="sm" component="span"><VisibleText text={toolSummary(item.name, item.args)} /></Text>
+   <Text size="sm" component="span"><VisibleText text={toolSummary(item.name, item.args, repos)} /></Text>
    {meta !== "" && <Text size="xs" c="dimmed" component="span">{meta}</Text>}
   </Group>
+  {item.status === "failed" && item.result !== undefined && item.result !== "" && <Text size="xs" c="red"><VisibleText text={failureLine(item.result)} /></Text>}
   {hasDetails && <DetailsToggle>
    {item.args !== "" && <><Text size="xs" c="dimmed">Arguments</Text><Code block><VisibleText text={item.args} /></Code></>}
    {item.result !== undefined && item.result !== "" && <><Text size="xs" c="dimmed">{item.status === "failed" ? "Error" : "Result"}</Text><Code block><VisibleText text={item.result} /></Code></>}

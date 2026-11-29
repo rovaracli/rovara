@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Group, List, Loader, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/contracts/web";
@@ -12,7 +12,7 @@ import type { useSessionActivity } from "../ActivityPanel.js";
 import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
-import { DetailsToggle, ToolCallLine } from "./ToolCallLine.js";
+import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { changedFileRows, editedPaths, stepWords } from "./rail-words.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
@@ -52,7 +52,7 @@ export function RailPlan({ taskId }: { taskId: string }) {
 
 /** The files the task changed, once each and repo-relative, and the pull request's diff one press away. */
 export function RailChanges({ session, task, activity }: { session: ReadSession; task: ReadTask | undefined; activity: readonly SessionActivityItem[] }) {
- const files = useMemo(() => changedFileRows(task?.changedFiles, editedPaths(activity)), [task?.changedFiles, activity]);
+ const repos = useContext(RepoNamesContext), files = useMemo(() => changedFileRows(task?.changedFiles, editedPaths(activity, repos), repos), [task?.changedFiles, activity, repos]);
  const pulls = task?.pullRequests ?? [], [shown, setShown] = useState<{ repository: string; number: number }>();
  const several = new Set(files.flatMap(file => file.repository === undefined ? [] : [file.repository])).size > 1;
  return <Stack gap="sm">
