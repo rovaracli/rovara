@@ -104,6 +104,17 @@ describe("mounted on the real routes", () => {
    expect(await screen.findByRole("heading", { name: "billing" })).toBeTruthy();
   } finally { f.close(); }
  });
+ it("the wiki page does not promise that tasks read the wiki: with the switch off it says they do not, and where an admin turns it on", async () => {
+  const f = mount({ initial: "/app/projects/payments?tab=wiki" });
+  try {
+   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
+   expect(document.body.textContent).not.toContain("Tasks read them before planning");
+   const notice = await screen.findByText(/Tasks are not reading the wiki\./u);
+   expect(notice.textContent).toContain("Give the wiki to agents");
+   expect(notice.textContent).toContain("Settings");
+   expect(notice.textContent).toContain("Project wiki");
+  } finally { f.close(); }
+ });
  it("?tab=skills opens the rebuilt Skills page; a deep link to a page or a view keeps its query", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=skills" });
   try {
