@@ -86,6 +86,8 @@ export function AiSourcesReadScreen() {
   <ModelsOffered models={models} />
   {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <Section id="ai-models" title="The model each step uses now" label="Effective step models" actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
    <ReadState read={models} label="Step models" scope="section">{data => <>
+    {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows, beside "Change a model". */}
+    {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}
     {data.steps.length > 0 && <DataTable caption="Effective step models" rows={data.steps} rowKey={step => step.stage} columns={[
      { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} summary={`${step.refused ? 'Unavailable for this step' : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
      { key: 'model', title: 'Model in effect', render: step => step.refused ? 'Unavailable for this step' : step.effective === null ? <Unknown /> : <>{modelName(step.effective.model)}{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },

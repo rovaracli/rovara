@@ -24,6 +24,7 @@ import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { StartEstimateComparison, quoteCostSummary } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OpenedInTab, openStartedSession } from "./stream/open-session.js";
+import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
 
 const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
 type Path = "quick" | "full";
@@ -85,7 +86,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
- const [error, setError] = useState<string>(), [full, setFull] = useState(false), [opened, setOpened] = useState<string>();
+ const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState(false), [opened, setOpened] = useState<string>();
  const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
@@ -128,7 +129,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  async function start(path?: Path) {
   if (sending.current || blocked || project === undefined) return;
-  sending.current = true;setBusy(true);setError(undefined);setFull(false);setOpened(undefined);
+  sending.current = true;setBusy(true);setError(undefined);setModelRefused(false);setFull(false);setOpened(undefined);
   // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
   if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
   try {
@@ -159,6 +160,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    // Too many open tasks: the broker's words name an AI-tool command, so the page says it in its own and offers the tasks to close.
    if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { setFull(true);setError("You have too many open tasks to start more work. Close one of these, then start again."); }
    else setError(failure instanceof ApiError ? failure.message : "Couldn't start this work. Try again.");
+   setModelRefused(failure instanceof ApiError && failure.code === MODEL_NOT_ALLOWED);
   } finally { sending.current = false;setBusy(false); }
  }
  /** Answers the question in place (answer first, nothing started); an unclear text ends in the one "Start a Quick task" button. */
@@ -261,7 +263,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {cantStartHere && <Text size="sm" role="alert">You can't start a session on this project. Choose another project.</Text>}
   {projectAllowsStart && !isCode && roster.isError && <Text size="sm" role="alert">Couldn't check workflow availability. <Button variant="subtle" size="compact-sm" onClick={() => { void roster.refetch(); }}>Retry</Button></Text>}
   {workflowUnavailable && <Text size="sm" role="alert">This workflow isn't available on this project. Choose a different project or workflow.</Text>}
-  {error !== undefined && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} /></Text>}
+  {error !== undefined && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} />{modelRefused && <ChangeModelLink />}</Text>}
   {full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}
   {suggesting && <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text>}
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
