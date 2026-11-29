@@ -6,8 +6,8 @@ import { BROWSER_TESTING_CODE_SENTENCES as CODE } from "@agentx/contracts/web";
 export const BT = {
   title: "Browser testing",
   lede: "For a supported app, Rovara can start it in a test sandbox and try a change in a real browser before it reaches review.",
-  /** What the engine really supports today: Code's docs/e2e-onboarding.md "Supported stacks". Said wherever browser testing is offered, so nobody finds a limit only after starting. */
-  limits: "Works for a Node app with a start script and an npm lockfile (not pnpm, yarn or bun), with no database or other outside service, no secrets or tokens in its settings, and one repository. Testing as a signed-in user needs a form login; SSO, OAuth and MFA are not supported.",
+  /** What Code's docs/e2e-onboarding.md "Supported stacks" says a browser check needs. Said wherever browser testing is offered, so nobody finds a limit only after starting. Nothing beyond that doc is claimed. */
+  limits: "A browser check can run only for a Node app with a start script and an npm lockfile (not pnpm, yarn or bun), with no database or other outside service, no private package registry, and no secrets (environment names with TOKEN, SECRET, PASSWORD or API_KEY are refused). Other apps stay unavailable.",
 
   // the chips
   chipNone: "Not set up", chipDraft: "Draft", chipChecking: "Checking", chipFailed: "Check failed", chipWaiting: "Waiting for approval", chipOn: "On", chipPaused: "Paused", chipFault: "Needs attention", chipReading: "Reading…",

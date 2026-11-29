@@ -30,7 +30,7 @@ export function WikiSetupReadPanel() {
     <Fact label="Pages in the wiki">{String(b.wiki.pages)}</Fact>
     <Fact label="Tasks read the wiki">{b.agents.on ? "On" : "Off"}</Fact>
    </Facts>
-   <p className="rv-wsr-note">To map the files, build, stop, continue, refresh or delete the wiki, give it to tasks, or change nightly upkeep, use the Project wiki row under Also set up in this project's <Link to={"/app/projects/" + encodeURIComponent(project) + "?tab=settings"}>Settings</Link>.</p>
+   <p className="rv-wsr-note">{b.canManage ? <>To map the files, build, stop, continue, refresh or delete the wiki, give it to tasks, or change nightly upkeep, use the Project wiki row under Also set up in this project&apos;s <Link to={"/app/projects/" + encodeURIComponent(project) + "?tab=settings"}>Settings</Link>.</> : "A company owner or admin, or this project's admin, can map the files, build, stop, continue, refresh or delete the wiki, give it to tasks, or change nightly upkeep."}</p>
   </Card>
   </div>; })()}</ReadState>;
 }

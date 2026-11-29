@@ -8,7 +8,9 @@ export const SETUP_REPAIR_OLD_TAIL = "Rovara cannot build on this project until 
 export const SETUP_REPAIR_NEW_TAIL = "Work continues; results may be less reliable until setup is fixed.";
 /** The words a person reads for a setup that needs repair: Code's OLD "cannot build" sentence becomes the new "work continues" one; anything else is returned as it came. */
 export function softenSetupRepairWords(words: string): string {
-  return words.includes(SETUP_REPAIR_OLD_TAIL) ? words.split(SETUP_REPAIR_OLD_TAIL).join(SETUP_REPAIR_NEW_TAIL) : words;
+  const softened = words.includes(SETUP_REPAIR_OLD_TAIL) ? words.split(SETUP_REPAIR_OLD_TAIL).join(SETUP_REPAIR_NEW_TAIL) : words;
+  // Code's notice may end by sending the person to the setup checklist's repair row, which is gone with the Setup tab: the notice's own link opens the project page, so that sentence is left out.
+  return softened.replace(/\s*(?:Fix setup on|Open) the setup (?:checklist|page)\.?$/u, "");
 }
 
 /** The nightly upkeep pause, in Code's fixed sentences (`UPKEEP_NOTICE_WORDS`), keyed by the reason. */

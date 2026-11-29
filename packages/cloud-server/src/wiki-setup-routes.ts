@@ -265,7 +265,8 @@ export function buildAnswer(value: unknown): Record<string, unknown> {
     }),
     ...(v["canContinue"] === undefined ? {} : { canContinue: flag(v["canContinue"]) }),
     // Code's newer facts about a stopped build (read tolerantly: absent on today's Code; a value that does not read is dropped, never a refusal of the state).
-    ...(v["needsLimit"] === true && typeof v["nextStep"] === "string" && KNOWN_SENTENCES.has(v["nextStep"]) ? { needsLimit: true as const, nextStep: v["nextStep"] } : {}),
+    // Keyed on the fact, never on a sentence: `nextStep` is Code's own text, kept as given when it is one plain line (else the app shows its own fixed sentence).
+    ...(v["needsLimit"] === true ? { needsLimit: true as const, ...(text(v["nextStep"], 400) ? { nextStep: v["nextStep"] } : {}) } : {}),
     ...(whole(v["notWritten"], 1, 1_000) ? { notWritten: v["notWritten"] } : {}),
     // A name is display only: one that does not read is shown as W2's own word, never a refusal of the state.
     ...(stoppedBy === undefined ? {} : { stoppedBy: { name: text(stoppedBy["name"], 200) ? stoppedBy["name"] : "a former member", at: need(when(stoppedBy["at"]), stoppedBy["at"]) } }),

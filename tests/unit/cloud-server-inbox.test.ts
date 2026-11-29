@@ -413,10 +413,10 @@ describe("Inbox: marking rows read", () => {
 
 describe("Inbox: project notices (L4-U5b)", () => {
   // DEC 254zzz447 skew: prod Code's admins' notice still says "cannot build"; the person reads "work continues" until Code ships the change.
-  it("shows a setup-repair notice in the new words: Code's old 'cannot build' sentence becomes 'work continues', the rest is untouched", async () => {
+  it("shows a setup-repair notice in the new words: Code's old 'cannot build' sentence becomes 'work continues', and the closing line that sends a person to the removed setup page is left out (the notice's own link opens the project)", async () => {
     const { call, bea } = await base();
     const page = ProjectNoticesSchema.parse(json(await call("GET", "/v1/web/inbox/project-notices", bea)));
-    expect(page.items[0]!.status).toBe("Setup needs repair. The project's setup stopped working after recent code changes (setup: npm ci - exit 1). Work continues; results may be less reliable until setup is fixed. Fix setup on the setup page.");
+    expect(page.items[0]!.status).toBe("Setup needs repair. The project's setup stopped working after recent code changes (setup: npm ci - exit 1). Work continues; results may be less reliable until setup is fixed.");
     expect(page.items[0]!.status).not.toMatch(/cannot build|paus|refus/iu);
   });
   it("answers the person's own notices from Code as the person, newest first, with only the named fields (Code's link is never passed on)", async () => {

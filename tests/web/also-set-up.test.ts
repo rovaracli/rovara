@@ -101,10 +101,10 @@ describe("the browser testing row always says a state and why", () => {
     expect(within(row).getByTestId("also-browser-open").getAttribute("href")).toBe("/app/projects/payments/browser-testing");
     f.close();
   });
-  it("states what it can test: a Node app with an npm lockfile, no database, no secrets, one repository, form login", async () => {
+  it("states what a browser check needs, only as far as Code's docs say: a Node app with a start script and an npm lockfile, no database, no registry, no secrets", async () => {
     const f = mount();
     const limits = (await also()).getByTestId("also-browser-limits").textContent ?? "";
-    for (const word of ["Node", "npm lockfile", "no database", "no secrets", "one repository", "form login"]) expect(limits.toLowerCase()).toContain(word.toLowerCase());
+    for (const word of ["Node", "npm lockfile", "no database", "no secrets"]) expect(limits.toLowerCase()).toContain(word.toLowerCase());
     f.close();
   });
 });
