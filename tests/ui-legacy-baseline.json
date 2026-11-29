@@ -197,7 +197,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/AdminLayout.tsx": {
-      "rvClassNames": 9,
+      "rvClassNames": 3,
       "cssImports": 1
     },
     "packages/ui/src/screens/admin/InviteCreateDialog.tsx": {
