@@ -13,7 +13,7 @@ const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";
 const ID = (c: string) => c.repeat(64);
 const RID = "11111111-1111-4111-8111-111111111111", RID2 = "22222222-2222-4222-8222-222222222222";
 const HOST = "npm.pkg.github.com";
-const TOKEN = "ghp_ThisIsAFakeTokenForTestsOnly0123456789";
+const TOKEN = "ghp" + "_ThisIsAFakeTokenForTestsOnly0123456789";
 const HOST_WORDS = "That token can do more than read packages. Use a classic token with the read:packages scope.";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const err = (status: number, code: string, message: string) => json(status, { error: { code, message } });

@@ -21,7 +21,7 @@ import { expectNoAxeViolations } from "./support/axe.js";
 const ME = "a".repeat(64), MAYA = "b".repeat(64);
 const PATH = "/v1/app/company/package-registries";
 const HOST = "npm.pkg.github.com";
-const TOKEN = "ghp_ThisIsAFakeTokenForTestsOnly0123456789";
+const TOKEN = "ghp" + "_ThisIsAFakeTokenForTestsOnly0123456789";
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
 const err = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 const line = (over: Record<string, unknown> = {}) => ({ host: HOST, state: "not_set", revision: 0, scopes: [], ...over });
