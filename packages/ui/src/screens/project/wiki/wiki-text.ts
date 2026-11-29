@@ -38,7 +38,7 @@ export const T = {
   DIAGRAM: "Diagram (text form)",
   NOTE_FROM: "Note from",
   NOTE_PENDING: "Shown to people now. Agents get it after a maintainer approves it.",
-  NOTE_APPROVED: "Pinned for people and agents. Kept through every refresh.",
+  NOTE_APPROVED: "Pinned for people, and for agents when the wiki is given to them. Kept through every refresh.",
   NOTE_FILE: "It points to",
   STALE: "May be stale.",
   STALE_NOTE: "A claim in this paragraph was marked as possibly out of date.",

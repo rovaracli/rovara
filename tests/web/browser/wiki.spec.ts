@@ -48,7 +48,7 @@ test("a stale, not-found and marked-wrong claim says so on its section; pinned n
   await expect(wiki.root.getByText("Source changed").first()).toBeVisible();
   await expect(wiki.root.getByText("Source not found").first()).toBeVisible();
   await expect(wiki.root.getByRole("group", { name: "Note from Priya" })).toContainText("Agents get it after a maintainer approves it.");
-  await expect(wiki.root.getByRole("group", { name: "Note from Sam" })).toContainText("Pinned for people and agents.");
+  await expect(wiki.root.getByRole("group", { name: "Note from Sam" })).toContainText("Pinned for people, and for agents when the wiki is given to them.");
   // Priya is an administrator: she is offered the corrections (C1): one Mark wrong on each section that has an unmarked claim.
   await expect(wiki.root.getByRole("button", { name: /^Mark wrong: /u })).toHaveCount(2);
 });
@@ -143,7 +143,7 @@ test("corrections: a person adds a note and marks a section wrong; a maintainer 
   await expect(note).toContainText("Agents get it after a maintainer approves it.");
   await expect(note.getByTestId("wiki-lesson-offer")).toBeVisible();
   await note.getByRole("button", { name: "Approve for agents" }).click();
-  await expect(note).toContainText("Pinned for people and agents.");
+  await expect(note).toContainText("Pinned for people, and for agents when the wiki is given to them.");
   await wiki.root.getByRole("button", { name: "Mark wrong: What it does" }).click();
   // Each unmarked claim of the section is offered to tick (none ticked at first); one tick = one mark.
   const claims = page.getByTestId("wiki-mark-claims").getByRole("checkbox");
