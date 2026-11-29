@@ -1,5 +1,5 @@
 // Cloud's own release pipeline (#381, infra/lib/cloud-release-pipeline.ts CloudReleaseStack): a vX.Y.Z tag on cloud/next releases Cloud's web and app stacks to beta, then
-// production, each after its own approval, through the stage CLI. Nothing in it reads, pins, waits on or deploys Rovara Code or the model gateway.
+// production (which waits for a person's approval; beta does not), through the stage CLI. Nothing in it reads, pins, waits on or deploys Rovara Code or the model gateway.
 import { App, Aspects } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { execFileSync } from "node:child_process";
@@ -54,18 +54,20 @@ describe("Cloud's own release pipeline: shape", () => {
     expect(p.Variables).toEqual([{ Name: "PIPELINE_MODE", DefaultValue: "release", Description: expect.stringMatching(/adopt .*check-only.*rollback/u) as unknown }]);
   });
 
-  it("runs beta, then production: preflight, a person's approval, the deploy, the proof", () => {
+  it("runs beta (no approval), then production (a person's approval): preflight, the deploy, the proof", () => {
     const stages = pipeline().Stages;
     expect(stages.map((s) => `${s.Name}: ${s.Actions.map((a) => `${a.RunOrder}.${a.Name}(${a.ActionTypeId.Provider})`).join(" ")}`)).toEqual([
       "Source: 1.GitHub(CodeStarSourceConnection)",
-      "Beta: 1.Preflight(CodeBuild) 2.Approve(Manual) 3.Deploy(CodeBuild) 4.Proof(CodeBuild)",
+      "Beta: 1.Preflight(CodeBuild) 2.Deploy(CodeBuild) 3.Proof(CodeBuild)",
       "Production: 1.Preflight(CodeBuild) 2.Approve(Manual) 3.Deploy(CodeBuild) 4.Proof(CodeBuild)",
     ]);
     const io = (stage: number) => stages[stage]!.Actions.filter((a) => a.ActionTypeId.Provider === "CodeBuild").map((a) => `${(a.InputArtifacts ?? []).map((i) => i.Name).join("+")}>${(a.OutputArtifacts ?? []).map((o) => o.Name).join("+")}`);
     expect(io(1)).toEqual(["Source>BetaPre", "Source+BetaPre>BetaDep", "Source+BetaDep>BetaPrf"]);
     // Production joins beta's PROOF of the same execution, and nothing earlier.
     expect(io(2)).toEqual(["Source+BetaPrf>ProdPre", "Source+ProdPre>ProdDep", "Source+ProdDep>ProdPrf"]);
-    expect(stages[1]!.Actions[1]!.Configuration.CustomData).toBe("Deploy #{BetaPreflight.SUMMARY_LINE} to Rovara Cloud beta. The preflight's promotion summary, gates and change sets are in its build log.");
+    // Beta waits for no one; production waits for a person, and its message names production's own preflight.
+    expect(stages[1]!.Actions.filter((a) => a.ActionTypeId.Provider === "Manual")).toEqual([]);
+    expect(stages[2]!.Actions.filter((a) => a.ActionTypeId.Provider === "Manual").map((a) => a.Name)).toEqual(["Approve"]);
     expect(stages[2]!.Actions[1]!.Configuration.CustomData).toMatch(/^Deploy #\{ProductionPreflight.SUMMARY_LINE\} to Rovara Cloud production\./u);
   });
 

@@ -44,7 +44,7 @@ Then open http://127.0.0.1:8787/app. The options are in
 ## Deploy
 
 Cloud deploys as one stack on top of an existing Rovara Code install, through a release pipeline: a
-`vX.Y.Z` tag waits for a person to approve, then deploys. See
+`vX.Y.Z` tag deploys to beta, then waits for a person to approve production. See
 [Deploying Rovara Cloud](docs/rovara-cloud-install.md).
 
 ## Develop

@@ -58,7 +58,7 @@ export function buildAgentXApp(context: Record<string, unknown> = {}): App {
   if (cloudRelease !== undefined) {
     if (cloudRelease !== "on") throw new Error(`${CLOUD_RELEASE_CONTEXT_KEY} must be "on": one pipeline deploys both environments`);
     const release = new CloudReleaseStack(app, "RovaraCloudRelease", {
-      description: "Rovara Cloud's own release pipeline: a vX.Y.Z tag on cloud/next deploys Cloud's web and app stacks to beta, then production, each after its own approval",
+      description: "Rovara Cloud's own release pipeline: a vX.Y.Z tag on cloud/next deploys Cloud's web and app stacks to beta, then production after a person's approval",
       stackName: CLOUD_RELEASE_STACK_NAME,
       env: { region: deploymentRegion ?? "us-east-1" },
     });

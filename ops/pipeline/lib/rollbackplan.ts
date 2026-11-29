@@ -19,7 +19,7 @@ const refuse = (message: string): StageError => new StageError("ROLLBACK_REFUSED
 
 /**
  * The tag to go back to (last-good, or the record it replaced), checked against the trunk, the live Cloud and the rollback floors, and the command that starts the run. That run
- * deploys web and app only, beta first, each environment after its own approval; its preflight checks all of this again.
+ * deploys web and app only, beta first, production after a person's approval; its preflight checks all of this again.
  */
 export async function planRollback(args: { ports: Ports; config: PipelineConfig; env: PipelineEnv; which: PlanTarget; pipelineDir: string }): Promise<string[]> {
   const { ports, config, env } = args;
@@ -56,7 +56,7 @@ export async function planRollback(args: { ports: Ports; config: PipelineConfig;
     `  Live   : ${live.sha === null ? "unknown" : `${liveTag ?? "no release tag"} ${live.sha.slice(0, 12)}`}`,
     `  Target : ${target.tag} ${target.sha.slice(0, 12)}  (${target.what})`,
     `  Floors : ${floors.floors.length} checked, none below`,
-    "  Start the run (beta first, then production, each after its own approval; web and app only):",
+    "  Start the run (beta first, then production after a person's approval; web and app only):",
     // CodePipeline names a source revision by commit (there is no tag revision type); the stage CLI releases the one release tag on that commit.
     `    aws codepipeline start-pipeline-execution --name ${CLOUD_RELEASE_PIPELINE_NAME} --source-revisions actionName=${CLOUD_RELEASE_SOURCE_ACTION},revisionType=COMMIT_ID,revisionValue=${target.sha} --variables name=PIPELINE_MODE,value=rollback   (${target.tag})`,
   ];
