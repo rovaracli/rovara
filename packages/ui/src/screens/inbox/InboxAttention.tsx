@@ -38,7 +38,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const needs = keptDecisions.data !== undefined ? rows.filter(row => row.group === "you") : [];
  const waiting = keptDecisions.data !== undefined ? rows.filter(row => row.group === "others") : [];
  const batches = keptLessons.data?.state === "on" ? keptLessons.data.batches : [];
- const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
+ const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 && checklistProgress(servedReadState(read).data!).next !== undefined ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
  const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision?.card.next.text, id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: row.decision?.card.question ?? row.task.workflow?.blockReason ?? row.line, at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
 
  const many = new Set(rows.map(row => row.project)).size > 1;

@@ -28,7 +28,7 @@ export function FinishSetup({ compact = false }: { compact?: boolean }) {
   const admin = nav.me.orgRole === "owner" || nav.me.orgRole === "admin";
   return <section className="rv-empty" data-testid="home-no-projects"><h2>No projects yet</h2>{admin ? <><p className="rv-muted">Pick the repos Rovara should work on. Each project gets a short checklist.</p><Link className="rv-button rv-button-primary" to="/app/onboard?step=repositories">Pick repos</Link></> : <p className="rv-muted"><AskAdmins /></p>}</section>;
  }
- const unfinished = reads.flatMap((read, index) => read.data !== undefined && checklistProgress(read.data).percent < 100 ? [{ project: projects[index]!, progress: checklistProgress(read.data) }] : []);
+ const unfinished = reads.flatMap((read, index) => read.data !== undefined && checklistProgress(read.data).percent < 100 && checklistProgress(read.data).next !== undefined ? [{ project: projects[index]!, progress: checklistProgress(read.data) }] : []);
  if (unfinished.length === 0) return null;
  return <MantineAppearance><Box component="aside" w={compact ? "clamp(250px, 32%, 360px)" : "100%"} flex="0 0 auto" className="rv-home-setup" aria-label="Project setup"><ol className="rv-attention-list" aria-label="Finish setting up">{unfinished.map(({ project, progress }) => <li key={project} className="rv-attention-row" data-testid="home-finish-setup"><Article><div className="rv-attention-content">
   <h2>Finish setting up <VisibleText text={project} /></h2>

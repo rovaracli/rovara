@@ -54,8 +54,8 @@ export function ProjectChecklist({ project, place = "project" }: { project: stri
  const data: ProjectSetupChecklist = status.data;
  const canChange = data.viewer.canSkip, admin = data.viewer.companyRole === "owner" || data.viewer.companyRole === "admin";
  const progress = checklistProgress(data);
- // A finished checklist leaves the project page.
- if (progress.percent >= 100 && place === "project") return null;
+ // A finished checklist leaves the project page, and so does one with only the optional Invite row left (nothing is owed).
+ if ((progress.percent >= 100 || progress.next === undefined) && place === "project") return null;
  const refresh = () => { void query.invalidateQueries({ queryKey: setupChecklistKey(project) }); };
  async function skip(row: SetupSkippableRow, skipped: boolean) {
   setBusy(row); setError(undefined);

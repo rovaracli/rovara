@@ -186,6 +186,23 @@ describe("Project settings", () => {
   });
 });
 
+describe("only the optional Invite row left", () => {
+  // Beta walk 2026-11-29: Invite teammates, still Optional, kept every project on "Finish setting up" at 75%. Nothing is owed, so the page and Home stop offering it; the percent stays Code's own reading.
+  const onlyInvite = () => ({ status: 200, body: checklist({ firstTask: { state: "done", hasTask: true, canStart: false } }) });
+  it("leaves the project page", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web" }), { status: onlyInvite });
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/web/setup-status")).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId("project-checklist")).toBeNull());
+    f.close();
+  });
+  it("leaves Home's Finish setting up", async () => {
+    const f = mount(h(FinishSetup, {}), { status: onlyInvite });
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/web/setup-status")).toBe(true));
+    expect(screen.queryByTestId("home-finish-setup")).toBeNull();
+    f.close();
+  });
+});
+
 describe("Home", () => {
   it("shows a Finish setting up card for an unfinished project", async () => {
     const f = mount(h(FinishSetup, {}));
