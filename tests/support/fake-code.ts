@@ -305,6 +305,38 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     upkeepConsent.set(key, given.allowed);
     return { status: 200, body: view() };
   };
+  // PKG-TOKEN-UI: Code's `GET`/`PUT`/`DELETE /v1/app/company/package-registries` (core host): the company's one GitHub Packages token. Any live member reads the status line; only an owner or admin writes. The pretend Code keeps no token
+  // (it checks the shape, as Code does, and forgets the value). Set by the specs through /__fake/package-registries: `off` makes Code answer its unknown-route 404; `row` presets the status line.
+  const PKG_HOST = "npm.pkg.github.com";
+  interface FakePkgRow { state: "set" | "being_removed"; revision: number; scopes: string[]; setAt: string; setBy: string; removedAt?: string }
+  const pkgRows = new Map<string, FakePkgRow>();
+  let pkgOff = false;
+  const pkgStatus = (key: string) => { const row = pkgRows.get(key); return row === undefined ? { host: PKG_HOST, state: "not_set", revision: 0, scopes: [] as string[] } : { host: PKG_HOST, ...row }; };
+  const packageRegistriesAnswer = (method: string, person: Person, body: unknown): { status: number; body: unknown } => {
+    if (pkgOff) return failure(404, "NOT_FOUND", "route not found");
+    if (companyless.has(person.developerId)) return failure(403, "FORBIDDEN", "You are not in a company.");
+    const key = companyConsentKey(person);
+    if (method === "GET") return { status: 200, body: { registries: [pkgStatus(key)] } };
+    if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can change the company's package tokens.");
+    const given = body as { requestId?: unknown; expectedRevision?: unknown; host?: unknown; scopes?: unknown; token?: unknown } | undefined;
+    if (typeof given?.requestId !== "string" || typeof given.expectedRevision !== "number" || given.host !== PKG_HOST) return failure(400, "CONFIG_INVALID", "Rovara can hold a package token for GitHub Packages (npm.pkg.github.com) only, for now.");
+    if (given.expectedRevision !== (pkgRows.get(key)?.revision ?? 0)) return failure(409, "CHANGE_STALE", "This setting changed since you loaded it. Reload and try again.");
+    if (method === "DELETE") {
+      const row = pkgRows.get(key);
+      if (row === undefined || row.state !== "set") return failure(404, "NOT_FOUND", "No package token is set for that host.");
+      pkgRows.set(key, { ...row, state: "being_removed", revision: row.revision + 1, removedAt: new Date().toISOString() });
+      return { status: 200, body: pkgStatus(key) };
+    }
+    const token = typeof given.token === "string" ? given.token : "";
+    if (token.startsWith("github_pat_")) return failure(400, "CONFIG_INVALID", "GitHub Packages' npm registry needs a classic token, not a fine-grained one.");
+    if (!token.startsWith("ghp_") || token.length < 16) return failure(400, "CONFIG_INVALID", "GitHub Packages' npm registry needs a classic personal access token (it starts with ghp_).");
+    if (token.startsWith("ghp_rejected")) return failure(400, "CONFIG_INVALID", "GitHub did not accept this token.");
+    if (token.startsWith("ghp_toobroad")) return failure(400, "CONFIG_INVALID", "That token can do more than read packages. Use a classic token with the read:packages scope (read:org, read:user and user:email are also fine and nothing else), made by a machine user that can only read packages.");
+    if (token.startsWith("ghp_unchecked")) return failure(503, "RUNTIME_UNAVAILABLE", "Rovara could not check this token with GitHub just now, so nothing was saved. Try again.");
+    const scopes = Array.isArray(given.scopes) ? (given.scopes as string[]).filter((one) => typeof one === "string").sort() : [];
+    pkgRows.set(key, { state: "set", revision: (pkgRows.get(key)?.revision ?? 0) + 1, scopes, setAt: new Date().toISOString(), setBy: person.developerId });
+    return { status: 200, body: pkgStatus(key) };
+  };
   const upkeepView = (name: string, one: FakeWikiSetup, person: Person, manage: boolean) => {
     if (one.legacyUpkeep === true) return { enabled: one.upkeepOn, canManage: manage, available: true };
     const available = one.ceilingOff !== true, admin = person.administrator && !companyless.has(person.developerId);
@@ -2322,6 +2354,24 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
             setupApplies.set(given.project, { check: given.apply.check ?? "ready", risk, changes: given.apply.changes ?? [{ area: "setup_commands", risk: "low" }, { area: "test_commands", risk: "low" }], canApprove: given.apply.canApprove ?? true, canReject: given.apply.canReject ?? true, moved: given.apply.moved ?? false, revision: 4, ...(given.apply.failedStep === undefined ? {} : { failedStep: given.apply.failedStep }) });
           }
           return send(200, { ok: true });
+        }
+        if (method === "POST" && url.pathname === "/__fake/package-registries") {
+          const given = JSON.parse(raw) as { reset?: unknown; off?: unknown; row?: Partial<FakePkgRow> & { person?: string } };
+          if (given.reset === true) { pkgRows.clear(); pkgOff = false; return send(200, { ok: true }); }
+          if (given.off === true) { pkgOff = true; return send(200, { ok: true }); }
+          const row = given.row;
+          if (row === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "reset, off or row" } });
+          pkgRows.set(FAKE_COMPANY_ID === companyOfPerson(current) ? "main" : companyOfPerson(current), { state: row.state ?? "set", revision: row.revision ?? 1, scopes: row.scopes ?? ["@example-org"], setAt: row.setAt ?? "2026-11-28T15:30:00.000Z", setBy: row.setBy ?? current.developerId, ...(row.removedAt === undefined ? {} : { removedAt: row.removedAt }) });
+          return send(200, { ok: true });
+        }
+        if (url.pathname === "/v1/app/company/package-registries" && (method === "GET" || method === "PUT" || method === "DELETE")) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = packageRegistriesAnswer(method, who, parsed);
+          return send(answered.status, answered.body);
         }
         if (url.pathname === "/v1/app/company/system-runs" && (method === "GET" || method === "PUT")) {
           const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];

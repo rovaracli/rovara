@@ -93,6 +93,7 @@ export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
+export * from "./app-package-tokens.js";
 // Lead 4 J3: the smart Just answer's web door and the start box's path suggestion.
 export * from "./app-answers.js";
 export * from "./app-setup-repair.js";

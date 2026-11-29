@@ -11,6 +11,7 @@ import { createRefusal } from "../../packages/cloud-server/src/project-create-ro
 import { lifecycleRefusal } from "../../packages/cloud-server/src/project-lifecycle-routes.js";
 import { setupRefusal } from "../../packages/cloud-server/src/setup-checklist-routes.js";
 import { systemRunsRefusal } from "../../packages/cloud-server/src/system-runs-routes.js";
+import { packageTokensRefusal } from "../../packages/cloud-server/src/package-tokens-routes.js";
 import { wikiCorrectionRefusal } from "../../packages/cloud-server/src/wiki-corrections-routes.js";
 import { wikiSetupRefusal } from "../../packages/cloud-server/src/wiki-setup-routes.js";
 
@@ -49,8 +50,7 @@ const adapters: Array<[string, (error: CodeError) => RouteAnswer]> = [
   ["eval check", evalCheckRefusal], ["company knowledge", error => knowledgeSwitchRefusal(error, "company")], ["project knowledge", error => knowledgeSwitchRefusal(error, "project")],
   ["learning model", learningModelRefusal], ["member role", roleRefusal], ["member removal", removalRefusal], ["project create", createRefusal], ["project lifecycle", lifecycleRefusal],
   ["setup run", error => setupRefusal("run", error)], ["setup skip", error => setupRefusal("skip", error)],
-  
-  ["system runs", systemRunsRefusal], ["wiki correction", wikiCorrectionRefusal],
+  ["system runs", systemRunsRefusal], ["package token", error => packageTokensRefusal(error, "PUT")], ["wiki correction", wikiCorrectionRefusal],
   ["wiki upkeep", error => wikiSetupRefusal("upkeep", error)], ["wiki map", error => wikiSetupRefusal("map", error)],
 ];
 

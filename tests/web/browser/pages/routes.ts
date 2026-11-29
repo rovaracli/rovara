@@ -15,7 +15,7 @@ export const ROUTES = {
   /** The admin area: seven sections in a sidebar, each with tabs. */
   admin: {
     home: "/app/admin", people: "/app/admin/people", invites: "/app/admin/invites",
-    spending: "/app/admin/money/budgets", peopleLimits: "/app/admin/money/people", spendingLimits: "/app/admin/money/limits", costReport: "/app/admin/money/report", costFeature: (id: string) => `/app/admin/money/report/features/${id}`, settings: "/app/admin/settings", howWeWork: "/app/admin/how-we-work", projects: "/app/admin/projects", audit: "/app/admin/audit", aiSpending: "/app/admin/ai-spending",
+    spending: "/app/admin/money/budgets", peopleLimits: "/app/admin/money/people", spendingLimits: "/app/admin/money/limits", costReport: "/app/admin/money/report", costFeature: (id: string) => `/app/admin/money/report/features/${id}`, settings: "/app/admin/settings", connections: "/app/admin/connections", howWeWork: "/app/admin/how-we-work", projects: "/app/admin/projects", audit: "/app/admin/audit", aiSpending: "/app/admin/ai-spending",
   },
   project: (name: string) => `/app/projects/${name}`,
   /** A project in the admin area: its details, Archive and Restore (guided onboarding PR 17). */

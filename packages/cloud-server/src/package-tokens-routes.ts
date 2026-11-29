@@ -1,0 +1,168 @@
+// PKG-TOKEN-UI (owner 2026-11-29): the company's private package token, passed to Rovara Code as the signed-in person, with their own token.
+//
+//   GET    /v1/app/company/package-registries   -> Code GET    { registries: [one status line per host] }
+//   PUT    /v1/app/company/package-registries   { requestId, expectedRevision, host, scopes, token } -> Code PUT     (connect or replace; Code checks the token with GitHub first)
+//   DELETE /v1/app/company/package-registries   { requestId, expectedRevision, host }                -> Code DELETE  (remove; Code keeps the secret 7 days)
+//
+// Rules:
+//   - Only a company owner or administrator reaches it. Cloud asks Code who the person is and their role NOW; anyone else gets one fixed 403 and Code is not asked. Code decides again on its live membership.
+//   - The browser sends exactly the form's fields. Nothing else is forwarded (no company, person, role or query); an extra field, a malformed body or any query is refused in fixed words without asking Code.
+//   - The answer is rebuilt from the known status fields. A token, a secret version or any other member of Code's answer is never passed on.
+//   - Code's refusal WORDS reach the page as Code gave them, chosen by the error's `code` (never by matching a sentence). They are shown only when they carry no token: text that repeats the token that was sent,
+//     or looks like a GitHub token, is replaced by Cloud's fixed words. Any other code, status or body reads as "couldn't be read or changed just now". An unknown route reads "not on this Rovara yet" (501).
+//   - The token is in the PUT body to Code and nowhere else: not in an answer, a log line, a URL or an error. The log says what was done (saved or removed), never what the person wrote.
+import { CodeError, isCodeOutcomeUnknown } from "./code-client.js";
+import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
+import type { Route, RouteAnswer, RouteContext } from "./routes.js";
+
+const CODE_PATH = "/v1/app/company/package-registries";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const SCOPE = /^@[a-z0-9][a-z0-9._~-]{0,213}$/u;
+const PRINTABLE = /^[\x21-\x7e]+$/u;
+const TOKEN_MIN = 16, TOKEN_MAX = 8_192, SCOPES_MAX = 8, REVISION_MAX = 1_000_000, MESSAGE_MAX = 600;
+/** Text that looks like a GitHub token (classic, OAuth, fine-grained and the other prefixes). */
+const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}/u;
+const CONTROL = /[\p{Cc}\p{Cf}]/u;
+
+/** Cloud's fixed words; the app's contract holds the same (packages/contracts/src/app-package-tokens.ts), and a test keeps them equal. */
+export const PACKAGE_TOKEN_WORDS = Object.freeze({
+  notAdmin: "Only a company owner or admin can see or change the company's package token.",
+  invalid: "That request isn't in the shape this page sends.",
+  notYet: "Private package tokens aren't available on this Rovara yet.",
+  unavailable: "The company's package token couldn't be read or changed just now. Try again.",
+});
+const answer = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
+export const PACKAGE_TOKEN_ANSWERS = Object.freeze({
+  notAdmin: answer(403, "FORBIDDEN", PACKAGE_TOKEN_WORDS.notAdmin),
+  invalid: answer(400, "CONFIG_INVALID", PACKAGE_TOKEN_WORDS.invalid),
+  notYet: answer(501, "NOT_ON_CODE_YET", PACKAGE_TOKEN_WORDS.notYet),
+  unavailable: answer(503, "RUNTIME_UNAVAILABLE", PACKAGE_TOKEN_WORDS.unavailable),
+});
+/** The codes whose words Code wrote for a person. Any other code reads as "unavailable". */
+const WORDS_FROM_CODE: ReadonlySet<string> = new Set(["CONFIG_INVALID", "CHANGE_STALE", "FORBIDDEN", "NOT_FOUND", "RUNTIME_UNAVAILABLE", "AUDIT_UNAVAILABLE"]);
+
+type Plain = Record<string, unknown>;
+const plain = (value: unknown): value is Plain => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+const exactly = (value: unknown, keys: readonly string[]): value is Plain => plain(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+const revision = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= REVISION_MAX;
+const host = (value: unknown): value is string => typeof value === "string" && value.length >= 1 && value.length <= 253;
+const iso = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
+
+export interface PackageTokenPut { requestId: string; expectedRevision: number; host: string; scopes: string[]; token: string }
+export interface PackageTokenDelete { requestId: string; expectedRevision: number; host: string }
+
+/** The connect body, rebuilt (exactly the form's fields), or undefined. */
+export function packageTokenPutBody(body: unknown): PackageTokenPut | undefined {
+  if (!exactly(body, ["requestId", "expectedRevision", "host", "scopes", "token"])) return undefined;
+  const { requestId, expectedRevision, host: where, scopes, token } = body;
+  if (typeof requestId !== "string" || !UUID.test(requestId) || !revision(expectedRevision) || !host(where)) return undefined;
+  if (!Array.isArray(scopes) || scopes.length < 1 || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && SCOPE.test(scope)) || new Set(scopes).size !== scopes.length) return undefined;
+  if (typeof token !== "string" || token.length < TOKEN_MIN || token.length > TOKEN_MAX || !PRINTABLE.test(token)) return undefined;
+  return { requestId, expectedRevision, host: where, scopes: [...(scopes as string[])], token };
+}
+
+/** The remove body, rebuilt, or undefined. */
+export function packageTokenDeleteBody(body: unknown): PackageTokenDelete | undefined {
+  if (!exactly(body, ["requestId", "expectedRevision", "host"])) return undefined;
+  const { requestId, expectedRevision, host: where } = body;
+  if (typeof requestId !== "string" || !UUID.test(requestId) || !revision(expectedRevision) || !host(where)) return undefined;
+  return { requestId, expectedRevision, host: where };
+}
+
+type Status = { host: string; state: "not_set" | "set" | "being_removed"; revision: number; scopes: string[]; setAt?: string; setBy?: string; removedAt?: string };
+
+/** One status line rebuilt from Code's, or undefined when anything is off (a set token with no scopes, a not-set line with scopes, an unreadable field). */
+export function packageTokenStatus(value: unknown): Status | undefined {
+  if (!plain(value)) return undefined;
+  const { host: where, state, revision: rev, scopes, setAt, setBy, removedAt } = value;
+  if (!host(where) || (state !== "not_set" && state !== "set" && state !== "being_removed") || !revision(rev)) return undefined;
+  if (!Array.isArray(scopes) || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && SCOPE.test(scope))) return undefined;
+  if ((state === "set" && scopes.length === 0) || (state === "not_set" && scopes.length > 0)) return undefined;
+  if ((setAt !== undefined && !iso(setAt)) || (removedAt !== undefined && !iso(removedAt)) || (setBy !== undefined && !(typeof setBy === "string" && setBy.length >= 1 && setBy.length <= 128 && !CONTROL.test(setBy)))) return undefined;
+  return { host: where, state, revision: rev, scopes: [...(scopes as string[])], ...(setAt === undefined ? {} : { setAt: setAt }), ...(setBy === undefined ? {} : { setBy: setBy }), ...(removedAt === undefined ? {} : { removedAt: removedAt }) };
+}
+
+/** Code's list, rebuilt, or undefined. The GitHub host must be in it (Code lists every host it supports). */
+export function packageTokensAnswer(value: unknown): { registries: Status[] } | undefined {
+  if (!plain(value) || !Array.isArray(value["registries"]) || value["registries"].length < 1 || value["registries"].length > 16) return undefined;
+  const registries: Status[] = [];
+  for (const line of value["registries"]) { const one = packageTokenStatus(line); if (one === undefined) return undefined; registries.push(one); }
+  return { registries };
+}
+
+/** Code's refusal for the page: its own words when they are safe to show (by the error's code), else Cloud's fixed words. `sentToken` is the token of a connect, so words that repeat it never pass. */
+export function packageTokensRefusal(error: CodeError, method: string, sentToken?: string): RouteAnswer {
+  if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
+  // Code's unknown-route 404 (an older Rovara). A delete's own 404 is "no token is set": Code's words, by the same rule below.
+  if (error.status === 404 && method !== "DELETE") return PACKAGE_TOKEN_ANSWERS.notYet;
+  const body = error.body;
+  const inner = plain(body) && plain(body["error"]) ? body["error"] : undefined;
+  const code = inner?.["code"], message = inner?.["message"];
+  if (error.status < 400 || error.status > 599 || typeof code !== "string" || !WORDS_FROM_CODE.has(code) || typeof message !== "string") return PACKAGE_TOKEN_ANSWERS.unavailable;
+  const safe = message.length >= 1 && message.length <= MESSAGE_MAX && !CONTROL.test(message) && !TOKEN_SHAPED.test(message) && (sentToken === undefined || !message.includes(sentToken));
+  return safe ? answer(error.status, code, message) : PACKAGE_TOKEN_ANSWERS.unavailable;
+}
+
+async function authorised(context: RouteContext): Promise<RouteAnswer | undefined> {
+  if ([...context.query.keys()].length > 0) return PACKAGE_TOKEN_ANSWERS.invalid;
+  let who: Awaited<ReturnType<typeof companyCaller>>;
+  try {
+    who = await companyCaller(context);
+  } catch (error) {
+    if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
+    if (error instanceof CodeError) return PACKAGE_TOKEN_ANSWERS.unavailable;
+    throw error;
+  }
+  if (refused(who)) return who;
+  return isCompanyAdmin(who.companyRole) ? undefined : PACKAGE_TOKEN_ANSWERS.notAdmin;
+}
+
+type Asked = { ok: true; value: unknown } | { ok: false; refusal: RouteAnswer };
+async function ask(context: RouteContext, method: "GET" | "PUT" | "DELETE", body?: PackageTokenPut | PackageTokenDelete): Promise<Asked> {
+  const sentToken = body !== undefined && "token" in body ? body.token : undefined;
+  try {
+    return { ok: true, value: await context.client.json<unknown>(context.session, CODE_PATH, { method, ...(body === undefined ? {} : { body }) }) };
+  } catch (error) {
+    // An ended sign-in (SignInEnded) is not a CodeError: it reaches the handler, which signs the person out.
+    if (error instanceof CodeError) return { ok: false, refusal: packageTokensRefusal(error, method, sentToken) };
+    throw error;
+  }
+}
+
+async function forward(context: RouteContext, method: "GET" | "PUT" | "DELETE", body?: PackageTokenPut | PackageTokenDelete): Promise<RouteAnswer> {
+  const got = await ask(context, method, body);
+  if (!got.ok) return got.refusal;
+  if (method === "GET") { const view = packageTokensAnswer(got.value); return view === undefined ? PACKAGE_TOKEN_ANSWERS.unavailable : { status: 200, body: view }; }
+  const line = packageTokenStatus(got.value);
+  return line === undefined ? PACKAGE_TOKEN_ANSWERS.unavailable : { status: 200, body: line };
+}
+
+const logged = (context: RouteContext, action: "saved" | "removed"): void => { (context.log ?? ((event) => { console.log(JSON.stringify(event)); }))({ event: "cloud.package_token", action }); };
+
+export const PACKAGE_TOKEN_ROUTES: Route[] = [
+  { method: "GET", path: /^\/company\/package-registries$/u, answer: async (context) => (await authorised(context)) ?? forward(context, "GET") },
+  {
+    method: "PUT", path: /^\/company\/package-registries$/u,
+    answer: async (context) => {
+      const refusal = await authorised(context);
+      if (refusal !== undefined) return refusal;
+      const sent = packageTokenPutBody(context.body);
+      if (sent === undefined) return PACKAGE_TOKEN_ANSWERS.invalid;
+      const out = await forward(context, "PUT", sent);
+      if (out.status === 200) logged(context, "saved");
+      return out;
+    },
+  },
+  {
+    method: "DELETE", path: /^\/company\/package-registries$/u,
+    answer: async (context) => {
+      const refusal = await authorised(context);
+      if (refusal !== undefined) return refusal;
+      const sent = packageTokenDeleteBody(context.body);
+      if (sent === undefined) return PACKAGE_TOKEN_ANSWERS.invalid;
+      const out = await forward(context, "DELETE", sent);
+      if (out.status === 200) logged(context, "removed");
+      return out;
+    },
+  },
+];

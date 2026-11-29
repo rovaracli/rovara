@@ -37,6 +37,7 @@ import { BROWSER_TESTING_ROUTES } from "./browser-testing-routes.js";
 import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
+import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
 import { MERGE_ROUTES } from "./merge-routes.js";
@@ -1179,6 +1180,8 @@ export const ROUTES: Route[] = [
   ...BROWSER_TESTING_ROUTES,
   // L4-P3: the company's one control over nightly upkeep (read, allow, withdraw): company owners and admins only; Code decides again.
   ...SYSTEM_RUNS_ROUTES,
+  // PKG-TOKEN-UI: the company's private package token (status, connect or replace, remove): company owners and admins only; Code checks the token with GitHub and decides again.
+  ...PACKAGE_TOKEN_ROUTES,
   ...MERGE_ROUTES,
   ...TASK_START_REQUEST_ROUTES,
   ...GITHUB_DISCONNECT_PREVIEW_ROUTES,
