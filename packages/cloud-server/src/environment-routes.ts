@@ -7,6 +7,7 @@
 // (Code did not answer) passes through as Code's client made it, and the PUT is never sent twice.
 import { z } from "zod";
 import { EnvironmentSavedReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
+import { codeOutcomeUnknown } from "./code-client.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 /** The shape of a save, not its rules: Code's strict schema judges every line, check and path and answers in its own words. */
@@ -48,7 +49,10 @@ export const ENVIRONMENT_ROUTES: readonly Route[] = [
       const request = SaveShape.safeParse(body);
       if (!request.success) return failure(400, "CONFIG_INVALID", "The environment is not valid.");
       const saved = EnvironmentSavedReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/${encodeURIComponent(repo)}`, { method: "PUT", body: request.data }));
-      return saved.success ? { status: 200, body: saved.data } : UNREADABLE;
+      // Code answered 2xx, so the revision was written: a receipt that does not read is an unknown outcome (the page says "Not confirmed" and checks), never a refusal.
+      if (saved.success) return { status: 200, body: saved.data };
+      const unknown = codeOutcomeUnknown();
+      return { status: unknown.status, body: unknown.body };
     },
   },
 ];

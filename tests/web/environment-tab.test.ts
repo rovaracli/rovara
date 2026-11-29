@@ -58,7 +58,7 @@ describe("Environment tab: an admin", () => {
     expect(api.getByText("Saved")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-api").textContent).toBe("Revision 3. 2 install lines, 1 check.");
     expect(web.getByText("Not set up")).toBeTruthy();
-    expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Suggest from repo or add the install steps yourself.");
+    expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Add install script to save one.");
     expect(screen.queryByText(/Get ready/u)).toBeNull();
     expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
     f.close();
@@ -105,7 +105,10 @@ describe("Environment tab: an admin", () => {
     expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nmy own line");
     f.state.view = { repos: [{ repo: "api", state: "set_up", current: rev("api", 4, ["npm ci", "other person"]) }, twoRepos().repos[1]] };
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect((await screen.findByTestId("install-note")).textContent).toBe("Reloaded. The saved setup is now revision 4; your lines are unchanged.");
+    expect((await screen.findByTestId("install-note")).textContent).toContain("Reloaded. The saved setup is now revision 4; your lines are unchanged.");
+    // What the other person saved is shown BEFORE she can save over it.
+    expect(screen.getByTestId("install-newer").textContent).toContain("Saved now (revision 4), by someone else:");
+    expect(screen.getAllByTestId("newer-line").map(line => line.textContent)).toEqual(["npm ci", "other person"]);
     expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nmy own line");
     fireEvent.click(screen.getByTestId("install-save"));
     await waitFor(() => expect(f.state.puts).toHaveLength(2));
@@ -320,5 +323,66 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     expect(screen.queryByTestId("install-suggest")).toBeNull();
     expect(admin.state.scans).toHaveLength(0);
     admin.close();
+  });
+});
+
+describe("Environment tab: review fixes (F1-F7)", () => {
+  it("'Use these lines' puts the newer saved lines into the editor, and the save is then over that revision", async () => {
+    const f = mount({ put: request => (request.body as { expectedRevision: number }).expectedRevision === 3 ? err(409, "CHANGE_STALE", "changed") : { status: 200, body: { repo: "api", revision: 5, digest: "b".repeat(64) } } });
+    await open("api");
+    typeLines("my line");
+    fireEvent.click(screen.getByTestId("install-save"));
+    await screen.findByTestId("install-refused");
+    f.state.view = { repos: [{ repo: "api", state: "set_up", current: rev("api", 4, ["npm ci", "other person"]) }, twoRepos().repos[1]] };
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await screen.findByTestId("install-newer");
+    fireEvent.click(screen.getByTestId("install-use-newer"));
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nother person");
+    fireEvent.click(screen.getByTestId("install-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(2));
+    expect(f.state.puts[1]!.body).toMatchObject({ expectedRevision: 4, install: [{ text: "npm ci" }, { text: "other person" }] });
+    f.close();
+  });
+  it("a Reload whose read fails says so and keeps the button; a Check whose read fails says so and sends nothing", async () => {
+    const f = mount({ put: () => err(409, "CHANGE_STALE", "changed") });
+    await open("api");
+    typeLines("my line");
+    fireEvent.click(screen.getByTestId("install-save"));
+    await screen.findByTestId("install-refused");
+    f.state.view = () => err(500, "INTERNAL", "x") as never;
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect((await screen.findByTestId("install-trouble")).textContent).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    expect(f.state.puts).toHaveLength(1);
+    f.close();
+    const g = mount({ put: () => err(503, "RUNTIME_UNAVAILABLE", "x") });
+    await open("api");
+    typeLines("my line");
+    fireEvent.click(screen.getByTestId("install-save"));
+    const alert = await screen.findByTestId("install-unknown");
+    g.state.view = () => err(500, "INTERNAL", "x") as never;
+    fireEvent.click(within(alert).getByRole("button", { name: "Check" }));
+    expect((await screen.findByTestId("install-trouble")).textContent).toBeTruthy();
+    expect(screen.getByTestId("install-unknown")).toBeTruthy();
+    expect(g.state.puts).toHaveLength(1);
+    g.close();
+  });
+  it("shows a saved repository's checks in the drawer, and tells a hand-add that no checks will be saved", async () => {
+    const f = mount();
+    await open("api");
+    expect(screen.getByTestId("install-checks").textContent).toContain("Unit tests: npm test");
+    expect(screen.queryByTestId("install-no-checks")).toBeNull();
+    f.close();
+    const g = mount();
+    await open("web");
+    expect(screen.getByTestId("install-no-checks").textContent).toBe("No checks will be saved; tasks run no checks for this repository.");
+    g.close();
+  });
+  it("an unavailable scan with no words from Code says it could not read the repository, not 'only part'", async () => {
+    const f = mount({ scan: () => ({ status: 200, body: { repo: "web", state: "unavailable", install: [], checks: [], notes: [] } }) });
+    await open("web");
+    fireEvent.click(screen.getByTestId("install-suggest"));
+    expect((await screen.findByTestId("install-suggest-state")).textContent).toBe("Rovara couldn't read this repository.");
+    f.close();
   });
 });

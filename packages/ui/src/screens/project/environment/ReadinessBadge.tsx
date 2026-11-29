@@ -4,5 +4,5 @@ import type { Tone } from "./environment-text.js";
 
 const COLOR: Readonly<Record<Tone, string>> = { good: "green", neutral: "gray", warn: "yellow", bad: "red" };
 export function ReadinessBadge({ label, tone }: { label: string; tone: Tone }) {
- return <Badge variant="default" size="md" tt="none" styles={{ root: { width: "max-content", maxWidth: "none", overflow: "visible" } }} leftSection={<Box w={8} h={8} bg={`var(--mantine-color-${COLOR[tone]}-filled)`} style={{ borderRadius: "50%" }} aria-hidden="true" />}>{label}</Badge>;
+ return <Badge variant="default" size="md" tt="none" styles={{ root: { width: "max-content", maxWidth: "none", overflow: "visible" }, label: { overflow: "visible", textOverflow: "clip" } }} leftSection={<Box w={8} h={8} bg={`var(--mantine-color-${COLOR[tone]}-filled)`} style={{ borderRadius: "50%" }} aria-hidden="true" />}>{label}</Badge>;
 }

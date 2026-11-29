@@ -28,11 +28,13 @@ test("the owner sees every state in Code's words, edits api's install script and
   await env.open();
   await expect(env.headline).toHaveText("1 of 4 repositories have a saved setup.");
   await expect(env.row("web")).toContainText("Not set up");
-  await expect(env.row("web")).toContainText("No saved setup yet. Use Suggest from repo or add the install steps yourself.");
+  await expect(env.row("web")).toContainText("No saved setup yet. Use Add install script to save one.");
   await expect(env.row("web")).not.toContainText("Get ready");
   await expect(env.row("api")).toContainText("Revision 1. 2 install lines, 1 check.");
   await expect(env.row("legacy")).toContainText("Can't read");
   await expect(env.row("moved")).toContainText("Other address");
+  // The badge shows its whole word (it was cut to "Other addre...").
+  expect(await env.row("moved").locator(".mantine-Badge-label").evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true);
   await expect(env.openScript("legacy")).toHaveCount(0);
   await expect(env.openScript("moved")).toHaveCount(0);
   await page.evaluate(axeSource);
@@ -93,7 +95,9 @@ test("a save over a stale revision shows Code's words, keeps what she typed, and
   await expect(page.getByTestId("install-refused")).toContainText("The Environment changed since you opened it. Reload it and try again.");
   await expect(env.text).toHaveValue("npm ci\nmy line");
   await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByTestId("install-note")).toHaveText("Reloaded. The saved setup is now revision 1; your lines are unchanged.");
+  await expect(page.getByTestId("install-note")).toContainText("Reloaded. The saved setup is now revision 1; your lines are unchanged.");
+  await expect(page.getByTestId("install-newer")).toContainText("Saved now (revision 1), by someone else:");
+  await expect(page.getByTestId("newer-line")).toHaveText(["npm ci"]);
   await expect(env.text).toHaveValue("npm ci\nmy line");
 });
 

@@ -11,11 +11,12 @@ import { WORDS, sourceWords } from "./environment-text.js";
 const linesOf = (text: string): string[] => text.split("\n").map(line => line.trim()).filter(line => line !== "");
 const textOf = (revision: EnvironmentRevisionView | undefined): string => (revision?.install ?? []).map(line => line.text).join("\n");
 type Phase = { kind: "editing" } | { kind: "refused"; error: ApiError; reload: boolean } | { kind: "unknown"; sent: string[] } | { kind: "checked"; saved: boolean };
+const problemOf = (error: unknown): string => error instanceof ApiError && error.status !== 0 ? error.message : WORDS.actionFailed;
 
 export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onChanged }: { project: string; repo: EnvironmentRepoView; canEdit: boolean; disabled: boolean; onSaved: (revision: number) => void; onChanged: () => void }) {
  const api = useEnvironmentApi(), save = useSaveEnvironment(project);
  // What the person opened: the revision the save is made over, and its checks, which are sent back unchanged.
- const [opened, setOpened] = useState(repo.current), [text, setText] = useState(textOf(repo.current)), [phase, setPhase] = useState<Phase>({ kind: "editing" }), [note, setNote] = useState<string>();
+ const [opened, setOpened] = useState(repo.current), [text, setText] = useState(textOf(repo.current)), [phase, setPhase] = useState<Phase>({ kind: "editing" }), [note, setNote] = useState<string>(), [newer, setNewer] = useState<EnvironmentRevisionView>(), [trouble, setTrouble] = useState<string>();
  // "Suggest from repo" (SCAN): what the repository's own files say. It fills the lines; the checks it found are saved with them unless the person leaves one out.
  const [scan, setScan] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "absent" } | { kind: "failed"; message: string } | { kind: "done"; view: ScanRepoView }>({ kind: "idle" }), [left, setLeft] = useState<ReadonlySet<string>>(new Set());
  const suggestible = canEdit && repo.state === "not_set_up" && opened === undefined && scan.kind !== "absent";
@@ -32,7 +33,7 @@ export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onCha
  const writable = canEdit && !disabled;
  async function send() {
   const lines = linesOf(text);
-  setNote(undefined);
+  setNote(undefined);setTrouble(undefined);
   try { const saved = await save.mutateAsync({ repo: repo.repo, body: environmentSaveFrom(opened ?? (proposed === undefined ? undefined : { checks: proposed.checks.filter(check => !left.has(check.id)) }), lines) });onSaved(saved.revision); }
   catch (error) {
    if (saveOutcomeUnknown(error)) { setPhase({ kind: "unknown", sent: lines });return; }
@@ -40,25 +41,32 @@ export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onCha
     // Rights may have changed under a refused save: the page reads again.
     if (error.code === "FORBIDDEN") onChanged();
     setPhase({ kind: "refused", error, reload: error.code === "CHANGE_STALE" });
-   } else throw error;
+   } else setTrouble(WORDS.actionFailed);
   }
  }
+ // After a stale refusal: read again, and show what was saved meanwhile BEFORE the next save can go over it. The typed lines stay; "Use these lines" takes the newer ones instead.
  async function reload() {
-  const fresh = await freshRevision();
-  setOpened(fresh?.current);setPhase({ kind: "editing" });onChanged();
-  if (fresh?.current !== undefined) setNote(WORDS.reloaded(fresh.current.revision));
+  setTrouble(undefined);
+  try {
+   const fresh = await freshRevision();
+   setOpened(fresh?.current);setPhase({ kind: "editing" });onChanged();
+   if (fresh?.current !== undefined) { setNewer(fresh.current);setNote(WORDS.reloaded(fresh.current.revision)); }
+  } catch (error) { setTrouble(problemOf(error)); }
  }
  async function check(sent: string[]) {
-  const fresh = (await freshRevision())?.current, now = (fresh?.install ?? []).map(line => line.text);
-  const saved = fresh !== undefined && fresh.revision > (opened?.revision ?? 0) && now.length === sent.length && now.every((line, index) => line === sent[index]);
-  onChanged();
-  if (saved) onSaved(fresh.revision);else setPhase({ kind: "checked", saved: false });
+  setTrouble(undefined);
+  try {
+   const fresh = (await freshRevision())?.current, now = (fresh?.install ?? []).map(line => line.text);
+   const saved = fresh !== undefined && fresh.revision > (opened?.revision ?? 0) && now.length === sent.length && now.every((line, index) => line === sent[index]);
+   onChanged();
+   if (saved) onSaved(fresh.revision);else setPhase({ kind: "checked", saved: false });
+  } catch (error) { setTrouble(problemOf(error)); }
  }
  const invalid = phase.kind === "refused" && phase.error.code === "CONFIG_INVALID" ? phase.error.message : undefined;
  return <Stack gap="sm" data-testid="install-editor">
   {suggestible && <Group><Button size="xs" variant="default" loading={scan.kind === "loading"} disabled={disabled} onClick={() => { void suggest(); }} data-testid="install-suggest">{WORDS.suggest}</Button></Group>}
   {scan.kind === "failed" && <Alert color="red" role="alert" data-testid="install-suggest-failed"><VisibleText text={scan.message} /></Alert>}
-  {scan.kind === "done" && scan.view.state !== "read" && <Alert color={scan.view.state === "partial" ? "yellow" : "red"} role="status" data-testid="install-suggest-state">{scan.view.words === undefined ? WORDS.suggestPartial : <VisibleText text={scan.view.words} />}</Alert>}
+  {scan.kind === "done" && scan.view.state !== "read" && <Alert color={scan.view.state === "partial" ? "yellow" : "red"} role="status" data-testid="install-suggest-state">{scan.view.words === undefined ? (scan.view.state === "partial" ? WORDS.suggestPartial : WORDS.suggestUnavailable) : <VisibleText text={scan.view.words} />}</Alert>}
   <Textarea label={WORDS.label} value={text} readOnly={!writable} rows={8} styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: "var(--mantine-font-size-sm)" } }}
    data-testid="install-text" error={invalid === undefined ? undefined : <VisibleText text={invalid} />} onChange={event => { setText(event.currentTarget.value);if (phase.kind !== "unknown") setPhase({ kind: "editing" }); }} />
   {proposed !== undefined && <Stack gap="xs" data-testid="install-found">
@@ -70,6 +78,17 @@ export function InstallEditor({ project, repo, canEdit, disabled, onSaved, onCha
     label={<span><VisibleText text={`${WORDS.checkWord} ${check.label}: `} /><code><VisibleText text={check.text} /></code> <Text span c="dimmed">{sourceWords(check.source)}</Text></span>} />)}
    {proposed.notes.map((words, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={words} /></Text>)}
   </Stack>}
+  {newer !== undefined && <Alert color="blue" data-testid="install-newer"><Stack gap="xs">
+   <Text size="sm" fw={600}>{WORDS.newerTitle(newer.revision)}</Text>
+   {newer.install.length === 0 ? <Text size="sm" c="dimmed">{WORDS.newerNone}</Text> : newer.install.map((line, index) => <Text key={`m${String(index)}`} size="sm" data-testid="newer-line"><code><VisibleText text={line.text} /></code></Text>)}
+   <Group><Button size="xs" variant="default" onClick={() => { setText(textOf(newer));setNote(undefined); }} data-testid="install-use-newer">{WORDS.useThese}</Button></Group>
+  </Stack></Alert>}
+  {opened !== undefined && opened.checks.length > 0 && <Stack gap={2} data-testid="install-checks">
+   <Text size="sm" fw={600}>{WORDS.checksTitle}</Text>
+   {opened.checks.map(check => <Text key={check.id} size="sm"><VisibleText text={`${check.label}: `} /><code><VisibleText text={check.text} /></code></Text>)}
+  </Stack>}
+  {canEdit && opened === undefined && (proposed === undefined || proposed.checks.every(check => left.has(check.id))) && <Text size="sm" c="dimmed" data-testid="install-no-checks">{WORDS.noChecks}</Text>}
+  {trouble !== undefined && <Alert color="red" role="alert" data-testid="install-trouble"><VisibleText text={trouble} /></Alert>}
   {textOf(opened) === "" && !canEdit && <Text size="sm" c="dimmed">{WORDS.noLines}</Text>}
   {!canEdit && <Text size="sm" c="dimmed" data-testid="install-member-note">{WORDS.memberNote}</Text>}
   {note !== undefined && <Text size="sm" role="status" data-testid="install-note">{note}</Text>}

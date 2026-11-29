@@ -57,11 +57,12 @@ describe("Environment routes", () => {
     expect((await SAVE!.answer(c.ctx)).status).toBe(400);
     expect(c.json).not.toHaveBeenCalled();
   });
-  it("save: an unknown outcome and Code's refusals pass through unchanged, and an unreadable receipt is a 502", async () => {
+  it("save: an unknown outcome and Code's refusals pass through unchanged, and an unreadable receipt after Code answered is an unknown outcome (503)", async () => {
     const stale = context(() => { throw new CodeError(409, { error: { code: "CHANGE_STALE", message: "changed" } }); }, { params: ["payments", "api"], body: save });
     await expect(SAVE!.answer(stale.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE" } } });
     expect(stale.json).toHaveBeenCalledTimes(1);
-    expect((await SAVE!.answer(context({ revision: "two" }, { params: ["payments", "api"], body: save }).ctx)).status).toBe(502);
+    // Code answered 2xx, so the save happened: a receipt that does not read is an unknown outcome, never a refusal.
+    expect(await SAVE!.answer(context({ revision: "two" }, { params: ["payments", "api"], body: save }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
   });
   it("scan: asks for exactly one repository, reads it tolerantly, and an unknown state reads unavailable", async () => {
     const scan = { repo: "web", state: "read", install: [{ text: "npm ci", source: { kind: "scan", file: "package-lock.json" } }], checks: [], notes: [], future: true };
