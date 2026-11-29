@@ -1,0 +1,1308 @@
+{
+  "files": {
+    "packages/ui/src/App.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 2
+    },
+    "packages/ui/src/design/Announcer.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/AvatarStack.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Banner.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/BlockingProgress.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/BudgetBanner.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Button.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/Card.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Checkbox.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/ConfirmationDialog.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/DataTable.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/DecisionCard.tsx": {
+      "rvClassNames": 64,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/DecisionFrame.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/Dialog.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/EmptyState.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/EvalResult.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/HeldState.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/IconButton.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/MantineAppearance.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/MantineDesktopArea.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Menu.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/MessageDelivery.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/Money.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/OutcomeNotConfirmed.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/PageHeader.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/PlanChoices.tsx": {
+      "rvClassNames": 16,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/PlanFeatureLine.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/SafeMarkdown.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/SecretField.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Select.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Skeleton.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/StatusChip.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/StatusDot.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/StepRail.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Switch.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Tabs.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/TaskMoney.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/TaskTimeline.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/TextArea.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/TextField.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/design/Toast.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 1
+    },
+    "packages/ui/src/design/Tooltip.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/index.ts": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/account-setup-read/AccountReadScreen.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/account-setup-read/LazyPages.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/account-setup-read/OnboardPage.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/account-setup-read/RunCard.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/account-setup-read/parts.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/account/CreateAutomationKey.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/AdminLayout.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/admin/InviteCreateDialog.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/InviteRevokeDialog.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/InvitesScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/MembersScreen.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/PendingHandOvers.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/RemoveMemberDialog.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/RoleChangeDialog.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/RolesScreen.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/agent-ai/AgentAiScreen.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/ai-spending/HeldConnection.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/admin/ai-spending/LearningModelCard.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/company-roles.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/connections/ConnectionsScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/admin/how-we-work/ShareRecipeForm.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/how-we-work/ShareRecipePanel.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/how-we-work/recipe-actions.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/learning-ai/LearningAiScreen.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/models/read.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/parts.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/people-limits/PeopleLimitsScreen.tsx": {
+      "rvClassNames": 14,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/product-ai/ProductAiScreen.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/product-ai/VertexGuide.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/AllowedWebsites.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/AllowedWebsitesEditor.tsx": {
+      "rvClassNames": 18,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/admin/projects/ArchiveProject.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/ContextSources.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/ProjectDetailScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/ProjectPeople.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/ProjectSlackLinks.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/ProjectsScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/RestoreProject.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/SaveWorkingBranch.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/SlackBindEditor.tsx": {
+      "rvClassNames": 21,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/SlackDecisionEditor.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/SlackLinksEditor.tsx": {
+      "rvClassNames": 17,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/admin/projects/WorkingBranches.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/projects/read.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/report/ReportActions.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/settings/KnowledgeStays.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/settings/OutboundAddresses.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/spend-limits/SpendLimitsScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/spending/SpendingSummary.tsx": {
+      "rvClassNames": 23,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/admin/waiting/WaitingScreen.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/agents/AgentProfileScreen.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/agents/DirectoryScreen.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/agents/MakeAgentDialog.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/agents/OwnerDialog.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/agents/UpdateAvailableBanner.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/answers/AnswerBox.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/answers/AnswerView.tsx": {
+      "rvClassNames": 17,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/answers/TaskAnswers.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/CompanyAuditReadScreen.tsx": {
+      "rvClassNames": 24,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/CompanyOverviewReadScreen.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/CompanySettingsReadScreen.tsx": {
+      "rvClassNames": 38,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/LazyPages.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/company-admin-read/ReadEntry.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/ReadState.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-admin-read/WorkingBranchesReadPanel.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/company-admin-read/parts.tsx": {
+      "rvClassNames": 19,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-money-ai-read/CostReportReadScreen.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-money-ai-read/FeatureDetailReadScreen.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-money-ai-read/Parts.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/company-money-ai-read/ReadEntry.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/company-money-ai-read/ReportParts.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/connect/CompanyConnections.tsx": {
+      "rvClassNames": 19,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/connect/LinearConnect.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/connect/LinearTeamRow.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/connect/ProjectIntegrations.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/connect/SlackChannelRow.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/connect/SlackConnect.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/connect/integration-notices.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/home/FinishSetup.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/home/HomeCard.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/home/HomeQuestions.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/home/HomeScreen.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/home/InvolvedHome.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/home/NeedsYou.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/home/TeammateWelcome.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/inbox/InboxAttention.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/live/SessionTile.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/CompanyScreens.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/onboarding/OnboardScreen.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/onboarding/SignupScreen.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/onboarding/WelcomeScreen.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/onboarding/steps/AgentsStep.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/BulkProgressTable.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/FirstSessionStep.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/GithubConnectResult.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/MetaRepositoryStart.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/ProposalReview.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/RepositoriesStep.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/RepositoryPicker.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/onboarding/steps/TestEnvironmentSection.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/EnvironmentPanel.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/KnownFailingMarks.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/LearnedSection.tsx": {
+      "rvClassNames": 78,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/project/LearningCollecting.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/LearningMeasure.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/LearningMetric.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/LearningSection.tsx": {
+      "rvClassNames": 30,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/LearningSettings.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/LocalToolsSetting.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/MachineSizeCard.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/NewerRovaraCodeNotice.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/OpenTasksToClose.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/ProjectScreen.tsx": {
+      "rvClassNames": 32,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/project/ProjectSettingsTab.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/StageRecord.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/StartEstimateComparison.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/StartWorkBox.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/TicketUpdatesSettings.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/BothPlaces.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/DraftTasks.tsx": {
+      "rvClassNames": 14,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/GraduationCardView.tsx": {
+      "rvClassNames": 18,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/KeepCard.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/LearningSources.tsx": {
+      "rvClassNames": 16,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/lessons/LessonChecks.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/PlacePicker.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/RepeatsLine.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/SourceAdd.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/SourceRow.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/SourcesAdmin.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/lessons/SourcesTab.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/lessons/TeamLessons.tsx": {
+      "rvClassNames": 18,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/project/lessons/TeamRules.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/ThisWeek.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/TidyCardView.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/TrialOfferCard.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/lessons/WeeklySummaryRow.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/skills/SkillActions.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/skills/SkillEditForm.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/project/wiki/WikiCorrections.tsx": {
+      "rvClassNames": 23,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/rules-lessons-read/ReadEntry.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/rules-lessons-read/ReadState.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/rules-lessons-read/RuleHistoryReadPanel.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ActivityPanel.tsx": {
+      "rvClassNames": 34,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/AnswerReceiptView.tsx": {
+      "rvClassNames": 17,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/AskPanel.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/BuildStep.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ChainSections.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ChangesTab.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ClarificationResponseStatusView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ClosePreviewView.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/CloseTaskDialog.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/Composer.tsx": {
+      "rvClassNames": 18,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/Conversation.tsx": {
+      "rvClassNames": 22,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/CriterionRow.tsx": {
+      "rvClassNames": 25,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/DecisionsCard.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/DesignActions.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/DesignTab.tsx": {
+      "rvClassNames": 29,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/DiffView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/EarlySignal.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/EvidenceTab.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/FixWithAgentPanel.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/LessonsUsedCard.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/LoadedKnowledgePanel.tsx": {
+      "rvClassNames": 18,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/LoadedLessons.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/MergeSection.tsx": {
+      "rvClassNames": 47,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ModelFallbackNotes.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/MoneyBanners.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/NewSessionScreen.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/NoChangeSection.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PeoplePanel.tsx": {
+      "rvClassNames": 21,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PipelineTab.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PlanChangeFrame.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PlanCriterionCommentAvailabilityView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PlanDecisionView.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/PlanRevisionView.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PlanStartReceiptView.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PlanTab.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PrFeedbackCard.tsx": {
+      "rvClassNames": 42,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/ProofStep.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PullRequestCard.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/PullRequestTab.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/QuestionTabs.tsx": {
+      "rvClassNames": 33,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/RequestStep.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/ReviewChoices.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/SecondReviewAck.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/SessionControls.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/SessionHeader.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 3
+    },
+    "packages/ui/src/screens/session/SessionScreen.tsx": {
+      "rvClassNames": 40,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/session/ShareDialog.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/SpecStep.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/SteerBox.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TalkCommentEditRecoveryView.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TalkCommentProvenanceView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TalkOutcomeView.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TalkParts.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/TalkPlanChangeHandoffView.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TalkQuestionRecoveryView.tsx": {
+      "rvClassNames": 22,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskActions.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskBudgetPauseView.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskCaptureViewer.tsx": {
+      "rvClassNames": 27,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/TaskCheckOutcomeView.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskCloseProgressStatusView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskContinuationRefusalView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskControlsReadRecoveryView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskDecisionsReadRecoveryView.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskDecisionsUnavailableView.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskDiagnosisResultStatusView.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskDraftReturnView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskErrorBlock.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/session/TaskEvidenceRequirementGapsView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskHeldStatesView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskRunningProgressView.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskSessionControlOutcomeView.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskSideCards.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskSiteNoticeView.tsx": {
+      "rvClassNames": 23,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/TaskStartReceiptView.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/UnderstandQuestions.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/WikiTaskUseCard.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/merge-parts.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/session/stream/SessionRail.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/stream/SessionStreamScreen.tsx": {
+      "rvClassNames": 27,
+      "cssImports": 3
+    },
+    "packages/ui/src/screens/session/stream/StreamActivity.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/task-capture-evidence.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/session/task-marks.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup-tab/AddressAsks.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup-tab/AlsoForProject.tsx": {
+      "rvClassNames": 12,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup-tab/ApproveCard.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup-tab/FoundSetupCard.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup-tab/LimitsForSetupRun.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup-tab/SetupTab.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup-tab/StatusCard.tsx": {
+      "rvClassNames": 21,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup-tab/ThisRun.tsx": {
+      "rvClassNames": 17,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/AiSpendStep.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/CompanySetupLine.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/ConfirmCard.tsx": {
+      "rvClassNames": 7,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/EvalCard.tsx": {
+      "rvClassNames": 16,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/EvalCheckRow.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/EvalWrapperCard.tsx": {
+      "rvClassNames": 11,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/MisreadRow.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/PartialProposal.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/ProjectChecklist.tsx": {
+      "rvClassNames": 21,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/ProjectSpendLimits.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/RunJournal.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/SetupApprovalCard.tsx": {
+      "rvClassNames": 15,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/SetupRepairCard.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/StepModelsCard.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/browser-testing/BrowserTestingPage.tsx": {
+      "rvClassNames": 0,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/setup/browser-testing/Cards.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/wiki/CompanyUpkeep.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/wiki/NightlyUpkeep.tsx": {
+      "rvClassNames": 19,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/setup/wiki/WikiChecklistRow.tsx": {
+      "rvClassNames": 42,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/signed-out/AuthStage.tsx": {
+      "rvClassNames": 25,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/signed-out/SignInChoices.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/signed-out/SignedOutRoute.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/wiki-skills-read/ProjectAnswerReadPanel.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/ReadEntry.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/SkillDetailReadPanel.tsx": {
+      "rvClassNames": 9,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/SkillsReadScreen.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/wiki-skills-read/WikiBuildHere.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/WikiCorrectionsReadScreen.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/WikiIndexReadScreen.tsx": {
+      "rvClassNames": 13,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/wiki-skills-read/WikiPageReadScreen.tsx": {
+      "rvClassNames": 23,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/wiki-skills-read/WikiSetupReadPanel.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/wiki-skills-read/parts.tsx": {
+      "rvClassNames": 35,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/AgentsRow.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/InlineQuestions.tsx": {
+      "rvClassNames": 6,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/LessonBatchCard.tsx": {
+      "rvClassNames": 39,
+      "cssImports": 1
+    },
+    "packages/ui/src/screens/work/StaleReads.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/TaskPane.tsx": {
+      "rvClassNames": 54,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/work/WorkPeek.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/WorkPreviewList.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/WorkPreviewScreen.tsx": {
+      "rvClassNames": 10,
+      "cssImports": 2
+    },
+    "packages/ui/src/screens/work/queue-preview.tsx": {
+      "rvClassNames": 20,
+      "cssImports": 0
+    },
+    "packages/ui/src/screens/work/work-read-cards.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/AccountMenu.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/AppShell.tsx": {
+      "rvClassNames": 8,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/ErrorBoundary.tsx": {
+      "rvClassNames": 1,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/LargerScreen.tsx": {
+      "rvClassNames": 2,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/NameForm.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/NamePrompt.tsx": {
+      "rvClassNames": 3,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/Sidebar.tsx": {
+      "rvClassNames": 5,
+      "cssImports": 0
+    },
+    "packages/ui/src/shell/TrialBanner.tsx": {
+      "rvClassNames": 4,
+      "cssImports": 0
+    }
+  }
+}
