@@ -1,5 +1,5 @@
 // Guided onboarding PR 9 (DEC 254k, 254n item 3): Project settings on the project's own page, reachable by the people Code lets change the project: company
-// owners and admins AND the project's admins (the admin area is company admins only). A line to the Setup tab (where setup is run), Archive and Restore (preview first), Slack and Linear, and
+// owners and admins AND the project's admins (the admin area is company admins only). "Also set up" (for those who may change the project), Archive and Restore (preview first), Slack and Linear, and
 // the AI and spend limit. Code decides who may do each; every control shows only what Code offers this person.
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { ProjectSpendLimits } from "../setup/ProjectSpendLimits.js";
 import { TicketUpdatesSettings } from "./TicketUpdatesSettings.js";
 import { ProjectPeople } from "../admin/projects/ProjectPeople.js";
 import { LocalToolsSetting } from "./LocalToolsSetting.js";
+import { AlsoSetUp } from "./AlsoSetUp.js";
 
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
 
@@ -39,19 +40,15 @@ function Lifecycle({ project, scope }: { project: string; scope: AdminContext })
 }
 
 export function ProjectSettingsTab({ project, canEdit }: { project: string; canEdit: boolean }) {
- const { Panel } = useDesktopControls();
  const api = useOnboardingApi();
  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
  if (me.data === undefined) return me.isError ? <p role="alert">Couldn't load your account. Reload this page.</p> : <Skeleton label="Loading Project settings" />;
  const scope: AdminContext = { orgId: me.data.org.orgId, company: me.data.org.name, developerId: me.data.developer.id, role: me.data.developer.orgRole === "owner" || me.data.developer.orgRole === "admin" ? me.data.developer.orgRole : "member", checking: me.isFetching };
  return <ProjectScopeContext.Provider value={scope}><div className="rv-project-settings" data-testid="project-settings">
-  <Panel className="rv-project-settings-card" aria-label="Setup" data-testid="project-settings-setup">
-   <h2>Setup</h2>
-   <p>Setup is managed on the Setup tab. <Link data-testid="project-settings-setup-link" to={`/app/projects/${encodeURIComponent(project)}?tab=setup`}>Open Setup</Link></p>
-  </Panel>
+  {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
+  <ProjectIntegrations project={project} canEdit={canEdit} />
   <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
   <Lifecycle project={project} scope={scope} />
-  <ProjectIntegrations project={project} canEdit={canEdit} />
   <TicketUpdatesSettings project={project} />
   <LocalToolsSetting key={`local-tools:${scope.orgId}:${scope.developerId}:${project}`} project={project} />
   <p><Link to="/app/admin/ai-spending#ai-models">AI models for each step</Link> are managed for the company.</p><ProjectSpendLimits key={`spend:${scope.orgId}:${scope.developerId}:${project}`} project={project} developerId={scope.developerId} />

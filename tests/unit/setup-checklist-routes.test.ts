@@ -3,7 +3,7 @@
 // reads the checklist; a company owner/admin or the project's admin sets rows aside and manages the run; a project user reads the run; anyone else,
 // another company included, "project not found"). Cloud must: pass the person's own token, put the project only into Code's path, forward only checked
 // bodies and queries, rebuild Code's checklist from known fields, and answer refusals in its fixed words.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_WORDS, checklistAnswer, createCloudHandler, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
@@ -13,7 +13,6 @@ const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";
 const ADA = "a".repeat(64), PAM = "b".repeat(64), BOB = "c".repeat(64), NOB = "d".repeat(64), PIA = "e".repeat(64);
 const LEAK = "SENSITIVE-CODE-DETAIL";
-const REQUEST_ID = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 interface Person { id: string; company?: string; role?: "owner" | "admin" | "member"; grants: Record<string, "administrator" | "developer"> }
@@ -209,7 +208,7 @@ describe("the checklist read", () => {
 
 describe("an ended sign-in", () => {
   it("a read answers sign-in-ended and a dispatched write stays unknown when renewal ends, on every route", async () => {
-    for (const [method, path, body] of [["GET", "/v1/web/projects/payments/setup-status"], ["GET", "/v1/web/projects/payments/setup-agent"], ["GET", "/v1/web/projects/payments/setup-agent/journal"], ["POST", "/v1/web/projects/payments/setup-agent", { requestId: REQUEST_ID }]] as const) {
+    for (const [method, path, body] of [["GET", "/v1/web/projects/payments/setup-status"], ["GET", "/v1/web/projects/payments/setup-agent/journal"], ["PUT", "/v1/web/projects/payments/setup-status/skips", { row: "invites", skipped: true }]] as const) {
       // Code's project route refuses the token (the access check still answers).
       const w = setUp((call) => call.path.startsWith("/v1/dev/client/projects/") || call.path.startsWith("/v1/app/projects/") ? json(401, { error: { code: "AUTH_REQUIRED", message: LEAK } }) : undefined);
       const res = await w.send(method, path, await w.as("ada-token"), body);
@@ -282,97 +281,7 @@ describe("Set up later", () => {
   });
 });
 
-describe("the hosted setup run: Code's admin repair card on the read (REPAIR-CARD-SKEW2)", () => {
-  afterEach(() => { vi.restoreAllMocks(); });
-  const BODY = "The project's setup stopped working after recent code changes (setup: npm ci - setup step 0 (npm ci) failed: exit 1). Work continues; results may be less reliable until setup is fixed.";
-  const card = (over: Record<string, unknown> = {}) => ({ title: "Setup needs repair", state: "no_fix", classes: ["lockfile"], at: "2026-11-17T09:05:00.000Z", body: BODY, actions: [{ id: "fix_setup", label: "Fix setup (uses your AI, up to $4)" }, { id: "edit_commands", label: "Edit commands myself" }], ...over });
-  const run = (repair: unknown): Override => (call) => (call.path === "/v1/app/projects/payments/setup-agent" && call.method === "GET"
-    ? json(200, { status: "none", basedOnRevision: 3, limits: { commands: 40, sameStepTries: 3, wallClockMin: 45, budgetCents: 400, hostAsks: 5 }, canManage: true, setupWarning: "Setup needs repair: work continues; results may be less reliable until setup is fixed.", repair })
-    : undefined);
-  it("forwards a card Code really sends, rebuilt (Cloud's labels, no dollar figure, no raw body)", async () => {
-    const w = setUp(run(card()));
-    const answered = await w.send("GET", "/v1/web/projects/payments/setup-agent", await w.as("ada-token"));
-    expect(answered.status).toBe(200);
-    expect(answered.body).toMatchObject({ status: "none", canManage: true, repair: { state: "no_fix", classes: ["lockfile"], step: "setup: npm ci - setup step 0 (npm ci) failed: exit 1", actions: [{ id: "fix_setup", label: "Fix setup" }, { id: "edit_commands", label: "Edit commands myself" }] } });
-    expect(answered.text).not.toContain("$4");
-    expect((answered.body as { repair: Record<string, unknown> }).repair["body"]).toBeUndefined();
-  });
-  it("drops a card it cannot match and still answers the read (never a refusal), logging only the project", async () => {
-    const logs: string[] = [];
-    vi.spyOn(console, "log").mockImplementation((line: unknown) => { logs.push(String(line)); });
-    const w = setUp(run(card({ actions: [{ id: "wipe_setup", label: "Wipe it" }] })));
-    const answered = await w.send("GET", "/v1/web/projects/payments/setup-agent", await w.as("ada-token"));
-    expect(answered.status).toBe(200);
-    expect(answered.body).toMatchObject({ status: "none", canManage: true });
-    expect(answered.body).not.toHaveProperty("repair");
-    expect(logs.some((line) => line.includes("cloud.setup_agent_repair_dropped") && line.includes("payments") && !line.includes("wipe"))).toBe(true);
-  });
-});
-
-describe("the hosted setup run", () => {
-  it("a project user reads the run (canManage false); a manager reads canManage true; Code gets Code's own /v1/app path", async () => {
-    const w = setUp();
-    expect((await w.send("GET", "/v1/web/projects/payments/setup-agent", await w.as("pam-token"))).body).toMatchObject({ status: "none", canManage: false });
-    expect((await w.send("GET", "/v1/web/projects/payments/setup-agent", await w.as("pia-token"))).body).toMatchObject({ status: "none", canManage: true });
-    expect(w.codeCalls().map((call) => call.path)).toEqual(["/v1/app/projects/payments/setup-agent", "/v1/app/projects/payments/setup-agent"]);
-  });
-
-  it("an owner starts (Code's 202 reads 200), a second start is busy in fixed words, and Stop stops; each body is exactly {requestId}", async () => {
-    const w = setUp();
-    const headers = await w.as("ada-token");
-    const started = await w.send("POST", "/v1/web/projects/payments/setup-agent", headers, { requestId: REQUEST_ID });
-    expect(started.status).toBe(200);
-    expect(started.body).toMatchObject({ status: "running", canManage: true });
-    const again = await w.send("POST", "/v1/web/projects/payments/setup-agent", headers, { requestId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334466" });
-    expect(asRefusal(again)).toEqual(refusal("busy"));
-    expect(again.text).not.toContain(LEAK);
-    expect((await w.send("POST", "/v1/web/projects/payments/setup-agent/stop", headers, { requestId: REQUEST_ID })).body).toMatchObject({ status: "failed" });
-    expect(w.codeCalls().map((call) => [call.method, call.path, call.body])).toEqual([
-      ["POST", "/v1/app/projects/payments/setup-agent", { requestId: REQUEST_ID }],
-      ["POST", "/v1/app/projects/payments/setup-agent", { requestId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334466" }],
-      ["POST", "/v1/app/projects/payments/setup-agent/stop", { requestId: REQUEST_ID }],
-    ]);
-  });
-
-  it("a project user's start is refused in Cloud's words; another company's project is not found", async () => {
-    const w = setUp();
-    const member = await w.send("POST", "/v1/web/projects/payments/setup-agent", await w.as("pam-token"), { requestId: REQUEST_ID });
-    expect(asRefusal(member)).toEqual(refusal("runNotAllowed"));
-    expect(member.text).not.toContain(LEAK);
-    const bob = await w.send("POST", "/v1/web/projects/payments/setup-agent", await w.as("bob-token"), { requestId: REQUEST_ID });
-    expect(asRefusal(bob)).toEqual(refusal("notFound"));
-    expect(bob.text).not.toContain(LEAK);
-    expect(w.runs["payments"]).toBe("none");
-  });
-
-  it("refuses a start or stop body that isn't exactly a UUID request id (no limits, payer or goal from the browser), without asking Code", async () => {
-    const w = setUp();
-    const headers = await w.as("ada-token");
-    for (const body of [{}, { requestId: "nope" }, { requestId: REQUEST_ID, limits: { budgetCents: 2000 } }, { requestId: REQUEST_ID, text: "rm -rf /" }, [REQUEST_ID]]) {
-      expect(asRefusal(await w.send("POST", "/v1/web/projects/payments/setup-agent", headers, body))).toEqual(refusal("invalid"));
-      expect(asRefusal(await w.send("POST", "/v1/web/projects/payments/setup-agent/stop", headers, body))).toEqual(refusal("invalid"));
-    }
-    expect(w.codeCalls()).toHaveLength(0);
-  });
-
-  it("Code's 503 'not available for this company' and its unknown route read Cloud's words; other failures read 'couldn't be read'", async () => {
-    const off = setUp((call) => call.method === "POST" ? json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: SETUP_CHECKLIST_WORDS.runUnavailable } }) : undefined);
-    expect(asRefusal(await off.send("POST", "/v1/web/projects/payments/setup-agent", await off.as("ada-token"), { requestId: REQUEST_ID }))).toEqual(refusal("runUnavailable"));
-    const notServed = setUp((call) => call.path.includes("/setup-agent") ? json(404, { error: { code: "NOT_FOUND", message: "route not found" } }) : undefined);
-    expect(asRefusal(await notServed.send("GET", "/v1/web/projects/payments/setup-agent", await notServed.as("ada-token")))).toEqual(refusal("runNotYet"));
-    const other = setUp((call) => call.method === "POST" ? json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }) : undefined);
-    const res = await other.send("POST", "/v1/web/projects/payments/setup-agent", await other.as("ada-token"), { requestId: REQUEST_ID });
-    expect(asRefusal(res)).toEqual(refusal("unavailable"));
-    expect(res.text).not.toContain(LEAK);
-  });
-
-  it("an answer whose status is not a known word, or whose canManage is not a boolean, is not passed on", async () => {
-    for (const answer of [{ status: "exploded" }, { status: "running", canManage: "yes" }, ["running"]]) {
-      const w = setUp((call) => call.path.endsWith("/setup-agent") ? json(200, answer) : undefined);
-      expect(asRefusal(await w.send("GET", "/v1/web/projects/payments/setup-agent", await w.as("ada-token")))).toEqual(refusal("unavailable"));
-    }
-  });
-
+describe("the setup run's journal (a task page's site notice reads it; the run itself has no routes here any more)", () => {
   it("a journal answer that doesn't read (unknown status, too many entries, no host asks) is not passed on", async () => {
     for (const answer of [{ status: "exploded", entries: [], hostAsks: [] }, { status: "running", entries: Array(401).fill({}), hostAsks: [] }, { status: "running", entries: [] }, { status: "running", entries: [], hostAsks: Array(51).fill({}) }]) {
       const w = setUp((call) => call.path.endsWith("/journal") ? json(200, answer) : undefined);

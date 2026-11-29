@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PreviewV2Schema, PreviewRequestV2Schema, TaskStopStartPreviewSchema } from "../../packages/contracts/src/task-stop-start-preview.js";
 import { describe, expect, it, vi } from "vitest";
-import { SAVED_ENV_ROUTES } from "../../packages/cloud-server/src/saved-env-routes.js";
+import { START_PREVIEW_ROUTES } from "../../packages/cloud-server/src/start-preview-routes.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
 import { quoteFixture } from "../support/start-preview-fixture.js";
 import { restrictPreviewV2, parsePreviewV2 } from "../../packages/contracts/src/start-estimates.js";
 const orgId = "org_aaaaaaaaaaaaaaaaaaaa";
-const preview = SAVED_ENV_ROUTES.find(r => r.path.test("/projects/web/start-preview"))!;
+const preview = START_PREVIEW_ROUTES.find(r => r.path.test("/projects/web/start-preview"))!;
 function context(body: unknown, raw: unknown = quoteFixture(), projects = [{ name: "web" }], role = "member") {
  const json = vi.fn(async () => raw);
  return { jsonMock: json, params: ["web"], body, now: () => new Date("2026-11-18T12:00:00.000Z"), client: { access: async () => ({ companyId: orgId, companyRole: role, developerId: "a".repeat(64), displayName: "Ada", projects }), json }, session: {} } as unknown as RouteContext & { jsonMock: typeof json };

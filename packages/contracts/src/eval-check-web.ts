@@ -21,7 +21,7 @@ export const EvalCheckViewSchema = z.object({
   /** The confirmed check, or null: none chosen. */
   confirmed: EvalCheckSchema.nullable(),
   /** What setup read from the workflow files. Only a person who manages the setup gets it; null for a reader. */
-  proposals: z.object({ verdict: z.enum(EVAL_CHECK_VERDICTS), items: z.array(EvalCheckProposalSchema).max(EVAL_CHECK_LIMITS.items), cut: z.boolean() }).strict().nullable(),
+  proposals: z.object({ verdict: z.enum(EVAL_CHECK_VERDICTS), /** Sibling fact of `none_found`: no repository has a workflow file at all (a lasting answer, never "could not read"). */ reason: z.literal("no_workflows").optional(), items: z.array(EvalCheckProposalSchema).max(EVAL_CHECK_LIMITS.items), cut: z.boolean() }).strict().nullable(),
   explanation: z.string().min(1).max(200),
 }).strict();
 export type EvalCheckView = z.infer<typeof EvalCheckViewSchema>;

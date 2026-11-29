@@ -184,10 +184,6 @@
       "rvClassNames": 0,
       "cssImports": 1
     },
-    "packages/ui/src/screens/account-setup-read/RunCard.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/account-setup-read/parts.tsx": {
       "rvClassNames": 6,
       "cssImports": 1
@@ -254,10 +250,6 @@
     },
     "packages/ui/src/screens/admin/how-we-work/ShareRecipeForm.tsx": {
       "rvClassNames": 4,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/how-we-work/ShareRecipePanel.tsx": {
-      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/how-we-work/recipe-actions.tsx": {
@@ -560,10 +552,6 @@
       "rvClassNames": 3,
       "cssImports": 0
     },
-    "packages/ui/src/screens/onboarding/steps/ProposalReview.tsx": {
-      "rvClassNames": 13,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/onboarding/steps/RepositoriesStep.tsx": {
       "rvClassNames": 1,
       "cssImports": 0
@@ -571,14 +559,6 @@
     "packages/ui/src/screens/onboarding/steps/RepositoryPicker.tsx": {
       "rvClassNames": 6,
       "cssImports": 0
-    },
-    "packages/ui/src/screens/onboarding/steps/TestEnvironmentSection.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/project/EnvironmentPanel.tsx": {
-      "rvClassNames": 12,
-      "cssImports": 1
     },
     "packages/ui/src/screens/project/KnownFailingMarks.tsx": {
       "rvClassNames": 7,
@@ -625,11 +605,11 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/ProjectScreen.tsx": {
-      "rvClassNames": 32,
+      "rvClassNames": 30,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/ProjectSettingsTab.tsx": {
-      "rvClassNames": 5,
+      "rvClassNames": 4,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/StageRecord.tsx": {
@@ -1068,38 +1048,6 @@
       "rvClassNames": 2,
       "cssImports": 1
     },
-    "packages/ui/src/screens/setup-tab/AddressAsks.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup-tab/AlsoForProject.tsx": {
-      "rvClassNames": 12,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup-tab/ApproveCard.tsx": {
-      "rvClassNames": 15,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/setup-tab/FoundSetupCard.tsx": {
-      "rvClassNames": 10,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup-tab/LimitsForSetupRun.tsx": {
-      "rvClassNames": 15,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup-tab/SetupTab.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/setup-tab/StatusCard.tsx": {
-      "rvClassNames": 21,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup-tab/ThisRun.tsx": {
-      "rvClassNames": 17,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/setup/AiSpendStep.tsx": {
       "rvClassNames": 13,
       "cssImports": 1
@@ -1108,49 +1056,17 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/setup/ConfirmCard.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup/EvalCard.tsx": {
-      "rvClassNames": 16,
-      "cssImports": 1
-    },
     "packages/ui/src/screens/setup/EvalCheckRow.tsx": {
       "rvClassNames": 10,
       "cssImports": 0
     },
-    "packages/ui/src/screens/setup/EvalWrapperCard.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup/MisreadRow.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup/PartialProposal.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/setup/ProjectChecklist.tsx": {
-      "rvClassNames": 21,
+      "rvClassNames": 16,
       "cssImports": 1
     },
     "packages/ui/src/screens/setup/ProjectSpendLimits.tsx": {
       "rvClassNames": 2,
       "cssImports": 0
-    },
-    "packages/ui/src/screens/setup/RunJournal.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/setup/SetupApprovalCard.tsx": {
-      "rvClassNames": 15,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/setup/SetupRepairCard.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 1
     },
     "packages/ui/src/screens/setup/StepModelsCard.tsx": {
       "rvClassNames": 4,

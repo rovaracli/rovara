@@ -1286,6 +1286,9 @@ POST /v1/app/projects/{p}/browser-testing/resume | k | later | | browser-testing
 GET /v1/app/projects/{p}/tasks/{t}/answers | k | later | | answers | T
 POST /v1/app/projects/{p}/answers | k | later | | answers | T
 POST /v1/app/projects/{p}/answers/{a}/not-right | k | later | | answers | T
+GET /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
+PUT /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
+DELETE /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
 GET /v1/app/company/system-runs | k | later | | wiki-setup | T
 PUT /v1/app/company/system-runs | k | later | | wiki-setup | T
 GET /v1/app/projects/{p}/setup-repair | k | later | | setup-repair | T

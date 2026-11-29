@@ -645,3 +645,29 @@ describe("the logs say what was done, never what the person wrote (M16)", () => 
     expect(lines.join("\n")).not.toContain(RID);
   });
 });
+
+describe("Code's newer facts about a stopped build are read tolerantly", () => {
+  const read = async (extra: Record<string, unknown>) => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") ? json(200, buildView(true, extra)) : undefined));
+    return (await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"))).body as Record<string, unknown>;
+  };
+  it("needsLimit with one of Code's fixed sentences, and a count of pages not written, reach the app; the strict schema reads them", async () => {
+    const body = await read({ canContinue: false, needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
+    expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
+  });
+  it("needsLimit is read by its key: Code's own next-step text is kept as given (even reworded), a missing or non-plain one is left out, and a bad count is dropped, never a refusal of the state", async () => {
+    const reworded = await read({ needsLimit: true, nextStep: "A newer Code's own sentence about the limit." });
+    expect(reworded).toMatchObject({ needsLimit: true, nextStep: "A newer Code's own sentence about the limit." });
+    for (const extra of [{ needsLimit: true }, { needsLimit: true, nextStep: "a\nb" }, { needsLimit: true, nextStep: 3 }]) {
+      const body = await read(extra);
+      expect(body, JSON.stringify(extra)).toMatchObject({ needsLimit: true });
+      expect(body, JSON.stringify(extra)).not.toHaveProperty("nextStep");
+    }
+    for (const extra of [{ nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit }, { needsLimit: false, nextStep: "x" }, { notWritten: -1 }, { notWritten: "3" }]) {
+      const body = await read(extra);
+      expect(body, JSON.stringify(extra)).not.toHaveProperty("needsLimit");
+      expect(body, JSON.stringify(extra)).not.toHaveProperty("notWritten");
+      expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ status: "stopped" });
+    }
+  });
+});

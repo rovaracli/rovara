@@ -9,11 +9,11 @@ import {
 } from "../../packages/cloud-server/src/index.js";
 import { workPlan, workTask } from "../../packages/cloud-server/src/work-reads.js";
 import { CORE_TASK_ROUTES, renamed } from "../fixtures/code-core-task-routes.js";
-import { ProjectSetupChecklistSchema, SetupAgentViewSchema, SetupConfirmReplySchema, TestEnvironmentStateSchema } from "../../packages/contracts/src/web.js";
+import { ProjectSetupChecklistSchema } from "../../packages/contracts/src/web.js";
 import { readPlan, readTaskList, workRow } from "../../packages/ui/src/api/work.js";
 import {
-  ENGINE_MODEL_READ, ENGINE_MODEL_SAVED, LEARNING_MODEL_CLEARED, LEARNING_MODEL_NONE_OFFERED, LEARNING_MODEL_READ_INSTALL, LEARNING_MODEL_SAVED, LESSON_MEASURE, SETUP_AGENT_WITH_PROMPT_LOCATIONS, SETUP_EVAL_NONE_ANSWER, SETUP_STATUS_FAILED_WITH_TABS, SETUP_STATUS_NO_EVALS,
-  TEST_ENVIRONMENT_HOSTED, WIKI_UPKEEP_PAUSED, archiveOutcome, archivePreview, devAnswer, restoreOutcome, restorePreview, takeOwnershipPending, taskListRow, taskPlanAnswer,
+  ENGINE_MODEL_READ, ENGINE_MODEL_SAVED, LEARNING_MODEL_CLEARED, LEARNING_MODEL_NONE_OFFERED, LEARNING_MODEL_READ_INSTALL, LEARNING_MODEL_SAVED, LESSON_MEASURE, SETUP_STATUS_FAILED_WITH_TABS,
+  WIKI_UPKEEP_PAUSED, archiveOutcome, archivePreview, devAnswer, restoreOutcome, restorePreview, takeOwnershipPending, taskListRow, taskPlanAnswer,
 } from "../fixtures/code-answers.js";
 import { wikiSetupBuildView } from "../support/wiki-setup-fixture.js";
 
@@ -272,66 +272,6 @@ describe("setup (audit items 8b, 8c, 9, 10b)", () => {
     }
   });
 
-  it("the checklist reads Code's no_evals row; the 'no evals' choice goes to Code's eval-none route and reads its answer", async () => {
-    const w = setUp((call) => {
-      if (call.path === "/v1/dev/client/projects/alpha/setup-status") return json(200, devAnswer(SETUP_STATUS_NO_EVALS));
-      if (call.path === "/v1/dev/client/projects/alpha/setup-status/eval-none" && call.method === "PUT") return json(200, devAnswer(SETUP_EVAL_NONE_ANSWER));
-      return undefined;
-    });
-    const read = await w.send("GET", "/v1/web/projects/alpha/setup-status");
-    expect(read.status).toBe(200);
-    expect(read.body["evalConfirm"]).toEqual(SETUP_STATUS_NO_EVALS.evalConfirm);
-    expect(ProjectSetupChecklistSchema.safeParse(read.body).success).toBe(true);
-    expect(await w.send("PUT", "/v1/web/projects/alpha/setup-status/eval-none", { noEvals: true })).toEqual({ status: 200, body: SETUP_EVAL_NONE_ANSWER });
-    expect(w.calls.find((call) => call.path.endsWith("/eval-none"))?.body).toEqual({ noEvals: true });
-    // Only `{noEvals: boolean}` is forwarded; anything else is refused before Code is asked.
-    for (const body of [{ noEvals: "yes" }, { noEvals: true, project: "beta" }, {}]) expect((await w.send("PUT", "/v1/web/projects/alpha/setup-status/eval-none", body)).status).toBe(400);
-    expect(w.calls.filter((call) => call.path.endsWith("/eval-none"))).toHaveLength(1);
-  });
-
-  it("the setup-run read keeps a candidate that adds prompt locations (Code's real apply view), and the app's reader takes it", async () => {
-    const w = setUp((call) => call.path === "/v1/app/projects/payments/setup-agent" ? json(200, SETUP_AGENT_WITH_PROMPT_LOCATIONS) : undefined);
-    const answer = await w.send("GET", "/v1/web/projects/payments/setup-agent");
-    expect(answer.status).toBe(200);
-    expect(answer.body["apply"]).toMatchObject({ risk: "medium", changes: [{ area: "prompt_locations", risk: "medium" }], promptLocations: ["demo/deskbot/agent.py: function DeskAgent.build_contents"] });
-    expect(SetupAgentViewSchema.safeParse(answer.body).success).toBe(true);
-  });
-
-  it("'Use this setup' takes up to Code's 128 item ids, and reads an answer of 128", async () => {
-    const ids = Array.from({ length: 128 }, (_, n) => `setup:${String(n)}`);
-    const reply = { digest: "a".repeat(64), used: ids, unchecked: [], left: [], candidateRevision: 2, proved: false, next: "check" };
-    const w = setUp((call) => call.path === "/v1/app/projects/payments/setup-agent/confirm" ? json(200, reply) : undefined);
-    const answer = await w.send("POST", "/v1/web/projects/payments/setup-agent/confirm", { requestId: randomUUID(), expectedRevision: 1, itemIds: ids });
-    expect(answer.status).toBe(200);
-    expect(SetupConfirmReplySchema.safeParse(answer.body).success).toBe(true);
-    expect((await w.send("POST", "/v1/web/projects/payments/setup-agent/confirm", { requestId: randomUUID(), expectedRevision: 1, itemIds: [...ids, "setup:129"] })).status).toBe(400);
-  });
-
-  it("the onboarding test environment section reads Code's hosted state through the new forwarder", async () => {
-    let state: Record<string, unknown> = { ...TEST_ENVIRONMENT_HOSTED };
-    const w = setUp((call) => call.path === "/v1/app/projects/payments/test-environment" && call.method === "GET" ? json(200, state) : undefined);
-    const answer = await w.send("GET", "/v1/web/projects/payments/test-environment");
-    expect(answer).toEqual({ status: 200, body: { draft: { status: "none", notes: [TEST_ENVIRONMENT_HOSTED.testServicesUnavailable], questions: [], pendingServices: [] } } });
-    expect(TestEnvironmentStateSchema.safeParse(answer.body).success).toBe(true);
-    // A proposal without its body (an older Code): one fixed line, nothing offered for approval.
-    const realProposal = CORE_TASK_ROUTES.testenv.read.body["proposal"] as Obj;
-    const withoutBody: Obj = { ...realProposal };
-    delete withoutBody["environment"];
-    state = { ...TEST_ENVIRONMENT_HOSTED, approved: { revision: 3, digest: "b".repeat(64) }, proposal: withoutBody };
-    const older = (await w.send("GET", "/v1/web/projects/payments/test-environment")).body;
-    expect((older["draft"] as { notes: string[] }).notes).toEqual(["An approved test environment is in place (revision 3).", "A proposed test environment is waiting for review in Rovara Code.", TEST_ENVIRONMENT_HOSTED.testServicesUnavailable]);
-    expect(older).not.toHaveProperty("proposal");
-    state = { ...TEST_ENVIRONMENT_HOSTED, enabled: false };
-    expect((await w.send("GET", "/v1/web/projects/payments/test-environment")).status).toBe(404);
-    // A field Code does not send, or a sentence that is not Code's fixed one, is refused whole: nothing of it reaches the page.
-    for (const bad of [{ ...TEST_ENVIRONMENT_HOSTED, extra: 1 }, { ...TEST_ENVIRONMENT_HOSTED, testServicesUnavailable: "<b>LEAK</b>" }, { ...TEST_ENVIRONMENT_HOSTED, testServicesUnavailable: "Test services not available here: LEAK" }, { ...TEST_ENVIRONMENT_HOSTED, project: "other" },
-      { ...TEST_ENVIRONMENT_HOSTED, proposal: { ...realProposal, extra: "LEAK" } }, { ...TEST_ENVIRONMENT_HOSTED, proposal: { ...realProposal, risk: "LEAK" } }, { ...TEST_ENVIRONMENT_HOSTED, proposal: { ...realProposal, digest: "LEAK" } }]) {
-      state = bad;
-      const refused = await w.send("GET", "/v1/web/projects/payments/test-environment");
-      expect(refused.status).toBe(502);
-      expect(JSON.stringify(refused.body)).not.toContain("LEAK");
-    }
-  });
 });
 
 describe("lessons measure, wiki build, spend limits (audit items 12a, 12b, 12d)", () => {

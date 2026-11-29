@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
-// SETUP-WIKI-CLOUD-FIXES (e): four reads the app makes are NOT on the Rovara Code the prod Cloud runs on (and not on code/next): the project's setup-agent/limits, /connections, /github/requests and
+// SETUP-WIKI-CLOUD-FIXES (e): three reads the app makes are NOT on the Rovara Code the prod Cloud runs on (and not on code/next): /connections, /github/requests and
 // /org/slack-workspace-evidence. Cloud answers its fixed 501 NOT_ON_CODE_YET (Code's own route-not-found 404 is the same thing). Each page degrades calmly: no error page, no alert, no Try again, no control for the missing
 // route, the rest of the page stays, and a Code that does not serve a read is not asked again every few seconds.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
 import { appRoutes } from "./support/legacy-admin-routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
-import { LimitsForSetupRun } from "../../packages/ui/src/screens/setup-tab/LimitsForSetupRun.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -21,33 +19,6 @@ afterEach(cleanup);
 const NOT_YET: ApiResponse = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "/v1/app/x isn't connected to Rovara Code yet." } } };
 const ROUTE_404: ApiResponse = { status: 404, body: { error: { code: "route_not_on_code", message: "route not on code" } } };
 const CASES: Array<[string, ApiResponse]> = [["Cloud's 501 NOT_ON_CODE_YET", NOT_YET], ["Code's own 404 route-not-found", ROUTE_404]];
-const LIMITS = "/v1/app/projects/payments/setup-agent/limits";
-
-describe("the project's setup limits (setup-agent/limits)", () => {
-  for (const [name, reply] of CASES) it(`${name}: the card is left out with no alert and no form, and is not asked again on a remount`, async () => {
-    const f = fakeHost(async request => (request.path === LIMITS ? reply : { status: 404, body: {} }));
-    const query = createQueryClient();
-    const mountIt = () => renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(LimitsForSetupRun, { project: "payments", canChange: true }) }) }) }));
-    const first = mountIt();
-    await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.path === LIMITS)).toHaveLength(1));
-    await waitFor(() => expect(query.getQueryState(["setup-limits", "payments"])?.status).toBe("success"));
-    expect(screen.queryByTestId("setup-limits")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
-    first.unmount();
-    const second = mountIt();
-    await new Promise(resolve => setTimeout(resolve, 60));
-    expect(f.request.mock.calls.filter(([r]) => r.path === LIMITS)).toHaveLength(1);
-    expect(screen.queryByRole("alert")).toBeNull();
-    second.unmount();
-  });
-  it("any OTHER failure still says it could not load (with Try again): only 'not served' is calm", async () => {
-    const f = fakeHost(async request => (request.path === LIMITS ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } : { status: 404, body: {} }));
-    const query = createQueryClient();
-    renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(LimitsForSetupRun, { project: "payments", canChange: true }) }) }) }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Rovara couldn't read this project's limits");
-  });
-});
 
 // ---- the company Connections page (connections, github/requests, slack-workspace-evidence) ----
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };

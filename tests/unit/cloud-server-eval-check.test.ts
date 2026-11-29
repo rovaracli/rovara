@@ -218,3 +218,16 @@ describe("the words and limits are the web contract's", () => {
     for (const row of rows) expect(row.cloudServerToday).toBe(true);
   });
 });
+
+describe("a repository with no workflow files (Code's sibling fact `reason`)", () => {
+  it("the lasting no-workflows answer is carried on, an unknown reason is ignored, and today's Code (no reason) still reads", () => {
+    const noWorkflows = evalCheckAnswer(VIEW({ proposals: { verdict: "none_found", reason: "no_workflows", items: [], cut: false } }), "payments") as { proposals: Record<string, unknown> };
+    expect(noWorkflows.proposals).toEqual({ verdict: "none_found", reason: "no_workflows", items: [], cut: false });
+    const later = evalCheckAnswer(VIEW({ proposals: { verdict: "none_found", reason: "something_new", items: [], cut: false } }), "payments") as { proposals: Record<string, unknown> };
+    expect(later.proposals).toEqual({ verdict: "none_found", items: [], cut: false });
+    const today = evalCheckAnswer(VIEW({ proposals: { verdict: "none_found", items: [], cut: false } }), "payments") as { proposals: Record<string, unknown> };
+    expect(today.proposals).not.toHaveProperty("reason");
+    const wrongVerdict = evalCheckAnswer(VIEW({ proposals: { verdict: "unknown", reason: "no_workflows", items: [], cut: false } }), "payments") as { proposals: Record<string, unknown> };
+    expect(wrongVerdict.proposals).not.toHaveProperty("reason");
+  });
+});

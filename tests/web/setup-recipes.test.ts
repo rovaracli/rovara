@@ -8,7 +8,6 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { useRecipeActions } from "../../packages/ui/src/screens/admin/how-we-work/recipe-actions.js";
-import { ShareRecipePanel } from "../../packages/ui/src/screens/admin/how-we-work/ShareRecipePanel.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
@@ -308,52 +307,6 @@ describe("names from the server in labels (F8)", () => {
  it("a recipe name with a hidden character names its region visibly", async () => {
   mount({ state: initial([recipe({ label: "Py\u202Ethon" })]) });
   expect(await screen.findByRole("region", { name: "Py[U+202E]thon" })).toBeTruthy();
- });
-});
-
-describe("the share entry point on a project's test environment page (F8)", () => {
- function panel(info: { status: number; body: unknown }, options: { post?: Handler } = {}) {
-  const f = fakeHost(async request => {
-   if (request.path === "/v1/app/projects/orders/setup-recipe" && request.method === "GET") return info;
-   if (request.path === "/v1/app/projects/orders/setup-recipe" && request.method === "POST") return (await options.post?.(request)) ?? { status: 200, body: { status: "proposed", recipeId: "rcp_" + "2".repeat(20), revision: 1, digest: "e".repeat(64) } };
-   return refuse(404, "NOT_FOUND", "Not found.");
-  });
-  f.host.kind = "web";f.host.origin = "https://cell.example";
-  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(ShareRecipePanel, { project: "orders" }) }) }));
-  return { ...f, ...view, posts: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST") };
- }
- it("is absent while recipes are off, for a person who cannot maintain the project, and while there is no approved environment", async () => {
-  for (const reply of [refuse(404, "NOT_FOUND", "Not found."), refuse(403, "FORBIDDEN", "Only a project maintainer can share a project's setup."), { status: 200, body: { repositories: ["orders-api"], markerFiles: ["pyproject.toml"], hasApprovedEnvironment: false } }]) {
-   const f = panel(reply);
-   await waitFor(() => expect(f.request).toHaveBeenCalled());
-   await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
-   expect(screen.queryByRole("region", { name: "Company recipe" })).toBeNull();
-   f.unmount();
-  }
- });
- it("shows a hidden character in a marker file name or repository as a visible mark", async () => {
-  panel({ status: 200, body: { repositories: ["or\u202Eders"], markerFiles: ["py\u202Eproject.toml"], hasApprovedEnvironment: true } });
-  fireEvent.click(await screen.findByRole("button", { name: "Share as company recipe" }));
-  const form = within(await screen.findByRole("form", { name: "Share a project's setup" }));
-  expect(form.getByRole("checkbox", { name: "py[U+202E]project.toml" })).toBeTruthy();
-  expect(form.getByRole("option", { name: "or[U+202E]ders" })).toBeTruthy();
- });
- it("offers the form with the project's repositories, and shares with one request to the project's route", async () => {
-  const f = panel({ status: 200, body: { repositories: ["orders-api", "orders-web"], markerFiles: ["package.json", "pyproject.toml"], hasApprovedEnvironment: true } });
-  fireEvent.click(await screen.findByRole("button", { name: "Share as company recipe" }));
-  const form = within(await screen.findByRole("form", { name: "Share a project's setup" }));
-  expect(form.queryByLabelText("Project")).toBeNull();
-  fireEvent.change(form.getByLabelText("Repository"), { target: { value: "orders-api" } });
-  fireEvent.change(form.getByLabelText("Recipe name"), { target: { value: "Python services" } });
-  fireEvent.change(form.getByLabelText("Build systems"), { target: { value: "python" } });
-  fireEvent.click(form.getByRole("checkbox", { name: "pyproject.toml" }));
-  const submit = form.getByRole("button", { name: "Share as company recipe" });
-  await waitFor(() => expect(submit).toHaveProperty("disabled", false));
-  fireEvent.click(submit);
-  await screen.findByText("Shared. A company admin approves it before any project is offered it.");
-  expect(f.posts()).toHaveLength(1);
-  expect(f.posts()[0]!.path).toBe("/v1/app/projects/orders/setup-recipe");
-  expect(f.posts()[0]!.body).toMatchObject({ repositoryId: "orders-api", label: "Python services", markerFiles: ["pyproject.toml"] });
  });
 });
 

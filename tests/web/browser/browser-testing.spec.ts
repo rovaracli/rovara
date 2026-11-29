@@ -1,16 +1,15 @@
-// Browser testing in a project's setup (owner DEC 417/420/421) in the browser, on the pretend Code: Priya (a company owner) sets it up from the checklist's row through the real router and the real Cloud route, checks, approves
-// and pauses; Sam (a developer) sees it read-only; a Code without the routes shows no row.
+// Browser testing in a project's setup (owner DEC 417/420/421) in the browser, on the pretend Code: Priya (a company owner) sets it up from the Settings tab's "Also set up" row through the real router and the real Cloud route, checks, approves
+// and pauses; Sam (a developer) sees it read-only; a Code without the routes shows the row with its reason.
 import { expect, test } from "@playwright/test";
-import { BrowserTestingPage, PROJECT, SetupTabPage, browserTestingWrites, setBrowserTesting, setFakePerson, setSetupRun } from "./pages/index.js";
+import { BrowserTestingPage, PROJECT, AlsoSetUpPage, browserTestingWrites, setBrowserTesting, setFakePerson } from "./pages/index.js";
 import { btView } from "../support/browser-testing-fixtures.js";
 
-test.afterEach(async ({ page }) => { await setBrowserTesting(page, {}); await setSetupRun(page, PROJECT, "none"); await setFakePerson(page, "priya"); });
+test.afterEach(async ({ page }) => { await setBrowserTesting(page, {}); await setFakePerson(page, "priya"); });
 const view = (state: Parameters<typeof btView>[0], over: Record<string, unknown> = {}) => btView(state, { project: PROJECT, ...over });
 
-test("the owner sets it up from the checklist: Start, Check, Approve, then Pause and Resume; every change reaches Code once, with the listed members only", async ({ page }) => {
-  await setSetupRun(page, PROJECT, "ready", true);
+test("the owner sets it up from Also set up: Start, Check, Approve, then Pause and Resume; every change reaches Code once, with the listed members only", async ({ page }) => {
   await setBrowserTesting(page, { view: view("not-set-up"), next: view("draft") });
-  const tab = new SetupTabPage(page), bt = new BrowserTestingPage(page);
+  const tab = new AlsoSetUpPage(page), bt = new BrowserTestingPage(page);
   await tab.open(PROJECT);
   await expect(bt.row).toContainText("Browser testing");
   await expect(bt.row.getByTestId("also-browser-line")).toContainText("Not set up.");
@@ -42,7 +41,6 @@ test("the owner sets it up from the checklist: Start, Check, Approve, then Pause
 
 test("a developer sees browser testing read-only: the facts and no control", async ({ page }) => {
   await setFakePerson(page, "sam");
-  await setSetupRun(page, PROJECT, "ready", true);
   await setBrowserTesting(page, { view: view("on", { canManage: false, viewerRole: "member" }) });
   const bt = new BrowserTestingPage(page);
   await bt.open();
@@ -50,19 +48,18 @@ test("a developer sees browser testing read-only: the facts and no control", asy
   await expect(bt.root.getByRole("button")).toHaveCount(0);
 });
 
-test("a Code without the routes shows no row and the page says it is not available yet", async ({ page }) => {
-  await setSetupRun(page, PROJECT, "ready", true);
+test("a Code without the routes: the row stays and says it is not available, and the page says so too", async ({ page }) => {
   await setBrowserTesting(page, { off: true });
   const bt = new BrowserTestingPage(page);
-  await new SetupTabPage(page).open(PROJECT);
-  await expect(bt.row).toHaveCount(0);
+  await new AlsoSetUpPage(page).open(PROJECT);
+  await expect(bt.row).toContainText("isn't available on this Rovara yet");
   await page.goto(`/app/projects/${PROJECT}/browser-testing`);
   await expect(page.getByTestId("bt-not-yet")).toBeVisible();
 });
 
-test("the Setup tab's Also for this project row links to the page", async ({ page }) => {
+test("the Settings tab's Also set up row links to the page", async ({ page }) => {
   await setBrowserTesting(page, { view: view("on") });
-  await new SetupTabPage(page).open(PROJECT);
+  await new AlsoSetUpPage(page).open(PROJECT);
   await page.getByTestId("also-browser-open").click();
   await expect(page.getByTestId("bt-page")).toBeVisible();
 });

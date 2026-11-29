@@ -26,3 +26,5 @@
 .rv-wikis-setting > div:first-child { flex: 1 1 18rem; display: grid; gap: 0.25rem; }
 .rv-wikis-cap { display: grid; gap: 0.5rem; max-width: 24rem; }
 .rv-wikis-upkeep ul { margin: 0; padding-left: 1.25rem; }
+.rv-wikis-paused { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--rv-border-strong, currentColor); border-radius: 6px; }
+.rv-wikis-paused p { margin: 2px 0; }
