@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // DECOUPLE T2 Sonnet pre-review (test-only): a merge readiness answer with no risk, or a risk word this page does not know, never offers the in-app Merge press and never posts.
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SessionViewReaderSchema } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -70,4 +70,16 @@ it("a task risk level this build does not know draws no risk line and sends no M
 it.each(["low", "medium", "high"])("a known task risk level %s still draws its own risk line (control)", async level => {
  const f = setup({ ...base, risk: level }, async () => success, () => "open", level); f.mount();
  expect(await screen.findByText(`${level[0]!.toUpperCase()}${level.slice(1)} risk`)).toBeTruthy();
+});
+
+// Beta walk 2026-11-29: "Not ready to merge" with only Code's sentence and no way out. The page says how the checks permission is granted and links to the GitHub connection.
+it("a merge that is not ready for a reason only Code's sentence gives says how to grant checks read; a ready one does not", async () => {
+ const notReady = setup({ ...base, ready: false, message: "CI not readable", risk: "low" }); notReady.mount();
+ const help = await screen.findByTestId("merge-checks-help");
+ expect(help.textContent).toContain("Checks: read");
+ expect(within(help).getByRole("link", { name: "Open GitHub connection" }).getAttribute("href")).toBe("/app/admin/github");
+ cleanup();
+ const ready = setup({ ...base, risk: "low" }); ready.mount();
+ await screen.findByRole("button", { name: /^Merge #42/u });
+ expect(screen.queryByTestId("merge-checks-help")).toBeNull();
 });
