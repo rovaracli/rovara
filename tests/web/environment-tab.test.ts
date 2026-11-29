@@ -66,7 +66,7 @@ describe("Environment tab: an admin", () => {
   it("edits api's install lines and saves: exactly one PUT over the revision she opened, the checks sent back unchanged, then the table is read again", async () => {
     const f = mount();
     await open("api");
-    expect((screen.getByTestId("install-text")).value).toBe("npm ci\nnpm run build");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nnpm run build");
     typeLines("npm ci\n\n  npm run lint  \n");
     fireEvent.click(screen.getByTestId("install-save"));
     await waitFor(() => expect(f.state.puts).toHaveLength(1));
@@ -102,11 +102,11 @@ describe("Environment tab: an admin", () => {
     typeLines("npm ci\nmy own line");
     fireEvent.click(screen.getByTestId("install-save"));
     expect((await screen.findByTestId("install-refused")).textContent).toContain(STALE);
-    expect((screen.getByTestId("install-text")).value).toBe("npm ci\nmy own line");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nmy own line");
     f.state.view = { repos: [{ repo: "api", state: "set_up", current: rev("api", 4, ["npm ci", "other person"]) }, twoRepos().repos[1]] };
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect((await screen.findByTestId("install-note")).textContent).toBe("Reloaded. The saved setup is now revision 4; your lines are unchanged.");
-    expect((screen.getByTestId("install-text")).value).toBe("npm ci\nmy own line");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nmy own line");
     fireEvent.click(screen.getByTestId("install-save"));
     await waitFor(() => expect(f.state.puts).toHaveLength(2));
     expect((f.state.puts[1]!.body as { expectedRevision: number }).expectedRevision).toBe(4);
@@ -118,7 +118,7 @@ describe("Environment tab: an admin", () => {
     typeLines("npm ci\nexport TOKEN=abc");
     fireEvent.click(screen.getByTestId("install-save"));
     expect(await screen.findByText("Line 2 holds something that looks like a secret.")).toBeTruthy();
-    expect((screen.getByTestId("install-text")).value).toBe("npm ci\nexport TOKEN=abc");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nexport TOKEN=abc");
     f.close();
   });
   it("when the answer never comes it says 'Not confirmed', and Check re-reads and finds the save without sending again", async () => {
@@ -128,7 +128,7 @@ describe("Environment tab: an admin", () => {
     fireEvent.click(screen.getByTestId("install-save"));
     const alert = await screen.findByTestId("install-unknown");
     expect(alert.textContent).toContain("Not confirmed");
-    expect((screen.getByTestId("install-save")).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("install-save").disabled).toBe(true);
     f.state.view = { repos: [{ repo: "api", state: "set_up", current: rev("api", 4, ["npm ci", "npm run lint"]) }, twoRepos().repos[1]] };
     fireEvent.click(within(alert).getByRole("button", { name: "Check" }));
     expect((await screen.findByTestId("environment-saved")).textContent).toBe("Saved the install script for api as revision 4.");
@@ -143,7 +143,7 @@ describe("Environment tab: an admin", () => {
     fireEvent.click(within(await screen.findByTestId("install-unknown")).getByRole("button", { name: "Check" }));
     expect((await screen.findByTestId("install-checked")).textContent).toBe("It was not saved. Your lines are still here.");
     expect(f.state.puts).toHaveLength(1);
-    expect((screen.getByTestId("install-save")).disabled).toBe(false);
+    expect(screen.getByTestId<HTMLButtonElement>("install-save").disabled).toBe(false);
     f.close();
   });
 });
@@ -155,7 +155,7 @@ describe("Environment tab: a member", () => {
     expect(screen.queryByTestId("environment-open-web")).toBeNull();
     expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. A project admin can add one.");
     fireEvent.click(screen.getByTestId("environment-open-api"));
-    const text = (await screen.findByTestId("install-text"));
+    const text = (await screen.findByTestId<HTMLTextAreaElement>("install-text"));
     expect(text.value).toBe("npm ci\nnpm run build");
     expect(text.readOnly).toBe(true);
     expect(screen.queryByTestId("install-save")).toBeNull();
@@ -219,7 +219,7 @@ describe("Environment tab: every state Code can answer", () => {
     await f.query.invalidateQueries({ queryKey: ["environment", "payments"] });
     expect((await screen.findByTestId("environment-stale")).textContent).toMatch(/^Updated \d\d:\d\d, reconnecting$/u);
     expect(screen.getByTestId("environment-repo-api")).toBeTruthy();
-    expect((screen.getByTestId("environment-open-api")).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("environment-open-api").disabled).toBe(true);
     f.close();
   });
   it("a project the person lost access to shows the not-found page and none of its repositories", async () => {
@@ -253,7 +253,7 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     const f = mount({ scan: () => scanned("read") });
     await open("web");
     fireEvent.click(screen.getByTestId("install-suggest"));
-    await waitFor(() => expect((screen.getByTestId("install-text")).value).toBe("npm ci\nnpm run build"));
+    await waitFor(() => expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nnpm run build"));
     expect(f.state.scans).toEqual([`${BASE}/environment/scan?repo=web`]);
     const lines = screen.getAllByTestId("found-line").map(line => line.textContent);
     expect(lines).toEqual(["npm ci found in package-lock.json", "npm run build from the CI file .github/workflows/ci.yml"]);
@@ -271,7 +271,7 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     await open("web");
     fireEvent.click(screen.getByTestId("install-suggest"));
     expect((await screen.findByTestId("install-suggest-state")).textContent).toBe("Rovara could only read part of this repository.");
-    expect((screen.getByTestId("install-text")).value).toBe("npm ci\nnpm run build");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("npm ci\nnpm run build");
     f.close();
   });
   it("an unavailable read fills nothing and shows Code's words", async () => {
@@ -279,7 +279,7 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     await open("web");
     fireEvent.click(screen.getByTestId("install-suggest"));
     expect((await screen.findByTestId("install-suggest-state")).textContent).toBe("Rovara could not read this repository just now.");
-    expect((screen.getByTestId("install-text")).value).toBe("");
+    expect(screen.getByTestId<HTMLTextAreaElement>("install-text").value).toBe("");
     expect(screen.queryByTestId("install-found")).toBeNull();
     f.close();
   });
@@ -297,7 +297,7 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     await waitFor(() => expect(screen.queryByTestId("install-suggest")).toBeNull());
     expect(screen.queryByTestId("install-suggest-failed")).toBeNull();
     typeLines("make setup");
-    expect((screen.getByTestId("install-save")).disabled).toBe(false);
+    expect(screen.getByTestId<HTMLButtonElement>("install-save").disabled).toBe(false);
     f.close();
   });
   it("another failure says so and keeps the action so she can try again", async () => {
