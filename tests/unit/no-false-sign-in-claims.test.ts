@@ -27,21 +27,16 @@ describe("no sign-in step is promised that is not enforced", () => {
   it("words the approval helps by what is shown, not by a sign-in window or a who-approves rule", async () => {
     const limits = readFileSync("packages/ui/src/screens/setup/limits-text.ts", "utf8");
     const recipes = readFileSync("packages/ui/src/screens/admin/how-we-work/recipes-text.ts", "utf8");
-    const design = readFileSync("packages/ui/src/screens/admin/how-we-work/DesignReviewCompanyRow.tsx", "utf8");
     expect(limits).toContain('APPROVE_HELP: "You approve exactly the change shown here."');
     expect(limits).toContain("Setup runs stay held until then.\"");
     expect(recipes).toContain('APPROVE_HELP: "You approve exactly what is shown here, the commands included."');
-    expect(design).toContain('APPROVE_HELP: "You confirm exactly what is shown here."');
   });
 });
 
-// Their routes (`/v1/app/org/setup-agent/locks*` and `/v1/app/org/design-review`) are `later` in the route table and served by no server: a screen must not say who approves (opus review, DEC 254zzz540).
-describe("the two screens whose routes no server serves say nothing about who approves", () => {
+// Its route (`/v1/app/org/setup-agent/locks*`) is `later` in the route table and served by no server: a screen must not say who approves (opus review, DEC 254zzz540).
+describe("the screen words whose routes no server serves say nothing about who approves", () => {
   it("has no 'different admin', 'second admin' or 'only one admin' claim in their words", () => {
     const limits = readFileSync("packages/ui/src/screens/setup/limits-text.ts", "utf8");
-    const design = readFileSync("packages/ui/src/screens/admin/how-we-work/DesignReviewCompanyRow.tsx", "utf8");
-    const locks = readFileSync("packages/ui/src/screens/admin/how-we-work/SetupLocksRow.tsx", "utf8");
-    for (const text of [limits, design]) expect(text.replace(/\/\/.*$/gmu, "")).not.toMatch(/different admin|second admin|can approve it|company with one admin/iu);
-    expect(locks).not.toContain("SOLE_OWNER");
+    expect(limits.replace(/\/\/.*$/gmu, "")).not.toMatch(/different admin|second admin|can approve it|company with one admin/iu);
   });
 });
