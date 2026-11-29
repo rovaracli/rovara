@@ -1,5 +1,6 @@
 // ENV-UI PR1: Cloud forwards a project's Environment to Code as the signed-in person, adds no rule of its own, and never hands on an answer it cannot read.
 import { describe, expect, it, vi } from "vitest";
+import { AgentXErrorCodeSchema, errorStatus } from "../../packages/contracts/src/errors.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { ENVIRONMENT_ROUTES } from "../../packages/cloud-server/src/environment-routes.js";
 import { ROUTES, type RouteContext } from "../../packages/cloud-server/src/routes.js";
@@ -61,6 +62,11 @@ describe("Environment routes", () => {
     const stale = context(() => { throw new CodeError(409, { error: { code: "CHANGE_STALE", message: "changed" } }); }, { params: ["payments", "api"], body: save });
     await expect(SAVE!.answer(stale.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE" } } });
     expect(stale.json).toHaveBeenCalledTimes(1);
+    // A damaged saved setup: Code's refusal (409, ENVIRONMENT_UNREADABLE, its own sentence) passes through, and the code is one Cloud's schema knows.
+    const unreadable = context(() => { throw new CodeError(409, { error: { code: "ENVIRONMENT_UNREADABLE", message: "The saved setup for this repository could not be read." } }); }, { params: ["payments", "api"], body: save });
+    await expect(SAVE!.answer(unreadable.ctx)).rejects.toMatchObject({ status: 409, body: { error: { code: "ENVIRONMENT_UNREADABLE", message: "The saved setup for this repository could not be read." } } });
+    expect(AgentXErrorCodeSchema.safeParse("ENVIRONMENT_UNREADABLE").success).toBe(true);
+    expect(errorStatus("ENVIRONMENT_UNREADABLE")).toBe(409);
     // Code answered 2xx, so the save happened: a receipt that does not read is an unknown outcome, never a refusal.
     expect(await SAVE!.answer(context({ revision: "two" }, { params: ["payments", "api"], body: save }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
   });
