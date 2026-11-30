@@ -111,6 +111,7 @@ export const WIKI_SETUP_WORDS = Object.freeze({
   notYet: "Building the wiki isn't available on this Rovara yet.",
   unavailable: "The wiki build could not be read just now. Try again.",
   notSetUp: "Building the wiki isn't set up for this company yet.",
+  workspaceLimit: "You have too many open tasks to build the wiki. Close one, then build again.",
   upkeepNotAllowed: "Only company owners and admins, or this project's admins, can change nightly upkeep.",
   upkeepNotYet: "Nightly upkeep isn't available on this Rovara yet.",
   upkeepUnavailable: "Nightly upkeep could not be read or changed just now. Try again.",

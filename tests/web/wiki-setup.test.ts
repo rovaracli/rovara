@@ -293,6 +293,16 @@ describe("the wiki's switches", () => {
     f.close();
   });
 
+  it("a build refused because the person has too many open tasks says so in Cloud's words, and Build is offered again", async () => {
+    const words = "You have too many open tasks to build the wiki. Close one, then build again.";
+    const f = mount(row(), { build: () => ({ status: 200, body: build({ status: "stopped", stop: "repo_unreadable", message: WORDS.repo_unreadable, canContinue: true, wiki: { pages: 12, refreshPages: 0 } }) }), post: () => err(409, "WORKSPACE_LIMIT", words) });
+    await open();
+    fireEvent.click(await screen.findByTestId("wiki-setup-continue"));
+    expect((await screen.findByTestId("wiki-setup-action-error")).textContent).toContain(words);
+    expect(screen.getByTestId("wiki-setup-continue")).toBeTruthy();
+    f.close();
+  });
+
   it("a failed change repeats the SAME request id on the next try, and a new action gets a new one", async () => {
     let fail = true;
     const f = mount(row(), { build: () => ({ status: 200, body: built() }), post: () => { if (fail) { fail = false; return err(503, "RUNTIME_UNAVAILABLE", LEAK); } return { status: 200, body: built({ agents: { on: true } }) }; } });
