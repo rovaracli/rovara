@@ -113,7 +113,8 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
        {repo.draft.checks.map(check => <Text key={check.id} size="sm">Check <VisibleText text={check.label} />: <code><VisibleText text={check.text} /></code> <Text span c="dimmed">{[sourceWords(check.source), check.result === undefined ? undefined : RUN.checkResult(check.result.status, check.result.seconds)].filter(part => part !== undefined).join(", ")}</Text></Text>)}
        {repo.draft.damaged === true && <Text size="sm" c="dimmed" data-testid={`run-damaged-${repo.repo}`}>{RUN.damaged}</Text>}
       </Stack>)}
-      {repo.asks.map((ask, index) => ask.kind === "token" && ask.detail !== undefined
+      {repo.asks.map((ask, index) => ask.kind === "token" && ask.detail !== undefined && repo.pending.length > 0
+       // Needs Code API 1.14: `pending` is the signal that Code serves Skip and Try again (never a version number); an older Code (prod 1.12 today) draws the plain ask below.
        // A package token the repository needs, in Code's words, with the form to add it here (company owner or admin, GitHub Packages), Try again (this repository only) and Skip for now (kept by Code).
        ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={ask.why ?? RUN.asks["token"]!} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
           trying={continuing && continuingRepo === repo.repo} busy={continuing || controls.skip.isPending || disabled} tryError={continuingRepo === repo.repo ? tryAgainError : undefined}
