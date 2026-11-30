@@ -12,7 +12,6 @@
 .rv-task-rebuild .rv-session-controls>span{order:2;display:inline-flex;align-items:baseline;gap:var(--rv-space-2);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-task-rebuild .rv-session-controls>span button{border:0;background:none;padding:0;min-height:0;color:var(--rv-text-muted);font-weight:400;opacity:1}
 .rv-task-rebuild .rv-session-controls>span button::after{content:":"}
-.rv-task-rebuild .rv-controls-overflow>.rv-button::before,.rv-task-rebuild .rv-controls-overflow button::before{content:"\00b7\00b7\00b7" / "";letter-spacing:.12em;margin-inline-end:var(--rv-space-2)}
 .rv-task-rebuild .rv-session-people .rv-task-actions-note{display:none}
 .rv-task-rebuild .rv-session-people .rv-task-actions>.rv-actions:empty{display:none}
 .rv-task-rebuild .rv-session-more-facts{display:flex;flex-wrap:wrap;gap:var(--rv-space-2) var(--rv-space-4);color:var(--rv-text-muted);font-size:var(--rv-font-sm);margin:0 0 var(--rv-space-3)}
@@ -394,11 +393,9 @@ h1:focus-visible,h2:focus-visible,.rv-dialog-heading h2:focus-visible,.rv-task-e
 .rv-task-rebuild .rv-merge-panel .rv-merge-facts{margin:0;padding:0}
 .rv-task-rebuild .rv-merge-panel{gap:var(--rv-space-3)}
 @media(max-width:639px){.rv-task-rebuild>.rv-session-header.rv-page-header{position:relative}
-.rv-task-rebuild>.rv-session-header .rv-session-heading h1{padding-inline-end:56px}
+.rv-task-rebuild>.rv-session-header .rv-session-heading h1{padding-inline-end:130px}
 .rv-task-rebuild>.rv-session-header>.rv-session-people{position:absolute;top:0;right:0;width:auto;z-index:1}
 .rv-task-rebuild .rv-session-people .rv-session-controls,.rv-task-rebuild .rv-session-people .rv-task-controls{width:auto}
-.rv-task-rebuild .rv-controls-overflow button{font-size:0;width:44px;min-width:44px;padding:0;display:inline-grid;place-items:center}
-.rv-task-rebuild .rv-controls-overflow button::before{font-size:var(--rv-font-lg);margin:0;content:"\00b7\00b7\00b7" / "Task actions"}
 .rv-task-rebuild .rv-ds-plan-frame .rv-decision-actions-above,.rv-task-rebuild .rv-merge-panel .rv-merge-actions{margin-inline:calc(50% - 50vw);padding-inline:var(--rv-space-4);width:100vw;box-sizing:border-box}
 .rv-task-rebuild .rv-decision-scene-plan .rv-decision-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--rv-space-2)}
 .rv-task-rebuild .rv-decision-scene-plan .rv-decision-actions>.rv-button-primary,.rv-task-rebuild .rv-decision-scene-plan .rv-decision-actions>.rv-button-with-reason{grid-column:1/-1;width:100%}
@@ -899,13 +896,10 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions>.rv-button-wi
 .rv-activity-foot{margin:var(--rv-space-2) 0 0;font-size:var(--rv-font-xs)}
 .rv-activity-error{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-3);margin-top:var(--rv-space-2);color:var(--rv-danger)}
 .rv-activity-error p{margin:0}
-/* Quiet look (2026-11): one weight of chrome. The header's actions are a single "···" menu, the rail is a small grey list, the spec's open questions are marked by
+/* Quiet look (2026-11): one weight of chrome. The header's actions are a single "Task actions" menu, the rail is a small grey list, the spec's open questions are marked by
    their amber edge (not a filled block), and headings stay at the app's reading sizes. */
 .rv-task-rebuild .rv-session-header h1{font-size:var(--rv-font-xl);line-height:1.3;letter-spacing:-.01em}
 .rv-task-rebuild>.rv-session-header.rv-page-header{margin-bottom:var(--rv-space-5)}
-.rv-task-rebuild .rv-controls-overflow>.rv-button,.rv-task-rebuild .rv-controls-overflow button{font-size:0;width:36px;min-width:36px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent}
-.rv-task-rebuild .rv-controls-overflow>.rv-button:hover,.rv-task-rebuild .rv-controls-overflow button:hover{background:var(--rv-bg-sunken)}
-.rv-task-rebuild .rv-controls-overflow>.rv-button::before,.rv-task-rebuild .rv-controls-overflow button::before{font-size:var(--rv-font-lg);margin:0;content:"\00b7\00b7\00b7" / ""}
 .rv-task-rebuild .rv-ask>summary{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
 .rv-task-context>h2{font-size:var(--rv-font-sm);font-weight:400;color:var(--rv-text-muted);margin-bottom:var(--rv-space-3)}
 .rv-task-context .rv-task-timeline{font-size:var(--rv-font-sm)}

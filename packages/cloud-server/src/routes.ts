@@ -453,11 +453,10 @@ export const ROUTES: Route[] = [
       const who = await companyCaller(context);
       if (refused(who)) return who;
       const { access } = who;
-      const home = await homeCards(context);
+      // The count of what waits on the person comes from /v1/app/home (the sidebar reads it after the app opens): reading Code's tasks here made every page load wait for it.
       return ok({
         me: { developerId: who.developerId, name: who.name, orgRole: who.companyRole, nameChosen: access.nameChosen !== false },
         org: { name: companyNameOf(who) },
-        homeCount: home.total,
         projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [] })),
         shared: { agents: [], sessions: [] },
         // Each turns on as its routes move to Code (phase 2 onwards). Admin: a company owner or admin, never the install administrator.

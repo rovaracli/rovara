@@ -56,6 +56,12 @@ it("lists the person's active work under Workspace, newest first, and leaves fin
  // A task with its own session opens there; the others open on the task id.
  expect(list[3]!.getAttribute("href")).toBe("/app/sessions/ses_qqqqqqqqqqqqqqqqqqqq");expect(list[0]!.getAttribute("href")).toBe("/app/sessions/11111111-1111-4111-8111-111111111111");f.close();
 });
+it("opens on a nav with no Home count, then shows how many things wait from Home's own read", async () => {
+ const bare: Partial<AppNav> = { ...nav };delete bare.homeCount;
+ const f = shell({ respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 2 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : { status: 200, body: { tasks: TASKS } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByRole("link", { name: "Home, 2 waiting" })).toBeTruthy();f.close();
+});
 it("keeps Workspace quiet when Code does not serve the task list", async () => {
  const f = shell({ respond: r => r.path === "/v1/app/sessions" ? { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "Not available yet." } } } : { status: 200, body: nav } });
  await screen.findByRole("navigation", { name: "Workspace" });await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/sessions")).toBe(true));

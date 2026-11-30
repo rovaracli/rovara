@@ -83,18 +83,19 @@ const tooLarge = (body: unknown) => Buffer.byteLength(JSON.stringify(body) ?? ""
 /** A dollar amount the per-task limit may hold: 0 to PER_TASK_USD_MAX, at most two decimals. */
 const dollars = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= PER_TASK_USD_MAX && Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
 
-export interface EngineModelAnswer { model: string | null; source: "company" | "install"; offered: string[]; preselect: string }
+export interface EngineModelAnswer { model: string | null; source: "company" | "install"; offered: string[]; preselect: string; /** Code, when the company chose no model and its sources cannot run the install default: that default, which `model` replaces. */ defaultNotOffered?: string }
 /** Code's engine-model view, strictly (Code's CompanyEngineModelViewSchema): undefined when anything is off. */
 export function engineModelView(value: unknown): EngineModelAnswer | undefined {
-  if (!plain(value) || !exactly(value, ["model", "source", "offered", "preselect"])) return undefined;
-  const { model, source, offered, preselect } = value;
+  if (!plain(value) || !exactly(value, Object.hasOwn(value, "defaultNotOffered") ? ["model", "source", "defaultNotOffered", "offered", "preselect"] : ["model", "source", "offered", "preselect"])) return undefined;
+  const { model, source, offered, preselect, defaultNotOffered } = value;
+  if (defaultNotOffered !== undefined && !(typeof defaultNotOffered === "string" && MODEL_ID.test(defaultNotOffered) && source === "install")) return undefined;
   if (!(model === null || (typeof model === "string" && MODEL_ID.test(model)))) return undefined;
   if (source !== "company" && source !== "install") return undefined;
   if (!Array.isArray(offered) || offered.length === 0 || offered.length > OFFERED_MAX || !offered.every((id) => typeof id === "string" && MODEL_ID.test(id)) || new Set(offered).size !== offered.length) return undefined;
   if (typeof preselect !== "string" || !offered.includes(preselect)) return undefined;
   // Code preselects the company's model when it is offered, else the gateway's first.
   if (preselect !== (model !== null && offered.includes(model) ? model : offered[0])) return undefined;
-  return { model, source, offered: (offered as string[]).slice(), preselect };
+  return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect };
 }
 
 const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);

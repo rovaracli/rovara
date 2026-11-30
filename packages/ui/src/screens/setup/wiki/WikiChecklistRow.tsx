@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { WIKI_SETUP_CODE_WORDS } from "@agentx/contracts/web";
 import { fixedWikiSetupWords, useWikiSetupApi, wikiSetupAbsent, wikiSetupKey, type WikiSetupBuild, type WikiSetupMap, type WikiSetupMapView } from "../../../api/wiki-setup.js";
 import { ApiError } from "../../../api/errors.js";
+import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../../admin/models/ChangeModelLink.js";
 import { servedReadState } from "../../../api/served-read.js";
 import { Button } from "../../../design/Button.js";
 import { Checkbox } from "../../../design/Checkbox.js";
@@ -63,7 +64,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
   const api = useWikiSetupApi(), query = useQueryClient();
   const build = useQuery({ queryKey: wikiSetupKey(project, "build"), queryFn: () => api.build(project), retry: false, refetchInterval: (current) => (current.state.data?.status === "running" ? 4_000 : false) });
   const map = useQuery({ queryKey: wikiSetupKey(project, "map"), queryFn: () => api.map(project), retry: false, staleTime: 60_000 });
-  const [busy, setBusy] = useState<ActionName>(), [error, setError] = useState<string>(), [deleted, setDeleted] = useState(false), [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState<ActionName>(), [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [deleted, setDeleted] = useState(false), [confirmDelete, setConfirmDelete] = useState(false);
   const [notes, setNotes] = useState(""), [touched, setTouched] = useState<Record<string, boolean>>({});
   // One request id per action until it succeeds: a retry after a failure repeats the same id, which Code answers with the state and never does twice.
   const ids = useRef(new Map<ActionName, string>());
@@ -99,7 +100,10 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
       // The Wiki tab reads the same pages: it must not show an older answer.
       void query.invalidateQueries({ queryKey: ["wiki", project] });
     } catch (caught) {
-      setError(fixedWikiSetupWords(caught, caught instanceof ApiError && caught.status === 401 ? T.UNAVAILABLE : T.ACT_FAILED));
+      // No model the company's sources offer can run the build: Code's own words, and where to change the model.
+      const noModel = caught instanceof ApiError && caught.code === MODEL_NOT_ALLOWED;
+      setModelRefused(noModel);
+      setError(noModel ? caught.message : fixedWikiSetupWords(caught, caught instanceof ApiError && caught.status === 401 ? T.UNAVAILABLE : T.ACT_FAILED));
       void query.invalidateQueries({ queryKey: wikiSetupKey(project, "build") });
     } finally { setBusy(undefined); }
   }
@@ -124,7 +128,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
     {!view.canManage && <p data-testid="wiki-setup-read-only">{T.READ_ONLY}</p>}
     {view.canManage && !readFresh && <p role="status" data-testid="wiki-setup-reconnecting">{T.RECONNECTING}</p>}
     {deleted && <p role="status" data-testid="wiki-setup-deleted">{T.DELETED}</p>}
-    {error !== undefined && readFresh && <p role="alert" data-testid="wiki-setup-action-error"><VisibleText text={error} /></p>}
+    {error !== undefined && readFresh && <p role="alert" data-testid="wiki-setup-action-error"><VisibleText text={error} />{modelRefused && <ChangeModelLink />}</p>}
   </>;
 
   let main: ReactNode;

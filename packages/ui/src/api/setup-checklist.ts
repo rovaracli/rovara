@@ -31,7 +31,8 @@ export const checklistAbsent = (error: unknown) => error instanceof ApiError && 
 export type ChecklistRow = "repos" | "aiAndSpend" | "invites" | "firstTask";
 const SHOWN_ROWS: readonly ChecklistRow[] = ["repos", "aiAndSpend", "invites", "firstTask"];
 export function checklistProgress(data: ProjectSetupChecklist): { done: number; total: number; percent: number; next: ChecklistRow | undefined } {
- const finished = (row: ChecklistRow) => data[row].state === "done" || data[row].state === "skipped";
+ // An optional row nobody has touched is not owed, so it never holds the checklist below 100% (beta walk 2026-11-29: stuck at 75% on Invite teammates).
+ const finished = (row: ChecklistRow) => data[row].state === "done" || data[row].state === "skipped" || data[row].state === "optional";
  const done = SHOWN_ROWS.filter(finished).length;
  return { done, total: SHOWN_ROWS.length, percent: Math.round(done * 100 / SHOWN_ROWS.length), next: SHOWN_ROWS.find(row => !finished(row) && row !== "invites") };
 }
