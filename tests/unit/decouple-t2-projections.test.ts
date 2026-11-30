@@ -19,6 +19,12 @@ describe("merge readiness: a risk word this Cloud does not know", () => {
     expect(read).toEqual({ mayMerge: true, ready: true, heads: [{ repositoryId: "acme/api", number: 7, headSha: HEAD }], pullRequests: [{ repositoryId: "acme/api", number: 7, url: "https://github.com/acme/api/pull/7" }] });
     expect("risk" in read).toBe(false);
   });
+  it("passes Code's `ci_unreadable` reason on (the page shows the Checks-permission help only then) and drops any other word", () => {
+    const answer = (reason: unknown) => mergeReadinessAnswer({ mayMerge: true, ready: false, message: "CI not readable", reason, heads: [], pullRequests: [] });
+    expect(answer("ci_unreadable").reason).toBe("ci_unreadable");
+    for (const other of ["no_ci", "", 3, null]) expect("reason" in answer(other)).toBe(false);
+    expect(MergeReadinessReader.parse(answer("ci_unreadable")).reason).toBe("ci_unreadable");
+  });
   it("keeps a known risk, and still refuses a risk that is not a word", () => {
     expect(mergeReadinessAnswer(readiness({ risk: "high" })).risk).toBe("high");
     for (const risk of [5, null, {}, "", "x".repeat(65)]) expect(() => mergeReadinessAnswer(readiness({ risk }))).toThrow();

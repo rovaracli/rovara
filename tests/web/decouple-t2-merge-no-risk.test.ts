@@ -72,9 +72,10 @@ it.each(["low", "medium", "high"])("a known task risk level %s still draws its o
  expect(await screen.findByText(`${level[0]!.toUpperCase()}${level.slice(1)} risk`)).toBeTruthy();
 });
 
-// Beta walk 2026-11-29: "Not ready to merge" with only Code's sentence and no way out. The page says how the checks permission is granted and links to the GitHub connection.
-it("a merge that is not ready for a reason only Code's sentence gives says how to grant checks read; a ready one does not", async () => {
- const notReady = setup({ ...base, ready: false, message: "CI not readable", risk: "low" }); notReady.mount();
+// Beta walk 2026-11-29: "Not ready to merge" with only Code's sentence and no way out. The page says how the checks permission is granted and links to the GitHub connection, but ONLY when Code says the checks could not
+// be read (`reason: "ci_unreadable"`): MARK-READY (owner 2026-11-30) removed it from beside "No CI on this repository", where it was misleading.
+it("a merge that is not ready because the checks can't be read says how to grant checks read; a ready one does not", async () => {
+ const notReady = setup({ ...base, ready: false, message: "CI not readable", reason: "ci_unreadable", risk: "low" }); notReady.mount();
  const help = await screen.findByTestId("merge-checks-help");
  expect(help.textContent).toContain("Checks, at least read access");
  expect(within(help).getByRole("link", { name: "Open Connections" }).getAttribute("href")).toBe("/app/admin/connections");
@@ -82,4 +83,14 @@ it("a merge that is not ready for a reason only Code's sentence gives says how t
  const ready = setup({ ...base, risk: "low" }); ready.mount();
  await screen.findByRole("button", { name: /^Merge #42/u });
  expect(screen.queryByTestId("merge-checks-help")).toBeNull();
+});
+it.each([
+ ["a no-CI draft", "No CI on this repository: only Rovara's own checks ran. The pull request is still a draft: Rovara marks it ready once its own checks and reviews pass, or you can mark it ready on GitHub."],
+ ["a ready pull request with no CI", "No CI on this repository: only Rovara's own checks ran. Rovara only merges after a CI pass: merge it on GitHub if you are happy with it."],
+ ["any other sentence of Code's", "This pull request needs an approval on GitHub from someone who can write to acme/payments."],
+])("%s: the sentence is shown and the Checks-permission help is not", async (_name, message) => {
+ const f = setup({ ...base, ready: false, message, risk: "low" }); f.mount();
+ expect(await screen.findByText(message)).toBeTruthy();
+ expect(screen.queryByTestId("merge-checks-help")).toBeNull();
+ expect(screen.queryByText(/If the reason is that Rovara can't read/u)).toBeNull();
 });

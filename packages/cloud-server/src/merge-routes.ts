@@ -1,7 +1,7 @@
 // Owner DEC 254zzz94: the in-Rovara Merge button for a finished task, passed to Rovara Code as the signed-in person with their own token (the Rovara website's own sign-in client, which Code
 // recognises as the web app: DEC 254zzz91).
 //
-//   GET  /v1/app/sessions/{id}/merge   -> Code GET  /v1/app/tasks/{taskId}/merge   { mayMerge, ready, message?, risk?, heads?, pullRequests }
+//   GET  /v1/app/sessions/{id}/merge   -> Code GET  /v1/app/tasks/{taskId}/merge   { mayMerge, ready, message?, reason?, risk?, heads?, pullRequests }
 //   POST /v1/app/sessions/{id}/merge   { requestId, expectedHeads?, risk? } -> Code POST /v1/app/tasks/{taskId}/merge   { status: "MERGED", pullRequests }
 //   (DEC 254zzz104: the heads and risk level the person was shown go back with the press, so Code merges only what they saw.)
 //
@@ -68,18 +68,20 @@ function pullsOf(value: unknown, withUrl: boolean): Array<{ repositoryId: string
 }
 
 /** Code's readiness answer, rebuilt: exactly mayMerge, ready, an optional sentence, and the pull requests. A press that may not happen is never `ready`. */
-export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }> } {
+export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; reason?: "ci_unreadable"; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }> } {
   need(plain(value), value);
   const f = value as Record<string, unknown>;
   const mayMerge = need(typeof f["mayMerge"] === "boolean", f["mayMerge"]) as boolean;
   const ready = need(typeof f["ready"] === "boolean" && (mayMerge || f["ready"] === false), f["ready"]) as boolean;
   const message = f["message"] === undefined ? undefined : need(sentence(f["message"]) !== undefined, f["message"]) as string;
+  // MARK-READY: Code says `ci_unreadable` only for the refusal that a missing Checks permission explains; the page shows that help only then. A word this Cloud does not know is left out.
+  const reason = f["reason"] === "ci_unreadable" ? "ci_unreadable" as const : undefined;
   // T2 (DECOUPLE plan 9.10): a risk word Cloud does not know (a newer Code adds a level) is left out, not a reason the readiness answer is refused whole. The press needs the risk the person saw
   // (Code's merge body requires it), so an answer without one is not offered in the app: the page falls back to the GitHub path (`pressBound`), which is "unknown shows no action". A risk that is not a word is still unreadable.
   const risk = f["risk"] === undefined ? undefined : need(typeof f["risk"] === "string" && f["risk"].length >= 1 && f["risk"].length <= 64, f["risk"]) as string;
   const knownRisk = risk !== undefined && RISKS.has(risk) ? risk : undefined;
   const heads = f["heads"] === undefined || (Array.isArray(f["heads"]) && f["heads"].length === 0) ? undefined : headsOf(f["heads"]);
-  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true) };
+  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(reason === undefined ? {} : { reason }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true) };
 }
 
 /** Code's merged answer, rebuilt. */
