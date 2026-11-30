@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { ProjectAllowedWebsitesResult } from "@agentx/contracts/web";
 import { Card } from "../../design/Card.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -9,7 +8,6 @@ export type SiteNoticeJournal = Readonly<{ entries: ReadonlyArray<Readonly<{ n: 
 
 export type TaskSiteNoticeState =
  | Readonly<{ kind: "blocked"; journal: SiteNoticeJournal; entryN: number }>
- | Readonly<{ kind: "request-result"; result: ProjectAllowedWebsitesResult }>
  | Readonly<{ kind: "read-failed" }>
  | Readonly<{ kind: "unresolved"; detail: string }>;
 
@@ -52,32 +50,10 @@ export function TaskSiteNoticeView({ project, state, actions }: {
   </Card>;
  }
 
- if (state.kind === "unresolved") return <Card aria-labelledby="task-site-notice-heading" data-testid="task-site-notice" data-state="unresolved" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+ return <Card aria-labelledby="task-site-notice-heading" data-testid="task-site-notice" data-state="unresolved" style={{ display: "grid", gap: 16, minWidth: 0 }}>
   <header style={headingStyle}><StatusPill tone="wait" label="Unconfirmed" /><h2 id="task-site-notice-heading">Rovara didn't confirm this yet</h2><p className="rv-muted"><VisibleText text={project} /></p></header>
   <p><VisibleText text={state.detail} /></p>
   <p className="rv-muted">No address or task change is confirmed. Check the current status before trying again.</p>
   {actions !== undefined && <div className="rv-actions" aria-label="Available task actions">{actions}</div>}
- </Card>;
-
- const result = state.result;
- if (result.kind === "proposal") return <Card aria-labelledby="task-site-notice-heading" data-testid="task-site-notice" data-state="request-result" style={{ display: "grid", gap: 16, minWidth: 0 }}>
-  <header style={headingStyle}><StatusPill tone={result.status === "pending" ? "wait" : result.status === "applied" ? "ok" : "bad"} label={result.status === "pending" ? "Waiting for review" : result.status} /><h2 id="task-site-notice-heading">Project address proposal</h2><p className="rv-muted"><VisibleText text={project} /></p></header>
-  <p>The server returned a <VisibleText text={result.status} /> address proposal.</p>
-  <dl style={factsStyle}><dt className="rv-muted">Request</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}><code>{result.proposalId}</code></dd><dt className="rv-muted">Created</dt><dd style={{ margin: 0 }}>{new Date(result.createdAt).toLocaleString()}</dd></dl>
-  <p className="rv-muted">This response does not show that the address is approved on every machine or that the task continued.</p>
-  {actions !== undefined && <div className="rv-actions" aria-label="Available task actions">{actions}</div>}
- </Card>;
-
- if (result.kind === "receipt") return <Card aria-labelledby="task-site-notice-heading" data-testid="task-site-notice" data-state="request-result" style={{ display: "grid", gap: 16, minWidth: 0 }}>
-  <header style={headingStyle}><StatusPill tone={result.status === "applied" ? "ok" : "bad"} label={result.status} /><h2 id="task-site-notice-heading">Project address settings response</h2><p className="rv-muted"><VisibleText text={project} /></p></header>
-  <p>The server returned <VisibleText text={result.status} /> for this request.</p>
-  <dl style={factsStyle}><dt className="rv-muted">Request</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}><code>{result.receipt.requestId}</code></dd><dt className="rv-muted">Recorded</dt><dd style={{ margin: 0 }}>{new Date(result.receipt.createdAt).toLocaleString()}</dd>{result.receipt.state === "applied" && <><dt className="rv-muted">Revision</dt><dd style={{ margin: 0 }}>{result.receipt.resultRevision}</dd></>}</dl>
-  <p className="rv-muted">This response does not show that the address is approved on every machine or that the task continued.</p>
- </Card>;
-
- return <Card aria-labelledby="task-site-notice-heading" data-testid="task-site-notice" data-state="request-result" style={{ display: "grid", gap: 16, minWidth: 0 }}>
-  <header style={headingStyle}><StatusPill tone="idle" label="Unchanged" /><h2 id="task-site-notice-heading">Project address settings were unchanged</h2><p className="rv-muted"><VisibleText text={project} /></p></header>
-  <p>The server returned unchanged at revision {result.resultRevision}.</p>
-  <p className="rv-muted">This response does not show that the address is approved on every machine or that the task continued.</p>
  </Card>;
 }

@@ -19,8 +19,6 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
 import { SessionTile } from "../live/SessionTile.js";
-import { AllowedWebsites } from "../admin/projects/AllowedWebsites.js";
-import { ALLOWED_LIST_NAME } from "../admin/projects/allowed-list-name.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
@@ -137,9 +135,6 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       {data.learning !== undefined && <ProjectRepeatsMetric project={project} learning={data.learning} />}
      </Stack>
     </Flex>
-    {data.orgId !== undefined && <section className="rv-project-section"><h2>{ALLOWED_LIST_NAME}</h2>
-     <AllowedWebsites orgId={data.orgId} project={project} available={data.project.name === project && data.project.status === "active" && data.you.canEditSettings && !read.isFetching && !read.isError} />
-    </section>}
     {data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Environment</h2>
      <Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense>
     </section>}

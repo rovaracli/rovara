@@ -1,6 +1,5 @@
 import { ProjectSlackLinks } from "./ProjectSlackLinks.js";
 import { ProjectIntegrations } from "../../connect/ProjectIntegrations.js";
-import { AllowedWebsites } from "./AllowedWebsites.js";
 import { ContextSources } from "./ContextSources.js";
 import { WorkingBranches } from "./WorkingBranches.js";
 import { WorkingBranchesReadPanel } from "../../company-admin-read/WorkingBranchesReadPanel.js";
@@ -36,8 +35,7 @@ export function ProjectDetailScreen() {
  <WorkingBranches name={name} projectRevision={p.latestRevision} available={p.name === name && p.status === "active" && p.myRole === "maintainer" && !read.isFetching && !read.isError && !context.checking} />
  </WorkingBranchesReadPanel>
  <h2>Setup</h2><p>Setup status: {projectSetupLabel[p.setup.status]}</p><p>Checked revision: {p.setup.checkedRevision ?? "Unavailable"}</p><p>Setup commands: {p.settings.setupCommandCount} configured. Test commands: {p.settings.testCommandCount} configured.</p><p>Devcontainer: {p.settings.devcontainer ? <VisibleText text={`${p.settings.devcontainer.repository} · ${p.settings.devcontainer.configPath}`} /> : "Not configured"}</p>
- <h2>{ALLOWED_LIST_NAME}</h2>{p.settings.allowedDomains.length === 0 ? <p>No project addresses returned.</p> : <ul>{p.settings.allowedDomains.map(d=><li key={d.domain}><VisibleText text={d.domain} /> · {d.status}</li>)}</ul>}<p>The address editor shows mandatory defaults and staff decisions. Pending addresses require staff approval on Rovara Cloud.</p>
- <AllowedWebsites orgId={context.orgId} project={name} available={p.name === name && p.status === "active" && p.myRole === "maintainer" && !read.isFetching && !read.isError && !context.checking} />
+ <h2>{ALLOWED_LIST_NAME}</h2>{p.settings.allowedDomains.length === 0 ? <p>No project addresses returned.</p> : <ul>{p.settings.allowedDomains.map(d=><li key={d.domain}><VisibleText text={d.domain} /> · {d.status}</li>)}</ul>}
  {p.name===name && p.status==="active" && p.myRole==="maintainer" && !read.isFetching && !read.isError && !context.checking && <ContextSources key={`sources:${context.orgId}:${name}`} project={name} />}
  {p.name===name && p.status==="active" && <ProjectIntegrations key={`integrations:${context.orgId}:${name}`} project={name} canEdit={p.myRole === "maintainer" && !context.checking} />}
  <h2>Slack channels</h2><ProjectSlackLinks orgId={context.orgId} project={name} available={p.name === name && p.myRole === "maintainer" && !read.isFetching && !read.isError && !context.checking} />
