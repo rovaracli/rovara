@@ -212,6 +212,12 @@ describe("Code's engine-model answer is checked", () => {
   it("passes Code's view through and refuses anything else", () => {
     expect(engineModelView(good)).toEqual(good);
     expect(engineModelView({ model: null, source: "install", offered: ["a"], preselect: "a" })).toBeDefined();
+    // Code's `defaultNotOffered`: the install default the sources cannot run, only while the company chose no model; accepted and passed on, nothing else is.
+    const replaced = { model: "gpt-5", source: "install", defaultNotOffered: "zai.glm-5", offered: ["gpt-5", "gpt-5-mini"], preselect: "gpt-5" };
+    expect(engineModelView(replaced)).toEqual(replaced);
+    expect(engineModelView({ ...replaced, source: "company" })).toBeUndefined();
+    expect(engineModelView({ ...replaced, defaultNotOffered: "not a model!" })).toBeUndefined();
+    expect(engineModelView({ ...replaced, extra: 1 })).toBeUndefined();
     expect(engineModelView({ model: "z", source: "install", offered: ["a", "b"], preselect: "a" })).toBeDefined();
     for (const bad of [
       { ...good, extra: 1 }, { ...good, source: "other" }, { ...good, offered: [] }, { ...good, offered: ["a", "a"] }, { ...good, offered: ["<b>"] },

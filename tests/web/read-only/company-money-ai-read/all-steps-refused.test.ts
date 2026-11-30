@@ -30,3 +30,14 @@ it('says nothing extra while every step can run', async () => {
  await screen.findByRole('table', { name: 'Effective step models' });
  expect(screen.queryByText(/can't run the current models/u)).toBeNull();
 });
+
+it("says which model Rovara is using when the default model is one the sources cannot run", async () => {
+ const base = async (r: ApiRequest) => r.path === '/v1/app/org/engine-model' ? { status: 200, body: { model: 'gpt-5', source: 'install', defaultNotOffered: 'zai.glm-5', offered: ['gpt-5'], preselect: 'gpt-5', canChange: true } } : transport(models, openAi)(r);
+ mount('/app/admin/ai-spending', base);
+ expect((await screen.findByText(/Rovara is using/u)).textContent).toBe("Rovara is using gpt-5 because your sources can't run zai.glm-5.");
+});
+it("says nothing about a replaced default while the company's default is offered", async () => {
+ mount('/app/admin/ai-spending', transport(models, openAi));
+ await screen.findByRole('table', { name: 'Effective step models' });
+ expect(screen.queryByText(/Rovara is using/u)).toBeNull();
+});

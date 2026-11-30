@@ -18,6 +18,7 @@ import { Dialog } from '../../design/Dialog.js';
 import { ApiError } from '../../api/errors.js';
 import { ConnectAi, SpendingSection, agentAiReader } from './SpendingParts.js';
 import { AGENT_AI_PATH } from '../../api/admin-agent-ai.js';
+import { ENGINE_MODEL_PATH, readEngineModel } from '../../api/ai-spend.js';
 const stepLabel = (stage: string) => STEP_GROUPS.find(group => group.stage === stage)?.label ?? (stage === 'understand' ? 'Understand' : 'Security review');
 /** The board's "Change a model": one dialog with the company model, each step's model and the learning model. Same handlers and refusals as the live page; the choices read as model names. */
 function ChangeModel({ orgId, developerId, role, company }: { orgId: string; developerId: string; role: 'owner' | 'admin' | 'member'; company: string }) {
@@ -41,12 +42,14 @@ export function AiSourcesReadScreen() {
  const { orgId, developerId, role, company } = useAdminContext(), client = useQueryClient();
  const sources = useMoneyAiRead('sources', '/v1/app/org/model-sources', sourcesReader(orgId, developerId));
  const models = useMoneyAiRead('models', STEP_MODELS_PATH, stepModelsReader);
+ // When the company chose no model and its sources cannot run Rovara's default, Code runs the best offered model instead and says so (`defaultNotOffered`).
+ const engine = freshFacts(useMoneyAiRead('engine-model', ENGINE_MODEL_PATH, { parse: readEngineModel }));
  // A refused read removes every AI fact; when both reads failed one block says so once.
  const refused = accessLost(sources) || accessLost(models);
  useEffect(() => {
   if (!refused) return;
   const scope = ['company-money-ai-read', orgId, developerId, role];
-  const predicate = (query: { queryKey: readonly unknown[] }) => query.queryKey[4] === 'sources' || query.queryKey[4] === 'models';
+  const predicate = (query: { queryKey: readonly unknown[] }) => ['sources', 'models', 'engine-model'].includes(query.queryKey[4] as string);
   // The composition is refused as a whole: cancel late siblings and erase both private projections.
   void client.cancelQueries({ queryKey: scope, predicate }, { revert: false });
   for (const query of client.getQueryCache().findAll({ queryKey: scope, predicate })) query.setState({ data: undefined });
@@ -85,6 +88,7 @@ export function AiSourcesReadScreen() {
   </Section>
   <ModelsOffered models={models} />
   {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <Section id="ai-models" title="The model each step uses now" label="Effective step models" actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
+   {engine?.defaultNotOffered !== undefined && engine.model !== null && <HeldLine role="status">{`Rovara is using ${modelName(engine.model)} because your sources can't run ${modelName(engine.defaultNotOffered)}.`}</HeldLine>}
    <ReadState read={models} label="Step models" scope="section">{data => <>
     {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows, beside "Change a model". */}
     {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}

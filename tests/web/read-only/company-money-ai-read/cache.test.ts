@@ -41,12 +41,12 @@ it.each(['model-sources', 'agent-models'])('purges both AI projections when only
  await screen.findAllByText('fixture-model'); bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await screen.findByRole('alert');
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
  expect(screen.queryByText('fixture-model')).toBeNull();
  expect(screen.queryByText('Your Anthropic key')).toBeNull();
  // A later successful sibling recheck cannot repopulate the refused composition.
  await act(async () => { await f.client.refetchQueries({ predicate: query => !String(query.queryKey[5]).includes(path) }); });
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
 });
 it.each(['model-sources', 'agent-models'])('Load again restores both purged AI projections after %s refuses', async path => {
  let bad = false;
@@ -56,7 +56,7 @@ it.each(['model-sources', 'agent-models'])('Load again restores both purged AI p
  bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await screen.findByRole('alert');
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
  bad = false;
  const before = f.requests.length;
  fireEvent.click(screen.getByRole('button', { name: 'Load again' }));

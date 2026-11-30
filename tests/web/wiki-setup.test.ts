@@ -213,6 +213,18 @@ describe("while and after a build", () => {
     g.close();
   });
 
+  it("a build refused because no model the company's sources offer can run it shows Code's words and a link to Change a model", async () => {
+    const other = build({ status: "stopped", stop: "repo_unreadable", message: WORDS.repo_unreadable, canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
+    const words = "This company's model isn't offered by its AI sources now. Choose another model.";
+    const f = mount(row(), { build: () => ({ status: 200, body: other }), post: () => err(403, "MODEL_NOT_ALLOWED", words) });
+    await open();
+    fireEvent.click(await screen.findByTestId("wiki-setup-continue"));
+    const shown = await screen.findByTestId("wiki-setup-action-error");
+    expect(shown.textContent).toContain(words);
+    expect(within(shown).getByRole("link", { name: "Change a model" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+    f.close();
+  });
+
   it("built: the report counts pages and sentences, names what was skipped (counts only, never a secret file's name), and links to the wiki", async () => {
     const f = mount(row(), { build: () => ({ status: 200, body: built() }) });
     const li = await open();
