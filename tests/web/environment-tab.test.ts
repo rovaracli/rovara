@@ -529,6 +529,18 @@ describe("Environment tab: the Get ready run", () => {
     expect(screen.getByTestId("run-ask-admin").textContent).toContain("Ask a company admin to add a package token");
     f.close();
   });
+  it("an older Code (prod 1.12 today: no `pending`, or an ask with no detail) draws the plain ask: no Skip, no Try again, no form, no crash", async () => {
+    const noPending = mount({ run: runView("done", [runRepo("api", "needs_you", { asks: [tokenAsk()], pending: [] })]), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("run-ask")).textContent).toContain("A token for a private package registry is needed.");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    expect(screen.queryByTestId("run-ask-try-again-api")).toBeNull();
+    expect(screen.queryByTestId("package-token-inline")).toBeNull();
+    noPending.close();
+    const noDetail = mount({ run: runView("done", [runRepo("api", "needs_you", { asks: [{ kind: "token", host: GH }] })]), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("run-ask")).textContent).toContain("A token for a private package registry is needed.");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    noDetail.close();
+  });
   it("Skip for now is kept by Code: one POST, and the skipped line comes from Code's read (a reload shows it), with the Environment tab saying what the repository waits for", async () => {
     const f = mount({ run: runView("done", [waiting()]), view: { repos: [{ repo: "api", state: "not_set_up", words: NOT_SET_UP, pending: [pending(false)] }] }, skip: request => { f.state.run = runView("done", [waiting((request.body as { skipped: boolean }).skipped)]); return { status: 200, body: { repo: "api", skipped: (request.body as { skipped: boolean }).skipped } }; } });
     expect((await screen.findByTestId("environment-pending-api")).textContent).toBe("Pending: package token (GitHub Packages)");

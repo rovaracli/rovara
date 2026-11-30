@@ -19,7 +19,7 @@ export function createEnvironmentApi(host: AppHost) {
   scan: (project: string, repo: string) => api.get(base(project) + "/scan?repo=" + encodeURIComponent(repo), ScanRepoReaderSchema),
   /** The Get ready run (Code API 1.10): the current or last run, start (a fresh request id per press), stop, and the commands it ran. */
   run: (project: string) => api.get(base(project) + "/session", RunViewReaderSchema),
-  /** `continueOf` and `note` only on a Continue (an older Code refuses them, and the page never offers them to it). `repos` with `only`: Try again for those repositories alone (Code API 1.13). */
+  /** `continueOf` and `note` only on a Continue (an older Code refuses them, and the page never offers them to it). `repos` with `only`: Try again for those repositories alone (Code API 1.14 (package-key-wiring)). */
   start: (project: string, requestId: string, more?: StartMore) => api.sendAnswer("POST", base(project) + "/session", { requestId, ...(more === undefined ? {} : { continueOf: more.continueOf, ...(more.note === undefined ? {} : { note: more.note }), ...(more.repos === undefined ? {} : { repos: more.repos, only: true }) }) }, RunStartedReaderSchema, NEVER),
   /** The person's "Skip for now" (or taking it back) for a repository that waits for a package token. Code keeps it, so a reload shows it. */
   skip: (project: string, repo: string, skipped: boolean) => api.sendAnswer("POST", base(project) + "/session/skip", { repo, skipped }, RunSkippedReaderSchema, NEVER),
