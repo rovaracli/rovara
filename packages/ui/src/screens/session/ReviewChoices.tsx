@@ -11,6 +11,7 @@ import { useAppHost } from "../../host.js";
 import { createSessionActions } from "../../api/session-actions.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
+import { DecisionFrame } from "../../design/DecisionFrame.js";
 import { TextArea } from "../../design/TextArea.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadSession } from "./SessionHeader.js";
@@ -38,15 +39,25 @@ export function blockingFindings(task: ReadTask): Finding[] {
  return out;
 }
 
-/** Shown only to the owner (or a co-owner) of a task stopped at review with blocking findings; everyone else, and every other task, sees nothing. */
-export function ReviewChoices({ session, task }: { session: ReadSession; task: ReadTask }) {
- if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
+/** What the panel needs, or undefined when this person or this task shows none: the owner (or a co-owner) of a task stopped at review with blocking findings and a readable revision and candidate. */
+export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findings: Finding[]; expectedRevision: number; candidateDigest: string } | undefined {
+ if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return undefined;
  const findings = blockingFindings(task), expectedRevision = task.workflow.revision, candidateDigest = task.workflow.candidate?.digest;
- if (expectedRevision === undefined || candidateDigest === undefined) return <p>Cannot tell yet</p>;
- return findings.length === 0 ? null : <ReviewChoicesPanel sessionId={session.sessionId} findings={findings} expectedRevision={expectedRevision} candidateDigest={candidateDigest} />;
+ return findings.length === 0 || expectedRevision === undefined || candidateDigest === undefined ? undefined : { findings, expectedRevision, candidateDigest };
 }
 
-function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string }) {
+/**
+ * Shown only to the owner (or a co-owner) of a task stopped at review with blocking findings; everyone else, and every other task, sees nothing.
+ * `onPage`: the task page draws it at the top, in the same frame as the plan, merge and pull request cards, instead of under "More about this task".
+ */
+export function ReviewChoices({ session, task, onPage = false }: { session: ReadSession; task: ReadTask; onPage?: boolean }) {
+ if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
+ if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
+ const facts = reviewPanelFacts(session, task);
+ return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} onPage={onPage} />;
+}
+
+function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const [outOfDate, setOutOfDate] = useState(false);
  const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [error, setError] = useState<string>(), [done, setDone] = useState<string>();
@@ -77,8 +88,8 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
   }
   finally { setBusy(undefined); }
  }
- return <section className="rv-review-choices" aria-label="Review findings">
-  <h3>The reviews found {findings.length === 1 ? "1 problem" : String(findings.length) + " problems"} Rovara couldn't fix by itself</h3>
+ const heading = "The reviews found " + (findings.length === 1 ? "1 problem" : String(findings.length) + " problems") + " Rovara couldn't fix by itself";
+ const body = <>
   <ul>{findings.map((finding, index) => <li key={index}><span className="rv-muted">{finding.role === "SECURITY" ? "Security review" : "Code review"}{finding.file === undefined ? "" : " · " + finding.file + (finding.line === undefined ? "" : ":" + String(finding.line))}</span> <VisibleText text={finding.text} /></li>)}</ul>
   <TextArea label="Your note" hint="For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
   {outOfDate ? <p role="alert">This page is out of date. Reload to continue. <a href={"/s/" + encodeURIComponent(sessionId)}>Reload</a></p> : <div className="rv-actions">
@@ -87,5 +98,7 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
   </div>}
   <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId)} check={() => query.invalidateQueries({ queryKey: ["session", sessionId] })} />
   {error && <p role="alert"><VisibleText text={error} /></p>}{done && <p role="status"><VisibleText text={done} /></p>}
- </section>;
+ </>;
+ return onPage ? <DecisionFrame as="section" title={heading} actions={null} aria-label="Review findings" aria-labelledby={undefined} data-testid="review-decision">{body}</DecisionFrame>
+  : <section className="rv-review-choices" aria-label="Review findings"><h3>{heading}</h3>{body}</section>;
 }

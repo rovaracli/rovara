@@ -1,4 +1,4 @@
-import { sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, useSessionIdentity } from "./session-safety.js";
+import { QUIET_RETRY_MS, quietRetry, sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, useSessionIdentity } from "./session-safety.js";
 import { mergeTaskMoney, PendingConfirmationReaderSchema, PendingAdminApprovalReaderSchema } from "@agentx/contracts/web";
 import { useEffect, useMemo } from "react";
 import { z } from "zod";
@@ -66,7 +66,7 @@ export function createTaskSessionApi(host: AppHost) {
 type SessionRead = Pick<UseQueryResult<ReadSession, Error>, "refetch" | "failureCount" | "isFetching"> & { data: ReadSession | undefined; isPending: boolean; isError: boolean; error: Error | null };
 export function useSession(id: string, enabled = true, scope?: string): SessionRead {
  const host = useAppHost(), api = useMemo(() => createTaskSessionApi(host), [host]), identity = useSessionIdentity(host), query = useQueryClient();
- const read = useQuery({ queryKey: ["session", id], enabled: enabled && identity.data !== undefined, retry: false, queryFn: () => talkRead(host, scope, "session", async () => acceptSessionRead(isCurrentSessionRead(host, identity.data, id) ? query.getQueryData<ReadSession>(["session", id]) : undefined, await api.read(id))) });
+ const read = useQuery({ queryKey: ["session", id], enabled: enabled && identity.data !== undefined, retry: (count, error: Error) => query.getQueryData(["session", id]) === undefined && quietRetry(count, error), retryDelay: QUIET_RETRY_MS, queryFn: () => talkRead(host, scope, "session", async () => acceptSessionRead(isCurrentSessionRead(host, identity.data, id) ? query.getQueryData<ReadSession>(["session", id]) : undefined, await api.read(id))) });
  const bound = isCurrentSessionRead(host, identity.data, id), identityReady = identity.data !== undefined;
  const { isFetching, isError, refetch } = read;
  useEffect(() => { if (enabled && identityReady && !bound && !isFetching && !isError) void refetch(); }, [enabled, identityReady, bound, isFetching, isError, refetch]);
