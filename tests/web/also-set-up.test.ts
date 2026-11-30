@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The old project Setup tab is gone (owner 2026-11-29). What a person still used from it lives on the project's Settings tab, in "Also set up": the eval check from your CI, the AI eval line, browser testing
-// and the wiki build. An admin sees it; a member does not. The browser testing row always says a state with its reason, and an old `?tab=setup` address lands on the Environment tab.
+// The old project Setup tab is gone (owner 2026-11-29). What a person still used from it lives on the project's Settings tab, in "Also set up": the eval check from your CI, the AI eval line
+// and the wiki build. An admin sees it; a member does not. An old `?tab=setup` address lands on the Environment tab.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -15,7 +15,6 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { meFixture } from "./support/fixtures.js";
 import { projectFixture } from "./support/project-fixture.js";
-import { btView } from "./support/browser-testing-fixtures.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 
 afterEach(cleanup);
@@ -23,7 +22,7 @@ const err = (status: number, code: string, message: string): ApiResponse => ({ s
 const BASE = "/v1/app/projects/payments";
 const evalCheck = { project: "payments", canManage: true, confirmed: null, proposals: { verdict: "none_found", items: [], cut: false }, explanation: "Rovara shows this check's result on its pull requests." };
 
-interface Options { evalCheck?: unknown; path?: string; canEdit?: boolean; role?: "owner" | "admin" | "member"; browser?: () => ApiResponse; route?: (request: ApiRequest) => ApiResponse | undefined }
+interface Options { evalCheck?: unknown; path?: string; canEdit?: boolean; role?: "owner" | "admin" | "member"; route?: (request: ApiRequest) => ApiResponse | undefined }
 function mount(options: Options = {}) {
   const canEdit = options.canEdit ?? true;
   const f = fakeHost(async request => {
@@ -32,7 +31,6 @@ function mount(options: Options = {}) {
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
     if (path === `${BASE}/overview`) return { status: 200, body: projectFixture(canEdit ? {} : { you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }) };
     if (path === "/v1/app/me") { const me = meFixture(); me.developer.orgRole = options.role ?? "owner"; return { status: 200, body: me }; }
-    if (path === `${BASE}/browser-testing`) return options.browser?.() ?? { status: 200, body: btView("on") };
     if (path === `${BASE}/ci-eval-check`) return { status: 200, body: options.evalCheck ?? evalCheck };
     return err(404, "NOT_FOUND", "Not found.");
   });
@@ -44,12 +42,11 @@ function mount(options: Options = {}) {
 const also = async () => within(await screen.findByTestId("settings-also"));
 
 describe("Settings: Also set up", () => {
-  it("an admin sees the eval check, the AI eval line, browser testing and the wiki build, each saying where it stands", async () => {
+  it("an admin sees the eval check, the AI eval line and the wiki build, each saying where it stands", async () => {
     const f = mount();
     const section = await also();
     expect(section.getByRole("heading", { name: "Also set up" })).toBeTruthy();
     await waitFor(() => expect(section.getByTestId("also-evalcheck-line").textContent).toContain("no check in your workflow files"));
-    expect(section.getByTestId("also-browser-line").textContent).toContain("On since");
     expect(section.getByTestId("also-aievals-line").textContent).toBe("Not available yet.");
     f.close();
   });
@@ -82,32 +79,11 @@ describe("Settings: Also set up", () => {
   it("has no accessibility violations", async () => {
     const f = mount();
     await also();
-    await waitFor(() => expect(screen.getByTestId("also-browser-line").textContent).toContain("On since"));
     await expectNoAxeViolations(document.body);
     f.close();
   });
 });
 
-describe("the browser testing row always says a state and why", () => {
-  it.each([
-    ["Code does not serve it yet", () => err(501, "NOT_ON_CODE_YET", "x"), "isn't available on this Rovara yet"],
-    ["Code cannot find the project for this person", () => err(404, "NOT_FOUND", "x"), "can't read this project's browser testing"],
-    ["the person has no access", () => err(403, "FORBIDDEN", "x"), "can't read this project's browser testing"],
-    ["the read fails", () => err(500, "INTERNAL", "x"), "couldn't read this project's browser testing"],
-  ] as const)("%s: the row stays, names the reason and still opens the page", async (_name, answer, words) => {
-    const f = mount({ browser: answer });
-    const row = (await also()).getByTestId("also-browser");
-    await waitFor(() => expect(within(row).getByTestId("also-browser-line").textContent).toContain(words));
-    expect(within(row).getByTestId("also-browser-open").getAttribute("href")).toBe("/app/projects/payments/browser-testing");
-    f.close();
-  });
-  it("states what a browser check needs, only as far as Code's docs say: a Node app with a start script and an npm lockfile, no database, no registry, no secrets", async () => {
-    const f = mount();
-    const limits = (await also()).getByTestId("also-browser-limits").textContent ?? "";
-    for (const word of ["Node", "npm lockfile", "no database", "no secrets"]) expect(limits.toLowerCase()).toContain(word.toLowerCase());
-    f.close();
-  });
-});
 
 describe("the removed Setup tab", () => {
   it("has no Setup tab, and the old ?tab=setup address lands on the Environment tab, which replaced it", async () => {

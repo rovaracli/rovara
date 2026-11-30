@@ -20,7 +20,7 @@ function mount(session: ReturnType<typeof sessionFixture>, seedDraft = false, op
  let liveSession = session;
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
-  if (r.path.endsWith("/journal")) return { status: 503, body: {} };
+  if (r.path.includes("/journal")) return { status: 503, body: {} };
   if (r.path.endsWith("/answers")) return { status: 202, body: { status: "NEEDS_CONFIRMATION", changes: [] } };
   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
   if (r.path.endsWith("/messages")) {

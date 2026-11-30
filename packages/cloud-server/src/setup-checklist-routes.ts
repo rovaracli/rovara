@@ -1,10 +1,12 @@
-// Guided onboarding PR 9 (design section 1 "Project setup checklist"; DEC 254j, 254k, 254l, 254n item 3, 254o c): the project checklist's read, its "Set up
-// later" change and the setup run's journal, answered from Rovara Code as the signed-in person, with their own token.
+// Guided onboarding PR 9 (design section 1 "Project setup checklist"; DEC 254j, 254k, 254l, 254n item 3, 254o c): the project checklist's read and its "Set up
+// later" change, answered from Rovara Code as the signed-in person, with their own token.
 //
 //   GET  /v1/app/projects/{p}/setup-status              -> Code GET  /v1/dev/client/projects/{p}/setup-status          (#841; any member of the company)
 //   PUT  /v1/app/projects/{p}/setup-status/skips        -> Code PUT  /v1/dev/client/projects/{p}/setup-status/skips    (#841; owner/admin or project admin)
-//   GET  /v1/app/projects/{p}/setup-agent/journal?after=n  -> Code GET .../setup-agent/journal?after=n                   (a task page's site notice reads it)
 //   The setup run itself (start, stop, confirm, discard, decide, host-decide, the run read, eval-none) is not here any more: the Setup tab that called it was removed (owner 2026-11-29).
+//   The run's journal moved to Get ready's own read (`environment/session/journal`, environment-routes.ts); the old `setup-agent/journal` route is gone from Cloud (SETUP-AGENT-REMOVAL).
+//   SETUP-AGENT-REMOVAL slice 0: Code's checklist still derives its setup row from the OLD setup run, which Get ready never writes, so a project set up by Get ready read "unchecked" forever. The setup row
+//   (and the first task's `canStart`) now also follow Get ready's saved Environment (`GET /v1/dev/projects/{p}/environment`): every repository saved ("set_up") means ready. A read that fails changes nothing.
 //
 // Rules:
 //   - Code decides who may read and change (its live company role and project grant). Cloud adds no rule that could widen that; it only refuses earlier:
@@ -16,6 +18,7 @@
 //   - Code's refusals reach the app as Cloud's fixed sentences (SETUP_CHECKLIST_WORDS, the same as @agentx/contracts), never Code's or the browser's text. Until Code
 //     serves a route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 // cloud-server takes no package dependency, so the shapes are checked here by hand against Code's contract (project-setup-status.ts on #841, setup-run-routes.ts on #844).
+import { EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { isCodeOutcomeUnknown, CodeError, SignInEnded } from "./code-client.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { companyCaller, refused } from "./company-caller.js";
@@ -150,18 +153,57 @@ export function checklistAnswer(value: unknown, project: string): Plain {
   };
 }
 
+/** The progress counts and the next required row, over the rows as they now stand. */
+function recounted(next: Plain): Plain {
+  const progress = next["progress"] as Plain;
+  const done = ROWS.filter((row) => { const state = (next[row] as Plain)["state"]; return state === "done" || state === "skipped"; }).length;
+  const total = progress["total"] as number;
+  return { ...next, progress: { done, total, percent: Math.round((100 * done) / total), nextRequired: REQUIRED_ROWS.find((row) => (next[row] as Plain)["state"] !== "done") ?? null } };
+}
+
 /**
  * L4-T2 (G6): the AI row is done only while the company can run a model call. Cloud knows that (the same one yes/no the wiki's controls use: `agentAiConnected`, from the company's saved choice and its key store); Code
  * has no gateway to ask. Only a definite "no" changes anything: the AI row becomes needs_you with `modelCall: "none"`, the first task cannot start, and the progress counts and the next required row follow from it.
  * Every other row is as Code sent it. Unknown (null) and yes leave Code's answer exactly as it is.
  */
 export function withModelCallFact(answer: Plain, connected: boolean | null): Plain {
-  const ai = answer["aiAndSpend"] as Plain, progress = answer["progress"] as Plain, first = answer["firstTask"] as Plain;
+  const ai = answer["aiAndSpend"] as Plain, first = answer["firstTask"] as Plain;
   if (connected !== false || ai["state"] !== "done") return answer;
-  const next = { ...answer, aiAndSpend: { ...ai, state: "needs_you", modelCall: "none" }, firstTask: { ...first, canStart: false } } as Plain;
-  const done = ROWS.filter((row) => { const state = (next[row] as Plain)["state"]; return state === "done" || state === "skipped"; }).length;
-  const total = progress["total"] as number;
-  return { ...next, progress: { done, total, percent: Math.round((100 * done) / total), nextRequired: REQUIRED_ROWS.find((row) => (next[row] as Plain)["state"] !== "done") ?? null } };
+  return recounted({ ...answer, aiAndSpend: { ...ai, state: "needs_you", modelCall: "none" }, firstTask: { ...first, canStart: false } });
+}
+
+/** Get ready's saved Environment says the project is ready: it has repositories and every one is saved (`set_up`). An answer that does not read, or no repository, is not ready. */
+export function environmentReady(value: unknown): boolean {
+  const view = EnvironmentViewReaderSchema.safeParse(value);
+  return view.success && view.data.repos.length > 0 && view.data.repos.every((repo) => repo.state === "set_up");
+}
+
+/**
+ * SETUP-AGENT-REMOVAL slice 0: Code's setup row follows the old setup run, which Get ready never writes, so a project Get ready set up read "unchecked" and its first task could not start. When the saved Environment is
+ * ready (a definite yes), the setup row is done (approved, check ready) and the first task can start once the AI row is done; the old eval row no longer holds it back (Get ready does not write an eval report).
+ * Unknown (null) and no leave Code's answer exactly as it is. Apply BEFORE `withModelCallFact`, so a company with no AI still cannot start.
+ */
+export function withEnvironmentFact(answer: Plain, ready: boolean | null): Plain {
+  if (ready !== true) return answer;
+  const run = answer["setupRun"] as Plain, ai = answer["aiAndSpend"] as Plain, first = answer["firstTask"] as Plain;
+  const check = run["check"] as Plain | undefined;
+  const alreadyReady = run["state"] === "done" && run["approval"] === "approved" && check?.["status"] === "ready";
+  return recounted({
+    ...answer,
+    setupRun: alreadyReady ? run : { state: "done", status: "ready", approval: "approved", check: { status: "ready" } },
+    firstTask: { ...first, canStart: first["canStart"] === true || ai["state"] === "done" },
+  });
+}
+
+/** Get ready's saved Environment for this project, read as the signed-in person: ready, not ready, or null (it could not be read: nothing is known). An ended sign-in still reaches the handler. */
+export async function readEnvironmentReady(context: RouteContext, project: string): Promise<boolean | null> {
+  try {
+    const view = await context.client.json<unknown>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/environment`);
+    return EnvironmentViewReaderSchema.safeParse(view).success ? environmentReady(view) : null;
+  } catch (error) {
+    if (error instanceof SignInEnded) throw error;
+    return null;
+  }
 }
 
 /** The browser's skip change, strictly: `{row, skipped}` and nothing else. */
@@ -210,22 +252,6 @@ async function scope(context: RouteContext): Promise<{ project: string; companyI
 }
 
 const statusPath = (project: string) => `/v1/dev/client/projects/${encodeURIComponent(project)}/setup-status`;
-const runPath = (project: string, tail = "") => `/v1/app/projects/${encodeURIComponent(project)}/setup-agent${tail}`;
-
-/** One address ask of the journal as Code sends it: a host, a known state, and (open asks only) whether this person may decide it and the id and digest it is decided on. Anything else is unreadable. */
-const hostAskOk = (ask: unknown): boolean => {
-  if (!plain(ask) || typeof ask["host"] !== "string" || !HOST_NAME.test(ask["host"]) || !oneOf(ask["status"], ["open", "approved", "refused"] as const)) return false;
-  if (ask["canDecide"] !== undefined && typeof ask["canDecide"] !== "boolean") return false;
-  const approval = ask["approval"];
-  if (approval === undefined) return true;
-  return ask["status"] === "open" && plain(approval) && typeof approval["requestId"] === "string" && HOST_REQUEST_ID.test(approval["requestId"]) && whole(approval["revision"], 1)
-    && typeof approval["artifactDigest"] === "string" && HEX64.test(approval["artifactDigest"]) && approval["kind"] === "setup_host" && approval["risk"] === "high";
-};
-const HEX64 = /^[0-9a-f]{64}$/u;
-/** Code's host name pattern (contracts setup-run.ts HOST_PATTERN): lower case, at least one dot. */
-const HOST_NAME = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
-const HOST_REQUEST_ID = /^host-[A-Za-z0-9_-]{2,122}$/u;
-const journalOk = (value: unknown): boolean => plain(value) && oneOf(value["status"], RUN_STATUSES) && Array.isArray(value["entries"]) && value["entries"].length <= 400 && Array.isArray(value["hostAsks"]) && value["hostAsks"].length <= 50 && value["hostAsks"].every(hostAskOk);
 
 /** What the project overview and the lists say about the project's setup: Code's REAL checklist, never a fixed word. Ready only for an approved setup whose check on a fresh machine is ready; a check going (the approved
  *  setup's, or a candidate's) is checking; an approved setup whose check failed or went stale says so; everything else (no setup yet, a proposal nobody used, a run that failed) is unchecked, which is "needs attention". */
@@ -244,7 +270,8 @@ export function setupStatusOf(checklist: Plain): { status: "unchecked" | "checki
 export async function projectSetupStatusOf(context: RouteContext, project: string): Promise<{ status: "unchecked" | "checking" | "ready" | "failed" | "outdated" | "unknown"; failedStep?: string }> {
   if (!PROJECT_NAME.test(project)) return { status: "unknown" };
   try {
-    return setupStatusOf(checklistAnswer(await context.client.json<unknown>(context.session, statusPath(project)), project));
+    const checklist = checklistAnswer(await context.client.json<unknown>(context.session, statusPath(project)), project);
+    return setupStatusOf(withEnvironmentFact(checklist, await readEnvironmentReady(context, project)));
   } catch (error) {
     // Only an ended sign-in goes on (the handler signs the person out); any other failure of this extra read (Code's refusal, an answer that does not read, a connection that failed) is "unchecked", never a failed page.
     if (error instanceof SignInEnded) throw error;
@@ -263,7 +290,7 @@ const statusRoute: Route = {
     try { rebuilt = checklistAnswer(got.value, at.project); } catch (error) { if (error instanceof Unreadable) return A.unavailable; throw error; }
     // The company is Code's live access check's, never the browser's. A read that throws is "cannot tell" (null), which changes nothing.
     const connected = await agentAiConnected(context, at.companyId).catch(() => null);
-    return { status: 200, body: withModelCallFact(rebuilt, connected) };
+    return { status: 200, body: withModelCallFact(withEnvironmentFact(rebuilt, await readEnvironmentReady(context, at.project)), connected) };
   },
 };
 
@@ -283,19 +310,4 @@ const skipRoute: Route = {
   },
 };
 
-const journalRoute: Route = {
-  method: "GET", path: /^\/projects\/([^/]+)\/setup-agent\/journal$/u,
-  answer: async (context) => {
-    const at = await scope(context);
-    if ("refusal" in at) return at.refusal;
-    // Only `after`, once, a whole number from 0 to 400 (Code's bound); nothing else is forwarded.
-    const keys = [...context.query.keys()];
-    const after = context.query.get("after");
-    if (keys.some((key) => key !== "after") || keys.length > 1 || (after !== null && !/^(?:0|[1-9][0-9]{0,2})$/u.test(after)) || (after !== null && Number(after) > 400)) return A.invalid;
-    const got = await fromCode(context, "run", runPath(at.project, `/journal${after === null ? "" : `?after=${after}`}`));
-    if ("refusal" in got) return got.refusal;
-    return journalOk(got.value) ? { status: 200, body: got.value } : A.unavailable;
-  },
-};
-
-export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute, journalRoute];
+export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute];
