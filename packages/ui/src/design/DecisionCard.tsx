@@ -33,6 +33,8 @@ const REASON_WORDS: Record<DecisionRejectReason, string> = { wrong_problem: "Wro
 /** A swipe right this far (and mostly sideways) approves a LOW card on a phone. The buttons always work; the swipe is a shortcut and never exists above low. */
 export const SWIPE_APPROVE_PX = 120;
 
+/** The instant a decision was sent, read when the person acts (an event), never while the card renders. */
+const decidedAt = (): number => Date.now();
 type SettledOutcome = "approved" | "rejected" | "changes_requested";
 /** What the card says once the person has decided it: who, when, and what Rovara does next. The card has no buttons left to press. */
 export function settledWords(kind: ReadDecision["card"]["kind"], outcome: SettledOutcome, at: number): { title: string; next: string } {
@@ -152,7 +154,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  }
  const settle = (result: DecisionResult) => {
   // A card with tabs is several approvals (requirements, then design): it stays for the next one; the page that holds it reads the cards again.
-  if (result.kind === "decided") { if (tabs === undefined) setSettled({ digest, outcome: result.outcome, at: Date.now() });return; }
+  if (result.kind === "decided") { if (tabs === undefined) setSettled({ digest, outcome: result.outcome, at: decidedAt() });return; }
   // A merge always asks once more, naming what it merges and where (WEB-1); only Confirm goes on to the confirmation page.
   if (result.confirmUrl !== undefined && result.merging !== undefined && result.merging.length > 0) { setConfirming({ url: result.confirmUrl, merging: result.merging });return; }
   if (result.confirmUrl !== undefined) { const url = result.confirmUrl;setNote(<p role="status">Nothing is decided yet. <Button variant="quiet" onClick={() => host.openExternal(url)}>Confirm on the next page</Button></p>); }
@@ -180,7 +182,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   if (reasonText === undefined || actions.onRequestChanges === undefined) return;
   const ids = requestChangesCommentIds(decision.choices, pick, card);
   const result = await (ids === undefined ? actions.onRequestChanges(reasonText) : actions.onRequestChanges(reasonText, ids));
-  if (result.kind === "decided") { setChanges("");if (tabs === undefined) setSettled({ digest, outcome: "changes_requested", at: Date.now() });else setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
+  if (result.kind === "decided") { setChanges("");if (tabs === undefined) setSettled({ digest, outcome: "changes_requested", at: decidedAt() });else setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
  });
  const rejectControl = canReject && !authorityRefused && <details className="rv-decision-reject"><summary>Not now</summary><ul>{DECISION_REJECT_REASONS.filter(reason => card.rejectReasons.includes(reason)).map(reason => <li key={reason}><Button variant="quiet" busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { settle(await actions.onReject(reason)); }); }}>{REASON_WORDS[reason]}</Button></li>)}</ul></details>;
  const changesBox = !authorityRefused && canRequestChanges && <details className="rv-decision-changes"><summary>{DECISION_LABELS.requestChanges}</summary>
