@@ -296,6 +296,12 @@ export function stepOf(task: ReadTask): Step {
  return task.status === "SUCCEEDED" ? "proof" : "build";
 }
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
+/**
+ * Whether the task's change is merged, read the way the work list reads it: the workflow reached MERGED, either outcome word says MERGED, or a pull request is merged (a task, or a list row, that leaves a field out reads as not merged on it). A task Code closes by itself once its pull request merges reads
+ * CLOSED (its stage no longer says MERGED), and it is still a merged task: "Merged", not "Stopped" (a pull request closed without merging is not one).
+ */
+export const taskMerged = (task: { workflow?: { stage?: unknown; outcome?: unknown } | undefined; outcome?: unknown; pullRequests?: ReadonlyArray<{ state?: unknown }> | undefined }): boolean =>
+ task.workflow?.stage === "MERGED" || task.workflow?.outcome === "MERGED" || task.outcome === "MERGED" || (task.pullRequests ?? []).some(pull => pull.state === "merged");
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
  const kind = decision.card.kind;
  if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick spec" : "Approve spec";
@@ -312,7 +318,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  const none = { need: undefined, waitingSince, stale: false };
  // Understand asked the person questions (Code #1057's round on the row, one still unanswered): the row asks for them, and the list answers them inline.
  if (openRoundOf(task) !== undefined) return { ...base, group: "you", tone: "wait", need: "Answer questions", line: STAGE_WORDS["UNDERSTAND"]!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
- if (step === "merged" || stage === "MERGED" || task.workflow?.outcome === "MERGED" || task.outcome === "MERGED") return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
+ if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if ((task.status === "FAILED" && task.advisoryPlanFailure === undefined) || task.status === "INTERRUPTED" || state === "BLOCKED") {
   const waited = now.getTime() - Date.parse(waitingSince);
