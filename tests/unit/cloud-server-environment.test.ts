@@ -122,6 +122,23 @@ describe("Environment routes: the Get ready run", () => {
     const whole = (await RUN_READ!.answer(context({ ...view, repos: [{ repo: "api", readiness: { key: "ready", words: "R", detail: "d" }, draft: { install: [{ text: "npm ci" }], checks: [] } }] }).ctx)).body as { repos: Array<{ draft?: { damaged: boolean } }> };
     expect(whole.repos[0]!.draft?.damaged).toBe(false);
   });
+  it("start: Try again for one repository sends repos and only, once; skip: sends the person's choice once, refuses any other body, and an answer that does not read is an unknown outcome", async () => {
+    const SKIP = ENVIRONMENT_ROUTES.slice(3)[4]!;
+    const body = { requestId: id, continueOf: "t1", repos: ["api"], only: true };
+    const started = context({ sessionId: "s", taskId: "t", repos: [] }, { body });
+    expect((await RUN_START!.answer(started.ctx)).status).toBe(200);
+    expect(started.json).toHaveBeenCalledWith(started.session, "/v1/dev/projects/payments/environment/session", { method: "POST", body });
+    for (const bad of [{ ...body, only: false }, { ...body, only: "yes" }]) { const c = context({}, { body: bad }); expect((await RUN_START!.answer(c.ctx)).status).toBe(400); expect(c.json).not.toHaveBeenCalled(); }
+    expect(SKIP.path.test("/projects/payments/environment/session/skip")).toBe(true);
+    const kept = context({ repo: "api", skipped: true, more: 1 }, { body: { repo: "api", skipped: true } });
+    expect(await SKIP.answer(kept.ctx)).toMatchObject({ status: 200, body: { repo: "api", skipped: true } });
+    expect(kept.json).toHaveBeenCalledTimes(1);
+    expect(kept.json).toHaveBeenCalledWith(kept.session, "/v1/dev/projects/payments/environment/session/skip", { method: "POST", body: { repo: "api", skipped: true } });
+    for (const bad of [{}, { repo: "api" }, { repo: "api", skipped: true, extra: 1 }, { repo: "../x", skipped: true }]) { const c = context({}, { body: bad }); expect((await SKIP.answer(c.ctx)).status).toBe(400); expect(c.json).not.toHaveBeenCalled(); }
+    expect(await SKIP.answer(context({ nope: true }, { body: { repo: "api", skipped: false } }).ctx)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE" } } });
+    const refused = context(() => { throw new CodeError(400, { error: { code: "CONFIG_INVALID", message: "That repository is not waiting for a package token in the project's last run." } }); }, { body: { repo: "api", skipped: true } });
+    await expect(SKIP.answer(refused.ctx)).rejects.toMatchObject({ status: 400 });
+  });
   it("journal: asks for the entries after a number, and refuses anything that is not a number", async () => {
     const c = context({ entries: [{ n: 1, command: "npm ci", exitCode: 0 }], hosts: [] }, { query: "after=3" });
     expect((await RUN_JOURNAL!.answer(c.ctx)).status).toBe(200);

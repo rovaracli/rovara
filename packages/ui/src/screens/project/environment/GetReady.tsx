@@ -5,12 +5,13 @@ import { useState } from "react";
 import { Alert, Button, Group, List, Paper, Stack, Text, Title } from "@mantine/core";
 import { environmentSaveFromDraft, serves2, type EnvironmentRepoView, type EnvironmentView, type RunRepoView, type RunView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
-import { saveOutcomeUnknown, useRunJournal, useRunControls, useSaveEnvironment } from "../../../api/environment.js";
+import { saveOutcomeUnknown, useRunJournal, useRunControls, useSaveEnvironment, type StartMore } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
 import { RUN, RUN_TONE, WORDS, sourceWords } from "./environment-text.js";
+import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
 const writable = (env: EnvironmentRepoView | undefined) => env !== undefined && (env.state === "set_up" || env.state === "not_set_up");
@@ -60,7 +61,7 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
 
 /** What happened to a repository's save in this panel. `newer`: a refusal said a newer setup is saved, so nothing is saved here until the person has read it in Review. */
 type Result = { kind: "saved" } | { kind: "error"; message: string } | { kind: "unknown" } | { kind: "newer"; message: string };
-export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, continuing, continueError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; continueError?: string | undefined; onContinue: (more: { continueOf: string; note?: string }) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
+export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, continuing, continuingRepo, continueError, tryAgainError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; /** The one repository a press in flight (or the last press) was for (Try again), if any. */ continuingRepo?: string | undefined; continueError?: string | undefined; /** The refusal of the last Try again (for continuingRepo). */ tryAgainError?: string | undefined; onContinue: (more: StartMore) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
  const controls = useRunControls(project), save = useSaveEnvironment(project);
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
  const running = view.status === "running", envOf = (name: string) => env.repos.find(one => one.repo === name);
@@ -112,7 +113,14 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
        {repo.draft.checks.map(check => <Text key={check.id} size="sm">Check <VisibleText text={check.label} />: <code><VisibleText text={check.text} /></code> <Text span c="dimmed">{[sourceWords(check.source), check.result === undefined ? undefined : RUN.checkResult(check.result.status, check.result.seconds)].filter(part => part !== undefined).join(", ")}</Text></Text>)}
        {repo.draft.damaged === true && <Text size="sm" c="dimmed" data-testid={`run-damaged-${repo.repo}`}>{RUN.damaged}</Text>}
       </Stack>)}
-      {repo.asks.map((ask, index) => <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
+      {repo.asks.map((ask, index) => ask.kind === "token" && ask.detail !== undefined
+       // A package token the repository needs, in Code's words, with the form to add it here (company owner or admin, GitHub Packages), Try again (this repository only) and Skip for now (kept by Code).
+       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={ask.why ?? RUN.asks["token"]!} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
+          trying={continuing && continuingRepo === repo.repo} busy={continuing || controls.skip.isPending || disabled} tryError={continuingRepo === repo.repo ? tryAgainError : undefined}
+          onTryAgain={() => { if (view.taskId !== undefined) onContinue({ continueOf: view.taskId, repos: [repo.repo] }); }}
+          skipPending={controls.skip.isPending && controls.skip.variables?.repo === repo.repo} skipError={controls.skip.isError && controls.skip.variables?.repo === repo.repo ? (controls.skip.error instanceof ApiError ? controls.skip.error.message : RUN.skipFailed) : undefined}
+          onSkip={skipped => { controls.skip.mutate({ repo: repo.repo, skipped }); }} />
+       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
       {repo.notes.map((note, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={note} /></Text>)}
       {(repo.carriedFrom !== undefined || stillWorks || repo.change === "differs_from_saved") && <Group gap="xs" data-testid={`run-chips-${repo.repo}`}>
        {repo.carriedFrom !== undefined && <Text size="xs" c="dimmed" data-testid={`run-kept-${repo.repo}`}>{RUN.kept}</Text>}
@@ -133,7 +141,7 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
    })}</Stack>
    {canEdit && <MessageBox project={project} view={view} />}
    {view.report !== undefined && !running && <ReportBlock report={view.report} />}
-   {canEdit && <ContinueBar view={view} disabled={disabled} pending={continuing} error={continueError} onContinue={onContinue} />}
+   {canEdit && <ContinueBar view={view} disabled={disabled || continuing} pending={continuing && continuingRepo === undefined} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>
     : <Text size="sm" role="status" data-testid="run-waiting">{RUN.waitingAdmin}</Text>)}

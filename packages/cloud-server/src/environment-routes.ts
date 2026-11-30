@@ -3,12 +3,13 @@
 //   PUT /v1/web/projects/{p}/environment/{repo}   -> Code PUT /v1/dev/projects/{p}/environment/{repo}
 //   GET /v1/web/projects/{p}/environment/scan?repo=<name> -> Code GET /v1/dev/projects/{p}/environment/scan?repo=<name>   (one repository per call)
 //   GET|POST /v1/web/projects/{p}/environment/session, POST .../session/stop, GET .../session/journal?after=n -> Code's same paths under /v1/dev (the Get ready run)
+//   POST /v1/web/projects/{p}/environment/session/skip {repo, skipped} -> Code POST .../session/skip (the person's "Skip for now" for a repository that waits for a package token; Code keeps it)
 //   POST /v1/web/projects/{p}/environment/session/message {requestId, text} -> Code POST /v1/app/sessions/{session}/messages {requestId, kind: "steer", text}   (PR2b: a message to the run that is going; the session id is the one Code's own read of the run names)
 // Cloud calls Code as the signed-in person and adds no rule of its own: who may save, the stale check, the line limits and the refusal of secrets are Code's, and Code's refusal (status, code, sentence) passes through
 // unchanged, so the person reads Code's words. Cloud only (1) refuses a body that is not the SHAPE of a save (the rules inside it are Code's to judge), and (2) refuses to hand on an answer it cannot read: that is a 502, never a guess. An unknown outcome of the PUT
 // (Code did not answer) passes through as Code's client made it, and the PUT is never sent twice.
 import { z } from "zod";
-import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
+import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunSkipBodySchema, RunSkippedReaderSchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { codeOutcomeUnknown } from "./code-client.js";
 import { CODE_NO_SESSION, codeSessionOf, refusalOf } from "./core-task-actions.js";
 import type { Route, RouteAnswer } from "./routes.js";
@@ -74,6 +75,20 @@ const RUN_ROUTES: readonly Route[] = [
       if (!/^\d{1,9}$/u.test(after)) return failure(400, "CONFIG_INVALID", "The request is not valid.");
       const journal = RunJournalReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/journal?after=${after}`));
       return journal.success ? { status: 200, body: journal.data } : UNREADABLE;
+    },
+  },
+  {
+    method: "POST", path: /^\/projects\/([^/]+)\/environment\/session\/skip$/u,
+    async answer({ client, session, params, body }) {
+      const project = params[0]!;
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      const request = RunSkipBodySchema.safeParse(body);
+      if (!request.success) return failure(400, "CONFIG_INVALID", "The request is not valid.");
+      const skipped = RunSkippedReaderSchema.safeParse(await client.json<unknown>(session, `${base(project)}/session/skip`, { method: "POST", body: request.data }));
+      if (skipped.success) return { status: 200, body: skipped.data };
+      // Code answered 2xx, so the choice was kept: an answer that does not read is an unknown outcome.
+      const unknown = codeOutcomeUnknown();
+      return { status: unknown.status, body: unknown.body };
     },
   },
   {
