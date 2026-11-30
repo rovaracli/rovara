@@ -482,7 +482,7 @@ export interface ArchiveProjectResponse { receipt: JsonObject; replayed: boolean
  */
 /** `GET /v1/dev/company/egress-addresses` (L4-EGR; Code company-egress-addresses.ts): Rovara's outbound addresses, up to 4 distinct public IPv4 addresses, empty where this install has none yet. */
 export interface CompanyEgressAddressesView { addresses: string[] }
-export interface CompanyEngineModelView { model: string | null; source: "company" | "install"; offered: string[]; preselect: string }
+export interface CompanyEngineModelView { model: string | null; source: "company" | "install"; /** Only when the company chose no model and its sources cannot run the install default: that default, which `model` (the best offered) replaces. */ defaultNotOffered?: string; offered: string[]; preselect: string }
 /** A model id, or null to clear the company's own (the install default applies again). Nothing else. */
 export interface PutCompanyEngineModelRequest { model: string | null }
 /**

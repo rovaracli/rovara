@@ -13,6 +13,7 @@ import { Money } from "../../../design/Money.js";
 import { SecretField } from "../../../design/SecretField.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
+import { modelSourcesSnapshot } from "../models/source-order.js";
 import { AdminSection, NotConnected } from "../parts.js";
 import { useAdminContext } from "../AdminLayout.js";
 import { useConnectionChange } from "../ai-spending/connection-change.js";
@@ -36,9 +37,15 @@ function Settings({ settings, reload }: { settings: LearningAiRead; reload: () =
  const { busy, notice } = change;
  // The card the person last pressed in shows the result beside its buttons; a result with no card (a Check on load) shows in the first card.
  const [acted, setActed] = useState<LearningProvider>();
+ // The provider whose key was just saved: its card says what happens next (a saved key alone does not make tasks run on it).
+ const [saved, setSaved] = useState<LearningProvider>();
+ // Whether a saved key's source is in the order: a key is used only when it is.
+ const sources = useAdminRead("key-source-order", "/v1/app/org/model-sources", modelSourcesSnapshot, { stable: true });
  async function send(method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) {
   if (typeof body["provider"] === "string") setActed(body["provider"] as LearningProvider);
   if (await change.send(method, body, done)) {
+   setSaved(method === "PUT" ? body["provider"] as LearningProvider : undefined);
+   void sources.refetch();
    await query.invalidateQueries({ queryKey: ["ai-spend", context.orgId, context.developerId, context.role, "agent-ai"], exact: true });
    await query.invalidateQueries({ queryKey: ["admin", "lane-c", "learning-ai"] }); reload();
   }
@@ -46,7 +53,7 @@ function Settings({ settings, reload }: { settings: LearningAiRead; reload: () =
  const noticeCard = acted !== undefined && settings.listed.includes(acted) ? acted : settings.listed[0];
  const reasons = new Map(settings.pauseReasons.map(r => [r.reason, r.message]));
  return <>
-  {settings.listed.map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} locked={change.held} send={send}
+  {settings.listed.map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send}
    notice={provider === noticeCard && !change.held ? notice : undefined} held={<HeldConnection change={change} checkLabel={provider === "gemini" ? "Check Gemini key" : `Check ${LEARNING_PROVIDER_LABELS[provider].replace(" (agents only)", "")} key`} showNotice={provider === noticeCard} />} />)}
   <AdminSection title="Lessons" note={settings.pausedNow.length === 0 ? "No pause reported; model readiness is checked separately" : "Paused"}>
    {settings.learningCap === undefined ? <p>The learning cap isn't readable here.</p>
@@ -57,7 +64,10 @@ function Settings({ settings, reload }: { settings: LearningAiRead; reload: () =
  </>;
 }
 
-function Account({ provider, settings, busy, locked, send, notice, held }: { provider: LearningProvider; settings: LearningAiRead; busy: boolean; locked: boolean; notice: { ok: boolean; text: string } | undefined; held: ReactNode; send: (method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) => Promise<void> }) {
+const KEY_SOURCE: Partial<Record<LearningProvider, string>> = { anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key" };
+/** Whether a provider's key is in the source order; undefined for a provider that is no source (Gemini) or while the order is unread. */
+const orderOf = (provider: LearningProvider, order: readonly string[] | undefined): "in" | "out" | undefined => KEY_SOURCE[provider] === undefined || order === undefined ? undefined : order.includes(KEY_SOURCE[provider]) ? "in" : "out";
+function Account({ provider, settings, busy, locked, send, notice, held, order }: { provider: LearningProvider; settings: LearningAiRead; busy: boolean; order: "in" | "out" | undefined; locked: boolean; notice: { ok: boolean; text: string } | undefined; held: ReactNode; send: (method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) => Promise<void> }) {
  const a = settings.accounts[provider], title = LEARNING_PROVIDER_LABELS[provider], label = title.replace(" (agents only)", ""), removed = settings.removed.find(r => r.provider === provider);
  return <AdminSection title={title} note={a.connected ? (a.refusedAt === undefined ? "Connected" : "Refused") : "Not connected"}>
   {a.connected ? <p>A key is connected{a.updatedAt === undefined ? "" : `, last changed ${when(a.updatedAt)}`}. It is never shown here.{a.refusedAt === undefined ? "" : ` ${label} refused it at ${when(a.refusedAt)}: replace it.`}</p>
@@ -65,6 +75,7 @@ function Account({ provider, settings, busy, locked, send, notice, held }: { pro
   {provider === "openrouter" && <p className="rv-muted">Your agents use this key when you choose OpenRouter as their AI source (<Link to="/app/admin/ai-spending">AI and spending &gt; AI source order</Link>). Lessons and answers don't use it.</p>}
   {held}
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
+  {order !== undefined && notice?.ok === true && <p data-testid="key-in-order">{order === "in" ? "This key is in the order, so tasks can use it." : "This key is not in the order, so tasks won't use it. Use Change order to add it."}</p>}
   <fieldset disabled={busy || locked} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
   <SecretField label={a.connected ? `Replace the ${label} key` : `Paste the ${label} key`} submitLabel={a.connected ? "Replace key" : "Connect key"} allowFile validate={value => keyWhitespaceHint(value) ?? wrongProviderKeyHint(provider, value, settings.listed)} onSubmit={value => send("PUT", { provider, key: value.trim() }, a.connected ? "Key replaced." : "Key connected.")} />
   {a.connected && <p><Button busy={busy} variant="danger" onClick={() => { void send("DELETE", { provider }, `${label} key removed.`); }}>Remove {label} key</Button></p>}

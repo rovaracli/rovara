@@ -37,11 +37,8 @@
 .rv-stream .rv-session-header{margin-bottom:0;padding-bottom:var(--rv-space-2)}
 .rv-stream .rv-session-header h1{font-size:var(--rv-font-xl);letter-spacing:-.01em}
 .rv-stream .rv-session-facts{margin-top:var(--rv-space-2)}
-/* One quiet "···" menu holds Follow, Share, Stop and Close task on every screen size; Details stays a plain link beside it. */
+/* One "Task actions" menu holds Follow, Share, Stop and Close task on every screen size; Details stays a plain link beside it. */
 .rv-stream .rv-controls-overflow{display:block}.rv-stream .rv-controls-inline{display:none}
-.rv-stream .rv-controls-overflow button{font-size:0;width:36px;min-width:36px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent}
-.rv-stream .rv-controls-overflow button:hover{background:var(--rv-bg-sunken)}
-.rv-stream .rv-controls-overflow button::before{font-size:var(--rv-font-lg);letter-spacing:.12em;content:"\00b7\00b7\00b7" / ""}
 
 /* The session's list: Plan, Changes, Checks, Pull request, Activity, People and the full task page. */
 .rv-rail-where{margin:0 0 var(--rv-space-2);color:var(--rv-text-muted);font-size:var(--rv-font-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

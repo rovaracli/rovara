@@ -1,5 +1,6 @@
 import { DecisionFrame } from "../../design/DecisionFrame.js";
 import { actionSubject, runActionPress, recoverActionBasis, answerHeld, isCsrfFailure, isFinalActionRefusal, type ActionSubject } from "../../safe-action.js";
+import { paths } from "../../paths.js";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTaskPagePolicy } from "./task-page-policy.js";
 import { StatusChip } from "../../design/StatusChip.js";
@@ -367,6 +368,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  return <DecisionFrame as="section" title={headline ?? "Merge"} titleClassName="rv-merge-state" actions={null} aria-label="Merge" aria-labelledby={undefined} className="rv-merge rv-merge-frame" data-state={kind} aria-busy={readiness.isFetching || undefined}>
   <header className="rv-merge-head">{!taskPage && <MergeChip tone={tone}>{chipWords}</MergeChip>}
    {lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
+   {/* Code gives only a sentence for why a merge is not ready. When that sentence is all there is, say how a repository's checks are made readable, since that is the one reason a person can fix without asking us. */}
+   {kind === "not_ready" && blockers.length === 0 && view?.message !== undefined && <p data-testid="merge-checks-help">If the reason is that Rovara can't read this repository's checks: a GitHub organization owner can approve the Rovara GitHub App's checks permission (GitHub, Settings, Installed GitHub Apps, Rovara, Configure, Checks, at least read access). <a href={paths.admin.connections}>Open Connections</a></p>}
    {kind === "ready" && readAt !== undefined && <p className="rv-merge-muted">Merge check read at <Clock at={readAt} />.</p>}</header>
   {blockers.length > 0 && <div className="rv-merge-blockers" role="group" aria-label="Blocked results">{blockers.map(blocker => <div className="rv-merge-gap" key={blocker.pull + blocker.label}><div><h4>{blocker.label} <StatusChip state={blocker.label === "Checks" ? "failed" : "blocked"} /></h4><p>{typeof blocker.words === "string" ? <VisibleText text={blocker.words} /> : blocker.words}</p>{blocker.label === "Checks" && <p className="rv-merge-held">Retry this check <HeldState /></p>}</div>{blocker.url !== undefined && <a className="rv-button" href={blocker.label === "Checks" ? blocker.url + "/checks" : blocker.url} target="_blank" rel="noopener noreferrer">{blocker.label === "Checks" ? "Open the failing check" : blocker.label === "Review" ? "Open the review" : "Open on GitHub"}</a>}</div>)}</div>}
   {/* ONE "Check again" (it only reads): the primary one under the explanation when the head changed, the quiet one under the blockers otherwise. */}

@@ -21,10 +21,10 @@ import { TASKS } from "./support/work-fixture.js";
 const features = { localAgents: true, usage: true, admin: true, chains: false, notices: false, describe: false };
 const projects = ["web", "api", "billing", "search", "mobile", "docs", "infra"].map(name => ({ name, agents: [] }));
 const nav: AppNav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya Raman", orgRole: "owner" }, org: { name: "Acme" }, homeCount: 0, projects, shared: { agents: [], sessions: [] }, features });
-function shell(options: { storage?: Record<string, string>; respond?: (r: ApiRequest) => ApiResponse } = {}) {
+function shell(options: { storage?: Record<string, string>; respond?: (r: ApiRequest) => ApiResponse; seed?: AppNav } = {}) {
  const f = fakeHost(async r => options.respond?.(r) ?? (r.path === "/v1/app/sessions" ? { status: 200, body: { tasks: TASKS } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } }));
  for (const [key, value] of Object.entries(options.storage ?? {})) f.host.storage.set(key, value);
- const query = createQueryClient();query.setQueryData(["nav"], nav);
+ const query = createQueryClient();query.setQueryData(["nav"], options.seed ?? nav);
  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/account"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...ui, ...f, router, close: () => { ui.unmount();router.dispose();query.clear(); } };
@@ -55,6 +55,12 @@ it("lists the person's active work under Workspace, newest first, and leaves fin
  expect(titles).not.toContain("Add request IDs to eval logs");
  // A task with its own session opens there; the others open on the task id.
  expect(list[3]!.getAttribute("href")).toBe("/app/sessions/ses_qqqqqqqqqqqqqqqqqqqq");expect(list[0]!.getAttribute("href")).toBe("/app/sessions/11111111-1111-4111-8111-111111111111");f.close();
+});
+it("opens on a nav with no Home count, then shows how many things wait from Home's own read (and reads Home only then)", async () => {
+ const bare: AppNav = { ...nav };delete bare.homeCount;
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 2 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : { status: 200, body: { tasks: TASKS } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByRole("link", { name: "Home, 2 waiting" })).toBeTruthy();f.close();
 });
 it("keeps Workspace quiet when Code does not serve the task list", async () => {
  const f = shell({ respond: r => r.path === "/v1/app/sessions" ? { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "Not available yet." } } } : { status: 200, body: nav } });

@@ -30,8 +30,9 @@ export const checklistAbsent = (error: unknown) => error instanceof ApiError && 
  */
 export type ChecklistRow = "repos" | "aiAndSpend" | "invites" | "firstTask";
 const SHOWN_ROWS: readonly ChecklistRow[] = ["repos", "aiAndSpend", "invites", "firstTask"];
+/** The percent is Code's own reading (done and skipped rows); `next` is the first required row still open, and is undefined when only the optional Invite row is left. */
 export function checklistProgress(data: ProjectSetupChecklist): { done: number; total: number; percent: number; next: ChecklistRow | undefined } {
- const finished = (row: ChecklistRow) => data[row].state === "done" || data[row].state === "skipped";
+  const finished = (row: ChecklistRow) => data[row].state === "done" || data[row].state === "skipped";
  const done = SHOWN_ROWS.filter(finished).length;
  return { done, total: SHOWN_ROWS.length, percent: Math.round(done * 100 / SHOWN_ROWS.length), next: SHOWN_ROWS.find(row => !finished(row) && row !== "invites") };
 }

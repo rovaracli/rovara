@@ -158,6 +158,14 @@ it("answers a full workspace limit with the person's open tasks as links with a 
  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
  fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
+it("a start refused because no model the company's AI sources offer can run it shows Code's words and a link to Change a model", async () => {
+ const words = "This company's model isn't offered by its AI sources now. Choose another model.";
+ const f = setup(undefined, { send: async () => ({ status: 403, body: { error: { code: "MODEL_NOT_ALLOWED", message: words } } }) });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ const alert = await screen.findByTestId("start-work-error");
+ expect(alert.textContent).toContain(words);
+ expect(within(alert).getByRole("link", { name: "Change a model" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");f.close();
+});
 it("offers no Close for a task the person does not own, and says so when none can be closed from here", async () => {
  const f = setup(undefined, { send: async () => LIMIT, get: request => request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles: [liveFixture({ actions: ["watch"] })] } } : undefined });
  fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));

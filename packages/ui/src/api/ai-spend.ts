@@ -17,6 +17,8 @@ export interface EngineModelRead {
  model: string | null;
  /** "company" once the company saved its own model; "install" while it follows this Rovara's default. */
  source: "company" | "install";
+ /** Only when the company chose no model and its sources cannot run this Rovara's default: that default, which `model` (the best offered) replaces. */
+ defaultNotOffered?: string;
  /** The models the company's gateway offers it now, best first. */
  offered: string[];
  /** The model the picker starts on. */
@@ -26,10 +28,11 @@ export interface EngineModelRead {
 }
 export function readEngineModel(body: unknown): EngineModelRead {
  if (!isRecord(body)) throw new Error("not the company's AI model");
- const { model, source, offered, preselect, canChange } = body;
+ const { model, source, offered, preselect, canChange, defaultNotOffered } = body;
  if (!(model === null || (typeof model === "string" && MODEL_ID.test(model))) || (source !== "company" && source !== "install") || typeof canChange !== "boolean") throw new Error("not the company's AI model");
  if (!Array.isArray(offered) || offered.length === 0 || !offered.every(id => typeof id === "string" && MODEL_ID.test(id)) || typeof preselect !== "string" || !offered.includes(preselect)) throw new Error("not the company's AI model");
- return { model, source, offered: (offered as string[]).slice(), preselect, canChange };
+ if (defaultNotOffered !== undefined && !(typeof defaultNotOffered === "string" && MODEL_ID.test(defaultNotOffered))) throw new Error("not the company's AI model");
+ return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect, canChange };
 }
 
 export interface SpendLimitsRead {

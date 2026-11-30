@@ -415,6 +415,14 @@ describe("Code's failures (M11, M13, M14)", () => {
     expect(wikiSetupRefusal("build", new CodeError(500, "<html>" + LEAK)).status).toBe(503);
   });
 
+  it("Code's MODEL_NOT_ALLOWED on a wiki build reaches the person in Code's words, not as 'only owners and admins'", () => {
+    const words = "This company's model isn't offered by its AI sources now. Choose another model.";
+    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: words } }))).toEqual({ status: 403, body: { error: { code: "MODEL_NOT_ALLOWED", message: words } } });
+    // A plain 403, or a model refusal with no usable sentence, stays the fixed refusal.
+    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "FORBIDDEN", message: words } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
+    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: "x".repeat(400) } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
+  });
+
   it("a Code body that is not JSON is 'couldn't be read', not a crash", async () => {
     const w = setUp((call) => (call.path.endsWith("/wiki-build") ? new Response("<html>oops " + LEAK + "</html>", { status: 200, headers: { "content-type": "text/html" } }) : undefined));
     const res = await w.send("GET", P("payments", "wiki-build"), await w.as("ada-token"));
