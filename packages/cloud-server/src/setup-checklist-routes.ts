@@ -4,7 +4,8 @@
 //   GET  /v1/app/projects/{p}/setup-status              -> Code GET  /v1/dev/client/projects/{p}/setup-status          (#841; any member of the company)
 //   PUT  /v1/app/projects/{p}/setup-status/skips        -> Code PUT  /v1/dev/client/projects/{p}/setup-status/skips    (#841; owner/admin or project admin)
 //   GET  /v1/app/projects/{p}/setup-agent/journal?after=n  -> Code GET .../setup-agent/journal?after=n                   (a task page's site notice reads it)
-//   The setup run itself (start, stop, confirm, discard, decide, host-decide, the run read, eval-none) is not here any more: the Setup tab that called it was removed (owner 2026-11-29).
+//   POST /v1/app/projects/{p}/setup-agent/host-decide {requestId, host, outcome, seen, reason?} -> Code POST .../setup-agent/host-decide (Allow / Don't allow for an address a Get ready run asked for; Code decides who may: a company owner or admin, or the project's administrator)
+//   The rest of the setup run (start, stop, confirm, discard, decide, the run read, eval-none) is not here any more: the Setup tab that called it was removed (owner 2026-11-29).
 //
 // Rules:
 //   - Code decides who may read and change (its live company role and project grant). Cloud adds no rule that could widen that; it only refuses earlier:
@@ -298,4 +299,73 @@ const journalRoute: Route = {
   },
 };
 
-export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute, journalRoute];
+// ---- the address a setup run asked for: allow or refuse (Code's host-decide; ALLOW-ON-GET-READY, owner 2026-11-30) --------------------------------------------------------------------------------
+
+/** Code's fixed sentences for an address decision's refusals (setup-run-routes.ts, setup-approval.ts). A Code message is passed on only when it is exactly one of these, and then as this file's copy of it. */
+export const SETUP_HOST_CODE_WORDS: readonly string[] = Object.freeze([
+  // Code's own sentence still names only a company owner or admin; since NETWORK-B a project's administrator may decide too, so it is said in Cloud's words below (the same for a Code on the older "website" words).
+  "An address for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
+  "A website for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
+  "That address is not waiting for a decision any more. Open the project's setup again.",
+  "That website is not waiting for a decision any more. Open the project's setup again.",
+  "Your approval could not be proved just now, so nothing was decided. Try again.",
+]);
+export const SETUP_HOST_WORDS = Object.freeze({
+  cannotDecide: "An address for a setup run changes what the project's code can reach, so only a company owner or admin, or the project's administrator, can allow or refuse it.",
+  notWaiting: "That address is not waiting for a decision any more. Open the project's setup again.",
+  notProved: "Your approval could not be proved just now, so nothing was decided. Try again.",
+  notYet: "Allowing an address isn't available on this Rovara yet.",
+  conflict: "This was already sent. Refresh to see where the setup stands.",
+  audit: "The record of this change could not be written, so nothing was done. Try again.",
+});
+const HW = SETUP_HOST_WORDS;
+const HOST_SAID = new Map<string, string>([
+  [SETUP_HOST_CODE_WORDS[0]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[1]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[2]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[3]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[4]!, HW.notProved],
+]);
+
+export interface HostDecideBody { requestId: string; host: string; outcome: "approve" | "reject"; seen: { revision: number; artifactDigest: string }; reason?: string }
+/** The browser's address decision, strictly: the id Code offered, the host, the answer, the revision and digest the person saw, and an optional reason. Nothing else. */
+export function hostDecideBody(value: unknown): HostDecideBody | undefined {
+  if (!plain(value) || Object.keys(value).some((key) => key !== "requestId" && key !== "host" && key !== "outcome" && key !== "seen" && key !== "reason")) return undefined;
+  const seen = value["seen"], reason = value["reason"];
+  if (typeof value["requestId"] !== "string" || !HOST_REQUEST_ID.test(value["requestId"]) || typeof value["host"] !== "string" || !HOST_NAME.test(value["host"]) || !oneOf(value["outcome"], ["approve", "reject"] as const)) return undefined;
+  if (!plain(seen) || Object.keys(seen).length !== 2 || !whole(seen["revision"], 1) || typeof seen["artifactDigest"] !== "string" || !HEX64.test(seen["artifactDigest"])) return undefined;
+  if (reason !== undefined && !(typeof reason === "string" && reason.length <= 500 && !CONTROL.test(reason))) return undefined;
+  return { requestId: value["requestId"], host: value["host"], outcome: value["outcome"], seen: { revision: seen["revision"], artifactDigest: seen["artifactDigest"] }, ...(reason === undefined ? {} : { reason }) };
+}
+/** Code's refusal of an address decision in Cloud's fixed words: a Code sentence only when it is exactly a fixed one (then as this file's copy), else by code and status. Never the browser's or Code's other text. */
+export function hostRefusal(error: CodeError): RouteAnswer {
+  if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
+  const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
+  const code = body?.["code"], said = typeof body?.["message"] === "string" ? HOST_SAID.get(body["message"]) : undefined;
+  if (error.status === 404) return code === "NOT_FOUND" && body?.["message"] === "route not found" ? answer(501, "NOT_ON_CODE_YET", HW.notYet) : A.notFound;
+  if (error.status === 403) return answer(403, "FORBIDDEN", said ?? HW.cannotDecide);
+  if (error.status === 400) return A.invalid;
+  if (error.status === 409) return code === "IDEMPOTENCY_CONFLICT" ? answer(409, "IDEMPOTENCY_CONFLICT", HW.conflict) : answer(409, "CHANGE_STALE", said ?? HW.notWaiting);
+  if (error.status === 503 && code === "AUDIT_UNAVAILABLE") return answer(503, "AUDIT_UNAVAILABLE", HW.audit);
+  return A.unavailable;
+}
+
+const hostDecideRoute: Route = {
+  method: "POST", path: /^\/projects\/([^/]+)\/setup-agent\/host-decide$/u,
+  answer: async (context) => {
+    const at = await scope(context);
+    if ("refusal" in at) return at.refusal;
+    const given = hostDecideBody(context.body);
+    if (given === undefined) return A.invalid;
+    let value: unknown;
+    try {
+      value = await context.client.json<unknown>(context.session, runPath(at.project, "/host-decide"), { method: "POST", body: given });
+    } catch (error) {
+      // An ended sign-in is not a CodeError: it reaches the handler, which signs the person out.
+      if (error instanceof CodeError) return hostRefusal(error);
+      throw error;
+    }
+    // The answer must be about THIS project, THIS host and the answer asked for; anything else is unreadable and nothing of it is passed on.
+    if (!plain(value) || value["project"] !== at.project || value["host"] !== given.host || value["decision"] !== (given.outcome === "approve" ? "approved" : "refused") || typeof value["replayed"] !== "boolean") return A.unavailable;
+    console.log(JSON.stringify({ event: "cloud.setup_host_decide", project: at.project, outcome: given.outcome }));
+    return { status: 200, body: { project: at.project, host: given.host, decision: value["decision"], replayed: value["replayed"] } };
+  },
+};
+
+export const SETUP_CHECKLIST_ROUTES: Route[] = [statusRoute, skipRoute, journalRoute, hostDecideRoute];

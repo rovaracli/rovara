@@ -10,7 +10,9 @@ import { isAccessEnded, servedReadState } from "../../../api/served-read.js";
 import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { NotFound } from "../../../shell/NotFound.js";
+import { useHostAsks } from "../../../api/setup-agent.js";
 import { GetReady } from "./GetReady.js";
+import { HostAsks } from "./HostAsks.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
 import { RUN_BUDGET_CENTS } from "@agentx/contracts/web";
@@ -19,6 +21,8 @@ import { RUN, WORDS, headline } from "./environment-text.js";
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 export function EnvironmentTab({ project, canEdit, canStartWork }: { project: string; canEdit: boolean; canStartWork: boolean }) {
  const read = useEnvironment(project), run = useEnvironmentRun(project), controls = useRunControls(project), query = useQueryClient();
+ // The addresses a run asked for (the journal's hostAsks): each is shown in place with Allow / Don't allow, first on the tab, so the inbox card's "Open the setup" lands on it.
+ const hostAsks = useHostAsks(project, run.data?.status === "running");
  const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
  const { data, staleSince } = servedReadState(read);
  // When a run ends, the repositories' read is fetched again: what a repository waits for (a package token) is derived from the run's rows.
@@ -38,6 +42,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
  const continued = controls.start.variables?.continueOf !== undefined, tryingRepo = controls.start.variables?.repos?.[0];
  const startError = controls.start.isError && continued ? (controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed) : undefined;
  return <Stack gap="lg">
+  <HostAsks project={project} read={hostAsks} view={run.data} canEdit={canEdit} continuing={controls.start.isPending} continuingRepo={tryingRepo}
+   onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }} />
   <Paper withBorder component="section" p="lg" data-testid="environment-tab" aria-label={WORDS.title}>
    <Stack gap="md">
     <Group justify="space-between" align="flex-start" wrap="wrap">
@@ -60,7 +66,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
     <RepoTable repos={data.repos} canEdit={canEdit} disabled={stale} onOpen={name => { setSaved(undefined);setOpen({ repo: name }); }} />
    </Stack>
   </Paper>
-  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continuingRepo={tryingRepo} continueError={tryingRepo === undefined ? startError : undefined} tryAgainError={tryingRepo === undefined ? undefined : startError} onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }}
+  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} askedHosts={new Set((hostAsks.data?.hostAsks ?? []).filter(ask => ask.status === "open" || ask.status === "approved").map(ask => ask.host))} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continuingRepo={tryingRepo} continueError={tryingRepo === undefined ? startError : undefined} tryAgainError={tryingRepo === undefined ? undefined : startError} onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }}
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}

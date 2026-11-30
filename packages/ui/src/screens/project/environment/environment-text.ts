@@ -91,3 +91,22 @@ export const RUN = {
  checks: (passed: number, total: number, failed: number, slow: number, notRun: number) => total === 0 ? "No checks" : `${String(passed)} of ${String(total)} ${total === 1 ? "check" : "checks"} passed${failed > 0 ? `, ${String(failed)} failed` : ""}${slow > 0 ? `, ${String(slow)} slow` : ""}${notRun > 0 ? `, ${String(notRun)} not run` : ""}`,
  fix: { ask: "Needs you", update: "Update with Rovara", save: "Save", code_change: "Change the code", continue: "Continue" } as Readonly<Record<string, string>>,
 } as const;
+
+/** The addresses a Get ready run could not reach: Cloud's fixed words (the wildcard and international notes are Code's, PROJECT_ADDRESSES_WORDS; asks are always exact names, so only the international note applies here). */
+export const HOST_ASK = {
+ title: (open: number) => open === 0 ? "Addresses you decided" : open === 1 ? "A blocked address needs your decision" : `${String(open)} blocked addresses need your decision`,
+ from: (path: string, line: number) => `Asked for in ${path}, line ${String(line)}.`,
+ why: "Rovara did not connect to it, because it is not on this project's allowed list yet.",
+ allowMeans: (host: string) => `Allow: this project's machines may reach ${host}. It applies to this project only, and to machines that start after you allow it.`,
+ refuseMeans: "Don't allow: it stays blocked. Getting ready carries on without it and may stop again if it needs it.",
+ international: "An international name: it may look like another name.",
+ allow: "Allow", refuse: "Don't allow",
+ waiting: "Waiting for a company owner or admin, or this project's administrator, to decide.",
+ allowed: "Allowed.", refused: "Not allowed.", youAllowed: "You allowed it.", youRefused: "You did not allow it.",
+ tryAgainHint: "Try again on the repository that asked for it to go on with it.", laterMachines: "Machines that start from now on may reach it.",
+ moved: "Someone already decided this address. The list has been read again.",
+ stale: "Couldn't read the list just now, so nothing was sent. Reconnecting.",
+ noReply: "Rovara didn't hear back, so it doesn't know if your answer was saved.", check: "Check", checking: "Checking",
+ checkFailed: "Couldn't check just now. Nothing more can be decided until this page reads again.",
+ failed: "Couldn't send that. Check before deciding again.",
+} as const;
