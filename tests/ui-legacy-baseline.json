@@ -280,14 +280,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/admin/projects/AllowedWebsites.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/projects/AllowedWebsitesEditor.tsx": {
-      "rvClassNames": 18,
-      "cssImports": 1
-    },
     "packages/ui/src/screens/admin/projects/ArchiveProject.tsx": {
       "rvClassNames": 2,
       "cssImports": 0
@@ -601,7 +593,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/ProjectScreen.tsx": {
-      "rvClassNames": 30,
+      "rvClassNames": 29,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/ProjectSettingsTab.tsx": {

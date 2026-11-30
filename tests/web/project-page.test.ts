@@ -68,14 +68,11 @@ it("focuses the loaded project heading once and leaves an active form alone duri
  const f = setup();const heading = await screen.findByRole("heading", { name: "payments" });await waitFor(() => expect(document.activeElement).toBe(heading));const focus = vi.spyOn(heading, "focus");const input = screen.getByRole("textbox", { name: "What should Rovara Code do?" });input.focus();f.answer(projectFixture({ project: { ...projectFixture().project, description: "Updated project purpose" } }));await f.query.invalidateQueries({ queryKey: ["project", "payments", "overview"] });await screen.findByText("Updated project purpose");expect(document.activeElement).toBe(input);expect(focus).not.toHaveBeenCalled();f.close();
 });
 
-it("offers company-pinned address settings to an own-project maintainer without admin navigation", async () => {
+it("has no address editor on the project page: allowing a site is done where the run asks for it (the Environment tab)", async () => {
  const f = setup({ ...projectFixture(), orgId: "org_aaaaaaaaaaaaaaaaaaaa" });
  await screen.findByRole("heading", { name: "payments" });
- expect(screen.getByRole("button", { name: "Edit allowed addresses" })).toBeTruthy();
+ expect(screen.queryByRole("button", { name: "Edit allowed addresses" })).toBeNull();
  expect(screen.queryByRole("navigation", { name: "Administration" })).toBeNull();f.close();
-});
-it("holds address editing when an older overview has no company pin", async () => {
- const f = setup();await screen.findByRole("heading", { name: "payments" });expect(screen.queryByRole("button", { name: "Edit allowed addresses" })).toBeNull();f.close();
 });
 it("does not offer the Sources tab (no route anywhere), and ?tab=sources opens the Overview", async () => {
  const f = setup(undefined, { path: "/app/projects/payments?tab=sources" });
