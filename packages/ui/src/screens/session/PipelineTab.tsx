@@ -20,14 +20,14 @@ const STAGE_WORDS: Record<string, string> = { UNDERSTAND: "Understand", PLAN: "P
 /** What a starting session is doing before its first stage: Code is preparing the workspace (the repository and its dev container). */
 export const SETTING_UP = "Setting up the workspace: getting the repository and its dev container ready. This usually takes 2 to 3 minutes.";
 const stepWords: Record<string, string> = { pending: "Not started", running: "Working", waiting: "Waiting", done: "Finished", failed: "Failed" };
-export function PipelineTab({ session, task, onComment, receiptInPage = false }: { receiptInPage?: boolean; session: ReadSession; task?: ReadTask | undefined; onComment?: CommentOnPart | undefined }) {
+export function PipelineTab({ session, task, onComment, receiptInPage = false, reviewInPage = false }: { receiptInPage?: boolean; /** The task page draws the review decision at its top. */ reviewInPage?: boolean; session: ReadSession; task?: ReadTask | undefined; onComment?: CommentOnPart | undefined }) {
  const page = useTaskPagePolicy();
  if (session.body.kind === "chain") return <ChainSections session={session} />;
  // While the session is starting, Code is still setting up its workspace: no stage has begun, so none is marked and the page says what is happening.
  const settingUp = session.status === "starting";
  const blockReason = task?.workflow?.state === "BLOCKED" && typeof task.workflow.blockReason === "string" && task.workflow.blockReason !== "" ? task.workflow.blockReason : undefined;
  return <section aria-label="Work progress">{task?.workflow && <><ol className="rv-pipeline" aria-label="Task stages">{STAGES.map(stage => <li key={stage} {...(!settingUp && STAGE_WORDS[task.workflow!.stage] === stage ? { "aria-current": "step" as const } : {})}>{stage}</li>)}</ol><p className="rv-muted" role="status">{settingUp ? SETTING_UP : blockReason === undefined ? workflowStateWords(task.workflow.state) : <VisibleText text={"Stopped: " + taskWords(blockReason, noChangeHasThread(task?.share))} />}</p></>}
- {task && <ReviewChoices session={session} task={task} />}
+ {task && !reviewInPage && <ReviewChoices session={session} task={task} />}
  {task && <ModelFallbackNotes task={task} />}
  {task && <NoChangeSection task={task} />}
  {task?.workflow && <LoadedKnowledgePanel project={session.project} taskId={task.taskId} />}

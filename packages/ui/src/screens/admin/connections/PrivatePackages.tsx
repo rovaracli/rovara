@@ -18,7 +18,7 @@ const SCOPE_HINT = "An npm scope starts with @ and is lower case, for example @y
 const SAVED = "Token saved. Rovara keeps it safe and does not show it again.";
 const TOKEN_HINT = "That doesn't look like a GitHub token. Paste the whole token, with no spaces.";
 
-function Instructions({ connected }: { connected: boolean }) {
+export function Instructions({ connected }: { connected: boolean }) {
  return <Stack gap="xs" data-testid="private-packages-steps">
   <Text>This is a GitHub token that can only read your private packages. Rovara's task machines use it to install the private npm packages your projects depend on. It can't change anything on GitHub. Rovara refuses a token that can do more than read packages.</Text>
   <Text>Ask someone whose GitHub account can see those packages to make it. A machine user for your company is best, so the token keeps working when people leave.</Text>
@@ -37,7 +37,7 @@ function Instructions({ connected }: { connected: boolean }) {
  </Stack>;
 }
 
-function TokenForm({ line, label, onDone, onFailed, onCancel }: { line: PackageTokenStatus; label: "Connect" | "Replace token"; onDone: (status: PackageTokenStatus) => void; onFailed: (error: unknown) => void; onCancel?: (() => void) | undefined }) {
+export function TokenForm({ line, label, onDone, onFailed, onCancel }: { line: PackageTokenStatus; label: "Connect" | "Replace token"; onDone: (status: PackageTokenStatus) => void; onFailed: (error: unknown) => void; onCancel?: (() => void) | undefined }) {
  const api = usePackageTokensApi();
  const [token, setToken] = useState(""), [scopes, setScopes] = useState<string[]>(line.state !== "not_set" ? line.scopes : []), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string>();
  const requestId = useRef<string | undefined>(undefined);
@@ -124,4 +124,28 @@ export function PrivatePackages() {
   {said !== undefined && <Alert color="green" role="status" tabIndex={-1} ref={result} data-testid="private-packages-said"><VisibleText text={said} /></Alert>}
   {connected ? <Connected key={`${String(line.revision)}:${line.state}`} line={line} who={who} canAct onChanged={changed} onFailed={failed} /> : <><Instructions connected={false} /><TokenForm key={String(line.revision)} line={line} label="Connect" onFailed={failed} onDone={(status) => { changed(status, SAVED); }} /></>}
  </>);
+}
+
+/**
+ * The same token form on the Get ready page (owner 2026-11-30): a repository that waits for a package token lets a company owner or admin add it right there. It is the SAME form, route and store as
+ * Admin, Connections, Private packages (no second one): it reads the one line, shows the steps and the form, and tells the page when the token was saved. A member never reaches it (the page decides, and this checks again).
+ */
+export function PackageTokenInline({ developerId, role, onSaved }: { developerId: string; role: string | undefined; onSaved: () => void }) {
+ const host = useAppHost(), query = useQueryClient();
+ const admin = role === "owner" || role === "admin";
+ const key = packageTokensKey(["inline", developerId, role ?? ""]);
+ const read = useQuery({ queryKey: key, queryFn: async () => (await createPackageTokensApi(host).read()).registries.find((one) => one.host === PACKAGE_REGISTRY_HOST) ?? null, enabled: admin, retry: false, gcTime: 0, refetchOnWindowFocus: false });
+ const [said, setSaid] = useState<string>();
+ if (!admin) return null;
+ if (read.isPending) return <Text c="dimmed" size="sm">Checking private packages…</Text>;
+ if (read.isError) return <Text role="alert" size="sm" data-testid="package-token-inline-unreadable"><VisibleText text={packageTokenWords(read.error)} /></Text>;
+ const line = read.data ?? undefined;
+ if (line === undefined) return null;
+ if (said !== undefined) return <Alert color="green" role="status" data-testid="package-token-inline-saved"><VisibleText text={said} /></Alert>;
+ return <Stack gap="xs" data-testid="package-token-inline">
+  <Instructions connected={line.state === "set"} />
+  <TokenForm key={String(line.revision)} line={line} label={line.state === "set" ? "Replace token" : "Connect"}
+   onFailed={(error) => { if (error instanceof ApiError && (error.code === "CHANGE_STALE" || error.status >= 500)) void query.invalidateQueries({ queryKey: key }); }}
+   onDone={() => { setSaid(SAVED); void query.invalidateQueries({ queryKey: ["admin", "private-packages"] }); onSaved(); }} />
+ </Stack>;
 }

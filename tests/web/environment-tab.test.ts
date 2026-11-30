@@ -3,6 +3,8 @@
 // script and saves it once over the revision they opened, a member only reads, and every state Code can answer is drawn without a crash.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { AppNavSchema } from "@agentx/contracts/web";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
@@ -27,10 +29,10 @@ const rev = (repo: string, revision: number, install: string[], extra: Record<st
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";
 const twoRepos = () => ({ repos: [{ repo: "api", state: "set_up", current: rev("api", 3, ["npm ci", "npm run build"]) }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
 
-interface Options { message?: (request: ApiRequest) => ApiResponse; run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string }
+interface Options { message?: (request: ApiRequest) => ApiResponse; run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string; skip?: (request: ApiRequest) => ApiResponse; nav?: unknown; extra?: (request: ApiRequest) => ApiResponse | undefined }
 function mount(options: Options = {}) {
   const canEdit = options.canEdit ?? true;
-  const state = { view: options.view ?? twoRepos(), run: options.run, puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], messages: [] as ApiRequest[], journals: [] as string[], reads: 0 };
+  const state = { view: options.view ?? twoRepos(), run: options.run, skips: [] as ApiRequest[], puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], messages: [] as ApiRequest[], journals: [] as string[], reads: 0 };
   const f = fakeHost(async request => {
     const path = request.path.split("?")[0]!;
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
@@ -41,12 +43,16 @@ function mount(options: Options = {}) {
     if (path === `${BASE}/environment/session` && request.method === "GET") return state.run === undefined ? err(404, "NOT_FOUND", "route not found") : typeof state.run === "function" ? (state.run as () => ApiResponse)() : { status: 200, body: state.run };
     if (path === `${BASE}/environment/session` && request.method === "POST") { state.starts.push(request); return options.start?.() ?? { status: 200, body: { sessionId: "s1", taskId: "t1" } }; }
     if (path === `${BASE}/environment/session/stop` && request.method === "POST") { state.stops.push(request); return options.stop?.() ?? { status: 200, body: { ...(state.run as object), status: "stopped" } }; }
+    if (path === `${BASE}/environment/session/skip` && request.method === "POST") { state.skips.push(request); return options.skip?.(request) ?? { status: 200, body: { repo: (request.body as { repo: string }).repo, skipped: (request.body as { skipped: boolean }).skipped } }; }
+    const extra = options.extra?.(request);
+    if (extra !== undefined) return extra;
     if (path === `${BASE}/environment/session/message` && request.method === "POST") { state.messages.push(request); return options.message?.(request) ?? { status: 200, body: { state: "delivered" } }; }
     if (path === `${BASE}/environment/session/journal`) { state.journals.push(request.path); return { status: 200, body: options.journal ?? { entries: [], hosts: [] } }; }
     if (path.startsWith(`${BASE}/environment/`) && request.method === "PUT") { state.puts.push(request); return options.put?.(request) ?? { status: 200, body: { repo: decodeURIComponent(path.split("/").pop()!), revision: ((request.body as { expectedRevision: number }).expectedRevision) + 1, digest: "b".repeat(64) } }; }
     return err(404, "NOT_FOUND", "Not found.");
   });
   const query = createQueryClient();
+  if (options.nav !== undefined) query.setQueryData(["nav"], options.nav);
   const element = h(MemoryRouter, { initialEntries: [options.path ?? "/app/projects/payments?tab=environment"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) });
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: element }) }), { theme: "light" });
   return { ...f, ...ui, query, state, close() { ui.unmount(); query.clear(); } };
@@ -500,6 +506,118 @@ describe("Environment tab: the Get ready run", () => {
     fireEvent.click(await screen.findByTestId("environment-get-ready"));
     expect((await screen.findByTestId("environment-start-failed")).textContent).toBe(BUSY);
     f.close();
+  });
+  const GH = "npm.pkg.github.com";
+  const WHY = "Read and edit only: needs a package token for @acme (GitHub Packages). Add one at Admin, Connections, Private packages.";
+  const tokenAsk = (extra: Record<string, unknown> = {}) => ({ kind: "token", host: GH, scopes: ["@acme"], detail: "missing", why: WHY, ...extra });
+  const pending = (skipped: boolean, extra: Record<string, unknown> = {}) => ({ kind: "package_token", host: GH, scopes: ["@acme"], detail: "missing", skipped, words: "Pending: package token (GitHub Packages)", ...extra });
+  const waiting = (skipped = false, ask: Record<string, unknown> = {}) => runRepo("api", "needs_you", { asks: [tokenAsk(ask)], pending: [pending(skipped)] });
+  const ME = "a".repeat(64);
+  const adminNav = (role: string) => AppNavSchema.parse({ me: { developerId: ME, name: "Priya", orgRole: role }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features: { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false } });
+  const REGISTRIES = "/v1/app/company/package-registries";
+  const FAKE_TOKEN = "ghp" + "_ThisIsAFakeTokenForTestsOnly0123456789";
+  const registriesExtra = (request: ApiRequest): ApiResponse | undefined => {
+    if (request.path !== REGISTRIES) return undefined;
+    return request.method === "GET" ? { status: 200, body: { registries: [{ host: GH, state: "not_set", revision: 0, scopes: [] }] } } : { status: 200, body: { host: GH, state: "set", revision: 1, scopes: ["@acme"], setAt: "2026-11-30T12:00:00.000Z", setBy: ME } };
+  };
+
+  it("a package token a repository waits for is said in Code's words once (not the generic token sentence), with where to add it; a member is told to ask an admin", async () => {
+    const f = mount({ run: runView("done", [waiting()]) });
+    const ask = await screen.findByTestId("run-ask");
+    expect(ask.textContent).toContain(WHY);
+    expect(ask.textContent).not.toContain("A token for a private package registry is needed.");
+    expect(screen.getByTestId("run-ask-admin").textContent).toContain("Ask a company admin to add a package token");
+    f.close();
+  });
+  it("an older Code (prod 1.12 today: no `pending`, or an ask with no detail) draws the plain ask: no Skip, no Try again, no form, no crash", async () => {
+    const noPending = mount({ run: runView("done", [runRepo("api", "needs_you", { asks: [tokenAsk()], pending: [] })]), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("run-ask")).textContent).toContain("A token for a private package registry is needed.");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    expect(screen.queryByTestId("run-ask-try-again-api")).toBeNull();
+    expect(screen.queryByTestId("package-token-inline")).toBeNull();
+    noPending.close();
+    const noDetail = mount({ run: runView("done", [runRepo("api", "needs_you", { asks: [{ kind: "token", host: GH }] })]), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("run-ask")).textContent).toContain("A token for a private package registry is needed.");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    noDetail.close();
+  });
+  it("Skip for now is kept by Code: one POST, and the skipped line comes from Code's read (a reload shows it), with the Environment tab saying what the repository waits for", async () => {
+    const f = mount({ run: runView("done", [waiting()]), view: { repos: [{ repo: "api", state: "not_set_up", words: NOT_SET_UP, pending: [pending(false)] }] }, skip: request => { f.state.run = runView("done", [waiting((request.body as { skipped: boolean }).skipped)]); return { status: 200, body: { repo: "api", skipped: (request.body as { skipped: boolean }).skipped } }; } });
+    expect((await screen.findByTestId("environment-pending-api")).textContent).toBe("Pending: package token (GitHub Packages)");
+    fireEvent.click(await screen.findByTestId("run-ask-skip-api"));
+    expect((await screen.findByTestId("run-ask-skipped-api")).textContent).toContain("Not tested (no package token)");
+    expect(f.state.skips.map(request => request.body)).toEqual([{ repo: "api", skipped: true }]);
+    // Taking it back reopens the ask, kept the same way.
+    fireEvent.click(screen.getByTestId("run-ask-reopen-api"));
+    expect((await screen.findByTestId("run-ask")).textContent).toContain(WHY);
+    expect(f.state.skips.map(request => request.body)).toEqual([{ repo: "api", skipped: true }, { repo: "api", skipped: false }]);
+    f.close();
+  });
+  it("after a reload the skip is still there: a run whose read says skipped draws the skipped line at once, with no click", async () => {
+    const f = mount({ run: runView("done", [waiting(true)]) });
+    expect((await screen.findByTestId("run-ask-skipped-api")).textContent).toContain("Not tested (no package token)");
+    expect(screen.queryByTestId("run-ask")).toBeNull();
+    expect(f.state.skips).toEqual([]);
+    f.close();
+  });
+  it("a refused skip is said beside the button, in Code's words", async () => {
+    const f = mount({ run: runView("done", [waiting()]), skip: () => err(400, "CONFIG_INVALID", "That repository is not waiting for a package token in the project's last run.") });
+    fireEvent.click(await screen.findByTestId("run-ask-skip-api"));
+    await waitFor(() => expect(screen.getAllByRole("alert").map(node => node.textContent).join(" ")).toContain("not waiting for a package token"));
+    f.close();
+  });
+  it("another registry gets no token form: Rovara can't store its tokens yet, with Skip for now; a stored token that was not usable here gets no form either", async () => {
+    const other = mount({ run: runView("done", [waiting(false, { host: "npm.corp.example.com", why: "Read and edit only: needs a package token for @corp (npm.corp.example.com). Add one at Admin, Connections, Private packages." })]), nav: adminNav("owner") });
+    expect((await screen.findByTestId("run-ask-other-registry")).textContent).toBe("Rovara can't store tokens for this registry yet; contact us.");
+    expect(screen.queryByTestId("package-token-inline")).toBeNull();
+    expect(screen.queryByTestId("run-ask-admin")).toBeNull();
+    expect(screen.getByTestId("run-ask-skip-api")).toBeTruthy();
+    other.close();
+    const unused = mount({ run: runView("done", [waiting(false, { detail: "unused", why: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested. Contact us if this looks wrong." })]), nav: adminNav("owner") });
+    expect((await screen.findByTestId("run-ask")).textContent).toContain("could not use the stored package token");
+    expect(screen.queryByTestId("package-token-inline")).toBeNull();
+    expect(screen.queryByTestId("run-ask-other-registry")).toBeNull();
+    unused.close();
+  });
+  it("an admin adds the token right there, then Try again re-runs ONLY this repository (repos + only on the start), shows it is working, and says a refusal beside the button", async () => {
+    let refuse = true;
+    const f = mount({ run: runView("done", [waiting(), runRepo("web", "failed", { draft: undefined })], { continue: { available: true, repos: ["api", "web"] } }), nav: adminNav("owner"), extra: registriesExtra, start: () => (refuse ? err(409, "WORKSPACE_BUSY", "Rovara is already getting this project ready.") : { status: 200, body: { sessionId: "s2", taskId: "t2", repos: [{ repo: "api" }], carried: [{ repo: "web" }] } }) });
+    await screen.findByTestId("package-token-inline");
+    fireEvent.change(await screen.findByLabelText("GitHub token"), { target: { value: FAKE_TOKEN } });
+    await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const again = await screen.findByTestId("run-ask-try-again-api");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    fireEvent.click(again);
+    await waitFor(() => expect(f.state.starts).toHaveLength(1));
+    expect(f.state.starts[0]!.body).toMatchObject({ continueOf: "t1", repos: ["api"], only: true });
+    expect((await screen.findByTestId("run-ask-try-failed-api")).textContent).toBe("Rovara is already getting this project ready.");
+    // The Continue bar does not repeat the refusal of a Try again, and the button works again (a second press is a new request).
+    expect(screen.queryByTestId("run-continue-failed")).toBeNull();
+    refuse = false;
+    fireEvent.click(screen.getByTestId("run-ask-try-again-api"));
+    await waitFor(() => expect(f.state.starts).toHaveLength(2));
+    expect(f.state.starts[1]!.body).toMatchObject({ continueOf: "t1", repos: ["api"], only: true });
+    expect((f.state.starts[1]!.body as { requestId: string }).requestId).not.toBe((f.state.starts[0]!.body as { requestId: string }).requestId);
+    f.close();
+  });
+  it("Try again is disabled while a press is in flight (a double press sends one start) and is not offered while a run is going", async () => {
+    const f = mount({ run: runView("done", [waiting()], { continue: { available: true, repos: ["api"] } }), nav: adminNav("owner"), extra: registriesExtra });
+    await screen.findByTestId("package-token-inline");
+    fireEvent.change(await screen.findByLabelText("GitHub token"), { target: { value: FAKE_TOKEN } });
+    await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const again = await screen.findByTestId("run-ask-try-again-api");
+    fireEvent.click(again);
+    fireEvent.click(again);
+    await waitFor(() => expect(f.state.starts.length).toBeGreaterThanOrEqual(1));
+    expect(f.state.starts).toHaveLength(1);
+    f.close();
+    const running = mount({ run: runView("running", [waiting()]), nav: adminNav("owner"), extra: registriesExtra });
+    await screen.findByTestId("run-ask");
+    expect(screen.queryByTestId("run-ask-skip-api")).toBeNull();
+    expect(screen.queryByTestId("run-ask-try-again-api")).toBeNull();
+    running.close();
   });
   it("what needs a person is named by kind and nothing is saved for it; a failed repository offers no Save and the run's stop words are Code's", async () => {
     const f = mount({ run: runView("failed", [runRepo("api", "needs_you", { asks: [{ kind: "token", name: "NPM_TOKEN", host: "registry.example" }] }), runRepo("web", "failed", { draft: undefined })], { failure: "The run ended early.", cost: { aiCents: 120 } }) });
