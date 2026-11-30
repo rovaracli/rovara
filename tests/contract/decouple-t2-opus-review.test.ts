@@ -57,7 +57,6 @@ describe("drift gate: exact readers with nothing in Code to compare", () => {
     const uncompared = HAND_WRITTEN_EXACT_READERS.filter((reader) => !ids.some((id) => id.endsWith(`#${reader.replace(/ReaderSchema$/u, "Schema")}`))).sort();
     expect(uncompared).toEqual([
       "LoadedKnowledgeResponseReaderSchema", "LoadedKnowledgeTextReaderSchema", "OrgSlackWorkspaceEvidenceResponseReaderSchema",
-      "ProjectAllowedWebsitesResultReaderSchema",
     ]);
     // Each has its one-line reason in the gate's source (Opus N1), and only these have one.
     expect(Object.keys(EXACT_READERS_NOT_COMPARED).sort()).toEqual(uncompared);

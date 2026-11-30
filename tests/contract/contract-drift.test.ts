@@ -66,7 +66,7 @@ describe("contract drift against Code's pinned snapshot", () => {
   // Pre-review S4: a hand-written exact reader is read as `XReaderSchema` but is as strict as `XSchema`, so Code is compared with `XSchema`.
   it("compares Code with the strict schema of every hand-written exact reader Cloud reads with, though code writes only its ReaderSchema name", () => {
     const parsed = parsedSchemaNames();
-    expect(HAND_WRITTEN_EXACT_READERS).toHaveLength(21);
+    expect(HAND_WRITTEN_EXACT_READERS).toHaveLength(18);
     const snapshot = readSnapshot();
     const inCode = (name: string) => Object.keys(snapshot.schemas).some((id) => id.endsWith(`#${name}`));
     for (const reader of HAND_WRITTEN_EXACT_READERS) {
