@@ -124,6 +124,8 @@ export function wikiSetupRefusal(kind: Kind, error: CodeError): RouteAnswer {
     if (error.status === 403 && message === CODE_CONSENT_WORDS.needsConsent) return A.upkeepNeedsConsent;
     if (error.status === 403 && message === CODE_CONSENT_WORDS.notAllowed) return A.upkeepConsentNotAllowed;
   }
+  // Code refused the build's start because no model the company's AI sources offer can run it: Code's own words (a bounded plain sentence) reach the person, who is sent to Change a model.
+  if (error.status === 403 && code === "MODEL_NOT_ALLOWED" && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(403, "MODEL_NOT_ALLOWED", message);
   if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
   if (message === NOT_SET_UP) return A.notSetUp;
   if (message !== undefined && code !== undefined && PASS_WORDS.has(message) && PASS_CODES.has(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, message);
