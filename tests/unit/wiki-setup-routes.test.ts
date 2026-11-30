@@ -410,9 +410,26 @@ describe("Code's failures (M11, M13, M14)", () => {
     expect(asRefusal(await odd.send("GET", P("payments", "upkeep"), await odd.as("ada-token")))).toEqual(refusal("upkeepUnavailable"));
   });
 
+  it("a start Code refuses for too many open tasks (409 WORKSPACE_LIMIT) reads Cloud's fixed 'close one' words with the same status and code, never Code's text, on Build, Continue and Refresh", async () => {
+    for (const code409 of [{ code: "WORKSPACE_LIMIT", message: LEAK }, { code: "WORKSPACE_LIMIT", message: "you have reached the limit of 3 open workspaces per person; close a task to start another" }]) {
+      for (const tail of ["wiki-build", "wiki-build/continue", "wiki-build/refresh"]) {
+        const w = setUp((call) => (call.path.includes("/wiki-build") && call.method === "POST" ? err(409, code409.code, code409.message) : undefined));
+        const res = await w.send("POST", P("payments", tail), await w.as("mia-token"), POSTS.find(([path]) => path === tail)![2]);
+        expect(asRefusal(res), tail).toEqual(refusal("workspaceLimit"));
+        expect(error(res).message).toBe("You have too many open tasks to build the wiki. Close one, then build again.");
+        expect(res.text).not.toContain(LEAK);
+        expect(res.text).not.toContain("could not be read");
+      }
+    }
+    // Only that code on a 409 counts: the same code on another status is Cloud's "could not be read".
+    const odd = setUp((call) => (call.path.includes("/wiki-build") && call.method === "POST" ? err(500, "WORKSPACE_LIMIT", LEAK) : undefined));
+    expect(asRefusal(await odd.send("POST", P("payments", "wiki-build"), await odd.as("mia-token"), { requestId: RID }))).toEqual(refusal("unavailable"));
+  });
+
   it("wikiSetupRefusal is a pure function of status and Code's fixed words", () => {
     expect(wikiSetupRefusal("build", new CodeError(404, { error: { code: "NOT_FOUND", message: "route not found" } })).status).toBe(501);
     expect(wikiSetupRefusal("build", new CodeError(500, "<html>" + LEAK)).status).toBe(503);
+    expect(wikiSetupRefusal("build", new CodeError(409, { error: { code: "WORKSPACE_LIMIT", message: LEAK } }))).toEqual(WIKI_SETUP_ANSWERS.workspaceLimit);
   });
 
   it("Code's MODEL_NOT_ALLOWED on a wiki build reaches the person in Code's words, not as 'only owners and admins'", () => {
