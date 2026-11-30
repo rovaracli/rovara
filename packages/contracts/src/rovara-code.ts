@@ -333,6 +333,11 @@ export function isCiFixBlockReason(reason: string | undefined): boolean {
   return reason !== undefined && (reason.startsWith(CI_FIX_ASK_PREFIX) || reason.startsWith(CI_FIX_STOP_PREFIX) || reason.startsWith(CI_FIX_UNRELATED_PREFIX));
 }
 
+/** The CI-fix blocks a person's Retry lets Rovara go on from (it waited to be told, the rounds are used up, or a round changed nothing). */
+export function isCiFixRetryReason(reason: string | undefined): boolean {
+  return isCiFixBlockReason(reason);
+}
+
 // ---- keeping the branch up to date (Plan 6 Task 17)
 
 /** What the owner reads when the base branch changed CI workflow files and GitHub refused Rovara's push of the merge (the App has no `workflows` permission). */
@@ -342,13 +347,17 @@ export const BRANCH_CONFLICT_STOP_PREFIX = "The branch still conflicts with ";
 export function branchConflictStopMessage(base: string): string {
   return `${BRANCH_CONFLICT_STOP_PREFIX}${ciCheckName(base) || "the base branch"} after ${String(CONFLICT_ROUNDS_MAX)} tries. Resolve it on GitHub or close the task.`;
 }
-/** What the owner reads when the branch conflicts and Rovara is set to suggest: it waits to be told to go on (Retry), or the owner updates the branch on GitHub. */
-export const BRANCH_CONFLICT_ASK_PREFIX = "The branch conflicts with ";
+/**
+ * What the owner reads when the branch conflicts and Rovara is set to suggest: the question and the button that answers it ("Fix conflict": Retry, pressed by a person, lets Rovara resolve it). The words before
+ * round 2 of MARK-READY (`BRANCH_CONFLICT_ASK_LEGACY_PREFIX`) are still read as this ask, so a task blocked with them keeps its button.
+ */
+export const BRANCH_CONFLICT_ASK_PREFIX = "This pull request conflicts with ";
+export const BRANCH_CONFLICT_ASK_LEGACY_PREFIX = "The branch conflicts with ";
 export function branchConflictAskMessage(base: string): string {
-  return `${BRANCH_CONFLICT_ASK_PREFIX}${ciCheckName(base) || "the base branch"}. Rovara is set to suggest, so it won't change the branch on its own. Retry to let it resolve the conflict, or update the branch on GitHub.`;
+  return `${BRANCH_CONFLICT_ASK_PREFIX}${ciCheckName(base) || "the base branch"}. Fix it?`;
 }
 export function isBranchConflictAskReason(reason: string | undefined): boolean {
-  return reason !== undefined && reason.startsWith(BRANCH_CONFLICT_ASK_PREFIX);
+  return reason !== undefined && (reason.startsWith(BRANCH_CONFLICT_ASK_PREFIX) || reason.startsWith(BRANCH_CONFLICT_ASK_LEGACY_PREFIX));
 }
 /** How many times a merge of the base may fail on the same head before Rovara stops and tells the owner (instead of trying again every day). */
 export const SYNC_FAILURES_MAX = 2;

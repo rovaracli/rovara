@@ -23,6 +23,7 @@ import { workspaceTask, type ReadTask } from "./workspace-types.js";
 import type { ReadSession } from "./SessionHeader.js";
 import { branchFact, changedSince, checksFact, lockOf, pressBound, pullKey, pullRowsOf, reviewFact, shortSha, shownOf, taskBasisOf, type PullRow, type Shown } from "./merge-facts.js";
 import { Clock, Facts, MergeChip, Sha, ThreeParts } from "./merge-parts.js";
+import { ConflictAsk } from "./ConflictAsk.js";
 import { fencedRead, fencedReadiness, observeRecord, useFence } from "./merge-fence.js";
 import { createSessionApi } from "../../api/sessions.js";
 import { useTaskPlan } from "../../api/work.js";
@@ -368,6 +369,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  return <DecisionFrame as="section" title={headline ?? "Merge"} titleClassName="rv-merge-state" actions={null} aria-label="Merge" aria-labelledby={undefined} className="rv-merge rv-merge-frame" data-state={kind} aria-busy={readiness.isFetching || undefined}>
   <header className="rv-merge-head">{!taskPage && <MergeChip tone={tone}>{chipWords}</MergeChip>}
    {lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
+   {/* MARK-READY round 2: Rovara asked before changing the branch ("This pull request conflicts with develop. Fix it?"): the answer is one button, the existing Retry. */}
+   {kind === "not_ready" && <ConflictAsk sessionId={sessionId} workflow={task.workflow} onDone={() => { void readiness.refetch(); }} />}
    {/* Only when Code says the checks could not be read (`ci_unreadable`): say how a repository's checks are made readable, the one reason a person can fix without asking us. Never beside "No CI on this repository" or any other sentence. */}
    {kind === "not_ready" && blockers.length === 0 && view?.reason === "ci_unreadable" && <p data-testid="merge-checks-help">If the reason is that Rovara can't read this repository's checks: a GitHub organization owner can approve the Rovara GitHub App's checks permission (GitHub, Settings, Installed GitHub Apps, Rovara, Configure, Checks, at least read access). <a href={paths.admin.connections}>Open Connections</a></p>}
    {kind === "ready" && readAt !== undefined && <p className="rv-merge-muted">Merge check read at <Clock at={readAt} />.</p>}</header>

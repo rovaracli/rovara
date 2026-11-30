@@ -86,7 +86,7 @@ it("a merge that is not ready because the checks can't be read says how to grant
 });
 it.each([
  ["a no-CI draft", "No CI on this repository: only Rovara's own checks ran. The pull request is still a draft: Rovara marks it ready once its own checks and reviews pass, or you can mark it ready on GitHub."],
- ["a ready pull request with no CI", "No CI on this repository: only Rovara's own checks ran. Rovara only merges after a CI pass: merge it on GitHub if you are happy with it."],
+ ["a ready pull request with no CI and Rovara's own checks not passed", "No CI on this repository, and Rovara's own checks and reviews haven't all passed on the latest code, so Rovara can't merge it."],
  ["any other sentence of Code's", "This pull request needs an approval on GitHub from someone who can write to acme/payments."],
 ])("%s: the sentence is shown and the Checks-permission help is not", async (_name, message) => {
  const f = setup({ ...base, ready: false, message, risk: "low" }); f.mount();
