@@ -53,6 +53,7 @@ import { TaskHeldStatesView } from "./TaskHeldStatesView.js";
 import { TaskAnswers } from "../answers/TaskAnswers.js";
 import { TaskSessionEntryReadRecoveryView } from "./TaskSessionEntryReadRecoveryView.js";
 import { TaskControlsReadRecoveryView } from "./TaskControlsReadRecoveryView.js";
+import { ReviewChoices, reviewPanelFacts } from "./ReviewChoices.js";
 import { TaskSetupOverlay, useTaskSetup } from "./TaskSetupOverlay.js";
 import { TaskStartReceiptView } from "./TaskStartReceiptView.js";
 import { TaskDraftReturnView } from "./TaskDraftReturnView.js";
@@ -247,7 +248,9 @@ function TaskPageContents() {
  // The earlier tabs stay one click away; they open by themselves when the page has nothing else to offer (no decision card for a task that waits on a person, or no readable task).
  const feedbackOn = row !== undefined && !hasAnswer && hasPrFeedback(session);
  const mergeAtTop = row !== undefined && !hasAnswer && row.decision === undefined && fullTask !== undefined && hasMergeSection(fullTask) && ["WAIT_FOR_MERGE", "MERGED"].includes(fullTask.workflow?.stage ?? "");
- const detailsOpen = row === undefined || (row.group === "you" && row.decision === undefined) || ((row.task.workflow?.stage === "WAIT_FOR_MERGE" || row.step === "pull_request") && row.decision === undefined);
+ // A task stopped by review findings: the owner's decision (the findings, a note, Send back to coding or Accept) is the card at the top, from the same read as "More about this task".
+ const reviewAtTop = row !== undefined && !hasAnswer && row.decision === undefined && !feedbackOn && !mergeAtTop && session !== undefined && fullTask !== undefined && reviewPanelFacts(session, fullTask) !== undefined;
+ const detailsOpen = row === undefined || (row.group === "you" && row.decision === undefined && !reviewAtTop) || ((row.task.workflow?.stage === "WAIT_FOR_MERGE" || row.step === "pull_request") && row.decision === undefined);
  const mergeChip: "merged" | "needs_you" | "ready_to_merge" | "checking" | "running" | "stopped" | "blocked" | "waiting_for_merge" | "waiting_for_owner" | undefined = fullTask !== undefined && taskMerged(fullTask) ? "merged" : slotChip ?? (feedbackOn ? prFeedbackPageChip(session, feedbackRefused) : undefined) ?? (row?.decision !== undefined && row.group === "you" ? "needs_you" : undefined);
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
@@ -262,7 +265,7 @@ function TaskPageContents() {
   {(row === undefined || hasAnswer) && conversation !== false && <div className="rv-task-bar">{conversation}</div>}
   {designTask !== undefined && <DesignActions task={designTask} sessionKey={designKey} />}
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}
-  {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} planChange={planChange} steer={steer} onComment={comment} design={design} />}
+  {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : reviewAtTop && session !== undefined && fullTask !== undefined ? <ReviewChoices onPage session={session} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} planChange={planChange} steer={steer} onComment={comment} design={design} />}
   {(row === undefined || hasAnswer) && <>{sessionHeld}{session !== undefined && <SessionFacts session={session} />}</>}
   {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} />}
   <details className="rv-task-section" open={shareRequest > 0 || undefined}><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
@@ -273,7 +276,7 @@ function TaskPageContents() {
    </div>
   </details>
   {session !== undefined && <details className="rv-task-more rv-task-section" open={detailsOpen || undefined}><summary><TaskMark kind="chevron" /><strong>More about this task</strong><span className="rv-task-section-summary">Changes, design and evidence</span></summary>
-   <div className="rv-session-work rv-task-section-body"><Workspace session={session} receiptInPage mergeInPage={mergeAtTop} onComment={discuss} /></div>
+   <div className="rv-session-work rv-task-section-body"><Workspace session={session} receiptInPage mergeInPage={mergeAtTop} reviewInPage={reviewAtTop} onComment={discuss} /></div>
   </details>}
  </section>;
 }

@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+// A task stopped by Rovara's review: the owner's decision (the findings, a note box, Send back to coding, Accept) is the card at the top of the main task page,
+// beside where the plan card sits, and the page no longer says "can't show its decision here yet" for it.
+import { expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { SessionViewReaderSchema } from "@agentx/contracts/web";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { SessionScreen } from "../../packages/ui/src/screens/session/SessionScreen.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { meFixture, navFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { workspaceFixture } from "./support/workspace-fixture.js";
+import { blockedByFindings, FINDINGS, SECURITY } from "./support/review-fixture.js";
+import { decisionsView } from "./support/work-fixture.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+function mount(raw: unknown) {
+ const session = SessionViewReaderSchema.parse(raw), nav = navFixture();
+ const f = fakeHost(async r => {
+  if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (r.path === "/v1/app/nav") return { status: 200, body: nav };
+  if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
+  if (r.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID && r.method === "GET") return { status: 200, body: { session } };
+  if (r.method === "POST" && r.path.endsWith("/send-back")) return { status: 200, body: { session } };
+  if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (r.path.endsWith("/events")) return { status: 200, body: { events: [] } };
+  return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
+ });
+ const query = createQueryClient();query.setQueryData(["nav"], nav);
+ const router = createMemoryRouter([{ path: "/s/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID + "?view=details"] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { f, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+
+it("shows the security review stop, its note box and both actions at the top of the main task page", async () => {
+ const ui = mount(workspaceFixture({ status: "needs_person" }, blockedByFindings([], SECURITY)));
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  expect(card.textContent).toContain("The reviews found 1 problem Rovara couldn't fix by itself");
+  expect(card.textContent).toContain("A security finding always blocks.");
+  // The top of the page, not "More about this task" or any other disclosure.
+  expect(card.closest("details")).toBeNull();
+  expect(screen.queryByText(/can't show its decision here yet/u)).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Send back to coding" })).toHaveLength(1);
+  const accept = within(card).getByRole<HTMLButtonElement>("button", { name: "Accept, including the security finding, and open the pull request" });
+  expect(accept.disabled).toBe(true);
+  fireEvent.change(within(card).getByLabelText("Your note"), { target: { value: "Import blog.css directly." } });
+  expect(accept.disabled).toBe(false);
+  fireEvent.click(within(card).getByRole("button", { name: "Send back to coding" }));
+  await waitFor(() => expect(screen.getByText("Sent back to coding.")).toBeTruthy());
+  const sent = ui.f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && request.path.endsWith("/send-back"));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.body).toMatchObject({ note: "Import blog.css directly." });
+ } finally { ui.close(); }
+}, 20_000);
+
+it("lists only the blocking findings of a code review on the page", async () => {
+ const ui = mount(workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS)));
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  expect(card.textContent).toContain("Blog.jsx injects blog.css after first render.");
+  expect(card.textContent).not.toContain("advisory note");
+  expect(within(card).getByRole("button", { name: "Accept and open the pull request" })).toBeTruthy();
+ } finally { ui.close(); }
+}, 20_000);
+
+it("shows no review card to someone who is not the owner", async () => {
+ const ui = mount(workspaceFixture({ status: "needs_person", you: { level: "view", owner: false, following: false, actions: ["watch"] } }, blockedByFindings(FINDINGS)));
+ try {
+  await screen.findByTestId("task-page", {}, { timeout: 10_000 });
+  expect(screen.queryByRole("region", { name: "Review findings" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send back to coding" })).toBeNull();
+ } finally { ui.close(); }
+}, 20_000);

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // Rovara-cloud#25: a task stopped by review findings shows the findings and two ways forward: Send back to coding (with an optional note) and Accept
 // (with a required reason). Only the owner sees them; a review that couldn't finish (no findings) shows neither.
-import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { act, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { SessionViewReaderSchema } from "@agentx/contracts/web";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
+import { blockedByFindings, DIGEST, FINDINGS, SECURITY } from "./support/review-fixture.js";
 import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -18,17 +18,6 @@ import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
-const REPOSITORIES = [{ repositoryId: "payments", commitSha: "2".repeat(40), treeSha: "3".repeat(40), baseCommitSha: "1".repeat(40) }];
-// The candidate's digest is the SHA-256 of its canonical manifest, as the contract checks it.
-const DIGEST = createHash("sha256").update(JSON.stringify({ schemaVersion: 1, repositories: REPOSITORIES })).digest("hex");
-const review = (role: string, findings: unknown[]) => ({ candidateDigest: DIGEST, operationId: "6a756d44-f9d4-43f2-bc1c-8298e1296d5b", provider: "amazon-bedrock", readOnly: true, recordedAt: "2026-11-15T01:17:00.000Z", role, status: findings.length === 0 ? "PASS" : "FINDINGS", version: "us.anthropic.claude-sonnet-4-6", findings });
-function blockedByFindings(findings: unknown[], security: unknown[] = []) {
- return { workflow: { ...workspaceWorkflow(), stage: "REVIEW", state: "BLOCKED", blockReason: "the code review did not pass", candidate: { schemaVersion: 1, digest: DIGEST, repositories: REPOSITORIES }, reviews: [review("CRITIC", findings), review("SECURITY", security)] } };
-}
-const FINDINGS = [
- { advisory: false, origin: "INTRODUCED", severity: "LOW", file: "src/pages/Blog.jsx", text: "Blog.jsx injects blog.css after first render." },
- { advisory: true, origin: "INTRODUCED", severity: "LOW", text: "An advisory note that does not block." },
-];
 const ME = "d".repeat(64);
 function setup(raw: unknown, respond: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 404, body: { error: { code: "NOT_FOUND", message: "x" } } })) {
  const session = SessionViewReaderSchema.parse(raw);let current = session;const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() } : request.method === "GET" && request.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID ? { status: 200, body: { session: current } } : respond(request)), query = createQueryClient();
@@ -61,7 +50,6 @@ it("lists only the blocking findings and sends the code back to coding with the 
  s.close();
 });
 
-const SECURITY = [{ advisory: true, origin: "INTRODUCED", severity: "LOW", text: "A security finding always blocks." }];
 
 it("accepts with the note as the reason, and names a security finding on the button, with no step-up (owner DEC 254zzz73)", async () => {
  const fixture = workspaceFixture({ status: "needs_person" }, blockedByFindings([], SECURITY));
