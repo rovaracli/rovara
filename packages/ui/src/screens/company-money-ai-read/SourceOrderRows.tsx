@@ -1,4 +1,4 @@
-import { sourceLabel, type SourceOrderId } from '../admin/models/source-order.js';
+import { OWN_KEY_CHECKED_AFTER, sourceLabel, type SourceOrderId } from '../admin/models/source-order.js';
 import { FactChip, HeldLine, Row, RowList, Unknown } from './Parts.js';
 type SourceFact = { source: SourceOrderId; available: boolean; connected: boolean | null };
 const chip = (connected: boolean | null) => connected === null ? <Unknown /> : connected ? <FactChip icon="tick">Connected</FactChip> : <FactChip dashed>Not connected</FactChip>;
@@ -8,7 +8,7 @@ export function SourceOrderRows({ order, sources }: { order: readonly SourceOrde
   const fact = sources.find(source => source.source === id);
   // A source that is not available is a known fact: one dashed chip, no second line that could contradict it.
   return <Row key={id} lead={<span className="g2-num" aria-hidden="true">{index + 1}</span>} title={sourceLabel(id)} chip={fact === undefined ? <Unknown /> : !fact.available ? <FactChip dashed>Not available</FactChip> : chip(fact.connected)}
-   {...(fact?.available === true ? { meta: 'Available to this company' } : {})} />;
+   {...(fact?.available === true ? { meta: fact.connected === true && id !== 'rovara' ? <>Available to this company. {OWN_KEY_CHECKED_AFTER}</> : 'Available to this company' } : {})} />;
  })}</RowList>;
 }
 

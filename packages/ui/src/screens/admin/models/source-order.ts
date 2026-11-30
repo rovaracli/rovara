@@ -8,6 +8,8 @@ export type SourceOrderId = z.infer<typeof sourceOrderId>;
 const SOURCE_LABELS: Readonly<Record<SourceOrderId, string>> = { rovara: "Rovara's AI", anthropic_key: "Your Anthropic key", bedrock_byo: "Your Bedrock", openai_key: "Your OpenAI key", openrouter_key: "Your OpenRouter key", custom_endpoint: "Your own endpoint" };
 /** A source's readable name; anything else is "Unknown source" (never the raw text). */
 export const sourceLabel = (id: string): string => (Object.hasOwn(SOURCE_LABELS, id) ? SOURCE_LABELS[id as SourceOrderId] : "Unknown source");
+/** Said once for each connected own-key or own-account source (your own Bedrock is an account, not a key); never Rovara's AI, which is checked before the call. Calls already in progress can each pass the limit. */
+export const OWN_KEY_CHECKED_AFTER = "Calls on your own key or account are checked after they run, so calls already in progress can pass a limit. The next call is then stopped.";
 const MAX = HOSTED_SOURCE_IDS.length;
 export const modelSourcesSnapshot = z.object({
  orgId: z.string().max(100).optional(), developerId: z.string().max(100).optional(), revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(), canChange: z.boolean().optional(),

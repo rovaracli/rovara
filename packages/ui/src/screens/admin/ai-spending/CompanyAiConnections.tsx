@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { AGENT_AI_PATH, readAgentAi } from "../../../api/admin-agent-ai.js";
 import { Endpoint } from "../agent-ai/AgentAiScreen.js";
 import { CompanyKeyConnections } from "../learning-ai/LearningAiScreen.js";
-import { modelSourcesSnapshot, sourceLabel } from "../models/source-order.js";
+import { OWN_KEY_CHECKED_AFTER, modelSourcesSnapshot, sourceLabel } from "../models/source-order.js";
 import { SourceOrderEditor } from "../models/SourceOrderEditor.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
 import { UnfencedHost } from "./UnfencedHost.js";
@@ -32,7 +32,7 @@ export function CompanyAiConnections({ children }: { children?: ReactNode }) {
   {children}
   <ReadSection read={sources} label="AI source order">{data => <>
    <h3>AI source order</h3>
-   {data.order.length === 0 ? <p>No source order is saved yet.</p> : <ol>{data.order.map(source => <li key={source}>{sourceLabel(source)}</li>)}</ol>}
+   {data.order.length === 0 ? <p>No source order is saved yet.</p> : <ol>{data.order.map(source => <li key={source}>{sourceLabel(source)}{source !== "rovara" && data.sources.find(s => s.source === source)?.connected === true && <small> {OWN_KEY_CHECKED_AFTER}</small>}</li>)}</ol>}
    <DataTable caption="Company AI sources" rows={data.sources} rowKey={s => s.source} columns={[
     { key: "source", title: "Source", render: s => sourceLabel(s.source) },
     { key: "connected", title: "Connected", render: s => s.connected === null ? "Can't tell right now" : s.connected ? "Yes" : "No" },

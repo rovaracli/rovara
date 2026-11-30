@@ -321,3 +321,22 @@ it("says the task is closing while its workspace is checked, and does not ask th
  expect(screen.queryByText(/Press the button again/)).toBeNull();expect(f.request.mock.calls.filter(([request]) => request.path.endsWith("/close") && request.method === "POST")).toHaveLength(1);
  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close this window" }));f.close();
 });
+
+it("a task closed by itself after its pull request merged reads Merged on its page, as the work list does, never Stopped", async () => {
+ const merged = { repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "merged" };
+ const closed = workspaceFixture({ status: "stopped" }, { status: "CLOSED", workflow: { ...workspaceWorkflow(), stage: "CLOSED", state: "COMPLETE" }, pullRequests: [merged] });
+ const f = setup([], undefined, closed);
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });
+ await waitFor(() => expect(screen.getByTestId("session-status").textContent).toContain("Merged"));
+ expect(screen.getByTestId("session-status").textContent).not.toContain("Stopped");
+ f.close();
+});
+
+it("a task closed by a person with no merged pull request still reads as stopped on its page", async () => {
+ const open = { repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "closed" };
+ const closed = workspaceFixture({ status: "stopped" }, { status: "CLOSED", workflow: { ...workspaceWorkflow(), stage: "CLOSED", state: "COMPLETE" }, pullRequests: [open] });
+ const f = setup([], undefined, closed);
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });
+ expect(screen.getByTestId("session-status").textContent).not.toContain("Merged");
+ f.close();
+});

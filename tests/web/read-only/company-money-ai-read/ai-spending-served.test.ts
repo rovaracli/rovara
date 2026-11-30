@@ -97,6 +97,15 @@ describe('AI and spending: the models section lists offered[]', () => {
   expect(within(section).queryByText('fixture-model')).toBeNull();
  });
 });
+describe('AI and spending: calls made with an own key or account are checked after they run', () => {
+ const WORDS = 'Calls on your own key or account are checked after they run, so calls already in progress can pass a limit. The next call is then stopped.';
+ it('says it once for each connected own-key source and never for Rovara or a source that is not connected', async () => {
+  mount('/app/admin/ai-spending', serve({ ...sources, order: ['openrouter_key', 'rovara', 'anthropic_key', 'bedrock_byo'], sources: [{ ...rovara, inOrder: true }, own('openrouter_key', true, true), own('anthropic_key', false, true), own('bedrock_byo', true, true)] }));
+  await screen.findByText('Your OpenRouter key');
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('#ai-connections ol li'));
+  expect(rows.map(row => [row.querySelector('strong')?.textContent, row.textContent?.includes(WORDS)])).toEqual([['Your OpenRouter key', true], ["Rovara's AI", false], ['Your Anthropic key', false], ['Your Bedrock', true]]);
+ });
+});
 describe('Order of AI sources: the empty order is the served default', () => {
  it('Rovara default: the served line and a Default chip; a failed read shows none of it', async () => {
   mount('/app/admin/ai-spending/order', serve({ ...sources, revision: 0, order: [], sources: [rovara] }));

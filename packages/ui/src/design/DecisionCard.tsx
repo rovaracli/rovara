@@ -33,6 +33,17 @@ const REASON_WORDS: Record<DecisionRejectReason, string> = { wrong_problem: "Wro
 /** A swipe right this far (and mostly sideways) approves a LOW card on a phone. The buttons always work; the swipe is a shortcut and never exists above low. */
 export const SWIPE_APPROVE_PX = 120;
 
+/** The instant a decision was sent, read when the person acts (an event), never while the card renders. */
+const decidedAt = (): number => Date.now();
+type SettledOutcome = "approved" | "rejected" | "changes_requested";
+/** What the card says once the person has decided it: who, when, and what Rovara does next. The card has no buttons left to press. */
+export function settledWords(kind: ReadDecision["card"]["kind"], outcome: SettledOutcome, at: number): { title: string; next: string } {
+ const time = clockTime(at), when = time === undefined ? "" : " at " + time;
+ if (outcome === "approved") return { title: "Approved by you" + when, next: kind === "approve_plan" ? "Rovara is starting the build." : "Rovara goes on from here." };
+ if (outcome === "rejected") return { title: "Declined by you" + when, next: "Rovara goes on from here." };
+ return { title: "Changes requested by you" + when, next: "Sent back for changes. Rovara goes on from here." };
+}
+
 export interface DecisionCardActions {
  /** Records on the server that the evidence of what was SHOWN (the decision's digest) was opened; resolves when it is recorded. */
  onOpenEvidence(tab?: DecisionTabId): Promise<void>;
@@ -92,6 +103,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const registerChip = useRegisterTaskChip();
  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [approvalUnknown, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
  const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState("");
+ // What this person decided on this version of the card, kept here so the card settles at once, before Code's next read stops listing it, and cannot be decided twice. A changed card (new digest) is a new decision.
+ const [settled, setSettled] = useState<{ digest: string; outcome: SettledOutcome; at: number }>();
  useEffect(() => {
   let active = true;
   void actionsRef.current.onHasUnknownApproval?.().then(value => { if (active) { setApprovalUnknown(value);setError(value ? "Rovara didn't confirm this yet. Check this decision before trying again." : undefined); } }).catch(() => undefined);
@@ -140,7 +153,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   } finally { setBusy(false); }
  }
  const settle = (result: DecisionResult) => {
-  if (result.kind === "decided") return;
+  // A card with tabs is several approvals (requirements, then design): it stays for the next one; the page that holds it reads the cards again.
+  if (result.kind === "decided") { if (tabs === undefined) setSettled({ digest, outcome: result.outcome, at: decidedAt() });return; }
   // A merge always asks once more, naming what it merges and where (WEB-1); only Confirm goes on to the confirmation page.
   if (result.confirmUrl !== undefined && result.merging !== undefined && result.merging.length > 0) { setConfirming({ url: result.confirmUrl, merging: result.merging });return; }
   if (result.confirmUrl !== undefined) { const url = result.confirmUrl;setNote(<p role="status">Nothing is decided yet. <Button variant="quiet" onClick={() => host.openExternal(url)}>Confirm on the next page</Button></p>); }
@@ -168,7 +182,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   if (reasonText === undefined || actions.onRequestChanges === undefined) return;
   const ids = requestChangesCommentIds(decision.choices, pick, card);
   const result = await (ids === undefined ? actions.onRequestChanges(reasonText) : actions.onRequestChanges(reasonText, ids));
-  if (result.kind === "decided") { setChanges("");setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
+  if (result.kind === "decided") { setChanges("");if (tabs === undefined) setSettled({ digest, outcome: "changes_requested", at: decidedAt() });else setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
  });
  const rejectControl = canReject && !authorityRefused && <details className="rv-decision-reject"><summary>Not now</summary><ul>{DECISION_REJECT_REASONS.filter(reason => card.rejectReasons.includes(reason)).map(reason => <li key={reason}><Button variant="quiet" busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { settle(await actions.onReject(reason)); }); }}>{REASON_WORDS[reason]}</Button></li>)}</ul></details>;
  const changesBox = !authorityRefused && canRequestChanges && <details className="rv-decision-changes"><summary>{DECISION_LABELS.requestChanges}</summary>
@@ -211,6 +225,12 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  // Design-spend choices have no Cloud route; never offer a sender, even when a card advertises one.
  const design = card.kind === "approve_plan" ? actions.design : undefined;
  const designBox = page === undefined && !authorityRefused && design !== undefined && <div className="rv-decision-design">{design.hint && <p className="rv-design-hint" role="status">This may need design review.</p>}<Button busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { await design.onDesignFirst();setNote(<p role="status">Asked for design review first. Rovara reviews the design before it builds.</p>); }); }}>Design first</Button></div>;
+ if (settled !== undefined && settled.digest === digest && tabs === undefined) {
+  const words = settledWords(card.kind, settled.outcome, settled.at);
+  return <DecisionFrame as="section" headingLevel={pane === undefined ? 2 : 3} title={words.title} aria-label="Your decision" aria-labelledby={undefined} actions={null} data-risk={card.risk} data-kind={card.kind} data-testid="decision-settled">
+   <p role="status">{words.next}</p>
+  </DecisionFrame>;
+ }
  if (pane !== undefined) {
   const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chip.label, chip.value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", card.next.text] as const];
   const taskPlan = page !== undefined && card.kind === "approve_plan";

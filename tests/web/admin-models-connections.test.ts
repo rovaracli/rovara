@@ -194,6 +194,8 @@ for(const role of ["owner","admin"] as const) it(`shows the company's AI sources
  const f=guidedModels(role,[{...source,apiKey:canary,label:canary},{source:"rovara",available:true,connected:true,inOrder:true},{source:"bedrock_byo",available:false,connected:null,inOrder:false}],["anthropic_key","rovara"]);
  try{const table=await screen.findByRole("table",{name:"Company AI sources"});const rows=within(table).getAllByRole("row").slice(1).map(row=>Array.from(row.children).map(cell=>cell.textContent));
   expect(rows).toEqual([["Your Anthropic key","Yes","Yes","First choice"],["Rovara's AI","Yes","Yes","Fallback 1"],["Your Bedrock","Can't tell right now","Connect it first","Not in the order"]]);
+  const checked="Calls on your own key or account are checked after they run, so calls already in progress can pass a limit. The next call is then stopped.";
+  expect(screen.getAllByRole("listitem").filter(li=>li.textContent?.includes(checked)).map(li=>li.textContent?.split("Calls on your")[0])).toEqual(["Your Anthropic key "]);
   const page=screen.getByRole("heading",{name:"AI and spending"}).closest("section")!;expect(page.outerHTML).not.toContain(canary);expect(JSON.stringify(f.query.getQueriesData({queryKey:["admin","lane-c"]}))).not.toContain(canary);
   expect(f.request.mock.calls.every(([r])=>r.method==="GET")).toBe(true);}finally{f.close();}
 });

@@ -103,6 +103,33 @@ describe("prices", () => {
  });
 });
 
+describe("what a live model's row says", () => {
+ it("a row says Tested, 'Price unknown' in place of a price, and the free-model warning, only for the models that carry those facts", async () => {
+  const model = (stage: string) => stage === "build" ? "vendor/tested" : stage === "plan" ? "vendor/new:free" : "claude-sonnet-5-5";
+  const steps = STAGES.map(stage => ({ stage, setting: null, refused: false, effective: { model: model(stage), companyDefault: true, ...(stage === "build" ? { priceUsdPerMillion: { input: 3, output: 15 } } : {}) } }));
+  const facts = { "vendor/tested": { tested: true }, "vendor/new:free": { free: true, priceKnown: false } };
+  const m = mount("owner", () => ({ status: 200, body: { revision: 0, offered: ["vendor/tested", "vendor/new:free", "claude-sonnet-5-5"], facts, canChange: true, steps } }));
+  const build = await screen.findByTestId("step-model-build");
+  expect(build.textContent).toContain("Tested");
+  expect(screen.getByTestId("step-model-price-build").textContent).toBe("$3 in / $15 out per million tokens");
+  const plan = screen.getByTestId("step-model-plan");
+  expect(screen.getByTestId("step-model-price-plan").textContent).toBe("Price unknown - not counted against limits until reported");
+  expect(plan.textContent).toContain("Free, rate-limited, and the provider may keep or use your prompts.");
+  expect(plan.textContent).not.toContain("Tested");
+  // A model with no facts keeps today's words.
+  const check = screen.getByTestId("step-model-plan_check");
+  expect(screen.getByTestId("step-model-price-plan_check").textContent).toBe("Price unavailable.");
+  expect(check.textContent).not.toMatch(/Tested|Free, rate-limited|Price unknown/);
+  m.close();
+ });
+ it("the reader keeps the facts and refuses one that is not the shape", () => {
+  const good = { revision: 1, offered: ["vendor/m"], canChange: true, steps: [] };
+  expect(readAgentModels({ ...good, facts: { "vendor/m": { tested: true, free: true, priceKnown: false } } }).facts).toEqual({ "vendor/m": { tested: true, free: true, priceKnown: false } });
+  expect(readAgentModels(good).facts).toBeUndefined();
+  for (const bad of [{ "vendor/m": { tested: false } }, { "vendor/m": { priceKnown: true } }, { "vendor/m": { free: "yes" } }, []]) expect(() => readAgentModels({ ...good, facts: bad })).toThrow();
+ });
+});
+
 describe("the reader", () => {
  it("refuses a body that is not the shape, never half drawn", () => {
   const good = { revision: 1, offered: ["zai.glm-5"], canChange: true, steps: [{ stage: "build", setting: null, refused: false, effective: { model: "zai.glm-5", companyDefault: true } }] };

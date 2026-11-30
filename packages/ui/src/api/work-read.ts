@@ -9,6 +9,7 @@ import { useAppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
 import { ApiError } from "./errors.js";
 import type { ReadDecision } from "./decisions.js";
+import { allPullsMerged, taskMerged } from "./task-merged.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -217,7 +218,7 @@ export function ageLabel(iso: string, now: Date): string {
 export function stepOf(task: ReadTask): Step {
  const stage = task.workflow?.stage;
  if (stage !== undefined && STAGE_STEP[stage] !== undefined) return STAGE_STEP[stage];
- if (task.pullRequests.some(pull => pull.state === "merged")) return "merged";
+ if (allPullsMerged(task.pullRequests)) return "merged";
  if (task.pullRequests.length > 0) return "pull_request";
  // A closed task keeps no record of the step it stopped at (its stage reads CLOSED), so no step is marked.
  if (stage === "CLOSED" || task.status === "CLOSED") return "closed";
@@ -240,7 +241,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  const none = { need: undefined, waitingSince, stale: false };
  // Understand asked the person questions (Code #1057's round on the row, one still unanswered): the row asks for them, and the list answers them inline.
  if (openRoundOf(task) !== undefined) return { ...base, group: "you", tone: "wait", need: "Answer questions", line: STAGE_WORDS["UNDERSTAND"]!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
- if (step === "merged" || stage === "MERGED" || task.workflow?.outcome === "MERGED" || task.outcome === "MERGED") return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
+ if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if (task.status === "FAILED" || task.status === "INTERRUPTED" || state === "BLOCKED") {
   const waited = now.getTime() - Date.parse(waitingSince);
