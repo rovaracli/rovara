@@ -76,8 +76,8 @@ it.each(["low", "medium", "high"])("a known task risk level %s still draws its o
 it("a merge that is not ready for a reason only Code's sentence gives says how to grant checks read; a ready one does not", async () => {
  const notReady = setup({ ...base, ready: false, message: "CI not readable", risk: "low" }); notReady.mount();
  const help = await screen.findByTestId("merge-checks-help");
- expect(help.textContent).toContain("Checks: read");
- expect(within(help).getByRole("link", { name: "Open GitHub connection" }).getAttribute("href")).toBe("/app/admin/github");
+ expect(help.textContent).toContain("Checks, at least read access");
+ expect(within(help).getByRole("link", { name: "Open Connections" }).getAttribute("href")).toBe("/app/admin/connections");
  cleanup();
  const ready = setup({ ...base, risk: "low" }); ready.mount();
  await screen.findByRole("button", { name: /^Merge #42/u });
