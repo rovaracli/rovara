@@ -9,7 +9,7 @@ import { createApiClient } from "./client.js";
 /** Code's answer to "may I merge this task, and would it merge now?" (DEC 254zzz94), as Cloud's server rebuilt it. */
 const MergeHead = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u) }).strict();
 const MergeReadinessStrict = z.object({
- mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(),
+ mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(),
  pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), url: z.string().url().max(2048).optional() }).strict()).max(32),
 }).strict();
 /** T2: a forward reader. A field a newer Cloud server adds is kept and ignored, and a risk word this page does not know reads as "unknown", which offers no Merge (`pressBound`; the page falls back to GitHub). */

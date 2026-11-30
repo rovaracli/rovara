@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { mergeReadinessAnswer } from "../../packages/cloud-server/src/merge-routes.js";
 import { projectView } from "../../packages/cloud-server/src/people-routes.js";
 import { WorkflowStateSchema } from "@agentx/contracts";
+import { BRANCH_WORKFLOW_FILES_MESSAGE, branchConflictAskMessage, branchConflictStopMessage, branchSyncGiveUpMessage } from "@agentx/contracts";
 import { KNOWN_WORKFLOW_STATES, blockedReview, blockedStepRetry, liveTile, sessionRunning, sessionStatus, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { MergeReadinessReader } from "../../packages/ui/src/api/session-actions.js";
 import { pressBound } from "../../packages/ui/src/screens/session/merge-facts.js";
@@ -18,6 +19,12 @@ describe("merge readiness: a risk word this Cloud does not know", () => {
     const read = mergeReadinessAnswer(readiness({ risk: "critical", futureField: { any: "thing" } }));
     expect(read).toEqual({ mayMerge: true, ready: true, heads: [{ repositoryId: "acme/api", number: 7, headSha: HEAD }], pullRequests: [{ repositoryId: "acme/api", number: 7, url: "https://github.com/acme/api/pull/7" }] });
     expect("risk" in read).toBe(false);
+  });
+  it("passes Code's `ci_unreadable` reason on (the page shows the Checks-permission help only then) and drops any other word", () => {
+    const answer = (reason: unknown) => mergeReadinessAnswer({ mayMerge: true, ready: false, message: "CI not readable", reason, heads: [], pullRequests: [] });
+    expect(answer("ci_unreadable").reason).toBe("ci_unreadable");
+    for (const other of ["no_ci", "", 3, null]) expect("reason" in answer(other)).toBe(false);
+    expect(MergeReadinessReader.parse(answer("ci_unreadable")).reason).toBe("ci_unreadable");
   });
   it("keeps a known risk, and still refuses a risk that is not a word", () => {
     expect(mergeReadinessAnswer(readiness({ risk: "high" })).risk).toBe("high");
@@ -104,6 +111,16 @@ describe("session status: a Code task status this Cloud does not know", () => {
     const known = { ...taskWith("FAILED"), ...blocked } as unknown as CodeTask;
     expect(blockedStepRetry(known)).toEqual({ expectedRevision: 16 });
     expect(sessionView(sessionRecord(known.taskId), known, sessionPerson, "https://cell.example").you.actions).toContain("retry");
+  });
+  // MARK-READY round 2: the merge wait offers Retry for the asks Rovara can go on from once a person presses (the conflict ask, a merge of the base that failed twice), and for nothing else it stopped on.
+  it("offers Retry at the merge wait for the conflict ask and the failed branch merge only", () => {
+    const at = (blockReason: string) => ({ ...taskWith("SUCCEEDED"), workflow: { stage: "WAIT_FOR_MERGE", state: "BLOCKED", revision: 9, blockReason } }) as unknown as CodeTask;
+    const retryable = [branchConflictAskMessage("develop"), "The branch conflicts with main. Rovara is set to suggest, so it won't change the branch on its own. Retry to let it resolve the conflict, or update the branch on GitHub.", branchSyncGiveUpMessage("other")];
+    for (const reason of retryable) {
+      expect(blockedStepRetry(at(reason)), reason).toEqual({ expectedRevision: 9 });
+      expect(sessionView(sessionRecord(at(reason).taskId), at(reason), sessionPerson, "https://cell.example").you.actions, reason).toContain("retry");
+    }
+    for (const reason of [branchConflictStopMessage("main"), BRANCH_WORKFLOW_FILES_MESSAGE, "Something else stopped it."]) expect(blockedStepRetry(at(reason)), reason).toBeUndefined();
   });
   // Opus S5 (DEC 540): a WORKFLOW state this build does not know, on a task whose status is SUCCEEDED or RUNNING, is not "Running" (the old `state !== "COMPLETE"` read it so).
   it("keeps the known workflow states equal to Code's WorkflowStateSchema", () => {

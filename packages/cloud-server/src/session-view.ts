@@ -1,5 +1,5 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { WORKFLOW_BLOCK_REASONS, isRunLimitBlockReason } from "@agentx/contracts";
+import { WORKFLOW_BLOCK_REASONS, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
@@ -235,9 +235,9 @@ export function blockedStepRetry(task: CodeTask): { expectedRevision: number } |
   // A status this build does not know offers no retry (T2 / pre-review S2): Code's word may mean the task is no longer retryable.
   if (sessionStatus(task) === "unknown") return undefined;
   if (workflow?.state !== "BLOCKED" || !["UNDERSTAND", "PLAN", "PLAN_CRITIQUE", "IMPLEMENT", "VERIFY", "PULL_REQUEST", "WAIT_FOR_MERGE"].includes(workflow.stage ?? "")) return undefined;
-  // Code refuses waitingForSpend before retryStep; merge-wait only retries a failed PR update.
+  // Code refuses waitingForSpend before retryStep; merge-wait retries a failed PR update and, since MARK-READY round 2, the asks Rovara can go on from once a person presses ("Fix conflict").
   if (workflow.blockReason === WORKFLOW_BLOCK_REASONS.budgetPaused || isRunLimitBlockReason(workflow.blockReason)) return undefined;
-  if (workflow.stage === "WAIT_FOR_MERGE" && workflow.blockReason !== WORKFLOW_BLOCK_REASONS.pullRequestUpdateFailed) return undefined;
+  if (workflow.stage === "WAIT_FOR_MERGE" && workflow.blockReason !== WORKFLOW_BLOCK_REASONS.pullRequestUpdateFailed && !workflowMergeWaitRetryOffered(workflow.blockReason)) return undefined;
   if (!Number.isSafeInteger(workflow.revision) || workflow.revision! < 1) return undefined;
   return { expectedRevision: workflow.revision! };
 }
