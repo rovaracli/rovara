@@ -12,6 +12,8 @@ import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 import { sessionWriteHost } from "./session-safety.js";
 import type { ReadDecision } from "./decisions.js";
+import { allPullsMerged, taskMerged } from "./task-merged.js";
+export { taskMerged };
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -289,19 +291,13 @@ export function ageLabel(iso: string, now: Date): string {
 export function stepOf(task: ReadTask): Step {
  const stage = task.workflow?.stage;
  if (stage !== undefined && STAGE_STEP[stage] !== undefined) return STAGE_STEP[stage];
- if (task.pullRequests.some(pull => pull.state === "merged")) return "merged";
+ if (allPullsMerged(task.pullRequests)) return "merged";
  if (task.pullRequests.length > 0) return "pull_request";
  // A closed task keeps no record of the step it stopped at (its stage reads CLOSED), so no step is marked.
  if (stage === "CLOSED" || task.status === "CLOSED") return "closed";
  return task.status === "SUCCEEDED" ? "proof" : "build";
 }
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
-/**
- * Whether the task's change is merged, read the way the work list reads it: the workflow reached MERGED, either outcome word says MERGED, or a pull request is merged (a task, or a list row, that leaves a field out reads as not merged on it). A task Code closes by itself once its pull request merges reads
- * CLOSED (its stage no longer says MERGED), and it is still a merged task: "Merged", not "Stopped" (a pull request closed without merging is not one).
- */
-export const taskMerged = (task: { workflow?: { stage?: unknown; outcome?: unknown } | undefined; outcome?: unknown; pullRequests?: ReadonlyArray<{ state?: unknown }> | undefined }): boolean =>
- task.workflow?.stage === "MERGED" || task.workflow?.outcome === "MERGED" || task.outcome === "MERGED" || (task.pullRequests ?? []).some(pull => pull.state === "merged");
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
  const kind = decision.card.kind;
  if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick spec" : "Approve spec";
