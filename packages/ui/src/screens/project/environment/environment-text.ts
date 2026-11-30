@@ -53,7 +53,7 @@ export const WORDS = {
 /** The Get ready run: Cloud's labels. What Code says about a repository's readiness (its words and detail) is shown as Code wrote it; these are the run's own parts. */
 export const RUN_TONE: Readonly<Record<string, Tone>> = { ready: "good", works_with_limits: "warn", needs_you: "warn", failed: "bad", getting_ready: "neutral", not_started: "neutral" };
 export const RUN = {
- addPackageToken: "Add a package token", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tokenSavedTryAgain: "Token saved.",
+ addPackageToken: "Add a package token", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet; contact us.",
  skippedToken: "Not tested (no package token). Setup is finished for the rest, and tasks can start: they read and edit this repository but never test it.",
  start: "Get ready", again: "Update with Rovara", starting: "Starting", stop: "Stop", stopping: "Stopping",
  title: "Getting ready",

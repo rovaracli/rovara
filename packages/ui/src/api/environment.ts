@@ -2,12 +2,14 @@
 // A save is sent once, never retried: when its outcome is not known the screen re-reads (`check`) and compares, it never sends again.
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
+import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunSkippedReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { ApiError } from "./errors.js";
 import { createApiClient } from "./client.js";
 
 const NEVER = { retry: "never" } as const;
+/** What a Continue sends beyond the request id: the run it continues, the person's note, and (Try again for one repository) the repositories to run alone. */
+export interface StartMore { continueOf: string; note?: string | undefined; repos?: readonly string[] | undefined }
 const base = (project: string) => "/v1/app/projects/" + encodeURIComponent(ProjectOverviewProjectSchema.shape.name.parse(project)) + "/environment";
 
 export function createEnvironmentApi(host: AppHost) {
@@ -17,8 +19,10 @@ export function createEnvironmentApi(host: AppHost) {
   scan: (project: string, repo: string) => api.get(base(project) + "/scan?repo=" + encodeURIComponent(repo), ScanRepoReaderSchema),
   /** The Get ready run (Code API 1.10): the current or last run, start (a fresh request id per press), stop, and the commands it ran. */
   run: (project: string) => api.get(base(project) + "/session", RunViewReaderSchema),
-  /** `continueOf` and `note` only on a Continue (an older Code refuses them, and the page never offers them to it). */
-  start: (project: string, requestId: string, more?: { continueOf: string; note?: string | undefined }) => api.sendAnswer("POST", base(project) + "/session", { requestId, ...(more === undefined ? {} : { continueOf: more.continueOf, ...(more.note === undefined ? {} : { note: more.note }) }) }, RunStartedReaderSchema, NEVER),
+  /** `continueOf` and `note` only on a Continue (an older Code refuses them, and the page never offers them to it). `repos` with `only`: Try again for those repositories alone (Code API 1.13). */
+  start: (project: string, requestId: string, more?: StartMore) => api.sendAnswer("POST", base(project) + "/session", { requestId, ...(more === undefined ? {} : { continueOf: more.continueOf, ...(more.note === undefined ? {} : { note: more.note }), ...(more.repos === undefined ? {} : { repos: more.repos, only: true }) }) }, RunStartedReaderSchema, NEVER),
+  /** The person's "Skip for now" (or taking it back) for a repository that waits for a package token. Code keeps it, so a reload shows it. */
+  skip: (project: string, repo: string, skipped: boolean) => api.sendAnswer("POST", base(project) + "/session/skip", { repo, skipped }, RunSkippedReaderSchema, NEVER),
   /** A message to the run that is going: sent once, never retried; the answer is Code's delivery (where it stands and why). */
   message: (project: string, requestId: string, text: string) => api.sendAnswer("POST", base(project) + "/session/message", { requestId, text }, RunMessageAnswerSchema, NEVER),
   stop: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session/stop", { requestId }, RunViewReaderSchema, NEVER),
@@ -69,7 +73,8 @@ export function useRunControls(project: string) {
  const api = useEnvironmentApi(), query = useQueryClient();
  const after = () => query.invalidateQueries({ queryKey: runKey(project) });
  return {
-  start: useMutation({ mutationFn: (more?: { continueOf: string; note?: string | undefined }) => api.start(project, crypto.randomUUID(), more), onSettled: after }),
+  start: useMutation({ mutationFn: (more?: StartMore) => api.start(project, crypto.randomUUID(), more), onSettled: after }),
+  skip: useMutation({ mutationFn: (input: { repo: string; skipped: boolean }) => api.skip(project, input.repo, input.skipped), onSettled: () => Promise.all([after(), query.invalidateQueries({ queryKey: environmentKey(project) })]) }),
   /** `requestId` is the caller's, so a re-send of the same words after an unknown outcome carries the same id and Code takes the message once. */
   tell: useMutation({ mutationFn: (input: { text: string; requestId: string }) => api.message(project, input.requestId, input.text) }),
   stop: useMutation({ mutationFn: () => api.stop(project, crypto.randomUUID()), onSettled: after }),

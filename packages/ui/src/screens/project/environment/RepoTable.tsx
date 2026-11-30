@@ -1,5 +1,5 @@
 // One row per repository of the project: its status, what Code says about it (its own words when it is not saved, else the revision and how many lines and checks) and the install script action.
-import { Button, Table, VisuallyHidden } from "@mantine/core";
+import { Button, Table, Text, VisuallyHidden } from "@mantine/core";
 import type { EnvironmentRepoView } from "@agentx/contracts/web";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
@@ -20,7 +20,10 @@ export function RepoTable({ repos, canEdit, disabled, onOpen }: { repos: readonl
    return <Table.Tr key={repo.repo} data-testid={`environment-repo-${repo.repo}`}>
     <Table.Td fw={600}><VisibleText text={repo.repo} /></Table.Td>
     <Table.Td><ReadinessBadge label={label} tone={tone} /></Table.Td>
-    <Table.Td data-testid={`environment-detail-${repo.repo}`}>{detail === undefined ? null : <VisibleText text={detail} />}</Table.Td>
+    <Table.Td data-testid={`environment-detail-${repo.repo}`}>{detail === undefined ? null : <VisibleText text={detail} />}
+     {/* What the repository waits for, in Code's words ("Pending: package token (GitHub Packages)"), kept across a reload, also after Skip for now. */}
+     {repo.pending?.map((one, index) => one.words === "" ? null : <Text key={`p${String(index)}`} size="sm" c="dimmed" data-testid={`environment-pending-${repo.repo}`}><VisibleText text={one.words} /></Text>)}
+    </Table.Td>
     <Table.Td ta="right">{action !== undefined && <Button size="xs" variant="default" disabled={disabled} onClick={() => { onOpen(repo.repo); }} data-testid={`environment-open-${repo.repo}`} aria-label={`${WORDS[action]}: ${repo.repo}`}>{WORDS[action]}</Button>}</Table.Td>
    </Table.Tr>;
   })}</Table.Tbody>

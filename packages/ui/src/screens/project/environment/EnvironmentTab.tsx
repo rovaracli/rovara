@@ -1,6 +1,6 @@
 // The project's Environment tab (ENV-UI, replaces the Setup tab): a sentence, then one row per repository with its status, and each saved install script one press away. Admins can start Get ready, which runs on this tab:
 // to-dos, each repository's draft in Code's words, and Save. Everything Code says about a repository is shown as Code wrote it. It draws only what Code serves: no builds yet. Mantine only.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Alert, Button, Drawer, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,6 +21,10 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
  const read = useEnvironment(project), run = useEnvironmentRun(project), controls = useRunControls(project), query = useQueryClient();
  const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
  const { data, staleSince } = servedReadState(read);
+ // When a run ends, the repositories' read is fetched again: what a repository waits for (a package token) is derived from the run's rows.
+ // A second press before the first answers is the same press (a mutation reads as pending only after a render).
+ const pressed = useRef(false), wasRunning = useRef(false), runStatus = run.data?.status;
+ useEffect(() => { if (wasRunning.current && runStatus !== "running") void read.refetch(); wasRunning.current = runStatus === "running"; }, [runStatus, read]);
  if (read.isPending) return <Skeleton label={WORDS.loading} />;
  if (data === undefined) {
   if (read.isError && isAccessEnded(read.error)) return <NotFound />;
@@ -31,7 +35,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
  // A Code that does not serve the run (an older one) shows nothing of it; any other failure of the run's read is not guessed at.
  const runServed = !(run.isError && scanAbsent(run.error)), runView = run.data, running = runView?.status === "running", runReady = run.isSuccess || runView !== undefined;
  // The last press was a Continue (it carried continueOf): its answer is said even when nothing was kept, and its refusal is drawn beside the Continue button.
- const continued = controls.start.variables?.continueOf !== undefined;
+ const continued = controls.start.variables?.continueOf !== undefined, tryingRepo = controls.start.variables?.repos?.[0];
+ const startError = controls.start.isError && continued ? (controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed) : undefined;
  return <Stack gap="lg">
   <Paper withBorder component="section" p="lg" data-testid="environment-tab" aria-label={WORDS.title}>
    <Stack gap="md">
@@ -55,7 +60,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
     <RepoTable repos={data.repos} canEdit={canEdit} disabled={stale} onOpen={name => { setSaved(undefined);setOpen({ repo: name }); }} />
    </Stack>
   </Paper>
-  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continueError={controls.start.isError && continued ? (controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed) : undefined} onContinue={more => { controls.start.mutate(more); }}
+  {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continuingRepo={tryingRepo} continueError={tryingRepo === undefined ? startError : undefined} tryAgainError={tryingRepo === undefined ? undefined : startError} onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }}
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}

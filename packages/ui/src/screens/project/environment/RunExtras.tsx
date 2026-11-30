@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import { Alert, Button, Group, Stack, Table, Text, Textarea, Title, VisuallyHidden } from "@mantine/core";
 import { RUN_BUDGET_CENTS, RUN_MESSAGE_MAX, RUN_NOTE_MAX, mayMessage, serves2, type RunMessageAnswer, type RunReport, type RunView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
-import { saveOutcomeUnknown, useRunControls } from "../../../api/environment.js";
+import { saveOutcomeUnknown, useRunControls, type StartMore } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { WORDS, RUN } from "./environment-text.js";
 
 /** Press Continue: the repositories that are not finished run again, the rest are kept. One POST with the run's task id and the person's own note, if any. Shown to a person who may start a run, only when Code says there is something to continue. */
-export function ContinueBar({ view, disabled, pending, error, onContinue }: { view: RunView; disabled: boolean; pending: boolean; error?: string | undefined; onContinue: (more: { continueOf: string; note?: string }) => void }) {
+export function ContinueBar({ view, disabled, pending, error, onContinue }: { view: RunView; disabled: boolean; pending: boolean; error?: string | undefined; onContinue: (more: StartMore) => void }) {
  const [note, setNote] = useState("");
  const left = view.continue?.repos ?? [];
  if (!serves2(view) || view.continue?.available !== true || view.taskId === undefined || view.status === "running") return null;

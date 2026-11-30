@@ -28,11 +28,18 @@ export const EnvironmentRevisionReaderSchema = z.object({
   noAutomatedTests: z.object({ looked: z.array(z.string()) }).passthrough().optional().catch(undefined),
   savedAt: z.string().optional().catch(undefined), via: z.string().optional().catch(undefined),
 }).passthrough();
+/** What a repository waits for (Code API 1.13 `pending`): a package token the company has not stored, with the person's saved skip. `words` are Code's ("Pending: package token (GitHub Packages)"). Absent on an older Code. */
+export const PendingReaderSchema = z.object({
+  kind: z.string().catch("package_token"), host: z.string().optional().catch(undefined), scopes: z.array(z.string()).catch([]),
+  detail: z.enum(["missing", "refused", "unused"]).optional().catch(undefined), skipped: z.boolean().catch(false), words: z.string().catch(""),
+}).passthrough();
+export type PendingView = z.infer<typeof PendingReaderSchema>;
 export const EnvironmentRepoReaderSchema = z.object({
   repo: z.string(),
   state: z.string().transform((word): EnvironmentState => (ENVIRONMENT_STATES as readonly string[]).includes(word) ? word as EnvironmentState : "unknown").catch("unknown"),
   words: z.string().optional().catch(undefined),
   current: EnvironmentRevisionReaderSchema.optional().catch(undefined),
+  pending: z.array(PendingReaderSchema).optional().catch(undefined),
 }).passthrough();
 export const EnvironmentViewReaderSchema = z.object({ repos: z.array(EnvironmentRepoReaderSchema) }).passthrough();
 export type EnvironmentView = z.infer<typeof EnvironmentViewReaderSchema>;
@@ -130,7 +137,9 @@ export const RunRepoReaderSchema = z.object({
   change: z.enum(RUN_CHANGES).optional().catch(undefined),
   /** The earlier run this row was kept from (Continue): the repository was not run again. */
   carriedFrom: z.string().optional().catch(undefined),
-  asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined), /** A package-token ask (PACKAGE-KEY-WIRING): the registry's scopes, and whether the token is missing or the registry refused it. Absent on any other ask or on an older Code. */ scopes: z.array(z.string()).optional().catch(undefined), detail: z.enum(["missing", "refused"]).optional().catch(undefined) }).passthrough()).catch([]),
+  asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined), /** A package-token ask (PACKAGE-KEY-WIRING): the registry's scopes, and whether the token is missing or the registry refused it. Absent on any other ask or on an older Code. */ scopes: z.array(z.string()).optional().catch(undefined), detail: z.enum(["missing", "refused", "unused"]).optional().catch(undefined) }).passthrough()).catch([]),
+  /** What the repository waits for, with the person's saved skip (Code API 1.13). Absent on an older Code. */
+  pending: z.array(PendingReaderSchema).catch([]),
   notes: z.array(z.string()).catch([]),
   aiCents: z.number().catch(0),
 }).passthrough();
@@ -189,7 +198,12 @@ export const RUN_NOTE_MAX = 500;
 export const RunStartBodySchema = z.object({
   requestId: z.string().uuid(), repos: z.array(z.string()).min(1).optional(),
   continueOf: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u).optional(), note: z.string().min(1).max(RUN_NOTE_MAX).optional(),
+  /** With `continueOf` and `repos` (Try again for one repository): run ONLY those; every other repository is kept as it stands. Code API 1.13; an older Code refuses it. */
+  only: z.literal(true).optional(),
 }).strict();
+/** Skip for now: the person's choice to go on without a package token for one repository (`skipped: true`), or to take it back. Code keeps it. */
+export const RunSkipBodySchema = z.object({ repo: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u), skipped: z.boolean() }).strict();
+export const RunSkippedReaderSchema = z.object({ repo: z.string(), skipped: z.boolean() }).passthrough();
 /** A message to a run that is going (Code's own messages route; Cloud sends it to the run's session, read from Code, never one the browser names). */
 export const RUN_MESSAGE_MAX = 2000;
 export const RunMessageBodySchema = z.object({ requestId: z.string().uuid(), text: z.string().min(1).max(RUN_MESSAGE_MAX) }).strict();
