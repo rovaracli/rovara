@@ -26,7 +26,7 @@ export function createEnvironmentApi(host: AppHost) {
   /** A message to the run that is going: sent once, never retried; the answer is Code's delivery (where it stands and why). */
   message: (project: string, requestId: string, text: string) => api.sendAnswer("POST", base(project) + "/session/message", { requestId, text }, RunMessageAnswerSchema, NEVER),
   stop: (project: string, requestId: string) => api.sendAnswer("POST", base(project) + "/session/stop", { requestId }, RunViewReaderSchema, NEVER),
-  journal: (project: string, after: number) => api.get(base(project) + "/session/journal?after=" + String(after), RunJournalReaderSchema),
+  journal: (project: string, after: number, options?: { retry: "never" }) => api.get(base(project) + "/session/journal?after=" + String(after), RunJournalReaderSchema, undefined, options),
   save: (project: string, repo: string, body: EnvironmentSaveRequest) => api.sendAnswer("PUT", base(project) + "/" + encodeURIComponent(repo), body, EnvironmentSavedReaderSchema, NEVER),
  };
 }

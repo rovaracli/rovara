@@ -1,7 +1,7 @@
 import { viewerTime } from "../../design/viewer-time.js";
 import { useContext } from "react";
 import { useQuery, QueryClientContext } from "@tanstack/react-query";
-import { useSetupAgentApi } from "../../api/setup-agent.js";
+import { useEnvironmentApi } from "../../api/environment.js";
 import { TaskHeldStatesView } from "./TaskHeldStatesView.js";
 import { TaskSiteNoticeView } from "./TaskSiteNoticeView.js";
 import { TESTING_REASON_TEXT, TESTING_ROW_STATUS_LABELS, testingSummary } from "@agentx/contracts/web";
@@ -130,7 +130,7 @@ function EvidenceSections({ evidence, taskId }: { evidence: Evidence; taskId: st
 
 /** Project setup evidence is explicitly labelled as such; it is never attributed to this task's test run. */
 function TaskSiteEvidence({ task }: { task: ReadTask }) {
- const api = useSetupAgentApi(), read = useQuery({ queryKey: ["onboard", "setup-journal", task.project], queryFn: () => api.journal(task.project, { retry: "never" }), retry: false });
+ const api = useEnvironmentApi(), read = useQuery({ queryKey: ["onboard", "setup-journal", task.project], queryFn: () => api.journal(task.project, 0, { retry: "never" }), retry: false });
  if (read.isPending) return <p>Loading project setup address evidence…</p>;
  if (read.isError) return <TaskSiteNoticeView project={task.project} state={{ kind: "read-failed" }} />;
  const entry = read.data.entries.find(item => (item.blockedHosts?.length ?? 0) > 0);

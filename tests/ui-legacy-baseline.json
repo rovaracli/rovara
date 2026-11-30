@@ -1060,14 +1060,6 @@
       "rvClassNames": 4,
       "cssImports": 0
     },
-    "packages/ui/src/screens/setup/browser-testing/BrowserTestingPage.tsx": {
-      "rvClassNames": 0,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/setup/browser-testing/Cards.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/setup/wiki/CompanyUpkeep.tsx": {
       "rvClassNames": 5,
       "cssImports": 0

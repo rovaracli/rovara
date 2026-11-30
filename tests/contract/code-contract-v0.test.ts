@@ -89,7 +89,8 @@ describe("code contract v0 tables", () => {
         // Plus browser testing in a project's setup (owner DEC 417/420/421): the read and seven changes (refresh, choices, check, decision, discard, pause, resume), passed to Code as the person: 8 rows (on top of SETUP-WIKI-CLOUD-FIXES' +1: 199 → 200 → 208).
     // Plus a session's live activity (#379, Code's activity route read as the person): 1 row.
     // Plus the company's private package token (PKG-TOKEN-UI): status, connect or replace, remove, passed to Code as the person: 3 rows (209 → 212).
-    expect(counts.appCloudServerToday).toBe(209);
+    // SETUP-AGENT-REMOVAL: minus the setup run's journal read (1 row) and browser testing's page, its read and seven changes (8 rows): 209 → 200.
+    expect(counts.appCloudServerToday).toBe(200);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

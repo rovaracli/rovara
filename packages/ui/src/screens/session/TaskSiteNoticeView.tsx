@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import type { SetupJournalReply } from "@agentx/contracts/web";
 import { Card } from "../../design/Card.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
+/** What the notice reads of a run's journal (Get ready's `environment/session/journal`): the commands it ran and any address a command could not reach. */
+export type SiteNoticeJournal = Readonly<{ entries: ReadonlyArray<Readonly<{ n: number; command: string; startedAt?: string | undefined; blockedHosts?: readonly string[] | undefined }>> }>;
+
 export type TaskSiteNoticeState =
- | Readonly<{ kind: "blocked"; journal: SetupJournalReply; entryN: number }>
+ | Readonly<{ kind: "blocked"; journal: SiteNoticeJournal; entryN: number }>
  | Readonly<{ kind: "read-failed" }>
  | Readonly<{ kind: "unresolved"; detail: string }>;
 
@@ -40,7 +42,7 @@ export function TaskSiteNoticeView({ project, state, actions }: {
     <dl style={factsStyle}>
      <dt className="rv-muted">Run entry</dt><dd style={{ margin: 0 }}>{entry.n}</dd>
      <dt className="rv-muted">Command</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}><code>{entry.command}</code></dd>
-     <dt className="rv-muted">Started</dt><dd style={{ margin: 0 }}>{new Date(entry.startedAt).toLocaleString()}</dd>
+     {entry.startedAt !== undefined && <><dt className="rv-muted">Started</dt><dd style={{ margin: 0 }}>{new Date(entry.startedAt).toLocaleString()}</dd></>}
     </dl>
     <p className="rv-muted">This record does not show whether the task continued after this command.</p>
    </section>
