@@ -1,27 +1,20 @@
-// "Also set up" on the project's Settings tab (owner 2026-11-29: the old Setup tab is gone, tasks run without any setup). Four optional things moved here from it, for the people who may change the project: the eval check
-// from your CI, the AI eval line, browser testing and the wiki build. Every row says one line of where it stands. The browser testing row never hides: a read that fails says why, and it always states what the
-// feature can test. Mantine only.
+// "Also set up" on the project's Settings tab (owner 2026-11-29: the old Setup tab is gone, tasks run without any setup). Optional things moved here from it, for the people who may change the project: the eval check
+// from your CI, the AI eval line and the wiki build (browser testing left with the setup agent: its page, routes and approval are gone; tests still pause and renew their accounts by themselves). Every row says one line of where it stands. Mantine only.
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
-import { browserTestingAbsent, browserTestingKey, useBrowserTestingApi, type BrowserTestingView } from "../../api/browser-testing.js";
 import { evalCheckAbsent, evalCheckKey, useEvalCheckApi } from "../../api/eval-check.js";
-import { ApiError } from "../../api/errors.js";
-import { isAccessEnded, servedReadState } from "../../api/served-read.js";
+import { servedReadState } from "../../api/served-read.js";
 import { useWikiSetupApi, wikiSetupAbsent, wikiSetupKey } from "../../api/wiki-setup.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { EVAL_CHECK_ROW_WORDS, EvalCheckRow } from "../setup/EvalCheckRow.js";
 import { WikiChecklistRow } from "../setup/wiki/WikiChecklistRow.js";
-import { BT } from "../setup/browser-testing/browser-testing-text.js";
-import { faulty, whenOf } from "../setup/browser-testing/model.js";
 
 const WORDS = {
   heading: "Also set up", optional: "Optional. Tasks run without any of these.", open: "Open",
   wiki: { title: "Project wiki", none: "Not built.", building: (written: number, planned: number) => planned > 0 ? `Building, ${String(written)} of ${String(planned)} pages.` : "Building.", pages: (n: number) => `${String(n)} ${n === 1 ? "page" : "pages"}.`, unknown: "Couldn't read it just now." },
   evalCheck: { title: "Eval check from your CI" },
   aiEvals: { title: "Rovara runs your AI eval", line: "Not available yet." },
-  browser: { title: "Browser testing" },
 } as const;
 
 function ExtraRow({ id, title, line, action, panel, note }: { id: string; title: string; line: ReactNode; action?: ReactNode; panel?: ReactNode; note?: ReactNode }) {
@@ -50,32 +43,6 @@ function WikiExtra({ project, companyAdmin }: { project: string; companyAdmin: b
   return <ExtraRow id="wiki" title={W.title} line={line} action={<OpenButton id="wiki" open={open} onClick={() => { setOpen(!open); }} />} panel={open ? <WikiChecklistRow project={project} companyAdmin={companyAdmin} bare startOpen /> : undefined} />;
 }
 
-/** One short line of where browser testing stands: "Not set up.", "On since 12 Nov.", "Waiting for approval." Never a paragraph; the page it opens explains. */
-export function browserLine(view: BrowserTestingView): string {
-  if (faulty(view)) return `${BT.chipFault}.`;
-  if (view.state === "on") { const when = view.approved === null ? "" : whenOf(view.approved.approvedAt); return when === "" ? `${BT.chipOn}.` : `On since ${when}.`; }
-  const chip = view.state === "not-set-up" ? BT.chipNone : view.state === "draft" ? BT.chipDraft : view.state === "checking" ? BT.chipChecking : view.state === "check-failed" ? BT.chipFailed : view.state === "waiting" ? BT.chipWaiting : BT.chipPaused;
-  return `${chip}.`;
-}
-
-/** Why the browser testing read gave nothing, in the page's own sentence for each cause: not on this Rovara yet, no access, or a failure to read. */
-export function browserReadWords(error: unknown): string {
-  if (browserTestingAbsent(error) || (error instanceof ApiError && error.status === 501)) return BT.notYet;
-  if (isAccessEnded(error)) return BT.accessLostTitle;
-  return `${BT.readFailedTitle} ${BT.readFailedText}`;
-}
-
-function BrowserExtra({ project }: { project: string }) {
-  const api = useBrowserTestingApi();
-  const read = useQuery({ queryKey: browserTestingKey(project), queryFn: () => api.read(project), retry: false });
-  const view = servedReadState(read).data, to = `/app/projects/${encodeURIComponent(project)}/browser-testing`;
-  const line = read.isPending ? BT.reading : view !== undefined ? browserLine(view) : browserReadWords(read.error);
-  const retry = read.isError && view === undefined && !browserTestingAbsent(read.error) && !isAccessEnded(read.error);
-  return <ExtraRow id="browser" title={WORDS.browser.title} line={<VisibleText text={line} />} note={BT.limits}
-    action={<Group gap="xs" wrap="nowrap">{retry && <Button variant="default" data-testid="also-browser-retry" onClick={() => { void read.refetch(); }}>{BT.tryAgain}</Button>}
-      <Button component={Link} variant="default" data-testid="also-browser-open" to={to}>{WORDS.open}</Button></Group>} />;
-}
-
 function EvalCheckExtra({ project }: { project: string }) {
   const api = useEvalCheckApi(), [open, setOpen] = useState(false);
   const read = useQuery({ queryKey: evalCheckKey(project), queryFn: () => api.read(project), retry: false });
@@ -94,7 +61,6 @@ export function AlsoSetUp({ project, companyAdmin }: { project: string; companyA
       <Stack component="ul" gap="md" m={0} p={0} style={{ listStyle: "none" }} aria-label={WORDS.heading}>
         <EvalCheckExtra project={project} />
         <ExtraRow id="aievals" title={WORDS.aiEvals.title} line={WORDS.aiEvals.line} />
-        <BrowserExtra project={project} />
         <WikiExtra project={project} companyAdmin={companyAdmin} />
       </Stack>
     </Stack>
