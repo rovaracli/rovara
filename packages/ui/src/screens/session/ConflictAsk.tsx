@@ -31,8 +31,8 @@ export function ConflictAsk({ sessionId, workflow, onDone }: { sessionId: string
    setNote(failure instanceof ApiError ? failure.message : "Rovara couldn't send that. Nothing changed. Try again.");
   } finally { setBusy(false); }
  }
- return <div className="rv-merge-ask" data-testid="merge-ask">
+ return <div data-testid="merge-ask">
   <Button variant="primary" busy={busy} onClick={() => { void press(); }}>{label}</Button>
-  {note !== undefined && <p role="status" className="rv-merge-muted"><VisibleText text={note} /></p>}
+  {note !== undefined && <p role="status"><VisibleText text={note} /></p>}
  </div>;
 }

@@ -373,6 +373,19 @@ export const SYNC_BACKOFF_MINUTES = { first: 5, max: 360 } as const;
 export function isBranchSyncGiveUpReason(reason: string | undefined): boolean {
   return reason !== undefined && reason.startsWith(BRANCH_SYNC_GIVE_UP_PREFIX);
 }
+
+/**
+ * MARK-READY round 2: the blocks of the merge wait that a person's press lets Rovara go on from: the conflict ask ("Fix conflict"), a merge of the base that failed twice ("Update the branch again"), and a CI fix
+ * that waited for a person ("Fix CI"). Code runs the matching retry; every other block of the merge wait is a person's to resolve on the code host.
+ */
+export function workflowMergeWaitRetryOffered(blockReason: string | undefined): boolean {
+  return isBranchConflictAskReason(blockReason) || isBranchSyncGiveUpReason(blockReason) || isCiFixRetryReason(blockReason);
+}
+
+/** The label of the button for such a block (the conflict ask's is "Fix conflict"). */
+export function mergeWaitRetryLabel(blockReason: string | undefined): string | undefined {
+  return isBranchConflictAskReason(blockReason) ? "Fix conflict" : isBranchSyncGiveUpReason(blockReason) ? "Update the branch again" : isCiFixRetryReason(blockReason) ? "Fix CI" : undefined;
+}
 /** Whether a workflow's block reason is one of the texts above: the task waits for a person (to update the branch on GitHub, or, for the ask, to Retry). */
 export function isBranchSyncBlockReason(reason: string | undefined): boolean {
   return reason !== undefined && (reason === BRANCH_WORKFLOW_FILES_MESSAGE || reason.startsWith(BRANCH_CONFLICT_STOP_PREFIX) || isBranchConflictAskReason(reason) || isBranchSyncGiveUpReason(reason) || reason === BRANCH_SYNC_UNSURE_MESSAGE);
