@@ -11,6 +11,7 @@ import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
 import { RUN, RUN_TONE, WORDS, sourceWords } from "./environment-text.js";
+import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
 const writable = (env: EnvironmentRepoView | undefined) => env !== undefined && (env.state === "set_up" || env.state === "not_set_up");
@@ -112,7 +113,10 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
        {repo.draft.checks.map(check => <Text key={check.id} size="sm">Check <VisibleText text={check.label} />: <code><VisibleText text={check.text} /></code> <Text span c="dimmed">{[sourceWords(check.source), check.result === undefined ? undefined : RUN.checkResult(check.result.status, check.result.seconds)].filter(part => part !== undefined).join(", ")}</Text></Text>)}
        {repo.draft.damaged === true && <Text size="sm" c="dimmed" data-testid={`run-damaged-${repo.repo}`}>{RUN.damaged}</Text>}
       </Stack>)}
-      {repo.asks.map((ask, index) => <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
+      {repo.asks.map((ask, index) => ask.kind === "token" && ask.detail !== undefined
+       // A package token the repository needs, in Code's words, with the form to add it here (company owner or admin), Try again and Skip for now.
+       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={ask.why ?? RUN.asks["token"]!} canTryAgain={canEdit && !running} onTryAgain={() => { if (view.taskId !== undefined) onContinue({ continueOf: view.taskId }); }} />
+       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
       {repo.notes.map((note, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={note} /></Text>)}
       {(repo.carriedFrom !== undefined || stillWorks || repo.change === "differs_from_saved") && <Group gap="xs" data-testid={`run-chips-${repo.repo}`}>
        {repo.carriedFrom !== undefined && <Text size="xs" c="dimmed" data-testid={`run-kept-${repo.repo}`}>{RUN.kept}</Text>}

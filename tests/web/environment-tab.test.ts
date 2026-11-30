@@ -501,6 +501,17 @@ describe("Environment tab: the Get ready run", () => {
     expect((await screen.findByTestId("environment-start-failed")).textContent).toBe(BUSY);
     f.close();
   });
+  it("a package token a repository waits for is said in Code's words once (not the generic token sentence), with where to add it", async () => {
+    const why = "Needs a package token: @acme (GitHub Packages). Add one at Admin, Connections, Private packages, then press Continue.";
+    const f = mount({ run: runView("done", [runRepo("api", "needs_you", { asks: [{ kind: "token", host: "npm.pkg.github.com", scopes: ["@acme"], detail: "missing", why }] })], {}) });
+    const ask = await screen.findByTestId("run-ask");
+    expect(ask.textContent).toContain(why);
+    expect(ask.textContent).not.toContain("A token for a private package registry is needed.");
+    expect(screen.getByTestId("run-ask-admin").textContent).toContain("Ask a company admin to add a package token");
+    fireEvent.click(screen.getByTestId("run-ask-skip-api"));
+    expect((await screen.findByTestId("run-ask-skipped-api")).textContent).toContain("Not tested (no package token)");
+    f.close();
+  });
   it("what needs a person is named by kind and nothing is saved for it; a failed repository offers no Save and the run's stop words are Code's", async () => {
     const f = mount({ run: runView("failed", [runRepo("api", "needs_you", { asks: [{ kind: "token", name: "NPM_TOKEN", host: "registry.example" }] }), runRepo("web", "failed", { draft: undefined })], { failure: "The run ended early.", cost: { aiCents: 120 } }) });
     expect((await screen.findByTestId("run-ask")).textContent).toBe("A token for a private package registry is needed. NPM_TOKEN (registry.example)");

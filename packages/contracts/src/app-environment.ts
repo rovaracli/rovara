@@ -130,7 +130,7 @@ export const RunRepoReaderSchema = z.object({
   change: z.enum(RUN_CHANGES).optional().catch(undefined),
   /** The earlier run this row was kept from (Continue): the repository was not run again. */
   carriedFrom: z.string().optional().catch(undefined),
-  asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined) }).passthrough()).catch([]),
+  asks: z.array(z.object({ kind: z.enum(RUN_ASK_KINDS).catch("choice"), name: z.string().optional().catch(undefined), host: z.string().optional().catch(undefined), why: z.string().optional().catch(undefined), /** A package-token ask (PACKAGE-KEY-WIRING): the registry's scopes, and whether the token is missing or the registry refused it. Absent on any other ask or on an older Code. */ scopes: z.array(z.string()).optional().catch(undefined), detail: z.enum(["missing", "refused"]).optional().catch(undefined) }).passthrough()).catch([]),
   notes: z.array(z.string()).catch([]),
   aiCents: z.number().catch(0),
 }).passthrough();
