@@ -97,13 +97,13 @@ describe('AI and spending: the models section lists offered[]', () => {
   expect(within(section).queryByText('fixture-model')).toBeNull();
  });
 });
-describe('AI and spending: calls made with an own key are checked after they run', () => {
- const WORDS = 'Calls made with your own key are checked after they run, so one call can pass a limit. The next call is then stopped.';
+describe('AI and spending: calls made with an own key or account are checked after they run', () => {
+ const WORDS = 'Calls on your own key or account are checked after they run, so calls already in progress can pass a limit. The next call is then stopped.';
  it('says it once for each connected own-key source and never for Rovara or a source that is not connected', async () => {
-  mount('/app/admin/ai-spending', serve({ ...sources, order: ['openrouter_key', 'rovara', 'anthropic_key'], sources: [{ ...rovara, inOrder: true }, own('openrouter_key', true, true), own('anthropic_key', false, true)] }));
+  mount('/app/admin/ai-spending', serve({ ...sources, order: ['openrouter_key', 'rovara', 'anthropic_key', 'bedrock_byo'], sources: [{ ...rovara, inOrder: true }, own('openrouter_key', true, true), own('anthropic_key', false, true), own('bedrock_byo', true, true)] }));
   await screen.findByText('Your OpenRouter key');
   const rows = Array.from(document.querySelectorAll<HTMLElement>('#ai-connections ol li'));
-  expect(rows.map(row => [row.querySelector('strong')?.textContent, row.textContent?.includes(WORDS)])).toEqual([['Your OpenRouter key', true], ["Rovara's AI", false], ['Your Anthropic key', false]]);
+  expect(rows.map(row => [row.querySelector('strong')?.textContent, row.textContent?.includes(WORDS)])).toEqual([['Your OpenRouter key', true], ["Rovara's AI", false], ['Your Anthropic key', false], ['Your Bedrock', true]]);
  });
 });
 describe('Order of AI sources: the empty order is the served default', () => {
