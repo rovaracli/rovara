@@ -69,6 +69,7 @@ export const WIKI_SETUP_WORDS = Object.freeze({
   notYet: "Building the wiki isn't available on this Rovara yet.",
   unavailable: "The wiki build could not be read just now. Try again.",
   notSetUp: "Building the wiki isn't set up for this company yet.",
+  workspaceLimit: "You have too many open tasks to build the wiki. Close one, then build again.",
   upkeepNotAllowed: "Only company owners and admins, or this project's admins, can change nightly upkeep.",
   upkeepNotYet: "Nightly upkeep isn't available on this Rovara yet.",
   upkeepUnavailable: "Nightly upkeep could not be read or changed just now. Try again.",
@@ -86,6 +87,7 @@ export const WIKI_SETUP_ANSWERS = Object.freeze({
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
   notAllowed: answer(403, "FORBIDDEN", C.notAllowed),
   notSetUp: answer(503, "RUNTIME_UNAVAILABLE", W.notSetUp),
+  workspaceLimit: answer(409, "WORKSPACE_LIMIT", W.workspaceLimit),
   upkeepNotAllowed: answer(403, "FORBIDDEN", W.upkeepNotAllowed),
   upkeepNotYet: answer(501, "NOT_ON_CODE_YET", W.upkeepNotYet),
   upkeepUnavailable: answer(503, "RUNTIME_UNAVAILABLE", W.upkeepUnavailable),
@@ -128,6 +130,8 @@ export function wikiSetupRefusal(kind: Kind, error: CodeError): RouteAnswer {
   if (error.status === 403 && code === "MODEL_NOT_ALLOWED" && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(403, "MODEL_NOT_ALLOWED", message);
   if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
   if (message === NOT_SET_UP) return A.notSetUp;
+  // Code's start refused because the person (or the install) has the most open tasks allowed: matched on the code and status, never on Code's sentence, and answered in Cloud's fixed words.
+  if (kind === "build" && error.status === 409 && code === "WORKSPACE_LIMIT") return A.workspaceLimit;
   if (message !== undefined && code !== undefined && PASS_WORDS.has(message) && PASS_CODES.has(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, message);
   if (error.status === 404) return A.notFound;
   if (error.status === 400) return A.invalid;
