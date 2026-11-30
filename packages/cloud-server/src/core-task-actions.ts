@@ -14,6 +14,7 @@
 //     client (`webApp`, which Code's sign-in sets from Cloud's client registration), only for the task's owner or a People co-owner (DEC 254zzz39 (6), 254zzz44 (3); owner
 //     DEC 254zzz73 removed the step-up these once needed). Cloud asks it only after the workflow route said "the web page only" (FORBIDDEN). Code's refusals become fixed words.
 // Nothing here takes an id from the request: the task id is Cloud's own session record's, and Code decides who may act; its other refusals reach the app unchanged.
+import { CODE_SESSION_ID } from "@agentx/contracts";
 import { CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import type { CodeSession } from "./sessions.js";
 import type { CodeTask } from "./session-view.js";
@@ -47,7 +48,6 @@ export const CORE_ACTION_WORDS = Object.freeze({
   closeFirstAsk: "Rovara can't check this task for unpublished work yet, so closing it now may delete work that was never published.",
 });
 
-const CODE_SESSION = /^ses_[0-9a-z]{20}$/u;
 /** Code's session control takes a lower-case UUID only (core/sessions/control.ts REQUEST_ID). */
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 /** Code's decision list is capped (DECISION_CARDS_MAX); Cloud looks at no more than this. */
@@ -60,7 +60,7 @@ const fail = (status: number, code: string, message: string): RouteAnswer => ({ 
 export const noSession = (action: "retry" | "close"): RouteAnswer => fail(501, "NOT_ON_CODE_YET", action === "retry" ? CORE_ACTION_WORDS.retryNoSession : CORE_ACTION_WORDS.closeNoSession);
 
 /** Code's refusal: its status, code and message, or undefined for anything that is not a CodeError. */
-function refusalOf(error: unknown): { status: number; code: unknown; message: unknown } | undefined {
+export function refusalOf(error: unknown): { status: number; code: unknown; message: unknown } | undefined {
   if (!(error instanceof CodeError)) return undefined;
   const said = isObj(error.body) && isObj(error.body["error"]) ? error.body["error"] : {};
   return { status: error.status, code: said["code"], message: said["message"] };
@@ -88,7 +88,7 @@ export function isCoreNotYet(error: unknown): boolean {
  */
 export function codeSessionOf(task: { taskId: string; [field: string]: unknown }): string | undefined {
   const named = task["sessionId"];
-  return typeof named === "string" && CODE_SESSION.test(named) ? named : undefined;
+  return typeof named === "string" && CODE_SESSION_ID.test(named) ? named : undefined;
 }
 
 /**

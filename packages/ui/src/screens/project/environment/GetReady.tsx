@@ -3,12 +3,13 @@
 // the person has not seen (one saved after the run began, one just reviewed or saved here, one a refusal said is newer): those are offered through Review only. Mantine only.
 import { useState } from "react";
 import { Alert, Button, Group, List, Paper, Stack, Text, Title } from "@mantine/core";
-import { environmentSaveFromDraft, type EnvironmentRepoView, type EnvironmentView, type RunRepoView, type RunView } from "@agentx/contracts/web";
+import { environmentSaveFromDraft, serves2, type EnvironmentRepoView, type EnvironmentView, type RunRepoView, type RunView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, useRunJournal, useRunControls, useSaveEnvironment } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
+import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
 import { RUN, RUN_TONE, WORDS, sourceWords } from "./environment-text.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
@@ -20,8 +21,11 @@ export function alreadySaved(repo: RunRepoView, env: EnvironmentRepoView | undef
  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
  return same(draft.install.map(line => line.text), current.install.map(line => line.text)) && same(draft.checks.map(check => `${check.id}\n${check.text}`), current.checks.map(check => `${check.id}\n${check.text}`));
 }
-/** The saved revision was written after this run began: the draft was not made from it, so it is not saved over in one press. */
-export function savedSinceRun(env: EnvironmentRepoView | undefined, startedAt: string | undefined): boolean {
+/** The saved revision the row was made against: Code's `baseRevision` (absent: nothing was saved, 0). Undefined for a Code that does not serve it (an older one), where the page keeps comparing times. */
+export const baseOf = (view: RunView, repo: RunRepoView): number | undefined => serves2(view) ? repo.baseRevision ?? 0 : undefined;
+/** The saved revision is not the one the draft was made against, so it is not saved over in one press. With Code's base that is exact (the revision moved); without it, the revision was written after this run began. */
+export function savedSinceRun(env: EnvironmentRepoView | undefined, startedAt: string | undefined, base?: number): boolean {
+ if (base !== undefined) return (env?.current?.revision ?? 0) !== base;
  const saved = Date.parse(env?.current?.savedAt ?? ""), started = Date.parse(startedAt ?? "");
  return Number.isFinite(saved) && Number.isFinite(started) && saved > started;
 }
@@ -31,8 +35,8 @@ export function reviewable(repo: RunRepoView, env: EnvironmentRepoView | undefin
  return draft !== undefined && (draft.install.length > 0 || draft.checks.length > 0) && OK_KEYS.includes(repo.readiness.key) && writable(env) && !alreadySaved(repo, env);
 }
 /** A draft the one-press bar may save: reviewable, whole (no member was dropped), made against the setup that is saved now, and not already handled here. */
-export function savable(repo: RunRepoView, env: EnvironmentRepoView | undefined, startedAt: string | undefined, handled: boolean): boolean {
- return reviewable(repo, env) && repo.draft?.damaged !== true && !savedSinceRun(env, startedAt) && !handled;
+export function savable(repo: RunRepoView, env: EnvironmentRepoView | undefined, startedAt: string | undefined, handled: boolean, base?: number): boolean {
+ return reviewable(repo, env) && repo.draft?.damaged !== true && !savedSinceRun(env, startedAt, base) && !handled;
 }
 export function proposalOf(repo: RunRepoView): Proposal | undefined {
  const draft = repo.draft;
@@ -56,18 +60,18 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
 
 /** What happened to a repository's save in this panel. `newer`: a refusal said a newer setup is saved, so nothing is saved here until the person has read it in Review. */
 type Result = { kind: "saved" } | { kind: "error"; message: string } | { kind: "unknown" } | { kind: "newer"; message: string };
-export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
+export function GetReady({ project, canEdit, view, env, disabled, reviewed, reconnectingAt, continuing, continueError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; continueError?: string | undefined; onContinue: (more: { continueOf: string; note?: string }) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
  const controls = useRunControls(project), save = useSaveEnvironment(project);
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
  const running = view.status === "running", envOf = (name: string) => env.repos.find(one => one.repo === name);
  const handled = (name: string) => reviewed.has(name) || results[name] !== undefined;
- const todosDone = view.todos.filter(todo => todo.state === "done").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo)));
+ const todosDone = view.todos.filter(todo => todo.state === "done").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo), baseOf(view, repo)));
  async function saveAll() {
   setSaving(true);
   const next: Record<string, Result> = { ...results };
   try {
    for (const repo of toSave) {
-    try { await save.mutateAsync({ repo: repo.repo, body: environmentSaveFromDraft(envOf(repo.repo)?.current?.revision ?? 0, repo.draft!) });next[repo.repo] = { kind: "saved" }; }
+    try { await save.mutateAsync({ repo: repo.repo, body: environmentSaveFromDraft(baseOf(view, repo) ?? envOf(repo.repo)?.current?.revision ?? 0, repo.draft!) });next[repo.repo] = { kind: "saved" }; }
     catch (error) {
      if (saveOutcomeUnknown(error)) next[repo.repo] = { kind: "unknown" };
      else if (error instanceof ApiError) next[repo.repo] = error.code === "CHANGE_STALE" ? { kind: "newer", message: error.message } : { kind: "error", message: error.message };
@@ -84,7 +88,8 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
      <Title order={3}>{RUN.title}</Title>
      <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>
      {(view.stop ?? view.failure) !== undefined && view.status !== "running" && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
-     {(view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
+     {(view.report?.headline || view.summary?.headline || "") !== "" && <Text size="sm" fw={600} data-testid="run-headline"><VisibleText text={view.report?.headline || view.summary?.headline || ""} /></Text>}
+     {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
      {reconnectingAt !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="run-reconnecting">{WORDS.reconnecting(reconnectingAt)}</Text>}
     </Stack>
     {running && canEdit && <Button variant="default" size="xs" loading={controls.stop.isPending} onClick={() => { controls.stop.mutate(); }} data-testid="run-stop">{controls.stop.isPending ? RUN.stopping : RUN.stop}</Button>}
@@ -96,7 +101,8 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
    </Stack>}
    <Stack gap="sm">{view.repos.map(repo => {
     const mine = envOf(repo.repo), result = results[repo.repo], proposal = proposalOf(repo), done = alreadySaved(repo, mine) || result?.kind === "saved";
-    const since = !done && savedSinceRun(mine, view.startedAt), reviewedHere = reviewed.has(repo.repo) && !done;
+    const since = !done && savedSinceRun(mine, view.startedAt, baseOf(view, repo)), reviewedHere = reviewed.has(repo.repo) && !done;
+    const stillWorks = repo.change === "same_as_saved" && OK_KEYS.includes(repo.readiness.key);
     return <Paper key={repo.repo} withBorder p="sm" data-testid={`run-repo-${repo.repo}`}>
      <Stack gap="xs">
       <Group justify="space-between" wrap="wrap"><Text fw={600}><VisibleText text={repo.repo} /></Text><ReadinessBadge label={repo.readiness.words} tone={RUN_TONE[repo.readiness.key] ?? "neutral"} /></Group>
@@ -108,7 +114,12 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
       </Stack>)}
       {repo.asks.map((ask, index) => <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
       {repo.notes.map((note, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={note} /></Text>)}
-      {done && <Text size="sm" role="status" data-testid={`run-saved-${repo.repo}`}>{RUN.saved}</Text>}
+      {(repo.carriedFrom !== undefined || stillWorks || repo.change === "differs_from_saved") && <Group gap="xs" data-testid={`run-chips-${repo.repo}`}>
+       {repo.carriedFrom !== undefined && <Text size="xs" c="dimmed" data-testid={`run-kept-${repo.repo}`}>{RUN.kept}</Text>}
+       {stillWorks && <Text size="xs" c="dimmed" data-testid={`run-still-${repo.repo}`}>{RUN.stillWorks}</Text>}
+       {repo.change === "differs_from_saved" && <Text size="xs" c="dimmed" data-testid={`run-differs-${repo.repo}`}>{RUN.differs}</Text>}
+      </Group>}
+      {done && !stillWorks && <Text size="sm" role="status" data-testid={`run-saved-${repo.repo}`}>{RUN.saved}</Text>}
       {since && <Text size="sm" c="dimmed" data-testid={`run-since-${repo.repo}`}>{RUN.savedSince}</Text>}
       {reviewedHere && <Text size="sm" c="dimmed" data-testid={`run-reviewed-${repo.repo}`}>{RUN.reviewedHere}</Text>}
       {result?.kind === "newer" && <Alert color="yellow" role="alert" data-testid={`run-newer-${repo.repo}`}><Text size="sm"><VisibleText text={result.message} /></Text><Text size="sm">{RUN.newer}</Text></Alert>}
@@ -120,6 +131,9 @@ export function GetReady({ project, canEdit, view, env, disabled, reviewed, reco
      </Stack>
     </Paper>;
    })}</Stack>
+   {canEdit && <MessageBox project={project} view={view} />}
+   {view.report !== undefined && !running && <ReportBlock report={view.report} />}
+   {canEdit && <ContinueBar view={view} disabled={disabled} pending={continuing} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>
     : <Text size="sm" role="status" data-testid="run-waiting">{RUN.waitingAdmin}</Text>)}
