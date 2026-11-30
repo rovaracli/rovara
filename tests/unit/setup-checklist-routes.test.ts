@@ -5,8 +5,9 @@
 // bodies and queries, rebuild Code's checklist from known fields, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_WORDS, checklistAnswer, createCloudHandler, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_WORDS, checklistAnswer, createCloudHandler, environmentReady, withEnvironmentFact, withModelCallFact, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { setupStatusOf } from "../../packages/cloud-server/src/setup-checklist-routes.js";
 import { ProjectSetupChecklistSchema, SETUP_CHECKLIST_WORDS as APP_WORDS } from "../../packages/contracts/src/project-setup-status.js";
 
 const CODE = "https://code.example.test";
@@ -126,7 +127,7 @@ describe("the checklist read", () => {
     const res = await w.send("GET", "/v1/web/projects/payments/setup-status?company=" + B, { ...await w.as("pam-token"), "x-rovara-company": B });
     expect(res.status).toBe(200);
     expect(ProjectSetupChecklistSchema.parse(res.body)).toMatchObject({ project: "payments", viewer: { companyRole: "member", canSkip: false }, setupRun: { state: "failed", failedCommand: { command: "npm test" } } });
-    expect(w.codeCalls()).toEqual([expect.objectContaining({ method: "GET", path: "/v1/dev/client/projects/payments/setup-status", search: "", authorization: "Bearer pam-token" })]);
+    expect(w.codeCalls().filter((call) => call.path.endsWith("/setup-status"))).toEqual([expect.objectContaining({ method: "GET", path: "/v1/dev/client/projects/payments/setup-status", search: "", authorization: "Bearer pam-token" })]);
     for (const call of w.calls) expect(JSON.stringify(call.headers)).not.toContain(B);
   });
 
@@ -208,7 +209,7 @@ describe("the checklist read", () => {
 
 describe("an ended sign-in", () => {
   it("a read answers sign-in-ended and a dispatched write stays unknown when renewal ends, on every route", async () => {
-    for (const [method, path, body] of [["GET", "/v1/web/projects/payments/setup-status"], ["GET", "/v1/web/projects/payments/setup-agent/journal"], ["PUT", "/v1/web/projects/payments/setup-status/skips", { row: "invites", skipped: true }]] as const) {
+    for (const [method, path, body] of [["GET", "/v1/web/projects/payments/setup-status"], ["PUT", "/v1/web/projects/payments/setup-status/skips", { row: "invites", skipped: true }]] as const) {
       // Code's project route refuses the token (the access check still answers).
       const w = setUp((call) => call.path.startsWith("/v1/dev/client/projects/") || call.path.startsWith("/v1/app/projects/") ? json(401, { error: { code: "AUTH_REQUIRED", message: LEAK } }) : undefined);
       const res = await w.send(method, path, await w.as("ada-token"), body);
@@ -281,22 +282,46 @@ describe("Set up later", () => {
   });
 });
 
-describe("the setup run's journal (a task page's site notice reads it; the run itself has no routes here any more)", () => {
-  it("a journal answer that doesn't read (unknown status, too many entries, no host asks) is not passed on", async () => {
-    for (const answer of [{ status: "exploded", entries: [], hostAsks: [] }, { status: "running", entries: Array(401).fill({}), hostAsks: [] }, { status: "running", entries: [] }, { status: "running", entries: [], hostAsks: Array(51).fill({}) }]) {
-      const w = setUp((call) => call.path.endsWith("/journal") ? json(200, answer) : undefined);
-      expect(asRefusal(await w.send("GET", "/v1/web/projects/payments/setup-agent/journal", await w.as("ada-token")))).toEqual(refusal("unavailable"));
+describe("Get ready's saved Environment makes the setup row ready (SETUP-AGENT-REMOVAL slice 0)", () => {
+  const environment = (...states: string[]) => (call: CodeCall) => /\/v1\/dev\/projects\/payments\/environment$/u.test(call.path) ? json(200, { repos: states.map((state, index) => ({ repo: `repo${String(index)}`, state })) }) : undefined;
+  const read = async (w: ReturnType<typeof setUp>) => (await w.send("GET", "/v1/web/projects/payments/setup-status", await w.as("ada-token"))).body as { setupRun: Record<string, unknown>; firstTask: { canStart: boolean }; progress: { done: number } };
+
+  it("a project whose every repository is saved reads as a ready setup and its first task can start, with the old run's failure gone", async () => {
+    const w = setUp(environment("set_up", "set_up"));
+    const body = await read(w);
+    expect(body.setupRun).toEqual({ state: "done", status: "ready", approval: "approved", check: { status: "ready" } });
+    expect(body.firstTask.canStart).toBe(true);
+    expect(ProjectSetupChecklistSchema.parse(body).setupRun.state).toBe("done");
+    // Code's progress counted 3 done; the setup row is one more.
+    expect(body.progress.done).toBe(4);
+    expect(w.codeCalls().map((call) => call.path)).toContain("/v1/dev/projects/payments/environment");
+  });
+
+  it("a repository that is not saved, an address that changed, no repository, an unreadable answer or a failed read leave Code's answer exactly as it is", async () => {
+    for (const override of [environment("set_up", "not_set_up"), environment("address_changed"), environment(), (call: CodeCall) => /\/environment$/u.test(call.path) ? json(200, { repos: "no" }) : undefined, (call: CodeCall) => /\/environment$/u.test(call.path) ? json(500, { error: { code: "X", message: LEAK } }) : undefined]) {
+      const w = setUp(override);
+      const body = await read(w);
+      expect(body.setupRun["state"]).toBe("failed");
+      expect(body.firstTask.canStart).toBe(false);
     }
   });
 
-  it("the journal forwards only `after` (0 to 400) and refuses any other query", async () => {
-    const w = setUp();
-    const headers = await w.as("pam-token");
-    expect((await w.send("GET", "/v1/web/projects/payments/setup-agent/journal?after=12", headers)).body).toEqual({ status: "none", entries: [], hostAsks: [] });
-    expect((await w.send("GET", "/v1/web/projects/payments/setup-agent/journal", headers)).status).toBe(200);
-    for (const query of ["after=401", "after=-1", "after=01", "after=1&after=2", "after=1&company=" + B, "taskId=x"]) {
-      expect(asRefusal(await w.send("GET", `/v1/web/projects/payments/setup-agent/journal?${query}`, headers))).toEqual(refusal("invalid"));
-    }
-    expect(w.codeCalls().map((call) => call.path + call.search)).toEqual(["/v1/app/projects/payments/setup-agent/journal?after=12", "/v1/app/projects/payments/setup-agent/journal"]);
+  it("with no AI to call, a ready Environment still cannot start a task; the facts are pure", () => {
+    const code = checklist("payments");
+    const ready = withEnvironmentFact(code, true);
+    expect((ready["firstTask"] as { canStart: boolean }).canStart).toBe(true);
+    expect((withModelCallFact(ready, false)["firstTask"] as { canStart: boolean }).canStart).toBe(false);
+    expect(withEnvironmentFact(code, null)).toBe(code);
+    expect(withEnvironmentFact(code, false)).toBe(code);
+    expect(environmentReady({ repos: [{ repo: "a", state: "set_up" }] })).toBe(true);
+    expect(environmentReady({ repos: [{ repo: "a", state: "set_up" }, { repo: "b", state: "too_large" }] })).toBe(false);
+    expect(environmentReady(null)).toBe(false);
+  });
+
+  it("the status the overview and the lists show: ready for a project whose Environment is saved, unchecked otherwise", () => {
+    const code = checklist("payments");
+    expect(setupStatusOf(withEnvironmentFact(code, true))).toEqual({ status: "ready" });
+    expect(setupStatusOf(withEnvironmentFact(code, false)).status).toBe("unchecked");
+    expect(setupStatusOf(withEnvironmentFact(code, null)).status).toBe("unchecked");
   });
 });

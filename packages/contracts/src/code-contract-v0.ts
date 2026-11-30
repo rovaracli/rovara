@@ -1242,7 +1242,6 @@ POST /v1/app/projects/{p}/settings/undo | k | later | | onboarding |
 POST /v1/app/projects/{p}/setup-check | k | later | | onboarding |
 PUT /v1/app/projects/{p}/agents/{agentId} | k | later | | onboarding |
 GET /v1/app/projects/{p}/setup-agent | k | later | | setup-agent | LT
-GET /v1/app/projects/{p}/setup-agent/journal | k | later | | setup-agent | LT
 POST /v1/app/projects/{p}/setup-agent | k | later | | setup-agent | LT
 POST /v1/app/projects/{p}/setup-agent/stop | k | later | | setup-agent | LT
 GET /v1/app/projects/{p}/setup-status | k | later | client.projects.setupStatus | setup-status | T

@@ -215,7 +215,7 @@ export const RunMessageAnswerSchema = z.object({
 export type RunMessageAnswer = z.infer<typeof RunMessageAnswerSchema>;
 export const RunStopBodySchema = z.object({ requestId: z.string().uuid() }).strict();
 export const RunJournalReaderSchema = z.object({
-  entries: z.array(z.object({ n: z.number(), command: z.string(), exitCode: z.number().nullable().optional().catch(undefined), tail: z.string().optional().catch(undefined), timedOut: z.boolean().optional().catch(undefined) }).passthrough()).catch([]),
+  entries: z.array(z.object({ n: z.number(), command: z.string(), exitCode: z.number().nullable().optional().catch(undefined), tail: z.string().optional().catch(undefined), timedOut: z.boolean().optional().catch(undefined), startedAt: z.string().optional().catch(undefined), blockedHosts: z.array(z.string()).optional().catch(undefined) }).passthrough()).catch([]),
   hosts: z.array(z.object({ host: z.string(), state: z.string() }).passthrough()).catch([]),
 }).passthrough();
 export type RunJournal = z.infer<typeof RunJournalReaderSchema>;
