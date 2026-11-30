@@ -66,7 +66,7 @@ describe("the project checklist", () => {
   it("shows the rows that are still here with their state, the progress over them, and only the next required row open", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }));
     await screen.findByTestId("project-checklist");
-    expect(screen.getByTestId("checklist-progress").textContent).toContain("75% done (3 of 4)");
+    expect(screen.getByTestId("checklist-progress").textContent).toContain("50% done (2 of 4)");
     const state = (row: string) => screen.getByTestId(`checklist-row-${row}`).getAttribute("data-state");
     // DEC 263: the done/default AI row has no Needs you step or connect action; all other Code states stay visible.
     expect(screen.queryByTestId("checklist-row-aiAndSpend")).toBeNull();
@@ -92,17 +92,9 @@ describe("the project checklist", () => {
     f.close();
   });
 
-  it("an untouched optional row (Invite teammates) does not count against the progress", async () => {
-    const f = mount(h(ProjectChecklist, { project: "web" }));
-    await screen.findByTestId("project-checklist");
-    expect(screen.getByTestId("checklist-row-invites").getAttribute("data-state")).toBe("optional");
-    expect(screen.getByTestId("checklist-progress").textContent).toContain("3 of 4");
-    f.close();
-  });
-
   it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null }, aiAndSpend: { state: "needs_you", source: "default", companyModelSaved: false, modelBudgetUsd: null } }) }) });
-    expect((await screen.findByTestId("checklist-progress")).textContent).toContain("50% done (2 of 4)");
+    expect((await screen.findByTestId("checklist-progress")).textContent).toContain("25% done (1 of 4)");
     expect(screen.getByTestId("checklist-ai-needs-you")).toBeTruthy();
     f.close();
   });
@@ -194,12 +186,29 @@ describe("Project settings", () => {
   });
 });
 
+describe("only the optional Invite row left", () => {
+  // Beta walk 2026-11-29: Invite teammates, still Optional, kept every project on "Finish setting up" at 75%. Nothing is owed, so the page and Home stop offering it; the percent stays Code's own reading.
+  const onlyInvite = () => ({ status: 200, body: checklist({ firstTask: { state: "done", hasTask: true, canStart: false } }) });
+  it("leaves the project page", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web" }), { status: onlyInvite });
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/web/setup-status")).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId("project-checklist")).toBeNull());
+    f.close();
+  });
+  it("leaves Home's Finish setting up", async () => {
+    const f = mount(h(FinishSetup, {}), { status: onlyInvite });
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/web/setup-status")).toBe(true));
+    expect(screen.queryByTestId("home-finish-setup")).toBeNull();
+    f.close();
+  });
+});
+
 describe("Home", () => {
   it("shows a Finish setting up card for an unfinished project", async () => {
     const f = mount(h(FinishSetup, {}));
     const card = await screen.findByTestId("home-finish-setup");
     expect(card.textContent).toContain("Finish setting up web");
-    expect(card.textContent).toContain("75% done. Next: start your first task.");
+    expect(card.textContent).toContain("50% done. Next: start your first task.");
     f.close();
   });
 

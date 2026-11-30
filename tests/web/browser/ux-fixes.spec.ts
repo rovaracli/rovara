@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { PROJECT, ProjectPage, SetupChecklistPage } from "./pages/index.js";
+import { PROJECT, ProjectPage } from "./pages/index.js";
 
 // The first-time admin path, fixed after the beta walk of 2026-11-29: what a person sees on the real pages, in both themes and at desktop and phone width.
 // Set UX_SHOTS to a folder to keep a screenshot of each view; without it the specs only assert.
@@ -79,14 +79,4 @@ test("AI and spending says once why a step cannot run, beside Change a model", a
     await expect(note).toBeVisible();
     await expect(section.getByRole("button", { name: "Change a model" })).toBeVisible();
   }, [VIEWS[0]]);
-});
-
-test("an untouched optional row does not hold the checklist back", async ({ page }) => {
-  const checklist = new SetupChecklistPage(page);
-  await checklist.open(PROJECT);
-  await expect(checklist.row("invites")).toHaveAttribute("data-state", "optional");
-  await everyView(page, "7-checklist", async () => {
-    await expect(checklist.progress).toContainText("(3 of 4)");
-    await checklist.checklist.scrollIntoViewIfNeeded();
-  });
 });
