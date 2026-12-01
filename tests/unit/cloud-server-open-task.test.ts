@@ -26,7 +26,7 @@ interface CodeCall { method: string; path: string; authorization: string | undef
 type Who = "ada" | "sam" | "eve" | "zed" | "kim";
 const WHO: Record<string, Who> = { "Bearer fay-token": "zed", "Bearer ada-token": "ada", "Bearer sam-token": "sam", "Bearer eve-token": "eve", "Bearer zed-token": "zed", "Bearer kim-token": "kim" };
 
-interface Options { sessionTask?: (who: Who) => string; task?: (who: Who) => unknown; people?: (who: Who) => unknown; taskStatus?: (who: Who) => number; peopleStatus?: (who: Who) => number }
+interface Options { sessionStatus?: (who: Who) => number | undefined; sessionTask?: (who: Who) => string; task?: (who: Who) => unknown; people?: (who: Who) => unknown; taskStatus?: (who: Who) => number; peopleStatus?: (who: Who) => number }
 
 function setUp(options: Options = {}) {
   const calls: CodeCall[] = [], accessOf: Record<string, unknown> = {};
@@ -51,7 +51,7 @@ function setUp(options: Options = {}) {
     }
     // Code's own session read of the task (`GET /v1/app/sessions/<ses_hex>`), as the person: who may read the task may read it.
     if (url.pathname === `/v1/app/sessions/${codeSessionIdOf(TASK)}`) {
-      const status = who === "eve" ? 404 : who === "zed" ? 403 : 200;
+      const status = options.sessionStatus?.(who) ?? (who === "eve" ? 404 : who === "zed" ? 403 : 200);
       return status === 200 ? json(200, { session: { sessionId: codeSessionIdOf(TASK), body: { kind: "task", task: { taskId: options.sessionTask?.(who) ?? TASK } } } }) : json(status, refusal);
     }
     if (url.pathname === `/v1/dev/tasks/${TASK}/people/take-ownership` && init?.method === "POST") return json(200, { change: { status: "COMMITTED", view: { revision: 2 } } });
@@ -518,5 +518,16 @@ describe("opening a task by its Code session id", () => {
     expect(bad.route()).toEqual([]);
     expect(w.sessions()).toHaveLength(0);
     expect(refused.sessions()).toHaveLength(0);
+  });
+
+  it("Code being down or busy is not 'not found': the answer is Code's own failure, and nothing is made", async () => {
+    for (const status of [500, 502, 503, 429]) {
+      const w = setUp({ sessionStatus: () => status });
+      const res = await w.post(OPEN_CODE, undefined, await w.sam());
+      expect(res.status).not.toBe(404);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(res.body)).not.toContain("SESSION_NOT_FOUND");
+      expect(w.sessions()).toHaveLength(0);
+    }
   });
 });

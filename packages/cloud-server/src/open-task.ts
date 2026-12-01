@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { CodeError } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
-import { taskOfSession } from "./inbox-routes.js";
+import { taskOfSessionRead } from "./inbox-routes.js";
 import type { RouteAnswer, RouteContext } from "./routes.js";
 import { StoreConflict, newSessionId, type WorkSession } from "./work-sessions.js";
 
@@ -158,7 +158,10 @@ async function replaceOwner(context: RouteContext, record: WorkSession, person: 
  * for), then the task is opened as above, so the same checks, the same single session and the same refusal words apply. Nothing about the task comes from the request but the id in the path.
  */
 export async function openTaskByCodeSession(context: RouteContext): Promise<RouteAnswer> {
-  const taskId = await taskOfSession(context, context.params[0]!);
+  const codeSession = context.params[0]!;
+  // Only Code's refusals read as a missing session; Code being down or the sign-in ending pass on, so the person sees "unreachable" or the sign-in screen, never a false "not found".
+  const read = await readOrRefused(() => context.client.json<unknown>(context.session, `/v1/app/sessions/${codeSession}`));
+  const taskId = read === undefined ? undefined : taskOfSessionRead(read, codeSession);
   if (taskId === undefined) return OPEN_REFUSED;
   return openTaskByCodeId({ ...context, params: [taskId] });
 }

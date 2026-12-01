@@ -63,16 +63,19 @@ function projectRow(value: unknown): Row | undefined {
   return { id, sessionId, kind, title, status, at: new Date(time).toISOString(), read };
 }
 
+/** The task that Code's answer to `GET /v1/app/sessions/<id>` names for that session, or undefined: it must be a task session whose id, worked out here from the task id, is the one asked for. */
+export function taskOfSessionRead(raw: unknown, sessionId: string): string | undefined {
+  const session = isObj(raw) && isObj(raw["session"]) ? raw["session"] : undefined;
+  const body = session !== undefined && isObj(session["body"]) ? session["body"] : undefined;
+  const task = body !== undefined && body["kind"] === "task" && isObj(body["task"]) ? body["task"] : undefined;
+  const taskId = task?.["taskId"];
+  return typeof taskId === "string" && UUID.test(taskId) && codeSessionIdOf(taskId) === sessionId ? taskId.toLowerCase() : undefined;
+}
+
 /** The task a Code session is for, read from Code as the person (it checks the person may see the session), or undefined. */
-export async function taskOfSession(context: RouteContext, sessionId: string): Promise<string | undefined> {
+async function taskOfSession(context: RouteContext, sessionId: string): Promise<string | undefined> {
   try {
-    const raw = await context.client.json<unknown>(context.session, `/v1/app/sessions/${sessionId}`);
-    const session = isObj(raw) && isObj(raw["session"]) ? raw["session"] : undefined;
-    const body = session !== undefined && isObj(session["body"]) ? session["body"] : undefined;
-    const task = body !== undefined && body["kind"] === "task" && isObj(body["task"]) ? body["task"] : undefined;
-    const taskId = task?.["taskId"];
-    // The task must be the one Code gives this session: its session id, worked out here, is the one asked for.
-    return typeof taskId === "string" && UUID.test(taskId) && codeSessionIdOf(taskId) === sessionId ? taskId.toLowerCase() : undefined;
+    return taskOfSessionRead(await context.client.json<unknown>(context.session, `/v1/app/sessions/${sessionId}`), sessionId);
   } catch (error) {
     // Code's refusal or a failed read leaves the row out; the sign-in ending is the handler's to answer.
     if (error instanceof CodeError) return undefined;

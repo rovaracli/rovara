@@ -42,3 +42,15 @@ it("a session Cloud cannot place reads as not found, and nothing is opened", asy
  expect(f.navigate).not.toHaveBeenCalled();
  f.close();
 });
+
+it("Rovara being unreachable, or the sign-in having ended, is said so and is not 'not found'", async () => {
+ const down = mount({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara Code is unavailable." } } });
+ expect(await screen.findByTestId("open-code-session-unreachable")).toBeTruthy();
+ expect(screen.queryByTestId("not-found")).toBeNull();
+ expect(down.navigate).not.toHaveBeenCalled();
+ down.close();
+ const out = mount({ status: 401, body: { error: { code: "SESSION_EXPIRED", message: "Sign in again." } } });
+ expect(await screen.findByTestId("open-code-session-signin")).toBeTruthy();
+ expect(screen.queryByTestId("not-found")).toBeNull();
+ out.close();
+});

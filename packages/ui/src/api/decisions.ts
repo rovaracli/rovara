@@ -61,6 +61,18 @@ export function mayApproveHere(card: ReadDecisionCard): boolean {
  return card.risk !== "high" && card.actions.some(action => action.kind === "approve");
 }
 
+/**
+ * A high-risk coding plan is decided on its card on the task page (Code mounts `highOnCard` for the workflow documents): the card carries no approve action, and Code takes the approve only after the
+ * evidence was opened and recorded for the digest shown (`evidenceFirstOnHigh`). Only the task page offers it (DecisionCard asks for the task-page scope); Home and the lists still only open the task.
+ */
+export const decidedOnItsCard = (card: ReadDecisionCard): boolean => card.risk === "high" && card.kind === "approve_plan" && /^approve_plan:[A-Za-z0-9_-]{1,150}$/u.test(card.id);
+/** The route Code takes the approve of a card decided on its card at (the card names none). */
+const onCardApprovePath = (card: ReadDecisionCard): string => "/v1/app/decisions/" + card.id.replace(":", "/") + "/approve";
+/** Whether the task page may offer Approve: the card's own approve action, or a high plan that is decided on its card. */
+export const mayApproveOnTaskPage = (card: ReadDecisionCard): boolean => mayApproveHere(card) || decidedOnItsCard(card);
+/** Whether the task page may offer Request changes: as `mayRequestChangesHere`, and on a high plan whose card carries the action. */
+export const mayRequestChangesOnTaskPage = (card: ReadDecisionCard): boolean => mayRequestChangesHere(card) || (decidedOnItsCard(card) && decisionActionPath(card, "request_changes") !== undefined);
+
 /** Whether the card offers Request changes here: its own action at the exact route this app knows, never on a high card (the server decides those on their own page). */
 export function mayRequestChangesHere(card: ReadDecisionCard): boolean {
  return card.risk !== "high" && decisionActionPath(card, "request_changes") !== undefined;
@@ -187,7 +199,7 @@ export function createDecisionsApi(host: AppHost) {
  return {
   async evidenceOpened(decision: ReadDecision, tab?: DecisionTabId) { return runDecisionAction(host, decision, { requestId: crypto.randomUUID(), shownDigest: decision.digest }, async body => done(await api.send("POST", evidencePath(decision.card, tab), body, exactAnswer(DecisionEvidenceOpenedAnswerSchema), { retry: "never" }))); },
   async approve(decision: ReadDecision, tab?: DecisionTabId, reason?: string, extras?: ApproveExtras, identity?: DecisionApprovalIdentity, expectedReadSequence?: number): Promise<DecisionResult> {
-   const path = mayApproveHere(decision.card) ? decisionActionPath(decision.card, "approve") : undefined;
+   const path = mayApproveHere(decision.card) ? decisionActionPath(decision.card, "approve") : decidedOnItsCard(decision.card) ? onCardApprovePath(decision.card) : undefined;
    if (path === undefined) throw new ApiError(403, "FORBIDDEN", "This action is unavailable.");
    if (identity === undefined) throw new ApiError(409, "IDENTITY_UNREAD", "Reload your identity before approving this decision.");
    if (expectedReadSequence !== undefined && !approvalReadIsCurrent(decision, identity, expectedReadSequence)) throw new ApiError(409, "CHANGE_STALE", "This decision's latest read no longer permits approval. Reload before deciding.");
@@ -238,7 +250,7 @@ export function createDecisionsApi(host: AppHost) {
   },
   /** Sends the document back with the person's reason (and the open comments sent along). Never approves; the card's own action at its exact route, and not on a high card. */
   async requestChanges(decision: ReadDecision, reason: string, includedCommentIds?: readonly string[]): Promise<DecisionResult> {
-   const path = mayRequestChangesHere(decision.card) ? decisionActionPath(decision.card, "request_changes") : undefined;
+   const path = mayRequestChangesOnTaskPage(decision.card) ? decisionActionPath(decision.card, "request_changes") : undefined;
    if (path === undefined) throw new ApiError(403, "FORBIDDEN", "This action is unavailable.");
    const body = DecisionRequestChangesBodySchema.safeParse({ requestId: crypto.randomUUID(), shownDigest: decision.digest, reason: cleanChangesReason(reason) ?? "", ...(includedCommentIds === undefined ? {} : { includedCommentIds }) });
    if (!body.success) throw new ApiError(400, "INVALID", "Say what should change, in plain text.");
