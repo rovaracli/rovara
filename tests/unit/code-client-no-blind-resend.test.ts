@@ -277,6 +277,18 @@ describe("an owner move that Code answers once per request id is sent again afte
     await expect(client.json(using, `/v1/dev/tasks/${TASK}/workflow/send-back`, { method: "POST", body })).rejects.toBeDefined();
     expect(calls.filter(path => path.endsWith("/send-back"))).toHaveLength(2);
   });
+  it.each([["answers", 200], ["cannot answer", 503]] as const)("a second 401 while Code's access check %s says the outcome is unknown, never 'not available' or 'did not answer'", async (_name, standing) => {
+    const calls: string[] = [];
+    const client = clientFor(async input => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      calls.push(path);
+      if (path === "/v1/auth/token") return json(200, { access_token: "fresh", refresh_token: "refresh-fresh" });
+      if (path === "/v1/dev/access") return json(standing, standing === 200 ? access : {});
+      return json(401, {});
+    });
+    await expect(client.json(session(), `/v1/dev/tasks/${TASK}/workflow/send-back`, { method: "POST", body })).rejects.toMatchObject(unknown);
+    expect(calls.filter(path => path.endsWith("/send-back"))).toHaveLength(2);
+  });
   it.each([
     ["no request id", `/v1/dev/tasks/${TASK}/workflow/send-back`, { instructions: "x" }],
     ["a request id that is not a UUID", `/v1/dev/tasks/${TASK}/workflow/send-back`, { requestId: "abc" }],
