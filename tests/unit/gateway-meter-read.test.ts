@@ -125,3 +125,45 @@ it("reads the company-month totals with exact keys and distinguishes absent rows
  const reader = new DynamoGatewayMeterReader(fake([row], { noPartition: true }).db, TABLE, ISS);
  await expect(reader.companyMonth("bad", "2026-11")).rejects.toThrow(); await expect(reader.companyMonth(A, "2026-13")).rejects.toThrow();
 });
+
+// AI-STORES V3-5c: the stop rows that stop one project, read by exact key (no Scan, no Query), the project's own row and the older company-wide rows.
+describe("DynamoGatewayMeterReader.projectStops", () => {
+  const stopRow = (sk: string, over: Row = {}, company = A): Row => ({ pk: meterPartition(ISS, company), sk, source: sk.split("#")[1], stopped: true, stoppedAt: 1_800_000_000_000, ...over });
+  const product = (source: string, project = "web"): Row => stopRow(`SOURCESTOP#${source}#product#${project}`, { routeClass: "product", pid: project });
+
+  it("asks for exactly this company's project rows and the old company-wide rows of both sources, by key, with consistent reads", async () => {
+    const f = fake([]);
+    expect(await new DynamoGatewayMeterReader(f.db, TABLE, ISS).projectStops(A, "web")).toEqual([]);
+    const keys = (f.commands[0]!.input.RequestItems![TABLE]!.Keys as Array<{ pk: string; sk: string }>);
+    expect(keys.map((k) => k.sk).sort()).toEqual(["SOURCESTOP#bedrock_byo", "SOURCESTOP#bedrock_byo#product", "SOURCESTOP#bedrock_byo#product#web", "SOURCESTOP#openrouter", "SOURCESTOP#openrouter#product", "SOURCESTOP#openrouter#product#web"]);
+    expect(new Set(keys.map((k) => k.pk))).toEqual(new Set([meterPartition(ISS, A)]));
+    expect(f.commands[0]!.input.RequestItems![TABLE]!.ConsistentRead).toBe(true);
+    expect(f.commands).toHaveLength(1);
+  });
+
+  it("a project stop stops that project only: another project's row is never asked for or counted", async () => {
+    const f = fake([product("openrouter", "web"), product("openrouter", "api")], { noPartition: true });
+    const reader = new DynamoGatewayMeterReader(f.db, TABLE, ISS);
+    expect(await reader.projectStops(A, "web")).toEqual([{ source: "openrouter", scope: "project", stoppedAt: 1_800_000_000_000 }]);
+    expect(await reader.projectStops(A, "docs")).toEqual([]);
+  });
+
+  it("an older company-wide stop counts for every project, a cleared row (stopped false) counts for none, and another company's row is never read", async () => {
+    const f = fake([stopRow("SOURCESTOP#bedrock_byo#product", { routeClass: "product" }), stopRow("SOURCESTOP#openrouter", { stopped: false }), product("openrouter", "web")].slice(0, 2).concat([stopRow("SOURCESTOP#openrouter#product#web", { routeClass: "product", pid: "web" }, B)]), { noPartition: true });
+    expect(await new DynamoGatewayMeterReader(f.db, TABLE, ISS).projectStops(A, "web")).toEqual([{ source: "bedrock_byo", scope: "company", stoppedAt: 1_800_000_000_000 }]);
+  });
+
+  it("a row that is not exactly the key's (another source, another project, another class, a non-boolean stopped) fails the whole read", async () => {
+    for (const over of [{ source: "bedrock_byo" }, { pid: "api" }, { routeClass: "agent" }, { stopped: "yes" }] as Row[]) {
+      const f = fake([{ ...product("openrouter"), ...over }], { noPartition: true });
+      await expect(new DynamoGatewayMeterReader(f.db, TABLE, ISS).projectStops(A, "web"), JSON.stringify(over)).rejects.toThrow("meter unavailable");
+    }
+  });
+
+  it("refuses a company or project name that is not the shape, and unprocessed keys fail the read", async () => {
+    const reader = new DynamoGatewayMeterReader(fake([]).db, TABLE, ISS);
+    await expect(reader.projectStops("not-a-company", "web")).rejects.toThrow("meter unavailable");
+    await expect(reader.projectStops(A, "Web Project")).rejects.toThrow("meter unavailable");
+    await expect(new DynamoGatewayMeterReader(fake([], { neverFinish: true }).db, TABLE, ISS).projectStops(A, "web")).rejects.toThrow("meter unavailable");
+  });
+});

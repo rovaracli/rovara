@@ -70,7 +70,10 @@ export function productReader(project: string) {
    if (typeof value !== 'object' || value === null || !('connected' in value)) return null;
    return typeof value.connected === 'boolean' ? value.connected : null;
   };
-  return { project: data.project, revision: data.revision, evalBudget: data.evalBudget, key: { connected: connection(raw['key']), ...(data.key.refusedAt === undefined ? {} : { refusedAt: data.key.refusedAt }) }, vertex: { connected: connection(raw['vertex']), ...(data.vertex.refusedAt === undefined ? {} : { refusedAt: data.vertex.refusedAt }) } };
+  return { project: data.project, revision: data.revision, evalBudget: data.evalBudget, key: { connected: connection(raw['key']), ...(data.key.refusedAt === undefined ? {} : { refusedAt: data.key.refusedAt }) }, vertex: { connected: connection(raw['vertex']), ...(data.vertex.refusedAt === undefined ? {} : { refusedAt: data.vertex.refusedAt }) },
+   // AI-STORES V3-5: the project's other own providers (connected or not, nothing else), its Bedrock role and the gateway's stop for it.
+   others: { bedrock: data.bedrock.connected, anthropic: data.providers.anthropic.connected, openai: data.providers.openai.connected, openrouter: data.providers.openrouter.connected, endpoint: data.providers.endpoint.connected },
+   ...(data.paused === undefined ? {} : { paused: data.paused }) };
  } };
 }
 /** Preserve the existing report's URL vocabulary, without importing its writer children. */

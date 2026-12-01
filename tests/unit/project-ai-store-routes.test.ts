@@ -1,0 +1,173 @@
+// AI-STORES V3-5a/c: Project AI, the project's own store, in Cloud (product-ai-routes.ts). The same seven providers as Coding AI; a maintainer connects the token keys, only a
+// company admin the OpenAI-compatible address; a project never borrows a company key; a stop on one project is said for that project only.
+import { randomBytes } from "node:crypto";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { denyNetwork } from "./model-gateway-no-network.js";
+import { A, ISS, world, write } from "./product-ai-world.js";
+import { LEARNING_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
+beforeAll(denyNetwork);
+
+const PATH = "/projects/web/product-ai";
+const token = (prefix: string) => `${prefix}${randomBytes(24).toString("base64url")}`;
+const ant = () => token("sk-ant-"), oai = () => token("sk-proj-"), orr = () => token("sk-or-v1-");
+const endpoint = (more: Record<string, unknown> = {}) => ({ baseUrl: "https://litellm.example.com/v1", key: token("llm-"), models: [{ name: "our-coder", price: { inputMicrosPerMTok: 3_000_000, outputMicrosPerMTok: 15_000_000 } }, { name: "gpt-mini", catalog: { provider: "openai", modelId: "gpt-5-mini" } }], ...more });
+const ok = vi.fn(async () => "ok" as const);
+
+describe("Project AI: the project's own token keys", () => {
+  it.each([["anthropic", ant], ["openai", oai], ["openrouter", orr]] as const)("a project maintainer connects, rotates and removes its own %s key; the view says connected, never the key", async (provider, make) => {
+    const w = world({ keyCheck: ok });
+    const pam = await w.signIn("pam");
+    const first = make(), second = make();
+    const put = await w.call(pam, "PUT", `${PATH}/key`, write(0, { provider, key: first }));
+    expect(put.status, put.raw).toBe(200);
+    expect(put.body.providers).toMatchObject({ [provider]: { connected: true } });
+    const rotated = await w.call(pam, "PUT", `${PATH}/key`, write(1, { provider, key: second }));
+    expect(rotated.status).toBe(200);
+    for (const text of [put.raw, rotated.raw, ...w.logs, JSON.stringify(await w.audit.read(A, { max: 50 }))]) { expect(text).not.toContain(first); expect(text).not.toContain(second); }
+    const removed = await w.call(pam, "DELETE", `${PATH}/key`, write(2, { provider }));
+    expect(removed.status).toBe(200);
+    expect(removed.body.providers).toMatchObject({ [provider]: { connected: false } });
+    expect((await w.call(pam, "GET", PATH)).body.providers).toMatchObject({ [provider]: { connected: false, removedUntil: expect.any(Number) as number } });
+  });
+
+  it("the provider is optional (an older page sends none: Gemini), and an unknown one is refused", async () => {
+    const w = world({ keyCheck: ok });
+    const pam = await w.signIn("pam");
+    const gem = ["AI", "za"].join("") + randomBytes(24).toString("base64url").slice(0, 35);
+    expect((await w.call(pam, "PUT", `${PATH}/key`, write(0, { key: gem }))).body.key).toMatchObject({ connected: true });
+    expect((await w.call(pam, "PUT", `${PATH}/key`, write(1, { provider: "vertex", key: gem }))).status).toBe(400);
+    expect((await w.call(pam, "PUT", `${PATH}/key`, write(1, { provider: "endpoint", key: gem }))).status).toBe(400);
+  });
+
+  it("refuses a key that plainly belongs to another provider, and spaces in a key, before anything is sent or saved", async () => {
+    const check = vi.fn(async () => "ok" as const);
+    const w = world({ keyCheck: check });
+    const pam = await w.signIn("pam");
+    const wrong = await w.call(pam, "PUT", `${PATH}/key`, write(0, { provider: "openai", key: orr() }));
+    expect(wrong.status).toBe(400); expect(wrong.body.error?.message).toBe("This looks like an OpenRouter key. Paste it under OpenRouter.");
+    const spaced = await w.call(pam, "PUT", `${PATH}/key`, write(0, { provider: "anthropic", key: `${ant()} extra` }));
+    expect(spaced.status).toBe(400); expect(spaced.body.error?.message).toBe("A key can't contain spaces or line breaks. Copy just the key.");
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("the provider refusing a key saves nothing and says so; an outage saves nothing and is a 503", async () => {
+    for (const [answer, status] of [["refused", 400], ["unavailable", 503]] as const) {
+      const w = world({ keyCheck: async () => answer });
+      const pam = await w.signIn("pam");
+      const put = await w.call(pam, "PUT", `${PATH}/key`, write(0, { provider: "anthropic", key: ant() }));
+      expect(put.status, answer).toBe(status);
+      expect((await w.call(pam, "GET", PATH)).body).toMatchObject({ revision: 0, providers: { anthropic: { connected: false } } });
+    }
+  });
+
+  it("a project never borrows the company's key: the coding key sits in the company document and the project sees nothing of it", async () => {
+    const w = world({ keyCheck: ok });
+    const ada = await w.signIn("ada"); const pam = await w.signIn("pam");
+    expect((await w.call(ada, "PUT", "/org/learning-ai/key", write(0, { provider: "anthropic", key: ant() }))).status).toBe(200);
+    expect((await w.store.view(ISS, A, LEARNING_OWNER)).sources.map((s) => s.provider)).toEqual(["anthropic"]);
+    expect((await w.call(pam, "GET", PATH)).body.providers).toMatchObject({ anthropic: { connected: false } });
+  });
+
+  it("only the project's admin or a company admin; another company's project is not found", async () => {
+    const w = world({ keyCheck: ok });
+    const cal = await w.signIn("cal"); const bob = await w.signIn("bob");
+    expect((await w.call(cal, "PUT", `${PATH}/key`, write(0, { provider: "openai", key: oai() }))).status).toBe(403);
+    expect((await w.call(bob, "GET", PATH)).body).toMatchObject({ providers: { openai: { connected: false } } });
+    expect((await w.call(bob, "PUT", `${PATH}/key`, write(0, { provider: "openai", key: oai() }))).status).toBe(200);
+    expect((await w.call(await w.signIn("pam"), "GET", PATH)).body.providers).toMatchObject({ openai: { connected: false } });
+  });
+
+  it("audits each change with the provider and never the key", async () => {
+    const w = world({ keyCheck: ok });
+    const pam = await w.signIn("pam");
+    await w.call(pam, "PUT", `${PATH}/key`, write(0, { provider: "openrouter", key: orr() }));
+    const rows = (await w.audit.read(A, { max: 50 })).rows;
+    expect(rows.map((r) => [r.action, r.subject])).toEqual([["product_ai.key.connected", "project:web:openrouter"]]);
+  });
+});
+
+describe("Project AI: the project's own OpenAI-compatible address (a company admin only)", () => {
+  it("a company admin connects it with a catalog model and a typed price; the view says connected and never the address or the key", async () => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const body = endpoint();
+    const put = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, body));
+    expect(put.status, put.raw).toBe(200);
+    expect(put.body.providers).toMatchObject({ endpoint: { connected: true } });
+    for (const text of [put.raw, ...w.logs, JSON.stringify(await w.audit.read(A, { max: 50 }))]) { expect(text).not.toContain(body.key); expect(text).not.toContain("litellm.example.com"); }
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).toEqual(["product_ai.endpoint.connected"]);
+    const replaced = await w.call(ada, "PUT", `${PATH}/endpoint`, write(1, endpoint({ key: token("llm2-") })));
+    expect(replaced.status).toBe(200);
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).toContain("product_ai.endpoint.rotated");
+  });
+
+  it("a project maintainer may not connect or replace it (403, fixed words), but may remove it", async () => {
+    const w = world();
+    const ada = await w.signIn("ada"); const pam = await w.signIn("pam");
+    const refused = await w.call(pam, "PUT", `${PATH}/endpoint`, write(0, endpoint()));
+    expect(refused.status).toBe(403); expect(refused.body.error?.message).toBe("Only a company admin can connect a project's own OpenAI-compatible address: the app's prompts are sent to it.");
+    expect((await w.call(pam, "GET", PATH)).body).toMatchObject({ canConnectEndpoint: false, providers: { endpoint: { connected: false } } });
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ canConnectEndpoint: true });
+    expect((await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, endpoint()))).status).toBe(200);
+    expect((await w.call(pam, "PUT", `${PATH}/endpoint`, write(1, endpoint()))).status).toBe(403);
+    expect((await w.call(pam, "DELETE", `${PATH}/endpoint`, write(1))).body.providers).toMatchObject({ endpoint: { connected: false } });
+  });
+
+  it("refuses an address that is not public https on 443, a model with no price or two, a Bedrock or OpenRouter catalog model, more than 20 models, and a bad price", async () => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const bad: Array<Record<string, unknown>> = [
+      endpoint({ baseUrl: "http://litellm.example.com/v1" }), endpoint({ baseUrl: "https://litellm.example.com:4000/v1" }), endpoint({ baseUrl: "https://169.254.169.254/v1" }),
+      endpoint({ models: [{ name: "m" }] }), endpoint({ models: [{ name: "m", catalog: { provider: "openai", modelId: "gpt-5-mini" }, price: { inputMicrosPerMTok: 1, outputMicrosPerMTok: 1 } }] }),
+      endpoint({ models: [{ name: "m", catalog: { provider: "openrouter", modelId: "x/y" } }] }), endpoint({ models: [{ name: "m", catalog: { provider: "bedrock", modelId: "x" } }] }),
+      endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: -1, outputMicrosPerMTok: 1 } }] }), endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: 1.5, outputMicrosPerMTok: 1 } }] }),
+      endpoint({ models: Array.from({ length: 21 }, (_, i) => ({ name: `m${String(i)}`, catalog: { provider: "openai", modelId: "gpt-5-mini" } })) }), endpoint({ models: [] }), endpoint({ key: "short" }),
+    ];
+    for (const body of bad) {
+      const put = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, body));
+      expect(put.status, JSON.stringify(body).slice(0, 120)).toBe(400);
+      expect(put.body.error?.message).toContain("This address can't be used");
+      expect(put.raw).not.toContain("169.254");
+    }
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ revision: 0, providers: { endpoint: { connected: false } } });
+  });
+});
+
+describe("Project AI: stop words", () => {
+  const rows = (...stops: Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }>) => async () => stops;
+
+  it("nothing stopped: paused is null; no reader: no field", async () => {
+    const clear = world({ stops: rows() });
+    expect((await clear.call(await clear.signIn("pam"), "GET", PATH)).body.paused).toBeNull();
+    const none = world();
+    expect("paused" in (await none.call(await none.signIn("pam"), "GET", PATH)).body).toBe(false);
+  });
+
+  it("a project's own stop says so in the design's words, naming the source and that other projects are not affected", async () => {
+    const w = world({ stops: rows({ source: "openrouter", scope: "project", stoppedAt: 1_800_000_000_000 }) });
+    const paused = (await w.call(await w.signIn("pam"), "GET", PATH)).body.paused;
+    expect(paused).toEqual({ source: "openrouter", scope: "project", since: 1_800_000_000_000, message: "AI is paused for this project. One call cost more than expected on OpenRouter. Other projects are not affected." });
+  });
+
+  it("an older company-wide stop says it stops every project, and a project stop wins when both exist", async () => {
+    const old = world({ stops: rows({ source: "bedrock_byo", scope: "company" }) });
+    expect(((await old.call(await old.signIn("pam"), "GET", PATH)).body.paused as { message: string }).message).toContain("paused for every project");
+    const both = world({ stops: rows({ source: "bedrock_byo", scope: "company" }, { source: "openrouter", scope: "project" }) });
+    expect((await both.call(await both.signIn("pam"), "GET", PATH)).body.paused).toMatchObject({ scope: "project", source: "openrouter" });
+  });
+
+  it("a stop that cannot be read is said to be unknown, never 'nothing is stopped'; the page still answers", async () => {
+    const w = world({ stops: async () => { throw new Error("meter unavailable"); } });
+    const read = await w.call(await w.signIn("pam"), "GET", PATH);
+    expect(read.status).toBe(200);
+    expect(read.body.paused).toEqual({ unknown: true });
+  });
+
+  it("asks for the caller's own company and project only", async () => {
+    const asked: Array<[string, string]> = [];
+    const w = world({ stops: async (c, p) => { asked.push([c, p]); return []; } });
+    await w.call(await w.signIn("pam"), "GET", PATH);
+    await w.call(await w.signIn("bob"), "GET", PATH);
+    expect(asked).toEqual([[A, "web"], ["org_bbbbbbbbbbbbbbbbbbbb", "web"]]);
+  });
+});

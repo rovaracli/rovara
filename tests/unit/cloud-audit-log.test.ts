@@ -258,8 +258,9 @@ describe("recording a Cloud action", () => {
       "company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.signin_client.changed",
       "hook.decide.answered", "hook.decide.unanswered", "hook.start.answered", "hook.start.unanswered", "hook.values.answered", "hook.values.unanswered",
       "install.rovara_ai.changed",
-      "learning_ai.key.connected", "learning_ai.key.removed", "learning_ai.key.rotated",
+      "learning_ai.key.connected", "learning_ai.key.removed", "learning_ai.key.rotated", "learning_ai.vertex.connected", "learning_ai.vertex.removed", "learning_ai.vertex.rotated",
       "product_ai.bedrock.connected", "product_ai.bedrock.linked", "product_ai.bedrock.removed", "product_ai.bedrock.rotated",
+      "product_ai.endpoint.connected", "product_ai.endpoint.removed", "product_ai.endpoint.rotated",
       "product_ai.eval_approval.recorded", "product_ai.eval_approval.withdrawn", "product_ai.eval_approvals.withdrawn_for_member", "product_ai.eval_budget.changed", "product_ai.key.connected", "product_ai.key.removed", "product_ai.key.rotated",
       "product_ai.vertex.connected", "product_ai.vertex.removed", "product_ai.vertex.rotated",
     ]);

@@ -2,8 +2,13 @@
 // calls their tests make, the project's eval budget per stage run, and the approved eval spend the gateway's stage hold reads.
 //
 //   GET    /projects/:name/product-ai                 what is set (never the key: no answer, log or audit record carries it)
-//   PUT    /projects/:name/product-ai/key             {requestId, expectedRevision, key}: connect, or rotate when one is connected
-//   DELETE /projects/:name/product-ai/key             {requestId, expectedRevision}: remove (7-day recovery window in the store)
+//   PUT    /projects/:name/product-ai/key             {requestId, expectedRevision, provider?, key}: connect, or rotate when one is connected. `provider` is one of
+//                                                     gemini (the default: an older page sends none), anthropic, openai, openrouter (AI-STORES V3-5: the project's OWN key)
+//   DELETE /projects/:name/product-ai/key             {requestId, expectedRevision, provider?}: remove (7-day recovery window in the store)
+//   PUT    /projects/:name/product-ai/endpoint        {requestId, expectedRevision, baseUrl, key, models: [{name, catalog | price}]}: the project's own OpenAI-compatible
+//                                                     address (LiteLLM and others). COMPANY ADMINS ONLY: the app's prompts go to that host. Public https, port 443; each model is
+//                                                     priced by a catalog model or a price typed per million tokens; no price, no call.
+//   DELETE /projects/:name/product-ai/endpoint        {requestId, expectedRevision}: remove (a project maintainer may remove it)
 //   PUT    /projects/:name/product-ai/eval-budget     {requestId, expectedRevision, calls, costMicros}
 //   PUT    /projects/:name/product-ai/eval-approval   {requestId, expectedRevision, approval: {...} | null}
 //   PUT    /projects/:name/product-ai/vertex          {requestId, expectedRevision, projectId, location, audience, serviceAccount | null}:
@@ -27,6 +32,8 @@
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { COMPANY_ID, companySettings } from "./company-store.js";
+import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
+import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "./learning-ai-routes.js";
 import { BEDROCK_ANSWERS, BEDROCK_ROLE_ARN, BEDROCK_WORDS, choiceKeys, choiceOf, connectionKey, type BedrockBackend } from "./bedrock-byo-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -68,14 +75,11 @@ export interface ProductAiBackend {
   bedrock?: BedrockBackend;
   /** Rovara's Vertex federation role (the gateway's GATEWAY_VERTEX_FEDERATION_ROLE, Rovara Code's infra/lib/model-gateway.ts output VertexFederationRoleArn). With it the Vertex form's guide is filled with Rovara's AWS account and role name; without it the guide shows placeholders. */
   vertexFederationRoleArn?: string;
+  /** The gateway's stop rows for one project (read only; gateway-meter-read.ts): absent where the meter isn't read, then the page says nothing about a pause. */
+  stops?: { projectStops(companyId: string, project: string): Promise<ProjectStop[]> };
 }
-
-const FEDERATION_ROLE = /^arn:aws:iam::([0-9]{12}):role\/(?:[\w+=,.@-]{1,64}\/)*([\w+=,.@-]{1,64})$/u;
-/** What the Vertex guide needs: Rovara's AWS account and role name, and this company's id (the session name the gateway assumes the role with). Null: not known on this install. */
-function vertexSetup(w: Who): { awsAccountId: string; roleName: string; companyId: string } | null {
-  const m = w.backend.vertexFederationRoleArn === undefined ? null : FEDERATION_ROLE.exec(w.backend.vertexFederationRoleArn);
-  return m === null ? null : { awsAccountId: m[1]!, roleName: m[2]!, companyId: w.companyId };
-}
+/** A stop the gateway latched after a call cost more than its hold: `project` stops that project only; `company` is an older company-wide row (it stops every project). */
+export interface ProjectStop { source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }
 
 /** The project's one AI Studio source (one per provider per project, so the route never has to guess). */
 export const PRODUCT_AI_SOURCE_ID = "src_gemini";
@@ -85,6 +89,12 @@ export const PRODUCT_AI_VERTEX_SOURCE_ID = "src_vertex";
 export const PRODUCT_AI_APPROVER_PROVIDER = "rovara-code";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const BODY_BYTES_MAX = 4_096;
+/** The token-key providers a project connects (AI-STORES V3-5); each is one source per project, `src_<provider>`. Vertex, Bedrock and the address have their own forms. */
+export const PROJECT_KEY_PROVIDERS = ["gemini", "anthropic", "openai", "openrouter"] as const;
+type ProjectKeyProvider = typeof PROJECT_KEY_PROVIDERS[number];
+const keySource = (provider: ProjectKeyProvider): string => `src_${provider}`;
+/** The one address source of a project. */
+export const PRODUCT_AI_ENDPOINT_SOURCE_ID = "src_endpoint";
 
 const ok = (body: unknown): RouteAnswer => ({ status: 200, body });
 /** `reason` (L4-T4) is a fixed machine word beside the sentence, so the page can name the setup step that fixes a Vertex refusal without reading words. */
@@ -106,6 +116,8 @@ const WORDS = Object.freeze({
   vertexTooOpen: refusal(400, "CONFIG_INVALID", "This Vertex AI setup lets other Rovara companies through. Add the attribute condition for your company, then try again.", "vertex_too_open"),
   vertexUnavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The Vertex AI connection test is unavailable right now. Nothing was saved. Try again.", "vertex_unavailable"),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "Product AI settings are unavailable right now. Try again."),
+  endpointAdminOnly: refusal(403, "FORBIDDEN", "Only a company admin can connect a project's own OpenAI-compatible address: the app's prompts are sent to it."),
+  endpointInvalid: refusal(400, "CONFIG_INVALID", "This address can't be used. It needs a public https address on port 443, a key, and 1 to 20 models, each with a catalog model or a price per million tokens."),
 });
 const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
   invalid: WORDS.invalid, stale: WORDS.stale, not_found: WORDS.noKey, in_recovery: WORDS.inRecovery, forbidden: WORDS.forbidden,
@@ -138,19 +150,23 @@ async function who(context: RouteContext): Promise<Who | RouteAnswer> {
 }
 
 /** The store's answer, without anything the app has no use for (the approver's person id is shown as "you" or not). */
-function view(v: ProductAiView, w: Who) {
+function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null) {
   const gemini = v.sources.find((s) => s.provider === "gemini");
   const vertex = v.sources.find((s) => s.provider === "vertex");
   return {
     project: w.project, revision: v.revision, canChange: true,
     key: gemini === undefined ? { connected: false } : { connected: gemini.hasKey && gemini.available, connectedAt: gemini.connectedAt, updatedAt: gemini.updatedAt, ...(gemini.warning === undefined ? {} : { refusedAt: gemini.warning.at }) },
     removedUntil: v.removed.find((r) => r.provider === "gemini")?.recoverUntil ?? null,
+    // AI-STORES V3-5: the project's own Anthropic, OpenAI and OpenRouter keys and its own address (nothing secret in any of them: the address is never shown).
+    providers: Object.fromEntries((["anthropic", "openai", "openrouter", "endpoint"] as const).map((provider) => [provider, providerView(v, provider)])),
+    canConnectEndpoint: w.role === "company_admin",
+    ...(stops === undefined ? {} : { paused: pausedWords(stops) }),
     vertex: vertex?.vertex === undefined ? { connected: false } : {
       connected: vertex.hasKey && vertex.available, connectedAt: vertex.connectedAt, updatedAt: vertex.updatedAt, ...(vertex.warning === undefined ? {} : { refusedAt: vertex.warning.at }),
       projectId: vertex.vertex.projectId, location: vertex.vertex.location, ...(vertex.vertex.serviceAccount === undefined ? {} : { serviceAccount: vertex.vertex.serviceAccount }),
     },
     vertexRemovedUntil: v.removed.find((r) => r.provider === "vertex")?.recoverUntil ?? null,
-    vertexSetup: vertexSetup(w),
+    vertexSetup: vertexSetupOf(w.backend.vertexFederationRoleArn, w.companyId),
     bedrock: bedrockView(v),
     bedrockRemovedUntil: v.removed.find((r) => r.provider === "bedrock")?.recoverUntil ?? null,
     evalBudget: v.evalBudget ?? null,
@@ -161,6 +177,25 @@ function view(v: ProductAiView, w: Who) {
       state: v.evalApprovalState ?? "stale",
     },
   };
+}
+
+function providerView(v: ProductAiView, provider: string) {
+  const source = v.sources.find((s) => s.provider === provider);
+  const removedUntil = v.removed.find((r) => r.provider === provider)?.recoverUntil ?? null;
+  return source === undefined ? { connected: false, removedUntil } : { connected: source.hasKey && source.available, connectedAt: source.connectedAt, updatedAt: source.updatedAt, ...(source.warning === undefined ? {} : { refusedAt: source.warning.at }), removedUntil };
+}
+
+const SOURCE_NAMES = { openrouter: "OpenRouter", bedrock_byo: "your AWS Bedrock role" } as const;
+/** What a stop says (AI-STORES V3-5, design section 4): null when nothing is stopped, `unknown` when the meter couldn't be read (never "all clear" from a failed read). */
+export function pausedWords(stops: ProjectStop[] | null): { source: string; scope: "project" | "company"; since?: number; message: string } | { unknown: true } | null {
+  if (stops === null) return { unknown: true };
+  // A project's own stop first: it is the one a person can act on.
+  const stop = stops.find((s) => s.scope === "project") ?? stops[0];
+  if (stop === undefined) return null;
+  const message = stop.scope === "project"
+    ? `AI is paused for this project. One call cost more than expected on ${SOURCE_NAMES[stop.source]}. Other projects are not affected.`
+    : `AI on ${SOURCE_NAMES[stop.source]} is paused for every project by an older stop. Rovara support clears it.`;
+  return { source: stop.source, scope: stop.scope, ...(stop.stoppedAt === undefined ? {} : { since: stop.stoppedAt }), message };
 }
 
 /** The project's Bedrock source (DEC 238 slice 2): its own role, never the company's (AI-STORES D1). Nothing secret is in it. */
@@ -195,10 +230,10 @@ async function guarded(w: Who, run: () => Promise<ProductAiView>, answers: Parti
     return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
   }
 }
-async function audited(context: RouteContext, w: Who, action: CloudAuditAction): Promise<void> {
+async function audited(context: RouteContext, w: Who, action: CloudAuditAction, provider?: string): Promise<void> {
   if (context.audit === undefined) return;
   try {
-    await recordCloudAction(context.audit, { companyId: w.companyId, actor: { developerId: w.developerId, name: w.name, type: "person" }, action, via: "web", subject: `project:${w.project}`, project: w.project }, context.now);
+    await recordCloudAction(context.audit, { companyId: w.companyId, actor: { developerId: w.developerId, name: w.name, type: "person" }, action, via: "web", subject: `project:${w.project}${provider === undefined || provider === "gemini" ? "" : `:${provider}`}`, project: w.project }, context.now);
   } catch { console.log(JSON.stringify({ event: "cloud.audit_failed", action, companyId: w.companyId })); }
 }
 const changeOf = (w: Who, e: { requestId: string; expectedRevision: number }): Change => ({ iss: w.backend.issuer, cid: w.companyId, owner: w.project, requestId: e.requestId, expectedRevision: e.expectedRevision, actor: { id: w.developerId, role: w.role } });
@@ -207,35 +242,100 @@ async function readProductAi(context: RouteContext): Promise<RouteAnswer> {
   const w = await who(context);
   if ("status" in w) return w;
   const v = await guarded(w, () => w.backend.store.view(w.backend.issuer, w.companyId, w.project));
-  return "status" in v ? v : ok(view(v, w));
+  if ("status" in v) return v;
+  const reader = w.backend.stops;
+  // A stop that can't be read is said to be unknown, never "nothing is stopped".
+  const stops = reader === undefined ? undefined : await reader.projectStops(w.companyId, w.project).catch(() => null);
+  return ok(view(v, w, stops));
+}
+
+/** The provider a key write names: gemini when it names none (an older page), else one of the project's token-key providers. */
+function keyProvider(body: Record<string, unknown>): ProjectKeyProvider | undefined {
+  if (body.provider === undefined) return "gemini";
+  return PROJECT_KEY_PROVIDERS.find((p) => p === body.provider);
 }
 
 async function putKey(context: RouteContext): Promise<RouteAnswer> {
   const w = await who(context);
   if ("status" in w) return w;
-  const e = envelope(context, ["key"]);
+  const e = envelope(context, ["key"], ["provider"]);
   if ("status" in e) return e;
+  const provider = keyProvider(e.body);
   const key = e.body.key;
-  if (typeof key !== "string" || !/^[\x21-\x7e]{8,512}$/u.test(key)) return WORDS.invalid;
+  if (provider === undefined || typeof key !== "string") return WORDS.invalid;
+  // A pasted console command or a key with spaces: say why, as the company page does.
+  if (/\s/u.test(key)) return refusal(400, "CONFIG_INVALID", KEY_WHITESPACE_WORDS);
+  if (!/^[\x21-\x7e]{8,512}$/u.test(key)) return WORDS.invalid;
+  // A key that plainly belongs to another provider is refused before anything is sent to a provider or saved.
+  const wrong = wrongProviderKey(provider, key, PROJECT_KEY_PROVIDERS);
+  if (wrong !== undefined) return wrong;
+  const sourceId = keySource(provider);
   const current = await guarded(w, () => w.backend.store.view(w.backend.issuer, w.companyId, w.project));
   if ("status" in current) return current;
-  const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_SOURCE_ID && s.hasKey);
+  const connected = current.sources.some((s) => s.sourceId === sourceId && s.hasKey);
   const v = await guarded(w, () => connected
-    ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_SOURCE_ID, key })
-    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_SOURCE_ID, provider: "gemini", key }));
+    ? w.backend.store.rotate({ ...changeOf(w, e), sourceId, key })
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId, provider, key }));
   if ("status" in v) return v;
-  await audited(context, w, connected ? "product_ai.key.rotated" : "product_ai.key.connected");
+  await audited(context, w, connected ? "product_ai.key.rotated" : "product_ai.key.connected", provider);
   return ok(view(v, w));
 }
 
 async function removeKey(context: RouteContext): Promise<RouteAnswer> {
   const w = await who(context);
   if ("status" in w) return w;
+  const e = envelope(context, [], ["provider"]);
+  if ("status" in e) return e;
+  const provider = keyProvider(e.body);
+  if (provider === undefined) return WORDS.invalid;
+  const v = await guarded(w, () => w.backend.store.remove({ ...changeOf(w, e), sourceId: keySource(provider) }));
+  if ("status" in v) return v;
+  await audited(context, w, "product_ai.key.removed", provider);
+  return ok(view(v, w));
+}
+
+/** The address form's models: each a name and exactly one of a catalog model or a typed price (the store checks every field again). */
+function endpointText(body: Record<string, unknown>): string | undefined {
+  if (typeof body.baseUrl !== "string" || typeof body.key !== "string" || !Array.isArray(body.models) || body.models.length < 1 || body.models.length > 20) return undefined;
+  const models: unknown[] = [];
+  for (const each of body.models) {
+    const m = record(each);
+    if (m === undefined || typeof m.name !== "string") return undefined;
+    const price = record(m.price), catalog = record(m.catalog);
+    if ((price === undefined) === (catalog === undefined)) return undefined;
+    models.push(price === undefined ? { name: m.name, catalog } : { name: m.name, price: { inputMicrosPerMTok: price.inputMicrosPerMTok, outputMicrosPerMTok: price.outputMicrosPerMTok } });
+  }
+  return JSON.stringify({ scheme: "openai_compatible", baseUrl: body.baseUrl, key: body.key, models });
+}
+
+async function putEndpoint(context: RouteContext): Promise<RouteAnswer> {
+  const w = await who(context);
+  if ("status" in w) return w;
+  // The app's prompts go to this host: a company admin alone connects or replaces it (the store enforces the same rule).
+  if (w.role !== "company_admin") return WORDS.endpointAdminOnly;
+  const e = envelope(context, ["baseUrl", "key", "models"]);
+  if ("status" in e) return e;
+  const text = endpointText(e.body);
+  if (text === undefined) return WORDS.endpointInvalid;
+  const current = await guarded(w, () => w.backend.store.view(w.backend.issuer, w.companyId, w.project));
+  if ("status" in current) return current;
+  const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_ENDPOINT_SOURCE_ID && s.hasKey);
+  const v = await guarded(w, () => connected
+    ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID, key: text })
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID, provider: "endpoint", key: text }), { invalid: WORDS.endpointInvalid, forbidden: WORDS.endpointAdminOnly });
+  if ("status" in v) return v;
+  await audited(context, w, connected ? "product_ai.endpoint.rotated" : "product_ai.endpoint.connected", "endpoint");
+  return ok(view(v, w));
+}
+
+async function removeEndpoint(context: RouteContext): Promise<RouteAnswer> {
+  const w = await who(context);
+  if ("status" in w) return w;
   const e = envelope(context, []);
   if ("status" in e) return e;
-  const v = await guarded(w, () => w.backend.store.remove({ ...changeOf(w, e), sourceId: PRODUCT_AI_SOURCE_ID }));
+  const v = await guarded(w, () => w.backend.store.remove({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID }));
   if ("status" in v) return v;
-  await audited(context, w, "product_ai.key.removed");
+  await audited(context, w, "product_ai.endpoint.removed", "endpoint");
   return ok(view(v, w));
 }
 
@@ -290,13 +390,6 @@ async function putEvalApproval(context: RouteContext): Promise<RouteAnswer> {
   return ok(view(v, w));
 }
 
-/** The Vertex AI federation setup the form sends (Google Cloud project, location, workload identity provider, optional service account). */
-const VERTEX_FORM = Object.freeze({
-  projectId: /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u,
-  location: /^(?:global|[a-z]{2,15}-[a-z]{2,15}[0-9]{1,2})$/u,
-  audience: /^\/\/iam\.googleapis\.com\/projects\/[0-9]{1,20}\/locations\/global\/workloadIdentityPools\/[a-z0-9-]{4,32}\/providers\/[a-z0-9-]{4,32}$/u,
-  serviceAccount: /^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com|[0-9]{1,20}-compute@developer\.gserviceaccount\.com)$/u,
-});
 const VERTEX_ANSWERS: Partial<Record<ProductAiErrorCode, RouteAnswer>> = { refused: WORDS.vertexRefused, too_open: WORDS.vertexTooOpen, unavailable: WORDS.vertexUnavailable };
 
 async function putVertex(context: RouteContext): Promise<RouteAnswer> {
@@ -304,11 +397,10 @@ async function putVertex(context: RouteContext): Promise<RouteAnswer> {
   if ("status" in w) return w;
   const e = envelope(context, ["projectId", "location", "audience", "serviceAccount"]);
   if ("status" in e) return e;
-  const { projectId, location, audience, serviceAccount } = e.body;
-  if (typeof projectId !== "string" || !VERTEX_FORM.projectId.test(projectId) || typeof location !== "string" || !VERTEX_FORM.location.test(location)
-    || typeof audience !== "string" || !VERTEX_FORM.audience.test(audience) || (serviceAccount !== null && (typeof serviceAccount !== "string" || !VERTEX_FORM.serviceAccount.test(serviceAccount)))) return WORDS.vertexInvalid;
+  const form = vertexFormOf(e.body);
+  if (form === undefined) return WORDS.vertexInvalid;
   // The store parses this again (product-vertex-credential.ts), asks the gateway to test it for this company, and seals it.
-  const key = JSON.stringify({ scheme: "federation", projectId, location, audience, ...(serviceAccount === null ? {} : { serviceAccount }) });
+  const key = vertexKeyText(form);
   const current = await guarded(w, () => w.backend.store.view(w.backend.issuer, w.companyId, w.project));
   if ("status" in current) return current;
   const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_VERTEX_SOURCE_ID && s.hasKey);
@@ -436,6 +528,8 @@ export const PRODUCT_AI_ROUTES: Route[] = [
   { method: "GET", path: new RegExp(`^${PROJECT_PATH}$`, "u"), answer: readProductAi },
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/key$`, "u"), answer: putKey },
   { method: "DELETE", path: new RegExp(`^${PROJECT_PATH}\\/key$`, "u"), answer: removeKey },
+  { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/endpoint$`, "u"), answer: putEndpoint },
+  { method: "DELETE", path: new RegExp(`^${PROJECT_PATH}\\/endpoint$`, "u"), answer: removeEndpoint },
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/eval-budget$`, "u"), answer: putEvalBudget },
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/eval-approval$`, "u"), answer: putEvalApproval },
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/vertex$`, "u"), answer: putVertex },

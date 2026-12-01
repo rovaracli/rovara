@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+// AI-STORES V3-5b: Coding AI on the pinned legacy page: Vertex AI beside the keys, and "lessons only for now" beside Gemini and Vertex. (Original: the Learning AI key page, company admins.) The key is write-only (sent once, never
+// shown, never in the page after), every change is sent at once (no step-up since owner DEC 254zzz73), writes carry the provider, a request id and the revision read;
+// the learning cap and the lessons-paused reasons are shown; "not connected yet" when Cloud has no product AI settings.
+import { beforeEach, describe, expect, it } from "vitest";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
+// LEGACY HARNESS (WIRING-1B): this pinned test drives the screen that used to be mounted at /app/admin/{money/report,ai-spending,product-ai}; see support/legacy-admin-routes.ts.
+import { appRoutes } from "./support/legacy-admin-routes.js";
+import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { ThemeProvider } from "../../packages/ui/src/theme.js";
+import { readLearningAi } from "../../packages/ui/src/api/admin-learning-ai.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+const me = "a".repeat(64);
+const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
+const seeded = new Map<string, string>();
+beforeEach(() => { seeded.clear(); });
+function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<ApiResponse>) {
+ const nav = AppNavSchema.parse({ me: { developerId: me, name: "Priya", orgRole: "owner" }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features });
+ const identity = AppMeResponseSchema.parse({ developer: { id: me, name: "Priya", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] });
+ const f = fakeHost(async r => (r.path === "/v1/app/nav" ? { status: 200, body: nav } : r.path === "/v1/app/me" ? { status: 200, body: identity } : respond(r)));
+ const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
+ for (const [key, value] of seeded) f.storage.set(key, value);
+ const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [path] });
+ const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
+ return { ...f, ...view, close: () => { view.unmount(); router.dispose(); query.clear(); } };
+}
+const accounts = { anthropic: { connected: false }, openai: { connected: false }, gemini: { connected: false } };
+const view = (over: Record<string, unknown> = {}) => ({ revision: 2, canChange: true, accounts, vertex: { connected: false }, vertexRemovedUntil: null, vertexSetup: null, lessonsOnly: ["gemini", "vertex"], lessonsOnlyWords: "Lessons only for now. Rovara's agents can't run on this yet.", learningCap: { monthlyUsdMicros: 5_000_000, companyMonthlyUsdMicros: 50_000_000 }, lessonsOn: true, pausedNow: [], pauseReasons: [], removed: [], ...over });
+
+describe("Coding AI: the readers", () => {
+ it("reads Vertex and the lessons-only providers only in the shapes Cloud answers", () => {
+  expect(readLearningAi(view({ vertex: { connected: true, projectId: "acme-evals", location: "us-central1", updatedAt: 5 }, lessonsOnly: ["gemini", "<b>", 3] }))).toMatchObject({ vertex: { connected: true, projectId: "acme-evals", location: "us-central1" }, lessonsOnly: ["gemini"] });
+  expect(readLearningAi(view({ vertex: { connected: true, projectId: "BAD" } })).vertex.projectId).toBeUndefined();
+  expect(readLearningAi({ revision: 1, accounts: {} }).vertex).toEqual({ connected: false });
+  expect(readLearningAi({ revision: 1, accounts: {} }).lessonsOnly).toEqual([]);
+ });
+});
+
+describe("Coding AI: Vertex and the lessons-only words", () => {
+ it("says Gemini and Vertex serve lessons only for now, and describes the page as what the agents use", async () => {
+  const f = mount("/app/admin/learning-ai", () => ({ status: 200, body: view() }));
+  try {
+   expect((await screen.findByTestId("lessons-only-gemini")).textContent).toBe("Lessons only for now. Rovara's agents can't run on this yet.");
+   expect(screen.getByTestId("lessons-only-vertex").textContent).toBe("Lessons only for now. Rovara's agents can't run on this yet.");
+   expect(screen.queryByTestId("lessons-only-anthropic")).toBeNull();
+   expect(screen.getByText(/write, review and test code in every project/u)).toBeTruthy();
+  } finally { f.close(); }
+ });
+ it("connects Vertex to Coding AI: the company's setup goes to the learning route with a request id and the revision read, no secret field", async () => {
+  const sent: ApiRequest[] = [];
+  let vertex = false;
+  const f = mount("/app/admin/learning-ai", (r) => { if (r.method === "PUT") { sent.push(r); vertex = true; } return { status: 200, body: view(vertex ? { vertex: { connected: true, projectId: "acme-evals", location: "us-central1", updatedAt: Date.UTC(2026, 10, 15) } } : {}) }; });
+  try {
+   fireEvent.change(await screen.findByLabelText("Google Cloud project ID"), { target: { value: "acme-evals" } });
+   fireEvent.change(screen.getByLabelText("Workload identity provider"), { target: { value: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/rovara-pool/providers/rovara-aws" } });
+   fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+   await waitFor(() => { expect(sent).toHaveLength(1); });
+   expect(sent[0]!.path).toBe("/v1/app/org/learning-ai/vertex");
+   expect(sent[0]!.body).toMatchObject({ projectId: "acme-evals", location: "us-central1", serviceAccount: null, expectedRevision: 2 });
+   expect(String((sent[0]!.body as Record<string, unknown>).requestId)).toMatch(/^[0-9a-f-]{36}$/u);
+   await screen.findByText(/Connected to/u);
+  } finally { f.close(); }
+ });
+ it("a Vertex refusal shows Cloud's words and the setup step that fixes it", async () => {
+  const f = mount("/app/admin/learning-ai", (r) => r.method === "PUT"
+   ? { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Google refused this Vertex AI setup: check the project, the workload identity provider and the service account.", reason: "vertex_refused" } } }
+   : { status: 200, body: view() });
+  try {
+   fireEvent.change(await screen.findByLabelText("Google Cloud project ID"), { target: { value: "acme-evals" } });
+   fireEvent.change(screen.getByLabelText("Workload identity provider"), { target: { value: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/rovara-pool/providers/rovara-aws" } });
+   fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+   expect((await screen.findAllByText(/Google refused this Vertex AI setup/u)).length).toBeGreaterThan(0);
+  } finally { f.close(); }
+ });
+});

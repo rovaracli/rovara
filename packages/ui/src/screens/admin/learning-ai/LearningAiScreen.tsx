@@ -18,13 +18,16 @@ import { AdminSection, NotConnected } from "../parts.js";
 import { useAdminContext } from "../AdminLayout.js";
 import { useConnectionChange } from "../ai-spending/connection-change.js";
 import { HeldConnection } from "../ai-spending/HeldConnection.js";
+import { useProductAiSend } from "../product-ai/ProductAiScreen.js";
+import { Vertex } from "../product-ai/Vertex.js";
+import { isVertexRefusalReason } from "../product-ai/vertex-guide.js";
 
 const reader = { parse: readLearningAi };
 const when = (ms: number) => viewerTime(new Date(ms), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function CompanyKeyConnections() {
  const read = useAdminRead("learning-ai", LEARNING_AI_PATH, reader, { stable: true });
- return <section><p className="rv-muted">Agents can use any provider connected here. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' tests.</p>
+ return <section><p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Use Rovara's AI or connect your own: Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>
   {read.isError && isNotConnected(read.error) && read.error instanceof ApiError && read.error.status === 501 ? <AdminSection title="Learning AI key"><NotConnected what="Learning AI keys" /></AdminSection>
    : <ReadSection read={read} label="Company AI keys">{settings => <Settings settings={settings} reload={() => { void read.refetch(); }} />}</ReadSection>}
  </section>;
@@ -55,6 +58,7 @@ function Settings({ settings, reload }: { settings: LearningAiRead; reload: () =
  return <>
   {settings.listed.map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send}
    notice={provider === noticeCard && !change.held ? notice : undefined} held={<HeldConnection change={change} checkLabel={provider === "gemini" ? "Check Gemini key" : `Check ${LEARNING_PROVIDER_LABELS[provider].replace(" (agents only)", "")} key`} showNotice={provider === noticeCard} />} />)}
+  <VertexAccount settings={settings} reload={reload} />
   <AdminSection title="Lessons" note={settings.pausedNow.length === 0 ? "No pause reported; model readiness is checked separately" : "Paused"}>
    {settings.learningCap === undefined ? <p>The learning cap isn't readable here.</p>
     : <p>Lessons may spend up to <b><Money usd={settings.learningCap.monthlyUsdMicros / 1_000_000} /></b> a month on learning{settings.learningCap.companyMonthlyUsdMicros === undefined ? "" : <>, inside the company's monthly cap of <Money usd={settings.learningCap.companyMonthlyUsdMicros / 1_000_000} /></>}. Change it in the company's budgets.</p>}
@@ -72,6 +76,7 @@ function Account({ provider, settings, busy, locked, send, notice, held, order }
  return <AdminSection title={title} note={a.connected ? (a.refusedAt === undefined ? "Connected" : "Refused") : "Not connected"}>
   {a.connected ? <p>A key is connected{a.updatedAt === undefined ? "" : `, last changed ${when(a.updatedAt)}`}. It is never shown here.{a.refusedAt === undefined ? "" : ` ${label} refused it at ${when(a.refusedAt)}: replace it.`}</p>
    : <p>No {label} key is connected.{removed === undefined ? "" : ` The last key was removed; it can be recovered until ${when(removed.recoverUntil)}.`}</p>}
+  {settings.lessonsOnly.includes(provider) && <p data-testid={`lessons-only-${provider}`}>{settings.lessonsOnlyWords ?? "Lessons only for now."}</p>}
   {provider === "openrouter" && <p className="rv-muted">Your agents use this key when you choose OpenRouter as their AI source (<Link to="/app/admin/ai-spending">AI and spending &gt; AI source order</Link>). Lessons and answers don't use it.</p>}
   {held}
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
@@ -81,4 +86,14 @@ function Account({ provider, settings, busy, locked, send, notice, held, order }
   {a.connected && <p><Button busy={busy} variant="danger" onClick={() => { void send("DELETE", { provider }, `${label} key removed.`); }}>Remove {label} key</Button></p>}
   </fieldset>
  </AdminSection>;
+}
+
+/** Vertex AI for Coding AI (AI-STORES V3-5b): the same federation setup and guide as a project's, in the company's learning document. Lessons only until agents can run on it. */
+function VertexAccount({ settings, reload }: { settings: LearningAiRead; reload: () => void }) {
+ const { busy, notice, send } = useProductAiSend("coding", settings.revision, reload, "learning-ai");
+ return <>
+  {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
+  <Vertex settings={settings} busy={busy} send={send} path={LEARNING_AI_PATH} refusal={notice?.ok === false && isVertexRefusalReason(notice.reason) ? notice.reason : undefined} unusableWords="Rovara's lessons can't use Vertex AI until it is." />
+  <p data-testid="lessons-only-vertex">{settings.lessonsOnlyWords ?? "Lessons only for now."}</p>
+ </>;
 }

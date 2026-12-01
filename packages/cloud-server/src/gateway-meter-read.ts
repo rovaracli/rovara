@@ -56,6 +56,34 @@ export class DynamoGatewayMeterReader implements PersonSpendReader {
     return row["provisionalMicros"] as number | undefined;
   }
 
+  /**
+   * AI-STORES V3-5 stop words: the gateway's source-stop rows that stop THIS project (read only, exact keys, no Scan or Query). A project's own product-class stop
+   * (`SOURCESTOP#<source>#product#<project>`), and the older company-wide rows that still stop every project until an operator clears them (`SOURCESTOP#<source>#product`,
+   * `SOURCESTOP#<source>`). Only a row that is exactly the key's, for the source, with `stopped` true counts; a row that is anything else fails the whole read (the page then says
+   * "unknown", never "nothing is stopped"). The gateway writes these (its source-stop.ts); nothing here changes them.
+   */
+  async projectStops(companyId: string, project: string): Promise<Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }>> {
+    if (!COMPANY_ID.test(companyId) || !/^[a-z][a-z0-9-]{0,62}$/u.test(project)) throw new Error("meter unavailable");
+    const pk = meterPartition(this.issuer, companyId);
+    const wanted = new Map<string, { source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; routeClass?: "product"; pid?: string }>();
+    for (const source of ["openrouter", "bedrock_byo"] as const) {
+      wanted.set(`SOURCESTOP#${source}#product#${project}`, { source, scope: "project", routeClass: "product", pid: project });
+      wanted.set(`SOURCESTOP#${source}#product`, { source, scope: "company", routeClass: "product" });
+      wanted.set(`SOURCESTOP#${source}`, { source, scope: "company" });
+    }
+    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [this.table]: { Keys: [...wanted.keys()].map(sk => ({ pk, sk })), ConsistentRead: true } } }));
+    if ((answer.UnprocessedKeys?.[this.table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
+    const stops: Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }> = [];
+    for (const item of (answer.Responses?.[this.table] ?? []) as Array<Record<string, unknown>>) {
+      const sk = item["sk"], what = typeof sk === "string" ? wanted.get(sk) : undefined;
+      if (item["pk"] !== pk || what === undefined || item["source"] !== what.source || item["routeClass"] !== what.routeClass || item["pid"] !== what.pid || typeof item["stopped"] !== "boolean") throw new Error("meter unavailable");
+      if (item["stopped"] !== true) continue;
+      const at = item["stoppedAt"];
+      stops.push({ source: what.source, scope: what.scope, ...(whole(at) ? { stoppedAt: at } : {}) });
+    }
+    return stops;
+  }
+
   async monthSpend(companyId: string, month: string, personIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
     if (!COMPANY_ID.test(companyId) || !MONTH.test(month) || !personIds.every((id) => PERSON_ID.test(id))) throw new Error("meter unavailable");
     const pk = meterPartition(this.issuer, companyId);
