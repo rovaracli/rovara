@@ -88,20 +88,21 @@ export const isSessionCsrf = (error: unknown): boolean => isCsrfFailure(error);
 // Code pin mismatches and Cloud nothing-to-do answers are definitive only at HTTP 409.
 export const isFinalSessionRefusal = (error: unknown): boolean => error instanceof ApiError && (error.status === 409 && ["IDEMPOTENCY_CONFLICT", "CONFLICT"].includes(error.code) || ([400, 401, 403, 404, 409].includes(error.status) || (error.status === 501 && error.code === "NOT_ON_CODE_YET")) && ["AUTH_REQUIRED", "FORBIDDEN", "TASK_ACCESS_DENIED", "CHANGE_STALE", "NOT_FOUND", "CONFIG_INVALID", "INTENT_NOT_WAITING", "NOT_ON_CODE_YET", "TASK_CLOSED", "TASK_RELEASED", "APPROVAL_REQUIRED", "MODEL_NOT_ALLOWED"].includes(error.code));
 
-/** How long the page waits before its one automatic second try of a first read. */
-export const QUIET_RETRY_MS = 1000;
+/** The waits before the automatic retries of a task page's reads: 0.5 s, 1 s, 2 s. */
+export const QUIET_RETRY_DELAYS_MS = [500, 1000, 2000] as const;
+export const quietRetryDelay = (failureCount: number): number => QUIET_RETRY_DELAYS_MS[Math.min(Math.max(failureCount, 0), QUIET_RETRY_DELAYS_MS.length - 1)] ?? 2000;
 /**
- * One automatic, quiet second try of a task page's first reads (who you are, then the task): only for a failure that can pass by itself (no answer, a server fault, too many
- * requests, a timeout, or the identity race). A refusal, a missing task or a route that is not served is final and is never tried again. Used as a Query `retry` option.
+ * Up to three automatic, quiet retries of a task page's reads (who you are, then the task, the task list): only for a failure that can pass by itself (no answer, a server fault, too many
+ * requests, a timeout, or the identity race). A refusal, a missing task or a route that is not served is final and is never tried again. Used as a Query `retry` option with `quietRetryDelay`.
  */
 export function quietRetry(failureCount: number, error: Error): boolean {
- if (failureCount >= 1) return false;
+ if (failureCount >= QUIET_RETRY_DELAYS_MS.length) return false;
  if (!(error instanceof ApiError)) return true;
  if (error.status === 0) return true;
  return error.status >= 500 && error.status !== 501 || error.status === 408 || error.status === 429;
 }
 export function useSessionIdentity(host: AppHost, enabled = true) {
- const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: QUIET_RETRY_MS, staleTime: 0, refetchOnMount: "always" });
+ const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: 0, refetchOnMount: "always" });
  const snapshot = () => store(host).identity === undefined ? "" : identityKey(store(host).identity!);
  const value = useSyncExternalStore(listener => { store(host).listeners.add(listener);return () => { store(host).listeners.delete(listener); }; }, snapshot, snapshot);
  return { ...read, data: read.isError || value === "" ? undefined : store(host).identity };
@@ -124,6 +125,10 @@ const acceptedSubjects = new WeakMap<AppHost, Map<string, { identity: string; is
 export function bindSessionRead(host: AppHost, identity: SessionIdentity, subject: string, read?: unknown) {
  let subjects = acceptedSubjects.get(host);if (subjects === undefined) { subjects = new Map();acceptedSubjects.set(host, subjects); }
  subjects.set(subject, { identity: identityKey(identity), issue: fence(host, sessionScope(identity, subject)).issued, read });
+}
+/** True when this person already had a read of the task accepted on this page, even if a later read failed. Only for showing the last update; a failed read never makes it current. */
+export function hasAcceptedSessionRead(host: AppHost, identity: SessionIdentity | undefined, subject: string): boolean {
+ return identity !== undefined && acceptedSubjects.get(host)?.get(subject)?.identity === identityKey(identity);
 }
 export function isCurrentSessionRead(host: AppHost, identity: SessionIdentity | undefined, subject: string, read?: unknown): boolean {
  try {
