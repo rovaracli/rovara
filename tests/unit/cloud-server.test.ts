@@ -1348,7 +1348,7 @@ describe("the status line and Update now through Code (PR-SYNC-2)", () => {
     expect(JSON.parse(read!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL], branch: [LINE] });
     // A head that is not a head leaves the line without one (the page then says why it has no button); it is not a reason to drop the line.
     code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: [{ ...LINE, headSha: "zz" }] });
-    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body).branch).toEqual([{ repositoryId: "payments-api", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true }]);
+    expect((JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body) as { branch: unknown }).branch).toEqual([{ repositoryId: "payments-api", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true }]);
     code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: "nonsense" });
     expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL] });
     code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: Array.from({ length: 40 }, () => LINE) });
