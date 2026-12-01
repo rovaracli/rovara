@@ -8,9 +8,10 @@ import { VisibleText } from '../../design/VisibleText.js';
 import { PROJECT_NAME } from '../../api/admin-product-ai.js';
 import { servedReadState } from '../../api/served-read.js';
 import { useProductAiSend } from '../admin/product-ai/ProductAiScreen.js';
+import { useNav } from '../account/use-nav.js';
 import { ProductAiKeyEditor } from './ProductAiKeyEditor.js';
 import { ReadState, ReadSurface } from './ReadState.js';
-import { FactChip, HeldLine, Note, Row, RowList, Section, Unknown, dollarsShort, readTime } from './Parts.js';
+import { FactChip, HeldLine, Note, Row, RowList, Section, Unknown, readTime } from './Parts.js';
 import { PROJECTS_PATH, accessLost, freshFacts, productAiPath, productReader, reportReader, useMoneyAiRead, useMoneyAiReads } from './read-model.js';
 type Product = ReturnType<ReturnType<typeof productReader>['parse']>;
 const word = (connected: boolean | null) => connected === null ? 'not read' : connected ? 'connected' : 'not connected';
@@ -18,6 +19,8 @@ const OTHER_NAMES = { bedrock: 'AWS Bedrock', anthropic: 'Anthropic', openai: 'O
 type Other = keyof typeof OTHER_NAMES;
 const connectedOthers = (data: Product): Other[] => (Object.keys(OTHER_NAMES) as Other[]).filter(name => data.others[name]);
 const hasKey = (data: Product): boolean | null => data.key.connected === true || data.vertex.connected === true || connectedOthers(data).length > 0 ? true : data.key.connected === false && data.vertex.connected === false ? false : null;
+/** The providers a project has connected, in words: what its row says instead of only the two Google ones. */
+const providerNames = (data: Product): string[] => [...(data.key.connected === true ? ['Google AI Studio'] : []), ...(data.vertex.connected === true ? ['Google Vertex AI'] : []), ...connectedOthers(data).map(name => OTHER_NAMES[name])];
 const OTHER_PATHS: Record<Other, string> = { bedrock: 'bedrock', anthropic: 'key', openai: 'key', openrouter: 'key', endpoint: 'endpoint' };
 const REMOVED = { key: "Key removed. Tests can't call Gemini until a key is connected again.", vertex: "Vertex AI removed. Tests can't call Vertex AI until it is connected again." } as const;
 
@@ -48,14 +51,11 @@ function KeyRow({ name, read, onEdit }: { name: string; read: UseQueryResult<Pro
  return <Row title={name}
   chip={item === undefined ? (read.isError ? <Unknown /> : undefined) : state === true ? <FactChip icon="tick">Key connected</FactChip> : state === false ? <FactChip dashed>No key</FactChip> : <Unknown />}
   meta={item === undefined ? accessLost(read) ? <ReadState read={read} label={`${name} product key`} scope="section">{() => null}</ReadState> : <span>{read.isError ? 'This project’s key status could not be read.' : 'Reading…'}</span> : <>
-   <span className="g2-val">{`AI Studio key ${word(item.key.connected)} · Vertex AI ${word(item.vertex.connected)}`}</span>
+   <span className="g2-val">{state === true ? `Connected: ${providerNames(item).join(', ')}` : state === false ? 'No key connected' : `AI Studio key ${word(item.key.connected)} · Vertex AI ${word(item.vertex.connected)}`}</span>
    {item.key.refusedAt !== undefined && <span>Key refusal recorded {readTime(item.key.refusedAt)}.</span>}
    {item.vertex.refusedAt !== undefined && <span>Vertex refusal recorded {readTime(item.vertex.refusedAt)}.</span>}
-   {others.length > 0 && <span>{`Also connected: ${others.map(other => OTHER_NAMES[other]).join(', ')}`}</span>}
    {item.companyLimitReached !== undefined && <span role="alert" data-testid="row-company-limit"><VisibleText text={item.companyLimitReached} /></span>}
    {item.paused !== undefined && item.paused !== null && <span role={'unknown' in item.paused ? 'status' : 'alert'} data-testid="row-paused"><VisibleText text={'unknown' in item.paused ? "Couldn't read whether AI is paused for this project." : item.paused.message} /></span>}
-   <span>{`Eval budget: ${String(item.evalBudget.calls)} calls and ${dollarsShort(Math.round(item.evalBudget.costMicros / 10_000))} per stage.`}</span>
-   <span>Test results are not shown here.</span>
    {notice !== undefined && <span className="g2-row-notice" role={notice.ok ? 'status' : 'alert'}><VisibleText text={notice.text} /></span>}
   </>} {...(actions === undefined ? {} : { end: actions })} />;
 }
@@ -65,9 +65,12 @@ export function ProductAiKeysReadScreen() {
  const [params] = useSearchParams();
  const given = params.get('project')?.trim() ?? '';
  // A link from the eval card opens the editor for the project it names, as the live page did.
- const [project, setProject] = useState(PROJECT_NAME.test(given) ? given : '');
+ const [project, setProject] = useState(PROJECT_NAME.test(given) ? given : ''), [pressed, setPressed] = useState(0);
+ const edit = (name: string) => { setProject(name); setPressed(count => count + 1); };
  const list = useMoneyAiRead('product-projects', PROJECTS_PATH, reportReader);
- const projects = (freshFacts(list)?.projects ?? []).filter(name => PROJECT_NAME.test(name));
+ // The side menu's projects when it lists any (the cost report also lists projects that are gone and leaves out ones with no spend); else the report's.
+ const nav = useNav(), reported = freshFacts(list)?.projects ?? [];
+ const projects = (nav === undefined || nav.projects.length === 0 ? reported : nav.projects.map(item => item.name)).filter(name => PROJECT_NAME.test(name));
  const reads = useMoneyAiReads('product', projects.map(name => ({ path: productAiPath(name), reader: productReader(name) })));
  const crumbs = [{ label: 'Company', href: '/app/admin' }, { label: 'Connections', href: '/app/admin/connections' }];
  const data = reads.map(read => freshFacts(read));
@@ -79,9 +82,9 @@ export function ProductAiKeysReadScreen() {
   <ReadSurface reads={[list, ...reads]}>
   <ReadState read={list} label="Product keys">{() => <>
   <Note title="What this is, and what it isn’t">Your app uses this when it calls AI while Rovara runs or tests it. Each project connects its own: AWS Bedrock, Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, or another OpenAI-compatible address (LiteLLM and others). Coding keys are never used here. The AI Rovara uses to write and review code is under <Link to="/app/admin/ai-spending">AI</Link>. Each project has its own limit: $50 a month unless you change it.</Note>
-  {projects.length === 0 ? <HeldLine role="status">No projects to show.</HeldLine> : <RowList big label="Projects">{projects.map((name, index) => <KeyRow key={name} name={name} read={reads[index]!} onEdit={setProject} />)}</RowList>}
-  <OpenProject onOpen={setProject} />
-  {project !== '' && <ProductAiKeyEditor key={project} project={project} onClose={() => { setProject(''); }} />}
+  {projects.length === 0 ? <HeldLine role="status">No projects to show.</HeldLine> : <RowList big label="Projects">{projects.map((name, index) => <KeyRow key={name} name={name} read={reads[index]!} onEdit={edit} />)}</RowList>}
+  <OpenProject onOpen={edit} />
+  {project !== '' && <ProductAiKeyEditor key={project + ':' + String(pressed)} project={project} onClose={() => { setProject(''); }} />}
   </>}</ReadState>
   </ReadSurface>
  </>;

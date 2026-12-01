@@ -21,6 +21,7 @@ it.each(['connect', 'replace', 'remove', 'vertex-connect', 'vertex-remove', 'bud
  });
  let button: HTMLElement;
  if (action === 'connect' || action === 'replace') {
+  if (action === 'connect') fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'gemini' } });
   fireEvent.change(await screen.findByLabelText(action === 'connect' ? 'Paste the AI Studio key' : 'Replace the key'), { target: { value: marker } });
   button = screen.getByRole('button', { name: action === 'connect' ? 'Connect key' : 'Replace key' });
  } // LAYOUT-COUPLED: Remove / Remove Vertex AI are on the project's row (the same send as before), not in the editor.
