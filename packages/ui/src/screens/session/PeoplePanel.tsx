@@ -169,6 +169,6 @@ export function PeoplePanel({ id, shareRequest = 0 }: { id: string; /** D8: goes
   {waiting !== undefined && <div role="status" data-testid="people-waiting"><p>Waiting for you to confirm this change in Rovara Code.</p>{safeConfirm !== undefined && <Button onClick={() => { host.openExternal(safeConfirm); }}>Open confirmation</Button>}<Button variant="quiet" onClick={() => { setWaiting(undefined);setMessage("Stopped waiting here. The change is still unconfirmed. Check before making another change."); }}>Cancel</Button></div>}
   {message && <p role="status" data-testid="people-message"><VisibleText text={message} /></p>}
   {error && <><p role="alert"><VisibleText text={error.text} /></p><FailureRef failure={error} /></>}
- <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(id)} check={checkPeople} />
+ <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(id)} check={checkPeople} />
   </div></details>;
 }

@@ -35,6 +35,6 @@ export function SecondReviewAck({ taskId, candidateDigest, sessionId, canAcknowl
   } finally { sending.current = false;setBusy(false); }
  }
  return <div className="rv-second-review-ack"><p className="rv-muted">{WORDS.ASK}</p><Button variant="primary" busy={busy} disabled={action.locked} onClick={() => { void acknowledge(); }}>{WORDS.BUTTON}</Button>
-  <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId)} check={() => createTaskSessionApi(host).read(sessionId)} />
+  <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId)} check={() => createTaskSessionApi(host).read(sessionId)} />
   <p role="status">{message?.kind === "status" ? message.text : ""}</p>{message?.kind === "alert" && <p role="alert"><VisibleText text={message.text} /></p>}</div>;
 }

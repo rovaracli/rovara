@@ -35,7 +35,7 @@ function LessonUsedRow({ project, taskId, lesson }: { project: string; taskId: s
   <small>{taskCitationWords(lesson.citation)}{counted === undefined ? "" : " · " + counted}{lesson.trial === "trial" ? " · On trial" : ""}</small>
   {state.kind === "done" ? <p role="status">{state.text}</p>
    : lesson.canMark && lesson.visible && <Button variant="quiet" busy={state.kind === "busy"} disabled={action.locked} onClick={() => { void mark(); }} aria-label={`Not helpful: ${lesson.title ?? "this lesson"}`}>Not helpful</Button>}
-  <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(taskId)} check={() => api.taskLessons(project, taskId)} />
+  <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(taskId)} check={() => api.taskLessons(project, taskId)} />
   {state.kind === "error" && <p role="alert" className="rv-lesson-failed"><VisibleText text={state.text} /></p>}
  </li>;
 }

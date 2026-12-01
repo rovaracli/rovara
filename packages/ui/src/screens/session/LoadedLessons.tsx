@@ -32,7 +32,7 @@ function Row({ project, taskId, row, canMark }: { project: string; taskId: strin
   <span className="rv-muted">{[row.type === undefined ? "" : typeWords(row.type), "Chosen because it " + word(WHY, row.why, "matched"), word(CITATION, row.citation, "Not checked")].filter(part => part !== "").join(" · ")}{row.helpful !== undefined && row.harmful !== undefined ? ` · Helpful ${String(row.helpful)}, wrong ${String(row.harmful)}` : ""}</span>
   {canMark && row.canMark && !marked && <> <Button variant="quiet" busy={busy} disabled={action.locked} onClick={() => { void mark(); }} aria-label={"Not helpful: " + label}>Not helpful</Button></>}
   {marked && <span role="status"> {T.LOADED_THANKS}</span>}
-  <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(taskId)} check={() => api.loaded(project, taskId)} />
+  <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(taskId)} check={() => api.loaded(project, taskId)} />
   {error !== undefined && <span role="alert"> {error}</span>}
  </li>;
 }
