@@ -100,6 +100,8 @@ const A = WIKI_SETUP_ANSWERS;
 /** Words Code fixed: an answer of Code's that says exactly one of these (with a known code and status) is passed on; anything else is Cloud's own words. */
 const PASS_WORDS: ReadonlySet<string> = new Set(Object.values(C));
 const PASS_CODES: ReadonlySet<string> = new Set(["NOT_FOUND", "PROJECT_NOT_FOUND", "FORBIDDEN", "CONFIG_INVALID", "WORKSPACE_BUSY", "BUDGET_EXCEEDED", "MODEL_PROXY_UNAVAILABLE", "AUDIT_UNAVAILABLE", "RUNTIME_UNAVAILABLE", "PROJECT_ARCHIVED", "IDEMPOTENCY_CONFLICT"]);
+/** The refusal codes of a spent limit (Code answers them 402). */
+const SPENT_LIMIT_CODES: ReadonlySet<string> = new Set(["BUDGET_EXCEEDED", "ORG_BUDGET_EXCEEDED", "PROJECT_BUDGET_EXCEEDED"]);
 const PASS_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 404, 409, 503]);
 /** Code's answer when it has no starter wired: not one of the sentences above, so it is named here and answered in Cloud's words. */
 const NOT_SET_UP = "building the wiki is not set up in this deployment";
@@ -128,6 +130,9 @@ export function wikiSetupRefusal(kind: Kind, error: CodeError): RouteAnswer {
   }
   // Code refused the build's start because no model the company's AI sources offer can run it: Code's own words (a bounded plain sentence) reach the person, who is sent to Change a model.
   if (error.status === 403 && code === "MODEL_NOT_ALLOWED" && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(403, "MODEL_NOT_ALLOWED", message);
+  // Code refused the build's start because a spending limit is spent (402: the task's, the project's per-task, or the company's for the day, or a spend it could not read): Code's own sentence says which, so it reaches the person
+  // (a bounded plain sentence, as the model refusal above). Before 2026-11-30 these came as a 403 and read "only owners and admins".
+  if (error.status === 402 && code !== undefined && SPENT_LIMIT_CODES.has(code) && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(402, code, message);
   if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
   if (message === NOT_SET_UP) return A.notSetUp;
   // Code's start refused because the person (or the install) has the most open tasks allowed: matched on the code and status, never on Code's sentence, and answered in Cloud's fixed words.

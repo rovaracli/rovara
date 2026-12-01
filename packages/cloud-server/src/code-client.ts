@@ -405,8 +405,9 @@ export class CodeClient {
         const check = await this.accessStanding(session.accessToken, deadline);
         // MEMBERSHIP-READ-FAILS-SAFE: Code's own access check failing to ANSWER (a 5xx, a throttle, a timeout status) says nothing about the person: the read is retryable, the sign-in is kept
         // and nothing is signed out. Only the check's own refusal (a 401) ends it.
-        if (check === "unavailable") throw new CodeError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara Code didn't answer just now. Try again in a moment." } });
-        if (check === "ok") throw new CodeError(501, { error: { code: "NOT_ON_CODE_YET", message: "This isn't available on this Rovara Code yet." } });
+        // A write sent again after a refresh has been sent twice: whatever this second 401 turns out to be, the person is told the outcome is unknown, never "not available" (nothing was written: a 401 comes before the handlers).
+        if (check === "unavailable") throw sameIdAgain ? codeOutcomeUnknown() : new CodeError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara Code didn't answer just now. Try again in a moment." } });
+        if (check === "ok") throw sameIdAgain ? codeOutcomeUnknown() : new CodeError(501, { error: { code: "NOT_ON_CODE_YET", message: "This isn't available on this Rovara Code yet." } });
       }
       throw new SignInEnded();
     }
