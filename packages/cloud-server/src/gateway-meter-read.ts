@@ -8,7 +8,7 @@
 // who spent nothing this month, but only after the existing company-month row verifies the issuer/partition. A row that is not exactly this company's person row, or whose amount is not a whole number, fails the whole read
 // (the route then refuses; a person is never drawn as $0 because their row did not read). Every key is built from the caller's company, so another
 // company's row cannot be asked for, and one that comes back anyway is refused.
-import { BatchGetCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { BatchGetCommand, GetCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { PersonSpendReader } from "./people-limits-routes.js";
 
 type Db = Pick<DynamoDBDocumentClient, "send">;
@@ -35,18 +35,24 @@ export class DynamoGatewayMeterReader implements PersonSpendReader {
   /**
    * AI-STORES V3-5 (company ceiling): the product meter's company-month row, one exact key. App AI counts there, in the gateway's ProductMeter table, not in
    * the Meter table (the product meter takes no row of the agent meter: PRODUCT-AI S2). Throws when no product table is configured, or on anything unreadable;
-   * an absent row is no spend yet.
+   * an absent row is no spend yet. Read with GetItem only (the one action the web stack may use on that table).
    */
   async productCompanyMonth(companyId: string, month: string): Promise<{ spentMicros: number } | undefined> {
-    if (!this.readsProductMeter) throw new Error("meter unavailable");
-    const row = await this.companyMonth(companyId, month, this.productTable);
-    return row === undefined ? undefined : { spentMicros: row.spentMicros };
+    const table = this.productTable;
+    if (table === undefined || table === "" || !COMPANY_ID.test(companyId) || !MONTH.test(month)) throw new Error("meter unavailable");
+    const pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
+    // One GetItem of one exact key: the web stack's grant on this table is that action alone, on company keys.
+    const answer = await this.db.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }));
+    const row = answer.Item;
+    if (row === undefined) return undefined;
+    if (row["pk"] !== pk || row["sk"] !== sk || row["company"] !== companyId || row["item"] !== "company" || !whole(row["spentMicros"]) || !whole(row["reservedMicros"]) || !whole(row["committed"])) throw new Error("meter unavailable");
+    return { spentMicros: row["spentMicros"] };
   }
 
   /** One exact company-month row. An absent row is empty; failed or malformed reads throw. */
-  async companyMonth(companyId: string, month: string, table: string = this.table): Promise<{ spentMicros: number; reservedMicros: number; committed: number; provisionalMicros?: number } | undefined> {
-    if (!COMPANY_ID.test(companyId) || !MONTH.test(month) || table === "") throw new Error("meter unavailable");
-    const pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
+  async companyMonth(companyId: string, month: string): Promise<{ spentMicros: number; reservedMicros: number; committed: number; provisionalMicros?: number } | undefined> {
+    if (!COMPANY_ID.test(companyId) || !MONTH.test(month)) throw new Error("meter unavailable");
+    const table = this.table, pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
     const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: [{ pk, sk }], ConsistentRead: true } } }));
     if ((answer.UnprocessedKeys?.[table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
     const rows = answer.Responses?.[table];

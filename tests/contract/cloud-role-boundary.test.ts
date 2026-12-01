@@ -79,7 +79,13 @@ describe("every role Rovara Cloud makes carries the environment's permissions bo
         Resource: [`arn:aws:dynamodb:${REGION}:123456789012:table/rovara-cloud-staging-gateway-Meter-SAMPLE0000AA`],
         Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
       }] : [];
-      expect(resolvedBoundaries([stack], scope)[stack.stackName]!.Statement, stack.stackName).toEqual([...cloudBoundaryStatements(scope, part(stack)), ...meterReads]);
+      // AI-STORES V3-5 (owner 2026-12-01): the web boundary's one other extension, GetItem of a company key on the gateway's ProductMeter table.
+      const productMeterReads = part(stack) === "web" ? [{
+        Sid: "GatewayProductMeterCompanyReads", Effect: "Allow", Action: "dynamodb:GetItem",
+        Resource: [`arn:aws:dynamodb:${REGION}:123456789012:table/rovara-cloud-staging-gateway-ProductMeter-SAMPLE0000AA`],
+        Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
+      }] : [];
+      expect(resolvedBoundaries([stack], scope)[stack.stackName]!.Statement, stack.stackName).toEqual([...cloudBoundaryStatements(scope, part(stack)), ...meterReads, ...productMeterReads]);
     }
   });
 

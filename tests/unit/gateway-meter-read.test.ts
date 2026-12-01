@@ -1,7 +1,7 @@
 // Cost report slice A6: the read-only reader of the model gateway's person-month meter rows. Exact keys built from the caller's company (so another
 // company's row is never asked for), every returned row checked against what was asked, nothing written, and a row that does not read fails the read.
 import { describe, expect, it } from "vitest";
-import { BatchGetCommand } from "@aws-sdk/lib-dynamodb";
+import { BatchGetCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { DynamoGatewayMeterReader, meterPartition, personMonthSort } from "../../packages/cloud-server/src/index.js";
 
 const ISS = "https://code.example.test/v1/auth";
@@ -168,28 +168,29 @@ describe("DynamoGatewayMeterReader.projectStops", () => {
   });
 });
 
-// AI-STORES V3-5: the product meter's company-month row (the company ceiling for app AI), one exact key in the ProductMeter table, only where that table is configured.
+// AI-STORES V3-5: the product meter's company-month row (the company ceiling for app AI), one exact GetItem in the ProductMeter table (the only action the web stack may use on it), only where
+// that table is configured.
 describe("DynamoGatewayMeterReader.productCompanyMonth", () => {
   const PRODUCT = "gateway-product-meter";
   const productRow = (company = A, over: Row = {}): Row => ({ pk: meterPartition(ISS, company), sk: `ROW#${JSON.stringify(["company", "2026-11"])}`, item: "company", company, spentMicros: 7_000_000, reservedMicros: 0, committed: 1, ...over });
   function twoTables(rows: Record<string, Row[]>) {
-    const asked: Array<{ table: string; keys: Array<{ pk: string; sk: string }> }> = [];
+    const asked: Array<{ name: string; table: string; key: { pk: string; sk: string }; consistent: boolean | undefined }> = [];
     const db = { async send(command: unknown) {
-      if (!(command instanceof BatchGetCommand)) throw new Error("a write or another read was sent");
-      const [table, request] = Object.entries(command.input.RequestItems!)[0]!;
-      const keys = request.Keys as Array<{ pk: string; sk: string }>;
-      asked.push({ table, keys });
-      return { Responses: { [table]: keys.flatMap((key) => (rows[table] ?? []).filter((row) => row["pk"] === key.pk && row["sk"] === key.sk)) } };
+      if (!(command instanceof GetCommand)) throw new Error("only a GetItem may be sent to the ProductMeter table");
+      const { TableName: table, Key: key, ConsistentRead } = command.input;
+      asked.push({ name: command.constructor.name, table: table!, key: key as { pk: string; sk: string }, consistent: ConsistentRead });
+      const found = (rows[table!] ?? []).find((row) => row["pk"] === key!["pk"] && row["sk"] === key!["sk"]);
+      return found === undefined ? {} : { Item: found };
     } };
     return { db: db as never, asked };
   }
 
-  it("reads the one company-month key from the product table and no other table, with a consistent read", async () => {
+  it("reads the one company-month key from the product table with one consistent GetItem and nothing else", async () => {
     const t = twoTables({ [PRODUCT]: [productRow(), productRow(B, { spentMicros: 99 })], [TABLE]: [productRow(A, { spentMicros: 1 })] });
     const reader = new DynamoGatewayMeterReader(t.db, TABLE, ISS, PRODUCT);
     expect(reader.readsProductMeter).toBe(true);
     expect(await reader.productCompanyMonth(A, "2026-11")).toEqual({ spentMicros: 7_000_000 });
-    expect(t.asked).toEqual([{ table: PRODUCT, keys: [{ pk: meterPartition(ISS, A), sk: `ROW#${JSON.stringify(["company", "2026-11"])}` }] }]);
+    expect(t.asked).toEqual([{ name: "GetCommand", table: PRODUCT, key: { pk: meterPartition(ISS, A), sk: `ROW#${JSON.stringify(["company", "2026-11"])}` }, consistent: true }]);
   });
 
   it("an absent row is no spend yet; a row of another company, kind or shape fails the read", async () => {
@@ -198,6 +199,8 @@ describe("DynamoGatewayMeterReader.productCompanyMonth", () => {
     for (const over of [{ company: B }, { item: "person" }, { spentMicros: -1 }, { spentMicros: "7" }, { committed: "x" }] as Row[]) {
       await expect(reader([productRow(A, over)]).productCompanyMonth(A, "2026-11"), JSON.stringify(over)).rejects.toThrow("meter unavailable");
     }
+    await expect(reader([]).productCompanyMonth("not-a-company", "2026-11")).rejects.toThrow("meter unavailable");
+    await expect(reader([]).productCompanyMonth(A, "2026-13")).rejects.toThrow("meter unavailable");
   });
 
   it("without a product table it reads nothing and says so", async () => {

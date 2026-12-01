@@ -29,7 +29,7 @@ The provider key check (`provider-key-check`) asks the provider directly, one fr
 
 `gateway-meter-read.ts` reads company rows (`CO#*`) of the gateway's Meter table for People and limits. It never writes to that table.
 
-`gateway-meter-read.ts` also reads, by exact key and read only: the stop rows that stop one project (`SOURCESTOP#<source>#product#<project>` and the older company-wide shapes, in the same Meter table) for the "AI is paused for this project" words, and, only where `CLOUD_GATEWAY_PRODUCT_METER_TABLE` is set, the company-month row of the gateway's ProductMeter table to say that the company's app-AI ceiling is reached. The web stack does not grant that second table yet (an IAM boundary change, pending owner approval), so today the page says the limit ("Company limit for app AI: ...") and nothing about reaching it.
+`gateway-meter-read.ts` also reads, by exact key and read only: the stop rows that stop one project (`SOURCESTOP#<source>#product#<project>` and the older company-wide shapes, in the same Meter table) for the "AI is paused for this project" words, and the company-month row of the gateway's ProductMeter table (one `GetItem` of one key) to say that the company's app-AI ceiling is reached (`GatewayProductMeterTableName`, below). Without that parameter the page says the limit ("Company limit for app AI: ...") and nothing about reaching it.
 
 ## What the web stack needs
 
@@ -38,6 +38,7 @@ These parameters of `rovara-cloud-<env>-web` come from the gateway stack's outpu
 - `ProductKeysTableName`, `ProductKeysKeyArn`, `ProductKeysMacKeyArn`: the product key table and its two KMS keys.
 - `ModelGatewayUrl`: the gateway's address, for the signed calls. When it's empty, the Vertex and Bedrock connects answer unavailable.
 - `GatewayMeterTableName`: the Meter table. When it's empty, People and limits says "not connected yet".
+- `GatewayProductMeterTableName`: the gateway's **ProductMeter** table (not Meter, LearningMeter or AnswersMeter). Optional; empty: the page never says that the company's app-AI limit is reached. The web role gets one action on it, `dynamodb:GetItem`, on company keys (`CO#*`), in its policy and in the permission boundary, and nothing else (no Query, batch, Scan or write).
 
 The customer role template for "Your own Bedrock" (`docs/bedrock-byo.md`) is `docs/bedrock/rovara-bedrock-role.json`. Its external id is the gateway's `rvb-` scheme (the package's `bedrock-byo`), and its trusted principal is the gateway's broker role, `RovaraBedrockBroker-<env>`.
 

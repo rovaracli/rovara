@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { denyNetwork } from "./model-gateway-no-network.js";
 import { A, ISS, world, write } from "./product-ai-world.js";
 import { LEARNING_OWNER, PRODUCT_COMPANY_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
+import { DynamoGatewayMeterReader, meterPartition } from "../../packages/cloud-server/src/gateway-meter-read.js";
+import { GetCommand } from "@aws-sdk/lib-dynamodb";
 import { dollarsOf, limitWords } from "../../packages/cloud-server/src/product-ai-routes.js";
 import { randomUUID } from "node:crypto";
 beforeAll(denyNetwork);
@@ -218,6 +220,21 @@ describe("Project AI: the limit words (project month, company ceiling)", () => {
     spent = 100_000_000;
     expect((await read(w)).companyLimit).toEqual({ monthlyUsdMicros: 100_000_000, reached: true, message: "Your company's monthly AI limit ($100) is reached. Every project is paused until an admin raises it or the month ends." });
     expect(asked.every(([c, m]) => c === A && m === "2026-11")).toBe(true);
+  });
+
+  it("live: with the ProductMeter table read through the real reader, 'reached' shows when the company's month row is at the ceiling and not before", async () => {
+    let spent = 99_000_000;
+    const row = () => ({ pk: meterPartition(ISS, A), sk: `ROW#${JSON.stringify(["company", "2026-11"])}`, item: "company", company: A, spentMicros: spent, reservedMicros: 0, committed: 3 });
+    const db = { async send(command: unknown) {
+      if (!(command instanceof GetCommand) || command.input.TableName !== "product-meter") throw new Error("not the product meter GetItem");
+      return { Item: row() };
+    } } as never;
+    const reader = new DynamoGatewayMeterReader(db, "meter", ISS, "product-meter");
+    const w = world({ productCompanyMonth: (c, m) => reader.productCompanyMonth(c, m) });
+    await setCeiling(w, 100_000_000);
+    expect((await read(w)).companyLimit).toMatchObject({ reached: false, message: "Company limit for app AI: $100 a month." });
+    spent = 100_000_000;
+    expect((await read(w)).companyLimit).toMatchObject({ reached: true, message: "Your company's monthly AI limit ($100) is reached. Every project is paused until an admin raises it or the month ends." });
   });
 
   it("an absent product meter row is no spend yet; an unreadable one, or no product meter configured, is 'not known', never 'not reached'", async () => {
