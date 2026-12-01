@@ -891,3 +891,17 @@ it("COMMITTED_REFRESH_NEEDED on Fix, Keep and Retry review is an unknown outcome
   }
  }
 });
+
+// Beta 2026-11-30: while the choice is still on its way the card is the card, not "Rovara didn't hear back about your choice"; only a press that ended without an answer says so.
+it("does not say Rovara didn't hear back while the choice is still waiting for its answer", async () => {
+ const hold = deferred();
+ const f = setup({ kind: "failed", post: () => hold.promise });
+ fireEvent.click(await button("Keep the pull request as it is"));
+ await waitFor(() => expect(decisionPosts(f.posts)).toHaveLength(1));
+ await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+ expect(screen.queryByTestId("prf-no-reply")).toBeNull();
+ expect(screen.queryByText(/didn't hear back/u)).toBeNull();
+ hold.resolve(refusal(503, "RUNTIME_UNAVAILABLE", "Rovara Code didn't answer."));
+ expect(await screen.findByTestId("prf-no-reply")).toBeTruthy();
+ expect(decisionPosts(f.posts)).toHaveLength(1);
+});

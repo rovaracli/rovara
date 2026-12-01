@@ -18,7 +18,7 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
-function mount(raw: unknown, sendBack: { status: number; body: unknown } | undefined = undefined) {
+function mount(raw: unknown, sendBack: { status: number; body: unknown } | Promise<{ status: number; body: unknown }> | undefined = undefined) {
  const session = SessionViewReaderSchema.parse(raw), nav = navFixture();
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
@@ -110,3 +110,39 @@ it("keeps the refusal on the card when the page draws it again (the same finding
   expect(within(card).getByRole("alert").textContent).toContain("This task has reached its spending limit on this install.");
  } finally { second.close(); }
 }, 30_000);
+
+// Beta 2026-11-30 (ses_12hvo..., web v0.13.61): Code took the press and wrote its revisions within 2 s, but the card said "Rovara didn't confirm this yet" while the answer was still on its way.
+// The saved request is there from the moment of the press, so the unknown-outcome words belong only to a request whose press is over without an answer.
+const UNCONFIRMED = /didn't confirm this yet/u;
+it("does not say the press is unconfirmed while Cloud's answer to it is still on its way, and then says it worked", async () => {
+ const raw = workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS));
+ let answer!: (value: { status: number; body: unknown }) => void;
+ const later = new Promise<{ status: number; body: unknown }>(resolve => { answer = resolve; });
+ let answered = false;
+ const ui = mount(raw, later);
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  fireEvent.click(within(card).getByRole("button", { name: "Send back to coding" }));
+  await waitFor(() => expect(ui.f.request.mock.calls.some(([request]) => request.method === "POST" && request.path.endsWith("/send-back"))).toBe(true));
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const now = screen.getByRole("region", { name: "Review findings" });
+  expect(now.textContent).not.toMatch(UNCONFIRMED);
+  expect(within(now).queryByRole("button", { name: "Check" })).toBeNull();
+  // Still locked: a second press cannot be made while the first is out.
+  expect(within(now).getByRole<HTMLButtonElement>("button", { name: "Send back to coding" }).disabled).toBe(true);
+  answered = true;answer({ status: 200, body: { session: SessionViewReaderSchema.parse(raw) } });
+  await waitFor(() => expect(screen.getByText("Sent back to coding.")).toBeTruthy());
+  expect(screen.getByRole("region", { name: "Review findings" }).textContent).not.toMatch(UNCONFIRMED);
+ } finally { if (!answered) answer({ status: 500, body: {} });ui.close(); }
+}, 20_000);
+
+it("still says the outcome is unknown when the press ended without an answer Rovara can read", async () => {
+ const ui = mount(workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS)), { status: 502, body: { error: { code: "UPSTREAM", message: "Code did not answer." } } });
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  fireEvent.click(within(card).getByRole("button", { name: "Send back to coding" }));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Review findings" }).textContent).toMatch(UNCONFIRMED));
+  expect(within(screen.getByRole("region", { name: "Review findings" })).getByRole("button", { name: "Check" })).toBeTruthy();
+  expect(screen.queryByText("Sent back to coding.")).toBeNull();
+ } finally { ui.close(); }
+}, 20_000);

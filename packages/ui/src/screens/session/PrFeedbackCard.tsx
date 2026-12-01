@@ -152,7 +152,7 @@ export function PrFeedbackCard({ sessionId, session, readFailed, onCheck }: PrFe
  if (phase === undefined) return null;
  const ctx: CardContext = { session, workflow: workflow!, identityId: identity.data?.personId, may, pull: pullWords(session), message };
 
- if (action.pending && action.request !== undefined) return <NoReply ctx={ctx} request={action.request} recovery={action.recovery} taskHref={"/s/" + encodeURIComponent(sessionId)} onCheck={() => { void check(); }} />;
+ if (action.unconfirmed && action.request !== undefined) return <NoReply ctx={ctx} request={action.request} recovery={action.recovery} taskHref={"/s/" + encodeURIComponent(sessionId)} onCheck={() => { void check(); }} />;
  if (changed && (phase === "collecting" || phase === "reviewing")) return <Changed ctx={ctx} />;
  if (phase === "collecting") return <Collecting ctx={ctx} />;
  if (phase === "reviewing") return <Reviewing ctx={ctx} />;

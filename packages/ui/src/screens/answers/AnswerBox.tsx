@@ -52,7 +52,7 @@ export function useStartFromAnswer(project: string) {
 export function StartedNotes({ started }: { started: ReturnType<typeof useStartFromAnswer> }) {
   const host = useAppHost();
   return <>
-    <TaskActionNotice key={started.action.pendingKey} pending={started.action.pending} recovery={started.action.recovery} taskHref={host.currentPath()} check={started.check} />
+    <TaskActionNotice key={started.action.pendingKey} pending={started.action.unconfirmed} recovery={started.action.recovery} taskHref={host.currentPath()} check={started.check} />
     {started.error && <p role="alert" data-testid="answer-start-error"><VisibleText text={started.error} /></p>}
     {started.accepted && (started.opened === undefined ? <p role="status">Work was accepted. <Link to="/app/live">Open Live</Link> to find its session.</p> : <OpenedInTab sessionId={started.opened} />)}
     {started.pending && <ConfirmInBrowser result={started.pending} subjectKey={["project", started.project, "overview"]} isApplied={() => false} />}
@@ -109,7 +109,7 @@ export function AnswerBox({ project, repositories, canStart, heading, context, p
         <div className="rv-ask-box-bar"><Button type="submit" variant="primary" busy={busy} disabled={question.trim() === "" || fenced} data-testid="ask-box-submit">{A.ASK_BUTTON}</Button>{busy && <span className="rv-muted" role="status">{A.WORKING}</span>}</div>
       </form>
       {presentation === "talk" && !pending && (authorityLost || recovery !== undefined) && <TalkQuestionRecoveryView read={authorityLost ? "authority-lost" : recovery!} />}
-      <TaskActionNotice key={questionAction.pendingKey} pending={submitQuestion === undefined && questionAction.pending} recovery={questionAction.recovery} taskHref={host.currentPath()} check={() => createApiClient(host).get("/v1/app/projects/" + encodeURIComponent(project) + "/overview", { parse: (value: unknown) => value }, undefined, { retry: "never" })} />
+      <TaskActionNotice key={questionAction.pendingKey} pending={submitQuestion === undefined && questionAction.unconfirmed} recovery={questionAction.recovery} taskHref={host.currentPath()} check={() => createApiClient(host).get("/v1/app/projects/" + encodeURIComponent(project) + "/overview", { parse: (value: unknown) => value }, undefined, { retry: "never" })} />
       {error && (presentation !== "talk" || recovery === undefined) && <p role="alert" data-testid="ask-box-error"><VisibleText text={error} /></p>}
       {shown !== undefined && !past.some(entry => entry.answerId === shown.answer.answerId) && <AnswerView project={project} answer={shown.answer} repositories={repositories}
         {...(canStart && shown.answer.action !== undefined ? { onStart: () => { void started.start(taskTextFromAnswer(shown.question, shown.answer)); }, starting: started.busy || started.action.locked } : {})} />}

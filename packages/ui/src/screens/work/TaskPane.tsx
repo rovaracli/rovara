@@ -285,7 +285,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
  const sections = <StepRail task={row.task} failed={failedSections(row.task, proof.data?.items)} step={row.step} tone={row.tone} selected={stage} onSelect={step => setShown(stageOf(step))} />;
  const runningHeld = row.task.status === "RUNNING" || run !== undefined ? <TaskHeldStatesView page="running" label="Latest activity" onCheck={() => { void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["session"] }); }} /> : null;
  const rail = progress === null ? <>{sections}{runningHeld}</> : <>{progress}<details><summary>Browse task sections</summary>{sections}</details></>;
- if (compact) return <><TaskActionNotice key={answerAction.pendingKey} pending={answerAction.pending} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />{decision !== undefined && decisionPart}{stage === "spec" && stageBody()}<LessonsUsedCard project={row.project} taskId={row.id} /></>;
+ if (compact) return <><TaskActionNotice key={answerAction.pendingKey} pending={answerAction.unconfirmed} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />{decision !== undefined && decisionPart}{stage === "spec" && stageBody()}<LessonsUsedCard project={row.project} taskId={row.id} /></>;
  if (wide) {
   // A list group is not a workflow observation. Never infer progress from it.
   const hasDecision = decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan);
@@ -327,7 +327,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   const quiet = <QuietCard row={row} decisionsError={decisionsError} wide retryOffered={retryOffered} />;
   return <article className="rv-task-pane rv-task-composition wide" aria-label={"Task: " + row.title} data-task-id={row.id}>
    <h2 className="rv-visually-hidden">This task</h2>
-   <TaskActionNotice key={answerAction.pendingKey} pending={answerAction.pending} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />
+   <TaskActionNotice key={answerAction.pendingKey} pending={answerAction.unconfirmed} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />
    <MantineAppearance><Flex className="rv-task-columns" direction={split ? "row" : "column"} align="stretch" gap="lg">
     <Box className="rv-task-reading" miw={0} flex={split ? "1 1 0" : undefined}>
     {primary !== undefined ? <>{primary}<div className="rv-task-session-slot">{sessionEntry}</div></> : !hasDecision && plan.isError && (stage === "spec" || stage === "request") ? <>{guard(stageBody())}<div className="rv-task-session-slot">{sessionEntry}</div>{quiet}</> : hasDecision ? <>{guard(decisionPart)}<div className="rv-task-session-slot">{sessionEntry}</div></> : currentCard ? <>{card}{quiet}</> : <><DecisionFrame as="section" title={row.need ?? run?.currentStep?.name ?? row.line} actions={null} className="rv-task-primary">{guard(stageBody())}</DecisionFrame><div className="rv-task-session-slot">{sessionEntry}</div>{quiet}</>}
@@ -345,7 +345,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   </article>;
  }
  return <article className="rv-task-pane" aria-label={"Task: " + row.title} data-task-id={row.id}>
-  <TaskActionNotice key={answerAction.pendingKey} pending={answerAction.pending} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />
+  <TaskActionNotice key={answerAction.pendingKey} pending={answerAction.unconfirmed} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />
   <header className="rv-pane-head">
    <p className="rv-eyebrow"><VisibleText text={row.project} />{row.path === undefined ? "" : " · " + row.path}{fullPage !== undefined && <Link className="rv-pane-full" to={fullPage}>Open the full page <kbd>O</kbd></Link>}</p>
    <h2 data-testid="pane-title"><VisibleText text={row.title} /></h2>
