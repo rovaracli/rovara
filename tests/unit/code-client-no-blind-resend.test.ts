@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeWritesSent } from "../../packages/cloud-server/src/code-client.js";
+import { codeWritesAnswered, codeWritesSent } from "../../packages/cloud-server/src/code-client.js";
 import { CodeClient, CodeError, LocalSessionStore, LocalWorkSessionStore, SignInEnded, StoreConflict, createCloudHandler, type CodeSession, type Route } from "../../packages/cloud-server/src/index.js";
 
 const COMPANY = "org_aaaaaaaaaaaaaaaaaaaa";
@@ -230,5 +230,73 @@ describe("post-forward failures never masquerade as refusals", () => {
     } };
     const send = await world(route, async () => json(200, {}));
     expect(await send()).toEqual({ status: 409, body: { error: { code: "CONFLICT", message: "Nothing to retry" } } });
+  });
+});
+
+// Beta 2026-11-30: a press on an expired access token answered "outcome unknown" though the 401 meant Code never looked at it. The owner moves that Code answers once per request id are sent once more, with the
+// same id, after a successful refresh; every other write is still never resent.
+describe("an owner move that Code answers once per request id is sent again after a refresh", () => {
+  const TASK = "7c1d4529-4491-4c70-bacf-db72cad3e030";
+  const REQUEST = "11111111-1111-4111-8111-111111111111";
+  const body = { requestId: REQUEST, expectedRevision: 3, instructions: "Fix the review findings." };
+  function owner(second: () => Response) {
+    const calls: Array<{ path: string; auth: string; body: unknown }> = [];
+    const using = session();
+    const client = clientFor(async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      const auth = (init?.headers as Record<string, string> | undefined)?.authorization ?? "";
+      calls.push({ path, auth, body: typeof init?.body === "string" ? JSON.parse(init.body) as unknown : undefined });
+      if (path === "/v1/auth/token") return json(200, { access_token: "fresh", refresh_token: "refresh-fresh" });
+      return auth === "Bearer old" ? json(401, {}) : second();
+    });
+    return { client, calls, using };
+  }
+  it.each(["send-back", "review-findings", "review"])("%s: refreshes, then sends the same body with the same request id once", async action => {
+    const w = owner(() => json(200, { task: { ok: true } }));
+    const path = `/v1/dev/tasks/${TASK}/workflow/${action}`;
+    await expect(w.client.json(w.using, path, { method: "POST", body })).resolves.toEqual({ task: { ok: true } });
+    expect(w.calls.map(call => call.path)).toEqual([path, "/v1/auth/token", path]);
+    expect(w.calls[2]!.auth).toBe("Bearer fresh");
+    expect(w.calls[2]!.body).toEqual(body);
+    expect(codeWritesAnswered(w.using)).toBe(1);
+  });
+  it("hands Code's own refusal of the resent call to the person, as worded", async () => {
+    const refusal = { error: { code: "BUDGET_EXCEEDED", message: "This task has reached its spending limit on this install." } };
+    const w = owner(() => json(402, refusal));
+    await expect(w.client.json(w.using, `/v1/dev/tasks/${TASK}/workflow/send-back`, { method: "POST", body })).rejects.toMatchObject({ status: 402, body: refusal });
+    expect(w.calls.filter(call => call.path.endsWith("/send-back"))).toHaveLength(2);
+  });
+  it("never sends it a third time: a second 401 ends the sign-in", async () => {
+    const calls: string[] = [];
+    const using = session();
+    const client = clientFor(async input => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      calls.push(path);
+      return path === "/v1/auth/token" ? json(200, { access_token: "fresh", refresh_token: "refresh-fresh" }) : json(401, {});
+    });
+    await expect(client.json(using, `/v1/dev/tasks/${TASK}/workflow/send-back`, { method: "POST", body })).rejects.toBeDefined();
+    expect(calls.filter(path => path.endsWith("/send-back"))).toHaveLength(2);
+  });
+  it.each([
+    ["no request id", `/v1/dev/tasks/${TASK}/workflow/send-back`, { instructions: "x" }],
+    ["a request id that is not a UUID", `/v1/dev/tasks/${TASK}/workflow/send-back`, { requestId: "abc" }],
+    ["another owner move (continue)", `/v1/dev/tasks/${TASK}/continue`, body],
+    ["another workflow action (retry)", `/v1/dev/tasks/${TASK}/workflow/retry`, body],
+    ["a task id that is not a UUID", "/v1/dev/tasks/not-a-task/workflow/send-back", body],
+    ["a project action", "/v1/dev/client/projects/payments/archive", body],
+  ])("%s is still never resent", async (_name, path, payload) => {
+    const w = owner(() => json(200, {}));
+    await expect(w.client.json(w.using, path, { method: "POST", body: payload })).rejects.toMatchObject(unknown);
+    expect(w.calls.filter(call => call.path === path)).toHaveLength(1);
+  });
+  it("is not resent when the refresh itself fails", async () => {
+    const calls: string[] = [];
+    const client = clientFor(async input => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      calls.push(path);
+      return path === "/v1/auth/token" ? json(400, { error: "invalid_grant" }) : json(401, {});
+    });
+    await expect(client.json(session(), `/v1/dev/tasks/${TASK}/workflow/send-back`, { method: "POST", body })).rejects.toMatchObject(unknown);
+    expect(calls.filter(path => path.endsWith("/send-back"))).toHaveLength(1);
   });
 });

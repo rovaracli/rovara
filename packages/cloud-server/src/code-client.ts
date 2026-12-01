@@ -56,6 +56,19 @@ export class CodeError extends Error {
 
 /** Internal dispatch history, never stored with the session. The handler must not re-enter a route after a Code write. */
 const mayResendCodeCall = (method: string, path: string): boolean => method === "GET" || method === "HEAD" || (method === "POST" && path.split("?", 1)[0] === "/v1/dev/access");
+/**
+ * The owner moves of a task that Code answers once per request id (`send-back`, `review-findings`, `review`: a repeat with the same id answers what the first one did and writes nothing; the same id with other words is
+ * refused). A 401 on one of them is the sign-in refusing the call before Code looks at it, so after a successful token refresh the SAME call, with the SAME request id, is sent once more. Every other write is never
+ * resent (the id alone is not enough where permission is checked before the receipt: `code-client-no-blind-resend.test.ts`). Beta 2026-11-30: a press on an expired access token answered "outcome unknown"
+ * though nothing had been sent, and the person pressed again.
+ */
+const RESENDS_ON_REQUEST_ID = /^\/v1\/dev\/tasks\/[0-9a-f-]{36}\/workflow\/(?:send-back|review-findings|review)$/u;
+const UUID_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+export function mayResendOnRequestId(method: string, path: string, body: unknown): boolean {
+  if (method !== "POST" || !RESENDS_ON_REQUEST_ID.test(path.split("?", 1)[0]!)) return false;
+  const id = body !== null && typeof body === "object" ? (body as { requestId?: unknown }).requestId : undefined;
+  return typeof id === "string" && UUID_REQUEST_ID.test(id);
+}
 const writesSent = new WeakMap<CodeSession, number>();
 export const codeWritesSent = (session: CodeSession): number => writesSent.get(session) ?? 0;
 /** Internal evidence only: a dispatched write answered 2xx, before its body is decoded.
@@ -379,9 +392,12 @@ export class CodeClient {
       if (!mayResend) throw codeOutcomeUnknown();
       throw error;
     }
-    if (!mayResend) throw codeOutcomeUnknown();
+    const sameIdAgain = mayResendOnRequestId(method, path, init.body);
+    if (!mayResend && !sameIdAgain) throw codeOutcomeUnknown();
+    if (sameIdAgain) writesSent.set(session, codeWritesSent(session) + 1);
     const secondWork = send(session.accessToken);
     const second = deadline === undefined ? await secondWork : await beforeDeadline(secondWork, deadline);
+    if (sameIdAgain && second.ok) writesAnswered.set(session, codeWritesAnswered(session) + 1);
     if (second.status === 401) {
       // A 401 on a fresh token can come from Code's gateway for a path Code doesn't serve (a legacy install has no /v1/app/*).
       // Only Code's own access check refusing the sign-in ends it; otherwise the path is answered as not on Code yet.
