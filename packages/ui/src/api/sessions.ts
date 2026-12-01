@@ -1,4 +1,4 @@
-import { QUIET_RETRY_MS, quietRetry, sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, useSessionIdentity } from "./session-safety.js";
+import { quietRetryDelay, quietRetry, sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, hasAcceptedSessionRead, useSessionIdentity } from "./session-safety.js";
 import { mergeTaskMoney, PendingConfirmationReaderSchema, PendingAdminApprovalReaderSchema } from "@agentx/contracts/web";
 import { useEffect, useMemo } from "react";
 import { z } from "zod";
@@ -63,14 +63,24 @@ export function createTaskSessionApi(host: AppHost) {
  };
 }
 
-type SessionRead = Pick<UseQueryResult<ReadSession, Error>, "refetch" | "failureCount" | "isFetching"> & { data: ReadSession | undefined; isPending: boolean; isError: boolean; error: Error | null };
+/**
+ * A task read that lost to an overlapping newer read (or to a write) is read again by the page, up to twice, without using one of the automatic retries:
+ * the answer it got was not wrong, only no longer the latest. The read itself still refuses to resolve (see finishSessionRead); only the page's caller re-issues it.
+ */
+export async function readAgainWhenSuperseded<T>(read: () => Promise<T>): Promise<T> {
+ for (let attempt = 0;; attempt++) {
+  try { return await read(); }
+  catch (error) { if (!(error instanceof ApiError && error.status === 0 && error.code === "READ_SUPERSEDED") || attempt >= 2) throw error; }
+ }
+}
+type SessionRead = Pick<UseQueryResult<ReadSession, Error>, "refetch" | "failureCount" | "isFetching"> & { data: ReadSession | undefined; /** The last accepted read, kept for display only while a refresh is failing or retrying; never current, never a base for a change. */ retained: ReadSession | undefined; isPending: boolean; isError: boolean; error: Error | null };
 export function useSession(id: string, enabled = true, scope?: string): SessionRead {
  const host = useAppHost(), api = useMemo(() => createTaskSessionApi(host), [host]), identity = useSessionIdentity(host), query = useQueryClient();
- const read = useQuery({ queryKey: ["session", id], enabled: enabled && identity.data !== undefined, retry: (count, error: Error) => query.getQueryData(["session", id]) === undefined && quietRetry(count, error), retryDelay: QUIET_RETRY_MS, queryFn: () => talkRead(host, scope, "session", async () => acceptSessionRead(isCurrentSessionRead(host, identity.data, id) ? query.getQueryData<ReadSession>(["session", id]) : undefined, await api.read(id))) });
- const bound = isCurrentSessionRead(host, identity.data, id), identityReady = identity.data !== undefined;
+ const read = useQuery({ queryKey: ["session", id], enabled: enabled && identity.data !== undefined, retry: quietRetry, retryDelay: quietRetryDelay, queryFn: () => talkRead(host, scope, "session", async () => acceptSessionRead(isCurrentSessionRead(host, identity.data, id) ? query.getQueryData<ReadSession>(["session", id]) : undefined, await readAgainWhenSuperseded(() => api.read(id)))) });
+ const bound = isCurrentSessionRead(host, identity.data, id), identityReady = identity.data !== undefined, retained = !bound && hasAcceptedSessionRead(host, identity.data, id) ? read.data : undefined;
  const { isFetching, isError, refetch } = read;
  useEffect(() => { if (enabled && identityReady && !bound && !isFetching && !isError) void refetch(); }, [enabled, identityReady, bound, isFetching, isError, refetch]);
- return { ...read, data: bound ? read.data : undefined, isPending: read.isPending || (enabled && !bound && !read.isError && !identity.isError), isError: read.isError || identity.isError, error: read.error ?? identity.error };
+ return { ...read, data: bound ? read.data : undefined, retained, isPending: read.isPending || (enabled && !bound && retained === undefined && !read.isError && !identity.isError), isError: read.isError || identity.isError, error: read.error ?? identity.error };
 }
 export function useSessionTimeline(id: string, enabled: boolean, anchor?: string, scope?: string) {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);

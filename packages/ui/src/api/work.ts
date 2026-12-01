@@ -10,7 +10,7 @@ import type { ProofItem, TaskView, WorkflowStage } from "@agentx/contracts/code-
 import { useAppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
-import { QUIET_RETRY_MS, quietRetry, sessionWriteHost } from "./session-safety.js";
+import { quietRetryDelay, quietRetry, sessionWriteHost } from "./session-safety.js";
 import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 export { taskMerged };
@@ -436,7 +436,7 @@ export function acceptWorkTasks(previous: readonly ReadTask[] | undefined, next:
 }
 export function useWorkTasks(enabled = true, identity?: SessionIdentity) {
  const api = useWorkApi(), query = useQueryClient(), key = identity === undefined ? ["work", "tasks"] : ["work", "tasks", identity.companyId, identity.personId];
- return useQuery({ queryKey: key, retry: (count, error: Error) => identity !== undefined && query.getQueryData(key) === undefined && quietRetry(count, error), retryDelay: QUIET_RETRY_MS, enabled, queryFn: async () => { const next = await api.tasks(); return acceptWorkTasks(query.getQueryData<ReadTask[]>(key), next); } });
+ return useQuery({ queryKey: key, retry: (count, error: Error) => identity !== undefined && quietRetry(count, error), retryDelay: quietRetryDelay, enabled, queryFn: async () => { const next = await api.tasks(); return acceptWorkTasks(query.getQueryData<ReadTask[]>(key), next); } });
 }
 /** The tasks the person is involved in. Its own read, so a failure here never takes the person's own list with it. */
 export function useInvolvedTasks(enabled = true) { const api = useWorkApi();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }

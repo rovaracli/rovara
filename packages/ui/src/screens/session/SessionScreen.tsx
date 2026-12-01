@@ -23,6 +23,7 @@ import { PRESENCE_HEARTBEAT_SECONDS } from "../../constants.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { NotFound } from "../../shell/NotFound.js";
+import { Text } from "@mantine/core";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
 import { ConfirmationDialogScope } from "../../design/ConfirmationDialog.js";
@@ -90,7 +91,7 @@ function TaskPageContents() {
  const { Heading } = useDesktopControls();
  const id = useParams().id ?? "", bySession = SESSION_ID.test(id), byTask = TASK_ID.test(id), host = useAppHost(), query = useQueryClient(), api = useMemo(() => createTaskSessionApi(host), [host]), visible = usePageVisible();
  const identity = useSessionIdentity(host), slotChip = useTaskChip(), feedbackRefused = useTaskFeedbackRefused();
- const tasks = useWorkTasks(byTask && identity.data !== undefined, identity.data), decisions = useDecisions(), listed = byTask && !tasks.isError ? tasks.data?.find(entry => entry.taskId.toLowerCase() === id.toLowerCase()) : undefined;
+ const tasks = useWorkTasks(byTask && identity.data !== undefined, identity.data), decisions = useDecisions(), listed = byTask ? tasks.data?.find(entry => entry.taskId.toLowerCase() === id.toLowerCase()) : undefined;
  const sessionId = bySession ? id : listed?.sessionId;
  const scope = identity.data === undefined || sessionId === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, sessionId);
  const lifecycle = useTalkState(host, scope), read = useSession(sessionId ?? "", sessionId !== undefined, scope);
@@ -100,7 +101,8 @@ function TaskPageContents() {
  const [selection, setSelection] = useState<{ sessionId: string; anchor: SessionAnchorRef }>();
  const [questionWaiting, setQuestionWaiting] = useState(false);
  const sourceControl = useRef<HTMLElement | undefined>(undefined), root = useRef<HTMLElement>(null);
- const session = sessionId === undefined || read.isError ? undefined : read.data, ready = session !== undefined, title = session?.title ?? listed?.title;
+ // A failed refresh keeps the last read for display only (`kept`): every control still goes by `session`, which is empty while the read is failed, and the read fence refuses writes.
+ const session = sessionId === undefined || read.isError ? undefined : read.data, kept = bySession && session === undefined ? read.retained : undefined, ready = session !== undefined, title = (session ?? kept)?.title ?? listed?.title;
  const selected = selection !== undefined && selection.sessionId === scope ? selection.anchor : undefined;
  const currentPart = selected === undefined ? undefined : session?.anchors?.find(part => part.target === selected.target && part.targetId === selected.targetId);
  const anchorKey = selected === undefined ? undefined : selected.target + ":" + selected.targetId, draftKey = identity.data === undefined ? "unread" : sessionScope(identity.data, (sessionId ?? id) + ":talk:" + (anchorKey ?? "all"));
@@ -116,9 +118,9 @@ function TaskPageContents() {
   const discuss = useCallback((anchor: SessionAnchorRef, source: HTMLElement) => { sourceControl.current = source;setSelection({ sessionId: scope ?? id, anchor });setOpen(true); }, [id, scope]);
  // The task and its row: from the session when there is one (it is read again on every notice), else from the work list.
  const task = useMemo(() => {
-  const fromSession = session?.body.kind === "task" ? readTask(session.body.task) : undefined;
+  const shown = session ?? kept, fromSession = shown?.body.kind === "task" ? readTask(shown.body.task) : undefined;
   return fromSession === undefined ? listed : { ...fromSession, sessionId };
- }, [session, listed, sessionId]);
+ }, [session, kept, listed, sessionId]);
  const planComment = useTaskAction(host, "plan-comment:" + (task?.taskId ?? id));
  const pendingCard = task === undefined ? undefined : decisions.isError || decisions.failureCount > 0 ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const row: WorkRow | undefined = useMemo(() => (task === undefined ? undefined : workRow(task, pendingCard, new Date())), [task, pendingCard]);
@@ -183,17 +185,19 @@ function TaskPageContents() {
  if (!bySession && !byTask) return <NotFound />;
  const refused = (error: unknown): boolean => error instanceof ApiError && (error.status === 401 || error.status === 403);
  const failure = bySession ? (read.isError ? read.error : undefined) : tasks.isError ? tasks.error : undefined;
+ // The full error page only when there is nothing to show: a failed refresh of a task already read keeps the page and says so quietly.
+ const gone = failure instanceof ApiError && failure.status === 404, pageFailure = gone || (bySession ? kept === undefined : tasks.data === undefined) ? failure : undefined;
  // DEC 324: when the person's access is gone (their read was refused), nothing earlier stays on the page; the one 4e block replaces it.
  const accessLost = refused(failure) || refused(identity.error);
  if (accessLost) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void (bySession ? read : tasks).refetch(); }} />;
  if (identity.isError) return <TaskErrorBlock page title="Rovara couldn't load this task" happened="Couldn't read who you are. Check again before changing this task." safe="Nothing was changed on the task." next="Check again." action={{ label: "Check again", onClick: () => { void identity.refetch(); } }} refCode="TASK-IDENTITY-UNREAD" />;
  if (bySession ? read.isPending : tasks.isPending || (sessionId !== undefined && read.isPending)) return <section><h1 tabIndex={-1}>Session</h1><Skeleton label="Loading the session" /></section>;
- if (failure instanceof ApiError && failure.status === 404) return <NotFound />;
- if (failure !== undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void (bySession ? read : tasks).refetch(); }} /></>;
- if (session === undefined && row === undefined) return <NotFound />;
+ if (pageFailure instanceof ApiError && pageFailure.status === 404) return <NotFound />;
+ if (pageFailure !== undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void (bySession ? read : tasks).refetch(); }} /></>;
+ if (session === undefined && kept === undefined && row === undefined) return <NotFound />;
  const fullTask = session === undefined ? undefined : workspaceTask(session), hasAnswer = answeredOf(fullTask) !== undefined;
  const agent = session?.agent?.name ?? "The agent", nav = query.getQueryData<ReadAppNav>(["nav"]), orgName = nav?.org.name ?? "your company";
- const owner = session?.you.owner === true, controlsFailed = !bySession && sessionId !== undefined && read.isError;
+ const owner = session?.you.owner === true, controlsFailed = !bySession && sessionId !== undefined && read.isError, refreshNote = !gone && (kept !== undefined && (read.isError || read.failureCount > 0) || byTask && tasks.isError && tasks.data !== undefined);
  // The steer box under the running task: a steering message on the task's session. Cloud answers for itself (today it says messages to the agent are not available in Cloud yet).
  const steer: Steer = sessionId === undefined ? { kind: "unavailable", why: "Stop and steering are only for tasks started in Rovara Cloud. This task started in another tool." }
   : talk.request !== undefined || talk.storageError !== undefined ? { kind: "unavailable", why: "A previous message is unconfirmed. Open Conversation to check before sending another." }
@@ -256,7 +260,9 @@ function TaskPageContents() {
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
  return <section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
   {setupOverlay}
+  {refreshNote && <Text size="sm" c="dimmed" role="status" data-testid="task-refresh-note">Couldn't refresh this task, retrying. Showing the last update. <Button variant="quiet" busy={(bySession ? read : tasks).isFetching} onClick={() => { void (bySession ? read : tasks).refetch(); }}>Check again</Button></Text>}
   {session !== undefined ? <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(mergeChip === undefined ? {} : { chipState: mergeChip })} workHref={row === undefined ? paths.live : paths.live + "?task=" + encodeURIComponent(row.id)} />
+   : row === undefined && kept !== undefined ? <header data-testid="session-header"><Heading tabIndex={-1} data-testid="session-title"><VisibleText text={kept.title} /></Heading><SessionFacts session={kept} /></header>
    : row !== undefined && <header className="rv-session-header rv-page-header" data-testid="session-header"><div className="rv-session-heading"><nav className="rv-page-breadcrumbs" aria-label="Breadcrumb"><ol><li><Link to={paths.live + "?task=" + encodeURIComponent(row.id)}>Work</Link></li><li><VisibleText text={row.project} /></li></ol></nav><Heading tabIndex={-1} data-testid="session-title"><VisibleText text={row.title} /></Heading><div className="rv-session-facts rv-page-meta"><span data-testid="session-status" className="rv-session-status"><StatusChip state={taskMerged(row.task) ? "merged" : slotChip ?? (row.task.status === "STARTING" ? "setting_up" : row.task.workflow?.state === "BLOCKED" ? "blocked" : TONE_CHIP[row.tone])} /><span className="rv-visually-hidden"><VisibleText text={statusWords ?? ""} /></span></span>{clockTime(row.updatedAt) !== undefined && <span>Updated <time dateTime={row.updatedAt}>{clockTime(row.updatedAt)}</time></span>}</div></div><div className="rv-session-people">{controls}</div></header>}
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
   {session?.status === "starting" && row !== undefined && <TaskStartReceiptView outcome={{ kind: "confirmed", request: { id: row.id, text: row.title, textKind: "task-title" }, currentPhase: "accepted", phases: [{ kind: "accepted" }] }} />}
