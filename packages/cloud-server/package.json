@@ -20,6 +20,6 @@
     "@aws-sdk/client-secrets-manager": "3.1134.0",
     "@aws-sdk/client-ssm": "3.1134.0",
     "@aws-sdk/lib-dynamodb": "3.1134.0",
-    "@preplabsai/rovara-gateway-client": "file:../../vendor/gateway-client/preplabsai-rovara-gateway-client-0.2.0.tgz"
+    "@preplabsai/rovara-gateway-client": "file:../../vendor/gateway-client/package"
   }
 }

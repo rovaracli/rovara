@@ -1,0 +1,34 @@
+{
+  "name": "@preplabsai/rovara-gateway-client",
+  "version": "0.2.0",
+  "rovaraCodeSha": "eaf740272ecd92a6996d5ff913b8b90968d75667",
+  "description": "The model gateway's shared client surface: the sealed product-key store, its DynamoDB and KMS adapters, the signed service-call client and the wire both ends read.",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://rovara-dev.github.io/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PrepLabsAI/Rovara-Code.git",
+    "directory": "packages/gateway-client"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "exports": {
+    "./contracts/model-gateway-token.v1.json": "./contracts/model-gateway-token.v1.json",
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "contracts"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

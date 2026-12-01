@@ -1,12 +1,14 @@
-// The vendored gateway client (docs/gateway-client.md): Cloud holds NO source of the model gateway's client side. It holds one tarball of Rovara Code's
-// packages/gateway-client, the one Code's CI uploads for a commit (`gateway-client` artifact), in vendor/gateway-client/, and installs it with `npm ci`
-// (packages/cloud-server/package.json). Cloud's release pipeline reads nothing of Code's: the tag is self-contained (#381).
+// The vendored gateway client (docs/gateway-client.md): Cloud holds NO source of the model gateway's client side. It holds the UNPACKED file tree of Rovara Code's
+// packages/gateway-client package (the one Code's pack script builds for a commit) in vendor/gateway-client/package/, and a record of it (gateway-client.json: the Code commit and the
+// sha256 of the tarball that commit builds; gateway-client.sha256: the sha256 of every file, in `sha256sum` format). npm links it as a `file:` directory dependency (packages/cloud-server/package.json). No archive is
+// ever committed: the release pipeline's secret scan does not open archives, so a value inside one would never be read; the tree is plain files it reads like any other source.
+// Cloud's release pipeline reads nothing of Code's: the tag is self-contained (#381).
 //
-//   node scripts/gateway-client-vendor.ts check                              offline: the one tarball, its record, the lockfile and the installed copy agree
-//   node scripts/gateway-client-vendor.ts verify                             needs the network (public CI): rebuild the tarball from a PUBLIC clone of Code at
-//                                                                            the commit the record names and compare the bytes
+//   node scripts/gateway-client-vendor.ts check                              offline: the tree, its record, the dependency line, the lockfile and the installed copy agree
+//   node scripts/gateway-client-vendor.ts verify                             needs the network (public CI): rebuild the tarball from a PUBLIC clone of Code at the commit the
+//                                                                            record names, unpack it, and compare the tarball's sha256 and every file, byte for byte, with the tree
 //   node scripts/gateway-client-vendor.ts update --code-ref <sha> --code-repo <clone>
-//                                                                            replace the tarball with the one built from <sha> of a local Code clone
+//                                                                            replace the tree and the record with the package built from <sha> of a local Code clone
 //   node scripts/gateway-client-vendor.ts link <code clone>                  dev only: install the clone's package into node_modules (the lockfile is untouched);
 //                                                                            `check` then fails, so a linked build can never be committed or released
 //
@@ -14,38 +16,89 @@
 // scripts/gateway-client-pack.ts); the record keeps the versions, and `verify` runs on the Node `.node-version` pins.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PACKAGE_NAME = "@preplabsai/rovara-gateway-client";
 export const VENDOR_DIRECTORY = "vendor/gateway-client";
+/** The unpacked package: the folder a tarball of it holds, as plain files (the tarball itself is never committed). */
+export const TREE_NAME = "package";
+export const TREE_DIRECTORY = `${VENDOR_DIRECTORY}/${TREE_NAME}`;
 export const RECORD_FILE = "gateway-client.json";
+/**
+ * The sha256 of every file of the tree, one `<sha256>  package/<path>` line each (what `sha256sum -c` reads from vendor/gateway-client). Not JSON: the release pipeline's secret scan (gitleaks'
+ * default `generic-api-key` rule) reads a hash after a path that holds "key" or "token" and a `":` as a leaked key, and the scan's config allows no exception.
+ */
+export const SUMS_FILE = "gateway-client.sha256";
+/** The line packages/cloud-server/package.json carries, and the one the lockfile's workspace entry repeats. */
+export const DEPENDENCY = `file:../../${TREE_DIRECTORY}`;
 /** Rovara Code is public: the verify job needs no token. */
 export const CODE_REPOSITORY = "https://github.com/PrepLabsAI/Rovara-Code.git";
 const SHA = /^[0-9a-f]{40}$/u;
+const SHA256 = /^[0-9a-f]{64}$/u;
 
-export interface VendorRecord { name: string; version: string; rovaraCodeSha: string; file: string; sha256: string; bytes: number; files: string[]; node: string; typescript: string }
+/** What the repository records: the Code commit and the tarball that commit builds (its name, sha256 and size: never committed, only compared). The sha256 of every file is in SUMS_FILE. */
+export interface VendorRecord { name: string; version: string; rovaraCodeSha: string; tarball: string; tarballSha256: string; tarballBytes: number; node: string; typescript: string }
+/** What Code's pack script writes next to the tarball it builds. */
+export interface BuiltRecord { name: string; version: string; rovaraCodeSha: string; file: string; sha256: string; bytes: number; files: string[]; node: string; typescript: string }
 export class VendorError extends Error {}
 
 const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
-const sha512Integrity = (data: Buffer): string => `sha512-${createHash("sha512").update(data).digest("base64")}`;
 const here = (): string => resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): string => execFileSync(command, args, { cwd, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
 const npm = (): string => (existsSync(join(dirname(process.execPath), "npm")) ? join(dirname(process.execPath), "npm") : "npm");
 
-/** The one vendored tarball, its record and its bytes: refuses a missing record, more than one tarball, or bytes that are not the record's. */
-export function readVendored(root = here()): { record: VendorRecord; tarball: Buffer; path: string } {
+/** Every file under `folder`, by path (posix, sorted). Only plain files and folders: a link or any other entry is refused, so the tree is exactly what git holds as text. */
+export function filesUnder(folder: string, prefix = ""): string[] {
+  return readdirSync(join(folder, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) return filesUnder(folder, path);
+    if (!entry.isFile()) throw new VendorError(`${path} is not a plain file`);
+    return [path];
+  }).sort();
+}
+
+/** The sha256 of every file under `folder`, by path. */
+export function hashTree(folder: string): Record<string, string> {
+  return Object.fromEntries(filesUnder(folder).map((file) => [file, sha256(readFileSync(join(folder, file)))]));
+}
+
+/** The sums file's text for a hash map (paths under `package/`, sorted, as `sha256sum` writes them). */
+export function formatSums(files: Record<string, string>): string {
+  return Object.keys(files).sort().map((file) => `${files[file]!}  ${TREE_NAME}/${file}\n`).join("");
+}
+
+/** The hash map a sums file holds; a line that is not `<sha256>  package/<path>`, or a path twice, is refused. */
+export function parseSums(text: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const line of text.split("\n").filter((row) => row !== "")) {
+    const match = /^([0-9a-f]{64}) {2}package\/(.+)$/u.exec(line);
+    if (match === null || match[2]! in files) throw new VendorError(`${SUMS_FILE} holds a line that is not "<sha256>  ${TREE_NAME}/<path>" (or repeats a path)`);
+    files[match[2]!] = match[1]!;
+  }
+  if (Object.keys(files).length === 0) throw new VendorError(`${SUMS_FILE} lists no file`);
+  return files;
+}
+
+/** The paths where two hash maps differ: a file one side lacks, or the same path with other bytes. Empty when the trees are the same. */
+function differences(wanted: Record<string, string>, have: Record<string, string>): string[] {
+  return [...new Set([...Object.keys(wanted), ...Object.keys(have)])].sort().filter((file) => wanted[file] !== have[file]);
+}
+
+/** The record, the listed hashes and the tree: refuses a folder that holds anything but the record, the sums and `package/`, a malformed record, and a tree whose files or bytes are not the ones the sums list. */
+export function readVendored(root = here()): { record: VendorRecord; files: Record<string, string>; tree: string } {
   const folder = join(root, VENDOR_DIRECTORY);
-  const tarballs = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".tgz")) : [];
-  if (tarballs.length !== 1) throw new VendorError(`${VENDOR_DIRECTORY} must hold exactly one .tgz (it holds ${String(tarballs.length)})`);
+  const entries = existsSync(folder) ? readdirSync(folder).sort() : [];
+  if (JSON.stringify(entries) !== JSON.stringify([RECORD_FILE, SUMS_FILE, TREE_NAME].sort())) throw new VendorError(`${VENDOR_DIRECTORY} must hold exactly ${RECORD_FILE}, ${SUMS_FILE} and the ${TREE_NAME}/ folder, no archive (it holds ${entries.join(", ") || "nothing"})`);
   const record = JSON.parse(readFileSync(join(folder, RECORD_FILE), "utf8")) as VendorRecord;
-  if (record.name !== PACKAGE_NAME || record.file !== tarballs[0] || !SHA.test(record.rovaraCodeSha)) throw new VendorError(`${RECORD_FILE} does not describe ${tarballs[0]!}`);
-  const path = join(folder, record.file);
-  const tarball = readFileSync(path);
-  if (sha256(tarball) !== record.sha256 || tarball.length !== record.bytes) throw new VendorError(`${record.file} is not the bytes ${RECORD_FILE} records`);
-  return { record, tarball, path };
+  if (record.name !== PACKAGE_NAME || !SHA.test(record.rovaraCodeSha) || record.tarball !== `preplabsai-rovara-gateway-client-${record.version}.tgz` || !SHA256.test(record.tarballSha256)) throw new VendorError(`${RECORD_FILE} is not a record of ${PACKAGE_NAME}`);
+  const files = parseSums(readFileSync(join(folder, SUMS_FILE), "utf8"));
+  const tree = join(folder, TREE_NAME);
+  const wrong = differences(files, hashTree(tree));
+  if (wrong.length > 0) throw new VendorError(`${TREE_DIRECTORY} is not the files and bytes ${SUMS_FILE} lists (${wrong.slice(0, 3).join(", ")})`);
+  return { record, files, tree };
 }
 
 /** Every file of the tarball, by path under `package/` (a plain `tar` extract into a new folder). */
@@ -54,35 +107,26 @@ export function unpack(tarball: string, into: string): void {
   run("tar", ["-xzf", tarball, "-C", into], into);
 }
 
-function filesUnder(folder: string, prefix = ""): string[] {
-  return readdirSync(join(folder, prefix), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(folder, join(prefix, entry.name)) : [join(prefix, entry.name)])).sort();
-}
-
 /** Problems with how the repository holds the package: the record, the manifest inside, the dependency line, the lockfile and the installed copy. Empty when all agree. */
 export function checkVendored(root = here()): string[] {
   const problems: string[] = [];
-  const { record, tarball, path } = readVendored(root);
-  const work = mkdtempSync(join(tmpdir(), "gateway-client-check-"));
-  try {
-    unpack(path, work);
-    const manifest = JSON.parse(readFileSync(join(work, "package", "package.json"), "utf8")) as { name?: string; version?: string; rovaraCodeSha?: string };
-    if (manifest.name !== record.name || manifest.version !== record.version || manifest.rovaraCodeSha !== record.rovaraCodeSha) problems.push("the manifest inside the tarball is not the one the record names");
-    const packed = filesUnder(join(work, "package")).map((file) => file.split("\\").join("/"));
-    if (JSON.stringify(packed) !== JSON.stringify([...record.files].sort())) problems.push("the files in the tarball are not the files the record lists");
-    const dependency = (JSON.parse(readFileSync(join(root, "packages/cloud-server/package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies?.[PACKAGE_NAME];
-    if (dependency !== `file:../../${VENDOR_DIRECTORY}/${record.file}`) problems.push(`packages/cloud-server/package.json must depend on file:../../${VENDOR_DIRECTORY}/${record.file}`);
-    const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as { packages?: Record<string, { resolved?: string; integrity?: string }> };
-    const entry = lock.packages?.[`node_modules/${PACKAGE_NAME}`];
-    if (entry?.resolved !== `file:${VENDOR_DIRECTORY}/${record.file}` || entry.integrity !== sha512Integrity(tarball)) problems.push("package-lock.json does not pin the vendored tarball's bytes");
-    const installed = join(root, "node_modules", PACKAGE_NAME);
-    if (!existsSync(installed)) problems.push("the package is not installed (run npm ci)");
-    else {
-      const wanted = filesUnder(join(work, "package"));
-      const have = filesUnder(installed);
-      if (JSON.stringify(wanted) !== JSON.stringify(have)) problems.push("the installed copy has other files than the vendored tarball");
-      else if (wanted.some((file) => !readFileSync(join(work, "package", file)).equals(readFileSync(join(installed, file))))) problems.push("the installed copy is not the vendored tarball (a linked or hand-edited build?)");
-    }
-  } finally { rmSync(work, { recursive: true, force: true }); }
+  const { record, files, tree } = readVendored(root);
+  const manifest = JSON.parse(readFileSync(join(tree, "package.json"), "utf8")) as { name?: string; version?: string; rovaraCodeSha?: string };
+  if (manifest.name !== record.name || manifest.version !== record.version || manifest.rovaraCodeSha !== record.rovaraCodeSha) problems.push("the package.json inside the tree is not the one the record names");
+  const dependency = (JSON.parse(readFileSync(join(root, "packages/cloud-server/package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies?.[PACKAGE_NAME];
+  if (dependency !== DEPENDENCY) problems.push(`packages/cloud-server/package.json must depend on ${DEPENDENCY}`);
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as { packages?: Record<string, { name?: string; version?: string; resolved?: string; link?: boolean; dependencies?: Record<string, string> }> };
+  const entry = lock.packages?.[`node_modules/${PACKAGE_NAME}`];
+  const target = lock.packages?.[TREE_DIRECTORY];
+  if (entry?.resolved !== TREE_DIRECTORY || entry.link !== true || target?.name !== PACKAGE_NAME || target.version !== record.version) problems.push(`package-lock.json does not link ${PACKAGE_NAME} to ${TREE_DIRECTORY} at version ${record.version}`);
+  if (lock.packages?.["packages/cloud-server"]?.dependencies?.[PACKAGE_NAME] !== DEPENDENCY || `packages/cloud-server/node_modules/${PACKAGE_NAME}` in (lock.packages ?? {})) problems.push("package-lock.json does not hold the package once, at the root, under the dependency line");
+  const installed = join(root, "node_modules", PACKAGE_NAME);
+  if (!existsSync(installed)) problems.push("the package is not installed (run npm ci)");
+  else {
+    // `npm ci` links the directory, so the installed copy IS the tree; any other copy (a linked Code build, an edited file) must be the same bytes.
+    const same = ((): boolean => { try { return realpathSync(installed) === realpathSync(tree) || differences(files, hashTree(installed)).length === 0; } catch { return false; } })();
+    if (!same) problems.push("the installed copy is not the vendored tree (a linked or hand-edited build? run npm ci)");
+  }
   return problems;
 }
 
@@ -93,13 +137,20 @@ function buildFrom(codeRoot: string, codeSha: string): string {
   return out;
 }
 
-/** The comparison `verify` makes: the record's tarball against one rebuilt from Code at the commit it names. Empty when the bytes are the same. */
-export function compareRebuilt(vendored: VendorRecord, rebuilt: VendorRecord): string[] {
+/** The comparison `verify` makes of the record against the build of Code at the commit it names: the commit, the tarball's name, size and sha256, and the Node and TypeScript versions. Empty when they are the same. */
+export function compareRebuilt(vendored: VendorRecord, rebuilt: BuiltRecord): string[] {
   const problems: string[] = [];
   if (rebuilt.rovaraCodeSha !== vendored.rovaraCodeSha) problems.push("the rebuilt tarball names another Code commit");
-  if (rebuilt.sha256 !== vendored.sha256) problems.push(`the tarball built from Code at ${vendored.rovaraCodeSha} has sha256 ${rebuilt.sha256}, the vendored one ${vendored.sha256}`);
+  if (rebuilt.file !== vendored.tarball || rebuilt.bytes !== vendored.tarballBytes) problems.push(`the rebuilt tarball is ${rebuilt.file} of ${String(rebuilt.bytes)} bytes, the record's ${vendored.tarball} of ${String(vendored.tarballBytes)}`);
+  if (rebuilt.sha256 !== vendored.tarballSha256) problems.push(`the tarball built from Code at ${vendored.rovaraCodeSha} has sha256 ${rebuilt.sha256}, the record's ${vendored.tarballSha256}`);
   if (rebuilt.node !== vendored.node || rebuilt.typescript !== vendored.typescript) problems.push(`built with Node ${rebuilt.node} and TypeScript ${rebuilt.typescript}, the vendored one with ${vendored.node} and ${vendored.typescript}: the bytes may differ for that reason alone`);
   return problems;
+}
+
+/** The comparison of the committed tree with the files of the rebuilt tarball, byte for byte: a file only one side has, or one whose bytes differ, is a problem. Empty when the trees are the same. */
+export function compareTrees(vendoredTree: string, rebuiltTree: string): string[] {
+  const vendored = hashTree(vendoredTree), rebuilt = hashTree(rebuiltTree);
+  return differences(vendored, rebuilt).map((file) => (file in rebuilt ? (file in vendored ? `${file} differs from the rebuilt tarball's file` : `${file} is in the rebuilt tarball but not in the vendored tree`) : `${file} is in the vendored tree but not in the rebuilt tarball`));
 }
 
 /**
@@ -117,13 +168,20 @@ export function fetchMainlineCommit(clone: string, repository: string, sha: stri
 }
 
 function verify(root: string): string[] {
-  const { record } = readVendored(root);
+  const { record, tree } = readVendored(root);
   const clone = mkdtempSync(join(tmpdir(), "gateway-client-code-"));
   try {
     fetchMainlineCommit(clone, CODE_REPOSITORY, record.rovaraCodeSha);
     run(npm(), ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], clone);
     const out = buildFrom(clone, record.rovaraCodeSha);
-    try { return compareRebuilt(record, JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as VendorRecord); } finally { rmSync(out, { recursive: true, force: true }); }
+    try {
+      const built = JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as BuiltRecord;
+      const problems = compareRebuilt(record, built);
+      const tarball = join(out, built.file);
+      if (sha256(readFileSync(tarball)) !== built.sha256) problems.push("the rebuilt tarball is not the bytes its own record names");
+      unpack(tarball, join(out, "unpacked"));
+      return [...problems, ...compareTrees(tree, join(out, "unpacked", TREE_NAME))];
+    } finally { rmSync(out, { recursive: true, force: true }); }
   } finally { rmSync(clone, { recursive: true, force: true }); }
 }
 
@@ -157,14 +215,20 @@ function update(root: string, codeRef: string, codeRepo: string): void {
     run(npm(), ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], tree);
     const out = buildFrom(tree, codeRef);
     try {
-      const record = JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as VendorRecord;
+      const built = JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as BuiltRecord;
+      unpack(join(out, built.file), join(out, "unpacked"));
       const folder = join(root, VENDOR_DIRECTORY);
-      for (const old of readdirSync(folder).filter((name) => name.endsWith(".tgz"))) rmSync(join(folder, old));
-      cpSync(join(out, record.file), join(folder, record.file));
+      // The tarball is only unpacked: the tree replaces the old one, and the archive stays in the temporary folder (it is never committed).
+      rmSync(join(folder, TREE_NAME), { recursive: true, force: true });
+      cpSync(join(out, "unpacked", TREE_NAME), join(folder, TREE_NAME), { recursive: true });
+      const files = hashTree(join(folder, TREE_NAME));
+      if (JSON.stringify(Object.keys(files)) !== JSON.stringify([...built.files].sort())) throw new VendorError("the unpacked tarball holds other files than its record lists");
+      writeFileSync(join(folder, SUMS_FILE), formatSums(files));
+      const record: VendorRecord = { name: built.name, version: built.version, rovaraCodeSha: built.rovaraCodeSha, tarball: built.file, tarballSha256: built.sha256, tarballBytes: built.bytes, node: built.node, typescript: built.typescript };
       writeFileSync(join(folder, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
       const manifest = join(root, "packages/cloud-server/package.json");
       const text = JSON.parse(readFileSync(manifest, "utf8")) as { dependencies: Record<string, string> };
-      text.dependencies[PACKAGE_NAME] = `file:../../${VENDOR_DIRECTORY}/${record.file}`;
+      text.dependencies[PACKAGE_NAME] = DEPENDENCY;
       writeFileSync(manifest, `${JSON.stringify(text, null, 2)}\n`);
       run(npm(), ["install", "--ignore-scripts", "--no-audit", "--no-fund"], root);
       // npm may put a replaced workspace dependency under the workspace; the package is hoisted to the root like every other dependency (what `npm ci` and `check` expect).
@@ -181,7 +245,7 @@ function link(root: string, codeClone: string): void {
   const sha = run("git", ["-C", clone, "rev-parse", "HEAD"], root).trim();
   const out = buildFrom(clone, sha);
   try {
-    const record = JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as VendorRecord;
+    const record = JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as BuiltRecord;
     run(npm(), ["install", "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", join(out, record.file)], root);
   } finally { rmSync(out, { recursive: true, force: true }); }
 }
