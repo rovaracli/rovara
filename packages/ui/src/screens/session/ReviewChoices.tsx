@@ -2,10 +2,11 @@ import { createTaskSessionApi } from "../../api/sessions.js";
 import { isFinalSessionRefusal } from "../../api/session-safety.js";
 import { useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
+import { refusalKey, setRefusal, useRefusal } from "./refusal-words.js";
 // Rovara-cloud#25: what the owner (or a co-owner on the task's People list, DEC 254zzz39 (6)) of a task stopped by review findings can do from Cloud: read the findings, then
 // send the code back to coding with a note, or accept the findings (with a reason) so the pull request opens. The server works out which findings and their IDs from Code's task.
 // Accepting a SECURITY finding is the same press (owner DEC 254zzz73 removed the step-up it once needed); the owner/co-owner rule and Code's own checks stay on the server.
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
 import { createSessionActions } from "../../api/session-actions.js";
@@ -55,21 +56,6 @@ export function ReviewChoices({ session, task, onPage = false }: { session: Read
  if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
  const facts = reviewPanelFacts(session, task);
  return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} onPage={onPage} />;
-}
-
-// A refused press says why on the card, and the words outlive the card: the refused press re-reads the task, and a card that draws again (a refetch, a remount, a reload of the same revision) must not lose them,
-// or the person reads silence as success (beta 2026-11-30: a Send back refused at Code left no words). Kept per task page and per revision and digest shown, so a change of the findings drops it.
-const refusals = new Map<string, string>(), refusalListeners = new Set<() => void>();
-const refusalKey = (sessionId: string, revision: number, digest: string) => sessionId + ":" + String(revision) + ":" + digest;
-// Only the latest few are kept: the words are fixed rule sentences, and an old page's refusal is of no use once the findings it was about are gone.
-const REFUSALS_KEPT = 20;
-function setRefusal(key: string, words: string | undefined) {
- if (words === undefined) refusals.delete(key); else { refusals.delete(key); refusals.set(key, words); }
- for (const old of [...refusals.keys()].slice(0, Math.max(0, refusals.size - REFUSALS_KEPT))) refusals.delete(old);
- for (const listener of refusalListeners) listener();
-}
-function useRefusal(key: string): string | undefined {
- return useSyncExternalStore(listener => { refusalListeners.add(listener); return () => { refusalListeners.delete(listener); }; }, () => refusals.get(key), () => undefined);
 }
 
 function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean }) {

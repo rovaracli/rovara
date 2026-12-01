@@ -440,6 +440,17 @@ describe("Code's failures (M11, M13, M14)", () => {
     expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: "x".repeat(400) } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
   });
 
+  it.each([
+    ["BUDGET_EXCEEDED", "This task has reached its spending limit on this install."],
+    ["ORG_BUDGET_EXCEEDED", "This company has reached today's spending limit on this install. Try again tomorrow (UTC)."],
+    ["PROJECT_BUDGET_EXCEEDED", "This task has reached its project's per-task spending limit. A project admin, or a company owner or admin, can raise it in the project's settings."],
+  ])("a spent limit (%s, 402) on a wiki build reaches the person in Code's words, not as 'unavailable'", (code, words) => {
+    expect(wikiSetupRefusal("build", new CodeError(402, { error: { code, message: words } }))).toEqual({ status: 402, body: { error: { code, message: words } } });
+    // No usable sentence, or another status, stays Cloud's own fixed answer.
+    expect(wikiSetupRefusal("build", new CodeError(402, { error: { code, message: "x".repeat(400) } })).body).toEqual(WIKI_SETUP_ANSWERS.unavailable.body);
+    expect(wikiSetupRefusal("build", new CodeError(503, { error: { code, message: words } })).body).toEqual(WIKI_SETUP_ANSWERS.unavailable.body);
+  });
+
   it("a Code body that is not JSON is 'couldn't be read', not a crash", async () => {
     const w = setUp((call) => (call.path.endsWith("/wiki-build") ? new Response("<html>oops " + LEAK + "</html>", { status: 200, headers: { "content-type": "text/html" } }) : undefined));
     const res = await w.send("GET", P("payments", "wiki-build"), await w.as("ada-token"));
