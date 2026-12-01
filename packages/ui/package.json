@@ -13,7 +13,7 @@
     "@agentx/design-tokens": "0.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router": "7.18.4",
+    "react-router": "7.18.5",
     "@tanstack/react-query": "5.104.1",
     "radix-ui": "1.7.0",
     "get-nonce": "1.0.1",
