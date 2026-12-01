@@ -45,6 +45,8 @@ function mount(entry: Entry, outcome?: () => Promise<ApiResponse>) {
 async function open(entry: Entry, form: Form) {
  if (entry === 'setup') { await screen.findByLabelText(/Company monthly limit/u); fireEvent.click(await screen.findByText('Connect company AI', { selector: 'summary' })); }
  else fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+ // The Coding AI sources are one list with one picker: an address is picked, the Anthropic key is the form it opens on.
+ if (form === 'endpoint') fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'endpoint' } });
  const field = await screen.findByLabelText<HTMLInputElement>(form === 'key' ? 'Paste the Anthropic key' : 'Key');
  if (form === 'endpoint') {
   fireEvent.change(screen.getByLabelText('Address (https, port 443)'), { target: { value: 'https://llm.example.com/v1' } });

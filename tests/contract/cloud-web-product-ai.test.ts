@@ -12,7 +12,7 @@ import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { PRODUCT_AI_CONTEXT_KEY, buildAgentXApp } from "../../infra/lib/app.js";
 import { BEDROCK_ROLE_TEMPLATE_URL, CLOUD_BEDROCK_TEMPLATE_URL_ENV, CLOUD_PRODUCT_AI_ENV, CloudWebStack } from "../../infra/lib/cloud-web.js";
-import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
+import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } from "@preplabsai/rovara-gateway-client/bedrock-byo";
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
 const built = (() => { const dir = mkdtempSync(join(tmpdir(), "cloud-web-app-")); mkdirSync(join(dir, "assets")); writeFileSync(join(dir, "index.html"), "<!doctype html>"); writeFileSync(join(dir, "assets", "index-abc.js"), "export {};"); return dir; })();
@@ -29,25 +29,35 @@ const BEFORE_CONDITION_CHECK = { production: "db67fcbbc888b0f1d83f7fa6f6fd9796c1
 const BEFORE = { production: "ae8e407d00367b254cbb58aed6a81396aac3fcedced39c3c44749eb9a4caab55", staging: "67347f5063fa512907cdaac2a1f73d6598c269d10c479b3a249733b084e6ec03" };
 // cp-iam + live switches: full merged templates, INCLUDING the boundary. Removing only the meter changes restores BEFORE.
 // GatewayMeterTableName optional (empty default, the env variable only when set) for an install with no gateway.
+// Owner 2026-12-01: plus the ProductMeter read (GatewayProductMeterTableName, its variable and the two GetItem grants); withoutMeterRead takes them out again, and the digest BEFORE below still holds. Before it: b43beba1... (production) and 0c49e4f9... (staging).
 // Owner 2026-11-19: plus Cloud's own name (withoutCustomDomain below takes it out again); before it, 9a1d27ac... (production) and 1ce02d6d... (staging).
-const METER_READ = { production: "b43beba117d07fc2a2a31439f3ed02a61d2d47860660761fdae01fdef75f366c", staging: "0c49e4f9584ee3c7949cc43aead63f494bcdc84f8456ddf0224a7630aa2d4cc9" };
+const METER_READ = { production: "06021826a342ec141f67cdf24292d0eddfcd34a7e484dcf95ac2e2c40bdac317", staging: "e82fdcbaed911fc213c6d1b4c41e658fb33fa498717ce0b4ec1b78083e4c43f7" };
 // Less the role boundary (2026-11-17), which every template now carries (tests/contract/cloud-role-boundary.test.ts).
 const sha = (value: Parameters<typeof withoutRoleBoundary>[0]) => createHash("sha256").update(JSON.stringify(withoutRoleBoundary(value))).digest("hex");
 function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof synth> {
   const t = structuredClone(template);
   expect(t.Parameters).toHaveProperty("GatewayMeterTableName");
   delete t.Parameters.GatewayMeterTableName;
+  // AI-STORES V3-5 (owner 2026-12-01): the web stack also reads the gateway's ProductMeter table (one GetItem on company keys: the company's app-AI ceiling). Its parameter, condition,
+  // server variable and the two grants (identity policy and boundary) are the only addition; taken out again, the template is what it was.
+  expect(t.Parameters).toHaveProperty("GatewayProductMeterTableName");
+  delete t.Parameters.GatewayProductMeterTableName;
   const conditions = (t as { Conditions?: Record<string, unknown> }).Conditions;
-  if (conditions !== undefined) { delete conditions.GatewayMeterTableNameSet; if (Object.keys(conditions).length === 0) delete (t as { Conditions?: unknown }).Conditions; }
-  let grants = 0; let variables = 0;
+  if (conditions !== undefined) { delete conditions.GatewayMeterTableNameSet; delete conditions.GatewayProductMeterTableNameSet; if (Object.keys(conditions).length === 0) delete (t as { Conditions?: unknown }).Conditions; }
+  let grants = 0; let productGrants = 0; let variables = 0; let productVariables = 0;
   for (const resource of Object.values(t.Resources)) {
     const env = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
     if (env?.CLOUD_GATEWAY_METER_TABLE !== undefined) { delete env.CLOUD_GATEWAY_METER_TABLE; variables++; }
+    if (env?.CLOUD_GATEWAY_PRODUCT_METER_TABLE !== undefined) { delete env.CLOUD_GATEWAY_PRODUCT_METER_TABLE; productVariables++; }
     if (resource.Type !== "AWS::IAM::Policy" && resource.Type !== "AWS::IAM::ManagedPolicy") continue;
     const policy = resource.Properties.PolicyDocument as { Statement: Statement[] };
-    policy.Statement = policy.Statement.filter((s) => { if (s.Sid !== "GatewayMeterCompanyReads") return true; grants++; return false; });
+    policy.Statement = policy.Statement.filter((s) => {
+      if (s.Sid === "GatewayProductMeterCompanyReads") { productGrants++; return false; }
+      if (s.Sid !== "GatewayMeterCompanyReads") return true;
+      grants++; return false;
+    });
   }
-  expect(grants).toBe(2); expect(variables).toBe(1);
+  expect(grants).toBe(2); expect(variables).toBe(1); expect(productGrants).toBe(2); expect(productVariables).toBe(1);
   return t;
 }
 /**

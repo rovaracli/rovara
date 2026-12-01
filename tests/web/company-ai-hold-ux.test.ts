@@ -45,7 +45,13 @@ function mount(options: { putOutcome?: () => Promise<ApiResponse>; revision?: nu
  const view = renderUi(h(AppHostProvider, { host, children: h(QueryClientProvider, { client }, h(ThemeProvider, { host, children: h(ProjectScopeContext.Provider, { value: scope }, h(RouterProvider, { router })) })) }));
  return { host, requests, setRevision: (value: number) => { revision = value; }, close: () => { view.unmount(); router.dispose(); client.clear(); } };
 }
-const card = (name: string) => screen.findByRole('region', { name });
+// The Coding AI sources are one list with one picker: a provider's card is the form its choice opens.
+const PICK: Record<string, string> = { Anthropic: 'anthropic', OpenAI: 'openai', 'OpenRouter (agents only)': 'openrouter', 'Google AI Studio (Gemini)': 'gemini' };
+async function card(name: string) {
+ const picker = await screen.findByLabelText('AI provider');
+ if (PICK[name] !== undefined && picker.getAttribute('value') !== PICK[name] && (picker as HTMLSelectElement).value !== PICK[name]) fireEvent.change(picker, { target: { value: PICK[name] } });
+ return screen.findByRole('region', { name });
+}
 const writes = (f: ReturnType<typeof mount>) => f.requests.filter(r => r.method !== 'GET');
 async function openPage() { fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' })); return card('Anthropic'); }
 /** Press Connect key in a card until the (503) outcome puts the page on hold. */
@@ -372,7 +378,8 @@ describe('copy and look of the hold notice (vision review)', () => {
    }
    expect(within(await card('Anthropic')).queryByText(CONNECTION_PAUSED)).toBeNull();
    fireEvent.click(within(await card('OpenAI')).getByRole('button', { name: 'Continue with these settings' }));
-   expect(await screen.findByText('Changes are unlocked. The settings shown are the current ones.')).toBeTruthy();
+   // The result shows beside the card where the change was made.
+   expect(await within(await card('Anthropic')).findByText('Changes are unlocked. The settings shown are the current ones.')).toBeTruthy();
    expect(screen.queryByText(/Continuing\./u)).toBeNull();
   } finally { f.close(); }
  });

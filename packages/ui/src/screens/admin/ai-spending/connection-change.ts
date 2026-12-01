@@ -29,8 +29,11 @@ const CONNECTION_REFUSALS: readonly (readonly [number, string])[] = [
  [409, "CONFLICT"],
  [413, "CONFIG_INVALID"],
 ];
+/** The key test could not be done and Cloud says so with a fixed reason: nothing was saved (the store tests a key before it writes anything), so this is a clear refusal, not an unknown outcome. */
+const KEY_TEST_NOT_DONE = ["provider_unreachable", "provider_error"];
 export function isConnectionRefusal(error: unknown, path: string): error is ApiError {
- return error instanceof ApiError && CONNECTION_PATHS.includes(path) && CONNECTION_REFUSALS.some(([status, code]) => error.status === status && error.code === code);
+ if (!(error instanceof ApiError) || !CONNECTION_PATHS.includes(path)) return false;
+ return CONNECTION_REFUSALS.some(([status, code]) => error.status === status && error.code === code) || (error.status === 503 && error.code === "RUNTIME_UNAVAILABLE" && typeof error.reason === "string" && KEY_TEST_NOT_DONE.includes(error.reason));
 }
 export type ConnectionHold = { requestId: string; expectedRevision: number; startedAt: number };
 

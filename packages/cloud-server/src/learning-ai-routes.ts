@@ -6,6 +6,9 @@
 //   GET    /org/learning-ai        what is connected (never a key), the company's learning cap, and why lessons are or may be paused
 //   PUT    /org/learning-ai/key    {requestId, expectedRevision, provider, key}: connect, or replace the provider's key when one is connected
 //   DELETE /org/learning-ai/key    {requestId, expectedRevision, provider}: remove (7-day recovery window in the store)
+//   PUT    /org/learning-ai/vertex {requestId, expectedRevision, projectId, location, audience, serviceAccount | null}: the company's Vertex AI federation setup (AI-STORES V3-5b),
+//                                  tested by the model gateway before it is sealed, like a project's. Serves lessons only until agents can run on Vertex (V3-6).
+//   DELETE /org/learning-ai/vertex {requestId, expectedRevision}: remove
 //
 // Who: company admins only (Code's access check made now), reads included. Every write goes through the
 // app's signed-write path (CSRF in handler.ts, the body hash at CloudFront). Write-only: the key is never answered, logged or
@@ -13,6 +16,8 @@
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { companySettings } from "./company-store.js";
+import { keyCheckUnavailableWords, runNoted } from "./key-check-note.js";
+import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import type { ProductAiErrorCode, ProductAiView } from "./product-ai-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -37,6 +42,10 @@ export const LEARNING_PAUSE_WORDS = Object.freeze({
 } as const);
 export type LearningPauseReason = keyof typeof LEARNING_PAUSE_WORDS;
 
+/** Coding AI providers that serve lessons only for now: the agent route has no Gemini or Vertex wire yet (AI-STORES V3-6). The page says so beside them. */
+export const LESSONS_ONLY_PROVIDERS = ["gemini", "vertex"] as const;
+export const LESSONS_ONLY_WORDS = "Lessons only for now. Rovara's agents can't run on this yet.";
+export const LEARNING_VERTEX_SOURCE_ID = "src_vertex";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const KEY = /^[\x21-\x7e]{8,512}$/u;
 /** The words for a key with spaces or line breaks in it (a pasted console command); the page says the same before sending (admin-learning-ai.ts KEY_WHITESPACE_WORDS). */
@@ -44,6 +53,8 @@ export const KEY_WHITESPACE_WORDS = "A key can't contain spaces or line breaks. 
 const BODY_BYTES_MAX = 4_096;
 const ok = (body: unknown): RouteAnswer => ({ status: 200, body });
 const refusal = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
+/** `reason` is a fixed machine word beside the sentence, so the page can name the setup step that fixes a Vertex refusal (as the project's page does). */
+const reasoned = (status: number, code: string, message: string, reason: string): RouteAnswer => ({ status, body: { error: { code, message, reason } } });
 const WORDS = Object.freeze({
   off: refusal(501, "NOT_ON_CODE_YET", "Learning AI keys aren't set up on this Cloud."),
   forbidden: refusal(403, "FORBIDDEN", "Only a company admin can see or change the company's learning AI key."),
@@ -54,6 +65,10 @@ const WORDS = Object.freeze({
   inRecovery: refusal(409, "CONFLICT", "This key was removed less than 7 days ago. Ask an installation administrator to recover it."),
   keyRefused: refusal(400, "CONFIG_INVALID", "The provider refused this key."),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "Learning AI keys are unavailable right now. Try again."),
+  vertexInvalid: reasoned(400, "CONFIG_INVALID", "These Vertex AI settings are not valid.", "vertex_invalid"),
+  vertexRefused: reasoned(400, "CONFIG_INVALID", "Google refused this Vertex AI setup: check the project, the workload identity provider and the service account.", "vertex_refused"),
+  vertexTooOpen: reasoned(400, "CONFIG_INVALID", "This Vertex AI setup lets other Rovara companies through. Add the attribute condition for your company, then try again.", "vertex_too_open"),
+  vertexUnavailable: reasoned(503, "RUNTIME_UNAVAILABLE", "The Vertex AI connection test is unavailable right now. Nothing was saved. Try again.", "vertex_unavailable"),
 });
 const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
   invalid: WORDS.invalid, stale: WORDS.stale, not_found: WORDS.noKey, in_recovery: WORDS.inRecovery, forbidden: WORDS.forbidden,
@@ -99,13 +114,15 @@ async function admin(context: RouteContext): Promise<Admin | RouteAnswer> {
   return { companyId: who.companyId, developerId: who.developerId, name: who.name };
 }
 
-async function guarded<T>(run: () => Promise<T>): Promise<T | RouteAnswer> {
-  try { return await run(); }
-  catch (error) {
-    // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
-    const code = (error as { code?: unknown } | null)?.code;
-    return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
-  }
+async function guarded<T>(run: () => Promise<T>, companyId?: string): Promise<T | RouteAnswer> {
+  const done = await runNoted(run);
+  if ("value" in done) return done.value;
+  // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
+  const code = (done.error as { code?: unknown } | null)?.code;
+  // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
+  const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
+  if (said !== undefined) { console.log(JSON.stringify({ event: "cloud.key_check_unavailable", ...(companyId === undefined ? {} : { companyId }), provider: done.note.provider, kind: done.note.kind, ...(done.note.status === undefined ? {} : { status: done.note.status }) })); return reasoned(503, "RUNTIME_UNAVAILABLE", said.message, said.reason); }
+  return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
 }
 
 /** The company's learning cap and lessons switch from Cloud's company settings; null when this Cloud keeps none or they don't read. */
@@ -126,13 +143,20 @@ async function answer(context: RouteContext, who: Admin, v: ProductAiView): Prom
   })) as Partial<Record<LearningAiProvider, { connected: boolean; refusedAt?: number }>>;
   // Why lessons are paused now, as far as Cloud can tell (the meter's monthly_limit and cost_too_high are known only at the gateway).
   // Lessons run only on the learning providers: an OpenRouter key never makes them usable.
-  const usable = LEARNING_AI_PROVIDERS.some((provider) => accounts[provider]?.connected === true && accounts[provider].refusedAt === undefined);
+  const vertex = v.sources.find((each) => each.provider === "vertex");
+  const vertexUsable = vertex !== undefined && vertex.hasKey && vertex.available && vertex.warning === undefined;
+  const usable = vertexUsable || LEARNING_AI_PROVIDERS.some((provider) => accounts[provider]?.connected === true && accounts[provider].refusedAt === undefined);
   const pausedNow: LearningPauseReason[] = [];
   if (budget !== null && !budget.lessonsOn) pausedNow.push("lessons_off");
   if (!usable) pausedNow.push("no_provider");
   if (budget !== null && (budget.companyMonthlyUsdMicros === null || budget.companyMonthlyUsdMicros === 0 || budget.learningMonthlyUsdMicros === 0)) pausedNow.push("no_budget");
   return ok({
     revision: v.revision, canChange: true, accounts,
+    // Vertex AI (AI-STORES V3-5b): a federation setup, never a secret. The page draws the same guide as a project's.
+    vertex: vertex?.vertex === undefined ? { connected: false } : { connected: vertex.hasKey && vertex.available, connectedAt: vertex.connectedAt, updatedAt: vertex.updatedAt, ...(vertex.warning === undefined ? {} : { refusedAt: vertex.warning.at }), projectId: vertex.vertex.projectId, location: vertex.vertex.location, ...(vertex.vertex.serviceAccount === undefined ? {} : { serviceAccount: vertex.vertex.serviceAccount }) },
+    vertexRemovedUntil: v.removed.find((r) => r.provider === "vertex")?.recoverUntil ?? null,
+    vertexSetup: vertexSetupOf(context.productAi?.vertexFederationRoleArn, who.companyId),
+    lessonsOnly: LESSONS_ONLY_PROVIDERS, lessonsOnlyWords: LESSONS_ONLY_WORDS,
     removed: v.removed.filter((r) => providersShown(context, v).some((p) => p === r.provider)).map((r) => ({ provider: r.provider, recoverUntil: r.recoverUntil })),
     learningCap: budget === null ? null : { monthlyUsdMicros: budget.learningMonthlyUsdMicros, companyMonthlyUsdMicros: budget.companyMonthlyUsdMicros },
     lessonsOn: budget === null ? null : budget.lessonsOn,
@@ -141,7 +165,7 @@ async function answer(context: RouteContext, who: Admin, v: ProductAiView): Prom
   });
 }
 
-async function audited(context: RouteContext, who: Admin, action: CloudAuditAction, provider: LearningAiProvider): Promise<void> {
+async function audited(context: RouteContext, who: Admin, action: CloudAuditAction, provider: LearningAiProvider | "vertex"): Promise<void> {
   if (context.audit === undefined) return;
   try {
     await recordCloudAction(context.audit, { companyId: who.companyId, actor: { developerId: who.developerId, name: who.name, type: "person" }, action, via: "web", subject: `learning_ai:${provider}` }, context.now);
@@ -182,7 +206,7 @@ async function putKey(context: RouteContext): Promise<RouteAnswer> {
   const sourceId = learningSourceId(e.provider);
   const change = { iss: backend.issuer, cid: who.companyId, owner: LEARNING_AI_OWNER, requestId: e.requestId, expectedRevision: e.expectedRevision, actor: { id: who.developerId, role: "company_admin" as const } };
   const connected = current.sources.some((s) => s.sourceId === sourceId && s.hasKey);
-  const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId, key }) : backend.store.connect({ ...change, sourceId, provider: e.provider, key }));
+  const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId, key }) : backend.store.connect({ ...change, sourceId, provider: e.provider, key }), who.companyId);
   if (("status" in v)) return v;
   await audited(context, who, connected ? "learning_ai.key.rotated" : "learning_ai.key.connected", e.provider);
   return answer(context, who, v);
@@ -201,9 +225,58 @@ async function removeKey(context: RouteContext): Promise<RouteAnswer> {
   return answer(context, who, v);
 }
 
+const VERTEX_ANSWERS: Partial<Record<ProductAiErrorCode, RouteAnswer>> = { refused: WORDS.vertexRefused, too_open: WORDS.vertexTooOpen, unavailable: WORDS.vertexUnavailable, invalid: WORDS.vertexInvalid };
+async function guardedWith<T>(run: () => Promise<T>, answers: Partial<Record<ProductAiErrorCode, RouteAnswer>>): Promise<T | RouteAnswer> {
+  try { return await run(); }
+  catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string" && Object.hasOwn(answers, code)) return answers[code as ProductAiErrorCode]!;
+    return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
+  }
+}
+function vertexEnvelope(context: RouteContext, keys: readonly string[]): { body: Record<string, unknown>; requestId: string; expectedRevision: number } | RouteAnswer {
+  if (Buffer.byteLength(JSON.stringify(context.body) ?? "", "utf8") > BODY_BYTES_MAX) return WORDS.tooLarge;
+  const body = record(context.body);
+  if (body === undefined || !exactly(body, ["requestId", "expectedRevision", ...keys])) return WORDS.invalid;
+  if (typeof body.requestId !== "string" || !UUID.test(body.requestId) || !whole(body.expectedRevision)) return WORDS.invalid;
+  return { body, requestId: body.requestId, expectedRevision: body.expectedRevision };
+}
+
+async function putVertex(context: RouteContext): Promise<RouteAnswer> {
+  const who = await admin(context);
+  if (("status" in who)) return who;
+  const e = vertexEnvelope(context, ["projectId", "location", "audience", "serviceAccount"]);
+  if (("status" in e)) return e;
+  const form = vertexFormOf(e.body);
+  if (form === undefined) return WORDS.vertexInvalid;
+  const backend = context.productAi!;
+  const current = await guarded(() => backend.store.view(backend.issuer, who.companyId, LEARNING_AI_OWNER));
+  if (("status" in current)) return current;
+  const change = { iss: backend.issuer, cid: who.companyId, owner: LEARNING_AI_OWNER, requestId: e.requestId, expectedRevision: e.expectedRevision, actor: { id: who.developerId, role: "company_admin" as const } };
+  const key = vertexKeyText(form), connected = current.sources.some((s) => s.sourceId === LEARNING_VERTEX_SOURCE_ID && s.hasKey);
+  const v = await guardedWith(() => connected ? backend.store.rotate({ ...change, sourceId: LEARNING_VERTEX_SOURCE_ID, key }) : backend.store.connect({ ...change, sourceId: LEARNING_VERTEX_SOURCE_ID, provider: "vertex", key }), VERTEX_ANSWERS);
+  if (("status" in v)) return v;
+  await audited(context, who, connected ? "learning_ai.vertex.rotated" : "learning_ai.vertex.connected", "vertex");
+  return answer(context, who, v);
+}
+
+async function removeVertex(context: RouteContext): Promise<RouteAnswer> {
+  const who = await admin(context);
+  if (("status" in who)) return who;
+  const e = vertexEnvelope(context, []);
+  if (("status" in e)) return e;
+  const backend = context.productAi!;
+  const v = await guarded(() => backend.store.remove({ iss: backend.issuer, cid: who.companyId, owner: LEARNING_AI_OWNER, requestId: e.requestId, expectedRevision: e.expectedRevision, actor: { id: who.developerId, role: "company_admin" }, sourceId: LEARNING_VERTEX_SOURCE_ID }));
+  if (("status" in v)) return v;
+  await audited(context, who, "learning_ai.vertex.removed", "vertex");
+  return answer(context, who, v);
+}
+
 /** Added to the route table with the product AI routes (the same store). */
 export const LEARNING_AI_ROUTES: Route[] = [
   { method: "GET", path: /^\/org\/learning-ai$/u, answer: readLearningAi },
   { method: "PUT", path: /^\/org\/learning-ai\/key$/u, answer: putKey },
   { method: "DELETE", path: /^\/org\/learning-ai\/key$/u, answer: removeKey },
+  { method: "PUT", path: /^\/org\/learning-ai\/vertex$/u, answer: putVertex },
+  { method: "DELETE", path: /^\/org\/learning-ai\/vertex$/u, answer: removeVertex },
 ];

@@ -2,9 +2,9 @@
 // product key store, for the product AI, Vertex connect, learning AI key and approval-withdrawal route tests.
 import { randomBytes, randomUUID } from "node:crypto";
 import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type BedrockBackend, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
-import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
-import type { OpenAiKeyCheck } from "../../packages/cloud-server/src/gateway-client/openai-key-check.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "@preplabsai/rovara-gateway-client/product-keys";
+import type { ProviderKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 
 export const CODE = "https://code.example.test";
 export const ISS = `${CODE}/v1/auth`;
@@ -30,7 +30,7 @@ const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url")
 export type Body = Record<string, unknown> & { error?: { code: string; message: string } };
 export const write = (expectedRevision: number, more: Record<string, unknown> = {}) => ({ requestId: randomUUID(), expectedRevision, ...more });
 
-export interface WorldOptions { /** More of Code's routes, answered as the signed-in person (the person's company is Code's live answer); undefined means Code has no such route. */ code?: (call: { method: string; pathname: string; body: unknown }, person: Person) => Response | undefined; vertexCheck?: VertexCheck; openaiCheck?: OpenAiKeyCheck; bedrockCheck?: BedrockCheck; bedrock?: BedrockBackend; /** L4-T4: Rovara's Vertex federation role, for the Vertex guide's values. */ vertexFederationRoleArn?: string; beforeCommit?: (writes: readonly TableWrite[]) => boolean | void; company?: boolean; /** DEC 254t: the install's switched-on AI source kinds (company backend). */ aiSourceKinds?: ReadonlySet<string>; /** DEC 254zzz3(1): the operator's exempt (pilot) companies (company backend). */ rovaraAiExempt?: ReadonlySet<string>; /** Code's access check takes this long (the clock moves while it runs). */ accessMs?: number; /** Code's answer to a member change (default 200), and what happens while Code makes it. */ memberStatus?: number; duringMemberChange?: () => Promise<void> }
+export interface WorldOptions { /** More of Code's routes, answered as the signed-in person (the person's company is Code's live answer); undefined means Code has no such route. */ code?: (call: { method: string; pathname: string; body: unknown }, person: Person) => Response | undefined; vertexCheck?: VertexCheck; keyCheck?: ProviderKeyCheck; bedrockCheck?: BedrockCheck; bedrock?: BedrockBackend; /** L4-T4: Rovara's Vertex federation role, for the Vertex guide's values. */ vertexFederationRoleArn?: string; beforeCommit?: (writes: readonly TableWrite[]) => boolean | void; company?: boolean; /** DEC 254t: the install's switched-on AI source kinds (company backend). */ aiSourceKinds?: ReadonlySet<string>; /** DEC 254zzz3(1): the operator's exempt (pilot) companies (company backend). */ rovaraAiExempt?: ReadonlySet<string>; /** Code's access check takes this long (the clock moves while it runs). */ accessMs?: number; /** Code's answer to a member change (default 200), and what happens while Code makes it. */ memberStatus?: number; duringMemberChange?: () => Promise<void>; /** AI-STORES V3-5: the product meter's company-month spend (the company ceiling's reading); absent: not readable. */ productCompanyMonth?: (companyId: string, month: string) => Promise<{ spentMicros: number } | undefined>; /** AI-STORES V3-5: the gateway's stop rows for a project (the meter read). */ stops?: (companyId: string, project: string) => Promise<Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }>> }
 
 export function world(options: WorldOptions = {}) {
   const clock = { at: START }; let tokens = 0;
@@ -57,14 +57,14 @@ export function world(options: WorldOptions = {}) {
   const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: `${ORIGIN}/callback`, scopes: "", fetch: fetchImpl });
   const sessions = new LocalSessionStore(undefined, { now: () => clock.at, environment: {} });
   const table = new InMemoryProductKeyTable(options.beforeCommit);
-  const store = new ProductKeyStore({ table, sealer: new ProductKeySealer(localProductKeyService(randomBytes(32))), fingerprint: hmacFingerprinter(randomBytes(32)), now: () => clock.at, ...(options.vertexCheck === undefined ? {} : { vertexCheck: options.vertexCheck }), ...(options.openaiCheck === undefined ? {} : { openaiCheck: options.openaiCheck }), ...(options.bedrockCheck === undefined ? {} : { bedrockCheck: options.bedrockCheck }) });
+  const store = new ProductKeyStore({ table, sealer: new ProductKeySealer(localProductKeyService(randomBytes(32))), fingerprint: hmacFingerprinter(randomBytes(32)), now: () => clock.at, ...(options.vertexCheck === undefined ? {} : { vertexCheck: options.vertexCheck }), ...(options.keyCheck === undefined ? {} : { keyCheck: options.keyCheck }), ...(options.bedrockCheck === undefined ? {} : { bedrockCheck: options.bedrockCheck }) });
   const typed: ProductAiStore = store;
   const audit = new LocalCloudAuditStore(undefined, {});
   const companies = new LocalCompanyStore();
   const logs: string[] = [];
   const handler = createCloudHandler({
     client, store: sessions, org: { orgId: "rovara", name: "Rovara", plan: "cloud" }, callbackPath: "/callback", secureCookies: false, work: new LocalWorkSessionStore(), origin: ORIGIN,
-    now: () => new Date(clock.at), log: (event) => { logs.push(JSON.stringify(event)); }, audit, productAi: { store: typed, issuer: ISS, ...(options.bedrock === undefined ? {} : { bedrock: options.bedrock }), ...(options.vertexFederationRoleArn === undefined ? {} : { vertexFederationRoleArn: options.vertexFederationRoleArn }) },
+    now: () => new Date(clock.at), log: (event) => { logs.push(JSON.stringify(event)); }, audit, productAi: { store: typed, issuer: ISS, ...(options.stops === undefined && options.productCompanyMonth === undefined ? {} : { stops: { projectStops: options.stops ?? (async () => []), ...(options.productCompanyMonth === undefined ? {} : { productCompanyMonth: options.productCompanyMonth }) } }), ...(options.bedrock === undefined ? {} : { bedrock: options.bedrock }), ...(options.vertexFederationRoleArn === undefined ? {} : { vertexFederationRoleArn: options.vertexFederationRoleArn }) },
     ...(options.company === true ? { company: { store: companies, log: (event: Record<string, unknown>) => { logs.push(JSON.stringify(event)); }, ...(options.aiSourceKinds === undefined ? {} : { aiSourceKinds: options.aiSourceKinds }), ...(options.rovaraAiExempt === undefined ? {} : { rovaraAiExempt: options.rovaraAiExempt }) } } : {}),
   });
   const signIn = async (who: string, stepUpAge?: number) => {

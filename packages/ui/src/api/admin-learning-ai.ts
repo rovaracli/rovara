@@ -1,6 +1,7 @@
 // The company's learning AI key (PRODUCT-LEARNING-CONNECT-ROUTE): Cloud's `/v1/app/org/learning-ai` routes. Company admins only. The key is
 // write-only: the page sends it once and never reads it back (Cloud answers only "connected" and when). Readers are total over untrusted data:
 // a field that is not the shape is absent, and a body that is not an object is unreadable.
+import { VERTEX_FORM, readVertexSetup } from "./admin-product-ai.js";
 export const LEARNING_AI_PATH = "/v1/app/org/learning-ai";
 export const LEARNING_PROVIDERS = ["anthropic", "openai", "gemini", "openrouter"] as const;
 export type LearningProvider = typeof LEARNING_PROVIDERS[number];
@@ -16,6 +17,12 @@ export interface LearningAiRead {
   removed: Array<{ provider: LearningProvider; recoverUntil: number }>;
   learningCap?: { monthlyUsdMicros: number; companyMonthlyUsdMicros?: number };
   lessonsOn?: boolean;
+  /** AI-STORES V3-5b: the company's Vertex AI federation setup (never a secret), the setup guide's values, and the providers that serve lessons only for now. */
+  vertex: { connected: boolean; connectedAt?: number; updatedAt?: number; refusedAt?: number; projectId?: string; location?: string; serviceAccount?: string };
+  vertexRemovedUntil?: number;
+  vertexSetup?: { awsAccountId: string; roleName: string; companyId: string };
+  lessonsOnly: readonly string[];
+  lessonsOnlyWords?: string;
   pausedNow: string[];
   pauseReasons: Array<{ reason: string; message: string }>;
 }
@@ -28,6 +35,12 @@ function account(v: unknown): LearningAccount {
   const a = isRecord(v) ? v : {};
   return { connected: a["connected"] === true, ...opt("connectedAt", whole(a["connectedAt"]) ? a["connectedAt"] : undefined), ...opt("updatedAt", whole(a["updatedAt"]) ? a["updatedAt"] : undefined), ...opt("refusedAt", whole(a["refusedAt"]) ? a["refusedAt"] : undefined) };
 }
+function readVertexAccount(value: unknown): LearningAiRead["vertex"] {
+  const v = isRecord(value) ? value : {};
+  const text = (x: unknown, pattern: RegExp) => (typeof x === "string" && pattern.test(x) ? x : undefined);
+  return { connected: v["connected"] === true, ...opt("connectedAt", whole(v["connectedAt"]) ? v["connectedAt"] : undefined), ...opt("updatedAt", whole(v["updatedAt"]) ? v["updatedAt"] : undefined), ...opt("refusedAt", whole(v["refusedAt"]) ? v["refusedAt"] : undefined),
+    ...opt("projectId", text(v["projectId"], VERTEX_FORM.projectId)), ...opt("location", text(v["location"], VERTEX_FORM.location)), ...opt("serviceAccount", text(v["serviceAccount"], VERTEX_FORM.serviceAccount)) };
+}
 export function readLearningAi(body: unknown): LearningAiRead {
   if (!isRecord(body) || !whole(body["revision"]) || !isRecord(body["accounts"])) throw new Error("not learning AI settings");
   const accounts = body["accounts"], cap = isRecord(body["learningCap"]) ? body["learningCap"] : undefined;
@@ -38,6 +51,11 @@ export function readLearningAi(body: unknown): LearningAiRead {
     removed: (Array.isArray(body["removed"]) ? body["removed"] : []).filter(isRecord).filter(r => named(r["provider"]) && whole(r["recoverUntil"])).map(r => ({ provider: r["provider"] as LearningProvider, recoverUntil: r["recoverUntil"] as number })),
     ...opt("learningCap", cap !== undefined && whole(cap["monthlyUsdMicros"]) ? { monthlyUsdMicros: cap["monthlyUsdMicros"], ...opt("companyMonthlyUsdMicros", whole(cap["companyMonthlyUsdMicros"]) ? cap["companyMonthlyUsdMicros"] : undefined) } : undefined),
     ...opt("lessonsOn", typeof body["lessonsOn"] === "boolean" ? body["lessonsOn"] : undefined),
+    vertex: readVertexAccount(body["vertex"]),
+    ...opt("vertexRemovedUntil", whole(body["vertexRemovedUntil"]) ? body["vertexRemovedUntil"] : undefined),
+    ...opt("vertexSetup", readVertexSetup(body["vertexSetup"])),
+    lessonsOnly: (Array.isArray(body["lessonsOnly"]) ? body["lessonsOnly"] : []).filter((p): p is string => typeof p === "string" && /^[a-z]{2,16}$/u.test(p)),
+    ...opt("lessonsOnlyWords", typeof body["lessonsOnlyWords"] === "string" && body["lessonsOnlyWords"].length <= 200 ? body["lessonsOnlyWords"] : undefined),
     pausedNow: (Array.isArray(body["pausedNow"]) ? body["pausedNow"] : []).filter((r): r is string => typeof r === "string" && REASON.test(r)),
     pauseReasons: (Array.isArray(body["pauseReasons"]) ? body["pauseReasons"] : []).filter(isRecord).filter(r => typeof r["reason"] === "string" && REASON.test(r["reason"]) && typeof r["message"] === "string" && r["message"].length <= 300).map(r => ({ reason: r["reason"] as string, message: r["message"] as string })),
   };

@@ -3,7 +3,7 @@
 // document. Two companies never meet. (The calls themselves, the translation, the SSRF guard at call time and the pricing, are the
 // model gateway's, in Rovara Code, and tested there: here, what Cloud saves.)
 import { describe, expect, it } from "vitest";
-import { ENDPOINT_MODELS_MAX, parseEndpointConnect, serializeEndpointConnection, type EndpointConnection } from "../../packages/cloud-server/src/gateway-client/endpoint-connection.js";
+import { ENDPOINT_MODELS_MAX, parseEndpointConnect, serializeEndpointConnection, type EndpointConnection } from "@preplabsai/rovara-gateway-client/endpoint-connection";
 import { learningKeyOf } from "./gateway-client-fixture.js";
 import { A, B, ISS, world, write } from "./product-ai-world.js";
 /** A user part in a URL, built at runtime so no email-shaped literal sits in the file (cloud-ci novel-token scan). */

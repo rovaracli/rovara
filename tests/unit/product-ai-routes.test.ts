@@ -5,8 +5,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
-import { InMemoryProductKeyTable, ProductKeyStore } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import { InMemoryProductKeyTable, ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 
 const CODE = "https://code.example.test";
 const ISS = `${CODE}/v1/auth`;

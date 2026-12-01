@@ -23,6 +23,20 @@ const UNKNOWN = "Rovara didn't confirm this yet. Check the action outcome before
 const STALE = 'The information or your access changed. Load again before making a change.';
 const sharedPaths = new WeakMap<QueryClient, Map<string, Set<string>>>();
 /** Only parsed, secret-free projections enter the shared read fence. */
+/**
+ * What the pending-action entry in the browser's storage may hold of a request body. Anything secret or private never leaves memory: a key, an address or base URL, a role, a
+ * header, a token. For the project's AI settings only the fields the page needs to say what was pressed are kept (the request id, the revision, the provider, the eval budget and
+ * the approval); for every other action the same private names are dropped wherever they sit in the body.
+ */
+const PRODUCT_AI_KEPT = new Set(['requestId', 'expectedRevision', 'provider', 'calls', 'costMicros', 'approval']);
+const PRIVATE_NAMES = new Set(['credential', 'credentials', 'authorization', 'header', 'headers', 'baseurl', 'url', 'address', 'host', 'hostname', 'arn', 'rolearn', 'audience', 'serviceaccount', 'endpoint']);
+const isPrivateName = (name: string): boolean => PRIVATE_NAMES.has(name.toLowerCase()) || /(key|secret|token|password|url|address|host|arn)$/iu.test(name);
+export function storableBody(path: string, body: Record<string, unknown>): Record<string, unknown> {
+ const clean = (value: unknown): unknown => Array.isArray(value) ? value.map(clean) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).filter(([name]) => !isPrivateName(name)).map(([name, inner]) => [name, clean(inner)])) : value;
+ const kept = path.includes('/product-ai/') ? Object.fromEntries(Object.entries(body).filter(([name]) => PRODUCT_AI_KEPT.has(name))) : body;
+ return clean(kept) as Record<string, unknown>;
+}
+
 export function moneyAiActionHost(host: AppHost, client: QueryClient, context: AdminContext, active: () => boolean, changed: () => void) {
  const scope = `${context.orgId}:${context.developerId}`;
  let scopes = sharedPaths.get(client); if (!scopes) { scopes = new Map(); sharedPaths.set(client, scopes); }
@@ -77,7 +91,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
    const id = decodeURIComponent(route.split('/')[4]!);
    return recent.find(path => (object(fence(path).latestRead?.data)['tasks'] as Array<{ taskId: string }> | undefined)?.some(task => task.taskId === id));
   }
-  if (/\/product-ai\/(key|vertex|eval-budget|eval-approval)$/u.test(route)) return find(route.slice(0, route.lastIndexOf('/')));
+  if (/\/product-ai\/(key|vertex|bedrock|endpoint|eval-budget|eval-approval)$/u.test(route)) return find(route.slice(0, route.lastIndexOf('/')));
   if (route === '/v1/app/org/model-sources-order') return find('/v1/app/org/model-sources');
   return find(route);
  }
@@ -97,6 +111,13 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (typeof body['model'] === 'string' && Array.isArray(data['offered']) && !data['offered'].includes(body['model'])) return false;
   return true;
  }
+ /** A key change is observed when the read shows that provider's key connected (a PUT) or not (a DELETE): Google AI Studio is the top-level `key`, the others are named in `providers`. */
+ function keyObserved(saved: ReturnType<typeof readProductAi>, provider: unknown, put: boolean): boolean {
+  const named = typeof provider === 'string' && provider !== 'gemini' ? (saved.providers as Record<string, { connected: boolean } | undefined>)[provider] : undefined;
+  // Google AI Studio is the top-level `key`; any other name must be a provider the read lists, or the change is not observed.
+  if (typeof provider === 'string' && provider !== 'gemini' && named === undefined) return false;
+  return (named === undefined ? saved.key.connected : named.connected) === put;
+ }
  /** An approval is observed when the product read shows exactly the one that was sent (selection and inputs digest), or none after a withdraw. */
  function approvalObserved(shown: unknown, body: Record<string, unknown>): boolean {
   const sent = body['approval'], now = object(shown);
@@ -105,6 +126,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
  }
  /** A 4xx that carries an answer is a clear refusal: the server did not change anything. 408 (timeout) and an empty body stay unknown. */
  function definiteRefusal(response: ApiResponse) {
+  // The key test could not be done (Rovara could not reach the provider, or it answered with an error): Cloud says so with a fixed reason, and nothing was saved (the test runs before any write).
+  const reason = object(object(response.body)['error'])['reason'];
+  if (response.status === 503 && (reason === 'provider_unreachable' || reason === 'provider_error')) return true;
   return response.status >= 400 && response.status < 500 && response.status !== 408 && Object.keys(object(response.body)).length > 0;
  }
  function answer(input: ApiRequest, response: ApiResponse) {
@@ -113,7 +137,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (input.path.includes('/product-ai/')) {
    const saved = readProductAi(response.body), before = object(input.body)['expectedRevision'];
    const body = object(input.body), action = input.path.split('/').pop();
-   const observed = action === 'key' ? saved.key.connected === (input.method === 'PUT') : action === 'vertex' ? saved.vertex.connected === (input.method === 'PUT') : action === 'eval-budget' ? saved.evalBudget.calls === body['calls'] && saved.evalBudget.costMicros === body['costMicros'] : action === 'eval-approval' ? approvalObserved(saved.evalApproval, body) : true;
+   const observed = action === 'key' ? keyObserved(saved, body['provider'], input.method === 'PUT') : action === 'endpoint' ? saved.providers.endpoint.connected === (input.method === 'PUT') : action === 'bedrock' ? saved.bedrock.connected === (input.method === 'PUT') : action === 'vertex' ? saved.vertex.connected === (input.method === 'PUT') : action === 'eval-budget' ? saved.evalBudget.calls === body['calls'] && saved.evalBudget.costMicros === body['costMicros'] : action === 'eval-approval' ? approvalObserved(saved.evalApproval, body) : true;
    return saved.project === input.path.split('/')[4] && typeof before === 'number' && saved.revision > before && observed;
   }
   if (input.path.includes('/report/features')) {
@@ -129,6 +153,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   return Object.keys(saved).length > 0;
  }
  async function request(input: ApiRequest): Promise<ApiResponse> {
+  // The project's Bedrock role form asks Cloud for the AWS command that makes the role. That POST changes nothing (it only builds text), so it needs no read to fence and no lock;
+  // it is still made only for the signed-in company admin of this page, and the server decides.
+  if (input.method === 'POST' && /^\/v1\/app\/projects\/[^/]+\/product-ai\/bedrock\/setup$/u.test(input.path)) { await identity(); return host.transport.request(input); }
   if (input.method === 'GET') {
    // Unknown supplementary live-screen reads retain their own readers and policy.
    const probe = input.path.split('?')[0]!;
@@ -146,7 +173,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
    if (globalThis.localStorage.getItem(lockKey(path)) !== null) throw new Error(UNKNOWN);
    // Persist before any async work. Only a non-secret basis and target are stored;
    // keys remain write-only in memory and no uncertain request is ever replayed.
-   const body = Object.fromEntries(Object.entries(object(input.body)).filter(([key]) => key !== 'key'));
+   const body = storableBody(input.path, object(input.body));
    const entry = JSON.stringify({ requestId: body['requestId'] ?? crypto.randomUUID(), startedAt: new Date().toISOString(), path, basis: basis(shown.data), request: { method: input.method, path: input.path, body } });
    globalThis.localStorage.setItem(lockKey(path), entry);
    if (globalThis.localStorage.getItem(lockKey(path)) !== entry) throw new Error('Storage unavailable');
@@ -199,7 +226,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (route.endsWith('/state')) return object(data['feature'])['state'] === body['state'];
   if (route.includes('/product-ai/')) {
    if (typeof body['expectedRevision'] !== 'number' || typeof data['revision'] !== 'number' || data['revision'] <= body['expectedRevision']) return false;
-   if (route.endsWith('/key')) return object(data['key'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/key')) return typeof body['provider'] === 'string' && body['provider'] !== 'gemini' ? object(object(data['providers'])[body['provider']])['connected'] === (method === 'PUT') : object(data['key'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/endpoint')) return object(object(data['providers'])['endpoint'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/bedrock')) return object(data['bedrock'])['connected'] === (method === 'PUT');
    if (route.endsWith('/vertex')) return object(data['vertex'])['connected'] === (method === 'PUT');
    if (route.endsWith('/eval-budget')) return object(data['evalBudget'])['calls'] === body['calls'] && object(data['evalBudget'])['costMicros'] === body['costMicros'];
    if (route.endsWith('/eval-approval')) return approvalObserved(data['evalApproval'], body);

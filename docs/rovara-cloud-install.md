@@ -214,6 +214,8 @@ The web stack takes `GatewayMeterTableName` (default empty: an install with no m
 pass the gateway stack's **Meter** resource's physical table name on the first update that enables People and limits. Compare the gateway's `Issuer` output with `CodeUrl` plus `/v1/auth` before that update; they must match
 exactly. The web role gets only conditioned item reads on that table. Subsequent release deploys keep the parameter, as for the product key settings.
 
+The web stack also takes `GatewayProductMeterTableName` (default empty): the gateway stack's **ProductMeter** resource's physical table name. With it, the AI for this app page says when the company's monthly app-AI limit (the ceiling an admin set) is reached; without it the page says the limit and nothing about reaching it. The web role gets exactly `dynamodb:GetItem` on that one table, on company keys, in its policy and its permission boundary. Pass it with the Meter table name; later release deploys keep it.
+
 "Your own Bedrock" (`docs/bedrock-byo.md`) has no switch and no parameter to set (DEC 254zzz520). The gateway stack with product AI
 always carries the retained broker role and the external-id key, and the web stack gives the server the role template's address
 (`BEDROCK_ROLE_TEMPLATE_URL` in `infra/lib/cloud-web.ts`: the file on the public repo's mainline) whenever `ModelGatewayUrl` is set. The

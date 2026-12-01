@@ -21,25 +21,31 @@ describe("Cloud's product AI store", () => {
     for (const bad of ["http://gateway.example", "https://gateway.example/v1", "gateway.example"]) expect(() => productAiStore({ ...ENV, CLOUD_MODEL_GATEWAY_URL: bad })).toThrow(/CLOUD_MODEL_GATEWAY_URL/u);
     expect(productAiStore({ ...ENV, CLOUD_MODEL_GATEWAY_URL: "https://gateway.staging.example", ROVARA_CODE_URL: "https://code.example" })).toBeDefined();
   });
-  it("takes learning accounts only in the company's learning document (a project's Anthropic key is refused before any AWS call)", async () => {
-    await expect(connect(productAiStore(ENV)!, "anthropic", "sk-ant-0123456789abcdef")).rejects.toMatchObject({ code: "invalid" });
-    await expect(connect(productAiStore(ENV)!, "openai", "sk-proj-0123456789abcdef")).rejects.toMatchObject({ code: "invalid" });
+  const maintainer = { id: "c".repeat(64), role: "project_maintainer" } as const;
+  const outcomeOf = (run: Promise<unknown>) => run.then(() => "saved", (error: unknown) => (error as { code?: unknown }).code ?? "not a store refusal");
+  // AI-STORES V3-3 (Cloud's catch-up): one provider list for both stores. A project takes the same token keys the company's coding store does; the deployed
+  // store tests them with the provider (a key check, no network here: the check is where the connect stops), and the company document takes Bedrock only.
+  it("takes a project's Anthropic, OpenAI and OpenRouter keys (past the provider list, up to the provider's key test)", async () => {
+    for (const [provider, key] of [["anthropic", "sk-ant-0123456789abcdef"], ["openai", "sk-proj-0123456789abcdef"], ["openrouter", ["sk", "or", "v1", "0123456789abcdef"].join("-")]] as const) {
+      const outcome = await outcomeOf(connect(productAiStore(ENV)!, provider, key));
+      expect(outcome, provider).not.toBe("invalid");
+      expect(outcome, provider).not.toBe("saved");
+    }
   });
-  // A3-REVIEW-1 M2 (A2's part): the deployed store must take the company's OpenRouter account (DEC 254t), or every OpenRouter connect on a
-  // deployed Cloud is refused as "invalid". With it, the connect gets past the provider check and stops only at KMS (no network here).
-  it("takes a company OpenRouter account in the learning document (past the provider check, up to the KMS call)", async () => {
-    const outcome = await connect(productAiStore(ENV)!, "openrouter", ["sk", "or", "v1", "0123456789abcdef"].join("-"), "_learning").then(() => "saved", (error: unknown) => (error as { code?: unknown }).code ?? "not a store refusal");
+  it("takes learning accounts in the company's learning document, and the company document takes only Bedrock", async () => {
+    const outcome = await outcomeOf(connect(productAiStore(ENV)!, "openrouter", ["sk", "or", "v1", "0123456789abcdef"].join("-"), "_learning"));
     expect(outcome).not.toBe("invalid");
     expect(outcome).not.toBe("saved");
-    // A project never holds one.
-    await expect(connect(productAiStore(ENV)!, "openrouter", ["sk", "or", "v1", "0123456789abcdef"].join("-"))).rejects.toMatchObject({ code: "invalid" });
+    await expect(connect(productAiStore(ENV)!, "anthropic", "sk-ant-0123456789abcdef", "_company")).rejects.toMatchObject({ code: "invalid" });
   });
-  // A3-REVIEW-1 M2: the same for the company's own endpoint (DEC 254t, A3): a valid sealed connection gets past the provider check.
-  it("takes a company endpoint connection in the learning document (past the provider check, up to the KMS call)", async () => {
+  // A3-REVIEW-1 M2: the deployed store must take an endpoint connection; V3-3: a project's too, by a company admin only.
+  it("takes an endpoint connection in the learning document and in a project, the project's by a company admin only", async () => {
     const text = JSON.stringify({ scheme: "openai_compatible", baseUrl: "https://llm.example.com/v1", key: ["ep", "fake", "z".repeat(16)].join("-"), models: [{ name: "our-coder", catalog: { provider: "openai", modelId: "gpt-5-mini" } }] });
-    const outcome = await connect(productAiStore(ENV)!, "endpoint", text, "_learning").then(() => "saved", (error: unknown) => (error as { code?: unknown }).code ?? "not a store refusal");
-    expect(outcome).not.toBe("invalid");
-    expect(outcome).not.toBe("saved");
-    await expect(connect(productAiStore(ENV)!, "endpoint", text)).rejects.toMatchObject({ code: "invalid" });
+    for (const owner of ["_learning", "web"]) {
+      const outcome = await outcomeOf(connect(productAiStore(ENV)!, "endpoint", text, owner));
+      expect(outcome, owner).not.toBe("invalid");
+      expect(outcome, owner).not.toBe("saved");
+    }
+    await expect(productAiStore(ENV)!.connect({ iss: "https://code.example/v1/auth", cid: `org_${"a".repeat(20)}`, owner: "web", requestId: "00000000-0000-4000-8000-000000000000", expectedRevision: 0, actor: maintainer, sourceId: "src_endpoint", provider: "endpoint", key: text })).rejects.toMatchObject({ code: "forbidden" });
   });
 });

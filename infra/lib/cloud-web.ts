@@ -188,6 +188,14 @@ export class CloudWebStack extends Stack {
     }).valueAsString;
     const meterTableSet = new CfnCondition(this, "GatewayMeterTableNameSet", { expression: Fn.conditionNot(Fn.conditionEquals(meterTableName, "")) });
     const meterTableArn = `arn:${this.partition}:dynamodb:${this.region}:${this.account}:table/${meterTableName}`;
+    // AI-STORES V3-5: the gateway's ProductMeter table, read only to say that the company's app-AI ceiling is reached ("Your company's monthly AI limit is reached"). Passed by the controller like
+    // the Meter table; empty (the default): the server is given no such table and the page says the limit and nothing about reaching it. The grant is one GetItem on company keys, nothing else.
+    const productMeterTableName = new CfnParameter(this, "GatewayProductMeterTableName", {
+      type: "String", default: "", allowedPattern: "^(|[A-Za-z0-9_.-]{3,255})$",
+      description: "The model gateway's ProductMeter table physical name (not Meter or LearningMeter); empty: the page does not say when the company's app-AI limit is reached",
+    }).valueAsString;
+    const productMeterTableSet = new CfnCondition(this, "GatewayProductMeterTableNameSet", { expression: Fn.conditionNot(Fn.conditionEquals(productMeterTableName, "")) });
+    const productMeterTableArn = `arn:${this.partition}:dynamodb:${this.region}:${this.account}:table/${productMeterTableName}`;
 
     // Sign-ins, Cloud's sessions with their comments, and who is viewing (packages/cloud-server/src/dynamo-stores.ts, CLOUD_TABLE).
     const table = new dynamodb.TableV2(this, "State", {
@@ -238,6 +246,7 @@ export class CloudWebStack extends Stack {
       CLOUD_TABLE: table.tableName,
       COMPANY_TABLE: companies.tableName,
       CLOUD_GATEWAY_METER_TABLE: Token.asString(Fn.conditionIf(meterTableSet.logicalId, meterTableName, Aws.NO_VALUE)),
+      CLOUD_GATEWAY_PRODUCT_METER_TABLE: Token.asString(Fn.conditionIf(productMeterTableSet.logicalId, productMeterTableName, Aws.NO_VALUE)),
       CLOUD_ORIGIN_PARAMETER: originParameter,
       CLOUD_CLIENT_SECRET_ID: clientSecret.secretName,
       CLOUD_APP_DIRECTORY: `/var/task/${CLOUD_WEB_SHELL_DIRECTORY}`,
@@ -282,6 +291,11 @@ export class CloudWebStack extends Stack {
     // People and limits: exact company item reads only. BatchGetItem is the reader's current call; GetItem is the approved item-read grant.
     server.addToRolePolicy(new iam.PolicyStatement({
       sid: "GatewayMeterCompanyReads", actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem"], resources: [meterTableArn],
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
+    }));
+    // The company ceiling for app AI: one GetItem of a company-month row of the gateway's ProductMeter table (company keys only), no Query, no batch, no write.
+    server.addToRolePolicy(new iam.PolicyStatement({
+      sid: "GatewayProductMeterCompanyReads", actions: ["dynamodb:GetItem"], resources: [productMeterTableArn],
       conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
     }));
     clientSecret.grantRead(server);
@@ -413,7 +427,7 @@ export class CloudWebStack extends Stack {
     if (props.productAi === true) new CfnOutput(this, "ServerRoleArn", { value: server.role!.roleArn, description: "The model gateway stack's CloudSettingsRoleArn: this role seals product keys" });
     addDeployedCloudSha(this);
     // Last, so the template keeps its section order; the aspect puts it on every role at synth (cloud-boundary.ts).
-    applyCloudBoundary(this, env, "web", meterTableArn);
+    applyCloudBoundary(this, env, "web", meterTableArn, undefined, productMeterTableArn);
   }
 
   /** The product AI settings' grants (B7): the gateway's product key table by company keys, and the two KMS keys' sealing calls only. */

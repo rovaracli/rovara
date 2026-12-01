@@ -19,7 +19,7 @@ function run(args: string[], replies: Array<{ value?: unknown; error?: string; a
 import { writeFileSync } from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
-import { Dynamo } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "packages/cloud-server/dist/gateway-client/dynamo.js")).href)};
+import { Dynamo } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "node_modules/@preplabsai/rovara-gateway-client/dist/dynamo.js")).href)};
 import { WireDynamo } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "tests/unit/gateway-client-wire-dynamo.ts")).href)};
 net.Socket.prototype.connect = tls.connect = () => { throw new Error("network forbidden"); };
 const wire = new WireDynamo(["companies", "product-keys"]);

@@ -151,6 +151,7 @@ test("the admin AI page: Connect company AI opens the setup card's connection fo
   const dialog = page.getByRole("dialog");
   // The pretend Code serves no learning-AI route, so the key section says so; Bedrock's own connection card is there; no write is made by opening it.
   await expect(dialog.getByRole("region", { name: "Learning AI key" })).toContainText("isn't connected to Rovara Code yet");
+  await dialog.getByLabel("AI provider").selectOption("bedrock");
   await expect(dialog.getByRole("region", { name: "Your own Bedrock" })).toBeVisible();
   expect(writes).toEqual([]);
 });
@@ -164,6 +165,8 @@ for (const entry of ["setup", "admin"] as const) for (const form of ["key", "end
     page.on("request", r => { if (r.method() === "PUT") writes.push(new URL(r.url()).pathname); });
     if (entry === "setup") { await new AiSpendPage(page).openStep(); await expect(page.getByLabel(/Company monthly limit/u)).toBeVisible(); await page.getByText("Connect company AI", { exact: true }).click(); }
     else { await page.goto(ROUTES.admin.aiSpending); await expect(page.getByRole("heading", { name: "AI and spending", exact: true })).toBeVisible(); await page.getByRole("button", { name: "Connect company AI" }).click(); }
+    // The Coding AI sources are one list with one picker: the address is picked, and Anthropic's key is the form it opens on.
+    if (form === "endpoint") await page.getByLabel("AI provider").selectOption("endpoint");
     const field = page.getByLabel(form === "key" ? "Paste the Anthropic key" : "Key", { exact: true });
     await field.fill("fixture-private-marker");
     if (form === "endpoint") { await page.getByLabel("Address (https, port 443)").fill("https://llm.example.com/v1"); await page.getByLabel("Models, one per line: name=provider/model").fill("coder=openai/gpt-5-mini"); }
@@ -183,6 +186,8 @@ for (const entry of ["setup", "admin"] as const) for (const form of ["key", "end
     await page.route(`**${path}`, route => { writes.push(route.request().method()); return route.fulfill({ status: 503, json: {} }); });
     if (entry === "setup") { await new AiSpendPage(page).openStep(); await expect(page.getByLabel(/Company monthly limit/u)).toBeVisible(); await page.getByText("Connect company AI", { exact: true }).click(); }
     else { await page.goto(ROUTES.admin.aiSpending); await page.getByRole("button", { name: "Connect company AI" }).click(); }
+    // The Coding AI sources are one list with one picker: the address is picked, and Anthropic's key is the form it opens on.
+    if (form === "endpoint") await page.getByLabel("AI provider").selectOption("endpoint");
     const field = page.getByLabel(form === "key" ? "Paste the Anthropic key" : "Key", { exact: true });
     await field.fill("fixture-private-marker");
     if (form === "endpoint") { await page.getByLabel("Address (https, port 443)").fill("https://llm.example.com/v1"); await page.getByLabel("Models, one per line: name=provider/model").fill("coder=openai/gpt-5-mini"); }

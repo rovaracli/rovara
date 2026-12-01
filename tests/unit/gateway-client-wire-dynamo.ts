@@ -5,7 +5,7 @@
 // the code under test's. (The gateway's tests' model-gateway-wire-dynamo.ts, without the gateway's table indexes: Cloud's client
 // queries none.)
 import { FakeDynamoDb } from "../support/fake-dynamodb.js";
-import { AwsUnknownError, type WireRequest, type WireResponse, type WireTransport } from "../../packages/cloud-server/src/gateway-client/aws.js";
+import { AwsUnknownError, type WireRequest, type WireResponse, type WireTransport } from "@preplabsai/rovara-gateway-client/aws";
 
 /** Global secondary indexes the fake knows (none: an index query is refused as DynamoDB refuses an unknown index). */
 const INDEXES: ReadonlyArray<{ name: string; partitionKey: string; sortKey: string }> = [];

@@ -2,7 +2,7 @@
 
 A company can run its agents, and its tests' product calls, on its own AWS Bedrock. Cloud's side is the set-up: its settings routes
 (`packages/cloud-server/src/bedrock-byo-routes.ts`), the customer role template (`docs/bedrock/rovara-bedrock-role.json`) and the key
-store's `bedrock` source (`packages/cloud-server/src/gateway-client/product-keys.ts`, `bedrock-byo.ts`). The gateway, Rovara Code's,
+store's `bedrock` source (the gateway client package: `product-keys`, `bedrock-byo`). The gateway, Rovara Code's,
 makes the external ids, tests the role, and makes the calls (`docs/gateway-client.md`).
 
 ## The steps

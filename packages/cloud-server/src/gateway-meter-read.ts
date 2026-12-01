@@ -8,7 +8,7 @@
 // who spent nothing this month, but only after the existing company-month row verifies the issuer/partition. A row that is not exactly this company's person row, or whose amount is not a whole number, fails the whole read
 // (the route then refuses; a person is never drawn as $0 because their row did not read). Every key is built from the caller's company, so another
 // company's row cannot be asked for, and one that comes back anyway is refused.
-import { BatchGetCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { BatchGetCommand, GetCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { PersonSpendReader } from "./people-limits-routes.js";
 
 type Db = Pick<DynamoDBDocumentClient, "send">;
@@ -25,17 +25,37 @@ export const meterPartition = (issuer: string, companyId: string): string => `${
 export const personMonthSort = (personId: string, month: string): string => `ROW#${JSON.stringify(["person", personId, month])}`;
 
 export class DynamoGatewayMeterReader implements PersonSpendReader {
-  constructor(private readonly db: Db, private readonly table: string, private readonly issuer: string) {
+  constructor(private readonly db: Db, private readonly table: string, private readonly issuer: string, private readonly productTable?: string) {
     if (table === "" || issuer === "" || issuer.length > 2048) throw new Error("gateway meter settings: a table and the install issuer are both needed");
+  }
+
+  /** Whether this reader can read the product meter's company row (AI-STORES V3-5: the company ceiling for app AI). Only where its table is configured. */
+  get readsProductMeter(): boolean { return this.productTable !== undefined && this.productTable !== ""; }
+
+  /**
+   * AI-STORES V3-5 (company ceiling): the product meter's company-month row, one exact key. App AI counts there, in the gateway's ProductMeter table, not in
+   * the Meter table (the product meter takes no row of the agent meter: PRODUCT-AI S2). Throws when no product table is configured, or on anything unreadable;
+   * an absent row is no spend yet. Read with GetItem only (the one action the web stack may use on that table).
+   */
+  async productCompanyMonth(companyId: string, month: string): Promise<{ spentMicros: number } | undefined> {
+    const table = this.productTable;
+    if (table === undefined || table === "" || !COMPANY_ID.test(companyId) || !MONTH.test(month)) throw new Error("meter unavailable");
+    const pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
+    // One GetItem of one exact key: the web stack's grant on this table is that action alone, on company keys.
+    const answer = await this.db.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }));
+    const row = answer.Item;
+    if (row === undefined) return undefined;
+    if (row["pk"] !== pk || row["sk"] !== sk || row["company"] !== companyId || row["item"] !== "company" || !whole(row["spentMicros"]) || !whole(row["reservedMicros"]) || !whole(row["committed"])) throw new Error("meter unavailable");
+    return { spentMicros: row["spentMicros"] };
   }
 
   /** One exact company-month row. An absent row is empty; failed or malformed reads throw. */
   async companyMonth(companyId: string, month: string): Promise<{ spentMicros: number; reservedMicros: number; committed: number; provisionalMicros?: number } | undefined> {
     if (!COMPANY_ID.test(companyId) || !MONTH.test(month)) throw new Error("meter unavailable");
-    const pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
-    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [this.table]: { Keys: [{ pk, sk }], ConsistentRead: true } } }));
-    if ((answer.UnprocessedKeys?.[this.table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
-    const rows = answer.Responses?.[this.table];
+    const table = this.table, pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
+    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: [{ pk, sk }], ConsistentRead: true } } }));
+    if ((answer.UnprocessedKeys?.[table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
+    const rows = answer.Responses?.[table];
     if (!Array.isArray(rows)) throw new Error("meter unavailable");
     if (rows.length === 0) return undefined;
     const row = rows[0];
@@ -54,6 +74,34 @@ export class DynamoGatewayMeterReader implements PersonSpendReader {
     const row = rows[0]!;
     if (rows.length !== 1 || row["pk"] !== pk || row["sk"] !== sk || row["company"] !== companyId || row["item"] !== "company" || (row["provisionalMicros"] !== undefined && !whole(row["provisionalMicros"]))) throw new Error("meter unavailable");
     return row["provisionalMicros"] as number | undefined;
+  }
+
+  /**
+   * AI-STORES V3-5 stop words: the gateway's source-stop rows that stop THIS project (read only, exact keys, no Scan or Query). A project's own product-class stop
+   * (`SOURCESTOP#<source>#product#<project>`), and the older company-wide rows that still stop every project until an operator clears them (`SOURCESTOP#<source>#product`,
+   * `SOURCESTOP#<source>`). Only a row that is exactly the key's, for the source, with `stopped` true counts; a row that is anything else fails the whole read (the page then says
+   * "unknown", never "nothing is stopped"). The gateway writes these (its source-stop.ts); nothing here changes them.
+   */
+  async projectStops(companyId: string, project: string): Promise<Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }>> {
+    if (!COMPANY_ID.test(companyId) || !/^[a-z][a-z0-9-]{0,62}$/u.test(project)) throw new Error("meter unavailable");
+    const pk = meterPartition(this.issuer, companyId);
+    const wanted = new Map<string, { source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; routeClass?: "product"; pid?: string }>();
+    for (const source of ["openrouter", "bedrock_byo"] as const) {
+      wanted.set(`SOURCESTOP#${source}#product#${project}`, { source, scope: "project", routeClass: "product", pid: project });
+      wanted.set(`SOURCESTOP#${source}#product`, { source, scope: "company", routeClass: "product" });
+      wanted.set(`SOURCESTOP#${source}`, { source, scope: "company" });
+    }
+    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [this.table]: { Keys: [...wanted.keys()].map(sk => ({ pk, sk })), ConsistentRead: true } } }));
+    if ((answer.UnprocessedKeys?.[this.table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
+    const stops: Array<{ source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }> = [];
+    for (const item of (answer.Responses?.[this.table] ?? []) as Array<Record<string, unknown>>) {
+      const sk = item["sk"], what = typeof sk === "string" ? wanted.get(sk) : undefined;
+      if (item["pk"] !== pk || what === undefined || item["source"] !== what.source || item["routeClass"] !== what.routeClass || item["pid"] !== what.pid || typeof item["stopped"] !== "boolean") throw new Error("meter unavailable");
+      if (item["stopped"] !== true) continue;
+      const at = item["stoppedAt"];
+      stops.push({ source: what.source, scope: what.scope, ...(whole(at) ? { stoppedAt: at } : {}) });
+    }
+    return stops;
   }
 
   async monthSpend(companyId: string, month: string, personIds: readonly string[]): Promise<ReadonlyMap<string, number>> {

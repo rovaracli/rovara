@@ -1,9 +1,9 @@
 // Operator-only C-1 migration. Default is read-only; --apply always prints a complete preview first.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { credentialsFromEnvironment } from "../packages/cloud-server/dist/gateway-client/aws.js";
-import { Dynamo, unmarshalItem } from "../packages/cloud-server/dist/gateway-client/dynamo.js";
-import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "../packages/cloud-server/dist/gateway-client/agent-own-key-backfill.js";
+import { credentialsFromEnvironment } from "@preplabsai/rovara-gateway-client/aws";
+import { Dynamo, unmarshalItem } from "@preplabsai/rovara-gateway-client/dynamo";
+import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "@preplabsai/rovara-gateway-client/agent-own-key-backfill";
 
 const { values } = parseArgs({ options: {
   region: { type: "string" }, issuer: { type: "string" }, "company-table": { type: "string" }, "product-table": { type: "string" },

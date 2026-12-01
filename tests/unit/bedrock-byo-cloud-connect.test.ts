@@ -9,10 +9,11 @@ import { bedrockView, bedrockSetup, bedrockCommand } from "../../packages/ui/src
 import { describe, expect, it } from "vitest";
 import type { BedrockBackend } from "../../packages/cloud-server/src/index.js";
 import { BEDROCK_NOT_ENABLED_STEPS, BEDROCK_NO_QUOTA_STEPS } from "../../packages/cloud-server/src/index.js";
-import { bedrockConnectionIds, bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
-import type { BedrockProbe } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
-import { ROVARA_AI_US_MODELS } from "../../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
-import { BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, gatewayBedrockCheck, gatewayBedrockSetup, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call.js";
+import { bedrockConnectionIds, bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "@preplabsai/rovara-gateway-client/bedrock-byo";
+import type { BedrockProbe } from "@preplabsai/rovara-gateway-client/probe-results";
+import { ROVARA_AI_US_MODELS } from "@preplabsai/rovara-gateway-client/rovara-ai-models";
+import { gatewayBedrockCheck, gatewayBedrockSetup } from "@preplabsai/rovara-gateway-client/service-call-client";
+import { BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, type MacSigner } from "@preplabsai/rovara-gateway-client/service-call-wire";
 import { A, B, ISS, START, world, write } from "./product-ai-world.js";
 
 const MAC_KEY = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-4000-8000-0000000000aa";

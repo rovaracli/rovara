@@ -223,7 +223,7 @@ const bounded = new WeakMap<Stack, iam.CfnManagedPolicy>();
  * in ROLE_PATH_PARTS). The web stack also supplies its meter table ARN for the narrowly conditioned batch reads (the other table
  * actions above already fit). Called once, last, by each Cloud stack's constructor; a second call throws.
  */
-export function applyCloudBoundary(stack: Stack, env: string, part: CloudStackPart, gatewayMeterTableArn?: string, deployAccount?: string): iam.CfnManagedPolicy {
+export function applyCloudBoundary(stack: Stack, env: string, part: CloudStackPart, gatewayMeterTableArn?: string, deployAccount?: string, gatewayProductMeterTableArn?: string): iam.CfnManagedPolicy {
   if (deployAccount !== undefined && part !== "release-pipeline") throw new Error("only the release pipeline deploys into another account");
   if (bounded.has(stack)) throw new Error(`${stack.node.path} already has its boundary`);
   // Only the web stack's approved meter reads extend the boundary, on the same exact ARN and company keys as its identity policy.
@@ -231,10 +231,15 @@ export function applyCloudBoundary(stack: Stack, env: string, part: CloudStackPa
     sid: "GatewayMeterCompanyReads", actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem"], resources: [gatewayMeterTableArn],
     conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
   }).toStatementJson() as Record<string, unknown>] : [];
+  // AI-STORES V3-5: the one extra read the web stack has, of the gateway's ProductMeter table: a GetItem of a company row (the company's app-AI month, to say a ceiling is reached). Nothing else on it.
+  const productMeterReads = part === "web" && gatewayProductMeterTableArn !== undefined ? [new iam.PolicyStatement({
+    sid: "GatewayProductMeterCompanyReads", actions: ["dynamodb:GetItem"], resources: [gatewayProductMeterTableArn],
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CO#*"] }, Null: { "dynamodb:LeadingKeys": "false" } },
+  }).toStatementJson() as Record<string, unknown>] : [];
   const policy = new iam.CfnManagedPolicy(stack, BOUNDARY_LOGICAL_ID, {
     path: cloudRolePath(env),
     description: `Rovara Cloud ${env} (${part}): the permissions boundary of every role this stack makes`,
-    policyDocument: { Version: "2012-10-17", Statement: [...cloudBoundaryStatements({ env, partition: stack.partition, region: stack.region, account: stack.account, ...(deployAccount === undefined ? {} : { deployAccount }) }, part), ...meterReads] },
+    policyDocument: { Version: "2012-10-17", Statement: [...cloudBoundaryStatements({ env, partition: stack.partition, region: stack.region, account: stack.account, ...(deployAccount === undefined ? {} : { deployAccount }) }, part), ...meterReads, ...productMeterReads] },
   });
   bounded.set(stack, policy);
   Aspects.of(stack).add(new CloudBoundaryAspect(policy.ref, ROLE_PATH_PARTS.has(part) ? cloudPartRolePath(env, part) : undefined, stack));

@@ -6,13 +6,29 @@
 //    impersonates it at iamcredentials (:201-207).
 //  - Rovara refuses a pool that a canary company can also use: "too_open" (:140-153). So the provider's attribute condition must name this
 //    company's exact session ARN: `assertion.arn == 'arn:aws:sts::<account>:assumed-role/<role>/<company>'`
-//    (packages/cloud-server/src/gateway-client/product-vertex-credential.ts, vertexSetupSteps; a test keeps this file's condition equal to it).
+//    (the gateway client package, product-vertex-credential vertexSetupSteps; a test keeps this file's condition equal to it).
 //  - The form sends project id, location, the provider's full name and an optional service account (packages/cloud-server/src/product-ai-routes.ts:278-296).
 // Only values that pass the same patterns Cloud checks (VERTEX_FORM) are ever put into a command, so a typed value can never add a shell word.
 // Google's syntax: see the URLs in the L4-T4 pull request body.
 import { VERTEX_FORM, type ProductAiRead } from "../../../api/admin-product-ai.js";
 
 export type VertexStepNumber = 1 | 2 | 3;
+/** Whose Vertex AI the guide connects: one project's app (AI for this app) or the company's Coding AI (lessons and answers). The three commands are the same; the words around them are not. */
+export type VertexPurpose = "project" | "coding";
+export const VERTEX_GUIDE_WORDS: Readonly<Record<VertexPurpose, { title: string; intro: string; after: string; notConnected: string }>> = Object.freeze({
+  project: {
+    title: "Connect Vertex AI in three steps",
+    intro: "Someone who can edit IAM in your Google Cloud project runs these in Cloud Shell or any terminal signed in to gcloud (about 10 minutes). Rovara never gets a key: Google trusts a Rovara identity that carries your company's id.",
+    after: "If this project's tests use workload identity themselves, set GOOGLE_CLOUD_PROJECT to the project id above.",
+    notConnected: "The project's tests can't call Vertex AI until it is.",
+  },
+  coding: {
+    title: "Connect Vertex AI for Coding AI in three steps",
+    intro: "This is the company's own Vertex AI, used for lessons and answers across every project, so use a Google Cloud project for your company's coding AI, not one of your apps' projects. Someone who can edit IAM in it runs these in Cloud Shell or any terminal signed in to gcloud (about 10 minutes). Rovara never gets a key: Google trusts a Rovara identity that carries your company's id.",
+    after: "Rovara's agents can't run on Vertex AI yet: this connection serves lessons and answers only. Your apps' own Vertex AI is set on each project, under AI for this app.",
+    notConnected: "Rovara's lessons can't use Vertex AI until it is.",
+  },
+});
 /** The fixed names the guide gives what the customer creates (any valid name works; fixed ones keep the three commands the same for everyone). */
 export const VERTEX_POOL_ID = "rovara", VERTEX_PROVIDER_ID = "rovara-aws", VERTEX_SERVICE_ACCOUNT_NAME = "rovara-vertex";
 export const PROJECT_PLACEHOLDER = "YOUR_PROJECT_ID", ACCOUNT_PLACEHOLDER = "ROVARA_AWS_ACCOUNT_ID", ROLE_PLACEHOLDER = "ROVARA_ROLE_NAME", COMPANY_PLACEHOLDER = "YOUR_ROVARA_COMPANY_ID";

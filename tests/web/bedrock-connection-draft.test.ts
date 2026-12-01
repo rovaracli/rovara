@@ -53,7 +53,7 @@ const HAIKU_ID = "eu.anthropic.claude-haiku-4-5-v1:0";
 const empty = { revision: 0, canChange: true, connection: null, removedUntil: null, usage: "AWS bills your account." };
 const saved = (state = "ready", over: Record<string, unknown> = {}) => ({ ...empty, revision: 1, connection: { connected: true, connectedAt: Date.UTC(2026, 10, 20), updatedAt: Date.UTC(2026, 10, 20), roleArn: ROLE, region: "eu-west-1", allowGlobal: false, checkedAt: Date.UTC(2026, 10, 20, 12), models: [{ name: "claude-haiku-4-5", id: HAIKU_ID, state }], productModels: [], ...over } });
 const setup = (orgId: string, region: string) => ({ companyId: orgId, region, externalId: "rvb-" + "a".repeat(40), brokerRoleArn: "arn:aws:iam::123456789012:role/broker", templateUrl: "https://docs.example/template.json", presets: { "claude-haiku-4-5": HAIKU_ID, "claude-sonnet-5-5": "eu.anthropic.claude-sonnet-5-5" } });
-async function form() { await screen.findByTestId("learning-model-current"); await screen.findByTestId("step-model-build"); fireEvent.click(await screen.findByText("Connect company AI")); return screen.findByRole("region", { name: "Your own Bedrock" }); }
+async function form() { await screen.findByTestId("learning-model-current"); await screen.findByTestId("step-model-build"); fireEvent.click(await screen.findByText("Connect company AI")); fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "bedrock" } }); return screen.findByRole("region", { name: "Your own Bedrock" }); }
 function input(element: HTMLElement): HTMLInputElement { if (!(element instanceof HTMLInputElement)) throw new Error("not an input"); return element; }
 function button(element: HTMLElement): HTMLButtonElement { if (!(element instanceof HTMLButtonElement)) throw new Error("not a button"); return element; }
 const regionBox = (card: HTMLElement) => input(within(card).getByLabelText("Bedrock region"));
@@ -192,8 +192,8 @@ it("shows a state it does not know in generic words instead of failing, and AWS-
 
 it("a refused re-check shows the fresh read first: a 429 after another admin's check shows THEIR time and the seconds left", async () => {
  const orgId = "org_llllllllllllllllllll"; localStorage.clear();
- const justNow = Date.now() - 10_000; let reads = 0;
- const f = mount({ orgId, respond: r => r.path === "/v1/app/org/bedrock" && r.method === "GET" ? { status: 200, body: ++reads <= 2 ? saved() : { ...saved("no_answer", { checkedAt: justNow }), revision: 2 } } : r.path === "/v1/app/org/bedrock/check" ? { status: 429, body: { error: { code: "RATE_LIMITED", message: "Bedrock was checked a moment ago. Wait about 30 seconds, then check again." } } } : undefined });
+ const justNow = Date.now() - 10_000; let reads = 0; // the first read is the form's own, when its source is picked; the next one (before Check) is another admin's check
+ const f = mount({ orgId, respond: r => r.path === "/v1/app/org/bedrock" && r.method === "GET" ? { status: 200, body: ++reads <= 1 ? saved() : { ...saved("no_answer", { checkedAt: justNow }), revision: 2 } } : r.path === "/v1/app/org/bedrock/check" ? { status: 429, body: { error: { code: "RATE_LIMITED", message: "Bedrock was checked a moment ago. Wait about 30 seconds, then check again." } } } : undefined });
  try {
   const card = await form(); await within(card).findByText("claude-haiku-4-5: ready");
   fireEvent.click(within(card).getByRole("button", { name: "Check Bedrock connection" }));

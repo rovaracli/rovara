@@ -4,7 +4,7 @@
 // only where its kind is on, and never makes lessons usable. The sealed key these routes save opens to exactly the key sent. Two companies never meet.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { LEARNING_OWNER } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { LEARNING_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
 import { learningKeyOf } from "./gateway-client-fixture.js";
 import { A, B, ISS, world, write } from "./product-ai-world.js";
 

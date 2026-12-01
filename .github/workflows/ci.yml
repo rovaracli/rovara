@@ -290,9 +290,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The vendored gateway client (vendor/gateway-client, docs/gateway-client.md): rebuild the tarball from a PUBLIC clone of Rovara Code at the commit its record names and
+  # compare the bytes, so a hand-built or edited tarball cannot be committed. The only place Cloud's CI reads Code; the release pipeline never does (#381). Needs the network.
+  gateway-client:
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run gateway-client:verify
+
   # The one check a pull request needs. It runs even when a job before it failed or was cancelled.
   local:
-    needs: [scope, checks, gitleaks, lint, test, release, browser]
+    needs: [scope, checks, gitleaks, lint, test, release, browser, gateway-client]
     if: >-
       always() && github.event.pull_request.draft != true && (
       (github.repository != 'PrepLabsAI/Rovara-cloud' && (github.event_name != 'push' || github.repository == 'rovaracli/rovara'))

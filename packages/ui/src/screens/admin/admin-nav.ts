@@ -33,7 +33,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
  { id: "connections", label: "Connections", blurb: "Where Rovara reads code, talks to your team and gets AI.", tabs: [
   { id: "connections", label: "Connections", to: `${A}/connections` },
   { id: "ai", label: "AI and spending", to: `${A}/ai-spending` },
-  { id: "product-ai", label: "Product AI keys", to: `${A}/product-ai` },
+  { id: "product-ai", label: "AI for this app", to: `${A}/product-ai` },
  ] },
  { id: "audit", label: "Audit log", blurb: "Who did what, and when.", tabs: [
   { id: "events", label: "Events", to: `${A}/audit` },

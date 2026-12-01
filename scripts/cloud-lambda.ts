@@ -19,17 +19,17 @@ import {
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
 import { createAppHandler } from "../packages/web/src/server/handler.js";
-import { credentialsFromEnvironment } from "../packages/cloud-server/src/gateway-client/aws.js";
-import { awsKms, kmsFingerprinter } from "../packages/cloud-server/src/gateway-client/aws-kms.js";
-import { Dynamo } from "../packages/cloud-server/src/gateway-client/dynamo.js";
-import { DynamoProductKeyTable } from "../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
-import { ProductKeyStore } from "../packages/cloud-server/src/gateway-client/product-keys.js";
-import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/cloud-server/src/gateway-client/service-call.js";
-import { openAiKeyCheck } from "../packages/cloud-server/src/gateway-client/openai-key-check.js";
-import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "../packages/cloud-server/src/gateway-client/bedrock-byo.js";
-import { ROVARA_AI_US_MODELS } from "../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
+import { credentialsFromEnvironment } from "@preplabsai/rovara-gateway-client/aws";
+import { awsKms, kmsFingerprinter } from "@preplabsai/rovara-gateway-client/aws-kms";
+import { Dynamo } from "@preplabsai/rovara-gateway-client/dynamo";
+import { DynamoProductKeyTable } from "@preplabsai/rovara-gateway-client/dynamo-product-keys";
+import { ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
+import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "@preplabsai/rovara-gateway-client/service-call-client";
+import { observedKeyCheck } from "../packages/cloud-server/src/key-check-note.js";
+import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "@preplabsai/rovara-gateway-client/bedrock-byo";
+import { ROVARA_AI_US_MODELS } from "@preplabsai/rovara-gateway-client/rovara-ai-models";
 import type { BedrockBackend } from "../packages/cloud-server/src/index.js";
-import { kmsProductKeyService, ProductKeySealer } from "../packages/cloud-server/src/gateway-client/product-seal.js";
+import { kmsProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 
 /**
  * The project product AI settings' store (B7): the gateway's write-only ProductKeyStore over its product key table, sealing with
@@ -51,8 +51,8 @@ export function productAiStore(env: Readonly<Record<string, string | undefined>>
   return new ProductKeyStore({
     table: new DynamoProductKeyTable(new Dynamo({ region, credentials }), table!),
     sealer: new ProductKeySealer(kmsProductKeyService(kms, key!)), fingerprint: kmsFingerprinter(kms, macKey!), providers: ["gemini", "vertex", "anthropic", "openai", "bedrock", "openrouter", "endpoint"],
-    // Rovara-cloud#308: an OpenAI key is tested with one free call to OpenAI before it is sealed (this function reaches the internet).
-    openaiCheck: openAiKeyCheck(),
+    // Every token key (OpenAI, OpenRouter, Anthropic, Gemini) is tested with one free call to its provider before it is sealed (this function reaches the internet).
+    keyCheck: observedKeyCheck(),
     ...(gateway === undefined ? {} : {
       vertexCheck: gatewayVertexCheck({ address: gateway, issuer: `${env.ROVARA_CODE_URL ?? ""}/v1/auth`, kms, macKeyId: macKey! }),
       // DEC 238: the gateway tests a company's Bedrock role (only it may assume the broker); without it a connect answers unavailable.
@@ -145,11 +145,13 @@ function build() {
   // People and limits (cost report slice A6): the model gateway's meter table, read only. Unset: that page answers "not set up" (501). It needs a read grant on the gateway's
   // meter table (leading keys CO#*), granted by CloudWebStack. Its issuer must match the gateway's GATEWAY_INSTALL_ISSUER.
   const meterTable = process.env.CLOUD_GATEWAY_METER_TABLE;
-  const peopleSpend = companyTable && meterTable ? new DynamoGatewayMeterReader(db, meterTable, `${required("ROVARA_CODE_URL")}/v1/auth`) : undefined;
+  // AI-STORES V3-5: the gateway's ProductMeter table (CloudWebStack's GatewayProductMeterTableName: one GetItem on company keys), read only to say that the company's app-AI ceiling is
+  // reached. Optional: unset, the page says the limit and nothing about reaching it (never a guess).
+  const peopleSpend = companyTable && meterTable ? new DynamoGatewayMeterReader(db, meterTable, `${required("ROVARA_CODE_URL")}/v1/auth`, process.env.CLOUD_GATEWAY_PRODUCT_METER_TABLE) : undefined;
   const company = companyTable ? { store: new DynamoCompanyStore(db, companyTable), aiSourceKinds, rovaraAiExempt, ...(peopleSpend === undefined ? {} : { peopleSpend }) } : undefined;
   const productStore = productAiStore(process.env);
   const bedrock = productStore === undefined ? undefined : bedrockBackend(process.env);
-  const productAi = productStore === undefined ? undefined : { store: productStore, issuer: `${required("ROVARA_CODE_URL")}/v1/auth`, ...(bedrock === undefined ? {} : { bedrock }),
+  const productAi = productStore === undefined ? undefined : { store: productStore, issuer: `${required("ROVARA_CODE_URL")}/v1/auth`, ...(bedrock === undefined ? {} : { bedrock }), ...(peopleSpend === undefined ? {} : { stops: peopleSpend }),
     // L4-T4: Rovara's Vertex federation role (the gateway stack's VertexFederationRoleArn output), so the Vertex form's guide names Rovara's AWS account and role. Optional; unset: the guide shows placeholders. A name, not a secret.
     ...(process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === undefined || process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === "" ? {} : { vertexFederationRoleArn: process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN }) };
   const app = createAppHandler({ appDirectory: required("CLOUD_APP_DIRECTORY"), assetOrigin: "", realtimeHttpHost: "", realtimeWsHost: "" });

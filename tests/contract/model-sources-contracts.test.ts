@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as contracts from "../../packages/contracts/src/index.js";
-import { BEDROCK_EXTERNAL_ID } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
+import { BEDROCK_EXTERNAL_ID } from "@preplabsai/rovara-gateway-client/bedrock-byo";
 import { canonicalModelName } from "../../packages/contracts/src/models-node.js";
 import {
   BEDROCK_ROLE_ARN_PATTERN,
