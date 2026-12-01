@@ -2,7 +2,7 @@
 // rejected the key" are different things and are said differently, on the project's page and on Coding AI, so beta shows which. Nothing is saved either way, and no key appears.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { keyCheckUnavailableWords, observedKeyCheck, runNoted } from "../../packages/cloud-server/src/key-check-note.js";
+import { keyCheckUnavailableWords, keyRefusedWords, observedKeyCheck, runNoted } from "../../packages/cloud-server/src/key-check-note.js";
 import { A, world, write } from "./product-ai-world.js";
 
 const anthropicKey = () => `sk-ant-${randomBytes(24).toString("base64url")}`;
@@ -30,6 +30,15 @@ describe("what the key test noted", () => {
   });
 });
 
+describe("a refused key says whose refusal and how", () => {
+  it("names the provider and the status, in fixed words", () => {
+    expect(keyRefusedWords({ provider: "openrouter", kind: "status", status: 401 })).toEqual({ reason: "key_refused", message: "OpenRouter refused this key (HTTP 401), so nothing was saved. Check that you copied the whole key, and that it has not been revoked or expired, then try again." });
+    expect(keyRefusedWords({ provider: "gemini", kind: "status", status: 403 })?.message).toContain("Google AI Studio refused this key (HTTP 403)");
+    expect(keyRefusedWords({})).toBeUndefined();
+    expect(keyRefusedWords({ provider: "openrouter", kind: "network" })).toBeUndefined();
+  });
+});
+
 describe.each([["a project's key", PROJECT, "pam", { provider: "anthropic" }], ["a Coding AI key", CODING, "ada", { provider: "anthropic" }]] as const)("saving %s", (_name, path, who, body) => {
   it("unreachable provider: a 503 that says Rovara could not reach it, with the reason, nothing saved, the key nowhere", async () => {
     const w = world({ keyCheck: observedKeyCheck({ fetch: down }) });
@@ -42,7 +51,7 @@ describe.each([["a project's key", PROJECT, "pam", { provider: "anthropic" }], [
     expect((await w.call(person, "GET", path === PROJECT ? "/projects/web/product-ai" : "/org/learning-ai")).body).toMatchObject({ revision: 0 });
   });
 
-  it("provider error: a 503 that names the HTTP status; a rejected key stays the 400 'refused', the old words", async () => {
+  it("provider error: a 503 that names the HTTP status; a rejected key is the 400 that names the provider and its HTTP status", async () => {
     const limited = world({ keyCheck: observedKeyCheck({ fetch: reply(429) }) });
     const put = await limited.call(await limited.signIn(who), "PUT", path, write(0, { ...body, key: anthropicKey() }));
     expect(put.status).toBe(503);
@@ -50,8 +59,7 @@ describe.each([["a project's key", PROJECT, "pam", { provider: "anthropic" }], [
     const rejecting = world({ keyCheck: observedKeyCheck({ fetch: reply(401) }) });
     const refused = await rejecting.call(await rejecting.signIn(who), "PUT", path, write(0, { ...body, key: anthropicKey() }));
     expect(refused.status).toBe(400);
-    expect(refused.body.error?.message).toBe("The provider refused this key.");
-    expect(refused.body.error).not.toHaveProperty("reason");
+    expect(refused.body.error).toMatchObject({ code: "CONFIG_INVALID", reason: "key_refused", message: "Anthropic refused this key (HTTP 401), so nothing was saved. Check that you copied the whole key, and that it has not been revoked or expired, then try again." });
   });
 
   it("a test that says 'unavailable' with nothing noted keeps the old generic words", async () => {

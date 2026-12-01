@@ -16,7 +16,8 @@
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { companySettings } from "./company-store.js";
-import { keyCheckUnavailableWords, runNoted } from "./key-check-note.js";
+import { keyCheckUnavailableWords, keyRefusedWords, runNoted } from "./key-check-note.js";
+import { BEDROCK_WORDS } from "./bedrock-byo-routes.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import type { ProductAiErrorCode, ProductAiView } from "./product-ai-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -70,9 +71,11 @@ const WORDS = Object.freeze({
   vertexTooOpen: reasoned(400, "CONFIG_INVALID", "This Vertex AI setup lets other Rovara companies through. Add the attribute condition for your company, then try again.", "vertex_too_open"),
   vertexUnavailable: reasoned(503, "RUNTIME_UNAVAILABLE", "The Vertex AI connection test is unavailable right now. Nothing was saved. Try again.", "vertex_unavailable"),
 });
-const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
+/** One sentence per store code: a code never borrows another's (KEY-REFUSED-1201). */
+export const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
   invalid: WORDS.invalid, stale: WORDS.stale, not_found: WORDS.noKey, in_recovery: WORDS.inRecovery, forbidden: WORDS.forbidden,
-  unavailable: WORDS.unavailable, too_open: WORDS.keyRefused, refused: WORDS.keyRefused, aws_too_open: WORDS.keyRefused, aws_refused: WORDS.keyRefused, role_in_use: WORDS.keyRefused,
+  unavailable: WORDS.unavailable, too_open: WORDS.vertexTooOpen, refused: WORDS.keyRefused,
+  aws_too_open: BEDROCK_WORDS.tooOpen, aws_refused: BEDROCK_WORDS.refused, role_in_use: BEDROCK_WORDS.inUse,
 };
 const record = (v: unknown): Record<string, unknown> | undefined => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
@@ -122,6 +125,8 @@ async function guarded<T>(run: () => Promise<T>, companyId?: string): Promise<T 
   // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
   const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
   if (said !== undefined) { console.log(JSON.stringify({ event: "cloud.key_check_unavailable", ...(companyId === undefined ? {} : { companyId }), provider: done.note.provider, kind: done.note.kind, ...(done.note.status === undefined ? {} : { status: done.note.status }) })); return reasoned(503, "RUNTIME_UNAVAILABLE", said.message, said.reason); }
+  const refusedWords = code === "refused" ? keyRefusedWords(done.note) : undefined;
+  if (refusedWords !== undefined) return reasoned(400, "CONFIG_INVALID", refusedWords.message, refusedWords.reason);
   return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
 }
 

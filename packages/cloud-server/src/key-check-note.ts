@@ -45,3 +45,13 @@ export function keyCheckUnavailableWords(note: KeyCheckNote): { message: string;
   if (note.kind === "status" && note.status !== undefined) return { reason: "provider_error", message: `${name} answered the key test with an error (HTTP ${String(note.status)}), so nothing was saved. Try again in a moment.` };
   return undefined;
 }
+
+/**
+ * The words for a key the provider rejected (its test answered "refused"): which provider, and the HTTP status it answered with (so a 401 is told from a 403), in fixed sentences.
+ * Undefined when the note says nothing: the caller keeps its generic refusal.
+ */
+export function keyRefusedWords(note: KeyCheckNote): { message: string; reason: "key_refused" } | undefined {
+  const name = note.provider === undefined ? undefined : NAMES[note.provider];
+  if (name === undefined || note.kind !== "status" || note.status === undefined) return undefined;
+  return { reason: "key_refused", message: `${name} refused this key (HTTP ${String(note.status)}), so nothing was saved. Check that you copied the whole key, and that it has not been revoked or expired, then try again.` };
+}
