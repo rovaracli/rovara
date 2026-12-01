@@ -93,7 +93,7 @@ function VertexAccount({ settings, reload }: { settings: LearningAiRead; reload:
  const { busy, notice, send } = useProductAiSend("coding", settings.revision, reload, "learning-ai");
  return <>
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
-  <Vertex settings={settings} busy={busy} send={send} path={LEARNING_AI_PATH} refusal={notice?.ok === false && isVertexRefusalReason(notice.reason) ? notice.reason : undefined} unusableWords="Rovara's lessons can't use Vertex AI until it is." />
+  <Vertex settings={settings} busy={busy} send={send} path={LEARNING_AI_PATH} refusal={notice?.ok === false && isVertexRefusalReason(notice.reason) ? notice.reason : undefined} purpose="coding" />
   <p data-testid="lessons-only-vertex">{settings.lessonsOnlyWords ?? "Lessons only for now."}</p>
  </>;
 }

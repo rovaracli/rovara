@@ -79,4 +79,18 @@ describe("Coding AI: Vertex and the lessons-only words", () => {
    expect((await screen.findAllByText(/Google refused this Vertex AI setup/u)).length).toBeGreaterThan(0);
   } finally { f.close(); }
  });
+ it("the Coding AI guide has its own words (the company's, for lessons and answers), the same three commands, and none of the project's sentences", async () => {
+  const f = mount("/app/admin/learning-ai", () => ({ status: 200, body: view({ vertexSetup: { awsAccountId: "210987654321", roleName: "RovaraVertexFederation-beta", companyId: "org_aaaaaaaaaaaaaaaaaaaa" } }) }));
+  try {
+   const guide = await screen.findByTestId("vertex-guide");
+   expect(guide.textContent).toContain("Connect Vertex AI for Coding AI in three steps");
+   expect(guide.textContent).toContain("used for lessons and answers across every project");
+   expect(guide.textContent).toContain("Rovara's agents can't run on Vertex AI yet");
+   expect(guide.textContent).not.toContain("If this project's tests use workload identity");
+   expect(guide.textContent).not.toContain("Connect Vertex AI in three steps");
+   expect(screen.getByText(/Rovara's lessons can't use Vertex AI until it is/u)).toBeTruthy();
+   // The commands are the gateway client's, whoever the guide is for.
+   expect(screen.getByTestId("vertex-step-1").textContent).toContain("assertion.arn == 'arn:aws:sts::210987654321:assumed-role/RovaraVertexFederation-beta/org_aaaaaaaaaaaaaaaaaaaa'");
+  } finally { f.close(); }
+ });
 });
