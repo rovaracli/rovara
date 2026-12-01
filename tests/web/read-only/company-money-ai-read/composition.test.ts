@@ -122,9 +122,11 @@ it('empty source order has no saved version and uses Connected consistently', as
  expect(screen.getByText(/Connected/u)).toBeTruthy();
  expect(screen.queryByText(/was served/u)).toBeNull();
 });
-it('product status does not claim test outcomes', async () => {
+it('product status does not claim test outcomes, and says no unexplained lines on a row', async () => {
  mount('/app/admin/product-ai');
  await screen.findByText('Key connected');
- expect(screen.getByText('Test results are not shown here.')).toBeTruthy();
+ expect(screen.queryByText('Test results are not shown here.')).toBeNull();
+ expect(screen.queryByText(/^Eval budget: /u)).toBeNull();
+ expect(screen.getByText('Connected: Google AI Studio')).toBeTruthy();
  expect(screen.queryByText(/Whether a test passes/u)).toBeNull();
 });

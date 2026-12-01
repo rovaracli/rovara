@@ -28,12 +28,12 @@ export const PROVIDER_OPTIONS: ReadonlyArray<{ value: ProviderChoice; label: str
 ];
 const TOKEN_NAMES = { anthropic: "Anthropic", openai: "OpenAI", openrouter: "OpenRouter" } as const;
 
-/** The first provider that is connected (so the page opens on what is there), else Google AI Studio, as before. */
-export function firstChoice(settings: ProductAiRead): ProviderChoice {
+/** The first provider that is connected (so the page opens on what is there), else nothing: the picker asks ("Choose") instead of starting on one provider. */
+export function firstChoice(settings: ProductAiRead): ProviderChoice | "" {
  if (settings.key.connected) return "gemini";
  if (settings.vertex.connected) return "vertex";
  if (settings.bedrock.connected) return "bedrock";
- return PROJECT_KEYED_PROVIDERS.find(p => settings.providers[p].connected) ?? "gemini";
+ return PROJECT_KEYED_PROVIDERS.find(p => settings.providers[p].connected) ?? "";
 }
 
 /** What an admin or maintainer reads first: this project's stop, in the gateway's words, or that the stop could not be read. */
@@ -51,12 +51,13 @@ export function PausedLine({ settings }: { settings: ProductAiRead }) {
 
 /** The provider picker and the one form it opens. `settings` is the page's read; `send` the one change that page uses. */
 export function ProjectProviders({ settings, busy, send, path, refusal, removable = true }: { settings: ProductAiRead; busy: boolean; send: ProductAiSend; path: string; refusal?: VertexRefusalReason | undefined; /** false: the caller draws Remove itself (G2's key rows). */ removable?: boolean }) {
- const [choice, setChoice] = useState<ProviderChoice>(() => firstChoice(settings));
+ const [choice, setChoice] = useState<ProviderChoice | "">(() => firstChoice(settings));
  const options = useMemo(() => PROVIDER_OPTIONS.map(o => ({ value: o.value, label: o.label })), []);
  return <>
   <PausedLine settings={settings} />
-  <Select label="AI provider" value={choice} onValueChange={value => { setChoice(PROVIDER_OPTIONS.find(o => o.value === value)?.value ?? "gemini"); }} options={options} />
-  {choice === "vertex" ? <Vertex settings={settings} busy={busy} send={send} path={path} refusal={refusal} removable={removable} />
+  <Select label="AI provider" value={choice} onValueChange={value => { setChoice(PROVIDER_OPTIONS.find(o => o.value === value)?.value ?? ""); }} options={options} />
+  {choice === "" ? <p>Choose the provider this project's app calls. Each has its own steps.</p>
+   : choice === "vertex" ? <Vertex settings={settings} busy={busy} send={send} path={path} refusal={refusal} removable={removable} />
    : choice === "gemini" ? <GeminiKey settings={settings} busy={busy} send={send} path={path} />
    : choice === "bedrock" ? <ProjectBedrock settings={settings} busy={busy} send={send} path={path} />
    : choice === "endpoint" ? <ProjectEndpoint settings={settings} busy={busy} send={send} path={path} />

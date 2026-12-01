@@ -23,7 +23,7 @@ function page(requests: ApiRequest[] = []) {
 }
 it('lists the project\'s other providers on its row and says a reached company limit there', async () => {
  page();
- expect((await screen.findByText('Also connected: AWS Bedrock, Anthropic, OpenRouter, OpenAI-compatible address')).tagName).toBe('SPAN');
+ expect((await screen.findByText('Connected: AWS Bedrock, Anthropic, OpenRouter, OpenAI-compatible address')).tagName).toBe('SPAN');
  expect((await screen.findByTestId('row-company-limit')).textContent).toBe(reached);
 });
 it.each([

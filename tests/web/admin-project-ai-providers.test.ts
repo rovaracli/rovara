@@ -58,13 +58,14 @@ describe("the readers", () => {
 });
 
 describe("AI for this app: the project's own providers", () => {
- it("offers the seven providers, Google AI Studio first as before", async () => {
+ it("offers the seven providers and asks which one: nothing is chosen for the person", async () => {
   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base() }));
   try {
    await open();
    const select = await screen.findByLabelText("AI provider");
    expect([...select.querySelectorAll("option")].map(o => o.getAttribute("value") ?? "").filter(v => v !== "").sort()).toEqual(["anthropic", "bedrock", "endpoint", "gemini", "openai", "openrouter", "vertex"]);
-   expect(select).toHaveProperty("value", "gemini");
+   expect(select).toHaveProperty("value", "");
+   expect(screen.queryByLabelText("Paste the AI Studio key")).toBeNull();
   } finally { f.close(); }
  });
  it("opens on the provider that is connected", async () => {

@@ -46,7 +46,7 @@ describe("product AI keys page", () => {
  it("L4-T3: opens a project named in the link (`?project=`), with the field filled in, and reads only that project", async () => {
   const f = mount("/app/admin/product-ai?project=web", () => ({ status: 200, body: view(false) }));
   try {
-   expect(await screen.findByText(/No key is connected/u)).toBeTruthy();
+   expect(await screen.findByLabelText("AI provider")).toHaveProperty("value", "");
    expect(screen.getByLabelText("Project").getAttribute("value")).toBe("web");
    expect(f.request.mock.calls.map(([r]) => r.path).filter(path => path.includes("product-ai"))).toEqual(["/v1/app/projects/web/product-ai"]);
   } finally { f.close(); }
@@ -65,6 +65,7 @@ describe("product AI keys page", () => {
   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: view(false) }));
   try {
    await open();
+   fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "gemini" } });
    expect(await screen.findByText(/No key is connected/u)).toBeTruthy();
    expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
    expect(screen.getByLabelText("Paste the AI Studio key")).toBeTruthy();
@@ -76,6 +77,7 @@ describe("product AI keys page", () => {
   const f = mount("/app/admin/product-ai", (r) => { if (r.method === "PUT") { sent.push(r); connected = true; } return { status: 200, body: view(connected) }; });
   try {
    await open();
+   fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "gemini" } });
    const field = await screen.findByLabelText("Paste the AI Studio key");
    const secret = ["AI", "za"].join("") + "x".repeat(35);
    fireEvent.change(field, { target: { value: secret } });

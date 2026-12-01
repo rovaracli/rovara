@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { productAiPath, readProductAi, usdToMicros, type ProductAiRead } from '../../api/admin-product-ai.js';
 import { Button } from '../../design/Button.js';
 import { TextField } from '../../design/TextField.js';
@@ -22,7 +22,13 @@ function EditorBody({ settings, reload, onClose }: { settings: ProductAiRead; re
  const [calls, setCalls] = useState(String(settings.evalBudget.calls)), [usd, setUsd] = useState(String(settings.evalBudget.costMicros / 1_000_000));
  const budgetMicros = usdToMicros(usd), callsOk = /^\d{1,6}$/u.test(calls) && Number(calls) >= 1;
  const title = connected ? `Replace the product AI key on ${settings.project}` : `Add a product AI key to ${settings.project}`;
- return <section className="g2-card g2-editor" aria-label={title}>
+ // The form opens far below the project list: bring it into view and put the cursor on its provider picker, so the press visibly did something.
+ const card = useRef<HTMLElement>(null);
+ useEffect(() => {
+  card.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  card.current?.querySelector<HTMLElement>('select')?.focus({ preventScroll: true });
+ }, []);
+ return <section ref={card} className="g2-card g2-editor" aria-label={title}>
   <h2>{title}</h2>
   {notice !== undefined && <p className="g2-row-notice" role={notice.ok ? 'status' : 'alert'}><VisibleText text={notice.text} /></p>}
   <ProjectProviders settings={settings} busy={busy} send={send} path={path} removable={false} refusal={notice?.ok === false ? notice.reason : undefined} />
