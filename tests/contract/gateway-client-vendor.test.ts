@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { checkVendored, compareRebuilt, PACKAGE_NAME, readVendored, VendorError, VENDOR_DIRECTORY, type VendorRecord } from "../../scripts/gateway-client-vendor.js";
+import { checkVendored, compareRebuilt, hoistLockEntry, PACKAGE_NAME, readVendored, VendorError, VENDOR_DIRECTORY, type VendorRecord } from "../../scripts/gateway-client-vendor.js";
 
 const root = join(import.meta.dirname, "..", "..");
 const SOURCE = join(root, "packages/cloud-server/src");
@@ -90,5 +90,34 @@ describe("the vendored gateway client", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  // The "pass" contract the gateway and Cloud both read lives once, in the package (Code moved it there with 0.2.0): Cloud pins its bytes, so a changed contract is a deliberate upgrade.
+  it("carries the model gateway token contract, byte for byte what Cloud pins", () => {
+    const file = join(root, "node_modules", PACKAGE_NAME, "contracts", "model-gateway-token.v1.json");
+    expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe("3543671eb6c61e7a621b98320e43dd730e1ae5a58cceb4c3bc710e294cde3d97");
+    expect(readVendored(root).record.files).toContain("contracts/model-gateway-token.v1.json");
+    expect(existsSync(join(root, "contracts", "shared", "model-gateway-token.v1.json"))).toBe(false);
+  });
+
+  it("holds a release-guard module and is Code 0.2.0 or newer (the live-gateway gate needs it)", () => {
+    const { record } = readVendored(root);
+    expect(record.files).toContain("dist/release-guard.js");
+    const [major, minor] = record.version.split(".").map(Number);
+    expect(major! > 0 || minor! >= 2).toBe(true);
+  });
+
+  it("moves a lockfile entry npm nested under the workspace back to the root, in npm's order, and leaves a clean lock alone", () => {
+    const work = mkdtempSync(join(tmpdir(), "vendor-lock-"));
+    try {
+      const nested = `packages/cloud-server/node_modules/${PACKAGE_NAME}`, entry = { version: "0.2.0", resolved: "file:vendor/x.tgz", integrity: "sha512-x" };
+      const path = join(work, "package-lock.json");
+      writeFileSync(path, JSON.stringify({ packages: { "": {}, "node_modules/@aws/a": {}, "node_modules/@radix-ui/number": {}, "node_modules/zod": {}, [nested]: entry } }));
+      expect(hoistLockEntry(path)).toBe(true);
+      const after = JSON.parse(readFileSync(path, "utf8")) as { packages: Record<string, unknown> };
+      expect(Object.keys(after.packages)).toEqual(["", "node_modules/@aws/a", `node_modules/${PACKAGE_NAME}`, "node_modules/@radix-ui/number", "node_modules/zod"]);
+      expect(after.packages[`node_modules/${PACKAGE_NAME}`]).toEqual(entry);
+      expect(hoistLockEntry(path)).toBe(false);
+    } finally { rmSync(work, { recursive: true, force: true }); }
   });
 });

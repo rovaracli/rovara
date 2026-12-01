@@ -115,6 +115,23 @@ function verify(root: string): string[] {
   } finally { rmSync(clone, { recursive: true, force: true }); }
 }
 
+/** Moves the package's lockfile entry from `packages/cloud-server/node_modules/...` to the root `node_modules/...` where npm first puts it. Returns whether it moved anything. */
+export function hoistLockEntry(lockPath: string): boolean {
+  const lock = JSON.parse(readFileSync(lockPath, "utf8")) as { packages: Record<string, unknown> };
+  const nested = `packages/cloud-server/node_modules/${PACKAGE_NAME}`, root = `node_modules/${PACKAGE_NAME}`;
+  if (!(nested in lock.packages)) return false;
+  const moved: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(lock.packages)) {
+    if (key === nested) continue;
+    // Sorted among the root `node_modules/` keys, as npm writes them.
+    if (!(root in moved) && !(root in lock.packages) && key.startsWith("node_modules/") && key > root) moved[root] = lock.packages[nested];
+    moved[key] = value;
+  }
+  lock.packages = moved;
+  writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+  return true;
+}
+
 function update(root: string, codeRef: string, codeRepo: string): void {
   if (!SHA.test(codeRef)) throw new VendorError("--code-ref is the full 40-character commit sha");
   const clone = resolve(codeRepo);
@@ -136,6 +153,9 @@ function update(root: string, codeRef: string, codeRepo: string): void {
       text.dependencies[PACKAGE_NAME] = `file:../../${VENDOR_DIRECTORY}/${record.file}`;
       writeFileSync(manifest, `${JSON.stringify(text, null, 2)}\n`);
       run(npm(), ["install", "--ignore-scripts", "--no-audit", "--no-fund"], root);
+      // npm may put a replaced workspace dependency under the workspace; the package is hoisted to the root like every other dependency (what `npm ci` and `check` expect).
+      hoistLockEntry(join(root, "package-lock.json"));
+      run(npm(), ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], root);
     } finally { rmSync(out, { recursive: true, force: true }); }
   } finally {
     try { run("git", ["-C", clone, "worktree", "remove", "--force", tree], root); } catch { rmSync(tree, { recursive: true, force: true }); }
