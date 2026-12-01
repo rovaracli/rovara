@@ -1,6 +1,6 @@
 import { useTaskPagePolicy } from "./task-page-policy.js";
 import { useRegisterTaskContinue } from "./task-slots.js";
-import { runTaskAction, useTaskAction } from "../../api/task-action.js";
+import { isTaskActionInFlight, runTaskAction, useTaskAction } from "../../api/task-action.js";
 import { useRef, useState } from "react";
 import { ApiError } from "../../api/errors.js";
 import { useWorkApi } from "../../api/work.js";
@@ -59,7 +59,7 @@ export function TaskActions({ taskId, sessionId, canContinue, showNote, task }: 
  return <>{heldMenu}<div className="rv-task-actions">
   <div className="rv-actions">{canContinue && refusal === undefined && <Button variant="quiet" className="rv-task-continue" busy={busy} disabled={closed || identity.data === undefined || saved.request !== undefined || saved.storageError !== undefined} onClick={() => { void proceed(); }}>Continue in my tool</Button>}</div>
   {refusal !== undefined && <TaskContinuationRefusalView reason={refusal} taskTitle={task?.title} />}
-  {saved.request !== undefined && <p role="status">Rovara didn't confirm this yet. <Button onClick={() => { void check(); }}>Check</Button></p>}
+  {saved.request !== undefined && !isTaskActionInFlight(host, saved.scope) && <p role="status">Rovara didn't confirm this yet. <Button onClick={() => { void check(); }}>Check</Button></p>}
   {showNote && <p className="rv-muted rv-task-actions-note" data-testid="stop-unavailable">Stop and steering are only for tasks started in Rovara Cloud. This task started in another tool.</p>}
   {message !== undefined && <p role={message.tone} className={message.tone === "alert" ? "rv-error" : "rv-muted"} data-testid="continue-message"><VisibleText text={message.text} /></p>}
  </div></>;

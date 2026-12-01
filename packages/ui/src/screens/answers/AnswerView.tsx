@@ -46,7 +46,7 @@ function NotRight({ project, answerId }: { project: string; answerId: string }) 
   if (state === "queued" || state === "noted") return <p className="rv-muted" role="status" data-testid="not-right-done">{state === "queued" ? NOT_RIGHT_WORDS.queued : NOT_RIGHT_WORDS.noted}</p>;
   return <p className="rv-answer-feedback">
     <Button variant="quiet" busy={state === "busy"} disabled={action.locked} onClick={() => { void press(); }} data-testid="answer-not-right">{NOT_RIGHT_WORDS.button}</Button>
-    <TaskActionNotice key={action.pendingKey} pending={action.pending} recovery={action.recovery} taskHref={host.currentPath()} check={() => createApiClient(host).get("/v1/app/projects/" + encodeURIComponent(project) + "/overview", { parse: (value: unknown) => value }, undefined, { retry: "never" })} />
+    <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={host.currentPath()} check={() => createApiClient(host).get("/v1/app/projects/" + encodeURIComponent(project) + "/overview", { parse: (value: unknown) => value }, undefined, { retry: "never" })} />
     {state === "failed" && <span role="alert" className="rv-muted" data-testid="not-right-error"> {NOT_RIGHT_WORDS.failed}</span>}
   </p>;
 }
