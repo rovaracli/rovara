@@ -16,6 +16,7 @@
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { companySettings } from "./company-store.js";
+import { keyCheckUnavailableWords, runNoted } from "./key-check-note.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import type { ProductAiErrorCode, ProductAiView } from "./product-ai-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -113,13 +114,15 @@ async function admin(context: RouteContext): Promise<Admin | RouteAnswer> {
   return { companyId: who.companyId, developerId: who.developerId, name: who.name };
 }
 
-async function guarded<T>(run: () => Promise<T>): Promise<T | RouteAnswer> {
-  try { return await run(); }
-  catch (error) {
-    // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
-    const code = (error as { code?: unknown } | null)?.code;
-    return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
-  }
+async function guarded<T>(run: () => Promise<T>, companyId?: string): Promise<T | RouteAnswer> {
+  const done = await runNoted(run);
+  if ("value" in done) return done.value;
+  // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
+  const code = (done.error as { code?: unknown } | null)?.code;
+  // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
+  const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
+  if (said !== undefined) { console.log(JSON.stringify({ event: "cloud.key_check_unavailable", ...(companyId === undefined ? {} : { companyId }), provider: done.note.provider, kind: done.note.kind, ...(done.note.status === undefined ? {} : { status: done.note.status }) })); return reasoned(503, "RUNTIME_UNAVAILABLE", said.message, said.reason); }
+  return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
 }
 
 /** The company's learning cap and lessons switch from Cloud's company settings; null when this Cloud keeps none or they don't read. */
@@ -203,7 +206,7 @@ async function putKey(context: RouteContext): Promise<RouteAnswer> {
   const sourceId = learningSourceId(e.provider);
   const change = { iss: backend.issuer, cid: who.companyId, owner: LEARNING_AI_OWNER, requestId: e.requestId, expectedRevision: e.expectedRevision, actor: { id: who.developerId, role: "company_admin" as const } };
   const connected = current.sources.some((s) => s.sourceId === sourceId && s.hasKey);
-  const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId, key }) : backend.store.connect({ ...change, sourceId, provider: e.provider, key }));
+  const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId, key }) : backend.store.connect({ ...change, sourceId, provider: e.provider, key }), who.companyId);
   if (("status" in v)) return v;
   await audited(context, who, connected ? "learning_ai.key.rotated" : "learning_ai.key.connected", e.provider);
   return answer(context, who, v);

@@ -102,13 +102,25 @@ export function compareRebuilt(vendored: VendorRecord, rebuilt: VendorRecord): s
   return problems;
 }
 
+/**
+ * Puts `sha` of a Code repository into `clone`, and only if Code's reviewed mainline holds it: the mainline's history is fetched (commits and trees, no file contents yet) and the
+ * commit must be one of them. A commit that exists only on a fork or a side branch is never fetched by name, so the job cannot be satisfied by one (GitHub serves any commit of a
+ * fork by its sha). Throws VendorError when the commit is not on the branch.
+ */
+export function fetchMainlineCommit(clone: string, repository: string, sha: string, branch = "mainline"): void {
+  if (!SHA.test(sha)) throw new VendorError("the record's Code commit is not a full 40-character sha");
+  run("git", ["init", "-q"], clone);
+  run("git", ["fetch", "-q", "--no-tags", "--filter=blob:none", repository, `+refs/heads/${branch}:refs/remotes/origin/${branch}`], clone);
+  try { run("git", ["merge-base", "--is-ancestor", sha, `refs/remotes/origin/${branch}`], clone); }
+  catch { throw new VendorError(`Code commit ${sha} is not on ${branch}: the vendored package must be built from reviewed mainline code`); }
+  run("git", ["checkout", "-q", "--detach", sha], clone);
+}
+
 function verify(root: string): string[] {
   const { record } = readVendored(root);
   const clone = mkdtempSync(join(tmpdir(), "gateway-client-code-"));
   try {
-    run("git", ["init", "-q"], clone);
-    run("git", ["fetch", "-q", "--depth", "1", CODE_REPOSITORY, record.rovaraCodeSha], clone);
-    run("git", ["checkout", "-q", "FETCH_HEAD"], clone);
+    fetchMainlineCommit(clone, CODE_REPOSITORY, record.rovaraCodeSha);
     run(npm(), ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], clone);
     const out = buildFrom(clone, record.rovaraCodeSha);
     try { return compareRebuilt(record, JSON.parse(readFileSync(join(out, RECORD_FILE), "utf8")) as VendorRecord); } finally { rmSync(out, { recursive: true, force: true }); }
@@ -136,6 +148,8 @@ function update(root: string, codeRef: string, codeRepo: string): void {
   if (!SHA.test(codeRef)) throw new VendorError("--code-ref is the full 40-character commit sha");
   const clone = resolve(codeRepo);
   if (run("git", ["-C", clone, "cat-file", "-t", codeRef], root).trim() !== "commit") throw new VendorError("that clone does not hold the commit");
+  // Only reviewed mainline code is vendored (the same rule `verify` enforces in CI).
+  try { run("git", ["-C", clone, "merge-base", "--is-ancestor", codeRef, "origin/mainline"], root); } catch { throw new VendorError(`commit ${codeRef} is not on origin/mainline of that clone (fetch it first, and vendor only reviewed mainline code)`); }
   // Build from a clean checkout of the commit (a worktree), so the clone's own state never changes the bytes.
   const tree = mkdtempSync(join(tmpdir(), "gateway-client-update-"));
   try {

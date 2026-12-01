@@ -115,6 +115,17 @@ describe("Project AI: the project's own OpenAI-compatible address (a company adm
     expect((await w.call(pam, "DELETE", `${PATH}/endpoint`, write(1))).body.providers).toMatchObject({ endpoint: { connected: false } });
   });
 
+  it("takes 20 models with long names (a body over the 4 KiB the other routes allow), and still refuses a body over 20 KiB with the plain 'too large'", async () => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const models = Array.from({ length: 20 }, (_, i) => ({ name: `a-very-long-model-name-${String(i).padStart(2, "0")}-${"x".repeat(100)}`, price: { inputMicrosPerMTok: 3_000_000, outputMicrosPerMTok: 15_000_000 } }));
+    const big = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, endpoint({ models })));
+    expect(JSON.stringify(endpoint({ models })).length).toBeGreaterThan(4_096);
+    expect(big.status, big.raw).toBe(200);
+    const huge = await w.call(ada, "PUT", `${PATH}/endpoint`, write(1, endpoint({ models, padding: "p".repeat(21_000) })));
+    expect(huge.status).toBe(413);
+  });
+
   it("refuses an address that is not public https on 443, a model with no price or two, a Bedrock or OpenRouter catalog model, more than 20 models, and a bad price", async () => {
     const w = world();
     const ada = await w.signIn("ada");
@@ -149,6 +160,11 @@ describe("Project AI: stop words", () => {
     const w = world({ stops: rows({ source: "openrouter", scope: "project", stoppedAt: 1_800_000_000_000 }) });
     const paused = (await w.call(await w.signIn("pam"), "GET", PATH)).body.paused;
     expect(paused).toEqual({ source: "openrouter", scope: "project", since: 1_800_000_000_000, message: "AI is paused for this project. One call cost more than expected on OpenRouter. Other projects are not affected." });
+  });
+
+  it("two sources stopped at once: the words name the other too", async () => {
+    const w = world({ stops: rows({ source: "openrouter", scope: "project" }, { source: "bedrock_byo", scope: "project" }) });
+    expect(((await w.call(await w.signIn("pam"), "GET", PATH)).body.paused as { message: string }).message).toBe("AI is paused for this project. One call cost more than expected on OpenRouter. Other projects are not affected. It is also paused on your AWS Bedrock role.");
   });
 
   it("an older company-wide stop says it stops every project, and a project stop wins when both exist", async () => {

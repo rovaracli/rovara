@@ -91,3 +91,41 @@ it('connects the project\'s OpenAI-compatible address from the editor: the fence
  await waitFor(() => { expect(sent).toHaveLength(1); });
  expect((await screen.findByText('Address connected.')).getAttribute('role')).toBe('status');
 });
+
+// The live page keeps a pending-action entry in the browser's storage so a press whose outcome is unknown is never replayed. That entry must never hold what is private: an address,
+// a key, a role, a header (the address is sealed with the key and never shown).
+import { storableBody } from '../../../../packages/ui/src/screens/company-money-ai-read/action-host.js';
+it('keeps only what shows the press, never an address, key, role or header', () => {
+ const body = { requestId: 'r', expectedRevision: 3, baseUrl: 'https://litellm.example.com/v1', key: 'k', apiKey: 'k', headers: { authorization: 'x' }, roleArn: 'arn:aws:iam::123456789012:role/x', region: 'us-west-2', models: [{ name: 'm', price: { inputMicrosPerMTok: 1, outputMicrosPerMTok: 1 } }], provider: 'anthropic', calls: 4, costMicros: 5, approval: { selection: 's', inputsDigest: 'd', maxCalls: 1, maxCostMicros: 1 } };
+ expect(storableBody('/v1/app/projects/web/product-ai/endpoint', body)).toEqual({ requestId: 'r', expectedRevision: 3, provider: 'anthropic', calls: 4, costMicros: 5, approval: { selection: 's', inputsDigest: 'd', maxCalls: 1, maxCostMicros: 1 } });
+ // Other actions keep their fields (a name, a state, a budget) and lose the private names wherever they sit.
+ expect(storableBody('/v1/app/org/settings', { expectedVersion: 2, settings: { budgets: { learningMonthlyUsdMicros: 5, companyMonthlyUsdMicros: 9 }, hookUrl: 'https://x.example', nested: [{ apiToken: 't', fine: 1 }] } })).toEqual({ expectedVersion: 2, settings: { budgets: { learningMonthlyUsdMicros: 5, companyMonthlyUsdMicros: 9 }, nested: [{ fine: 1 }] } });
+});
+
+it.each([
+ ['endpoint', () => { fireEvent.change(screen.getByLabelText('AI provider'), { target: { value: 'endpoint' } }); }],
+ ['bedrock', () => { fireEvent.change(screen.getByLabelText('AI provider'), { target: { value: 'bedrock' } }); }],
+] as const)('an unconfirmed %s save leaves nothing private in the browser\'s storage', async (which, pick) => {
+ mount('/app/admin/product-ai?project=web', async r => {
+  if (r.path === '/v1/app/me') return { status: 200, body: identity };
+  if (r.path.includes('product-ai')) return r.method === 'GET' ? { status: 200, body: { ...product, canConnectEndpoint: true } } : { status: 503, body: {} };
+  return reply(r);
+ });
+ await screen.findByLabelText('AI provider'); pick();
+ const secret = `llm-${'k'.repeat(20)}`;
+ if (which === 'endpoint') {
+  fireEvent.change(await screen.findByLabelText('Address (https, port 443)'), { target: { value: 'https://litellm.example.com/v1' } });
+  fireEvent.change(screen.getByLabelText('Key'), { target: { value: secret } });
+  fireEvent.change(screen.getByLabelText('Models, one per line'), { target: { value: 'our-coder = $3 / $15' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect address' }));
+ } else {
+  fireEvent.change(await screen.findByLabelText('Bedrock region'), { target: { value: 'us-west-2' } });
+  fireEvent.change(screen.getByLabelText('Models, one per line: name = model id'), { target: { value: 'claude = us.anthropic.claude-sonnet-4-5-v1:0' } });
+  fireEvent.change(screen.getByLabelText('Bedrock role ARN'), { target: { value: 'arn:aws:iam::123456789012:role/rovara-web' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Test and save Bedrock' }));
+ }
+ await waitFor(() => { expect(Object.keys(localStorage).some(name => name.includes('product-ai'))).toBe(true); });
+ const stored = JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(name => [name, localStorage.getItem(name)])));
+ for (const forbidden of [secret, 'litellm.example.com', 'arn:aws:iam', 'our-coder', 'us.anthropic.claude']) expect(stored, forbidden).not.toContain(forbidden);
+ expect(stored).toContain('expectedRevision');
+});

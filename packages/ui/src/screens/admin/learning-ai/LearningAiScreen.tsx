@@ -29,7 +29,7 @@ const when = (ms: number) => viewerTime(new Date(ms), { day: "numeric", month: "
 export type CodingKeyChoice = LearningProvider | "vertex" | "none";
 export function CompanyKeyConnections({ choice, introduced = true }: { choice?: CodingKeyChoice; /** false: the caller's list already says what this is. */ introduced?: boolean } = {}) {
  const read = useAdminRead("learning-ai", LEARNING_AI_PATH, reader, { stable: true });
- return <section>{introduced && <p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Use Rovara's AI or connect your own: Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>}
+ return <section>{introduced && <p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Connect your own (Rovara's own AI needs no key): Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>}
   {read.isError && isNotConnected(read.error) && read.error instanceof ApiError && read.error.status === 501 ? <AdminSection title="Learning AI key"><NotConnected what="Learning AI keys" /></AdminSection>
    : <ReadSection read={read} label="Company AI keys">{settings => <Settings settings={settings} reload={() => { void read.refetch(); }} {...(choice === undefined ? {} : { choice })} />}</ReadSection>}
  </section>;

@@ -1,12 +1,13 @@
 // The vendored gateway client (scripts/gateway-client-vendor.ts, docs/gateway-client.md): Cloud holds one tarball of Rovara Code's package and no source of it.
 // The network check (`verify`: a rebuild from a public clone) runs in CI's own job; everything that needs no network is pinned here.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, cpSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { checkVendored, compareRebuilt, hoistLockEntry, PACKAGE_NAME, readVendored, VendorError, VENDOR_DIRECTORY, type VendorRecord } from "../../scripts/gateway-client-vendor.js";
+import { checkVendored, compareRebuilt, fetchMainlineCommit, hoistLockEntry, PACKAGE_NAME, readVendored, VendorError, VENDOR_DIRECTORY, type VendorRecord } from "../../scripts/gateway-client-vendor.js";
 
 const root = join(import.meta.dirname, "..", "..");
 const SOURCE = join(root, "packages/cloud-server/src");
@@ -118,6 +119,36 @@ describe("the vendored gateway client", () => {
       expect(Object.keys(after.packages)).toEqual(["", "node_modules/@aws/a", `node_modules/${PACKAGE_NAME}`, "node_modules/@radix-ui/number", "node_modules/zod"]);
       expect(after.packages[`node_modules/${PACKAGE_NAME}`]).toEqual(entry);
       expect(hoistLockEntry(path)).toBe(false);
+    } finally { rmSync(work, { recursive: true, force: true }); }
+  });
+
+  it("verify takes a Code commit only from mainline's history: a commit that exists on a side branch (a fork's, say) is refused, a mainline one is checked out", () => {
+    const work = mkdtempSync(join(tmpdir(), "vendor-mainline-"));
+    const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t.invalid", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } }).trim();
+    try {
+      const code = join(work, "code");
+      mkdirSync(code);
+      git(code, "init", "-q", "-b", "mainline");
+      writeFileSync(join(code, "a.txt"), "one");
+      git(code, "add", "a.txt"); git(code, "commit", "-q", "-m", "one");
+      const reviewed = git(code, "rev-parse", "HEAD");
+      writeFileSync(join(code, "a.txt"), "two");
+      git(code, "commit", "-q", "-am", "two");
+      git(code, "checkout", "-q", "-b", "fork-only", reviewed);
+      writeFileSync(join(code, "a.txt"), "planted");
+      git(code, "commit", "-q", "-am", "planted");
+      const planted = git(code, "rev-parse", "HEAD");
+      git(code, "checkout", "-q", "mainline");
+      // The planted commit exists in the repository (as a fork's would on GitHub) but is not on mainline.
+      const clean = join(work, "clone-a"); mkdirSync(clean);
+      fetchMainlineCommit(clean, code, reviewed);
+      expect(git(clean, "rev-parse", "HEAD")).toBe(reviewed);
+      expect(readFileSync(join(clean, "a.txt"), "utf8")).toBe("one");
+      const refused = join(work, "clone-b"); mkdirSync(refused);
+      expect(() => fetchMainlineCommit(refused, code, planted)).toThrow(/not on mainline/u);
+      expect(existsSync(join(refused, "a.txt"))).toBe(false);
+      const bad = join(work, "clone-c"); mkdirSync(bad);
+      expect(() => fetchMainlineCommit(bad, code, "main")).toThrow(VendorError);
     } finally { rmSync(work, { recursive: true, force: true }); }
   });
 });

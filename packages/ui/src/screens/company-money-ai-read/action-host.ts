@@ -23,6 +23,20 @@ const UNKNOWN = "Rovara didn't confirm this yet. Check the action outcome before
 const STALE = 'The information or your access changed. Load again before making a change.';
 const sharedPaths = new WeakMap<QueryClient, Map<string, Set<string>>>();
 /** Only parsed, secret-free projections enter the shared read fence. */
+/**
+ * What the pending-action entry in the browser's storage may hold of a request body. Anything secret or private never leaves memory: a key, an address or base URL, a role, a
+ * header, a token. For the project's AI settings only the fields the page needs to say what was pressed are kept (the request id, the revision, the provider, the eval budget and
+ * the approval); for every other action the same private names are dropped wherever they sit in the body.
+ */
+const PRODUCT_AI_KEPT = new Set(['requestId', 'expectedRevision', 'provider', 'calls', 'costMicros', 'approval']);
+const PRIVATE_NAMES = new Set(['credential', 'credentials', 'authorization', 'header', 'headers', 'baseurl', 'url', 'address', 'host', 'hostname', 'arn', 'rolearn', 'audience', 'serviceaccount', 'endpoint']);
+const isPrivateName = (name: string): boolean => PRIVATE_NAMES.has(name.toLowerCase()) || /(key|secret|token|password|url|address|host|arn)$/iu.test(name);
+export function storableBody(path: string, body: Record<string, unknown>): Record<string, unknown> {
+ const clean = (value: unknown): unknown => Array.isArray(value) ? value.map(clean) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).filter(([name]) => !isPrivateName(name)).map(([name, inner]) => [name, clean(inner)])) : value;
+ const kept = path.includes('/product-ai/') ? Object.fromEntries(Object.entries(body).filter(([name]) => PRODUCT_AI_KEPT.has(name))) : body;
+ return clean(kept) as Record<string, unknown>;
+}
+
 export function moneyAiActionHost(host: AppHost, client: QueryClient, context: AdminContext, active: () => boolean, changed: () => void) {
  const scope = `${context.orgId}:${context.developerId}`;
  let scopes = sharedPaths.get(client); if (!scopes) { scopes = new Map(); sharedPaths.set(client, scopes); }
@@ -100,6 +114,8 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
  /** A key change is observed when the read shows that provider's key connected (a PUT) or not (a DELETE): Google AI Studio is the top-level `key`, the others are named in `providers`. */
  function keyObserved(saved: ReturnType<typeof readProductAi>, provider: unknown, put: boolean): boolean {
   const named = typeof provider === 'string' && provider !== 'gemini' ? (saved.providers as Record<string, { connected: boolean } | undefined>)[provider] : undefined;
+  // Google AI Studio is the top-level `key`; any other name must be a provider the read lists, or the change is not observed.
+  if (typeof provider === 'string' && provider !== 'gemini' && named === undefined) return false;
   return (named === undefined ? saved.key.connected : named.connected) === put;
  }
  /** An approval is observed when the product read shows exactly the one that was sent (selection and inputs digest), or none after a withdraw. */
@@ -151,7 +167,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
    if (globalThis.localStorage.getItem(lockKey(path)) !== null) throw new Error(UNKNOWN);
    // Persist before any async work. Only a non-secret basis and target are stored;
    // keys remain write-only in memory and no uncertain request is ever replayed.
-   const body = Object.fromEntries(Object.entries(object(input.body)).filter(([key]) => key !== 'key'));
+   const body = storableBody(input.path, object(input.body));
    const entry = JSON.stringify({ requestId: body['requestId'] ?? crypto.randomUUID(), startedAt: new Date().toISOString(), path, basis: basis(shown.data), request: { method: input.method, path: input.path, body } });
    globalThis.localStorage.setItem(lockKey(path), entry);
    if (globalThis.localStorage.getItem(lockKey(path)) !== entry) throw new Error('Storage unavailable');

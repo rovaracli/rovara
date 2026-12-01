@@ -33,6 +33,7 @@ import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { PRODUCT_DEFAULT_CAPS } from "@preplabsai/rovara-gateway-client/product-keys";
 import { COMPANY_ID, companySettings } from "./company-store.js";
+import { keyCheckUnavailableWords, runNoted } from "./key-check-note.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "./learning-ai-routes.js";
 import { BEDROCK_ANSWERS, BEDROCK_ROLE_ARN, BEDROCK_WORDS, choiceKeys, choiceOf, connectionKey, type BedrockBackend } from "./bedrock-byo-routes.js";
@@ -92,6 +93,7 @@ export const PRODUCT_AI_VERTEX_SOURCE_ID = "src_vertex";
 export const PRODUCT_AI_APPROVER_PROVIDER = "rovara-code";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const BODY_BYTES_MAX = 4_096;
+const ENDPOINT_BODY_BYTES_MAX = 20_480;
 /** The token-key providers a project connects (AI-STORES V3-5); each is one source per project, `src_<provider>`. Vertex, Bedrock and the address have their own forms. */
 export const PROJECT_KEY_PROVIDERS = ["gemini", "anthropic", "openai", "openrouter"] as const;
 type ProjectKeyProvider = typeof PROJECT_KEY_PROVIDERS[number];
@@ -242,8 +244,10 @@ export function pausedWords(stops: ProjectStop[] | null): { source: string; scop
   // A project's own stop first: it is the one a person can act on.
   const stop = stops.find((s) => s.scope === "project") ?? stops[0];
   if (stop === undefined) return null;
+  // Both sources stopped at once: say so, so clearing one does not look like the end of it.
+  const others = [...new Set(stops.filter((s) => s.source !== stop.source).map((s) => SOURCE_NAMES[s.source]))];
   const message = stop.scope === "project"
-    ? `AI is paused for this project. One call cost more than expected on ${SOURCE_NAMES[stop.source]}. Other projects are not affected.`
+    ? `AI is paused for this project. One call cost more than expected on ${SOURCE_NAMES[stop.source]}. Other projects are not affected.${others.length === 0 ? "" : ` It is also paused on ${others.join(" and ")}.`}`
     : `AI on ${SOURCE_NAMES[stop.source]} is paused for every project by an older stop. Rovara support clears it.`;
   return { source: stop.source, scope: stop.scope, ...(stop.stoppedAt === undefined ? {} : { since: stop.stoppedAt }), message };
 }
@@ -263,8 +267,8 @@ function bedrockView(v: ProductAiView) {
 }
 
 /** Reads the write's envelope: a request id (replay-safe in the store) and the revision the person saw. */
-function envelope(context: RouteContext, keys: readonly string[], optional: readonly string[] = []): { body: Record<string, unknown>; requestId: string; expectedRevision: number } | RouteAnswer {
-  if (Buffer.byteLength(JSON.stringify(context.body) ?? "", "utf8") > BODY_BYTES_MAX) return WORDS.tooLarge;
+function envelope(context: RouteContext, keys: readonly string[], optional: readonly string[] = [], maxBytes = BODY_BYTES_MAX): { body: Record<string, unknown>; requestId: string; expectedRevision: number } | RouteAnswer {
+  if (Buffer.byteLength(JSON.stringify(context.body) ?? "", "utf8") > maxBytes) return WORDS.tooLarge;
   const body = record(context.body);
   if (body === undefined || !keys.concat(["requestId", "expectedRevision"]).every((k) => Object.hasOwn(body, k)) || !Object.keys(body).every((k) => k === "requestId" || k === "expectedRevision" || keys.includes(k) || optional.includes(k))) return WORDS.invalid;
   if (typeof body.requestId !== "string" || !UUID.test(body.requestId) || !whole(body.expectedRevision)) return WORDS.invalid;
@@ -272,13 +276,15 @@ function envelope(context: RouteContext, keys: readonly string[], optional: read
 }
 
 async function guarded(w: Who, run: () => Promise<ProductAiView>, answers: Partial<Record<ProductAiErrorCode, RouteAnswer>> = {}): Promise<ProductAiView | RouteAnswer> {
-  try { return await run(); }
-  catch (error) {
-    // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
-    const code = (error as { code?: unknown } | null)?.code;
-    if (typeof code === "string" && Object.hasOwn(answers, code)) return answers[code as ProductAiErrorCode]!;
-    return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
-  }
+  const done = await runNoted(run);
+  if ("value" in done) return done.value;
+  // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
+  const code = (done.error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && Object.hasOwn(answers, code)) return answers[code as ProductAiErrorCode]!;
+  // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
+  const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
+  if (said !== undefined) { console.log(JSON.stringify({ event: "cloud.key_check_unavailable", companyId: w.companyId, provider: done.note.provider, kind: done.note.kind, ...(done.note.status === undefined ? {} : { status: done.note.status }) })); return refusal(503, "RUNTIME_UNAVAILABLE", said.message, said.reason); }
+  return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
 }
 async function audited(context: RouteContext, w: Who, action: CloudAuditAction, provider?: string): Promise<void> {
   if (context.audit === undefined) return;
@@ -364,7 +370,8 @@ async function putEndpoint(context: RouteContext): Promise<RouteAnswer> {
   if ("status" in w) return w;
   // The app's prompts go to this host: a company admin alone connects or replaces it (the store enforces the same rule).
   if (w.role !== "company_admin") return WORDS.endpointAdminOnly;
-  const e = envelope(context, ["baseUrl", "key", "models"]);
+  // 20 models with long names, an address and a key: the sealed connection itself may be 16 KiB, so this route reads that much of the body.
+  const e = envelope(context, ["baseUrl", "key", "models"], [], ENDPOINT_BODY_BYTES_MAX);
   if ("status" in e) return e;
   const text = endpointText(e.body);
   if (text === undefined) return WORDS.endpointInvalid;

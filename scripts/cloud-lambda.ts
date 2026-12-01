@@ -25,7 +25,7 @@ import { Dynamo } from "@preplabsai/rovara-gateway-client/dynamo";
 import { DynamoProductKeyTable } from "@preplabsai/rovara-gateway-client/dynamo-product-keys";
 import { ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
 import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "@preplabsai/rovara-gateway-client/service-call-client";
-import { providerKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
+import { observedKeyCheck } from "../packages/cloud-server/src/key-check-note.js";
 import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "@preplabsai/rovara-gateway-client/bedrock-byo";
 import { ROVARA_AI_US_MODELS } from "@preplabsai/rovara-gateway-client/rovara-ai-models";
 import type { BedrockBackend } from "../packages/cloud-server/src/index.js";
@@ -52,7 +52,7 @@ export function productAiStore(env: Readonly<Record<string, string | undefined>>
     table: new DynamoProductKeyTable(new Dynamo({ region, credentials }), table!),
     sealer: new ProductKeySealer(kmsProductKeyService(kms, key!)), fingerprint: kmsFingerprinter(kms, macKey!), providers: ["gemini", "vertex", "anthropic", "openai", "bedrock", "openrouter", "endpoint"],
     // Every token key (OpenAI, OpenRouter, Anthropic, Gemini) is tested with one free call to its provider before it is sealed (this function reaches the internet).
-    keyCheck: providerKeyCheck(),
+    keyCheck: observedKeyCheck(),
     ...(gateway === undefined ? {} : {
       vertexCheck: gatewayVertexCheck({ address: gateway, issuer: `${env.ROVARA_CODE_URL ?? ""}/v1/auth`, kms, macKeyId: macKey! }),
       // DEC 238: the gateway tests a company's Bedrock role (only it may assume the broker); without it a connect answers unavailable.

@@ -153,3 +153,34 @@ describe("Coding AI: the one list and its picker", () => {
   } finally { f.close(); }
  });
 });
+
+describe("Coding AI: a key test that could not be done", () => {
+ const unreachable = "Rovara couldn't reach Anthropic to test this key, so nothing was saved. This is a connection problem from Rovara to Anthropic, not a problem with your key. Try again in a moment.";
+ const refusal = (status: number, reason?: string) => ({ status, body: { error: { code: status === 503 ? "RUNTIME_UNAVAILABLE" : "CONFIG_INVALID", message: reason === undefined ? "Learning AI keys are unavailable right now. Try again." : unreachable, ...(reason === undefined ? {} : { reason }) } } });
+
+ it("says Rovara could not reach the provider, and releases the page: nothing was saved, so no 'not confirmed' hold", async () => {
+  const sent: ApiRequest[] = [];
+  const f = mount("/app/admin/learning-ai", (r) => { if (r.method === "PUT") { sent.push(r); return refusal(503, "provider_unreachable"); } return { status: 200, body: view() }; });
+  try {
+   fireEvent.change(await screen.findByLabelText("Paste the Anthropic key"), { target: { value: `sk-ant-${"Zq".repeat(20)}` } });
+   fireEvent.click(screen.getByRole("button", { name: "Connect key" }));
+   expect((await screen.findAllByText(unreachable)).length).toBeGreaterThan(0);
+   expect(screen.queryByText(/didn't confirm/u)).toBeNull();
+   expect(screen.queryByRole("button", { name: /Continue with these settings/u })).toBeNull();
+   expect(sent).toHaveLength(1);
+   // The page is free to try again at once (the key field is empty again: a key is sent once and never kept).
+   fireEvent.change(screen.getByLabelText("Paste the Anthropic key"), { target: { value: `sk-ant-${"Yp".repeat(20)}` } });
+   fireEvent.click(screen.getByRole("button", { name: "Connect key" }));
+   await waitFor(() => { expect(sent).toHaveLength(2); });
+  } finally { f.close(); }
+ });
+
+ it("a plain 503 with no reason is still an unknown outcome and holds the page, as before", async () => {
+  const f = mount("/app/admin/learning-ai", (r) => (r.method === "PUT" ? refusal(503) : { status: 200, body: view() }));
+  try {
+   fireEvent.change(await screen.findByLabelText("Paste the Anthropic key"), { target: { value: `sk-ant-${"Zq".repeat(20)}` } });
+   fireEvent.click(screen.getByRole("button", { name: "Connect key" }));
+   expect((await screen.findAllByText(/hasn't been confirmed|didn't confirm|isn't confirmed/u)).length).toBeGreaterThan(0);
+  } finally { f.close(); }
+ });
+});

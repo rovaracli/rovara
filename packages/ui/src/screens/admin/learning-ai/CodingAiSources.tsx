@@ -41,7 +41,7 @@ export function CodingAiSources() {
  const keyChoice: CodingKeyChoice = choice === "bedrock" || choice === "endpoint" ? "none" : choice;
  return <section aria-label="AI for coding">
   <h3>AI for coding</h3>
-  <p>Rovara's agents use this to write, review and test code in every project. Use Rovara's AI or connect your own. These sources are never used for your projects' own AI calls: that is <Link to="/app/admin/product-ai">AI for this app</Link>.</p>
+  <p>Rovara's agents use this to write, review and test code in every project. Connect your own AI here; Rovara's own AI needs no key and is chosen in the source order. These sources are never used for your projects' own AI calls: that is <Link to="/app/admin/product-ai">AI for this app</Link>.</p>
   <DataTable caption="Coding AI sources" rows={rows} rowKey={row => row.value} columns={[
    { key: "source", title: "Source", render: row => row.source },
    { key: "status", title: "Status", render: row => row.status },
