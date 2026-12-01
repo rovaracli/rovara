@@ -4,6 +4,8 @@ import type { AppHost, RealtimeSocket } from "../host.js";
 import { ApiError } from "../api/errors.js";
 /** While a server offers no live updates (its token route answers 404), how often the screen reads itself again instead. */
 export const REALTIME_OFF_REFRESH_MS = 30_000;
+/** Hosts whose token route said "not found" (no live updates): later screens of the same page load go straight to reading again now and then, and never ask a second time. A reload asks again. */
+const withoutLiveUpdates = new WeakSet<AppHost>();
 export function createRealtimeClient(host: AppHost, options: { onNotice: (notice: RealtimeNotice) => void; onStatus: (status: string) => void; onReset?: () => void }) {
  let running = false, generation = 0, attempt = 0, socket: RealtimeSocket | undefined, token = "", org: OrgId | undefined, ready = false, cursor: string | undefined;
  let retryTimer: ReturnType<typeof setTimeout> | undefined, refreshTimer: ReturnType<typeof setTimeout> | undefined, aliveTimer: ReturnType<typeof setTimeout> | undefined, offTimer: ReturnType<typeof setInterval> | undefined;
@@ -33,6 +35,7 @@ export function createRealtimeClient(host: AppHost, options: { onNotice: (notice
  function subscribe(channel: string) { if (!ready || subscriptions.has(channel)) return;const id = String(++serial);subscriptions.set(channel, id);socket?.send(JSON.stringify({ type: "subscribe", id, channel, authorization: { Authorization: token } })); }
  async function connect() {
  if (!running) return;const version = ++generation;disconnect();
+ if (withoutLiveUpdates.has(host)) { off();return; }
  try {
  const answer = RealtimeTokenResponseReaderSchema.parse(await host.realtimeToken());if (!running || version !== generation) return;
  const endpoint = new URL(answer.endpoint), user = parseRealtimeChannel(answer.channels.user);const remaining = Date.parse(answer.expiresAt) - Date.now() - REALTIME_REFRESH_BEFORE_SECONDS * 1000;
@@ -51,7 +54,7 @@ export function createRealtimeClient(host: AppHost, options: { onNotice: (notice
  } catch { /* malformed frame */ }
  }));
  refreshTimer = setTimeout(() => { void connect(); }, remaining);
- } catch (error) { if (running && generation === version) { if (error instanceof ApiError && error.status === 404) off();else retry(); } }
+ } catch (error) { if (running && generation === version) { if (error instanceof ApiError && error.status === 404) { withoutLiveUpdates.add(host);off(); } else retry(); } }
  }
  return {
  start() { if (running) return;running = true;options.onStatus("connecting");void connect(); },

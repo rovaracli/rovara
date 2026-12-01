@@ -27,7 +27,15 @@ export function createAgentApi(host: AppHost) {
  };
 }
 export function useAgentApi() { const host = useAppHost();return useMemo(() => createAgentApi(host), [host]); }
-export function useAgents(scope: AgentScope, project?: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agents", scope, project], enabled, queryFn: () => api.list(scope, project) }); }
+/** Hosts whose Cloud has no project workflow list yet (it answers 501): a later screen of the same page load does not ask again. A reload asks again. */
+const projectListNotServed = new WeakSet<AppHost>();
+export function useAgents(scope: AgentScope, project?: string, enabled = true) {
+ const host = useAppHost(), api = useAgentApi();
+ return useQuery({ queryKey: ["agents", scope, project], enabled: enabled && !(project !== undefined && projectListNotServed.has(host)), queryFn: async () => {
+  try { return await api.list(scope, project); }
+  catch (failure) { if (project !== undefined && failure instanceof ApiError && failure.status === 501) projectListNotServed.add(host);throw failure; }
+ } });
+}
 export function useAgent(id?: string) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id], enabled: id !== undefined, queryFn: () => api.read(id!) }); }
 export function useAgentSpend(id: string, month: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id, "spend", month], enabled, queryFn: () => api.spend(id, month) }); }
 export function useAgentVersions(id: string, enabled = true) { const api = useAgentApi();return useQuery({ queryKey: ["agent", id, "versions"], enabled, queryFn: () => api.versions(id) }); }

@@ -2,10 +2,57 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 
 // Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
 
-/** A step's worker name as words: `plan_critic` reads "Plan critic". */
-export function stepWords(label: string): string {
- const words = label.replace(/[_-]+/gu, " ").trim();
- return words === "" ? label : words.charAt(0).toUpperCase() + words.slice(1);
+/** The steps Rovara runs for every task, in the words a person uses. Any other step reads as its own name with the underscores gone. */
+const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", task: "Working on the task", plan_critic: "Checking the plan" };
+/** A step's worker name as words: `plan_critic` reads "Checking the plan", an unlisted `deploy_check` reads "Deploy check". */
+export function stepWords(label: string): string { return STEP_NAMES[label.trim().toLowerCase()] ?? spaced(label); }
+/** A worker or tool name with its underscores gone and a capital first letter. */
+function spaced(name: string): string {
+ const words = name.replace(/[_-]+/gu, " ").trim();
+ return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const STATUS_NAMES: Readonly<Record<string, string>> = { accepted: "waiting to start", queued: "waiting to start", running: "running", succeeded: "done", failed: "failed", cancelled: "stopped", canceled: "stopped" };
+/** A step's status as a person says it: `ACCEPTED` reads "waiting to start", `SUCCEEDED` reads "done". */
+export function statusWords(status: string): string {
+ const lower = status.trim().toLowerCase();
+ return STATUS_NAMES[lower] ?? lower.replace(/[_-]+/gu, " ");
+}
+
+/** A note Rovara wrote for its engineers (what it could or could not read of the repository), not for the person: it stays behind a "Technical note" fold. */
+export const isTechnicalNote = (text: string): boolean => /\bbase commit\b|\bcontext file\b|\brule files\b/iu.test(text);
+
+/**
+ * A note as the person reads it. Rovara Code before the plain wording said "The plan could not be read; the agent is asked to answer again." with no reason; saved activity still has those lines.
+ */
+export function plainNote(text: string): string {
+ const read = /^The (plan check|plan|diagnosis|proposal|spec) could not be read; the agent is asked to answer again\.$/u.exec(text.trim());
+ return read === null ? text : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
+}
+
+/** One part of an agent's message: prose to read, or a block (a plan as JSON, a long listing) that stays folded behind its label. */
+export type MessagePart = { kind: "prose"; text: string } | { kind: "folded"; label: string; text: string };
+const FENCE = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/gu;
+const foldLabel = (info: string): string => (/^agentx-plan\b/iu.test(info.trim()) ? "The plan, as the agent wrote it" : /^agentx-/iu.test(info.trim()) ? "What the agent wrote for Rovara" : "Code the agent wrote");
+/**
+ * An agent's message split so what the person reads is prose: a fenced block of more than one line (the plan's JSON above all) folds behind a label, and a message that is only JSON folds whole.
+ * A short code block (one line) stays where it is.
+ */
+export function messageParts(text: string): MessagePart[] {
+ if (/^\s*[{[]/u.test(text) && text.trim().length > 120 && !text.includes("```")) return [{ kind: "folded", label: "What the agent wrote for Rovara", text }];
+ const parts: MessagePart[] = [];
+ let last = 0;
+ for (const match of text.matchAll(FENCE)) {
+  const body = match[2] ?? "";
+  if (!body.trim().includes("\n")) continue;
+  const before = text.slice(last, match.index).trim();
+  if (before !== "") parts.push({ kind: "prose", text: before });
+  parts.push({ kind: "folded", label: foldLabel(match[1] ?? ""), text: body.trimEnd() });
+  last = match.index + match[0].length;
+ }
+ const rest = text.slice(last).trim();
+ if (rest !== "" || parts.length === 0) parts.push({ kind: "prose", text: last === 0 ? text : rest });
+ return parts;
 }
 
 /** The repositories a task is known to work in, by the folder name the agent's workspace keeps each under (`repo/<name>/`): name to "owner/name" (undefined when only the folder is known). */
@@ -77,7 +124,7 @@ export function toolSummary(name: string, args: string, repos: RepoNames = NO_RE
  if (SEARCH.has(key)) { const pattern = field(args, ["pattern", "query"]); return pattern === undefined ? "Searched the code" : "Searched for " + short(pattern); }
  const submitted = /^submit[\s_-]+(.+)$/u.exec(key)?.[1];
  if (submitted !== undefined) return "Submitted the " + submitted.replace(/[_-]+/gu, " ").trim();
- return "Used " + stepWords(key).toLowerCase();
+ return "Used " + spaced(key).toLowerCase();
 }
 
 /** Text that is a JSON object or array (what a tool call's arguments and result are made of). */

@@ -23,7 +23,7 @@ const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ s
 const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
 const ENTRIES = ["page", "compact"] as const;
 type Entry = (typeof ENTRIES)[number];
-type Options = { initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
+type Options = { rosterStatus?: number; initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
 
 function mount(entry: Entry, options: Options = {}) {
  const overview = options.overview ?? projectFixture();
@@ -32,7 +32,7 @@ function mount(entry: Entry, options: Options = {}) {
   if (request.method === "GET") {
    if (path === "/v1/app/me") return { status: 200, body: meFixture() };
    if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-   if (path.startsWith("/v1/app/agents?")) return { status: 200, body: options.roster ?? agentDirectory() };
+   if (path.startsWith("/v1/app/agents?")) return { status: options.rosterStatus ?? 200, body: options.roster ?? agentDirectory() };
    if (path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: "active", latestRevision: 1, repositories: [], myRole: overview.you.canStartWork ? "contributor" : "viewer", setup: { status: "ready" } })) } };
    if (path.endsWith("/machine-size")) return { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } };
    if (path.endsWith("/setup-agent/limits")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
@@ -269,3 +269,29 @@ it("the text field never points at an element that is not drawn", async () => {
  for (const id of (field.getAttribute("aria-describedby") ?? "").split(/\s+/u).filter(Boolean)) expect(document.getElementById(id), id).not.toBeNull();
  f.close();
 });
+
+// UX-GAPS-1: Start showed only a spinner for seconds, and the cost estimate came late with no word that it was coming.
+it("compact: says what Start is doing while the work starts, and that the cost estimate is being worked out", async () => {
+ let release: (() => void) | undefined, releaseEstimate: (() => void) | undefined;
+ const f = mount("compact", {
+  reply: request => request.path.endsWith("/code/suggest") ? NOT_SET_UP : new Promise<ApiResponse>(resolve => { release = () => { resolve(started()); }; }),
+  preview: () => new Promise<ApiResponse>(resolve => { releaseEstimate = () => { resolve({ status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } }); }; }),
+ });
+ await type("Fix the typo");
+ expect((await screen.findByTestId("start-estimating")).textContent).toBe("Working out the cost estimate.");
+ releaseEstimate!();
+ await waitFor(() => expect(screen.queryByTestId("start-estimating")).toBeNull());
+ fireEvent.click(submit());
+ expect((await screen.findByTestId("start-working")).textContent).toBe("Starting your task. This can take a few seconds.");
+ release!();
+ await waitFor(() => expect(screen.queryByTestId("start-working")).toBeNull());
+ f.close();
+});
+
+it("compact: a Cloud with no project workflow list (501) is asked once per page load, and the box still starts work", async () => {
+ const f = mount("compact", { rosterStatus: 501, roster: { error: { code: "NOT_ON_CODE_YET", message: "A project's agent list isn't available yet." } } });
+ await type("Fix the typo");
+ await waitFor(() => expect(f.request.mock.calls.filter(([request]) => request.path.startsWith("/v1/app/agents?")).length).toBe(1));
+ expect(screen.queryByRole("combobox", { name: /^Workflow/u })).toBeNull();
+ expect(submit().disabled).toBe(false);
+ f.close();});

@@ -2,9 +2,11 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { viewerTime } from "../../../design/viewer-time.js";
-import { stepWords } from "./rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "./rail-words.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 
+/** Where the agent's long or technical text sits, folded, in the stream. */
+const FOLD = "rv-stream-fold";
 const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? "" : viewerTime(at, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
 
 /**
@@ -15,14 +17,17 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
 export function StreamActivityItem({ item }: { item: SessionActivityItem }) {
  const time = clock(item.at), title = time === "" ? undefined : time;
  switch (item.kind) {
-  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <VisibleText text={item.status.toLowerCase()} /></span>}</li>;
+  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <VisibleText text={statusWords(item.status)} /></span>}</li>;
   case "message":
-   if (item.role === "user") return <li className="rv-stream-fold" data-kind="given" title={title}><details><summary>Instructions given to the agent</summary><pre><VisibleText text={item.text} /></pre></details></li>;
+   if (item.role === "user") return <li className={FOLD} data-kind="given" title={title}><details><summary>Instructions given to the agent</summary><pre><VisibleText text={item.text} /></pre></details></li>;
    return <li className="rv-stream-say" data-kind="message" title={title}>
-    {item.thinking !== undefined && item.thinking !== "" && <details className="rv-stream-fold"><summary>Thought</summary><pre><VisibleText text={item.thinking} /></pre></details>}
-    {item.text !== "" && <SafeMarkdown markdown={item.text} />}
+    {item.thinking !== undefined && item.thinking !== "" && <details className={FOLD}><summary>Thought</summary><pre><VisibleText text={item.thinking} /></pre></details>}
+    {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
+     : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;
   case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} /></li>;
-  default: return <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.text} /></li>;
+  default: return item.kind === "note" && isTechnicalNote(item.text)
+   ? <li className={FOLD} data-kind="note" title={title}><details><summary>Technical note</summary><pre><VisibleText text={item.text} /></pre></details></li>
+   : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></li>;
  }
 }

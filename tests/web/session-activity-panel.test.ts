@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import type { ActivityEvent, ActivityOperation } from "@agentx/contracts/web";
 import { ACTIVITY_EVENTS_KEPT, ActivityPanel, keepEvents, nextWait, withEveryStep } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { projectActivity } from "../../packages/cloud-server/src/session-activity-routes.js";
 import { renderUi } from "./support/render.js";
@@ -48,13 +49,13 @@ describe("What the agent is doing", () => {
     expect(asked).toEqual([null, RECORDED[0]!.cursor!]);
     const log = screen.getByTestId("activity-log");
     const steps = [...log.querySelectorAll("h4")].map(step => step.textContent);
-    expect(steps[0]).toBe("prepare · succeeded");
-    expect(steps).toContain("plan_critic · succeeded");
+    expect(steps[0]).toBe("Getting the project ready · done");
+    expect(steps).toContain("Checking the plan · done");
     expect(log.querySelectorAll('[data-kind="tool"][data-status="done"]').length).toBeGreaterThan(10);
     expect(log.querySelectorAll('[data-kind="tool"][data-status="running"]').length).toBe(0);
     expect(log.querySelectorAll('[data-kind="message"]').length).toBeGreaterThan(5);
     // A heading for every step, including the one that sent no events (prepare), in the order they ran.
-    expect(steps).toEqual(RECORDED[1]!.operations.map(operation => `${operation.step ?? operation.kind} · ${operation.status.toLowerCase()}`));
+    expect(steps).toEqual(RECORDED[1]!.operations.map(operation => `${stepWords(operation.step ?? operation.kind)} · ${statusWords(operation.status)}`));
     // What the agent was given (a long prompt) starts collapsed.
     const given = log.querySelector('[data-kind="given"] details');
     expect(given).not.toBeNull();
@@ -113,7 +114,7 @@ describe("What the agent is doing", () => {
     const tools = screen.getByTestId("activity-log").querySelectorAll('[data-kind="tool"]');
     expect(tools).toHaveLength(1);
     expect(tools[0]!.getAttribute("data-status")).toBe("done");
-    expect(screen.getByTestId("activity-log").querySelector("h4")!.textContent).toBe("build · succeeded");
+    expect(screen.getByTestId("activity-log").querySelector("h4")!.textContent).toBe("Build · done");
     expect(asked).toEqual([null, "c1"]);
     await new Promise(resolve => setTimeout(resolve, 1_200));
     expect(f.request).toHaveBeenCalledTimes(2);

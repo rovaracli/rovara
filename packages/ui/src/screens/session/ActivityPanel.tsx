@@ -8,6 +8,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
+import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "./stream/rail-words.js";
 
 /** The most events the panel keeps; the oldest go first (a tool whose start went still shows how it ended). */
 export const ACTIVITY_EVENTS_KEPT = 5_000;
@@ -63,28 +64,29 @@ const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1
 const TOOL_WORDS = { running: "Running", done: "Done", failed: "Failed" } as const;
 
 /** A text that may be long: inline when short, else collapsed behind its label. Always text, never markup. */
-export function Long({ label, text, className }: { label: string; text: string; className?: string }) {
+export function Long({ label, text, className, folded = false }: { label: string; text: string; className?: string; folded?: boolean }) {
  if (text === "") return null;
- if (short(text)) return <div className={"rv-activity-inline " + (className ?? "")}><span className="rv-muted">{label}</span> <code><VisibleText text={text} /></code></div>;
+ if (short(text) && !folded) return <div className={"rv-activity-inline " + (className ?? "")}><span className="rv-muted">{label}</span> <code><VisibleText text={text} /></code></div>;
  return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
 }
 
 function Item({ item }: { item: SessionActivityItem }) {
  const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>;
  switch (item.kind) {
-  case "step": return <h4 className="rv-activity-step"><VisibleText text={item.label} />{item.status !== undefined && <span className="rv-muted"> · <VisibleText text={item.status.toLowerCase()} /></span>}</h4>;
+  case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <VisibleText text={statusWords(item.status)} /></span>}</h4>;
   case "message":
    if (item.role === "user") return <div className="rv-activity-row" data-kind="given">{at}<Long label="Given to the agent" text={item.text} /></div>;
    return <div className="rv-activity-row" data-kind="message">{at}<div className="rv-activity-body">
     {item.thinking !== undefined && <details className="rv-activity-more rv-activity-thinking"><summary><span className="rv-muted">Thinking</span></summary><pre className="rv-activity-pre"><VisibleText text={item.thinking} /></pre></details>}
-    {item.text !== "" && <p className="rv-activity-text"><VisibleText text={item.text} /></p>}
+    {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <p key={index} className="rv-activity-text"><VisibleText text={part.text} /></p> : <Long key={index} label={part.label} text={part.text} />)}
    </div></div>;
   case "tool": return <div className="rv-activity-row" data-kind="tool" data-status={item.status}>{at}<div className="rv-activity-body">
    <div className="rv-activity-tool"><code><VisibleText text={item.name} /></code> <span className="rv-activity-tool-status">{TOOL_WORDS[item.status]}{item.durationMs === undefined ? "" : ` · ${took(item.durationMs)}`}</span></div>
    <Long label="Arguments" text={item.args} />
    {item.result !== undefined && <Long label={item.status === "failed" ? "Error" : "Result"} text={item.result} />}
   </div></div>;
-  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}<p className="rv-activity-text"><VisibleText text={item.text} /></p></div>;
+  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label="Technical note" text={item.text} folded />
+   : <p className="rv-activity-text"><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></p>}</div>;
  }
 }
 
@@ -123,7 +125,8 @@ export function useSessionActivity(id: string, visible: boolean) {
   return () => { gone = true;if (timer !== undefined) clearTimeout(timer); };
  }, [api, id, visible, ended, stopped, retry]);
 
- const items = useMemo(() => withEveryStep(sessionActivityView(state.events, state.operations), state.operations), [state.events, state.operations]);
+ // A step's own status ("Step running.") is on its heading already; the line itself says nothing a person needs.
+ const items = useMemo(() => withEveryStep(sessionActivityView(state.events, state.operations).filter(item => item.kind !== "status"), state.operations), [state.events, state.operations]);
  const again = useCallback(() => { setState(old => ({ ...old, trouble: "none" }));setRetry(n => n + 1); }, []);
  return { state, items, ended, retry: again };
 }
