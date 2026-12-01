@@ -89,7 +89,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
 /**
  * One decision, with its evidence on the front. Friction follows the card's own flags, which the SERVER also enforces:
  * low: Approve is one tap (or a swipe on a phone); medium: Approve stays disabled until the evidence panel (the detail the front does not carry) was opened and the server recorded it for THIS digest;
- * high: no Approve on a list (only "Open to decide", which opens the task); on the task page a high CODING PLAN is decided on its card like a medium one (Code's `highOnCard`): Approve waits for the evidence to be
+ * high: no Approve on a list (only "Open to decide", which opens the task); on the task page a high plan, requirements or design card is decided on its card like a medium one (Code's `highOnCard`): Approve waits for the evidence to be
  * opened and recorded, never swipes and is never pinned. Any other high card is only opened.
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
@@ -133,8 +133,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  useEffect(() => { if (!sentUnconfirmed || registerChip === undefined) return;registerChip("checking");return () => { registerChip(undefined); }; }, [sentUnconfirmed, registerChip]);
  const touch = useRef<{ x: number; y: number } | undefined>(undefined);
  const target = decisionOpenTarget(card, host.origin);
- // A high coding plan is decided on its card on the task page (see `decidedOnItsCard`); everywhere else a high card only opens the task.
- const onCard = page !== undefined && tabs === undefined && decidedOnItsCard(card), highOnList = card.risk === "high" && !onCard;
+ // A high coding plan, requirements or design document is decided on its card on the task page (see `decidedOnItsCard`); everywhere else a high card only opens the task.
+ const onCard = page !== undefined && decidedOnItsCard(card), highOnList = card.risk === "high" && !onCard;
  const canApprove = onCard ? mayApproveOnTaskPage(card) : mayApproveHere(card);
  // `?decision=<card id>` on the task page names this card: it is scrolled into view and marked.
  const focused = new URLSearchParams(useLocation().search).get(DECISION_FOCUS_PARAM) === card.id, frameId = "decision-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_");

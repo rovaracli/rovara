@@ -62,15 +62,15 @@ export function mayApproveHere(card: ReadDecisionCard): boolean {
 }
 
 /**
- * A high-risk coding plan is decided on its card on the task page (Code mounts `highOnCard` for the workflow documents): the card carries no approve action, and Code takes the approve only after the
+ * A high-risk coding plan, requirements or design document is decided on its card on the task page (Code mounts `highOnCard` for the workflow documents): the card carries no approve action, and Code takes the approve only after the
  * evidence was opened and recorded for the digest shown (`evidenceFirstOnHigh`). Only the task page offers it (DecisionCard asks for the task-page scope); Home and the lists still only open the task.
  */
-export const decidedOnItsCard = (card: ReadDecisionCard): boolean => card.risk === "high" && card.kind === "approve_plan" && /^approve_plan:[A-Za-z0-9_-]{1,150}$/u.test(card.id);
+export const decidedOnItsCard = (card: ReadDecisionCard): boolean => card.risk === "high" && (card.kind === "approve_plan" || card.kind === "approve_requirements" || card.kind === "approve_design") && card.id.startsWith(card.kind + ":") && /^[a-z_]{1,40}:[A-Za-z0-9_-]{1,150}$/u.test(card.id);
 /** The route Code takes the approve of a card decided on its card at (the card names none). */
 const onCardApprovePath = (card: ReadDecisionCard): string => "/v1/app/decisions/" + card.id.replace(":", "/") + "/approve";
 /** Whether the task page may offer Approve: the card's own approve action, or a high plan that is decided on its card. */
 export const mayApproveOnTaskPage = (card: ReadDecisionCard): boolean => mayApproveHere(card) || decidedOnItsCard(card);
-/** Whether the task page may offer Request changes: as `mayRequestChangesHere`, and on a high plan whose card carries the action. */
+/** Whether the task page may offer Request changes: as `mayRequestChangesHere`, and on a high document card whose card carries the action. */
 export const mayRequestChangesOnTaskPage = (card: ReadDecisionCard): boolean => mayRequestChangesHere(card) || (decidedOnItsCard(card) && decisionActionPath(card, "request_changes") !== undefined);
 
 /** Whether the card offers Request changes here: its own action at the exact route this app knows, never on a high card (the server decides those on their own page). */
