@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { effectiveAgentSource, parseRovaraAiExempt as cloudParse, ROVARA_AI_EXEMPT_MAX as CLOUD_MAX } from "../../packages/cloud-server/src/company-store.js";
-import { BEDROCK_SOURCE_ID, PRODUCT_COMPANY_OWNER } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { BEDROCK_SOURCE_ID, PRODUCT_COMPANY_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
 import { readAgentAi } from "../../packages/ui/src/api/admin-agent-ai.js";
 import { A, ISS, world, write } from "../unit/product-ai-world.js";
 

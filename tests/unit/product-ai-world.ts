@@ -2,9 +2,9 @@
 // product key store, for the product AI, Vertex connect, learning AI key and approval-withdrawal route tests.
 import { randomBytes, randomUUID } from "node:crypto";
 import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type BedrockBackend, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
-import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
-import type { ProviderKeyCheck } from "../../packages/cloud-server/src/gateway-client/provider-key-check.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "@preplabsai/rovara-gateway-client/product-keys";
+import type { ProviderKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 
 export const CODE = "https://code.example.test";
 export const ISS = `${CODE}/v1/auth`;

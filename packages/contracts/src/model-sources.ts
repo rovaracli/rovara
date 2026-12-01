@@ -103,7 +103,7 @@ const REGION_PATTERN = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
 const SOURCE_ID_PATTERN = /^src_[0-9a-z]{20}$/;
 /**
  * The ONE Bedrock external id scheme (L4-HARD, owner 2026-11-18): `rvb-` + 40 hex characters, an HMAC of (install, company) under the
- * gateway's own KMS key (packages/cloud-server/src/gateway-client/bedrock-byo.ts `BedrockExternalIds`), the form the shipped role template
+ * gateway's own KMS key (the gateway client package, bedrock-byo `BedrockExternalIds`), the form the shipped role template
  * (docs/bedrock/rovara-bedrock-role.json) and the broker's grant (Rovara Code's infra/lib/model-gateway.ts) both require. It cannot be made here: only
  * the gateway holds the key. The old `rovara-<orgId>` helper and its trust-policy template were deleted: that id could be guessed from
  * a company id alone. Keep this pattern equal to bedrock-byo.ts's BEDROCK_EXTERNAL_ID (a contract test holds the two).

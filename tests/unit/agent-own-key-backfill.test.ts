@@ -2,11 +2,11 @@
 // plans, writes and never touches in the Companies table. (How the gateway reads the saved choice is Rovara Code's; Cloud's own read of
 // a backfilled row is company-store.ts's, tested with the agent-AI routes.)
 import { describe, expect, it } from "vitest";
-import { Dynamo } from "../../packages/cloud-server/src/gateway-client/dynamo.js";
-import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "../../packages/cloud-server/src/gateway-client/agent-own-key-backfill.js";
-import { DynamoProductKeyTable } from "../../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
-import { ProductKeySealer } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
-import { ProductKeyStore } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { Dynamo } from "@preplabsai/rovara-gateway-client/dynamo";
+import { applyAgentOwnKeyBackfill, planAgentOwnKeyBackfill } from "@preplabsai/rovara-gateway-client/agent-own-key-backfill";
+import { DynamoProductKeyTable } from "@preplabsai/rovara-gateway-client/dynamo-product-keys";
+import { ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
+import { ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
 import { WireDynamo } from "./gateway-client-wire-dynamo.js";
 
 const iss = "https://code.example.test";

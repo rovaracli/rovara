@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { LEARNING_PAUSE_WORDS } from "../../packages/cloud-server/src/index.js";
-import { LEARNING_OWNER } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { LEARNING_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
 import { learningKeyOf } from "./gateway-client-fixture.js";
 import { A, B, ISS, world, write } from "./product-ai-world.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "../../packages/cloud-server/src/learning-ai-routes.js";

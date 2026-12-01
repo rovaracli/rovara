@@ -19,7 +19,7 @@ feature the app needs that Code's API cannot do yet starts as a Rovara Code issu
 
 | Path | What it is |
 |---|---|
-| `packages/cloud-server` | Sign-in through Code, sessions, CSRF, and the route table `src/routes.ts`. See its README. `src/gateway-client/` is the model gateway's client side: the product key store Cloud writes and the gateway reads, the signed calls Cloud asks it, and the own-key backfill (`docs/gateway-client.md`). The gateway itself is Rovara Code's (#385). |
+| `packages/cloud-server` | Sign-in through Code, sessions, CSRF, and the route table `src/routes.ts`. See its README. The model gateway's client side (the product key store Cloud writes and the gateway reads, the signed calls Cloud asks it, the own-key backfill) is NOT source here: it is Rovara Code's package `@preplabsai/rovara-gateway-client`, vendored as one tarball in `vendor/gateway-client/` (`docs/gateway-client.md`; `npm run gateway-client:check`). The gateway itself is Rovara Code's (#385). |
 | `packages/web`, `packages/ui` | The web app (`/app`): `web` is the shell, build and page handler, `ui` holds the pages and components. |
 | `packages/contracts` | Shared types and schemas (zod). Browser code imports `@agentx/contracts/web` only. |
 | `packages/design-tokens`, `packages/audit-verifier` | The app's design tokens; the audit ledger's verifier (used by contracts). |

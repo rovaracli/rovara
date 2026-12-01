@@ -8,7 +8,7 @@ import {
   DynamoCompanyStore, SPEND_LIMIT_KINDS, SPEND_LIMIT_MICROS_MAX, SPEND_LIMIT_SCOPES, defaultCompanySettings, spendLimitDef, validateCompanySettings,
 } from "../../packages/cloud-server/src/index.js";
 import { ANSWERS_DEFAULT_MONTH_MICROS, UPKEEP_DEFAULT_MONTH_MICROS } from "../../packages/cloud-server/src/company-store.js";
-import { COMPANY, PERSON, PROJECT } from "../../packages/cloud-server/src/gateway-client/model-gateway-token.js";
+import { COMPANY, PERSON, PROJECT } from "@preplabsai/rovara-gateway-client/model-gateway-token";
 import { SPEND_LIMIT_TABLES } from "../../packages/ui/src/api/admin-spend-limits.js";
 import { FakeDynamoDb } from "../support/fake-dynamodb.js";
 

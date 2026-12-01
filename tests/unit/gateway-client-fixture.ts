@@ -1,9 +1,9 @@
 // The product key store as Cloud's server uses it (packages/cloud-server/src/gateway-client, #385): an in-memory table, a local key service,
 // and the ids and actors the store tests name. The same values the gateway's own test fixtures used, so the moved tests read as before.
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import type { ProviderKeyCheck } from "../../packages/cloud-server/src/gateway-client/provider-key-check.js";
-import { InMemoryProductKeyTable, ProductKeyStore, PRODUCT_COMPANY_OWNER, type BedrockCheck, type LearningKeyProvider, type ProductActor, type TableWrite, type VertexCheck } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
-import { hmacFingerprinter, localProductKeyService, ProductKeySealer, type ProductKeyService } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
+import type { ProviderKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
+import { InMemoryProductKeyTable, ProductKeyStore, PRODUCT_COMPANY_OWNER, type BedrockCheck, type LearningKeyProvider, type ProductActor, type TableWrite, type VertexCheck } from "@preplabsai/rovara-gateway-client/product-keys";
+import { hmacFingerprinter, localProductKeyService, ProductKeySealer, type ProductKeyService } from "@preplabsai/rovara-gateway-client/product-seal";
 
 export const now = 1_800_000_000_000;
 export const iss = "https://install-a.example/v1/auth";

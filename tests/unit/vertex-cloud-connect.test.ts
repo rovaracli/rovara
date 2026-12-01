@@ -7,10 +7,10 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { PRODUCT_AI_VERTEX_SOURCE_ID } from "../../packages/cloud-server/src/index.js";
-import { PRODUCT_KEY_PURPOSE } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
-import type { ProbeResult } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
-import { gatewayVertexCheck } from "../../packages/cloud-server/src/gateway-client/service-call-client.js";
-import { SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, VERTEX_CHECK_PATH, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call-wire.js";
+import { PRODUCT_KEY_PURPOSE } from "@preplabsai/rovara-gateway-client/product-seal";
+import type { ProbeResult } from "@preplabsai/rovara-gateway-client/probe-results";
+import { gatewayVertexCheck } from "@preplabsai/rovara-gateway-client/service-call-client";
+import { SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, VERTEX_CHECK_PATH, type MacSigner } from "@preplabsai/rovara-gateway-client/service-call-wire";
 import { A, B, ISS, START, world, write } from "./product-ai-world.js";
 
 const MAC_KEY = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-4000-8000-0000000000aa";

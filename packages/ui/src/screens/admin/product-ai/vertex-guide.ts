@@ -6,7 +6,7 @@
 //    impersonates it at iamcredentials (:201-207).
 //  - Rovara refuses a pool that a canary company can also use: "too_open" (:140-153). So the provider's attribute condition must name this
 //    company's exact session ARN: `assertion.arn == 'arn:aws:sts::<account>:assumed-role/<role>/<company>'`
-//    (packages/cloud-server/src/gateway-client/product-vertex-credential.ts, vertexSetupSteps; a test keeps this file's condition equal to it).
+//    (the gateway client package, product-vertex-credential vertexSetupSteps; a test keeps this file's condition equal to it).
 //  - The form sends project id, location, the provider's full name and an optional service account (packages/cloud-server/src/product-ai-routes.ts:278-296).
 // Only values that pass the same patterns Cloud checks (VERTEX_FORM) are ever put into a command, so a typed value can never add a shell word.
 // Google's syntax: see the URLs in the L4-T4 pull request body.

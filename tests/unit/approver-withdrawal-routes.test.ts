@@ -5,7 +5,7 @@
 // an approval still counts. Two companies never meet.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { EVAL_APPROVAL_FRESH_MS } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { EVAL_APPROVAL_FRESH_MS } from "@preplabsai/rovara-gateway-client/product-keys";
 import { A, B, ISS, PEOPLE, START, world, write } from "./product-ai-world.js";
 
 const approval = { selection: "all-questions", inputsDigest: "d".repeat(64), maxCalls: 50, maxCostMicros: 500_000 };

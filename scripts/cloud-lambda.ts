@@ -19,17 +19,17 @@ import {
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
 import { createAppHandler } from "../packages/web/src/server/handler.js";
-import { credentialsFromEnvironment } from "../packages/cloud-server/src/gateway-client/aws.js";
-import { awsKms, kmsFingerprinter } from "../packages/cloud-server/src/gateway-client/aws-kms.js";
-import { Dynamo } from "../packages/cloud-server/src/gateway-client/dynamo.js";
-import { DynamoProductKeyTable } from "../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
-import { ProductKeyStore } from "../packages/cloud-server/src/gateway-client/product-keys.js";
-import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/cloud-server/src/gateway-client/service-call-client.js";
-import { providerKeyCheck } from "../packages/cloud-server/src/gateway-client/provider-key-check.js";
-import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "../packages/cloud-server/src/gateway-client/bedrock-byo.js";
-import { ROVARA_AI_US_MODELS } from "../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
+import { credentialsFromEnvironment } from "@preplabsai/rovara-gateway-client/aws";
+import { awsKms, kmsFingerprinter } from "@preplabsai/rovara-gateway-client/aws-kms";
+import { Dynamo } from "@preplabsai/rovara-gateway-client/dynamo";
+import { DynamoProductKeyTable } from "@preplabsai/rovara-gateway-client/dynamo-product-keys";
+import { ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
+import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "@preplabsai/rovara-gateway-client/service-call-client";
+import { providerKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
+import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "@preplabsai/rovara-gateway-client/bedrock-byo";
+import { ROVARA_AI_US_MODELS } from "@preplabsai/rovara-gateway-client/rovara-ai-models";
 import type { BedrockBackend } from "../packages/cloud-server/src/index.js";
-import { kmsProductKeyService, ProductKeySealer } from "../packages/cloud-server/src/gateway-client/product-seal.js";
+import { kmsProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 
 /**
  * The project product AI settings' store (B7): the gateway's write-only ProductKeyStore over its product key table, sealing with

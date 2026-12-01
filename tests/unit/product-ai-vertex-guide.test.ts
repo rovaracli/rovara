@@ -1,9 +1,9 @@
 // L4-T4 (setup review G4): what Cloud gives the Vertex guide. Each Vertex refusal carries a fixed `reason` code beside its sentence (no new route,
 // no new status), the read carries Rovara's AWS account and role name (from the one optional backend value) with THIS company's id, and the guide's
-// condition is the one Cloud's gateway client builds (gateway-client/product-vertex-credential.ts vertexSetupSteps).
+// condition is the one Cloud's gateway client builds (the gateway client package, product-vertex-credential vertexSetupSteps).
 import { describe, expect, it } from "vitest";
-import type { ProbeResult } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
-import { vertexSetupSteps } from "../../packages/cloud-server/src/gateway-client/product-vertex-credential.js";
+import type { ProbeResult } from "@preplabsai/rovara-gateway-client/probe-results";
+import { vertexSetupSteps } from "@preplabsai/rovara-gateway-client/product-vertex-credential";
 import { vertexGuide } from "../../packages/ui/src/screens/admin/product-ai/vertex-guide.js";
 import { A, B, world, write } from "./product-ai-world.js";
 
