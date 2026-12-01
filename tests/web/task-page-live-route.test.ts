@@ -129,13 +129,15 @@ for (const prefix of ["/app/sessions/", "/s/"]) {
    expect(ui.request.mock.calls.filter(([r]) => r.method !== "GET" && !r.path.endsWith("/presence"))).toHaveLength(0);
   } finally { ui.close(); }
  });
- it(`R1 ${prefix}: a later 503 drops the current projection and write authority`, async () => {
+ it(`R1 ${prefix}: a later 503 keeps the last page with a quiet note and drops write authority`, async () => {
   const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details");try {
    await screen.findByTestId("session-title");ui.fail(503);
    await act(async () => { await ui.query.refetchQueries({ queryKey: ["session", SESSION_FIXTURE_ID], exact: true }); });
-   expect(await screen.findByRole("heading", { name: "Rovara couldn't load this task" })).toBeTruthy();
-   expect(screen.queryByTestId("session-title")).toBeNull();
-   expect(screen.getByText(/TASK-READ-FAILED/u)).toBeTruthy();
+   expect(await screen.findByText(/Couldn't refresh this task/u)).toBeTruthy();
+   expect(screen.queryByRole("heading", { name: "Rovara couldn't load this task" })).toBeNull();
+   expect(screen.queryByText(/TASK-READ-FAILED/u)).toBeNull();
+   expect(screen.getByTestId("session-title")).toBeTruthy();
+   // Write authority is dropped: no task controls, and nothing was sent.
    expect(screen.queryByRole("button", { name: "Task actions" })).toBeNull();
    expect(ui.request.mock.calls.filter(([r]) => r.method !== "GET" && !r.path.endsWith("/presence"))).toHaveLength(0);
   } finally { ui.close(); }
