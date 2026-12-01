@@ -25,15 +25,17 @@ import { isVertexRefusalReason } from "../product-ai/vertex-guide.js";
 const reader = { parse: readLearningAi };
 const when = (ms: number) => viewerTime(new Date(ms), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function CompanyKeyConnections() {
+/** The Coding AI source whose one form the merged list shows (CodingAiSources; "none": a source with its own form elsewhere, only the Lessons status); absent: every key's card at once, as the page was. */
+export type CodingKeyChoice = LearningProvider | "vertex" | "none";
+export function CompanyKeyConnections({ choice, introduced = true }: { choice?: CodingKeyChoice; /** false: the caller's list already says what this is. */ introduced?: boolean } = {}) {
  const read = useAdminRead("learning-ai", LEARNING_AI_PATH, reader, { stable: true });
- return <section><p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Use Rovara's AI or connect your own: Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>
+ return <section>{introduced && <p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Use Rovara's AI or connect your own: Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>}
   {read.isError && isNotConnected(read.error) && read.error instanceof ApiError && read.error.status === 501 ? <AdminSection title="Learning AI key"><NotConnected what="Learning AI keys" /></AdminSection>
-   : <ReadSection read={read} label="Company AI keys">{settings => <Settings settings={settings} reload={() => { void read.refetch(); }} />}</ReadSection>}
+   : <ReadSection read={read} label="Company AI keys">{settings => <Settings settings={settings} reload={() => { void read.refetch(); }} {...(choice === undefined ? {} : { choice })} />}</ReadSection>}
  </section>;
 }
 
-function Settings({ settings, reload }: { settings: LearningAiRead; reload: () => void }) {
+function Settings({ settings, reload, choice }: { settings: LearningAiRead; reload: () => void; choice?: CodingKeyChoice }) {
  const query = useQueryClient();
  const context = useAdminContext();
  const change = useConnectionChange({ path: `${LEARNING_AI_PATH}/key`, readPath: LEARNING_AI_PATH, reader, revision: settings.revision, revisionOf: value => value.revision, reload });
@@ -56,9 +58,9 @@ function Settings({ settings, reload }: { settings: LearningAiRead; reload: () =
  const noticeCard = acted !== undefined && settings.listed.includes(acted) ? acted : settings.listed[0];
  const reasons = new Map(settings.pauseReasons.map(r => [r.reason, r.message]));
  return <>
-  {settings.listed.map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send}
+  {settings.listed.filter(provider => choice === undefined || choice === provider).map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send}
    notice={provider === noticeCard && !change.held ? notice : undefined} held={<HeldConnection change={change} checkLabel={provider === "gemini" ? "Check Gemini key" : `Check ${LEARNING_PROVIDER_LABELS[provider].replace(" (agents only)", "")} key`} showNotice={provider === noticeCard} />} />)}
-  <VertexAccount settings={settings} reload={reload} />
+  {(choice === undefined || choice === "vertex") && <VertexAccount settings={settings} reload={reload} />}
   <AdminSection title="Lessons" note={settings.pausedNow.length === 0 ? "No pause reported; model readiness is checked separately" : "Paused"}>
    {settings.learningCap === undefined ? <p>The learning cap isn't readable here.</p>
     : <p>Lessons may spend up to <b><Money usd={settings.learningCap.monthlyUsdMicros / 1_000_000} /></b> a month on learning{settings.learningCap.companyMonthlyUsdMicros === undefined ? "" : <>, inside the company's monthly cap of <Money usd={settings.learningCap.companyMonthlyUsdMicros / 1_000_000} /></>}. Change it in the company's budgets.</p>}

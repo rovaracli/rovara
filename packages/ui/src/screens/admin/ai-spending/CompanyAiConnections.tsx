@@ -1,26 +1,16 @@
-import { BedrockConnection } from "./BedrockConnection.js";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { DataTable } from "../../../design/DataTable.js";
 import { useAdminContext } from "../AdminLayout.js";
-import { Link } from "react-router";
-import { AGENT_AI_PATH, readAgentAi } from "../../../api/admin-agent-ai.js";
-import { Endpoint } from "../agent-ai/AgentAiScreen.js";
-import { CompanyKeyConnections } from "../learning-ai/LearningAiScreen.js";
 import { OWN_KEY_CHECKED_AFTER, modelSourcesSnapshot, sourceLabel } from "../models/source-order.js";
 import { SourceOrderEditor } from "../models/SourceOrderEditor.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
 import { UnfencedHost } from "./UnfencedHost.js";
+import { CodingAiSources } from "../learning-ai/CodingAiSources.js";
 
-/** Connect company AI: the Anthropic / provider keys, the own endpoint and Bedrock. One component for setup's card and for G2's "Connect company AI" dialog. */
+/** Connect company AI: the one list of Coding AI sources (keys, Vertex, Bedrock, the own address) and the form of the one picked. One component for setup's card and for G2's "Connect company AI" dialog. */
 export function CompanyAiConnect() {
- const endpoint = useAdminRead("agent-connection", AGENT_AI_PATH, { parse: readAgentAi });
- return <UnfencedHost><CompanyKeyConnections />
-   {/* The own endpoint is listed only where its kind is switched on; elsewhere nothing is drawn (no "not available" line in the dialog). */}
-   {endpoint.data !== undefined && !(endpoint.data.listed.includes("custom_endpoint") && endpoint.data.keysRevision !== null) ? null
-    : <ReadSection read={endpoint} label="Own endpoint connection">{settings => settings.listed.includes("custom_endpoint") && settings.keysRevision !== null ? <Endpoint key={settings.keysRevision} settings={settings} reload={() => { void endpoint.refetch(); }} /> : null}</ReadSection>}
-   <BedrockConnection /><p>Own Bedrock uses Claude for agents. <Link to="/app/admin/product-ai">Your app's tests: project AI connections</Link></p>
- </UnfencedHost>;
+ return <UnfencedHost><CodingAiSources /></UnfencedHost>;
 }
 
 export function CompanyAiConnections({ children }: { children?: ReactNode }) {

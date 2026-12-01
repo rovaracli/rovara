@@ -23,6 +23,7 @@ function company(order: string[]) {
 async function connectOpenAiKey() {
  fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
  const dialog = await screen.findByRole('dialog');
+ fireEvent.change(await within(dialog).findByLabelText('AI provider'), { target: { value: 'openai' } });
  const input = await within(dialog).findByLabelText('Paste the OpenAI key');
  fireEvent.change(input, { target: { value: 'sk-fixture-openai-key' } });
  fireEvent.submit(input.closest('form')!);
