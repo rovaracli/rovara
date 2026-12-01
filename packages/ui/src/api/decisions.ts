@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
  DECISION_PLAN_CHOICE_KINDS, DecisionCardsViewReaderSchema, DecisionDetailGroupsSchema, DecisionDigestSchema, DecisionEvidenceOpenedAnswerSchema, DecisionOutcomeReaderSchema, DecisionPlanChoicesSchema,
- AppMeResponseReaderSchema, DecisionRequestChangesBodySchema, DecisionTabsSchema,
+ AppMeResponseReaderSchema, DecisionRequestChangesBodySchema, DecisionTabsSchema, DECISION_FOCUS_PARAM, SessionIdSchema, decisionFocusPath, decisionTaskSessionOf,
  type DecisionDetailGroup, type DecisionPlanChoices, type DecisionRejectReason, type DecisionTab, type DecisionTabId,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
@@ -32,11 +32,24 @@ export function decisionActionPath(card: ReadDecisionCard, kind: "approve" | "re
 }
 const evidencePath = (card: ReadDecisionCard, tab?: DecisionTabId): string => "/v1/app/decisions/" + card.id.replace(":", "/") + "/evidence-opened" + (tab === undefined ? "" : "?tab=" + tab);
 
-/** The open action's address as an app path (a page of this app) or a confirmation page of this origin; anything else is no link. */
-export function decisionOpenTarget(card: ReadDecisionCard, origin: string): { kind: "internal"; to: string } | { kind: "external"; href: string } | undefined {
+const TASK_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+/**
+ * Code names a task's page by ITS session id (`/app/sessions/ses_<hex of the task id>?decision=<card>`), which is not the id of any session in this app (Cloud's sessions have their own ids): that link read "Not found".
+ * A page of the task's session is opened on the session this app has for it (`session`, when the caller knows it), otherwise by the task's own id (`/t/<task>`, which finds or makes the person's session and keeps the card);
+ * a card with no task id keeps the address it came with.
+ */
+function taskPageOf(card: ReadDecisionCard, href: string, session: string | undefined): string {
+  if (decisionTaskSessionOf(href) === undefined) return href;
+  if (session !== undefined && SessionIdSchema.safeParse(session).success) return decisionFocusPath("/app/sessions/" + session, card.id);
+  const taskId = card.taskId;
+  return typeof taskId === "string" && TASK_UUID.test(taskId) ? "/t/" + taskId.toLowerCase() + "?" + DECISION_FOCUS_PARAM + "=" + encodeURIComponent(card.id) : href;
+}
+
+/** The open action's address as an app path (a page of this app) or a confirmation page of this origin; anything else is no link. `session` is this app's own session for the card's task, when the caller has it. */
+export function decisionOpenTarget(card: ReadDecisionCard, origin: string, session?: string): { kind: "internal"; to: string } | { kind: "external"; href: string } | undefined {
  const action = card.actions.find(candidate => candidate.kind === "open");
  if (action === undefined || action.method !== "GET" || !/^\/(?:v1\/)?app\/[A-Za-z0-9/_.~-]+(?:\?[A-Za-z0-9=&_.~%-]*)?$/u.test(action.href) || action.href.split(/[/?#]/).includes("..")) return undefined;
- if (action.href.startsWith("/app/")) return { kind: "internal", to: action.href };
+ if (action.href.startsWith("/app/")) return { kind: "internal", to: taskPageOf(card, action.href, session) };
  return action.href.startsWith("/v1/app/approve/") ? { kind: "external", href: origin + action.href } : undefined;
 }
 
@@ -47,6 +60,18 @@ export function decisionOpenTarget(card: ReadDecisionCard, origin: string): { ki
 export function mayApproveHere(card: ReadDecisionCard): boolean {
  return card.risk !== "high" && card.actions.some(action => action.kind === "approve");
 }
+
+/**
+ * A high-risk coding plan, requirements or design document is decided on its card on the task page (Code mounts `highOnCard` for the workflow documents): the card carries no approve action, and Code takes the approve only after the
+ * evidence was opened and recorded for the digest shown (`evidenceFirstOnHigh`). Only the task page offers it (DecisionCard asks for the task-page scope); Home and the lists still only open the task.
+ */
+export const decidedOnItsCard = (card: ReadDecisionCard): boolean => card.risk === "high" && (card.kind === "approve_plan" || card.kind === "approve_requirements" || card.kind === "approve_design") && card.id.startsWith(card.kind + ":") && /^[a-z_]{1,40}:[A-Za-z0-9_-]{1,150}$/u.test(card.id);
+/** The route Code takes the approve of a card decided on its card at (the card names none). */
+const onCardApprovePath = (card: ReadDecisionCard): string => "/v1/app/decisions/" + card.id.replace(":", "/") + "/approve";
+/** Whether the task page may offer Approve: the card's own approve action, or a high plan that is decided on its card. */
+export const mayApproveOnTaskPage = (card: ReadDecisionCard): boolean => mayApproveHere(card) || decidedOnItsCard(card);
+/** Whether the task page may offer Request changes: as `mayRequestChangesHere`, and on a high document card whose card carries the action. */
+export const mayRequestChangesOnTaskPage = (card: ReadDecisionCard): boolean => mayRequestChangesHere(card) || (decidedOnItsCard(card) && decisionActionPath(card, "request_changes") !== undefined);
 
 /** Whether the card offers Request changes here: its own action at the exact route this app knows, never on a high card (the server decides those on their own page). */
 export function mayRequestChangesHere(card: ReadDecisionCard): boolean {
@@ -174,7 +199,7 @@ export function createDecisionsApi(host: AppHost) {
  return {
   async evidenceOpened(decision: ReadDecision, tab?: DecisionTabId) { return runDecisionAction(host, decision, { requestId: crypto.randomUUID(), shownDigest: decision.digest }, async body => done(await api.send("POST", evidencePath(decision.card, tab), body, exactAnswer(DecisionEvidenceOpenedAnswerSchema), { retry: "never" }))); },
   async approve(decision: ReadDecision, tab?: DecisionTabId, reason?: string, extras?: ApproveExtras, identity?: DecisionApprovalIdentity, expectedReadSequence?: number): Promise<DecisionResult> {
-   const path = mayApproveHere(decision.card) ? decisionActionPath(decision.card, "approve") : undefined;
+   const path = mayApproveHere(decision.card) ? decisionActionPath(decision.card, "approve") : decidedOnItsCard(decision.card) ? onCardApprovePath(decision.card) : undefined;
    if (path === undefined) throw new ApiError(403, "FORBIDDEN", "This action is unavailable.");
    if (identity === undefined) throw new ApiError(409, "IDENTITY_UNREAD", "Reload your identity before approving this decision.");
    if (expectedReadSequence !== undefined && !approvalReadIsCurrent(decision, identity, expectedReadSequence)) throw new ApiError(409, "CHANGE_STALE", "This decision's latest read no longer permits approval. Reload before deciding.");
@@ -225,7 +250,7 @@ export function createDecisionsApi(host: AppHost) {
   },
   /** Sends the document back with the person's reason (and the open comments sent along). Never approves; the card's own action at its exact route, and not on a high card. */
   async requestChanges(decision: ReadDecision, reason: string, includedCommentIds?: readonly string[]): Promise<DecisionResult> {
-   const path = mayRequestChangesHere(decision.card) ? decisionActionPath(decision.card, "request_changes") : undefined;
+   const path = mayRequestChangesOnTaskPage(decision.card) ? decisionActionPath(decision.card, "request_changes") : undefined;
    if (path === undefined) throw new ApiError(403, "FORBIDDEN", "This action is unavailable.");
    const body = DecisionRequestChangesBodySchema.safeParse({ requestId: crypto.randomUUID(), shownDigest: decision.digest, reason: cleanChangesReason(reason) ?? "", ...(includedCommentIds === undefined ? {} : { includedCommentIds }) });
    if (!body.success) throw new ApiError(400, "INVALID", "Say what should change, in plain text.");

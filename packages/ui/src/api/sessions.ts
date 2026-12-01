@@ -36,6 +36,8 @@ export function createSessionApi(host: AppHost) {
  makeAgent(id: string, input: { requestId: string; name?: string }) { return api.send("POST", sessionPath(id) + "/agent", SessionMakeAgentBodySchema.parse(input), SessionMakeAgentResponseReaderSchema, { retry: "never" }); },
  /** K2: the Cloud session of a Code task (made on the first open by anyone Code lets read it); a refusal reads as a missing session. */
  async openTask(taskId: string) { const sent = await api.send("POST", "/v1/app/tasks/" + encodeURIComponent(TASK_ID.parse(taskId)) + "/open", undefined, { parse: (value: unknown) => OpenedTaskSchema.parse(value) }, { retry: "never" });return sent.kind === "done" ? sent.value.sessionId : undefined; },
+ /** DECIDE-LINK-1201: the Cloud session of the task that Code's own session id (`ses_<hex>`, in an old decision link) names; a refusal reads as a missing session. */
+ async openCodeSession(codeSession: string) { const sent = await api.send("POST", "/v1/app/code-sessions/" + encodeURIComponent(SessionIdSchema.parse(codeSession)) + "/open", undefined, { parse: (value: unknown) => OpenedTaskSchema.parse(value) }, { retry: "never" });return sent.kind === "done" ? sent.value.sessionId : undefined; },
  continueTask(taskId: string, requestId: string = crypto.randomUUID()) { return api.send("POST", "/v1/app/tasks/" + encodeURIComponent(DeveloperTaskViewSchema.shape.taskId.parse(taskId)) + "/continue-as-task", { requestId }, TaskResponseReaderSchema, { retry: "never" }); },
  // Merge owns its identity and body-bound fence. Keep its reader as shipped.
  async read(id: string) { return (await createApiClient(host).get(sessionPath(id), SessionResponseReaderSchema, { "x-agentx-task-view": "2" })).session; },

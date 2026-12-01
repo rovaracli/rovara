@@ -13,7 +13,7 @@ import { useSessionIdentity } from "../../../api/session-safety.js";
 import { hasPrFeedback } from "../../../api/pr-feedback.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
 import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
-import { NotFound } from "../../../shell/NotFound.js";
+import { CodeSessionRedirect } from "./CodeSessionRedirect.js";
 import { Button } from "../../../design/Button.js";
 import { DecisionCard } from "../../../design/DecisionCard.js";
 import { Skeleton } from "../../../design/Skeleton.js";
@@ -91,7 +91,7 @@ function SessionStream({ id }: { id: string }) {
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
  if (read.isPending) return <section className="rv-stream"><h1 tabIndex={-1}>Session</h1><Skeleton label="Loading the session" /></section>;
- if (read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
+ if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (session === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);

@@ -25,7 +25,7 @@ import { LEARNING_MODEL_ROUTES } from "./learning-model-routes.js";
 import { AGENT_MODELS_ROUTES } from "./agent-models-routes.js";
 import { EGRESS_ADDRESSES_ROUTES } from "./egress-addresses-routes.js";
 import { SETUP_CHECKLIST_ROUTES, projectSetupStatusOf } from "./setup-checklist-routes.js";
-import { codeOwnerOf, openTaskByCodeId } from "./open-task.js";
+import { codeOwnerOf, openTaskByCodeId, openTaskByCodeSession } from "./open-task.js";
 import { WIKI_ROUTES } from "./wiki-routes.js";
 import { KNOWN_FAILING_ROUTES, knownFailingOverview } from "./known-failing-routes.js";
 import { START_PREVIEW_ROUTES } from "./start-preview-routes.js";
@@ -682,6 +682,11 @@ export const ROUTES: Route[] = [
     // The answer is { sessionId, sessionUrl }; a refusal from Code, and a task Cloud cannot open, answer the same SESSION_NOT_FOUND 404.
     method: "POST", path: /^\/tasks\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})\/open$/u,
     answer: openTaskByCodeId,
+  },
+  {
+    // POST /v1/app/code-sessions/{codeSession}/open (DECIDE-LINK-1201): the Cloud session of the task that Code's own session id names (an old decision link from Slack or email), same answer as the open by task id.
+    method: "POST", path: /^\/code-sessions\/(ses_[0-9a-z]{20})\/open$/u,
+    answer: openTaskByCodeSession,
   },
   {
     // POST /v1/app/tasks/{taskId}/answers: Understand's questions answered from the Work list or Home (Code #1057 puts the round on the list row), for a task with or without a

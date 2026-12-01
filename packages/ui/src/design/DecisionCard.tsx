@@ -1,10 +1,10 @@
 import { useTaskPagePolicy } from "../screens/session/task-page-policy.js";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { Link } from "react-router";
-import { DECISION_CHANGES_REASON_MAX, DECISION_LABELS, DECISION_REJECT_REASONS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
+import { Link, useLocation } from "react-router";
+import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { ApiError } from "../api/errors.js";
-import { decisionOpenTarget, mayApproveHere, mayRequestChangesHere, type DecisionResult, type ReadDecision } from "../api/decisions.js";
+import { decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
 import { approveExtras, approveWaitsForLimit, cleanChangesReason, initialPick, requestChangesCommentIds, runLimitOf, type ApproveExtras, type PlanPick } from "../api/plan-pick.js";
 import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
@@ -89,7 +89,8 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
 /**
  * One decision, with its evidence on the front. Friction follows the card's own flags, which the SERVER also enforces:
  * low: Approve is one tap (or a swipe on a phone); medium: Approve stays disabled until the evidence panel (the detail the front does not carry) was opened and the server recorded it for THIS digest;
- * high: no Approve at all, only "Open to decide" (the confirmation page).
+ * high: no Approve on a list (only "Open to decide", which opens the task); on the task page a high plan, requirements or design card is decided on its card like a medium one (Code's `highOnCard`): Approve waits for the evidence to be
+ * opened and recorded, never swipes and is never pinned. Any other high card is only opened.
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
@@ -132,11 +133,17 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  useEffect(() => { if (!sentUnconfirmed || registerChip === undefined) return;registerChip("checking");return () => { registerChip(undefined); }; }, [sentUnconfirmed, registerChip]);
  const touch = useRef<{ x: number; y: number } | undefined>(undefined);
  const target = decisionOpenTarget(card, host.origin);
- const canApprove = mayApproveHere(card);
+ // A high coding plan, requirements or design document is decided on its card on the task page (see `decidedOnItsCard`); everywhere else a high card only opens the task.
+ const onCard = page !== undefined && decidedOnItsCard(card), highOnList = card.risk === "high" && !onCard;
+ const canApprove = onCard ? mayApproveOnTaskPage(card) : mayApproveHere(card);
+ // `?decision=<card id>` on the task page names this card: it is scrolled into view and marked.
+ const focused = new URLSearchParams(useLocation().search).get(DECISION_FOCUS_PARAM) === card.id, frameId = "decision-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
+ useEffect(() => { const frame = focused ? document.getElementById(frameId) : null; if (frame !== null && typeof frame.scrollIntoView === "function") frame.scrollIntoView({ block: "center" }); }, [focused, frameId]);
+ const focusProps = { id: frameId, ...(focused ? { "data-focused": "true", style: { outline: "2px solid currentColor", outlineOffset: 2 } } : {}) };
  const planExtras = decision.choices !== undefined || runLimitOf(card) !== undefined;
- const canRequestChanges = mayRequestChangesHere(card) && actions.onRequestChanges !== undefined;
+ const canRequestChanges = (onCard ? mayRequestChangesOnTaskPage(card) : mayRequestChangesHere(card)) && actions.onRequestChanges !== undefined;
  const canReject = card.actions.some(action => action.kind === "reject") && card.risk !== "high" && (page === undefined || card.kind === "fix_setup");
- const needsEvidence = card.friction.expandEvidenceFirst && card.risk === "medium" && !decision.detailsUnreadable;
+ const needsEvidence = card.friction.expandEvidenceFirst && (card.risk === "medium" || onCard) && !decision.detailsUnreadable;
  const evidenceError = decision.detailsUnreadable && <p role="alert">The exact test evidence could not be read. Refresh before marking tests as already failing.</p>;
  const activeTab = tabs === undefined ? undefined : tab;
  // The requirements are approved before the design: the design tab's Approve waits for them.
@@ -188,7 +195,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const changesBox = !authorityRefused && canRequestChanges && <details className="rv-decision-changes"><summary>{DECISION_LABELS.requestChanges}</summary>
   <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
   <Button busy={busy} disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></details>;
- const link: ReactNode = target === undefined ? null : target.kind === "internal" ? <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link> : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link> : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {
@@ -199,7 +206,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const evidencePanel = (which: DecisionTabId | undefined) => {
   const groups = details.filter(group => group.tab === which);
   return <details className="rv-decision-panel" onToggle={event => { if ((event.currentTarget).open && needsEvidence && !isOpened(which)) void open(which); }}>
-   <summary>{needsEvidence ? "Open the evidence to approve" : "More evidence"}</summary>
+   <summary>{needsEvidence ? (onCard ? "Open the evidence" : "Open the evidence to approve") : "More evidence"}</summary>
    {groups.map((group, index) => <section key={index} aria-label={group.title}><h3>{group.title}</h3><ul>{group.lines.map((line, at) => <li key={at}><VisibleText text={line} /></li>)}</ul></section>)}
    {link}
   </details>;
@@ -227,7 +234,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const designBox = page === undefined && !authorityRefused && design !== undefined && <div className="rv-decision-design">{design.hint && <p className="rv-design-hint" role="status">This may need design review.</p>}<Button busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { await design.onDesignFirst();setNote(<p role="status">Asked for design review first. Rovara reviews the design before it builds.</p>); }); }}>Design first</Button></div>;
  if (settled !== undefined && settled.digest === digest && tabs === undefined) {
   const words = settledWords(card.kind, settled.outcome, settled.at);
-  return <DecisionFrame as="section" headingLevel={pane === undefined ? 2 : 3} title={words.title} aria-label="Your decision" aria-labelledby={undefined} actions={null} data-risk={card.risk} data-kind={card.kind} data-testid="decision-settled">
+  return <DecisionFrame as="section" headingLevel={pane === undefined ? 2 : 3} title={words.title} aria-label="Your decision" aria-labelledby={undefined} actions={null} data-risk={card.risk} data-kind={card.kind} data-testid="decision-settled" {...focusProps}>
    <p role="status">{words.next}</p>
   </DecisionFrame>;
  }
@@ -238,7 +245,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   const answerButtons = answers !== undefined && answers.options.map(option => <Button key={option.id} busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { await answers.onAnswer(option.id);setNote(<p role="status">Answer saved. Rovara goes on from here.</p>); }); }}>{option.label}</Button>);
   if (taskPlan && approvalUnknown && tabs === undefined && !authorityRefused) {
    const named = heading.replace(/^Approve /u, "").replace(/\?$/u, "");
-   return <DecisionFrame as="section" headingLevel={3} title={named.charAt(0).toUpperCase() + named.slice(1) + " approval sent"} aria-label="Your decision" aria-labelledby={undefined} actions={null} className="rv-decision rv-decision-pane rv-decision-scene-plan rv-ds-plan-frame rv-approval-receipt" data-risk={card.risk} data-kind={card.kind}>
+   return <DecisionFrame as="section" headingLevel={3} title={named.charAt(0).toUpperCase() + named.slice(1) + " approval sent"} aria-label="Your decision" aria-labelledby={undefined} actions={null} className="rv-decision rv-decision-pane rv-decision-scene-plan rv-ds-plan-frame rv-approval-receipt" data-risk={card.risk} data-kind={card.kind} {...focusProps}>
     <div className="rv-plan-note-slot" ref={registerPlanNote} />
     {error !== undefined && <p role="alert" data-testid="decision-error" className="rv-approval-receipt-lead"><VisibleText text={error} /></p>}
     <TalkLadder steps={[{ state: "ok", label: "Approval sent", detail: "from this browser" }, { state: "pending", label: "Recorded by Rovara", unknown: true }, { state: "pending", label: "Build starting", unknown: true }]} />
@@ -248,17 +255,17 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   }
   if (taskPlan && pane.planChange !== undefined && tabs === undefined && !approvalUnknown) {
    const change = pane.planChange;
-   return <DecisionFrame as="section" headingLevel={3} title="Plan change needs approval" aria-label="Your decision" aria-labelledby={undefined} actions={null} className="rv-decision rv-decision-pane rv-decision-scene-plan rv-plan-change" data-risk={card.risk} data-kind={card.kind} {...swipe}>
+   return <DecisionFrame as="section" headingLevel={3} title="Plan change needs approval" aria-label="Your decision" aria-labelledby={undefined} actions={null} className="rv-decision rv-decision-pane rv-decision-scene-plan rv-plan-change" data-risk={card.risk} data-kind={card.kind} {...swipe} {...focusProps}>
     <div className="rv-plan-note-slot" ref={registerPlanNote} />
     {change.instruction !== undefined && <p className="rv-plan-change-source"><VisibleText text={change.instruction.name + "'s instruction" + (clockTime(change.instruction.at) === undefined ? "" : " at " + clockTime(change.instruction.at)!) + ": \u201c" + change.instruction.text + "\u201d was delivered."} /></p>}
     <div className="rv-plan-change-callout"><TaskMark kind="pause" /><p><strong>Rovara is waiting for your decision.</strong> Nothing in the proposed plan starts until it is approved.</p></div>
     <PlanChangeTable facts={change} />
-    {card.risk === "high" ? <div className="rv-decision-actions">{link}{designBox}</div> : <div className="rv-decision-actions">
+    {highOnList ? <div className="rv-decision-actions">{link}{designBox}</div> : <>{onCard && needsEvidence && evidencePanel(undefined)}<div className="rv-decision-actions">
      {approveButton(activeTab)}
      {!authorityRefused && <><Button disabled title="Not available yet">Keep the earlier plan</Button></>}
      {changesBox}{needsEvidence ? null : link}{designBox}
-    </div>}
-    {card.risk !== "high" && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
+    </div></>}
+    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
     <p className="rv-plan-change-foot">Only people who can approve plans on this task can decide. Replying "yes" in Talk or in Slack does not approve a plan.</p>
     {confirming && <div role="group" aria-label="Confirm merge" className="rv-decision-confirm"><p><VisibleText text={mergeQuestion(confirming.merging)} /></p>
      <div className="rv-actions"><Button variant="primary" onClick={() => { const url = confirming.url;setConfirming(undefined);setNote(<p role="status">Nothing is merged until you confirm on the next page.</p>);host.openExternal(url); }}>Confirm</Button><Button onClick={() => { setConfirming(undefined);setNote(<p role="status">Nothing was merged.</p>); }}>Cancel</Button></div></div>}
@@ -267,7 +274,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
     {error && <p role="alert" data-testid="decision-error"><VisibleText text={error} /></p>}
    </DecisionFrame>;
   }
-  return <DecisionFrame as="section" headingLevel={3} title={heading} aria-label={PANE_HEADINGS[card.kind] ?? "Your decision"} aria-labelledby={undefined} actions={null} className={"rv-decision rv-decision-pane" + (taskPlan ? " rv-decision-scene-plan rv-ds-plan-frame" : "")} data-risk={card.risk} data-kind={card.kind} data-tone={bad} {...swipe}>
+  return <DecisionFrame as="section" headingLevel={3} title={heading} aria-label={PANE_HEADINGS[card.kind] ?? "Your decision"} aria-labelledby={undefined} actions={null} className={"rv-decision rv-decision-pane" + (taskPlan ? " rv-decision-scene-plan rv-ds-plan-frame" : "")} data-risk={card.risk} data-kind={card.kind} data-tone={bad} {...swipe} {...focusProps}>
    {taskPlan ? <>
     <div className="rv-plan-note-slot" ref={registerPlanNote} />
     {pane.outcome !== undefined && <p className="rv-ds-lead rv-decision-outcome"><strong>Outcome:</strong> <VisibleText text={pane.outcome} /></p>}
@@ -281,18 +288,18 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
     : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
    {taskPlan && tabs === undefined && approvalLockReason(undefined) !== undefined && <p className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p>}
-   {card.risk !== "high" && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
+   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
    {taskPlan && <div className="rv-decision-actions-above" ref={setActionRow}>
    <div className="rv-decision-actions">
-    {card.risk === "high" ? <>{link}{designBox}</> : <>{approvalUnknown && <Button variant="primary" busy={busy} onClick={() => { void checkApproval(); }}>Check</Button>}{!authorityRefused && answerButtons}{approveButton(activeTab)}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
+    {highOnList ? <>{link}{designBox}</> : <>{approvalUnknown && <Button variant="primary" busy={busy} onClick={() => { void checkApproval(); }}>Check</Button>}{!authorityRefused && answerButtons}{approveButton(activeTab)}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
    </div>
    </div>}
    {pane.quickChange === true && canApprove && <label className="rv-merge-when-ready"><input type="checkbox" disabled aria-describedby={"merge-self-" + card.id} /><span id={"merge-self-" + card.id}>Merge by itself once the proof passes and a reviewer approves (not connected yet)</span></label>}
-   {card.risk === "high" && <p className="rv-decision-high">This decision is made on its own page.</p>}
+   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}
    {approvalUnknown && !taskPlan && <Button variant="secondary" busy={busy} onClick={() => { void checkApproval(); }}>Check</Button>}
    {!taskPlan && (<>
    <div className="rv-decision-actions">
-    {card.risk === "high" ? <>{link}{designBox}</> : <>{!authorityRefused && answerButtons}{approveButton(activeTab)}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
+    {highOnList ? <>{link}{designBox}</> : <>{!authorityRefused && answerButtons}{approveButton(activeTab)}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
    </div>
    </>)}
    {confirming && <div role="group" aria-label="Confirm merge" className="rv-decision-confirm"><p><VisibleText text={mergeQuestion(confirming.merging)} /></p>
@@ -303,18 +310,18 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    {taskPlan && pinnedApprove}
   </DecisionFrame>;
  }
- return <DecisionFrame title={card.title} meta={RISK_WORDS[card.risk] ?? "Risk unknown"} actions={null} className="rv-decision" data-risk={card.risk} {...swipe}>
+ return <DecisionFrame title={card.title} meta={RISK_WORDS[card.risk] ?? "Risk unknown"} actions={null} className="rv-decision" data-risk={card.risk} {...swipe} {...focusProps}>
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
   <p className="rv-decision-next">Next: <VisibleText text={card.next.text} /></p>
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
   {tabs === undefined ? <Chips chips={card.evidence} /> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
-  {card.risk !== "high" && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
-  {card.risk === "high" && <p className="rv-decision-high">This decision is made on its own page.</p>}
+  {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
+  {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}
   {approvalUnknown && <Button variant="secondary" busy={busy} onClick={() => { void checkApproval(); }}>Check</Button>}
   <div className="rv-decision-actions">
-   {card.risk === "high" ? <>{link}{designBox}</> : <>{approveButton(activeTab)}{changesBox}{designBox}{rejectControl}{needsEvidence ? null : link}</>}
+   {highOnList ? <>{link}{designBox}</> : <>{approveButton(activeTab)}{changesBox}{designBox}{rejectControl}{needsEvidence ? null : link}</>}
   </div>
   {confirming && <div role="group" aria-label="Confirm merge" className="rv-decision-confirm"><p><VisibleText text={mergeQuestion(confirming.merging)} /></p>
    <div className="rv-actions"><Button variant="primary" onClick={() => { const url = confirming.url;setConfirming(undefined);setNote(<p role="status">Nothing is merged until you confirm on the next page.</p>);host.openExternal(url); }}>Confirm</Button><Button onClick={() => { setConfirming(undefined);setNote(<p role="status">Nothing was merged.</p>); }}>Cancel</Button></div></div>}

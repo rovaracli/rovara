@@ -28,7 +28,7 @@ export function TalkPlanChangeHandoffView({ session, instruction, decision, orig
  const taskId = session.body.kind === "task" ? session.body.task.taskId : undefined;
  const acknowledgedInstruction = instruction !== undefined && instruction.sessionId === session.sessionId && instruction.kind === "steer" && instruction.delivery?.state === "delivered";
  const target = taskId !== undefined && decision.card.taskId === taskId && decision.card.kind === "approve_plan" && decision.card.status === "pending" && sameSessionAnchor && (instruction === undefined || acknowledgedInstruction)
-  ? decisionOpenTarget(decision.card, origin)
+  ? decisionOpenTarget(decision.card, origin, session.sessionId)
   : undefined;
  if (target === undefined) return null;
  if (onPage && instruction === undefined) {
