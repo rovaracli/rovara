@@ -110,7 +110,7 @@ it("a high pair of documents is decided on the page tab by tab: Approve requirem
  fireEvent(panel, new Event("toggle"));
  await waitFor(() => expect(posts(f, f.EVIDENCE)).toHaveLength(1));
  expect(f.request.mock.calls.find(([r]) => r.path.startsWith(f.EVIDENCE))![0].path).toContain("tab=requirements");
- await waitFor(() => expect((within(dock).getByRole("button", { name: "Approve requirements" })).disabled).toBe(false));
+ await waitFor(() => expect(within(dock).getByRole<HTMLButtonElement>("button", { name: "Approve requirements" }).disabled).toBe(false));
  fireEvent.click(within(dock).getByRole("button", { name: "Approve requirements" }));
  await waitFor(() => expect(posts(f, f.APPROVE)).toHaveLength(1));
  expect(posts(f, f.APPROVE)[0]![0].body).toMatchObject({ tab: "requirements" });
