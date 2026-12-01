@@ -35,6 +35,7 @@ for (const scheme of ["light", "dark"] as const) {
       const screen = new AiSpendPage(page);
       await screen.openStep();
       await screen.step.getByText("Connect company AI").click();
+      await screen.step.getByLabel("AI provider").selectOption("bedrock");
       const panel = screen.step.getByRole("region", { name: "Your own Bedrock" });
       await panel.getByRole("button", { name: "Check Bedrock connection" }).click();
       await expect(panel.getByText("claude-haiku-5-5: not usable right now (AWS quota is 0 or used up)")).toBeVisible();

@@ -7,6 +7,7 @@ import { keyWhitespaceHint, wrongProviderKeyHint } from "../../../api/admin-lear
 import { createApiClient } from "../../../api/client.js";
 import { ApiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
+import { Banner } from "../../../design/Banner.js";
 import { Button } from "../../../design/Button.js";
 import { Select } from "../../../design/Select.js";
 import { SecretField } from "../../../design/SecretField.js";
@@ -39,13 +40,13 @@ export function firstChoice(settings: ProductAiRead): ProviderChoice {
 export function PausedLine({ settings }: { settings: ProductAiRead }) {
  const paused = settings.paused;
  const limits = <>
-  {settings.companyLimit?.reached === true && <p role="alert" data-testid="company-limit-reached"><VisibleText text={settings.companyLimit.message} /></p>}
+  {settings.companyLimit?.reached === true && <Banner title="Company limit reached" tone="danger"><p role="alert" data-testid="company-limit-reached"><VisibleText text={settings.companyLimit.message} /></p></Banner>}
   {settings.projectLimit !== undefined && <p data-testid="project-limit"><VisibleText text={settings.projectLimit.message} /></p>}
   {settings.companyLimit !== undefined && settings.companyLimit.reached !== true && <p data-testid="company-limit"><VisibleText text={settings.companyLimit.message} /></p>}
  </>;
  if (paused === undefined || paused === null) return limits;
- if ("unknown" in paused) return <><p role="status" data-testid="paused-unknown">Couldn't read whether AI is paused for this project. Try again in a moment.</p>{limits}</>;
- return <><p role="alert" data-testid="paused"><VisibleText text={paused.message} />{paused.since === undefined ? "" : ` Stopped ${when(paused.since)}.`}</p>{limits}</>;
+ if ("unknown" in paused) return <><Banner title="Pause status unknown" tone="warning"><p role="status" data-testid="paused-unknown">Couldn't read whether AI is paused for this project. Try again in a moment.</p></Banner>{limits}</>;
+ return <><Banner title="AI is paused" tone="danger"><p role="alert" data-testid="paused"><VisibleText text={paused.message} />{paused.since === undefined ? "" : ` Stopped ${when(paused.since)}.`}</p></Banner>{limits}</>;
 }
 
 /** The provider picker and the one form it opens. `settings` is the page's read; `send` the one change that page uses. */

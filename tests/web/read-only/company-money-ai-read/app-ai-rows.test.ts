@@ -129,3 +129,45 @@ it.each([
  for (const forbidden of [secret, 'litellm.example.com', 'arn:aws:iam', 'our-coder', 'us.anthropic.claude']) expect(stored, forbidden).not.toContain(forbidden);
  expect(stored).toContain('expectedRevision');
 });
+
+// "Make the AWS setup command" only builds text (nothing is saved), so the live page's change fence must let it through: it is not a change to a shown read, and it needs no lock.
+it('makes the project\'s AWS setup command on the live page: the POST is sent, the command shows, no stale-change refusal and no lock is left behind', async () => {
+ const posts: ApiRequest[] = [];
+ mount('/app/admin/product-ai?project=web', async r => {
+  if (r.path === '/v1/app/me') return { status: 200, body: identity };
+  if (r.method === 'POST' && r.path === '/v1/app/projects/web/product-ai/bedrock/setup') { posts.push(r); return { status: 200, body: { command: 'aws cloudformation deploy --stack-name rovara-bedrock-web' } }; }
+  if (r.path.includes('product-ai')) return { status: 200, body: product };
+  return reply(r);
+ });
+ fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'bedrock' } });
+ fireEvent.change(await screen.findByLabelText('Bedrock region'), { target: { value: 'us-west-2' } });
+ fireEvent.change(screen.getByLabelText('Models, one per line: name = model id'), { target: { value: 'claude = us.anthropic.claude-sonnet-4-5-v1:0' } });
+ fireEvent.click(screen.getByRole('button', { name: 'Make the AWS setup command' }));
+ expect((await screen.findByText(/aws cloudformation deploy/u)).tagName).toBe('PRE');
+ expect(posts).toHaveLength(1);
+ expect(posts[0]!.body).toMatchObject({ region: 'us-west-2', models: { claude: 'us.anthropic.claude-sonnet-4-5-v1:0' }, allowGlobal: false });
+ expect(screen.queryByText(/Load again before making a change/u)).toBeNull();
+ expect(Object.keys(localStorage).filter(name => name.includes('product-ai'))).toEqual([]);
+ // A refusal from Cloud is shown in Cloud's words (the command is generated for admins only).
+});
+
+// A key test Cloud could not do (it could not reach the provider, or the provider answered with an error) saved nothing: the live page says so in Cloud's words and keeps no lock,
+// as the setup page does. Any other 503 is still an unknown outcome.
+it.each([['provider_unreachable'], ['provider_error']] as const)('a %s answer on the live page shows Cloud\'s words and leaves no lock', async reason => {
+ const words = reason === 'provider_unreachable' ? "Rovara couldn't reach Anthropic to test this key, so nothing was saved. This is a connection problem from Rovara to Anthropic, not a problem with your key. Try again in a moment." : 'Anthropic answered the key test with an error (HTTP 429), so nothing was saved. Try again in a moment.';
+ const sent: ApiRequest[] = [];
+ mount('/app/admin/product-ai?project=web', async r => {
+  if (r.path === '/v1/app/me') return { status: 200, body: identity };
+  if (r.path.includes('product-ai')) { if (r.method !== 'GET') { sent.push(r); return { status: 503, body: { error: { code: 'RUNTIME_UNAVAILABLE', message: words, reason } } }; } return { status: 200, body: { ...product, key: { connected: false } } }; }
+  return reply(r);
+ });
+ fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'anthropic' } });
+ fireEvent.change(await screen.findByLabelText('Paste the Anthropic key'), { target: { value: `sk-ant-${'Zq'.repeat(20)}` } });
+ fireEvent.click(screen.getByRole('button', { name: 'Connect key' }));
+ expect((await screen.findByText(words)).getAttribute('role')).toBe('alert');
+ expect(screen.queryByText(/not confirmed/u)).toBeNull();
+ expect(Object.keys(localStorage).filter(name => name.includes('product-ai'))).toEqual([]);
+ fireEvent.change(screen.getByLabelText('Paste the Anthropic key'), { target: { value: `sk-ant-${'Yp'.repeat(20)}` } });
+ fireEvent.click(screen.getByRole('button', { name: 'Connect key' }));
+ await waitFor(() => { expect(sent).toHaveLength(2); });
+});

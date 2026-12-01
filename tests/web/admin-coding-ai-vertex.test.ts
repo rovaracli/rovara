@@ -47,8 +47,8 @@ describe("Coding AI: Vertex and the lessons-only words", () => {
  it("is one list of sources: Gemini and Vertex say lessons only for now, the others say agents, and the picker opens the one form of the source chosen", async () => {
   const f = mount("/app/admin/learning-ai", () => ({ status: 200, body: view() }));
   try {
-   const table = await screen.findByRole("table", { name: "Coding AI sources" });
-   const row = (name: RegExp) => within(within(table).getByText(name).closest("tr")!);
+   const table = await screen.findByRole("list", { name: "Coding AI sources" });
+   const row = (name: RegExp) => within(within(table).getByText(name).closest("li")!);
    expect(row(/^Google AI Studio/u).getByText("Lessons only for now. Rovara's agents can't run on this yet.")).toBeTruthy();
    expect(row(/^Vertex AI/u).getByText("Lessons only for now. Rovara's agents can't run on this yet.")).toBeTruthy();
    expect(row(/^Anthropic/u).getByText(/Agents and lessons/u)).toBeTruthy();
@@ -118,8 +118,8 @@ describe("Coding AI: the one list and its picker", () => {
  it("opens on the source that is connected, says each source's status, and offers only the sources Cloud lists", async () => {
   const f = mount("/app/admin/learning-ai", both(view({ accounts: { ...accounts, openai: { connected: true, updatedAt: 5 } } }), agentAi()));
   try {
-   const table = await screen.findByRole("table", { name: "Coding AI sources" });
-   const status = (name: RegExp) => within(within(table).getByText(name).closest("tr")!).getAllByRole("cell")[1]!.textContent;
+   const table = await screen.findByRole("list", { name: "Coding AI sources" });
+   const status = (name: RegExp) => within(within(table).getByText(name).closest("li")!).getByTestId(/^source-status-/u).textContent;
    await waitFor(() => { expect(status(/^OpenAI/u)).toBe("Connected"); });
    await waitFor(() => { expect(status(/^Anthropic/u)).toBe("Not connected"); });
    await waitFor(() => { expect(status(/^AWS Bedrock/u)).toBe("Not connected"); });
@@ -133,8 +133,8 @@ describe("Coding AI: the one list and its picker", () => {
  it("lists OpenRouter and the address where Cloud lists them, and a connected Bedrock; the address is picked into its own form", async () => {
   const f = mount("/app/admin/learning-ai", both(view({ accounts: { ...accounts, openrouter: { connected: false } } }), agentAi({ choices: [{ source: "anthropic_key", available: true }, { source: "bedrock_byo", available: true }, { source: "custom_endpoint", available: true }], endpointConnected: true, keysRevision: 4 })));
   try {
-   const table = await screen.findByRole("table", { name: "Coding AI sources" });
-   const status = (name: RegExp) => within(within(table).getByText(name).closest("tr")!).getAllByRole("cell")[1]!.textContent;
+   const table = await screen.findByRole("list", { name: "Coding AI sources" });
+   const status = (name: RegExp) => within(within(table).getByText(name).closest("li")!).getByTestId(/^source-status-/u).textContent;
    await waitFor(() => { expect(status(/^AWS Bedrock/u)).toBe("Connected"); });
    await waitFor(() => { expect(status(/^Another OpenAI-compatible address/u)).toBe("Connected"); });
    await waitFor(() => { expect(status(/^OpenRouter/u)).toBe("Not connected"); });
@@ -148,8 +148,8 @@ describe("Coding AI: the one list and its picker", () => {
  it("a source that could not be read says so instead of 'not connected'", async () => {
   const f = mount("/app/admin/learning-ai", (r) => ({ status: r.path === "/v1/app/org/agent-ai" ? 503 : 200, body: r.path === "/v1/app/org/agent-ai" ? { error: { code: "UNAVAILABLE", message: "x" } } : view() }));
   try {
-   const table = await screen.findByRole("table", { name: "Coding AI sources" });
-   await waitFor(() => { expect(within(within(table).getByText(/^AWS Bedrock/u).closest("tr")!).getAllByRole("cell")[1]!.textContent).toBe("Can't tell right now"); });
+   const table = await screen.findByRole("list", { name: "Coding AI sources" });
+   await waitFor(() => { expect(within(within(table).getByText(/^AWS Bedrock/u).closest("li")!).getByTestId("source-status-bedrock").textContent).toBe("Can't tell right now"); });
   } finally { f.close(); }
  });
 });

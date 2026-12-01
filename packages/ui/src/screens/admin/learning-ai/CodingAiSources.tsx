@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { AGENT_AI_PATH, readAgentAi } from "../../../api/admin-agent-ai.js";
 import { LEARNING_AI_PATH, readLearningAi, type LearningAiRead } from "../../../api/admin-learning-ai.js";
-import { DataTable } from "../../../design/DataTable.js";
 import { Select } from "../../../design/Select.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { BedrockConnection } from "../ai-spending/BedrockConnection.js";
@@ -42,12 +41,14 @@ export function CodingAiSources() {
  return <section aria-label="AI for coding">
   <h3>AI for coding</h3>
   <p>Rovara's agents use this to write, review and test code in every project. Connect your own AI here; Rovara's own AI needs no key and is chosen in the source order. These sources are never used for your projects' own AI calls: that is <Link to="/app/admin/product-ai">AI for this app</Link>.</p>
-  <DataTable caption="Coding AI sources" rows={rows} rowKey={row => row.value} columns={[
-   { key: "source", title: "Source", render: row => row.source },
-   { key: "status", title: "Status", render: row => row.status },
-   { key: "usedFor", title: "Used for", render: row => <VisibleText text={row.usedFor === LESSONS_ONLY ? (learning?.lessonsOnlyWords ?? "Lessons only for now. Rovara's agents can't run on this yet.") : row.usedFor} /> },
-  ]} />
-  <Select label="AI provider" value={choice} onValueChange={value => { setPicked(rows.find(r => r.value === value)?.value ?? "anthropic"); }} options={rows.map(row => ({ value: row.value, label: PROVIDER_OPTIONS.find(o => o.value === row.value)?.label ?? row.source }))} />
+  {/* A list, not a table: it has to fit a dialog about 500 px wide, and each source says its status and what it is used for in a few words. */}
+  <ul aria-label="Coding AI sources" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+   {rows.map(row => <li key={row.value} data-source={row.value} style={{ padding: "8px 0", borderBottom: "1px solid var(--rv-border)" }}>
+    <strong>{row.source}</strong>: <span data-testid={`source-status-${row.value}`}>{row.status}</span>
+    <br /><small data-testid={`source-used-${row.value}`}><VisibleText text={row.usedFor === LESSONS_ONLY ? (learning?.lessonsOnlyWords ?? "Lessons only for now. Rovara's agents can't run on this yet.") : row.usedFor} /></small>
+   </li>)}
+  </ul>
+ <Select label="AI provider" value={choice} onValueChange={value => { setPicked(rows.find(r => r.value === value)?.value ?? "anthropic"); }} options={rows.map(row => ({ value: row.value, label: PROVIDER_OPTIONS.find(o => o.value === row.value)?.label ?? row.source }))} />
   {choice === "bedrock" && <BedrockConnection />}
   {choice === "endpoint" && agent.data !== undefined && agent.data.keysRevision !== null && <Endpoint key={agent.data.keysRevision} settings={agent.data} reload={() => { void agent.refetch(); }} />}
   <CompanyKeyConnections introduced={false} choice={keyChoice} />

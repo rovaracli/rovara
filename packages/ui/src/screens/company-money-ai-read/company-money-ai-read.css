@@ -133,6 +133,10 @@
 .rv-company-money-ai-read .g2-card-actions { display: flex; flex-wrap: wrap; gap: var(--rv-space-2); }
 /* A row's own actions (Replace / Remove / Add a key). */
 .rv-company-money-ai-read .g2-end:has(.rv-button) { display: inline-flex; flex-wrap: wrap; gap: var(--rv-space-2); align-items: center; justify-content: flex-end; white-space: normal; }
+/* A row with several actions (Replace and one Remove for each connected provider): the facts keep their width, the actions wrap onto their own line and never run past the card. */
+.rv-company-money-ai-read .g2-row:has(.g2-end .rv-button) { flex-wrap: wrap; }
+.rv-company-money-ai-read .g2-row:has(.g2-end .rv-button) .g2-copy { flex: 1 1 22rem; }
+.rv-company-money-ai-read .g2-end:has(.rv-button) { flex: 0 1 auto; max-width: 100%; margin-inline-start: 0; }
 .rv-company-money-ai-read .g2-row-notice { color: var(--rv-text); }
 .rv-company-money-ai-read .g2-row-notice[role=alert] { color: var(--rv-status-failed); }
 

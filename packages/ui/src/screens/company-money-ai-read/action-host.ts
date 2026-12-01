@@ -126,6 +126,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
  }
  /** A 4xx that carries an answer is a clear refusal: the server did not change anything. 408 (timeout) and an empty body stay unknown. */
  function definiteRefusal(response: ApiResponse) {
+  // The key test could not be done (Rovara could not reach the provider, or it answered with an error): Cloud says so with a fixed reason, and nothing was saved (the test runs before any write).
+  const reason = object(object(response.body)['error'])['reason'];
+  if (response.status === 503 && (reason === 'provider_unreachable' || reason === 'provider_error')) return true;
   return response.status >= 400 && response.status < 500 && response.status !== 408 && Object.keys(object(response.body)).length > 0;
  }
  function answer(input: ApiRequest, response: ApiResponse) {
@@ -150,6 +153,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   return Object.keys(saved).length > 0;
  }
  async function request(input: ApiRequest): Promise<ApiResponse> {
+  // The project's Bedrock role form asks Cloud for the AWS command that makes the role. That POST changes nothing (it only builds text), so it needs no read to fence and no lock;
+  // it is still made only for the signed-in company admin of this page, and the server decides.
+  if (input.method === 'POST' && /^\/v1\/app\/projects\/[^/]+\/product-ai\/bedrock\/setup$/u.test(input.path)) { await identity(); return host.transport.request(input); }
   if (input.method === 'GET') {
    // Unknown supplementary live-screen reads retain their own readers and policy.
    const probe = input.path.split('?')[0]!;
