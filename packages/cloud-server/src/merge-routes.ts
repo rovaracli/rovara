@@ -4,6 +4,8 @@
 //   GET  /v1/app/sessions/{id}/merge   -> Code GET  /v1/app/tasks/{taskId}/merge   { mayMerge, ready, message?, reason?, risk?, heads?, pullRequests }
 //   POST /v1/app/sessions/{id}/merge   { requestId, expectedHeads?, risk? } -> Code POST /v1/app/tasks/{taskId}/merge   { status: "MERGED", pullRequests }
 //   (DEC 254zzz104: the heads and risk level the person was shown go back with the press, so Code merges only what they saw.)
+//   PR-SYNC-2: the readiness read also carries `branch`: the one status line of each open pull request about keeping it up to date, and whether "Update now" is offered (Code's fixed words, shown as they come); and
+//   POST /v1/app/sessions/{id}/merge/update { expectedHeads } -> Code POST /v1/app/tasks/{taskId}/merge/update { status: "UPDATE_REQUESTED", pullRequests }: asks Rovara to bring the branch up to date at once. Code decides who may and what holds it.
 //
 // Rules:
 //   - The task id is Cloud's own session record's, never the request's. A session this Cloud does not hold is "not found" and Code is not asked.
@@ -16,6 +18,7 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SESSION_PATH = /^\/sessions\/(ses_[0-9a-z]{20})\/merge$/u;
+const UPDATE_PATH = /^\/sessions\/(ses_[0-9a-z]{20})\/merge\/update$/u;
 const REPOSITORY = /^[A-Za-z0-9._/-]{1,200}$/u;
 const MAX_PULLS = 32;
 const SHA = /^[a-f0-9]{40}$/u;
@@ -36,7 +39,9 @@ function headsOf(value: unknown): Array<{ repositoryId: string; number: number; 
 export const MERGE_WORDS = {
   sessionNotFound: "That session doesn't exist, or you can't see it.",
   invalid: "Send a request id and, if you were shown them, the heads and the risk level; nothing else.",
+  invalidUpdate: "Send the heads you were shown, and nothing else.",
   notYet: "Merging from Rovara isn't available on this Rovara yet. Merge the pull request on GitHub.",
+  updateNotYet: "Update now isn't available on this Rovara yet. Update the branch on GitHub.",
   unreadable: "Rovara answered Merge in an unexpected way. Reload this page.",
   /** An answer Cloud cannot read as Code's own refusal (a fault, a timeout): it does not say what GitHub did, so the words never say "nothing was merged". */
   failed: "We couldn't confirm the result yet; checking GitHub. Reload this page in a moment.",
@@ -67,8 +72,31 @@ function pullsOf(value: unknown, withUrl: boolean): Array<{ repositoryId: string
   return value.map((pull) => pullOf(pull, withUrl));
 }
 
-/** Code's readiness answer, rebuilt: exactly mayMerge, ready, an optional sentence, and the pull requests. A press that may not happen is never `ready`. */
-export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; reason?: "ci_unreadable"; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }> } {
+/** PR-SYNC-2: one pull request's status line as Code words it (fixed words; a name from the repository is cleaned by Code), and whether "Update now" is offered beside it. */
+export interface BranchLine { repositoryId: string; number: number; headSha?: string; kind: string; text: string; updateNow: boolean }
+
+/**
+ * The status lines of a readiness answer, rebuilt. They are advice for the page, not authority (Code decides what an Update now press does), so a line that does not read is left out, and a list that does not read is left out whole:
+ * never a reason to refuse the readiness answer (a newer Code may say more than this Cloud reads).
+ */
+function branchLinesOf(value: unknown): BranchLine[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_PULLS) return undefined;
+  const lines: BranchLine[] = [];
+  for (const entry of value) {
+    if (!plain(entry)) continue;
+    const { repositoryId, number, kind, text, updateNow, headSha } = entry;
+    if (typeof repositoryId !== "string" || !REPOSITORY.test(repositoryId) || typeof number !== "number" || !Number.isSafeInteger(number) || number <= 0) continue;
+    if (typeof kind !== "string" || !/^[a-z_]{1,40}$/u.test(kind) || typeof updateNow !== "boolean") continue;
+    const words = sentence(text);
+    if (words === undefined) continue;
+    // The head the line was read for (a press names it); absent or not a head: the line is shown without one and the page says why it has no button.
+    lines.push({ repositoryId, number, ...(typeof headSha === "string" && SHA.test(headSha) ? { headSha } : {}), kind, text: words, updateNow });
+  }
+  return lines;
+}
+
+/** Code's readiness answer, rebuilt: exactly mayMerge, ready, an optional sentence, the pull requests, and (PR-SYNC-2) the status lines. A press that may not happen is never `ready`. */
+export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; reason?: "ci_unreadable"; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }>; branch?: BranchLine[] } {
   need(plain(value), value);
   const f = value as Record<string, unknown>;
   const mayMerge = need(typeof f["mayMerge"] === "boolean", f["mayMerge"]) as boolean;
@@ -81,7 +109,14 @@ export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready
   const risk = f["risk"] === undefined ? undefined : need(typeof f["risk"] === "string" && f["risk"].length >= 1 && f["risk"].length <= 64, f["risk"]) as string;
   const knownRisk = risk !== undefined && RISKS.has(risk) ? risk : undefined;
   const heads = f["heads"] === undefined || (Array.isArray(f["heads"]) && f["heads"].length === 0) ? undefined : headsOf(f["heads"]);
-  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(reason === undefined ? {} : { reason }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true) };
+  const branch = branchLinesOf(f["branch"]);
+  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(reason === undefined ? {} : { reason }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true), ...(branch === undefined || branch.length === 0 ? {} : { branch }) };
+}
+
+/** Code's answer to "Update now", rebuilt. */
+export function mergeUpdateAnswer(value: unknown): { status: "UPDATE_REQUESTED"; pullRequests: Array<{ repositoryId: string; number: number }> } {
+  need(plain(value) && value["status"] === "UPDATE_REQUESTED", value);
+  return { status: "UPDATE_REQUESTED", pullRequests: pullsOf((value as Record<string, unknown>)["pullRequests"], false) };
 }
 
 /** Code's merged answer, rebuilt. */
@@ -101,13 +136,16 @@ function sentence(value: unknown): string | undefined {
 /** The error codes Code's merge route answers with, and the HTTP status each keeps. */
 const CODE_REFUSALS: Record<string, number> = { MERGE_NOT_READY: 409, IDEMPOTENCY_CONFLICT: 409, FORBIDDEN: 403, TASK_NOT_FOUND: 404, CONFIG_INVALID: 400, RUNTIME_UNAVAILABLE: 503 };
 
+/** "Update now" can start a paid step (the Retry of a conflict Rovara asked about), so Code's spending stops pass through in Code's own words (402), never as "checking GitHub". */
+const UPDATE_REFUSALS: Record<string, number> = { ...CODE_REFUSALS, BUDGET_EXCEEDED: 402, ORG_BUDGET_EXCEEDED: 402, PROJECT_BUDGET_EXCEEDED: 402, AGENT_BUDGET_EXCEEDED: 402, MACHINE_TIME_EXCEEDED: 402 };
+
 /** Code's refusal: its own fixed sentence under its own code for the codes this route answers with; Code's unknown-route 404 reads "not available yet"; anything else is Cloud's fixed words. */
-export function mergeRefusal(error: CodeError): RouteAnswer {
+export function mergeRefusal(error: CodeError, refusals: Record<string, number> = CODE_REFUSALS, notYet: string = MERGE_WORDS.notYet): RouteAnswer {
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   const code = typeof body?.["code"] === "string" ? body["code"] : undefined;
   const message = sentence(body?.["message"]);
-  if (error.status === 404 && code === "NOT_FOUND") return answer(501, "NOT_ON_CODE_YET", message === undefined || message === "route not found" ? MERGE_WORDS.notYet : message);
-  if (code !== undefined && CODE_REFUSALS[code] === error.status && message !== undefined) return answer(error.status, code, message);
+  if (error.status === 404 && code === "NOT_FOUND") return answer(501, "NOT_ON_CODE_YET", message === undefined || message === "route not found" ? notYet : message);
+  if (code !== undefined && refusals[code] === error.status && message !== undefined) return answer(error.status, code, message);
   return answer(503, "MERGE_FAILED", MERGE_WORDS.failed);
 }
 
@@ -143,7 +181,34 @@ async function forward(context: RouteContext, method: "GET" | "POST"): Promise<R
   }
 }
 
+/** "Update now": the heads the person was shown, exactly; Code decides who may, and refuses a head that moved. */
+async function forwardUpdate(context: RouteContext): Promise<RouteAnswer> {
+  if ([...context.query.keys()].length > 0) return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidUpdate);
+  const body = context.body;
+  if (!plain(body) || Object.keys(body).some((key) => key !== "expectedHeads")) return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidUpdate);
+  let expectedHeads: Array<{ repositoryId: string; number: number; headSha: string }>;
+  try { expectedHeads = headsOf(body["expectedHeads"]); } catch { return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidUpdate); }
+  const record = await context.work.get(context.params[0]!);
+  if (record === undefined) return answer(404, "SESSION_NOT_FOUND", MERGE_WORDS.sessionNotFound);
+  let value: unknown;
+  try {
+    value = await context.client.json<unknown>(context.session, `/v1/app/tasks/${encodeURIComponent(record.taskId)}/merge/update`, { method: "POST", body: { expectedHeads } });
+  } catch (error) {
+    if (error instanceof CodeError) return mergeRefusal(error, UPDATE_REFUSALS, MERGE_WORDS.updateNotYet);
+    throw error;
+  }
+  try {
+    const result = mergeUpdateAnswer(value);
+    console.log(JSON.stringify({ event: "cloud.merge", action: "update_requested" }));
+    return { status: 200, body: result };
+  } catch (error) {
+    if (error instanceof Unreadable) return answer(502, "INVALID_RESPONSE", MERGE_WORDS.unreadable);
+    throw error;
+  }
+}
+
 export const MERGE_ROUTES: Route[] = [
   { method: "GET", path: SESSION_PATH, answer: async (context) => forward(context, "GET") },
   { method: "POST", path: SESSION_PATH, answer: async (context) => forward(context, "POST") },
+  { method: "POST", path: UPDATE_PATH, answer: async (context) => forwardUpdate(context) },
 ];

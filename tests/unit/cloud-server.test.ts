@@ -37,6 +37,8 @@ function fakeCode() {
   let decisionReplyLost = false;
   // DEC 254zzz94: what Code answers on the task's merge route, by method (unset: Code's unknown-route 404).
   const mergeAnswers = new Map<string, { status: number; body: unknown }>();
+  // PR-SYNC-2: what Code answers on "Update now" (unset: Code's unknown-route 404).
+  let updateAnswer: { status: number; body: unknown } | undefined;
   let revokeFails = false;
   // A legacy Code install: its API gateway answers 401 on paths Code does not serve, whatever the token (Rovara-cloud: the sign-in loop of 2026-11-19).
   let gatewayRefused: string | undefined;
@@ -138,6 +140,7 @@ function fakeCode() {
       if (decisionReplyLost) return respond(401, { error: { code: "AUTH_REQUIRED" } });
       return respond(200, { task });
     }
+    if (url.pathname === `/v1/app/tasks/${TASK_ID}/merge/update` && call.method === "POST" && updateAnswer !== undefined) return respond(updateAnswer.status, updateAnswer.body);
     if (url.pathname === `/v1/app/tasks/${TASK_ID}/merge` && mergeAnswers.has(call.method)) { const a = mergeAnswers.get(call.method)!; return respond(a.status, a.body); }
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}/people` && call.method === "GET") return respond(200, { view: { revision: peopleRevision } });
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}/people/take-ownership`) {
@@ -167,6 +170,7 @@ function fakeCode() {
     refuseDecisions: (message: string) => { decisionRefusal = message; },
     loseDecisionReply: () => { decisionReplyLost = true; },
     answerMerge: (method: "GET" | "POST", status: number, body: unknown) => { mergeAnswers.set(method, { status, body }); },
+    answerMergeUpdate: (status: number, body: unknown) => { updateAnswer = { status, body }; },
     failRevoke: () => { revokeFails = true; },
     /** Code's gateway answers 401 on every path under this prefix from now on, as a legacy install does for /v1/app/*. */
     refuseAtGateway: (prefix: string) => { gatewayRefused = prefix; },
@@ -1322,6 +1326,77 @@ describe("people's names on sessions follow their current name (Rovara-cloud#39)
   });
 });
 
+
+describe("the status line and Update now through Code (PR-SYNC-2)", () => {
+  const PULL = { repositoryId: "payments-api", number: 42, url: "https://github.com/acme/payments-api/pull/42" };
+  const HEAD = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40) };
+  const LINE = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40), kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true };
+  const begin = async () => {
+    const world = setUp();
+    const auth = await world.signIn();
+    const started = await world.call("POST", "/v1/web/projects/payments/code", { ...auth, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the README typo" } } });
+    const { sessionId } = JSON.parse(started!.body) as { sessionId: string };
+    return { ...world, auth, sessionId, updateCalls: () => world.code.calls.filter((entry) => entry.path.endsWith("/merge/update")) };
+  };
+
+  it("carries Code's status lines on the readiness read, each checked; a line that does not read is left out, never a reason to refuse the answer", async () => {
+    const { call, auth, sessionId, code } = await begin();
+    const bad = [{ ...LINE, text: "<b>hi</b>" }, { ...LINE, kind: "Has Caps" }, { ...LINE, updateNow: "yes" }, { ...LINE, number: -1 }, { ...LINE, repositoryId: "no way" }, null, "x"];
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: [LINE, ...bad] });
+    const read = await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie });
+    expect(read!.status).toBe(200);
+    expect(JSON.parse(read!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL], branch: [LINE] });
+    // A head that is not a head leaves the line without one (the page then says why it has no button); it is not a reason to drop the line.
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: [{ ...LINE, headSha: "zz" }] });
+    expect((JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body) as { branch: unknown }).branch).toEqual([{ repositoryId: "payments-api", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true }]);
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: "nonsense" });
+    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL] });
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: Array.from({ length: 40 }, () => LINE) });
+    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).not.toHaveProperty("branch");
+  });
+
+  it("forwards Update now with exactly the heads the person was shown, as the person", async () => {
+    const { call, auth, sessionId, code, updateCalls } = await begin();
+    code.answerMergeUpdate(200, { status: "UPDATE_REQUESTED", pullRequests: [{ repositoryId: "payments-api", number: 42 }] });
+    const pressed = await call("POST", `/v1/web/sessions/${sessionId}/merge/update`, { ...auth, body: { expectedHeads: [HEAD] } });
+    expect(pressed!.status).toBe(200);
+    expect(JSON.parse(pressed!.body)).toEqual({ status: "UPDATE_REQUESTED", pullRequests: [{ repositoryId: "payments-api", number: 42 }] });
+    expect(updateCalls().map((entry) => [entry.method, entry.path])).toEqual([["POST", `/v1/app/tasks/${code.taskId}/merge/update`]]);
+    expect(JSON.parse(updateCalls()[0]!.body!)).toEqual({ expectedHeads: [HEAD] });
+  });
+
+  it("refuses a body that names anything but the heads, a query, and a session that is not the person's, without asking Code", async () => {
+    const { call, auth, sessionId, updateCalls } = await begin();
+    for (const body of [{}, { expectedHeads: [] }, { expectedHeads: [HEAD], requestId: "x" }, { expectedHeads: [{ ...HEAD, headSha: "zz" }] }, { expectedHeads: [{ ...HEAD, extra: 1 }] }, [HEAD]]) {
+      expect((await call("POST", `/v1/web/sessions/${sessionId}/merge/update`, { ...auth, body }))!.status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call("POST", `/v1/web/sessions/${sessionId}/merge/update?as=admin`, { ...auth, body: { expectedHeads: [HEAD] } }))!.status).toBe(400);
+    expect((await call("POST", "/v1/web/sessions/ses_00000000000000000000/merge/update", { ...auth, body: { expectedHeads: [HEAD] } }))!.status).toBe(404);
+    expect((await call("GET", `/v1/web/sessions/${sessionId}/merge/update`, { cookie: auth.cookie }))!.status).toBeGreaterThanOrEqual(400);
+    expect(updateCalls()).toEqual([]);
+  });
+
+  it("says Code's own words for its refusals, an old Code's unknown route as not available yet, and never claims a result it cannot read", async () => {
+    const { call, auth, sessionId, code } = await begin();
+    const send = () => call("POST", `/v1/web/sessions/${sessionId}/merge/update`, { ...auth, body: { expectedHeads: [HEAD] } });
+    const notYet = await send();
+    expect([notYet!.status, (JSON.parse(notYet!.body) as { error: { message: string } }).error.message]).toEqual([501, "Update now isn't available on this Rovara yet. Update the branch on GitHub."]);
+    code.answerMergeUpdate(409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } });
+    const moved = await send();
+    expect([moved!.status, JSON.parse(moved!.body)]).toEqual([409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } }]);
+    code.answerMergeUpdate(403, { error: { code: "FORBIDDEN", message: "Only the task's owner, a co-owner, a project admin or a company admin can merge this task." } });
+    expect((await send())!.status).toBe(403);
+    // The task's spending stop (Update now can start a paid step) reaches the person in Code's words, not as "checking GitHub".
+    const budget = "This task has used its AI budget ($5.00). Raise the limit, or close the task.";
+    code.answerMergeUpdate(402, { error: { code: "BUDGET_EXCEEDED", message: budget } });
+    const stopped = await send();
+    expect([stopped!.status, JSON.parse(stopped!.body)]).toEqual([402, { error: { code: "BUDGET_EXCEEDED", message: budget } }]);
+    code.answerMergeUpdate(200, { status: "SOMETHING_ELSE", pullRequests: [] });
+    expect((await send())!.status).toBe(502);
+    code.answerMergeUpdate(500, { oops: true });
+    expect((JSON.parse((await send())!.body) as { error: { code: string } }).error.code).toBe("MERGE_FAILED");
+  });
+});
 
 describe("the Merge button through Code (DEC 254zzz94)", () => {
   const PULL = { repositoryId: "payments-api", number: 42, url: "https://github.com/acme/payments-api/pull/42" };

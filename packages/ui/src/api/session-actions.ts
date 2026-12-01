@@ -8,13 +8,19 @@ import { createApiClient } from "./client.js";
 
 /** Code's answer to "may I merge this task, and would it merge now?" (DEC 254zzz94), as Cloud's server rebuilt it. */
 const MergeHead = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u) }).strict();
+/** PR-SYNC-2: the one status line of an open pull request about keeping it up to date (Code's fixed words, shown as they come), and whether "Update now" is offered beside it. */
+const BranchLine = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u).optional(), kind: z.string().min(1).max(40), text: z.string().min(1).max(600), updateNow: z.boolean() }).strict();
+export type BranchLineView = z.output<typeof BranchLine>;
 const MergeReadinessStrict = z.object({
- mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(),
+ mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(), branch: z.array(BranchLine).max(32).optional(),
  pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), url: z.string().url().max(2048).optional() }).strict()).max(32),
 }).strict();
 /** T2: a forward reader. A field a newer Cloud server adds is kept and ignored, and a risk word this page does not know reads as "unknown", which offers no Merge (`pressBound`; the page falls back to GitHub). */
 export const MergeReadinessReader = forwardReader(MergeReadinessStrict);
 export type MergeReadiness = z.output<typeof MergeReadinessReader>;
+/** PR-SYNC-2: what Code answers when it took an "Update now" press. */
+const MergeUpdateDone = z.object({ status: z.literal("UPDATE_REQUESTED"), pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive() }).strict()).max(32) }).strict();
+export const MergeUpdateDoneReader = forwardReader(MergeUpdateDone);
 export function createSessionActions(host: AppHost) {
  const api = createApiClient(sessionWriteHost(host)), path = (id: string) => "/v1/app/sessions/" + encodeURIComponent(SessionIdSchema.parse(id));
  // Only a structured confirmation may pass through a 202; an outcome-shaped
@@ -33,6 +39,12 @@ export function createSessionActions(host: AppHost) {
   merge: (id: string, requestId: string, shown: { expectedHeads: ReadonlyArray<{ repositoryId: string; number: number; headSha: string }>; risk: NonNullable<MergeReadiness["risk"]> }) => {
    if (shown.expectedHeads.length === 0 || shown.risk === undefined || shown.risk === "unknown") throw new Error("A merge is never sent without the heads and the risk the person saw.");
    return postWithTimeout(() => api.send("POST", path(id) + "/merge", { requestId, expectedHeads: shown.expectedHeads, risk: shown.risk }, MergeDoneReaderSchema, { retry: "never" }), 120_000);
+  },
+  // PR-SYNC-2: "Update now" beside a pull request's status line: asks Rovara to bring the branch up to date at once. It names the heads the person was shown (Code refuses a head that moved) and nothing else; Code decides who may.
+  // Asking twice is harmless (the same ask), so unlike Merge nothing here is kept across a reload.
+  mergeUpdate: (id: string, expectedHeads: ReadonlyArray<{ repositoryId: string; number: number; headSha: string }>) => {
+   if (expectedHeads.length === 0) throw new Error("An update is never sent without the heads the person saw.");
+   return postWithTimeout(() => api.send("POST", path(id) + "/merge/update", { expectedHeads: expectedHeads.map(({ repositoryId, number, headSha }) => ({ repositoryId, number, headSha })) }, MergeUpdateDoneReader, { retry: "never" }));
   },
   // Understand's questions: `round` and `revision` are the ones the page read, so a stale form is refused by the server (INTENT_NOT_WAITING) rather than answered late.
   answer: (id: string, body: { requestId: string; round: number; revision: number; answers: Array<{ questionId: string; optionId?: string; text?: string }> }) => api.send("POST", path(id) + "/answers", body, SessionResponseReaderSchema, { retry: "never" }),
