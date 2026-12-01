@@ -1380,12 +1380,17 @@ describe("the status line and Update now through Code (PR-SYNC-2)", () => {
     const { call, auth, sessionId, code } = await begin();
     const send = () => call("POST", `/v1/web/sessions/${sessionId}/merge/update`, { ...auth, body: { expectedHeads: [HEAD] } });
     const notYet = await send();
-    expect(notYet!.status).toBe(501);
+    expect([notYet!.status, (JSON.parse(notYet!.body) as { error: { message: string } }).error.message]).toEqual([501, "Update now isn't available on this Rovara yet. Update the branch on GitHub."]);
     code.answerMergeUpdate(409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } });
     const moved = await send();
     expect([moved!.status, JSON.parse(moved!.body)]).toEqual([409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } }]);
     code.answerMergeUpdate(403, { error: { code: "FORBIDDEN", message: "Only the task's owner, a co-owner, a project admin or a company admin can merge this task." } });
     expect((await send())!.status).toBe(403);
+    // The task's spending stop (Update now can start a paid step) reaches the person in Code's words, not as "checking GitHub".
+    const budget = "This task has used its AI budget ($5.00). Raise the limit, or close the task.";
+    code.answerMergeUpdate(402, { error: { code: "BUDGET_EXCEEDED", message: budget } });
+    const stopped = await send();
+    expect([stopped!.status, JSON.parse(stopped!.body)]).toEqual([402, { error: { code: "BUDGET_EXCEEDED", message: budget } }]);
     code.answerMergeUpdate(200, { status: "SOMETHING_ELSE", pullRequests: [] });
     expect((await send())!.status).toBe(502);
     code.answerMergeUpdate(500, { oops: true });

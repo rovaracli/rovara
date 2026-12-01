@@ -41,6 +41,7 @@ export const MERGE_WORDS = {
   invalid: "Send a request id and, if you were shown them, the heads and the risk level; nothing else.",
   invalidUpdate: "Send the heads you were shown, and nothing else.",
   notYet: "Merging from Rovara isn't available on this Rovara yet. Merge the pull request on GitHub.",
+  updateNotYet: "Update now isn't available on this Rovara yet. Update the branch on GitHub.",
   unreadable: "Rovara answered Merge in an unexpected way. Reload this page.",
   /** An answer Cloud cannot read as Code's own refusal (a fault, a timeout): it does not say what GitHub did, so the words never say "nothing was merged". */
   failed: "We couldn't confirm the result yet; checking GitHub. Reload this page in a moment.",
@@ -135,13 +136,16 @@ function sentence(value: unknown): string | undefined {
 /** The error codes Code's merge route answers with, and the HTTP status each keeps. */
 const CODE_REFUSALS: Record<string, number> = { MERGE_NOT_READY: 409, IDEMPOTENCY_CONFLICT: 409, FORBIDDEN: 403, TASK_NOT_FOUND: 404, CONFIG_INVALID: 400, RUNTIME_UNAVAILABLE: 503 };
 
+/** "Update now" can start a paid step (the Retry of a conflict Rovara asked about), so Code's spending stops pass through in Code's own words (402), never as "checking GitHub". */
+const UPDATE_REFUSALS: Record<string, number> = { ...CODE_REFUSALS, BUDGET_EXCEEDED: 402, ORG_BUDGET_EXCEEDED: 402, PROJECT_BUDGET_EXCEEDED: 402, AGENT_BUDGET_EXCEEDED: 402, MACHINE_TIME_EXCEEDED: 402 };
+
 /** Code's refusal: its own fixed sentence under its own code for the codes this route answers with; Code's unknown-route 404 reads "not available yet"; anything else is Cloud's fixed words. */
-export function mergeRefusal(error: CodeError): RouteAnswer {
+export function mergeRefusal(error: CodeError, refusals: Record<string, number> = CODE_REFUSALS, notYet: string = MERGE_WORDS.notYet): RouteAnswer {
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   const code = typeof body?.["code"] === "string" ? body["code"] : undefined;
   const message = sentence(body?.["message"]);
-  if (error.status === 404 && code === "NOT_FOUND") return answer(501, "NOT_ON_CODE_YET", message === undefined || message === "route not found" ? MERGE_WORDS.notYet : message);
-  if (code !== undefined && CODE_REFUSALS[code] === error.status && message !== undefined) return answer(error.status, code, message);
+  if (error.status === 404 && code === "NOT_FOUND") return answer(501, "NOT_ON_CODE_YET", message === undefined || message === "route not found" ? notYet : message);
+  if (code !== undefined && refusals[code] === error.status && message !== undefined) return answer(error.status, code, message);
   return answer(503, "MERGE_FAILED", MERGE_WORDS.failed);
 }
 
@@ -190,7 +194,7 @@ async function forwardUpdate(context: RouteContext): Promise<RouteAnswer> {
   try {
     value = await context.client.json<unknown>(context.session, `/v1/app/tasks/${encodeURIComponent(record.taskId)}/merge/update`, { method: "POST", body: { expectedHeads } });
   } catch (error) {
-    if (error instanceof CodeError) return mergeRefusal(error);
+    if (error instanceof CodeError) return mergeRefusal(error, UPDATE_REFUSALS, MERGE_WORDS.updateNotYet);
     throw error;
   }
   try {

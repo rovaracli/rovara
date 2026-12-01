@@ -94,6 +94,13 @@ it("an old Code's unknown route is said in its words, as an alert", async () => 
  expect((await screen.findByRole("alert")).textContent).toContain("isn't available on this Rovara yet");
 });
 
+it("the task's spending stop is shown in Code's words, as an alert", async () => {
+ const budget = "This task has used its AI budget ($5.00). Raise the limit, or close the task.";
+ setup({ branch: [LINE] }, async () => ({ status: 402, body: { error: { code: "BUDGET_EXCEEDED", message: budget } } }));
+ fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+ expect((await screen.findByRole("alert")).textContent).toBe(budget);
+});
+
 it("a lost answer is never said to have changed nothing", async () => {
  setup({ branch: [LINE] }, async () => { throw new Error("socket closed"); });
  fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
