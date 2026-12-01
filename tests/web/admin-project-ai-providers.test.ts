@@ -197,3 +197,27 @@ describe("AI for this app: Bedrock and the stop words", () => {
   }
  });
 });
+
+describe("AI for this app: the limit words", () => {
+ it("reads the two limit lines only as words of a bounded length", () => {
+  expect(readProductAi(base({ projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { message: "Company limit for app AI: none set.", reached: false } }))).toMatchObject({ projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { reached: false } });
+  expect(readProductAi(base({ companyLimit: { message: "x", reached: "yes" } })).companyLimit).toEqual({ message: "x", reached: null });
+  expect(readProductAi(base({ projectLimit: { message: "x".repeat(301) }, companyLimit: { reached: true } })).projectLimit).toBeUndefined();
+  expect(readProductAi(base({ companyLimit: { reached: true } })).companyLimit).toBeUndefined();
+ });
+ it("shows the project's month and the company limit; when the company limit is reached it is an alert that every project is paused", async () => {
+  const reached = "Your company's monthly AI limit ($100) is reached. Every project is paused until an admin raises it or the month ends.";
+  for (const [companyLimit, id, role] of [[{ message: "Company limit for app AI: none set.", reached: false }, "company-limit", null], [{ message: reached, reached: true }, "company-limit-reached", "alert"], [{ message: "Company limit for app AI: $100 a month.", reached: null }, "company-limit", null]] as const) {
+   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base({ projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit }) }));
+   try {
+    await open();
+    expect((await screen.findByTestId("project-limit")).textContent).toBe("This project: $50 a month unless you change it.");
+    const line = await screen.findByTestId(id);
+    expect(line.textContent).toBe(companyLimit.message);
+    expect(line.getAttribute("role")).toBe(role);
+    // One company line only: a reached limit is not also drawn as a note.
+    expect(screen.queryByTestId(id === "company-limit" ? "company-limit-reached" : "company-limit")).toBeNull();
+   } finally { f.close(); }
+  }
+ });
+});

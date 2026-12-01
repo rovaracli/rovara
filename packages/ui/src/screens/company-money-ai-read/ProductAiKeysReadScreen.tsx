@@ -52,6 +52,7 @@ function KeyRow({ name, read, onEdit }: { name: string; read: UseQueryResult<Pro
    {item.key.refusedAt !== undefined && <span>Key refusal recorded {readTime(item.key.refusedAt)}.</span>}
    {item.vertex.refusedAt !== undefined && <span>Vertex refusal recorded {readTime(item.vertex.refusedAt)}.</span>}
    {others.length > 0 && <span>{`Also connected: ${others.map(other => OTHER_NAMES[other]).join(', ')}`}</span>}
+   {item.companyLimitReached !== undefined && <span role="alert" data-testid="row-company-limit"><VisibleText text={item.companyLimitReached} /></span>}
    {item.paused !== undefined && item.paused !== null && <span role={'unknown' in item.paused ? 'status' : 'alert'} data-testid="row-paused"><VisibleText text={'unknown' in item.paused ? "Couldn't read whether AI is paused for this project." : item.paused.message} /></span>}
    <span>{`Eval budget: ${String(item.evalBudget.calls)} calls and ${dollarsShort(Math.round(item.evalBudget.costMicros / 10_000))} per stage.`}</span>
    <span>Test results are not shown here.</span>

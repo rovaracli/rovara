@@ -167,3 +167,45 @@ describe("DynamoGatewayMeterReader.projectStops", () => {
     await expect(new DynamoGatewayMeterReader(fake([], { neverFinish: true }).db, TABLE, ISS).projectStops(A, "web")).rejects.toThrow("meter unavailable");
   });
 });
+
+// AI-STORES V3-5: the product meter's company-month row (the company ceiling for app AI), one exact key in the ProductMeter table, only where that table is configured.
+describe("DynamoGatewayMeterReader.productCompanyMonth", () => {
+  const PRODUCT = "gateway-product-meter";
+  const productRow = (company = A, over: Row = {}): Row => ({ pk: meterPartition(ISS, company), sk: `ROW#${JSON.stringify(["company", "2026-11"])}`, item: "company", company, spentMicros: 7_000_000, reservedMicros: 0, committed: 1, ...over });
+  function twoTables(rows: Record<string, Row[]>) {
+    const asked: Array<{ table: string; keys: Array<{ pk: string; sk: string }> }> = [];
+    const db = { async send(command: unknown) {
+      if (!(command instanceof BatchGetCommand)) throw new Error("a write or another read was sent");
+      const [table, request] = Object.entries(command.input.RequestItems!)[0]!;
+      const keys = request.Keys as Array<{ pk: string; sk: string }>;
+      asked.push({ table, keys });
+      return { Responses: { [table]: keys.flatMap((key) => (rows[table] ?? []).filter((row) => row["pk"] === key.pk && row["sk"] === key.sk)) } };
+    } };
+    return { db: db as never, asked };
+  }
+
+  it("reads the one company-month key from the product table and no other table, with a consistent read", async () => {
+    const t = twoTables({ [PRODUCT]: [productRow(), productRow(B, { spentMicros: 99 })], [TABLE]: [productRow(A, { spentMicros: 1 })] });
+    const reader = new DynamoGatewayMeterReader(t.db, TABLE, ISS, PRODUCT);
+    expect(reader.readsProductMeter).toBe(true);
+    expect(await reader.productCompanyMonth(A, "2026-11")).toEqual({ spentMicros: 7_000_000 });
+    expect(t.asked).toEqual([{ table: PRODUCT, keys: [{ pk: meterPartition(ISS, A), sk: `ROW#${JSON.stringify(["company", "2026-11"])}` }] }]);
+  });
+
+  it("an absent row is no spend yet; a row of another company, kind or shape fails the read", async () => {
+    const reader = (rows: Row[]) => new DynamoGatewayMeterReader(twoTables({ [PRODUCT]: rows }).db, TABLE, ISS, PRODUCT);
+    expect(await reader([]).productCompanyMonth(A, "2026-11")).toBeUndefined();
+    for (const over of [{ company: B }, { item: "person" }, { spentMicros: -1 }, { spentMicros: "7" }, { committed: "x" }] as Row[]) {
+      await expect(reader([productRow(A, over)]).productCompanyMonth(A, "2026-11"), JSON.stringify(over)).rejects.toThrow("meter unavailable");
+    }
+  });
+
+  it("without a product table it reads nothing and says so", async () => {
+    const t = twoTables({});
+    for (const reader of [new DynamoGatewayMeterReader(t.db, TABLE, ISS), new DynamoGatewayMeterReader(t.db, TABLE, ISS, "")]) {
+      expect(reader.readsProductMeter).toBe(false);
+      await expect(reader.productCompanyMonth(A, "2026-11")).rejects.toThrow("meter unavailable");
+    }
+    expect(t.asked).toEqual([]);
+  });
+});

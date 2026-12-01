@@ -77,7 +77,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
    const id = decodeURIComponent(route.split('/')[4]!);
    return recent.find(path => (object(fence(path).latestRead?.data)['tasks'] as Array<{ taskId: string }> | undefined)?.some(task => task.taskId === id));
   }
-  if (/\/product-ai\/(key|vertex|eval-budget|eval-approval)$/u.test(route)) return find(route.slice(0, route.lastIndexOf('/')));
+  if (/\/product-ai\/(key|vertex|bedrock|endpoint|eval-budget|eval-approval)$/u.test(route)) return find(route.slice(0, route.lastIndexOf('/')));
   if (route === '/v1/app/org/model-sources-order') return find('/v1/app/org/model-sources');
   return find(route);
  }
@@ -97,6 +97,11 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (typeof body['model'] === 'string' && Array.isArray(data['offered']) && !data['offered'].includes(body['model'])) return false;
   return true;
  }
+ /** A key change is observed when the read shows that provider's key connected (a PUT) or not (a DELETE): Google AI Studio is the top-level `key`, the others are named in `providers`. */
+ function keyObserved(saved: ReturnType<typeof readProductAi>, provider: unknown, put: boolean): boolean {
+  const named = typeof provider === 'string' && provider !== 'gemini' ? (saved.providers as Record<string, { connected: boolean } | undefined>)[provider] : undefined;
+  return (named === undefined ? saved.key.connected : named.connected) === put;
+ }
  /** An approval is observed when the product read shows exactly the one that was sent (selection and inputs digest), or none after a withdraw. */
  function approvalObserved(shown: unknown, body: Record<string, unknown>): boolean {
   const sent = body['approval'], now = object(shown);
@@ -113,7 +118,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (input.path.includes('/product-ai/')) {
    const saved = readProductAi(response.body), before = object(input.body)['expectedRevision'];
    const body = object(input.body), action = input.path.split('/').pop();
-   const observed = action === 'key' ? saved.key.connected === (input.method === 'PUT') : action === 'vertex' ? saved.vertex.connected === (input.method === 'PUT') : action === 'eval-budget' ? saved.evalBudget.calls === body['calls'] && saved.evalBudget.costMicros === body['costMicros'] : action === 'eval-approval' ? approvalObserved(saved.evalApproval, body) : true;
+   const observed = action === 'key' ? keyObserved(saved, body['provider'], input.method === 'PUT') : action === 'endpoint' ? saved.providers.endpoint.connected === (input.method === 'PUT') : action === 'bedrock' ? saved.bedrock.connected === (input.method === 'PUT') : action === 'vertex' ? saved.vertex.connected === (input.method === 'PUT') : action === 'eval-budget' ? saved.evalBudget.calls === body['calls'] && saved.evalBudget.costMicros === body['costMicros'] : action === 'eval-approval' ? approvalObserved(saved.evalApproval, body) : true;
    return saved.project === input.path.split('/')[4] && typeof before === 'number' && saved.revision > before && observed;
   }
   if (input.path.includes('/report/features')) {
@@ -199,7 +204,9 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   if (route.endsWith('/state')) return object(data['feature'])['state'] === body['state'];
   if (route.includes('/product-ai/')) {
    if (typeof body['expectedRevision'] !== 'number' || typeof data['revision'] !== 'number' || data['revision'] <= body['expectedRevision']) return false;
-   if (route.endsWith('/key')) return object(data['key'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/key')) return typeof body['provider'] === 'string' && body['provider'] !== 'gemini' ? object(object(data['providers'])[body['provider']])['connected'] === (method === 'PUT') : object(data['key'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/endpoint')) return object(object(data['providers'])['endpoint'])['connected'] === (method === 'PUT');
+   if (route.endsWith('/bedrock')) return object(data['bedrock'])['connected'] === (method === 'PUT');
    if (route.endsWith('/vertex')) return object(data['vertex'])['connected'] === (method === 'PUT');
    if (route.endsWith('/eval-budget')) return object(data['evalBudget'])['calls'] === body['calls'] && object(data['evalBudget'])['costMicros'] === body['costMicros'];
    if (route.endsWith('/eval-approval')) return approvalObserved(data['evalApproval'], body);

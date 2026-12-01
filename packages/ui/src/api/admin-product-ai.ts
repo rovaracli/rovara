@@ -21,6 +21,9 @@ export interface ProductAiRead {
   bedrockRemovedUntil?: number;
   /** The gateway's stop for this project: absent where Cloud doesn't read it, `null` when nothing is stopped, `unknown` when it couldn't be read. */
   paused?: ProjectPause | null;
+  /** The two limit lines in Cloud's words: this project's month, and the company ceiling for app AI (`reached` null: Cloud can't read the spend, so it says nothing about reaching it). */
+  projectLimit?: { message: string };
+  companyLimit?: { message: string; reached: boolean | null };
   evalBudget: { calls: number; costMicros: number };
   /** state: "current" counts at the stage hold now; "stale" (over 15 minutes) and "withdrawn" (the approver's membership changed) must be approved again. */
   evalApproval?: { selection: string; inputsDigest: string; maxCalls: number; maxCostMicros: number; model?: string; approvedAt: number; approvedByYou: boolean; state: "current" | "stale" | "withdrawn" };
@@ -61,6 +64,12 @@ function readPause(value: unknown): ProjectPause | null | undefined {
   return typeof value["message"] === "string" && value["message"].length <= 400 && typeof value["source"] === "string" && (value["scope"] === "project" || value["scope"] === "company")
     ? { source: value["source"], scope: value["scope"], ...opt("since", whole(value["since"]) ? value["since"] : undefined), message: value["message"] } : { unknown: true };
 }
+const limitText = (v: unknown): string | undefined => (isRecord(v) && typeof v["message"] === "string" && v["message"].length > 0 && v["message"].length <= 300 ? v["message"] : undefined);
+function readLimitWords(v: unknown): { message: string } | undefined { const message = limitText(v); return message === undefined ? undefined : { message }; }
+function readCompanyLimit(v: unknown): ProductAiRead["companyLimit"] {
+  const message = limitText(v);
+  return message === undefined || !isRecord(v) ? undefined : { message, reached: v["reached"] === true ? true : v["reached"] === false ? false : null };
+}
 function readBedrock(value: unknown): ProductAiRead["bedrock"] {
   const b = isRecord(value) ? value : {};
   const models = (Array.isArray(b["models"]) ? b["models"] : []).filter(isRecord).filter(m => typeof m["name"] === "string" && typeof m["id"] === "string" && typeof m["state"] === "string").map(m => ({ name: m["name"] as string, id: m["id"] as string, state: m["state"] as string }));
@@ -85,6 +94,8 @@ export function readProductAi(body: unknown): ProductAiRead {
     bedrock: readBedrock(body["bedrock"]),
     ...opt("bedrockRemovedUntil", whole(body["bedrockRemovedUntil"]) ? body["bedrockRemovedUntil"] : undefined),
     ...opt("paused", "paused" in body ? readPause(body["paused"]) : undefined),
+    ...opt("projectLimit", readLimitWords(body["projectLimit"])),
+    ...opt("companyLimit", readCompanyLimit(body["companyLimit"])),
     vertex: {
       connected: v["connected"] === true, ...opt("connectedAt", whole(v["connectedAt"]) ? v["connectedAt"] : undefined), ...opt("updatedAt", whole(v["updatedAt"]) ? v["updatedAt"] : undefined), ...opt("refusedAt", whole(v["refusedAt"]) ? v["refusedAt"] : undefined),
       ...opt("projectId", text(v["projectId"], VERTEX_FORM.projectId)), ...opt("location", text(v["location"], VERTEX_FORM.location)), ...opt("serviceAccount", text(v["serviceAccount"], VERTEX_FORM.serviceAccount)),

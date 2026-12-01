@@ -4,7 +4,9 @@ import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { denyNetwork } from "./model-gateway-no-network.js";
 import { A, ISS, world, write } from "./product-ai-world.js";
-import { LEARNING_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
+import { LEARNING_OWNER, PRODUCT_COMPANY_OWNER } from "@preplabsai/rovara-gateway-client/product-keys";
+import { dollarsOf, limitWords } from "../../packages/cloud-server/src/product-ai-routes.js";
+import { randomUUID } from "node:crypto";
 beforeAll(denyNetwork);
 
 const PATH = "/projects/web/product-ai";
@@ -169,5 +171,54 @@ describe("Project AI: stop words", () => {
     await w.call(await w.signIn("pam"), "GET", PATH);
     await w.call(await w.signIn("bob"), "GET", PATH);
     expect(asked).toEqual([[A, "web"], ["org_bbbbbbbbbbbbbbbbbbbb", "web"]]);
+  });
+});
+
+describe("Project AI: the limit words (project month, company ceiling)", () => {
+  const admin = { id: "d".repeat(64), role: "company_admin" as const };
+  const setCeiling = (w: ReturnType<typeof world>, micros: number) => w.store.setCeiling({ iss: ISS, cid: A, owner: PRODUCT_COMPANY_OWNER, requestId: randomUUID(), expectedRevision: 0, actor: admin, ceiling: { companyMonthMicros: micros } });
+  const read = async (w: ReturnType<typeof world>) => (await w.call(await w.signIn("pam"), "GET", PATH)).body;
+
+  it("says the project's $50 month while nobody changed it, and its own month once someone did", async () => {
+    const w = world();
+    expect((await read(w)).projectLimit).toEqual({ monthlyUsdMicros: 50_000_000, isDefault: true, message: "This project: $50 a month unless you change it." });
+    const pam = await w.signIn("pam");
+    expect((await w.call(pam, "PUT", `${PATH}/key`, write(0, { key: ["AI", "za"].join("") + randomBytes(24).toString("base64url").slice(0, 35) }))).status).toBeLessThan(500);
+    await w.store.setCaps({ iss: ISS, cid: A, owner: "web", requestId: randomUUID(), expectedRevision: (await w.store.view(ISS, A, "web")).revision, actor: admin, caps: { taskMicros: 2_000_000, projectMonthMicros: 12_500_000 } });
+    expect((await read(w)).projectLimit).toEqual({ monthlyUsdMicros: 12_500_000, isDefault: false, message: "This project: $12.50 a month." });
+  });
+
+  it("no ceiling: 'Company limit for app AI: none set.' and never reached, whatever the meter says", async () => {
+    const w = world({ productCompanyMonth: async () => ({ spentMicros: 999_000_000 }) });
+    expect((await read(w)).companyLimit).toEqual({ monthlyUsdMicros: null, reached: false, message: "Company limit for app AI: none set." });
+  });
+
+  it("a ceiling an admin typed in is said, and is reached at the spend the product meter's company row holds (exact keys, the caller's company and month)", async () => {
+    const asked: Array<[string, string]> = [];
+    let spent = 40_000_000;
+    const w = world({ productCompanyMonth: async (c, m) => { asked.push([c, m]); return { spentMicros: spent }; } });
+    await setCeiling(w, 100_000_000);
+    expect((await read(w)).companyLimit).toEqual({ monthlyUsdMicros: 100_000_000, reached: false, message: "Company limit for app AI: $100 a month." });
+    spent = 100_000_000;
+    expect((await read(w)).companyLimit).toEqual({ monthlyUsdMicros: 100_000_000, reached: true, message: "Your company's monthly AI limit ($100) is reached. Every project is paused until an admin raises it or the month ends." });
+    expect(asked.every(([c, m]) => c === A && m === "2026-11")).toBe(true);
+  });
+
+  it("an absent product meter row is no spend yet; an unreadable one, or no product meter configured, is 'not known', never 'not reached'", async () => {
+    const none = world({ productCompanyMonth: async () => undefined });
+    await setCeiling(none, 10_000_000);
+    expect((await read(none)).companyLimit).toMatchObject({ reached: false, monthlyUsdMicros: 10_000_000 });
+    const broken = world({ productCompanyMonth: async () => { throw new Error("meter unavailable"); } });
+    await setCeiling(broken, 10_000_000);
+    expect((await read(broken)).companyLimit).toMatchObject({ reached: null, message: "Company limit for app AI: $10 a month." });
+    const notConfigured = world({ stops: async () => [] });
+    await setCeiling(notConfigured, 10_000_000);
+    expect((await read(notConfigured)).companyLimit).toMatchObject({ reached: null });
+  });
+
+  it("the gateway stops at the smaller of the ceiling and the company's coding month: the words say that figure", () => {
+    expect(limitWords({ projectMonthMicros: undefined, ceilingMicros: 100_000_000, codingMonthMicros: 30_000_000, spentMicros: 30_000_000 }).company).toMatchObject({ monthlyUsdMicros: 30_000_000, reached: true });
+    expect(limitWords({ projectMonthMicros: undefined, ceilingMicros: 20_000_000, codingMonthMicros: null, spentMicros: 5_000_000 }).company).toMatchObject({ monthlyUsdMicros: 20_000_000, reached: false });
+    expect([0, 1_000_000, 12_345_678, 1_234_000_000].map(dollarsOf)).toEqual(["$0", "$1", "$12.35", "$1,234"]);
   });
 });

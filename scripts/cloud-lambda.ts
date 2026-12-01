@@ -145,7 +145,9 @@ function build() {
   // People and limits (cost report slice A6): the model gateway's meter table, read only. Unset: that page answers "not set up" (501). It needs a read grant on the gateway's
   // meter table (leading keys CO#*), granted by CloudWebStack. Its issuer must match the gateway's GATEWAY_INSTALL_ISSUER.
   const meterTable = process.env.CLOUD_GATEWAY_METER_TABLE;
-  const peopleSpend = companyTable && meterTable ? new DynamoGatewayMeterReader(db, meterTable, `${required("ROVARA_CODE_URL")}/v1/auth`) : undefined;
+  // AI-STORES V3-5: the gateway's ProductMeter table, ONLY to say that the company's app-AI ceiling is reached. Optional and not yet granted by the web stack: unset, the page
+  // says the limit and nothing about reaching it (never a guess). Setting it needs a read grant (an infra change, owner approval).
+  const peopleSpend = companyTable && meterTable ? new DynamoGatewayMeterReader(db, meterTable, `${required("ROVARA_CODE_URL")}/v1/auth`, process.env.CLOUD_GATEWAY_PRODUCT_METER_TABLE) : undefined;
   const company = companyTable ? { store: new DynamoCompanyStore(db, companyTable), aiSourceKinds, rovaraAiExempt, ...(peopleSpend === undefined ? {} : { peopleSpend }) } : undefined;
   const productStore = productAiStore(process.env);
   const bedrock = productStore === undefined ? undefined : bedrockBackend(process.env);

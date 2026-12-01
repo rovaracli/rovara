@@ -29,6 +29,8 @@ The provider key check (`provider-key-check`) asks the provider directly, one fr
 
 `gateway-meter-read.ts` reads company rows (`CO#*`) of the gateway's Meter table for People and limits. It never writes to that table.
 
+`gateway-meter-read.ts` also reads, by exact key and read only: the stop rows that stop one project (`SOURCESTOP#<source>#product#<project>` and the older company-wide shapes, in the same Meter table) for the "AI is paused for this project" words, and, only where `CLOUD_GATEWAY_PRODUCT_METER_TABLE` is set, the company-month row of the gateway's ProductMeter table to say that the company's app-AI ceiling is reached. The web stack does not grant that second table yet (an IAM boundary change, pending owner approval), so today the page says the limit ("Company limit for app AI: ...") and nothing about reaching it.
+
 ## What the web stack needs
 
 These parameters of `rovara-cloud-<env>-web` come from the gateway stack's outputs (see `docs/rovara-cloud-install.md`, "Web stack parameters a release keeps"):

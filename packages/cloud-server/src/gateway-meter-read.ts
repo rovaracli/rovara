@@ -25,17 +25,31 @@ export const meterPartition = (issuer: string, companyId: string): string => `${
 export const personMonthSort = (personId: string, month: string): string => `ROW#${JSON.stringify(["person", personId, month])}`;
 
 export class DynamoGatewayMeterReader implements PersonSpendReader {
-  constructor(private readonly db: Db, private readonly table: string, private readonly issuer: string) {
+  constructor(private readonly db: Db, private readonly table: string, private readonly issuer: string, private readonly productTable?: string) {
     if (table === "" || issuer === "" || issuer.length > 2048) throw new Error("gateway meter settings: a table and the install issuer are both needed");
   }
 
+  /** Whether this reader can read the product meter's company row (AI-STORES V3-5: the company ceiling for app AI). Only where its table is configured. */
+  get readsProductMeter(): boolean { return this.productTable !== undefined && this.productTable !== ""; }
+
+  /**
+   * AI-STORES V3-5 (company ceiling): the product meter's company-month row, one exact key. App AI counts there, in the gateway's ProductMeter table, not in
+   * the Meter table (the product meter takes no row of the agent meter: PRODUCT-AI S2). Throws when no product table is configured, or on anything unreadable;
+   * an absent row is no spend yet.
+   */
+  async productCompanyMonth(companyId: string, month: string): Promise<{ spentMicros: number } | undefined> {
+    if (!this.readsProductMeter) throw new Error("meter unavailable");
+    const row = await this.companyMonth(companyId, month, this.productTable);
+    return row === undefined ? undefined : { spentMicros: row.spentMicros };
+  }
+
   /** One exact company-month row. An absent row is empty; failed or malformed reads throw. */
-  async companyMonth(companyId: string, month: string): Promise<{ spentMicros: number; reservedMicros: number; committed: number; provisionalMicros?: number } | undefined> {
-    if (!COMPANY_ID.test(companyId) || !MONTH.test(month)) throw new Error("meter unavailable");
+  async companyMonth(companyId: string, month: string, table: string = this.table): Promise<{ spentMicros: number; reservedMicros: number; committed: number; provisionalMicros?: number } | undefined> {
+    if (!COMPANY_ID.test(companyId) || !MONTH.test(month) || table === "") throw new Error("meter unavailable");
     const pk = meterPartition(this.issuer, companyId), sk = `ROW#${JSON.stringify(["company", month])}`;
-    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [this.table]: { Keys: [{ pk, sk }], ConsistentRead: true } } }));
-    if ((answer.UnprocessedKeys?.[this.table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
-    const rows = answer.Responses?.[this.table];
+    const answer = await this.db.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: [{ pk, sk }], ConsistentRead: true } } }));
+    if ((answer.UnprocessedKeys?.[table]?.Keys?.length ?? 0) > 0) throw new Error("meter unavailable");
+    const rows = answer.Responses?.[table];
     if (!Array.isArray(rows)) throw new Error("meter unavailable");
     if (rows.length === 0) return undefined;
     const row = rows[0];

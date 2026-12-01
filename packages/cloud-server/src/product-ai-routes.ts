@@ -31,6 +31,7 @@
 // one transaction with its own receipt and audit row, and Cloud records its own audit record after the change is saved.
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
+import { PRODUCT_DEFAULT_CAPS } from "@preplabsai/rovara-gateway-client/product-keys";
 import { COMPANY_ID, companySettings } from "./company-store.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "./learning-ai-routes.js";
@@ -48,6 +49,8 @@ export interface ProductAiView {
   sources: Array<{ sourceId: string; provider: string; hasKey: boolean; available: boolean; connectedAt: number; updatedAt: number; warning?: { status: number; at: number }; vertex?: { scheme: string; projectId: string; location: string; serviceAccount?: string }; bedrock?: { roleArn: string; region: string; models: Record<string, string>; allowGlobal: boolean; productModels?: readonly string[]; checks: Record<string, string>; checkedAt: number } }>;
   removed: Array<{ sourceId: string; provider: string; recoverUntil: number }>;
   caps?: { taskMicros: number; projectMonthMicros: number };
+  /** The company ceiling for app AI, when an admin set one (the `_company` document). */
+  ceiling?: { taskMicros?: number; projectMonthMicros?: number; companyMonthMicros?: number };
   evalBudget?: { calls: number; costMicros: number };
   evalApproval?: { selection: string; inputsDigest: string; maxCalls: number; maxCostMicros: number; model?: string; approver: { personId: string; provider: string }; role: string; approvedAt: number };
   evalApprovalState?: "current" | "stale" | "withdrawn";
@@ -76,7 +79,7 @@ export interface ProductAiBackend {
   /** Rovara's Vertex federation role (the gateway's GATEWAY_VERTEX_FEDERATION_ROLE, Rovara Code's infra/lib/model-gateway.ts output VertexFederationRoleArn). With it the Vertex form's guide is filled with Rovara's AWS account and role name; without it the guide shows placeholders. */
   vertexFederationRoleArn?: string;
   /** The gateway's stop rows for one project (read only; gateway-meter-read.ts): absent where the meter isn't read, then the page says nothing about a pause. */
-  stops?: { projectStops(companyId: string, project: string): Promise<ProjectStop[]> };
+  stops?: { projectStops(companyId: string, project: string): Promise<ProjectStop[]>; /** The product meter's company-month spend, where that table is configured (gateway-meter-read.ts); throws when it isn't or can't be read. */ productCompanyMonth?(companyId: string, month: string): Promise<{ spentMicros: number } | undefined> };
 }
 /** A stop the gateway latched after a call cost more than its hold: `project` stops that project only; `company` is an older company-wide row (it stops every project). */
 export interface ProjectStop { source: "openrouter" | "bedrock_byo"; scope: "project" | "company"; stoppedAt?: number }
@@ -150,7 +153,7 @@ async function who(context: RouteContext): Promise<Who | RouteAnswer> {
 }
 
 /** The store's answer, without anything the app has no use for (the approver's person id is shown as "you" or not). */
-function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null) {
+function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null, limits?: AppAiLimits) {
   const gemini = v.sources.find((s) => s.provider === "gemini");
   const vertex = v.sources.find((s) => s.provider === "vertex");
   return {
@@ -161,6 +164,7 @@ function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null) {
     providers: Object.fromEntries((["anthropic", "openai", "openrouter", "endpoint"] as const).map((provider) => [provider, providerView(v, provider)])),
     canConnectEndpoint: w.role === "company_admin",
     ...(stops === undefined ? {} : { paused: pausedWords(stops) }),
+    ...(limits === undefined ? {} : { projectLimit: limits.project, companyLimit: limits.company }),
     vertex: vertex?.vertex === undefined ? { connected: false } : {
       connected: vertex.hasKey && vertex.available, connectedAt: vertex.connectedAt, updatedAt: vertex.updatedAt, ...(vertex.warning === undefined ? {} : { refusedAt: vertex.warning.at }),
       projectId: vertex.vertex.projectId, location: vertex.vertex.location, ...(vertex.vertex.serviceAccount === undefined ? {} : { serviceAccount: vertex.vertex.serviceAccount }),
@@ -183,6 +187,52 @@ function providerView(v: ProductAiView, provider: string) {
   const source = v.sources.find((s) => s.provider === provider);
   const removedUntil = v.removed.find((r) => r.provider === provider)?.recoverUntil ?? null;
   return source === undefined ? { connected: false, removedUntil } : { connected: source.hasKey && source.available, connectedAt: source.connectedAt, updatedAt: source.updatedAt, ...(source.warning === undefined ? {} : { refusedAt: source.warning.at }), removedUntil };
+}
+
+/** Dollars as a person says them: "$50", "$12.50". */
+export const dollarsOf = (micros: number): string => {
+  const d = micros / 1_000_000;
+  return `$${Number.isInteger(d) ? d.toLocaleString("en-US") : d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+export interface AppAiLimits {
+  /** This project's month: its own caps, or the default ($50) while nobody changed it. */
+  project: { monthlyUsdMicros: number; isDefault: boolean; message: string };
+  /** The company ceiling for app AI, only when an admin typed one in. `reached` is null when Cloud can't read the product meter (never "not reached" by guess). */
+  company: { monthlyUsdMicros: number | null; reached: boolean | null; message: string };
+}
+/** The words for the two limits (design section 4). `ceilingMicros`: the admin's company ceiling for app AI; `codingMonthMicros`: the company's coding month, which the gateway also takes the smaller of. */
+export function limitWords(input: { projectMonthMicros: number | undefined; ceilingMicros: number | undefined; codingMonthMicros: number | null; spentMicros: number | "unknown" }): AppAiLimits {
+  const month = input.projectMonthMicros ?? PRODUCT_DEFAULT_CAPS.projectMonthMicros, isDefault = month === PRODUCT_DEFAULT_CAPS.projectMonthMicros;
+  const project = { monthlyUsdMicros: month, isDefault, message: isDefault ? `This project: ${dollarsOf(month)} a month unless you change it.` : `This project: ${dollarsOf(month)} a month.` };
+  if (input.ceilingMicros === undefined) return { project, company: { monthlyUsdMicros: null, reached: false, message: "Company limit for app AI: none set." } };
+  // The gateway stops the company at the smaller of the ceiling and the company's coding month.
+  const cap = input.codingMonthMicros === null ? input.ceilingMicros : Math.min(input.ceilingMicros, input.codingMonthMicros);
+  const reached = input.spentMicros === "unknown" ? null : input.spentMicros >= cap;
+  const message = reached === true
+    ? `Your company's monthly AI limit (${dollarsOf(cap)}) is reached. Every project is paused until an admin raises it or the month ends.`
+    : `Company limit for app AI: ${dollarsOf(cap)} a month.`;
+  return { project, company: { monthlyUsdMicros: cap, reached, message } };
+}
+const monthOf = (at: Date): string => `${String(at.getUTCFullYear())}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`;
+/** Reads what the two limit lines need: the project's caps, the company ceiling (the `_company` document), the coding month, and the product meter's spend where Cloud can read it. null: not readable (the page then says nothing about a limit). */
+async function readLimits(context: RouteContext, w: Who, project: ProductAiView): Promise<AppAiLimits | null> {
+  try {
+    const company = await w.backend.store.view(w.backend.issuer, w.companyId, "_company");
+    const ceilingMicros = company.ceiling?.companyMonthMicros;
+    let codingMonthMicros: number | null = null;
+    if (context.company !== undefined) {
+      const current = await companySettings(context.company.store, w.companyId).catch(() => undefined);
+      codingMonthMicros = current?.settings.budgets.companyMonthlyUsdMicros ?? null;
+    }
+    let spentMicros: number | "unknown" = 0;
+    if (ceilingMicros !== undefined) {
+      const stops = w.backend.stops;
+      spentMicros = stops?.productCompanyMonth === undefined
+        ? "unknown"
+        : await stops.productCompanyMonth(w.companyId, monthOf(context.now())).then((row) => row?.spentMicros ?? 0, () => "unknown" as const);
+    }
+    return limitWords({ projectMonthMicros: project.caps?.projectMonthMicros, ceilingMicros, codingMonthMicros, spentMicros });
+  } catch { return null; }
 }
 
 const SOURCE_NAMES = { openrouter: "OpenRouter", bedrock_byo: "your AWS Bedrock role" } as const;
@@ -246,7 +296,8 @@ async function readProductAi(context: RouteContext): Promise<RouteAnswer> {
   const reader = w.backend.stops;
   // A stop that can't be read is said to be unknown, never "nothing is stopped".
   const stops = reader === undefined ? undefined : await reader.projectStops(w.companyId, w.project).catch(() => null);
-  return ok(view(v, w, stops));
+  const limits = await readLimits(context, w, v);
+  return ok(view(v, w, stops, limits ?? undefined));
 }
 
 /** The provider a key write names: gemini when it names none (an older page), else one of the project's token-key providers. */
