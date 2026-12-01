@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
  DECISION_PLAN_CHOICE_KINDS, DecisionCardsViewReaderSchema, DecisionDetailGroupsSchema, DecisionDigestSchema, DecisionEvidenceOpenedAnswerSchema, DecisionOutcomeReaderSchema, DecisionPlanChoicesSchema,
- AppMeResponseReaderSchema, DecisionRequestChangesBodySchema, DecisionTabsSchema,
+ AppMeResponseReaderSchema, DecisionRequestChangesBodySchema, DecisionTabsSchema, DECISION_FOCUS_PARAM, SessionIdSchema, decisionFocusPath, decisionTaskSessionOf,
  type DecisionDetailGroup, type DecisionPlanChoices, type DecisionRejectReason, type DecisionTab, type DecisionTabId,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
@@ -32,11 +32,24 @@ export function decisionActionPath(card: ReadDecisionCard, kind: "approve" | "re
 }
 const evidencePath = (card: ReadDecisionCard, tab?: DecisionTabId): string => "/v1/app/decisions/" + card.id.replace(":", "/") + "/evidence-opened" + (tab === undefined ? "" : "?tab=" + tab);
 
-/** The open action's address as an app path (a page of this app) or a confirmation page of this origin; anything else is no link. */
-export function decisionOpenTarget(card: ReadDecisionCard, origin: string): { kind: "internal"; to: string } | { kind: "external"; href: string } | undefined {
+const TASK_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+/**
+ * Code names a task's page by ITS session id (`/app/sessions/ses_<hex of the task id>?decision=<card>`), which is not the id of any session in this app (Cloud's sessions have their own ids): that link read "Not found".
+ * A page of the task's session is opened on the session this app has for it (`session`, when the caller knows it), otherwise by the task's own id (`/t/<task>`, which finds or makes the person's session and keeps the card);
+ * a card with no task id keeps the address it came with.
+ */
+function taskPageOf(card: ReadDecisionCard, href: string, session: string | undefined): string {
+  if (decisionTaskSessionOf(href) === undefined) return href;
+  if (session !== undefined && SessionIdSchema.safeParse(session).success) return decisionFocusPath("/app/sessions/" + session, card.id);
+  const taskId = card.taskId;
+  return typeof taskId === "string" && TASK_UUID.test(taskId) ? "/t/" + taskId.toLowerCase() + "?" + DECISION_FOCUS_PARAM + "=" + encodeURIComponent(card.id) : href;
+}
+
+/** The open action's address as an app path (a page of this app) or a confirmation page of this origin; anything else is no link. `session` is this app's own session for the card's task, when the caller has it. */
+export function decisionOpenTarget(card: ReadDecisionCard, origin: string, session?: string): { kind: "internal"; to: string } | { kind: "external"; href: string } | undefined {
  const action = card.actions.find(candidate => candidate.kind === "open");
  if (action === undefined || action.method !== "GET" || !/^\/(?:v1\/)?app\/[A-Za-z0-9/_.~-]+(?:\?[A-Za-z0-9=&_.~%-]*)?$/u.test(action.href) || action.href.split(/[/?#]/).includes("..")) return undefined;
- if (action.href.startsWith("/app/")) return { kind: "internal", to: action.href };
+ if (action.href.startsWith("/app/")) return { kind: "internal", to: taskPageOf(card, action.href, session) };
  return action.href.startsWith("/v1/app/approve/") ? { kind: "external", href: origin + action.href } : undefined;
 }
 

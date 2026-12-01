@@ -64,7 +64,7 @@ function projectRow(value: unknown): Row | undefined {
 }
 
 /** The task a Code session is for, read from Code as the person (it checks the person may see the session), or undefined. */
-async function taskOfSession(context: RouteContext, sessionId: string): Promise<string | undefined> {
+export async function taskOfSession(context: RouteContext, sessionId: string): Promise<string | undefined> {
   try {
     const raw = await context.client.json<unknown>(context.session, `/v1/app/sessions/${sessionId}`);
     const session = isObj(raw) && isObj(raw["session"]) ? raw["session"] : undefined;

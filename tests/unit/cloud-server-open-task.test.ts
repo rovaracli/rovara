@@ -7,6 +7,7 @@ import { openTaskByCodeId } from "../../packages/cloud-server/src/open-task.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
+import { codeSessionIdOf } from "../../packages/cloud-server/src/inbox-routes.js";
 
 const CODE = "https://code.example.test";
 const ADA = "a".repeat(64);
@@ -25,7 +26,7 @@ interface CodeCall { method: string; path: string; authorization: string | undef
 type Who = "ada" | "sam" | "eve" | "zed" | "kim";
 const WHO: Record<string, Who> = { "Bearer fay-token": "zed", "Bearer ada-token": "ada", "Bearer sam-token": "sam", "Bearer eve-token": "eve", "Bearer zed-token": "zed", "Bearer kim-token": "kim" };
 
-interface Options { task?: (who: Who) => unknown; people?: (who: Who) => unknown; taskStatus?: (who: Who) => number; peopleStatus?: (who: Who) => number }
+interface Options { sessionTask?: (who: Who) => string; task?: (who: Who) => unknown; people?: (who: Who) => unknown; taskStatus?: (who: Who) => number; peopleStatus?: (who: Who) => number }
 
 function setUp(options: Options = {}) {
   const calls: CodeCall[] = [], accessOf: Record<string, unknown> = {};
@@ -47,6 +48,11 @@ function setUp(options: Options = {}) {
     if (url.pathname === `/v1/dev/tasks/${TASK}`) {
       const status = options.taskStatus?.(who) ?? (who === "eve" ? 404 : who === "zed" ? 403 : 200);
       return status === 200 ? json(200, { task: options.task?.(who) ?? task }) : json(status, refusal);
+    }
+    // Code's own session read of the task (`GET /v1/app/sessions/<ses_hex>`), as the person: who may read the task may read it.
+    if (url.pathname === `/v1/app/sessions/${codeSessionIdOf(TASK)}`) {
+      const status = who === "eve" ? 404 : who === "zed" ? 403 : 200;
+      return status === 200 ? json(200, { session: { sessionId: codeSessionIdOf(TASK), body: { kind: "task", task: { taskId: options.sessionTask?.(who) ?? TASK } } } }) : json(status, refusal);
     }
     if (url.pathname === `/v1/dev/tasks/${TASK}/people/take-ownership` && init?.method === "POST") return json(200, { change: { status: "COMMITTED", view: { revision: 2 } } });
     if (url.pathname === `/v1/dev/tasks/${TASK}/people`) {
@@ -478,5 +484,39 @@ describe("opening a task whose Code view names the owner", () => {
     const w = setUp(named(ADA_OWNER));
     expect(await w.post(OPEN, undefined, await w.eve())).toEqual(REFUSED);
     expect(w.sessions()).toHaveLength(0);
+  });
+});
+
+// DECIDE-LINK-1201: Code builds a decision link on ITS session id (`ses_` + hex of the task id), which Cloud's web app has no session for. This route turns such a link into the
+// person's own Cloud session (making it on the first open), after Code's session read as that person, so Slack, email and old links land on the task.
+describe("opening a task by its Code session id", () => {
+  const CODE_SESSION = codeSessionIdOf(TASK);
+  const OPEN_CODE = `/v1/web/code-sessions/${CODE_SESSION}/open`;
+
+  it("Code's session id of a task opens that task's Cloud session (a different id), after Code's own read as the person", async () => {
+    const w = setUp();
+    const res = await w.post(OPEN_CODE, undefined, await w.sam());
+    expect(res.status).toBe(200);
+    const { sessionId, sessionUrl } = res.body as { sessionId: string; sessionUrl: string };
+    expect(sessionId).toMatch(/^ses_[0-9a-z]{20}$/u);
+    expect(sessionId).not.toBe(CODE_SESSION);
+    expect(sessionUrl).toBe(`https://cloud.example.test/s/${sessionId}`);
+    expect(w.route()[0]).toBe(`GET /v1/app/sessions/${CODE_SESSION}`);
+    expect(w.calls.every((c) => c.authorization === "Bearer sam-token")).toBe(true);
+    // The same session as the open by task id gives.
+    expect(((await w.post(OPEN, undefined, await w.ada())).body as { sessionId: string }).sessionId).toBe(sessionId);
+    expect(w.sessions()).toHaveLength(1);
+  });
+
+  it("a person Code refuses, a task whose session id does not match, and an id that is not a session id all read as a missing session", async () => {
+    const w = setUp({ sessionTask: () => OTHER_TASK });
+    expect(await w.post(OPEN_CODE, undefined, await w.sam())).toEqual(REFUSED);
+    const refused = setUp();
+    for (const who of [await refused.eve(), await refused.zed()]) expect(await refused.post(OPEN_CODE, undefined, who)).toEqual(REFUSED);
+    const bad = setUp();
+    expect((await bad.post(`/v1/web/code-sessions/ses_${"A".repeat(20)}/open`, undefined, await bad.sam())).status).toBeGreaterThanOrEqual(400);
+    expect(bad.route()).toEqual([]);
+    expect(w.sessions()).toHaveLength(0);
+    expect(refused.sessions()).toHaveLength(0);
   });
 });

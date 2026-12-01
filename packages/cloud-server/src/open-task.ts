@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { CodeError } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
+import { taskOfSession } from "./inbox-routes.js";
 import type { RouteAnswer, RouteContext } from "./routes.js";
 import { StoreConflict, newSessionId, type WorkSession } from "./work-sessions.js";
 
@@ -149,4 +150,15 @@ async function replaceOwner(context: RouteContext, record: WorkSession, person: 
   } catch (error) {
     if (!(error instanceof StoreConflict)) throw error;
   }
+}
+
+/**
+ * `POST /v1/app/code-sessions/{codeSession}/open` (DECIDE-LINK-1201): Code names a task's page by ITS session id (`ses_` and hex of the task id), which is no session of Cloud's. A link built that way (a Slack
+ * message, an email, a notification sent before the app stopped using it) is opened here: Code's own read of that session as the signed-in person names the task (and only if its session id is the one asked
+ * for), then the task is opened as above, so the same checks, the same single session and the same refusal words apply. Nothing about the task comes from the request but the id in the path.
+ */
+export async function openTaskByCodeSession(context: RouteContext): Promise<RouteAnswer> {
+  const taskId = await taskOfSession(context, context.params[0]!);
+  if (taskId === undefined) return OPEN_REFUSED;
+  return openTaskByCodeId({ ...context, params: [taskId] });
 }
