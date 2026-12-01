@@ -33,7 +33,7 @@ import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { PRODUCT_DEFAULT_CAPS } from "@preplabsai/rovara-gateway-client/product-keys";
 import { COMPANY_ID, companySettings } from "./company-store.js";
-import { keyCheckUnavailableWords, runNoted } from "./key-check-note.js";
+import { keyCheckUnavailableWords, keyRefusedWords, runNoted } from "./key-check-note.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "./learning-ai-routes.js";
 import { BEDROCK_ANSWERS, BEDROCK_ROLE_ARN, BEDROCK_WORDS, choiceKeys, choiceOf, connectionKey, type BedrockBackend } from "./bedrock-byo-routes.js";
@@ -124,9 +124,11 @@ const WORDS = Object.freeze({
   endpointAdminOnly: refusal(403, "FORBIDDEN", "Only a company admin can connect a project's own OpenAI-compatible address: the app's prompts are sent to it."),
   endpointInvalid: refusal(400, "CONFIG_INVALID", "This address can't be used. It needs a public https address on port 443, a key, and 1 to 20 models, each with a catalog model or a price per million tokens."),
 });
-const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
+/** One sentence per store code: a code never borrows another's (KEY-REFUSED-1201: five codes all said "The provider refused this key."). */
+export const ANSWER_OF: Record<ProductAiErrorCode, RouteAnswer> = {
   invalid: WORDS.invalid, stale: WORDS.stale, not_found: WORDS.noKey, in_recovery: WORDS.inRecovery, forbidden: WORDS.forbidden,
-  unavailable: WORDS.unavailable, too_open: WORDS.keyRefused, refused: WORDS.keyRefused, aws_too_open: WORDS.keyRefused, aws_refused: WORDS.keyRefused, role_in_use: WORDS.keyRefused,
+  unavailable: WORDS.unavailable, too_open: WORDS.vertexTooOpen, refused: WORDS.keyRefused,
+  aws_too_open: BEDROCK_WORDS.tooOpen, aws_refused: BEDROCK_WORDS.refused, role_in_use: BEDROCK_WORDS.inUse,
 };
 const record = (v: unknown): Record<string, unknown> | undefined => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
@@ -284,6 +286,9 @@ async function guarded(w: Who, run: () => Promise<ProductAiView>, answers: Parti
   // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
   const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
   if (said !== undefined) { console.log(JSON.stringify({ event: "cloud.key_check_unavailable", companyId: w.companyId, provider: done.note.provider, kind: done.note.kind, ...(done.note.status === undefined ? {} : { status: done.note.status }) })); return refusal(503, "RUNTIME_UNAVAILABLE", said.message, said.reason); }
+  // A key the provider rejected says which provider and what it answered (a 401 is a wrong key, a 403 a key that may not call it).
+  const refusedWords = code === "refused" ? keyRefusedWords(done.note) : undefined;
+  if (refusedWords !== undefined) return refusal(400, "CONFIG_INVALID", refusedWords.message, refusedWords.reason);
   return typeof code === "string" && Object.hasOwn(ANSWER_OF, code) ? ANSWER_OF[code as ProductAiErrorCode] : WORDS.unavailable;
 }
 async function audited(context: RouteContext, w: Who, action: CloudAuditAction, provider?: string): Promise<void> {
