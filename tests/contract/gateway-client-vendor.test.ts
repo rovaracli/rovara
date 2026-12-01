@@ -1,16 +1,20 @@
-// The vendored gateway client (scripts/gateway-client-vendor.ts, docs/gateway-client.md): Cloud holds one tarball of Rovara Code's package and no source of it.
+// The vendored gateway client (scripts/gateway-client-vendor.ts, docs/gateway-client.md): Cloud holds the unpacked files of Rovara Code's package (no archive) and no source of it.
 // The network check (`verify`: a rebuild from a public clone) runs in CI's own job; everything that needs no network is pinned here.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, cpSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, cpSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { checkVendored, compareRebuilt, fetchMainlineCommit, hoistLockEntry, PACKAGE_NAME, readVendored, VendorError, VENDOR_DIRECTORY, type VendorRecord } from "../../scripts/gateway-client-vendor.js";
+import { gate } from "../../ops/pipeline/gates/gitleaks.gate.ts";
+import type { GateInput } from "../../ops/pipeline/types.ts";
+import { checkVendored, compareRebuilt, compareTrees, DEPENDENCY, fetchMainlineCommit, formatSums, hashTree, hoistLockEntry, PACKAGE_NAME, parseSums, readVendored, SUMS_FILE, TREE_DIRECTORY, TREE_NAME, VendorError, VENDOR_DIRECTORY, type BuiltRecord } from "../../scripts/gateway-client-vendor.js";
+import { GITLEAKS_MISSING_IN_CI, gitleaksPlanNow } from "../support/gitleaks-required.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const SOURCE = join(root, "packages/cloud-server/src");
+const plan = gitleaksPlanNow();
 
 /** The lines of a module that say something: no blanks, no comments, no import or re-export lines. */
 export function meaningfulLines(text: string): string[] {
@@ -31,39 +35,120 @@ const packageModules = (): Map<string, string[]> => {
 };
 
 describe("the vendored gateway client", () => {
-  it("is exactly one tarball whose bytes are the record's", () => {
-    const { record, tarball } = readVendored(root);
-    expect(readdirSync(join(root, VENDOR_DIRECTORY)).sort()).toEqual(["gateway-client.json", record.file]);
-    expect(createHash("sha256").update(tarball).digest("hex")).toBe(record.sha256);
+  it("is exactly the record and the unpacked tree whose files and bytes are the record's, and no archive", () => {
+    const { record, files, tree } = readVendored(root);
+    expect(readdirSync(join(root, VENDOR_DIRECTORY)).sort()).toEqual(["gateway-client.json", SUMS_FILE, TREE_NAME]);
+    expect(hashTree(tree)).toEqual(files);
+    expect(readFileSync(join(root, VENDOR_DIRECTORY, SUMS_FILE), "utf8")).toBe(formatSums(files));
     expect(record.name).toBe(PACKAGE_NAME);
-    expect(record.file).toBe("preplabsai-rovara-gateway-client-" + record.version + ".tgz");
+    expect(record.tarball).toBe("preplabsai-rovara-gateway-client-" + record.version + ".tgz");
+    expect(record.tarballSha256).toMatch(/^[0-9a-f]{64}$/u);
+    // The tarball the record names is compared by `verify`; it is never held: no archive of any name under vendor/.
+    expect(readdirSync(join(root, VENDOR_DIRECTORY), { recursive: true }).filter((name) => /\.(tgz|tar|gz|zip)$/u.test(String(name)))).toEqual([]);
+    expect(existsSync(join(root, VENDOR_DIRECTORY, record.tarball))).toBe(false);
   });
 
-  it("agrees with the dependency line, the lockfile's integrity and the installed copy (a linked or edited build fails here)", () => {
+  it("agrees with the dependency line, the lockfile's link and the installed copy (a linked or edited build fails here)", () => {
     expect(checkVendored(root)).toEqual([]);
+    const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as { packages: Record<string, { resolved?: string; link?: boolean }> };
+    expect(lock.packages[`node_modules/${PACKAGE_NAME}`]).toEqual({ resolved: TREE_DIRECTORY, link: true });
+    expect(DEPENDENCY).toBe("file:../../" + TREE_DIRECTORY);
   });
 
-  it("refuses a second tarball, and bytes that are not the record's", () => {
+  it("refuses a tarball or any other file next to the tree, a file the sums do not list, a missing file, bytes that are not the listed ones, and a link", () => {
     const work = mkdtempSync(join(tmpdir(), "vendor-test-"));
     try {
       const folder = join(work, VENDOR_DIRECTORY);
-      mkdirSync(folder, { recursive: true });
-      cpSync(join(root, VENDOR_DIRECTORY), folder, { recursive: true });
+      const fresh = (): void => { rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true }); cpSync(join(root, VENDOR_DIRECTORY), folder, { recursive: true }); };
+      fresh();
+      const [first] = Object.keys(readVendored(work).files);
+      expect(readVendored(work).tree).toBe(join(folder, TREE_NAME));
       writeFileSync(join(folder, "other-1.0.0.tgz"), "x");
-      expect(() => readVendored(work)).toThrow(VendorError);
-      rmSync(join(folder, "other-1.0.0.tgz"));
-      const record = JSON.parse(readFileSync(join(folder, "gateway-client.json"), "utf8")) as VendorRecord;
-      writeFileSync(join(folder, record.file), "not the tarball");
-      expect(() => readVendored(work)).toThrow(/not the bytes/u);
+      expect(() => readVendored(work)).toThrow(/no archive/u);
+      fresh();
+      writeFileSync(join(folder, TREE_NAME, "dist", "extra.js"), "export {};\n");
+      expect(() => readVendored(work)).toThrow(/extra\.js/u);
+      fresh();
+      writeFileSync(join(folder, TREE_NAME, "dist", "bundle.tgz"), "x");
+      expect(() => readVendored(work)).toThrow(/bundle\.tgz/u);
+      fresh();
+      rmSync(join(folder, TREE_NAME, first!));
+      expect(() => readVendored(work)).toThrow(first!);
+      fresh();
+      writeFileSync(join(folder, TREE_NAME, first!), "changed");
+      expect(() => readVendored(work)).toThrow(/not the files and bytes/u);
+      fresh();
+      rmSync(join(folder, TREE_NAME, first!));
+      symlinkSync(join(root, "package.json"), join(folder, TREE_NAME, first!));
+      expect(() => readVendored(work)).toThrow(/not a plain file/u);
+      fresh();
+      writeFileSync(join(folder, SUMS_FILE), readFileSync(join(folder, SUMS_FILE), "utf8").replace(/^[0-9a-f]/u, "0"));
+      expect(() => readVendored(work)).toThrow(/not the files and bytes/u);
+      fresh();
+      writeFileSync(join(folder, SUMS_FILE), "");
+      expect(() => readVendored(work)).toThrow(/lists no file/u);
     } finally { rmSync(work, { recursive: true, force: true }); }
   });
 
-  it("compares a rebuild by bytes and by the Code commit it names", () => {
-    const { record } = readVendored(root);
-    expect(compareRebuilt(record, record)).toEqual([]);
-    expect(compareRebuilt(record, { ...record, sha256: "0".repeat(64) }).join(" ")).toContain("sha256");
-    expect(compareRebuilt(record, { ...record, rovaraCodeSha: "1".repeat(40) }).join(" ")).toContain("another Code commit");
-    expect(compareRebuilt(record, { ...record, node: "99.0.0" }).join(" ")).toContain("Node 99.0.0");
+  it("reads and writes the sums file in sha256sum's format, and refuses a line that is not", () => {
+    const files = { "dist/a.js": "a".repeat(64), "package.json": "b".repeat(64) };
+    expect(formatSums(files)).toBe(`${"a".repeat(64)}  package/dist/a.js\n${"b".repeat(64)}  package/package.json\n`);
+    expect(parseSums(formatSums(files))).toEqual(files);
+    for (const bad of ["abc  package/x\n", `${"a".repeat(64)} package/x\n`, `${"a".repeat(64)}  x\n`, `${"a".repeat(64)}  package/x\n${"b".repeat(64)}  package/x\n`]) expect(() => parseSums(bad), bad).toThrow(VendorError);
+  });
+
+  // Cloud #429 failed this at the beta preflight: the gate reads every tracked file as plain text with gitleaks' default rules and no allowlist. A hash after a path with "key" or "token" in it
+  // and a `":` reads as a leaked key (generic-api-key), so the record is not JSON; this runs the pipeline's own gate over exactly the vendored files.
+  describe.runIf(plan === "fail")("gitleaks is required in CI", () => { it("is on PATH", () => { throw new Error(GITLEAKS_MISSING_IN_CI); }); });
+  it.skipIf(plan !== "run")("passes the release pipeline's secret-scan gate (gitleaks, its own config, every file read as plain text)", async () => {
+    const work = mkdtempSync(join(tmpdir(), "vendor-gate-"));
+    try {
+      const repo = join(work, "repo"), scratch = join(work, "scratch");
+      mkdirSync(scratch);
+      cpSync(join(root, VENDOR_DIRECTORY), join(repo, VENDOR_DIRECTORY), { recursive: true });
+      const git = (...args: string[]): void => { execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "-C", repo, ...args]); };
+      git("init", "-q"); git("add", "--", VENDOR_DIRECTORY); git("commit", "-q", "-m", "vendored files");
+      const ports = {
+        exec: (cmd: string, args: readonly string[]) => { const r = spawnSync(cmd, [...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); return Promise.resolve({ code: r.status ?? 127, stdout: r.stdout ?? "", stderr: r.stderr ?? "" }); },
+        fs: { exists: (p: string) => existsSync(p), readText: (p: string) => readFileSync(p, "utf8") },
+      };
+      const out = await gate.run({ dirs: { pipeline: root, cloud: repo, out: scratch, work: scratch }, ports, log: () => undefined } as unknown as GateInput);
+      expect(out).toEqual({ result: "pass" });
+      // The control: the same hashes written as JSON `"path": "sha256"` lines (the first form of the record) are found, so the test would notice that form again.
+      const sums = parseSums(readFileSync(join(repo, VENDOR_DIRECTORY, SUMS_FILE), "utf8"));
+      writeFileSync(join(repo, VENDOR_DIRECTORY, "files.json"), JSON.stringify({ files: sums }, null, 2));
+      git("add", "--", `${VENDOR_DIRECTORY}/files.json`); git("commit", "-q", "-m", "json form");
+      expect((await gate.run({ dirs: { pipeline: root, cloud: repo, out: scratch, work: scratch }, ports, log: () => undefined } as unknown as GateInput)).result).toBe("fail");
+    } finally { rmSync(work, { recursive: true, force: true }); }
+  });
+
+  it("compares a rebuild by the tarball's sha256, size and name, and by the Code commit it names", () => {
+    const { record, files } = readVendored(root);
+    const same: BuiltRecord = { name: record.name, version: record.version, rovaraCodeSha: record.rovaraCodeSha, file: record.tarball, sha256: record.tarballSha256, bytes: record.tarballBytes, files: Object.keys(files), node: record.node, typescript: record.typescript };
+    expect(compareRebuilt(record, same)).toEqual([]);
+    expect(compareRebuilt(record, { ...same, sha256: "0".repeat(64) }).join(" ")).toContain("sha256");
+    expect(compareRebuilt(record, { ...same, bytes: same.bytes + 1 }).join(" ")).toContain("bytes");
+    expect(compareRebuilt(record, { ...same, rovaraCodeSha: "1".repeat(40) }).join(" ")).toContain("another Code commit");
+    expect(compareRebuilt(record, { ...same, node: "99.0.0" }).join(" ")).toContain("Node 99.0.0");
+  });
+
+  it("compares the tree with the rebuilt tarball's files byte for byte: a changed, an added and a missing file are each found", () => {
+    const work = mkdtempSync(join(tmpdir(), "vendor-trees-"));
+    try {
+      const { tree } = readVendored(root);
+      const rebuilt = join(work, "package");
+      cpSync(tree, rebuilt, { recursive: true });
+      expect(compareTrees(tree, rebuilt)).toEqual([]);
+      const files = Object.keys(hashTree(tree));
+      writeFileSync(join(rebuilt, files[0]!), Buffer.concat([readFileSync(join(rebuilt, files[0]!)), Buffer.from(" ")]));
+      writeFileSync(join(rebuilt, "dist", "added.js"), "export {};\n");
+      rmSync(join(rebuilt, files[1]!));
+      const found = compareTrees(tree, rebuilt);
+      expect(found).toHaveLength(3);
+      expect(found.join("\n")).toContain(`${files[0]!} differs from the rebuilt tarball's file`);
+      expect(found.join("\n")).toContain("dist/added.js is in the rebuilt tarball but not in the vendored tree");
+      expect(found.join("\n")).toContain(`${files[1]!} is in the vendored tree but not in the rebuilt tarball`);
+    } finally { rmSync(work, { recursive: true, force: true }); }
   });
 
   it("holds no copy of the package in Cloud's source: no gateway-client folder, and no 20 lines in a row shared with a module of it", () => {
@@ -97,13 +182,13 @@ describe("the vendored gateway client", () => {
   it("carries the model gateway token contract, byte for byte what Cloud pins", () => {
     const file = join(root, "node_modules", PACKAGE_NAME, "contracts", "model-gateway-token.v1.json");
     expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe("3543671eb6c61e7a621b98320e43dd730e1ae5a58cceb4c3bc710e294cde3d97");
-    expect(readVendored(root).record.files).toContain("contracts/model-gateway-token.v1.json");
+    expect(Object.keys(readVendored(root).files)).toContain("contracts/model-gateway-token.v1.json");
     expect(existsSync(join(root, "contracts", "shared", "model-gateway-token.v1.json"))).toBe(false);
   });
 
   it("holds a release-guard module and is Code 0.2.0 or newer (the live-gateway gate needs it)", () => {
-    const { record } = readVendored(root);
-    expect(record.files).toContain("dist/release-guard.js");
+    const { record, files } = readVendored(root);
+    expect(Object.keys(files)).toContain("dist/release-guard.js");
     const [major, minor] = record.version.split(".").map(Number);
     expect(major! > 0 || minor! >= 2).toBe(true);
   });
