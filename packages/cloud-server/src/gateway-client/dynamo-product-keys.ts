@@ -15,9 +15,11 @@ import { TransactionRefused, type Dynamo, type Expr, type Item, type Key, type P
 import { record, whole } from "./model-gateway-token.js";
 import { CURRENT_STAGE, isKeyRow, type ProductKeyTable, type StoredRow, type TableWrite } from "./product-keys.js";
 
-/** The company key prefix of the gateway's tables (the gateway's deploy.ts GATEWAY_COMPANY_KEY_PREFIX). */
-const GATEWAY_COMPANY_KEY_PREFIX = "CO#";
-
+/**
+ * Every key of the company tables starts with this, followed by the install and company (`CO#` + JSON.stringify([iss, cid]) ...), so the
+ * role's dynamodb:LeadingKeys condition can refuse any other key. The gateway's deploy.ts re-exports it (one definition).
+ */
+export const GATEWAY_COMPANY_KEY_PREFIX = "CO#";
 /** The table's TTL attribute (infra/lib/model-gateway.ts sets it; the contract test pins the two). */
 export const PRODUCT_KEYS_TTL_ATTRIBUTE = "expiresAt";
 const FIELD = /^[A-Za-z][A-Za-z0-9]{0,63}$/u;

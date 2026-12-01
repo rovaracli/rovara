@@ -52,7 +52,7 @@ export function awsKms(options: KmsClientOptions): KmsWithMac {
 
 /**
  * Keyed fingerprints (F1-d L4) from a KMS HMAC key: the same input as product-seal.ts hmacFingerprinter, hashed first so the
- * message stays under KMS's 4,096-byte limit. Used where keys are written (Cloud's settings routes); the gateway never needs it.
+ * message stays under KMS's 4,096-byte limit. Used where keys are written (the settings service's routes); the gateway never needs it.
  */
 export function kmsFingerprinter(kms: Pick<KmsWithMac, "generateMac">, keyId: string): ProductKeyFingerprinter {
   return async (input) => {

@@ -1,5 +1,5 @@
-// The Bedrock model-id patterns the key store checks a company's models against: the gateway's bedrock-converse.ts and bedrock-transport.ts,
-// without the transports themselves (the gateway makes the calls).
+// The Bedrock model-id patterns the key store checks a company's models against, and the gateway's transports check each call against.
+// One definition: bedrock-converse.ts and bedrock-transport.ts in the gateway import them from here.
 /** A non-Claude Bedrock model or system inference profile id (`<provider>.<model>` or `<geo>.<provider>.<model>`). */
 export const BEDROCK_CONVERSE_ID = /^(?!global\.)(?!(?:(?:us|eu|apac|jp|au|ca)\.)?anthropic\.)(?:(?:us|eu|apac|jp|au|ca)\.)?[a-z][a-z0-9-]{1,30}\.[a-z0-9][a-z0-9.:-]{0,100}$/u;
 /** A Bedrock Claude model or system inference profile id: `anthropic.<model>`, `<geo>.anthropic.<model>` or `global.anthropic.<model>` (only a BYO connection that allows global routing names one), optional `:<n>`. */

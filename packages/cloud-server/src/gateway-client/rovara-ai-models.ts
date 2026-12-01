@@ -1,4 +1,4 @@
-// Rovara's AI models, as Cloud's settings name them: the gateway's agent-ai.ts ROVARA_AI_US_MODELS.
+// Rovara's AI models, as the settings and the gateway name them: one list (the gateway's agent-ai.ts imports it from here).
 /**
  * DEC 243: Rovara's AI offers every Claude model Bedrock has in the account, each engine model name (Code's model catalog) on its
  * `us.` system inference profile (US cross-Region routing; data stays in the US). Deployed with `-c rovaraModelGatewayRovaraAi=on`.

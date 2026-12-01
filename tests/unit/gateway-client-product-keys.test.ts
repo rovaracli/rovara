@@ -2,7 +2,7 @@ import { denyNetwork } from "./model-gateway-no-network.js";
 beforeAll(denyNetwork);
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomBytes, randomUUID } from "node:crypto";
-import { ProductKeyError, PRODUCT_DEFAULT_CAPS, isKeyRow } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
+import { LEARNING_OWNER, ProductKeyError, PRODUCT_DEFAULT_CAPS, isKeyRow } from "../../packages/cloud-server/src/gateway-client/product-keys.js";
 import { kmsProductKeyService, localProductKeyService, ProductKeySealer, SealedProductKeyRefused } from "../../packages/cloud-server/src/gateway-client/product-seal.js";
 import { now } from "./gateway-client-fixture.js";
 import { admin, change, cid, COMPANY, connected, geminiKey, iss, maintainer, pid, storeKit } from "./gateway-client-fixture.js";
@@ -92,9 +92,11 @@ describe("product key store: write-only, sealed, revisioned", () => {
   });
   it("roles: a project maintainer can change the project; company sources and the ceiling are admin-only", async () => {
     const kit = storeKit();
-    expect(await code(kit.store.connect({ ...change(COMPANY, 0, maintainer), sourceId: "src_co", provider: "gemini", key: geminiKey() }))).toBe("forbidden");
+    expect(await code(kit.store.connect({ ...change(LEARNING_OWNER, 0, maintainer), sourceId: "src_co", provider: "gemini", key: geminiKey() }))).toBe("forbidden");
     expect(await code(kit.store.setCeiling({ ...change(COMPANY, 0, maintainer), ceiling: { taskMicros: 1 } }))).toBe("forbidden");
-    expect(await code(kit.store.connect({ ...change(COMPANY, 0, admin), sourceId: "src_co", provider: "gemini", key: geminiKey() }))).toBe("ok");
+    expect(await code(kit.store.connect({ ...change(LEARNING_OWNER, 0, admin), sourceId: "src_co", provider: "gemini", key: geminiKey() }))).toBe("ok");
+    // The company document takes Bedrock only (AI-STORES V3-3): a token key there is refused even for an admin.
+    expect(await code(kit.store.connect({ ...change(COMPANY, 0, admin), sourceId: "src_co", provider: "gemini", key: geminiKey() }))).toBe("invalid");
   });
   it("the company ceiling clamps project caps (DEC 157)", async () => {
     const kit = await connected();
@@ -107,7 +109,8 @@ describe("product key store: write-only, sealed, revisioned", () => {
     const secret = geminiKey();
     for (const bad of [
       { ...change(pid, 0), sourceId: "SRC", provider: "gemini", key: secret },
-      { ...change(pid, 0), sourceId: "src_a", provider: "openai", key: secret },
+      { ...change(pid, 0), sourceId: "src_a", provider: "openai", key: "has space in it" },
+      { ...change(pid, 0), sourceId: "src_a", provider: "endpoint", key: secret }, // A token is not an address and key (and a maintainer may not connect one).
       { ...change(pid, 0), sourceId: "src_a", provider: "vertex", key: secret }, // A Gemini key is not a Vertex credential (and this store has no Vertex check).
       { ...change(pid, 0), sourceId: "src_a", provider: "gemini", key: "has space in it" },
       { ...change(pid, 0), requestId: "nope", sourceId: "src_a", provider: "gemini", key: secret },

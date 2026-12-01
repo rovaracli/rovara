@@ -44,7 +44,7 @@ describe("Cloud: a project's own Bedrock role", () => {
     const saved = await w.call(pam, "PUT", `${PROJECT}/bedrock`, write(0, FORM(A, { productModels: [NOVA, TITAN] })));
     expect(saved.status).toBe(200);
     expect(k.probes).toEqual([{ cid: A, roleArn: ROLE(A), productModels: [NOVA, TITAN].sort() }]);
-    expect(saved.body.bedrock).toMatchObject({ connected: true, linked: false, roleArn: ROLE(A), region: "us-west-2", models: [{ name: "claude-sonnet-5-5", id: SONNET, state: "ready" }] });
+    expect(saved.body.bedrock).toMatchObject({ connected: true, roleArn: ROLE(A), region: "us-west-2", models: [{ name: "claude-sonnet-5-5", id: SONNET, state: "ready" }] });
     expect((saved.body.bedrock as { productModels: unknown[] }).productModels).toEqual([{ id: TITAN, state: "not_enabled" }, { id: NOVA, state: "unavailable" }]);
     expect((await w.call(pam, "GET", PROJECT)).body.bedrock).toMatchObject({ roleArn: ROLE(A) });
     // A change is a rotate; removing it leaves the recovery window the store keeps.
@@ -57,24 +57,18 @@ describe("Cloud: a project's own Bedrock role", () => {
     expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["product_ai.bedrock.connected", "product_ai.bedrock.removed", "product_ai.bedrock.rotated"]);
   });
 
-  it("a project may link to the company's connected Bedrock (never a copy); without one it is refused; removing the link frees the project to connect its own", async () => {
+  it("a project never borrows the company's Bedrock (AI-STORES D1): there is no link route, the company's connection is not the project's, and the project connects its own", async () => {
     const { w } = bedrockWorld();
     const pam = await w.signIn("pam", 30); const ada = await w.signIn("ada", 30);
-    const early = await w.call(pam, "PUT", `${PROJECT}/bedrock/link`, write(0));
-    expect(early.status).toBe(404); expect(early.body.error?.message).toBe("No Bedrock connection is saved for this company.");
     expect((await w.call(ada, "PUT", "/org/bedrock", write(0, FORM(A)))).status).toBe(200);
-    const linked = await w.call(pam, "PUT", `${PROJECT}/bedrock/link`, write(0));
-    expect(linked.status).toBe(200);
-    expect(linked.body.bedrock).toMatchObject({ connected: true, linked: true, linkedTo: "src_bedrock" });
-    expect(JSON.stringify(linked.body)).not.toContain(ROLE(A));
-    // One source per provider: its own role needs the link removed first.
-    expect((await w.call(pam, "PUT", `${PROJECT}/bedrock`, write(1, FORM(A, { roleArn: ROLE(A, "2") })))).status).toBe(400);
-    expect((await w.call(pam, "DELETE", `${PROJECT}/bedrock`, write(1))).body.bedrock).toEqual({ connected: false });
-    expect((await w.call(pam, "PUT", `${PROJECT}/bedrock`, write(2, FORM(A, { roleArn: ROLE(A, "2") })))).status).toBe(200);
-    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).toEqual(expect.arrayContaining(["product_ai.bedrock.linked", "product_ai.bedrock.removed", "product_ai.bedrock.connected"]));
+    const link = await w.call(pam, "PUT", `${PROJECT}/bedrock/link`, write(0));
+    expect(link.status).toBe(501);
+    expect((await w.call(pam, "GET", PROJECT)).body.bedrock).toEqual({ connected: false });
+    expect((await w.call(pam, "PUT", `${PROJECT}/bedrock`, write(0, FORM(A, { roleArn: ROLE(A, "2") })))).status).toBe(200);
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action)).not.toContain("product_ai.bedrock.linked");
   });
 
-  it("two companies: B can't take A's role (own or linked), B's project sees nothing of A's, each company's external id is its own", async () => {
+  it("two companies: B can't take A's role, B's project sees nothing of A's, each company's external id is its own", async () => {
     const { k, w } = bedrockWorld();
     const pam = await w.signIn("pam", 30); const bob = await w.signIn("bob", 30);
     expect((await w.call(pam, "PUT", `${PROJECT}/bedrock`, write(0, FORM(A)))).status).toBe(200);
@@ -83,7 +77,6 @@ describe("Cloud: a project's own Bedrock role", () => {
     expect(taken.body.error?.message).toBe("This AWS role is already connected to another Rovara company. Create a role for this company with the setup command.");
     expect(k.probes.map((p) => p.cid)).toEqual([A]);
     expect((await w.call(bob, "GET", PROJECT)).body.bedrock).toEqual({ connected: false });
-    expect((await w.call(bob, "PUT", `${PROJECT}/bedrock/link`, write(0))).status).toBe(404);
     expect((await w.call(bob, "POST", `${PROJECT}/bedrock/setup`, { region: "us-west-2", models: { "claude-sonnet-5-5": SONNET }, allowGlobal: false })).body.command).toContain(`ExternalId=${extOf(B)}`);
   });
 
@@ -100,12 +93,12 @@ describe("Cloud: a project's own Bedrock role", () => {
   it("only the project's admin or a company admin, with or without a step-up; bad input is refused; off without the backend", async () => {
     const { w } = bedrockWorld();
     const cal = await w.signIn("cal", 30);
-    for (const [method, path, body] of [["PUT", `${PROJECT}/bedrock`, write(0, FORM(A))], ["PUT", `${PROJECT}/bedrock/link`, write(0)], ["DELETE", `${PROJECT}/bedrock`, write(0)]] as const) {
+    for (const [method, path, body] of [["PUT", `${PROJECT}/bedrock`, write(0, FORM(A))], ["DELETE", `${PROJECT}/bedrock`, write(0)]] as const) {
       expect((await w.call(cal, method, path, body)).status, `${method} ${path}`).toBe(403);
     }
     // The wrong role with no step-up claim is still refused; the project admin with an old one gets past the role check (a bad body is the 400).
     const calNoStepUp = await w.signIn("cal");
-    for (const [method, path, body] of [["PUT", `${PROJECT}/bedrock`, write(0, FORM(A))], ["PUT", `${PROJECT}/bedrock/link`, write(0)], ["DELETE", `${PROJECT}/bedrock`, write(0)]] as const) {
+    for (const [method, path, body] of [["PUT", `${PROJECT}/bedrock`, write(0, FORM(A))], ["DELETE", `${PROJECT}/bedrock`, write(0)]] as const) {
       expect((await w.call(calNoStepUp, method, path, body)).status, `${method} ${path}`).toBe(403);
     }
     expect((await w.call(await w.signIn("pam", 3600), "PUT", `${PROJECT}/bedrock`, write(0, { ...FORM(A), extra: 1 }))).status).toBe(400);

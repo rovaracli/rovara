@@ -46,12 +46,12 @@ describe("Learning AI key: company admins, write-only, audited", () => {
     for (const text of [JSON.stringify(await w.audit.read(A, { max: 50 })), ...w.logs]) for (const key of [ant, ant2, oai]) expect(text).not.toContain(key);
   });
 
-  it("never a project's key: the learning account sits in the learning document, not linkable, not a product source", async () => {
+  it("never a project's key: the learning account sits in the learning document, nothing is linkable, not a product source", async () => {
     const w = world();
     const ada = await w.signIn("ada", 30);
     await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider: "gemini", key: ["AI", "za"].join("") + randomBytes(24).toString("base64url").slice(0, 35) }));
     expect((await w.store.view(ISS, A, LEARNING_OWNER)).sources.map((s) => s.provider)).toEqual(["gemini"]);
-    expect(await w.store.choices(ISS, A)).toEqual([]);
+    expect((await w.store.view(ISS, A, "_company")).sources).toEqual([]);
     expect(await w.store.resolve(ISS, A, "web", "gemini")).toBeUndefined();
   });
 
@@ -139,7 +139,7 @@ describe("Learning AI key: a key PUT is observable, and a wrong-provider key is 
   });
 
   it("a key the provider check could not test saves nothing and leaves the revision where it was (the case a held page must be able to release)", async () => {
-    const w = world({ openaiCheck: async () => "unavailable" });
+    const w = world({ keyCheck: async () => "unavailable" });
     const ada = await w.signIn("ada", 30);
     const put = await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider: "openai", key: openaiKey() }));
     expect(put.status).toBe(503);
@@ -154,7 +154,7 @@ describe("Learning AI key: a key PUT is observable, and a wrong-provider key is 
     ["openai", "sk-ant-", "This looks like an Anthropic key. Paste it under Anthropic."],
   ] as const)("a %s slot refuses a key that starts %s with a clean 400, saving and checking nothing", async (provider, prefix, words) => {
     let checked = 0;
-    const w = world({ company: true, aiSourceKinds: new Set(["openrouter"]), openaiCheck: async () => { checked += 1; return "ok"; } });
+    const w = world({ company: true, aiSourceKinds: new Set(["openrouter"]), keyCheck: async () => { checked += 1; return "ok"; } });
     const ada = await w.signIn("ada", 30);
     const put = await w.call(ada, "PUT", `${PATH}/key`, write(0, { provider, key: `${prefix}${"x".repeat(40)}` }));
     expect(put.status).toBe(400);

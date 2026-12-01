@@ -13,8 +13,7 @@
 //   DELETE /projects/:name/product-ai/vertex          {requestId, expectedRevision}
 //   PUT    /projects/:name/product-ai/bedrock         {requestId, expectedRevision, roleArn, region, models, allowGlobal, productModels?}: the project's OWN
 //                                                     Bedrock role for its tests' calls (DEC 238 slice 2), tested by the gateway like the company's
-//   PUT    /projects/:name/product-ai/bedrock/link    {requestId, expectedRevision}: use the company's connected Bedrock (a link, never a copy)
-//   DELETE /projects/:name/product-ai/bedrock         {requestId, expectedRevision}: remove the own role, or the link
+//   DELETE /projects/:name/product-ai/bedrock         {requestId, expectedRevision}: remove the project's role (a project never borrows the company's Bedrock: AI-STORES D1)
 //   POST   /projects/:name/product-ai/bedrock/setup   {region, models, allowGlobal, productModels?}: the CloudShell command that creates the role
 //
 // Eval approvals (PRODUCT-EVAL-APPROVER-REREAD): an approval counts at the gateway's stage hold for 15 minutes from the role check
@@ -39,7 +38,7 @@ type Change = ProductAiChange;
 /** The view the store answers (ProductKeysView): never a key. */
 export interface ProductAiView {
   revision: number; owner: string;
-  sources: Array<{ sourceId: string; provider: string; hasKey: boolean; available: boolean; connectedAt: number; updatedAt: number; warning?: { status: number; at: number }; linkedTo?: string; vertex?: { scheme: string; projectId: string; location: string; serviceAccount?: string }; bedrock?: { roleArn: string; region: string; models: Record<string, string>; allowGlobal: boolean; productModels?: readonly string[]; checks: Record<string, string>; checkedAt: number } }>;
+  sources: Array<{ sourceId: string; provider: string; hasKey: boolean; available: boolean; connectedAt: number; updatedAt: number; warning?: { status: number; at: number }; vertex?: { scheme: string; projectId: string; location: string; serviceAccount?: string }; bedrock?: { roleArn: string; region: string; models: Record<string, string>; allowGlobal: boolean; productModels?: readonly string[]; checks: Record<string, string>; checkedAt: number } }>;
   removed: Array<{ sourceId: string; provider: string; recoverUntil: number }>;
   caps?: { taskMicros: number; projectMonthMicros: number };
   evalBudget?: { calls: number; costMicros: number };
@@ -51,8 +50,6 @@ export interface ProductAiStore {
   view(iss: string, cid: string, owner: string): Promise<ProductAiView>;
   connect(change: Change & { sourceId: string; provider: "gemini" | "vertex" | "anthropic" | "openai" | "bedrock" | "openrouter" | "endpoint"; key: string }): Promise<ProductAiView>;
   rotate(change: Change & { sourceId: string; key: string }): Promise<ProductAiView>;
-  /** A project uses a company source (a link, never a copy; product-keys.ts link). */
-  link(change: Change & { sourceId: string; companySourceId: string }): Promise<ProductAiView>;
   remove(change: Change & { sourceId: string }): Promise<ProductAiView>;
   /** Runs the Bedrock connection test again for the saved connection and records the result (product-keys.ts recheckBedrock). */
   recheckBedrock(change: Change & { sourceId: string }): Promise<ProductAiView>;
@@ -166,15 +163,14 @@ function view(v: ProductAiView, w: Who) {
   };
 }
 
-/** The project's Bedrock source (DEC 238 slice 2): its own role, or a link to the company's. Nothing secret is in either. */
+/** The project's Bedrock source (DEC 238 slice 2): its own role, never the company's (AI-STORES D1). Nothing secret is in it. */
 function bedrockView(v: ProductAiView) {
   const b = v.sources.find((s) => s.provider === "bedrock");
   if (b === undefined) return { connected: false };
-  const connected = b.available && (b.hasKey || b.linkedTo !== undefined);
-  if (b.linkedTo !== undefined) return { connected, linked: true, linkedTo: b.linkedTo, connectedAt: b.connectedAt, ...(b.warning === undefined ? {} : { refusedAt: b.warning.at }) };
+  const connected = b.available && b.hasKey;
   if (b.bedrock === undefined) return { connected: false };
   return {
-    connected, linked: false, connectedAt: b.connectedAt, updatedAt: b.updatedAt, ...(b.warning === undefined ? {} : { refusedAt: b.warning.at }),
+    connected, connectedAt: b.connectedAt, updatedAt: b.updatedAt, ...(b.warning === undefined ? {} : { refusedAt: b.warning.at }),
     roleArn: b.bedrock.roleArn, region: b.bedrock.region, allowGlobal: b.bedrock.allowGlobal, checkedAt: b.bedrock.checkedAt,
     models: Object.entries(b.bedrock.models).map(([name, id]) => ({ name, id, state: b.bedrock!.checks[id] ?? "unavailable" })),
     productModels: (b.bedrock.productModels ?? []).map((id) => ({ id, state: b.bedrock!.checks[id] ?? "unavailable" })),
@@ -335,7 +331,7 @@ async function removeVertex(context: RouteContext): Promise<RouteAnswer> {
   return ok(view(v, w));
 }
 
-/** The project's one Bedrock source, own or linked (the store keeps one source per provider per project). */
+/** The project's one Bedrock source (the store keeps one source per provider per project). */
 export const PRODUCT_AI_BEDROCK_SOURCE_ID = "src_bedrock";
 const bedrockOff = (w: Who): RouteAnswer | undefined => (w.backend.bedrock === undefined ? BEDROCK_WORDS.off : undefined);
 
@@ -352,24 +348,12 @@ async function putBedrockOwn(context: RouteContext): Promise<RouteAnswer> {
   if ("status" in current) return current;
   const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_BEDROCK_SOURCE_ID && s.hasKey);
   // The store parses it again, asks the gateway to test it for THIS company (canaries included), refuses a role another company or
-  // source holds, and seals it. A project that is linked must remove the link first (the store keeps one source per provider).
+  // source holds, and seals it.
   const v = await guarded(w, () => connected
     ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, key })
     : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, provider: "bedrock", key }), BEDROCK_ANSWERS);
   if ("status" in v) return v;
   await audited(context, w, connected ? "product_ai.bedrock.rotated" : "product_ai.bedrock.connected");
-  return ok(view(v, w));
-}
-
-async function linkBedrock(context: RouteContext): Promise<RouteAnswer> {
-  const w = await who(context);
-  if ("status" in w) return w;
-  const off = bedrockOff(w); if (off !== undefined) return off;
-  const e = envelope(context, []);
-  if ("status" in e) return e;
-  const v = await guarded(w, () => w.backend.store.link({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, companySourceId: "src_bedrock" }), BEDROCK_ANSWERS);
-  if ("status" in v) return v;
-  await audited(context, w, "product_ai.bedrock.linked");
   return ok(view(v, w));
 }
 
@@ -457,7 +441,6 @@ export const PRODUCT_AI_ROUTES: Route[] = [
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/vertex$`, "u"), answer: putVertex },
   { method: "DELETE", path: new RegExp(`^${PROJECT_PATH}\\/vertex$`, "u"), answer: removeVertex },
   { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/bedrock$`, "u"), answer: putBedrockOwn },
-  { method: "PUT", path: new RegExp(`^${PROJECT_PATH}\\/bedrock\\/link$`, "u"), answer: linkBedrock },
   { method: "DELETE", path: new RegExp(`^${PROJECT_PATH}\\/bedrock$`, "u"), answer: removeBedrockSource },
   { method: "POST", path: new RegExp(`^${PROJECT_PATH}\\/bedrock\\/setup$`, "u"), answer: postBedrockSetup },
 ];

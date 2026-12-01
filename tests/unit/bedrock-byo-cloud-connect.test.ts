@@ -12,7 +12,8 @@ import { BEDROCK_NOT_ENABLED_STEPS, BEDROCK_NO_QUOTA_STEPS } from "../../package
 import { bedrockConnectionIds, bedrockModelPresets, bedrockSetupCommand, type BedrockConnection } from "../../packages/cloud-server/src/gateway-client/bedrock-byo.js";
 import type { BedrockProbe } from "../../packages/cloud-server/src/gateway-client/probe-results.js";
 import { ROVARA_AI_US_MODELS } from "../../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
-import { BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, gatewayBedrockCheck, gatewayBedrockSetup, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call.js";
+import { gatewayBedrockCheck, gatewayBedrockSetup } from "../../packages/cloud-server/src/gateway-client/service-call-client.js";
+import { BEDROCK_CHECK_PATH, BEDROCK_SETUP_PATH, SERVICE_CALL_AT_HEADER, SERVICE_CALL_MAC_HEADER, serviceCallMessage, type MacSigner } from "../../packages/cloud-server/src/gateway-client/service-call-wire.js";
 import { A, B, ISS, START, world, write } from "./product-ai-world.js";
 
 const MAC_KEY = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-4000-8000-0000000000aa";

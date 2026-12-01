@@ -24,8 +24,8 @@ import { awsKms, kmsFingerprinter } from "../packages/cloud-server/src/gateway-c
 import { Dynamo } from "../packages/cloud-server/src/gateway-client/dynamo.js";
 import { DynamoProductKeyTable } from "../packages/cloud-server/src/gateway-client/dynamo-product-keys.js";
 import { ProductKeyStore } from "../packages/cloud-server/src/gateway-client/product-keys.js";
-import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/cloud-server/src/gateway-client/service-call.js";
-import { openAiKeyCheck } from "../packages/cloud-server/src/gateway-client/openai-key-check.js";
+import { gatewayBedrockCheck, gatewayBedrockSetup, gatewayVertexCheck } from "../packages/cloud-server/src/gateway-client/service-call-client.js";
+import { providerKeyCheck } from "../packages/cloud-server/src/gateway-client/provider-key-check.js";
 import { bedrockModelPresets, bedrockSetupCommand, validTemplateUrl } from "../packages/cloud-server/src/gateway-client/bedrock-byo.js";
 import { ROVARA_AI_US_MODELS } from "../packages/cloud-server/src/gateway-client/rovara-ai-models.js";
 import type { BedrockBackend } from "../packages/cloud-server/src/index.js";
@@ -51,8 +51,8 @@ export function productAiStore(env: Readonly<Record<string, string | undefined>>
   return new ProductKeyStore({
     table: new DynamoProductKeyTable(new Dynamo({ region, credentials }), table!),
     sealer: new ProductKeySealer(kmsProductKeyService(kms, key!)), fingerprint: kmsFingerprinter(kms, macKey!), providers: ["gemini", "vertex", "anthropic", "openai", "bedrock", "openrouter", "endpoint"],
-    // Rovara-cloud#308: an OpenAI key is tested with one free call to OpenAI before it is sealed (this function reaches the internet).
-    openaiCheck: openAiKeyCheck(),
+    // Every token key (OpenAI, OpenRouter, Anthropic, Gemini) is tested with one free call to its provider before it is sealed (this function reaches the internet).
+    keyCheck: providerKeyCheck(),
     ...(gateway === undefined ? {} : {
       vertexCheck: gatewayVertexCheck({ address: gateway, issuer: `${env.ROVARA_CODE_URL ?? ""}/v1/auth`, kms, macKeyId: macKey! }),
       // DEC 238: the gateway tests a company's Bedrock role (only it may assume the broker); without it a connect answers unavailable.

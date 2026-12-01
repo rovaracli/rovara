@@ -1,4 +1,4 @@
-// Sealing a stored product key: envelope encryption, the same scheme as Cloud's session store (cloud-server session-crypto.ts),
+// Sealing a stored product key: envelope encryption, the same scheme as the settings service's session store,
 // under its own purpose. Each write asks the key service (KMS deployed) for a fresh data key, seals the key with AES-256-GCM
 // and keeps only the wrapped data key beside it. Both the data key (KMS encryption context) and the sealed text (GCM
 // additional data) are bound to the exact row: install, company, owner, source and version. A sealed key copied onto another

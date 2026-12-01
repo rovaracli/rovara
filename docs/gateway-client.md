@@ -13,7 +13,7 @@ Cloud's server ◀──reads company spend── Meter table (gateway stack) �
 
 ## What Cloud writes
 
-- **Product keys** (`product-keys.ts`, `product-seal.ts`, `dynamo-product-keys.ts`). A company's or a project's own AI keys and connections (Gemini, Vertex, Anthropic, OpenAI, Bedrock, OpenRouter, or an OpenAI-compatible endpoint). Keys are sealed with envelope encryption: a KMS data key and AES-256-GCM, bound to install, company, owner, source and version, under KMS purpose `rovara-product-ai-key`. Fingerprints are HMACs from the gateway stack's MAC key. Each change is one DynamoDB transaction with a request id and an expected revision. The gateway only reads and opens these rows.
+- **Product keys** (`product-keys.ts`, `product-seal.ts`, `dynamo-product-keys.ts`). Two stores, one list of seven providers (Bedrock, Anthropic, OpenAI, OpenRouter, Gemini, Vertex, or an OpenAI-compatible address): Coding AI (the company's `_learning` and `_company` documents, shown as one list; Bedrock lives in `_company`) and Project AI (one project's own document). A project never links to or borrows a company source (a company admin alone connects a project's address). Keys are sealed with envelope encryption: a KMS data key and AES-256-GCM, bound to install, company, owner, source and version, under KMS purpose `rovara-product-ai-key`. Fingerprints are HMACs from the gateway stack's MAC key. Each change is one DynamoDB transaction with a request id and an expected revision. The gateway only reads and opens these rows.
 - **Spend limits** (`company-store.ts`, `spend-limits-routes.ts`; `docs/spend-limits.md`). Per-project and per-person monthly limits, as `SPEND_LIMIT#PROJECT#<project>` and `SPEND_LIMIT#PERSON#<person>` items in Cloud's Companies table. A missing item means the company default.
 - **Company settings** (`PUT /org/settings`). The gateway reads `settings.budgets` (the company's caps) and `settings.featureGates.lessons` (lessons' learning calls) from the company's Companies item.
 - **The install's Rovara AI stop** (`rovara-ai-stop-operator.ts`; `docs/rovara-ai-stop.md`). One `INSTALL#ROVARA_AI` item in the Companies table, which an operator sets to pause Rovara's AI.
@@ -21,9 +21,9 @@ Cloud's server ◀──reads company spend── Meter table (gateway stack) �
 
 ## What Cloud asks the gateway
 
-`service-call.ts` sends signed calls to the gateway's `/v1/service/vertex-check`, `/v1/service/bedrock-setup` and `/v1/service/bedrock-check`. Only the gateway's role may assume Rovara's Vertex federation role and the Bedrock broker, so the gateway tests a company's Vertex or Bedrock set-up and answers one fixed word. Each call is signed with an HMAC from the product key store's KMS MAC key: Cloud's role may only generate MACs, and the gateway's may only verify them.
+`service-call-client.ts` sends signed calls (the wire constants and the signing types are `service-call-wire.ts`) to the gateway's `/v1/service/vertex-check`, `/v1/service/bedrock-setup` and `/v1/service/bedrock-check`. Only the gateway's role may assume Rovara's Vertex federation role and the Bedrock broker, so the gateway tests a company's Vertex or Bedrock set-up and answers one fixed word. Each call is signed with an HMAC from the product key store's KMS MAC key: Cloud's role may only generate MACs, and the gateway's may only verify them.
 
-The OpenAI key check (`openai-key-check.ts`) asks OpenAI directly (`GET https://api.openai.com/v1/models`). The gateway isn't involved.
+The provider key check (`provider-key-check.ts`) asks the provider directly, one free read-only call each, before an OpenAI, OpenRouter, Anthropic or Gemini key is sealed (for a company's coding key and a project's key alike). The gateway isn't involved.
 
 ## What Cloud reads
 
