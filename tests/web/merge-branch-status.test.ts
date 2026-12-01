@@ -15,7 +15,7 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32), sha = "a".repeat(40);
-const LINE = { repositoryId: "acme/payments", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true };
+const LINE = { repositoryId: "acme/payments", number: 42, headSha: sha, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true };
 
 function setup(readiness: Record<string, unknown>, update?: () => Promise<{ status: number; body: unknown }>) {
  localStorage.clear();
@@ -72,11 +72,32 @@ it("shows no line, and no button, where Code sent none (an older Code)", async (
  expect(screen.queryByTestId("pr-sync")).toBeNull();
 });
 
-it("offers no button for a pull request whose head the page was not shown", async () => {
- setup({ heads: undefined, branch: [LINE] });
+it("never hides the button without a word: a line with no head says it cannot be sent from this page", async () => {
+ const f = setup({ heads: undefined, branch: [{ ...LINE, headSha: undefined }] });
  expect(await screen.findByText("Paused: no activity for 3 days.")).toBeTruthy();
- await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+ expect(await screen.findByText("Update now can't be sent from this page. Reload it.")).toBeTruthy();
  expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+ expect(f.updates()).toHaveLength(0);
+});
+
+it("presses with the head the LINE was read for, not the merge heads", async () => {
+ const other = "b".repeat(40);
+ const f = setup({ branch: [{ ...LINE, headSha: other }] });
+ fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+ await waitFor(() => expect(f.updates()).toHaveLength(1));
+ expect(f.updates()[0]![0].body).toEqual({ expectedHeads: [{ repositoryId: "acme/payments", number: 42, headSha: other }] });
+});
+
+it("an old Code's unknown route is said in its words, as an alert", async () => {
+ setup({ branch: [LINE] }, async () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Merging from Rovara isn't available on this Rovara yet. Merge the pull request on GitHub." } } }));
+ fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+ expect((await screen.findByRole("alert")).textContent).toContain("isn't available on this Rovara yet");
+});
+
+it("a lost answer is never said to have changed nothing", async () => {
+ setup({ branch: [LINE] }, async () => { throw new Error("socket closed"); });
+ fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+ expect((await screen.findByRole("alert")).textContent).toBe("Rovara couldn't confirm that. Reload this page and check before trying again.");
 });
 
 it("a line of Code's own text is shown as plain text, never as markup", async () => {

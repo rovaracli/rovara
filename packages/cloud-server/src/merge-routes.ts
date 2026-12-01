@@ -72,7 +72,7 @@ function pullsOf(value: unknown, withUrl: boolean): Array<{ repositoryId: string
 }
 
 /** PR-SYNC-2: one pull request's status line as Code words it (fixed words; a name from the repository is cleaned by Code), and whether "Update now" is offered beside it. */
-export interface BranchLine { repositoryId: string; number: number; kind: string; text: string; updateNow: boolean }
+export interface BranchLine { repositoryId: string; number: number; headSha?: string; kind: string; text: string; updateNow: boolean }
 
 /**
  * The status lines of a readiness answer, rebuilt. They are advice for the page, not authority (Code decides what an Update now press does), so a line that does not read is left out, and a list that does not read is left out whole:
@@ -83,12 +83,13 @@ function branchLinesOf(value: unknown): BranchLine[] | undefined {
   const lines: BranchLine[] = [];
   for (const entry of value) {
     if (!plain(entry)) continue;
-    const { repositoryId, number, kind, text, updateNow } = entry;
+    const { repositoryId, number, kind, text, updateNow, headSha } = entry;
     if (typeof repositoryId !== "string" || !REPOSITORY.test(repositoryId) || typeof number !== "number" || !Number.isSafeInteger(number) || number <= 0) continue;
     if (typeof kind !== "string" || !/^[a-z_]{1,40}$/u.test(kind) || typeof updateNow !== "boolean") continue;
     const words = sentence(text);
     if (words === undefined) continue;
-    lines.push({ repositoryId, number, kind, text: words, updateNow });
+    // The head the line was read for (a press names it); absent or not a head: the line is shown without one and the page says why it has no button.
+    lines.push({ repositoryId, number, ...(typeof headSha === "string" && SHA.test(headSha) ? { headSha } : {}), kind, text: words, updateNow });
   }
   return lines;
 }

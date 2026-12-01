@@ -1330,7 +1330,7 @@ describe("people's names on sessions follow their current name (Rovara-cloud#39)
 describe("the status line and Update now through Code (PR-SYNC-2)", () => {
   const PULL = { repositoryId: "payments-api", number: 42, url: "https://github.com/acme/payments-api/pull/42" };
   const HEAD = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40) };
-  const LINE = { repositoryId: "payments-api", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true };
+  const LINE = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40), kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true };
   const begin = async () => {
     const world = setUp();
     const auth = await world.signIn();
@@ -1346,6 +1346,9 @@ describe("the status line and Update now through Code (PR-SYNC-2)", () => {
     const read = await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie });
     expect(read!.status).toBe(200);
     expect(JSON.parse(read!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL], branch: [LINE] });
+    // A head that is not a head leaves the line without one (the page then says why it has no button); it is not a reason to drop the line.
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: [{ ...LINE, headSha: "zz" }] });
+    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body).branch).toEqual([{ repositoryId: "payments-api", number: 42, kind: "idle", text: "Paused: no activity for 3 days.", updateNow: true }]);
     code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: "nonsense" });
     expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL] });
     code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], branch: Array.from({ length: 40 }, () => LINE) });

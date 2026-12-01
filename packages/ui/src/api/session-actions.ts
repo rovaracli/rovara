@@ -9,7 +9,7 @@ import { createApiClient } from "./client.js";
 /** Code's answer to "may I merge this task, and would it merge now?" (DEC 254zzz94), as Cloud's server rebuilt it. */
 const MergeHead = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u) }).strict();
 /** PR-SYNC-2: the one status line of an open pull request about keeping it up to date (Code's fixed words, shown as they come), and whether "Update now" is offered beside it. */
-const BranchLine = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), kind: z.string().min(1).max(40), text: z.string().min(1).max(600), updateNow: z.boolean() }).strict();
+const BranchLine = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u).optional(), kind: z.string().min(1).max(40), text: z.string().min(1).max(600), updateNow: z.boolean() }).strict();
 export type BranchLineView = z.output<typeof BranchLine>;
 const MergeReadinessStrict = z.object({
  mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(), branch: z.array(BranchLine).max(32).optional(),
