@@ -70,3 +70,10 @@ it("stops asking and says off, not reconnecting, when the server offers no live 
  expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(onStatus).not.toHaveBeenCalledWith("reconnecting");
  client.stop();await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(4);
 });
+it("asks for a live-updates token only once per page load when the server says there are none (404), so a second screen does not repeat the 404", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
+ const first = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn() });first.start();await settle();first.stop();
+ const onStatus = vi.fn(), second = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus });second.start();await settle();
+ expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(onStatus.mock.calls.map(([status]) => status as string)).toEqual(["connecting", "off"]);second.stop();
+ const other = fakeHost();other.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "x"));const fresh = createRealtimeClient(other.host, { onNotice: vi.fn(), onStatus: vi.fn() });fresh.start();await settle();expect(other.realtimeToken).toHaveBeenCalledTimes(1);fresh.stop();
+});

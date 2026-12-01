@@ -93,6 +93,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const [notesEpoch, setNotesEpoch] = useState(0);
  const [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
  const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
+ // What the box is doing for the person while Start waits (the button shows only a spinner), and the text whose cost estimate is still being worked out.
+ const [working, setWorking] = useState<string>(), [estimatingFor, setEstimatingFor] = useState<string>();
  // Quick or Full, chosen next to Start. Untouched, the classifier decides (its pick is then shown here as the default); once the person picks one, Start sends exactly that.
  const [chosen, setChosen] = useState<Path>(), [suggested, setSuggested] = useState<Path>();
  const lastQuote = useRef<PreviewV2 | undefined>(undefined), requested = useRef<string | undefined>(undefined);
@@ -108,6 +110,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   const delay = requested.current === project ? 250 : 0;
   const timer = setTimeout(() => {
    requested.current = project;
+   setEstimatingFor(project + "\u0000" + text);
    void code.previewStart(project, abort.signal, { quoteVersion: 2, inputText: text }).then(value => {
     if (!live) return;
     if (value === undefined) { setPreview(undefined);return; }
@@ -115,7 +118,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     if (quote !== undefined && lastQuote.current?.project === project && quoteCostSummary(lastQuote.current) !== quoteCostSummary(quote)) setCostChange("Cost estimate changed. " + quoteCostSummary(lastQuote.current) + " → " + quoteCostSummary(quote) + ". Review before starting.");
     lastQuote.current = quote;
     setPreview({ project, inputText: text, ...(value.kind === "captured" ? { stop: value.effectiveStopMicrousd } : {}), ...(quote === undefined ? {} : { quote }) });
-   });
+   }).finally(() => { if (live) setEstimatingFor(undefined); });
   }, delay);
   return () => { live = false;clearTimeout(timer);abort.abort(); };
  }, [code, project, projectAllowsStart, isCode, asked, text, tooLong]);
@@ -129,7 +132,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  async function start(path?: Path) {
   if (sending.current || blocked || project === undefined) return;
-  sending.current = true;setBusy(true);setError(undefined);setModelRefused(false);setFull(false);setOpened(undefined);
+  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(false);setOpened(undefined);
   // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
   if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
   try {
@@ -161,15 +164,15 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { setFull(true);setError("You have too many open tasks to start more work. Close one of these, then start again."); }
    else setError(failure instanceof ApiError ? failure.message : "Couldn't start this work. Try again.");
    setModelRefused(failure instanceof ApiError && failure.code === MODEL_NOT_ALLOWED);
-  } finally { sending.current = false;setBusy(false); }
+  } finally { sending.current = false;setBusy(false);setWorking(undefined); }
  }
  /** Answers the question in place (answer first, nothing started); an unclear text ends in the one "Start a Quick task" button. */
  async function ask(question: string) {
   if (project === undefined) return;
-  sending.current = true;setBusy(true);setError(undefined);
+  sending.current = true;setBusy(true);setWorking(A.ANSWERING);setError(undefined);
   try { setAnswer({ question, value: await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) }) }); }
   catch (failure) { setError(fixedAnswerWords(failure, A.FAILED)); }
-  finally { sending.current = false;setBusy(false); }
+  finally { sending.current = false;setBusy(false);setWorking(undefined); }
  }
  /** The first press: ask what the text needs, then do the one obvious thing (small change: Quick, as Slack does; question or unclear: answer first) or show the card. */
  async function press() {
@@ -253,6 +256,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    </Stack>
   </Paper>}
   {!noProject && isCode && projectAllowsStart && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
+  {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + formatUsdMicrodollars(preview.stop) + ". Checked again when work starts."}</Text>)}
@@ -265,7 +269,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {workflowUnavailable && <Text size="sm" role="alert">This workflow isn't available on this project. Choose a different project or workflow.</Text>}
   {error !== undefined && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} />{modelRefused && <ChangeModelLink />}</Text>}
   {full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}
-  {suggesting && <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text>}
+  {suggesting ? <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text> : working !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="start-working">{working}</Text>}
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
   {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
    <Stack gap="sm">

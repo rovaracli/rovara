@@ -997,7 +997,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/session/TaskSiteNoticeView.tsx": {
-      "rvClassNames": 23,
+      "rvClassNames": 11,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/TaskStartReceiptView.tsx": {
@@ -1025,7 +1025,7 @@
       "cssImports": 3
     },
     "packages/ui/src/screens/session/stream/StreamActivity.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 4,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/task-capture-evidence.tsx": {

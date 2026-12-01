@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button, Flex, Group, Paper, Stack, Tabs, ThemeIcon, Title } from "@mantine/core";
+import { Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
@@ -40,6 +40,8 @@ const ProjectSettingsTab = lazy(async () => ({ default: (await import("./Project
 const WikiSkillsPages = lazy(async () => ({ default: (await import("../wiki-skills-read/ReadEntry.js")).WikiSkillsReadEntry }));
 import "../live/live.css";
 import "./project.css";
+/** How long the project page waits for its first read before it says so and asks again. */
+const PROJECT_SLOW_MS = 12_000;
 const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["environment", "how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
@@ -50,7 +52,16 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const host = useAppHost(), { name } = useParams(), [params, setParams] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  const [connection, setConnection] = useState("connecting");
- const heading = useRef<HTMLHeadingElement>(null);
+ const heading = useRef<HTMLHeadingElement>(null), [slowFor, setSlowFor] = useState<string>();
+ // A first read that never comes back left the page on "Loading the project" until the person reloaded. After a while the page says so and asks again, which is what the reload did.
+ useEffect(() => {
+  if (!read.isPending || project === undefined) return;
+  const timer = setTimeout(() => { setSlowFor(project);
+   // Query hands a read that is still in flight back as it is until it is cancelled, so the hung one is cancelled first.
+   const queryKey = ["project", project, "overview"];
+   void query.cancelQueries({ queryKey }).then(() => query.refetchQueries({ queryKey })); }, PROJECT_SLOW_MS);
+  return () => { clearTimeout(timer); };
+ }, [read.isPending, project, query]);
  useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
  const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && params.get("tab") === "wiki";
  const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && params.get("tab") === "skills";
@@ -64,7 +75,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   realtime.start();return () => { clearTimeout(timer);realtime.stop();invalidator.stop(); };
  }, [host, project, query, ready]);
  if (project === undefined || read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
- if (read.isPending) return <section><h1 tabIndex={-1}>Project</h1><Skeleton label="Loading the project" /></section>;
+ if (read.isPending) return <section><h1 tabIndex={-1}>Project</h1><Skeleton label="Loading the project" />{slowFor === project && <Text size="sm" c="dimmed" role="status">This is taking longer than usual. Asking again.</Text>}</section>;
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
  // Wiki and Skills are whole pages with their own frame (the address stays ?tab=wiki / ?tab=skills, with &page= / &view= kept).
