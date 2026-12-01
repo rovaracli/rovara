@@ -59,3 +59,47 @@ it("Diagnosis Check reads the session after remount and retires a superseded err
  changed = true;fireEvent.click(screen.getByRole("button", { name: "Check this diagnosis request" }));await waitFor(() => expect(screen.queryByRole("button", { name: "Check this diagnosis request" })).toBeNull());
  expect((await screen.findByRole("status")).textContent).toContain("error changed");expect(f.request.mock.calls.filter(([r]) => r.method !== "GET")).toHaveLength(1);ui.unmount();query.clear();
 });
+
+// Beta 2026-11-30: the saved request is the lock from the moment of the press. While the press still waits for Rovara's answer the page must not say the outcome is unknown.
+const UNCONFIRMED = /confirm/iu;
+it("Retry: no unconfirmed words or Check while the press is waiting for its answer; an answer lost afterwards shows them", async () => {
+ let finish!: (value: { status: number; body: unknown }) => void;
+ const session = { ...base, revision: 1, status: "running" as const, you: { ...base.you, actions: ["retry", "stop", "close"] } };
+ const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: meFixture() } : r.method === "GET" ? { status: 200, body: { session } } : new Promise(resolve => { finish = resolve; }));
+ const query = createQueryClient();
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(SessionControls, { id: base.sessionId, agent: "Agent", actions: ["retry", "stop", "close"], following: false, onChanged: async () => undefined }) }) }));
+ const retry = await screen.findByRole<HTMLButtonElement>("button", { name: "Retry" });await waitFor(() => expect(retry.disabled).toBe(false));fireEvent.click(retry);
+ await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method !== "GET")).toHaveLength(1));await settle();
+ expect(screen.queryByRole("button", { name: "Check" })).toBeNull();expect(ui.container.textContent).not.toMatch(UNCONFIRMED);expect(retry.disabled).toBe(true);
+ finish({ status: 503, body: { error: { code: "UPSTREAM", message: "Result not known." } } });
+ await screen.findByRole("button", { name: "Check" });
+ ui.unmount();query.clear();
+});
+
+it("Follow: no unconfirmed words while the press is waiting for its answer", async () => {
+ let finish!: (value: { status: number; body: unknown }) => void;
+ const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: meFixture() } : r.method === "GET" ? { status: 200, body: { session: base } } : new Promise(resolve => { finish = resolve; }));
+ const query = createQueryClient();
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(SessionControls, { id: base.sessionId, agent: "Agent", actions: ["watch"], following: false, onChanged: async () => undefined }) }) }));
+ const follow = await screen.findByRole<HTMLButtonElement>("button", { name: "Follow" });await waitFor(() => expect(follow.disabled).toBe(false));fireEvent.click(follow);
+ await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method !== "GET")).toHaveLength(1));await settle();
+ expect(screen.queryByRole("button", { name: "Check" })).toBeNull();expect(screen.queryByRole("alert")).toBeNull();
+ finish({ status: 503, body: { error: { code: "UPSTREAM", message: "Result not known." } } });
+ await screen.findByRole("button", { name: "Check" });
+ ui.unmount();query.clear();
+});
+
+it("Continue in my tool: no unconfirmed words while the press is waiting for its answer", async () => {
+ let finish!: (value: { status: number; body: unknown }) => void;
+ const task = workspaceFixture({}, { workflow: { ...workspaceWorkflow(), state: "RUNNING", stage: "IMPLEMENT" } }).body;
+ if (task.kind !== "task") throw new Error("task required");
+ const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: meFixture() } : r.method === "GET" ? { status: 200, body: { tasks: [{ ...task.task, status: "RUNNING" }] } } : new Promise(resolve => { finish = resolve; }));
+ const query = createQueryClient();
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(TaskActions, { taskId: task.task.taskId, sessionId: base.sessionId, canContinue: true, showNote: false }) }) }));
+ const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Continue in my tool" });await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);
+ await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method !== "GET")).toHaveLength(1));await settle();
+ expect(screen.queryByRole("button", { name: "Check" })).toBeNull();expect(ui.container.textContent).not.toMatch(UNCONFIRMED);
+ finish({ status: 503, body: { error: { code: "UPSTREAM", message: "Result not known." } } });
+ await screen.findByRole("button", { name: "Check" });
+ ui.unmount();query.clear();
+});

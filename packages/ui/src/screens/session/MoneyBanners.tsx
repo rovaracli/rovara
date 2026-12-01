@@ -1,5 +1,5 @@
 import { useTaskPagePolicy } from "./task-page-policy.js";
-import { runTaskAction } from "../../api/task-action.js";
+import { isTaskActionInFlight, runTaskAction } from "../../api/task-action.js";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { DeveloperTaskViewSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
@@ -52,6 +52,6 @@ export function MoneyBanners({ session }: { session: ReadSession }) {
  return <div className="rv-session-banners">{session.approvals.map(approval => <Banner key={approval.approvalId} title={visibleText(approval.title)} tone="warning" action={open(approval.confirmUrl)} />)}{session.cost.paused && <><TaskBudgetPauseView read="current" evidence={{ kind: "generic_pause", detail: "The current task read reports a budget pause. It does not name a monthly-limit refusal." }} /><p>Budget check: <VisibleText text={session.cost.paused.scope} /> needs more budget.</p>{open(session.cost.paused.confirmUrl)}</>}
  {task?.planningSoFar !== undefined && <section aria-label="Planning evidence"><p>Planning stopped at its limit. Here's what it found so far:</p><Suspense fallback={<Skeleton label="Loading planning evidence" />}><Markdown markdown={task.planningSoFar} /></Suspense></section>}
  {task?.testOffer !== undefined && <><TaskBudgetPauseView read="current" evidence={{ kind: "test_cap" }} /><p>This test run reached its ${task.testOffer.capUsd.toFixed(2)} limit.</p>{page === undefined && session.you.owner && <Button busy={busy} disabled={identity.data === undefined || saved.request !== undefined || saved.storageError !== undefined || saved.failure !== undefined} onClick={() => { void continueTask(); }}>Continue as a normal task</Button>}</>}
- {error && <p role="alert"><VisibleText text={error} /></p>}{message && <p><VisibleText text={message} /></p>}{saved.request !== undefined && <p role="status">Rovara didn't confirm this yet. Check whether this is now a normal task. <Button onClick={() => { void check(); }}>Check</Button></p>}{saved.storageError && <p role="alert">{saved.storageError}</p>}
+ {error && <p role="alert"><VisibleText text={error} /></p>}{message && <p><VisibleText text={message} /></p>}{saved.request !== undefined && !isTaskActionInFlight(host, saved.scope) && <p role="status">Rovara didn't confirm this yet. Check whether this is now a normal task. <Button onClick={() => { void check(); }}>Check</Button></p>}{saved.storageError && <p role="alert">{saved.storageError}</p>}
  </div>;
 }

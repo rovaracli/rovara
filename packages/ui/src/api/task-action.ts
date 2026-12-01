@@ -109,7 +109,8 @@ export function useTaskActionVersion(host: AppHost) {
 // A request saved for this scope whose press is still waiting for Rovara's answer in this page. Its saved record is the lock, not an "unknown": the unknown-outcome words
 // belong to a request whose press has ended without an answer (beta 2026-11-30: a send-back Code had accepted said "Rovara didn't confirm this yet" for the seconds the answer took).
 const inFlight = new WeakMap<AppHost, Map<string, number>>();
-const isInFlight = (host: AppHost, scope: string | undefined): boolean => scope !== undefined && (inFlight.get(host)?.get(scope) ?? 0) > 0;
+/** True while a press made in this page for this scope is still waiting for its answer (its saved request is then a lock, not an unknown outcome). */
+export const isTaskActionInFlight = (host: AppHost, scope: string | undefined): boolean => scope !== undefined && (inFlight.get(host)?.get(scope) ?? 0) > 0;
 function markInFlight(host: AppHost, scope: string, delta: 1 | -1) {
  let held = inFlight.get(host);if (held === undefined) { held = new Map();inFlight.set(host, held); }
  const next = (held.get(scope) ?? 0) + delta;
@@ -155,7 +156,7 @@ export function useTaskAction(host: AppHost, subject: string, enabled = true) {
   locked: identity.data === undefined || saved.request !== undefined || saved.storageError !== undefined || saved.failure !== undefined,
   pending: saved.request !== undefined,
   /** A saved request whose press has ended without an answer: the only time the page may say the outcome is unknown. While the press is still waiting, `pending` is true (the lock) and this is false. */
-  unconfirmed: saved.request !== undefined && !isInFlight(host, saved.scope),
+  unconfirmed: saved.request !== undefined && !isTaskActionInFlight(host, saved.scope),
   recovery: { fence, entry: saved.request === undefined ? undefined : { requestId: saved.request.requestId, startedAt: new Date(saved.request.startedAt).toISOString() } },
   request: saved.request,
   pendingKey: (saved.scope ?? "unread") + ":" + (saved.request?.requestId ?? "none"),

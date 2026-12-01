@@ -1,7 +1,7 @@
 import { useTaskPagePolicy } from "./task-page-policy.js";
 import { useTaskContinueEntry, useTaskStopSlot } from "./task-slots.js";
 import { useLegacyRetryRequest, useLegacyTakeOverRequest } from "../../api/session-retry-compat.js";
-import { isFinalTaskActionRefusal, runTaskAction, useTaskAction } from "../../api/task-action.js";
+import { isFinalTaskActionRefusal, isTaskActionInFlight, runTaskAction, useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
 import { createPortal } from "react-dom";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -53,6 +53,8 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
  const request = saved.request ?? retrySaved.request ?? legacyRetry.request ?? takeOverSaved.request ?? legacyTakeOver.request, outcome: TaskSessionControlOutcomeKind | undefined = request === undefined || request.action === "close" && page === undefined ? undefined : request.action === "watch" ? "follow-unconfirmed" : request.action === "take_over" ? "ownership-unavailable" : "action-unconfirmed";
  // DEC 285: the saved press supplies the deadline even after a reload. The
  // hint never clears the request, resends it, or shares Stop's pending subject.
+ // A request whose press is still waiting for its answer is the lock, not an unknown outcome.
+ const requestInFlight = [saved, retrySaved, takeOverSaved].some(held => held.request !== undefined && held.request === request && isTaskActionInFlight(host, held.scope));
  const takeOverPending = takeOverSaved.request ?? legacyTakeOver.request;
  const deadline = takeOverPending === undefined ? NaN : takeOverPending.startedAt + 10 * 60_000;
  const takeOverElapsed = useSyncExternalStore(useCallback(listener => {
@@ -206,5 +208,5 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
   if (takeOverSaved.scope === undefined || takeOverSaved.request?.requestId !== pendingConfirmation.requestId || identity.data === undefined) return;
   assertSessionIdentity(host, identity.data);clearSessionRequest(host, takeOverSaved.scope, pendingConfirmation.requestId);
   setMessage({ text: "You now own this session.", revision: query.getQueryData<ReadSession>(key)?.revision ?? 0 });
- }} />}{takeOverExit && <p role="status">We couldn't confirm this. <a href={"/s/" + encodeURIComponent(SessionIdSchema.parse(id))}>Open the task to check</a></p>}{retryRecovery.pending && <TaskActionNotice pending check={checkOutcome} recovery={retryRecovery.recovery} taskHref={"/s/" + encodeURIComponent(SessionIdSchema.parse(id))} />}{outcome && request !== retrySaved.request && !stopOpen && !takeOverOpen && <TaskSessionControlOutcomeView kind={outcome} check={<Button variant="quiet" onClick={() => { setError(undefined);void checkOutcome(); }}>Check</Button>} />}{error && !stopOpen && !takeOverOpen && <p role="alert"><VisibleText text={error} /></p>}{legacyTakeOver.migrationError && <p role="alert">{legacyTakeOver.migrationError}</p>}{legacyRetry.migrationError && <p role="alert">{legacyRetry.migrationError}</p>}{saved.storageError && <p role="alert">{saved.storageError}</p>}{message && allowed && (message.following === undefined || current.data?.you.following === message.following) && (current.data === undefined || current.data.revision <= message.revision) && <p role="status"><VisibleText text={message.text} /></p>}{ask && <Suspense fallback={null}><AskPanel id={id} /></Suspense>}</div>;
+ }} />}{takeOverExit && <p role="status">We couldn't confirm this. <a href={"/s/" + encodeURIComponent(SessionIdSchema.parse(id))}>Open the task to check</a></p>}{retryRecovery.unconfirmed && <TaskActionNotice pending check={checkOutcome} recovery={retryRecovery.recovery} taskHref={"/s/" + encodeURIComponent(SessionIdSchema.parse(id))} />}{outcome && request !== retrySaved.request && !requestInFlight && !stopOpen && !takeOverOpen && <TaskSessionControlOutcomeView kind={outcome} check={<Button variant="quiet" onClick={() => { setError(undefined);void checkOutcome(); }}>Check</Button>} />}{error && !stopOpen && !takeOverOpen && <p role="alert"><VisibleText text={error} /></p>}{legacyTakeOver.migrationError && <p role="alert">{legacyTakeOver.migrationError}</p>}{legacyRetry.migrationError && <p role="alert">{legacyRetry.migrationError}</p>}{saved.storageError && <p role="alert">{saved.storageError}</p>}{message && allowed && (message.following === undefined || current.data?.you.following === message.following) && (current.data === undefined || current.data.revision <= message.revision) && <p role="status"><VisibleText text={message.text} /></p>}{ask && <Suspense fallback={null}><AskPanel id={id} /></Suspense>}</div>;
 }

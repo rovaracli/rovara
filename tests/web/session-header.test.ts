@@ -53,6 +53,18 @@ it("continues an owner's capped test once after checking identity and ownership"
  expect(f.request.mock.calls.find(([r]) => r.method === "POST")?.[0]).toMatchObject({ path: "/v1/app/tasks/11111111-1111-4111-8111-111111111111/continue-as-task" });ui.unmount();
 });
 
+it("says nothing about an unconfirmed continuation while the press is waiting for its answer", async () => {
+ let finish!: (value: { status: number; body: unknown }) => void;
+ const session = sessionFixture({ body: { kind: "task", task: taskFixture({ testOffer: { capUsd: 0.5 } }) } });
+ const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() } : request.method === "GET" ? { status: 200, body: { session } } : new Promise(resolve => { finish = resolve; }));
+ const ui = renderMoney(f.host, session), button = screen.getByRole<HTMLButtonElement>("button", { name: "Continue as a normal task" });
+ await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);
+ await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(1));await new Promise(resolve => setTimeout(resolve, 100));
+ expect(screen.queryByText(/didn't confirm this yet/u)).toBeNull();
+ finish({ status: 503, body: { error: { code: "UPSTREAM", message: "Result not known." } } });
+ expect(await screen.findByText(/didn't confirm this yet/u)).toBeTruthy();ui.unmount();
+});
+
 it("does not grant test continuation to a viewer", () => { const f = fakeHost(async () => ({ status: 200, body: meFixture() })), session = sessionFixture({ you: { level: "view", owner: false, following: false, actions: ["watch"] }, body: { kind: "task", task: taskFixture({ testOffer: { capUsd: 0.5 } }) } });const ui = renderMoney(f.host, session);expect(screen.getByText("This test run reached its $0.50 limit.")).toBeTruthy();expect(screen.queryByRole("button", { name: "Continue as a normal task" })).toBeNull();ui.unmount(); });
 
 it("renders provisional task money instead of legacy spend and inferred payer", async () => {
