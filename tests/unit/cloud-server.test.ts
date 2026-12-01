@@ -1386,7 +1386,7 @@ describe("the status line and Update now through Code (PR-SYNC-2)", () => {
     code.answerMergeUpdate(200, { status: "SOMETHING_ELSE", pullRequests: [] });
     expect((await send())!.status).toBe(502);
     code.answerMergeUpdate(500, { oops: true });
-    expect(JSON.parse((await send())!.body).error.code).toBe("MERGE_FAILED");
+    expect((JSON.parse((await send())!.body) as { error: { code: string } }).error.code).toBe("MERGE_FAILED");
   });
 });
 
