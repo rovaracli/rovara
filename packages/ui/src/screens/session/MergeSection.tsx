@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
 import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
 import { createApiClient } from "../../api/client.js";
-import { createSessionActions, type MergeReadiness } from "../../api/session-actions.js";
+import { createSessionActions, type BranchLineView, type MergeReadiness } from "../../api/session-actions.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
@@ -24,6 +24,7 @@ import type { ReadSession } from "./SessionHeader.js";
 import { branchFact, changedSince, checksFact, lockOf, pressBound, pullKey, pullRowsOf, reviewFact, shortSha, shownOf, taskBasisOf, type PullRow, type Shown } from "./merge-facts.js";
 import { Clock, Facts, MergeChip, Sha, ThreeParts } from "./merge-parts.js";
 import { ConflictAsk } from "./ConflictAsk.js";
+import { BranchStatusLine } from "./BranchStatusLine.js";
 import { fencedRead, fencedReadiness, observeRecord, useFence } from "./merge-fence.js";
 import { createSessionApi } from "../../api/sessions.js";
 import { useTaskPlan } from "../../api/work.js";
@@ -89,7 +90,7 @@ function CopyReceiptLink() {
  return <><Button onClick={() => { void copy(); }}>Copy receipt link</Button>{state !== undefined && <span role="status" className="rv-merge-muted">{state}</span>}</>;
 }
 
-function PullItem({ row, ready, held, accepted, many, index, taskPage, receipt = false, planVersion }: { row: PullRow; ready: boolean | undefined; held: boolean; accepted: boolean; many: boolean; index: number; taskPage: boolean; receipt?: boolean; planVersion?: number | undefined }) {
+function PullItem({ row, ready, held, accepted, many, index, taskPage, receipt = false, planVersion, sessionId, branch, branchHead, onBranchAsked }: { row: PullRow; ready: boolean | undefined; held: boolean; accepted: boolean; many: boolean; index: number; taskPage: boolean; receipt?: boolean; planVersion?: number | undefined; sessionId: string; branch?: BranchLineView | undefined; branchHead?: string | undefined; onBranchAsked?: () => void }) {
  const url = row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url), chip = rowChip(row, ready, held, accepted), item = row.tracked;
  const detail = detailOf(row, taskPage)?.filter(fact => !taskPage || fact.tone !== "bad" || fact.label === "Head on GitHub");
  const merged = item !== undefined && item.state === "merged" ? [...(receipt ? [{ label: "Merged by", value: <HeldState /> }, { label: "Checks and reviews", value: <HeldState /> }] : []), { label: receipt ? "Merged head" : "Head", value: <><Sha value={item.headSha} />{receipt ? " · the head that was checked" : null}</> }, ...(receipt ? ["Merge commit", "Plan", "Changed", "Cost", "Told"].map(label => ({ label, value: label === "Plan" && planVersion !== undefined ? "v" + String(planVersion) : <HeldState /> })) : []), ...(receipt ? [] : [{ label: taskPage ? "Last seen on GitHub" : "Tracked from GitHub", value: taskPage ? <time dateTime={item.observedAt}>{clockTime(item.observedAt)}</time> : <RelativeTime at={item.observedAt} /> }])] : undefined;
@@ -97,6 +98,7 @@ function PullItem({ row, ready, held, accepted, many, index, taskPage, receipt =
   <div className="rv-merge-pr-head">{many && <span className="rv-merge-order" aria-hidden="true">{index + 1}</span>}<h3><VisibleText text={row.label} /></h3>{!(taskPage && chip.words === "Blocked") && <MergeChip tone={chip.tone}>{chip.words}</MergeChip>}
    {row.state === "open" && (url === undefined ? null : <a className="rv-merge-link" href={url} target="_blank" rel="noopener noreferrer">Open on GitHub: <VisibleText text={row.label} /></a>)}
    {row.state === "open" && url === undefined && <span className="rv-merge-muted"><VisibleText text={"Open on GitHub: " + row.label} /></span>}</div>
+  {branch !== undefined && row.state === "open" && !accepted && !held && <BranchStatusLine sessionId={sessionId} line={branch} head={row.drift ? undefined : branchHead} {...(onBranchAsked === undefined ? {} : { onDone: onBranchAsked })} />}
   {row.drift && !taskPage && <p>Rovara's latest read shows a different head than the one checked. Every result shown is kept for reference and doesn't count for the new head.</p>}
   {(detail ?? merged) && <Facts rows={detail ?? merged!} />}
  </li>;
@@ -393,7 +395,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   {retiredNote && <p role="status" className="rv-merge-muted">{retiredNote.why === "closed" ? "A later read shows a pull request this merge covered closed without a merge, so the earlier answer no longer applies." : "A later read shows a different head for a pull request this merge covered, so the earlier answer no longer applies."}</p>}
   <Panel {...(taskPage ? { className: receipt ? "rv-merge-panel rv-merge-panel-receipt" : "rv-merge-panel" } : {})}>
   {taskPage && !receipt && rows.length > 0 && <h3 className="rv-merge-would">{mergedRows.length > 0 && openRows.length === 0 ? "What was merged" : kind === "ready" ? "You are merging" : "What would be merged"}</h3>}
-  {rows.length > 0 && <ol className="rv-merge-prs" aria-label="Pull requests to merge">{rows.map((row, index) => <PullItem key={row.key} row={row} ready={rowReady} held={active !== undefined} accepted={saved !== undefined && saved.keys.includes(row.key)} many={rows.length > 1} index={index} taskPage={taskPage} receipt={receipt} planVersion={planVersion} />)}</ol>}
+  {rows.length > 0 && <ol className="rv-merge-prs" aria-label="Pull requests to merge">{rows.map((row, index) => <PullItem key={row.key} row={row} ready={rowReady} held={active !== undefined} accepted={saved !== undefined && saved.keys.includes(row.key)} many={rows.length > 1} index={index} taskPage={taskPage} receipt={receipt} planVersion={planVersion} sessionId={sessionId} branch={view?.branch?.find(line => pullKey(line.repositoryId, line.number) === row.key)} branchHead={view?.heads?.find(head => pullKey(head.repositoryId, head.number) === row.key)?.headSha} onBranchAsked={() => { void readiness.refetch(); }} />)}</ol>}
   {kind === "ready" && lock === undefined && <div className="rv-merge-authorize"><p><strong>You authorize</strong> {openRows.map(row => row.githubHead ?? row.checkedHead).filter(head => head !== undefined).length > 0 ? "merging " + openRows.map(row => { const head = row.githubHead ?? row.checkedHead; return head === undefined ? row.label : "head " + shortSha(head) + " of " + row.label; }).join(", ") + into + "." : "merging the open pull request" + (openRows.length === 1 ? "" : "s") + into + "."}</p><p className="rv-merge-muted">Not included: deploying. If the head changes before GitHub merges, nothing is merged and you are asked again.</p></div>}
   {(mayPress || open) && <div className="rv-merge-actions"><Dialog className={taskPage ? "rv-merge-dialog" : ""} title={"Merge " + what + "?"} description="Rovara asks GitHub to merge it now, with the project's merge method. GitHub's branch rules, required reviews and required checks still apply." open={open} onOpenChange={value => { if (busy) return; if (value) setShown(shownOf(rows, view)); setOpen(value); }}
    trigger={<Button variant={taskPage && lock !== undefined ? "secondary" : "primary"} disabled={lock !== undefined} data-locked={lock === undefined ? undefined : "true"} aria-describedby={lock === undefined ? undefined : reasonId}>{taskPage && lock !== undefined && <TaskMark kind="lock" />}{buttonWords}</Button>}>
