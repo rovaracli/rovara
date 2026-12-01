@@ -5,7 +5,7 @@ import { TaskActionNotice } from "./TaskActionNotice.js";
 // Rovara-cloud#25: what the owner (or a co-owner on the task's People list, DEC 254zzz39 (6)) of a task stopped by review findings can do from Cloud: read the findings, then
 // send the code back to coding with a note, or accept the findings (with a reason) so the pull request opens. The server works out which findings and their IDs from Code's task.
 // Accepting a SECURITY finding is the same press (owner DEC 254zzz73 removed the step-up it once needed); the owner/co-owner rule and Code's own checks stay on the server.
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
 import { createSessionActions } from "../../api/session-actions.js";
@@ -57,15 +57,26 @@ export function ReviewChoices({ session, task, onPage = false }: { session: Read
  return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} onPage={onPage} />;
 }
 
+// A refused press says why on the card, and the words outlive the card: the refused press re-reads the task, and a card that draws again (a refetch, a remount, a reload of the same revision) must not lose them,
+// or the person reads silence as success (beta 2026-11-30: a Send back refused at Code left no words). Kept per task page and per revision and digest shown, so a change of the findings drops it.
+const refusals = new Map<string, string>(), refusalListeners = new Set<() => void>();
+const refusalKey = (sessionId: string, revision: number, digest: string) => sessionId + ":" + String(revision) + ":" + digest;
+function setRefusal(key: string, words: string | undefined) { if (words === undefined) refusals.delete(key); else refusals.set(key, words); for (const listener of refusalListeners) listener(); }
+function useRefusal(key: string): string | undefined {
+ return useSyncExternalStore(listener => { refusalListeners.add(listener); return () => { refusalListeners.delete(listener); }; }, () => refusals.get(key), () => undefined);
+}
+
 function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const [outOfDate, setOutOfDate] = useState(false);
- const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [error, setError] = useState<string>(), [done, setDone] = useState<string>();
+ const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [done, setDone] = useState<string>();
+ const shown = refusalKey(sessionId, expectedRevision, candidateDigest), error = useRefusal(shown), setError = (words: string | undefined) => setRefusal(shown, words);
  const action = useTaskAction(host, "review:" + sessionId);
  const security = findings.some((finding) => finding.role === "SECURITY");
  async function run(kind: "send" | "accept") {
-  if (action.locked) return;
-  setBusy(kind);setError(undefined);
+  // A press the page cannot take says so: a button that does nothing reads as a press that worked.
+  if (action.locked) { setError("Rovara can't take this press just now: it is still checking who you are or a request you already sent. Reload the page and try again."); return; }
+  setBusy(kind);setError(undefined);setDone(undefined);
   try {
    const requestId = crypto.randomUUID(), trimmed = note.trim();
    const body = { requestId, expectedRevision, candidateDigest, ...(kind === "send" ? (trimmed === "" ? {} : { note: trimmed }) : { reason: trimmed }) };

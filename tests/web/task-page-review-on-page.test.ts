@@ -18,14 +18,14 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
-function mount(raw: unknown) {
+function mount(raw: unknown, sendBack: { status: number; body: unknown } | undefined = undefined) {
  const session = SessionViewReaderSchema.parse(raw), nav = navFixture();
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path === "/v1/app/nav") return { status: 200, body: nav };
   if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
   if (r.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID && r.method === "GET") return { status: 200, body: { session } };
-  if (r.method === "POST" && r.path.endsWith("/send-back")) return { status: 200, body: { session } };
+  if (r.method === "POST" && r.path.endsWith("/send-back")) return sendBack ?? { status: 200, body: { session } };
   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
   if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (r.path.endsWith("/events")) return { status: 200, body: { events: [] } };
@@ -77,3 +77,36 @@ it("shows no review card to someone who is not the owner", async () => {
   expect(screen.queryByRole("button", { name: "Send back to coding" })).toBeNull();
  } finally { ui.close(); }
 }, 20_000);
+
+// Beta 2026-11-30 (ses_12hvo...): a refused Send back at Code (a 403) left the card with no words and the person thought it had worked.
+it.each([
+ [403, "FORBIDDEN", "Today's spending could not be worked out, so nothing new was started. Try again later, or ask whoever runs the install."],
+ [402, "BUDGET_EXCEEDED", "This task has reached its spending limit on this install."],
+ [403, "FORBIDDEN", "You do not have access to this project."],
+])("says in plain words on the top card why Send back was refused (%s %s)", async (status, code, message) => {
+ const ui = mount(workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS)), { status, body: { error: { code, message } } });
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  fireEvent.click(within(card).getByRole("button", { name: "Send back to coding" }));
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Review findings" })).getByRole("alert").textContent).toContain(message));
+  expect(screen.queryByText("Sent back to coding.")).toBeNull();
+  // The words stay: the refused press re-reads the task, and the card must not lose them.
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(within(screen.getByRole("region", { name: "Review findings" })).getByRole("alert").textContent).toContain(message);
+ } finally { ui.close(); }
+}, 20_000);
+
+it("keeps the refusal on the card when the page draws it again (the same findings, a new mount)", async () => {
+ const raw = workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS));
+ const first = mount(raw, { status: 402, body: { error: { code: "BUDGET_EXCEEDED", message: "This task has reached its spending limit on this install." } } });
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  fireEvent.click(within(card).getByRole("button", { name: "Send back to coding" }));
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Review findings" })).getByRole("alert").textContent).toContain("spending limit"));
+ } finally { first.close(); }
+ const second = mount(raw);
+ try {
+  const card = await screen.findByRole("region", { name: "Review findings" }, { timeout: 10_000 });
+  expect(within(card).getByRole("alert").textContent).toContain("This task has reached its spending limit on this install.");
+ } finally { second.close(); }
+}, 30_000);
