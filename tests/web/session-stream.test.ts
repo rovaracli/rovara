@@ -11,7 +11,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
+import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
 import { understandSession } from "./support/understand-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -204,4 +204,40 @@ it("SETUP-NOTICE-STREAM-1202 says the 'Getting the project ready' step finished 
  const clean = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { activity: PREPARE_DONE });
  expect((await screen.findByText(/Getting the project ready/u, { selector: "li" })).textContent).toBe("Getting the project ready · done");
  clean.close();
+});
+
+// TASK-ENDED-TOP-1202: a task that stopped or failed says so at the top of both views, with the reason in plain words and what to do next.
+const BLOCKED = { status: "INTERRUPTED", workflow: { ...workspaceWorkflow(), state: "BLOCKED", stage: "IMPLEMENT", blockReason: "the build step ran out of time" } };
+
+it("TASK-ENDED-TOP-1202 says 'This task stopped' above the log on the stream, with the reason and the next step", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, BLOCKED), { events: [line(1, "message", "Working on it")] });
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("This task stopped");
+ expect(notice.textContent).toContain("The build step ran out of time.");
+ expect(notice.textContent).toContain("You can retry it from Task actions, or close the task.");
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ expect(notice.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ f.close();
+});
+
+it("TASK-ENDED-TOP-1202 says 'This task failed' on the full task page too, and never offers an action the page does not have", async () => {
+ const f = mount(workspaceFixture({ status: "failed", you: { ...workspaceFixture().you, actions: [] } }, { status: "FAILED" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(screen.getAllByTestId("task-ended-notice")).toHaveLength(1);
+ expect(notice.textContent).toContain("This task failed");
+ expect(notice.textContent).toContain("Rovara didn't say why.");
+ expect(notice.textContent).toContain("Start a new task if you still need this done.");
+ expect(notice.textContent).not.toContain("retry");
+ f.close();
+});
+
+it("TASK-ENDED-TOP-1202 shows nothing on a task that is running or finished", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-ended-notice")).toBeNull();
+ f.close();
+ const done = mount(workspaceFixture({ status: "succeeded" }, { status: "SUCCEEDED" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-ended-notice")).toBeNull();
+ done.close();
 });

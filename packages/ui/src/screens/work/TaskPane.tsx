@@ -12,6 +12,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReadDecision } from "../../api/decisions.js";
 import { ApiError } from "../../api/errors.js";
+import { reasonSentence } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
 import { failedSections, finishedSections, proofRows, sectionState, stageOf, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
@@ -78,13 +79,6 @@ export const PLAN_UNREADABLE = "the plan couldn't be read";
 /** Both forms of the stored reason: the older "the plan couldn't be read" (tasks already blocked) and the newer "The plan couldn't be read." (capital letter and full stop). Matched whole, never as free text. */
 export const isPlanUnreadable = (reason: string | undefined): boolean => reason !== undefined && reason.trim().replace(/\.$/u, "").toLowerCase() === PLAN_UNREADABLE;
 export const PLAN_UNREADABLE_WORDS = "The plan was written, but Rovara couldn't use it: a plan must say what changes and which files change.";
-/** A served reason as a proper sentence: capital first letter and a full stop (Code's fixed reasons are lower case phrases). */
-export function reasonSentence(reason: string): string {
- const text = reason.trim();
- if (text === "") return text;
- const capital = text.charAt(0).toUpperCase() + text.slice(1);
- return /[.!?]$/u.test(capital) ? capital : capital + ".";
-}
 /**
  * PLAN-CARD-ABSENT: absent is not unreadable. While no plan document exists, a plan read that is pending or failed (a refused read excepted) says nothing about a plan: there is none to be unreadable.
  * EXACT: Code's task view lists the workflow's `artifacts`, and `readTask` turns that into `workflow.planWritten` (or Cloud's own `planWritten`). No plan artifact means not written yet, whatever the stage
