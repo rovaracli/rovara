@@ -9,7 +9,7 @@ describe('G2 canonical read leaves', () => {
   [`/app/admin/money/report/features/${FEATURE}?range=all`, 'Manage features', 'Handle duplicate refunds'],
   ['/app/admin/ai-spending', 'AI and spending', 'fixture-model'],
   ['/app/admin/ai-spending/order', 'Order of AI sources', 'Your Anthropic key'],
-  ['/app/admin/product-ai', 'AI for this app', 'Key connected'],
+  ['/app/admin/product-ai', 'AI for this app', '1 connected'],
  ])('mounts %s through its own admin-relative module', async (path, heading, fact) => {
   mount(path); expect(await screen.findByRole('heading', { name: heading, level: 1 })).toBeTruthy(); expect((await screen.findAllByText(fact, { exact: true })).length).toBeGreaterThan(0);
  });
@@ -62,7 +62,7 @@ describe('G2 canonical read leaves', () => {
  });
  it('does not read a project whose name is not a valid project name', async () => {
   const f = mount('/app/admin/product-ai', async request => request.path === '/v1/app/org/report' ? { status: 200, body: { ...report, projects: ['web', '../private', 'Private'] } } : reply(request));
-  await screen.findByText('Key connected');
+  await screen.findByTestId('summary-web');
   expect(f.requests.filter(request => request.path.includes('product-ai'))).toHaveLength(1);
   expect(f.requests.some(request => /private/iu.test(request.path))).toBe(false);
  });

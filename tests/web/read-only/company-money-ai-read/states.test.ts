@@ -49,7 +49,7 @@ describe('G2 R1/R4/R5 read evidence', () => {
  it.each(['/app/admin/money/report?range=all', `/app/admin/money/report/features/${FEATURE}?range=all`, '/app/admin/ai-spending', '/app/admin/ai-spending/order', '/app/admin/product-ai'])('keeps the entire composed page at %s with one stale line', async path => {
   let bad = false;
   const f = mount(path, async r => bad ? failed : reply(r));
-  if (path.includes('product-ai')) await screen.findByText('Key connected');
+  if (path.includes('product-ai')) await screen.findByTestId('summary-web');
   else if (path.includes('/money/report')) await screen.findByText('Handle duplicate refunds');
   else await screen.findAllByText('Your Anthropic key');
   bad = true;
@@ -61,8 +61,8 @@ describe('G2 R1/R4/R5 read evidence', () => {
   const above = line?.previousElementSibling;
   expect(above?.matches('header.rv-page-header')).toBe(true);
   if (path.includes('product-ai')) {
-   expect(screen.getByText('Key connected')).toBeTruthy();
-   expect(screen.getByRole('heading', { level: 1 }).closest('header')?.textContent).toContain('1 project · 1 with a key');
+   expect(screen.getByTestId('summary-web').textContent).toBe('1 connected');
+   expect(screen.getByRole('heading', { level: 1 }).closest('header')?.textContent).toContain('1 project · 1 with a provider');
   }
   else if (path.includes('/money/report')) expect(screen.getByText('Handle duplicate refunds')).toBeTruthy();
   else expect(screen.getAllByText('Your Anthropic key').length).toBeGreaterThan(0);
@@ -74,17 +74,18 @@ describe('G2 R1/R4/R5 read evidence', () => {
   expect(screen.queryByText(/Reconnecting/u)).toBeNull();
  });
  it.each([
-  { statuses: [null], summary: '1 project · Unknown' },
-  { statuses: [true, null], summary: '2 projects · Unknown' },
-  { statuses: [false, null], summary: '2 projects · Unknown' },
-  { statuses: [false], summary: '1 project · 0 with a key' },
-  { statuses: [true], summary: '1 project · 1 with a key' },
+  { statuses: [null], summary: '1 project' },
+  { statuses: [true, null], summary: '2 projects' },
+  { statuses: [false, null], summary: '2 projects' },
+  { statuses: [false], summary: '1 project · 0 with a provider' },
+  { statuses: [true], summary: '1 project · 1 with a provider' },
  ])('keeps an honest fresh and retained product-key summary for $statuses', async ({ statuses, summary }) => {
   let bad = false;
   const projects = statuses.map((_, index) => index === 0 ? 'web' : 'api');
   const f = mount('/app/admin/product-ai', async r => {
    if (bad) return failed;
    if (r.path.startsWith('/v1/app/org/report')) return { status: 200, body: { ...report, projects } };
+   if (r.path === '/v1/app/nav') return { status: 200, body: { ...(reply(r).body as object), projects: projects.map(name => ({ name, agents: [] })) } };
    const index = projects.findIndex(project => r.path === `/v1/app/projects/${project}/product-ai`);
    if (index < 0) throw new Error('Unexpected product read');
    const status = statuses[index];
@@ -95,19 +96,18 @@ describe('G2 R1/R4/R5 read evidence', () => {
   const header = (await screen.findByRole('heading', { level: 1 })).closest('header');
   await waitFor(() => expect(header?.textContent).toContain(summary));
   const unknown = statuses.includes(null);
-  expect(header?.textContent?.match(/Unknown/gu) ?? []).toHaveLength(unknown ? 1 : 0);
   if (unknown) {
-   expect(header?.textContent).not.toMatch(/\d with a key/u);
-   expect(within(screen.getByRole('list', { name: 'Projects' })).getAllByRole('img', { name: 'Unknown' })).toHaveLength(1);
-   expect(screen.getByText('AI Studio key not read · Vertex AI not read')).toBeTruthy();
+   // A status that was not served is never a count, and its row says so: not read, with no action.
+   expect(header?.textContent).not.toMatch(/\d with a provider/u);
+   expect(screen.getByTestId(`summary-${projects[statuses.indexOf(null)]!}`).textContent).toBe('Not read');
+   expect(within(screen.getByRole('table', { name: 'Projects' })).queryByRole('button', { name: new RegExp(`: ${projects[statuses.indexOf(null)]!}$`, 'u') })).toBeNull();
   }
   bad = true;
   await act(async () => { await f.client.refetchQueries(); });
   await screen.findByText(/Reconnecting/u);
   expect(header?.textContent).toContain(summary);
   expect(header?.textContent).not.toContain('Read from Rovara');
-  expect(header?.textContent?.match(/Unknown/gu) ?? []).toHaveLength(unknown ? 1 : 0);
-  if (unknown) expect(header?.textContent).not.toMatch(/\d with a key/u);
+  if (unknown) expect(header?.textContent).not.toMatch(/\d with a provider/u);
  });
  it('hides prior facts while identity is checking and on member downgrade', async () => {
   const f = mount('/app/admin/money/report?range=all'); await screen.findByRole('link', { name: 'Refunds' });

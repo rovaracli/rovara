@@ -32,7 +32,7 @@
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { PRODUCT_DEFAULT_CAPS } from "@preplabsai/rovara-gateway-client/product-keys";
-import { COMPANY_ID, companySettings } from "./company-store.js";
+import { COMPANY_ID, companySettings, type KeyTest, type KeyTestProvider } from "./company-store.js";
 import { keyCheckUnavailableWords, keyRefusedWords, runNoted } from "./key-check-note.js";
 import { vertexFormOf, vertexKeyText, vertexSetupOf } from "./vertex-form.js";
 import { KEY_WHITESPACE_WORDS, wrongProviderKey } from "./learning-ai-routes.js";
@@ -113,7 +113,7 @@ const WORDS = Object.freeze({
   stale: refusal(409, "CONFLICT", "Product AI settings changed. Refresh and try again."),
   noKey: refusal(404, "NOT_FOUND", "No product AI key is connected to this project."),
   inRecovery: refusal(409, "CONFLICT", "This key was removed less than 7 days ago. Ask an installation administrator to recover it."),
-  keyRefused: refusal(400, "CONFIG_INVALID", "The provider refused this key."),
+  keyRefused: refusal(400, "CONFIG_INVALID", "The provider refused this key.", "key_refused"),
   memberId: refusal(400, "CONFIG_INVALID", "Name the person by their member id."),
   memberForbidden: refusal(403, "FORBIDDEN", "Only the project's admin or a company admin can change its members."),
   vertexInvalid: refusal(400, "CONFIG_INVALID", "These product AI settings are not valid.", "vertex_invalid"),
@@ -157,7 +157,7 @@ async function who(context: RouteContext): Promise<Who | RouteAnswer> {
 }
 
 /** The store's answer, without anything the app has no use for (the approver's person id is shown as "you" or not). */
-function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null, limits?: AppAiLimits) {
+function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null, limits?: AppAiLimits, tests?: Partial<Record<KeyTestProvider, KeyTest>>) {
   const gemini = v.sources.find((s) => s.provider === "gemini");
   const vertex = v.sources.find((s) => s.provider === "vertex");
   return {
@@ -169,6 +169,8 @@ function view(v: ProductAiView, w: Who, stops?: ProjectStop[] | null, limits?: A
     canConnectEndpoint: w.role === "company_admin",
     ...(stops === undefined ? {} : { paused: pausedWords(stops) }),
     ...(limits === undefined ? {} : { projectLimit: limits.project, companyLimit: limits.company }),
+    // The last key test of each provider (AI-SETTINGS-BUILD-1202). Absent where Cloud has none recorded or can't read them: the page then says nothing about a test.
+    ...(tests === undefined ? {} : { tests }),
     vertex: vertex?.vertex === undefined ? { connected: false } : {
       connected: vertex.hasKey && vertex.available, connectedAt: vertex.connectedAt, updatedAt: vertex.updatedAt, ...(vertex.warning === undefined ? {} : { refusedAt: vertex.warning.at }),
       projectId: vertex.vertex.projectId, location: vertex.vertex.location, ...(vertex.vertex.serviceAccount === undefined ? {} : { serviceAccount: vertex.vertex.serviceAccount }),
@@ -277,11 +279,22 @@ function envelope(context: RouteContext, keys: readonly string[], optional: read
   return { body, requestId: body.requestId, expectedRevision: body.expectedRevision };
 }
 
-async function guarded(w: Who, run: () => Promise<ProductAiView>, answers: Partial<Record<ProductAiErrorCode, RouteAnswer>> = {}): Promise<ProductAiView | RouteAnswer> {
+/** The store's codes that mean a key test ran and said no (role_in_use is a refusal before any test, and "unavailable" is a test that could not be done: neither is recorded). */
+const TEST_REFUSED: readonly string[] = ["refused", "too_open", "aws_refused", "aws_too_open"];
+/** Records what a key test said for a provider on a project: what the AI for this app page shows as "last tested". Never fails the change: a line that could not be saved is logged and left out. */
+async function recordTest(context: RouteContext, w: Who, provider: KeyTestProvider, result: KeyTest["result"]): Promise<void> {
+  const store = context.company?.store;
+  if (store === undefined) return;
+  try { await store.putKeyTest(w.companyId, w.project, provider, { at: context.now().getTime(), result }); }
+  catch { console.log(JSON.stringify({ event: "cloud.key_test_record_failed", companyId: w.companyId, provider })); }
+}
+type TestNote = (result: KeyTest["result"]) => Promise<void>;
+async function guarded(w: Who, run: () => Promise<ProductAiView>, answers: Partial<Record<ProductAiErrorCode, RouteAnswer>> = {}, tested?: TestNote): Promise<ProductAiView | RouteAnswer> {
   const done = await runNoted(run);
-  if ("value" in done) return done.value;
+  if ("value" in done) { await tested?.("accepted"); return done.value; }
   // The store's errors carry a fixed code; anything else is an outage. Never the error's text.
   const code = (done.error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && TEST_REFUSED.includes(code)) await tested?.("refused");
   if (typeof code === "string" && Object.hasOwn(answers, code)) return answers[code as ProductAiErrorCode]!;
   // A key test that could not be done says whether Rovara could not reach the provider or the provider answered with an error (so beta shows which).
   const said = code === "unavailable" ? keyCheckUnavailableWords(done.note) : undefined;
@@ -308,7 +321,8 @@ async function readProductAi(context: RouteContext): Promise<RouteAnswer> {
   // A stop that can't be read is said to be unknown, never "nothing is stopped".
   const stops = reader === undefined ? undefined : await reader.projectStops(w.companyId, w.project).catch(() => null);
   const limits = await readLimits(context, w, v);
-  return ok(view(v, w, stops, limits ?? undefined));
+  const tests = await context.company?.store.keyTests(w.companyId, w.project).catch(() => undefined);
+  return ok(view(v, w, stops, limits ?? undefined, tests));
 }
 
 /** The provider a key write names: gemini when it names none (an older page), else one of the project's token-key providers. */
@@ -337,7 +351,7 @@ async function putKey(context: RouteContext): Promise<RouteAnswer> {
   const connected = current.sources.some((s) => s.sourceId === sourceId && s.hasKey);
   const v = await guarded(w, () => connected
     ? w.backend.store.rotate({ ...changeOf(w, e), sourceId, key })
-    : w.backend.store.connect({ ...changeOf(w, e), sourceId, provider, key }));
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId, provider, key }), {}, result => recordTest(context, w, provider, result));
   if ("status" in v) return v;
   await audited(context, w, connected ? "product_ai.key.rotated" : "product_ai.key.connected", provider);
   return ok(view(v, w));
@@ -385,7 +399,7 @@ async function putEndpoint(context: RouteContext): Promise<RouteAnswer> {
   const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_ENDPOINT_SOURCE_ID && s.hasKey);
   const v = await guarded(w, () => connected
     ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID, key: text })
-    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID, provider: "endpoint", key: text }), { invalid: WORDS.endpointInvalid, forbidden: WORDS.endpointAdminOnly });
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_ENDPOINT_SOURCE_ID, provider: "endpoint", key: text }), { invalid: WORDS.endpointInvalid, forbidden: WORDS.endpointAdminOnly }, result => recordTest(context, w, "endpoint", result));
   if ("status" in v) return v;
   await audited(context, w, connected ? "product_ai.endpoint.rotated" : "product_ai.endpoint.connected", "endpoint");
   return ok(view(v, w));
@@ -469,7 +483,7 @@ async function putVertex(context: RouteContext): Promise<RouteAnswer> {
   const connected = current.sources.some((s) => s.sourceId === PRODUCT_AI_VERTEX_SOURCE_ID && s.hasKey);
   const v = await guarded(w, () => connected
     ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_VERTEX_SOURCE_ID, key })
-    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_VERTEX_SOURCE_ID, provider: "vertex", key }), VERTEX_ANSWERS);
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_VERTEX_SOURCE_ID, provider: "vertex", key }), VERTEX_ANSWERS, result => recordTest(context, w, "vertex", result));
   if ("status" in v) return v;
   await audited(context, w, connected ? "product_ai.vertex.rotated" : "product_ai.vertex.connected");
   return ok(view(v, w));
@@ -506,7 +520,7 @@ async function putBedrockOwn(context: RouteContext): Promise<RouteAnswer> {
   // source holds, and seals it.
   const v = await guarded(w, () => connected
     ? w.backend.store.rotate({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, key })
-    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, provider: "bedrock", key }), BEDROCK_ANSWERS);
+    : w.backend.store.connect({ ...changeOf(w, e), sourceId: PRODUCT_AI_BEDROCK_SOURCE_ID, provider: "bedrock", key }), BEDROCK_ANSWERS, result => recordTest(context, w, "bedrock", result));
   if ("status" in v) return v;
   await audited(context, w, connected ? "product_ai.bedrock.rotated" : "product_ai.bedrock.connected");
   return ok(view(v, w));

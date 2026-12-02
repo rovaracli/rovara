@@ -11,7 +11,7 @@ describe('G2 actions keep reads passive and secrets write-only', () => {
  });
  it('projects key data without rendering or caching extra secret fields', async () => {
   const f = mount('/app/admin/product-ai', async r => r.path.includes('product-ai') ? { status: 200, body: { ...product, secret: 'fixture-private-marker', key: { ...product.key, value: 'fixture-private-marker' } } } : reply(r));
-  await screen.findByText('Key connected', { exact: true });
+  await screen.findByTestId('summary-web');
   expect(document.body.textContent).not.toContain('fixture-private-marker');
   expect(JSON.stringify(f.client.getQueryCache().getAll().map(q => q.state.data))).not.toContain('fixture-private-marker');
  });

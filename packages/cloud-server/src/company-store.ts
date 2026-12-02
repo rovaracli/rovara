@@ -220,7 +220,19 @@ export const OPEN_INVITES_MAX = 100;
 export const INVITES_READ_MAX = 2_000;
 export const HOOK_INSTALL_COMPANIES_MAX = 500;
 
+/** The providers a project connects, as the product key store names them (`gemini` is Google AI Studio). */
+export const KEY_TEST_PROVIDERS = ["gemini", "vertex", "bedrock", "anthropic", "openai", "openrouter", "endpoint"] as const;
+export type KeyTestProvider = (typeof KEY_TEST_PROVIDERS)[number];
+/** What the last key test of one provider on one project said: `accepted` (the key was saved) or `refused` (nothing was saved). A test that could not be completed leaves no record. */
+export interface KeyTest { at: number; result: "accepted" | "refused" }
+export const validKeyTest = (value: unknown): value is KeyTest => typeof value === "object" && value !== null && Number.isSafeInteger((value as KeyTest).at) && (value as KeyTest).at >= 0 && ((value as KeyTest).result === "accepted" || (value as KeyTest).result === "refused");
+export const KEY_TEST_PROJECT = /^[a-z][a-z0-9-]{0,62}$/u;
+
 export interface CompanyStore {
+  /** The last key test of each provider on a project (AI-SETTINGS-BUILD-1202), by provider. Rows that do not read as this company's are left out. */
+  keyTests(companyId: string, project: string): Promise<Partial<Record<KeyTestProvider, KeyTest>>>;
+  /** Records the last key test of one provider on a project: one write, replacing the earlier one. */
+  putKeyTest(companyId: string, project: string, provider: KeyTestProvider, test: KeyTest): Promise<void>;
   /** The company's saved settings as stored (the caller validates), or undefined when none were saved. */
   settings(companyId: string): Promise<StoredSettings | undefined>;
   /** Saves settings at `expectedVersion + 1`; `expectedVersion` 0 means none saved yet. Throws CompanyStoreConflict. */
@@ -364,6 +376,18 @@ export class LocalCompanyStore implements CompanyStore {
   private readonly agentAiOf = new Map<string, AgentAiChoice>();
   private readonly githubTrials = new Map<number, string>();
   private readonly trials = new Map<string, CompanyTrial>();
+  private readonly keyTestsOf = new Map<string, KeyTest>();
+
+  async keyTests(companyId: string, project: string) {
+    const out: Partial<Record<KeyTestProvider, KeyTest>> = {};
+    for (const provider of KEY_TEST_PROVIDERS) { const test = this.keyTestsOf.get(`${companyId}\u0000${project}\u0000${provider}`); if (test !== undefined) out[provider] = { ...test }; }
+    return out;
+  }
+
+  async putKeyTest(companyId: string, project: string, provider: KeyTestProvider, test: KeyTest) {
+    if (!COMPANY_ID.test(companyId) || !KEY_TEST_PROJECT.test(project) || !(KEY_TEST_PROVIDERS as readonly string[]).includes(provider) || !validKeyTest(test)) throw new Error("invalid key test");
+    this.keyTestsOf.set(`${companyId}\u0000${project}\u0000${provider}`, { at: test.at, result: test.result });
+  }
 
   async trial(companyId: string) {
     if (!COMPANY_ID.test(companyId)) throw new Error("the company id does not read");

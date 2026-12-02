@@ -18,6 +18,7 @@ import { TicketUpdatesSettings } from "./TicketUpdatesSettings.js";
 import { ProjectPeople } from "../admin/projects/ProjectPeople.js";
 import { LocalToolsSetting } from "./LocalToolsSetting.js";
 import { AlsoSetUp } from "./AlsoSetUp.js";
+import { AiForAppCard } from "./AiForAppCard.js";
 
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
 
@@ -46,6 +47,7 @@ export function ProjectSettingsTab({ project, canEdit }: { project: string; canE
  const scope: AdminContext = { orgId: me.data.org.orgId, company: me.data.org.name, developerId: me.data.developer.id, role: me.data.developer.orgRole === "owner" || me.data.developer.orgRole === "admin" ? me.data.developer.orgRole : "member", checking: me.isFetching };
  return <ProjectScopeContext.Provider value={scope}><div className="rv-project-settings" data-testid="project-settings">
   {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
+  {canEdit && <AiForAppCard project={project} companyAdmin={scope.role !== "member"} />}
   <ProjectIntegrations project={project} canEdit={canEdit} />
   <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
   <Lifecycle project={project} scope={scope} />

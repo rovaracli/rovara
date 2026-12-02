@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { AppHostProvider, useAppHost } from '../../host.js';
 import { OutcomeNotConfirmed } from '../../design/OutcomeNotConfirmed.js';
+import { MantineAppearance } from '../../design/MantineAppearance.js';
 import { PageHeader } from '../../design/PageHeader.js';
 import { AiSpendStep, AI_SPEND_STEP_WORDS } from '../setup/AiSpendStep.js';
 import { useAdminContext, type AdminContext } from '../admin/admin-context.js';
@@ -13,12 +14,12 @@ import { FactChip, HeldLine, modelName } from './Parts.js';
 import './company-money-ai-read.css';
 export function ReadEntry({ children }: { children: ReactNode }) {
  const scope = useAdminContext(), location = useLocation();
- return <section className="rv-company-money-ai-read">
+ return <MantineAppearance><section className="rv-company-money-ai-read">
   {scope.checking ? <HeldLine role="status">Checking your company access…</HeldLine>
    : scope.role === 'member' && location.pathname === '/app/admin/ai-spending' ? <><PageHeader focusOnMount title="AI and spending" breadcrumbs={[{ label: 'Company' }, { label: 'AI' }]} meta={<span className="g2-inline"><span>Access</span><FactChip>Read only</FactChip></span>} /><p className="g2-lede">{AI_SPEND_STEP_WORDS.intro}</p><ModelNames.Provider value={modelName}><AiSpendStep {...scope} /></ModelNames.Provider></>
    : scope.role !== 'owner' && scope.role !== 'admin' ? <HeldLine role="alert">Only company owners and admins can read this.</HeldLine>
    : <ActionEntry key={`${scope.orgId}:${scope.developerId}:${scope.role}`} scope={scope}>{children}</ActionEntry>}
- </section>;
+ </section></MantineAppearance>;
 }
 function ActionEntry({ scope, children }: { scope: AdminContext; children: ReactNode }) {
  const host = useAppHost(), client = useQueryClient(), live = useRef(false);

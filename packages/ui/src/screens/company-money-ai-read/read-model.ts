@@ -8,6 +8,7 @@ import { accessEndedCode, isAccessEnded, servedReadState } from '../../api/serve
 import { ApiError } from '../../api/errors.js';
 import { readCostReport, readFeatureDetail, REPORT_PATH, featurePath, filterQuery, rangeBounds, isRange, ORIGINS, PATHS, type Origin, type TaskPath, type StateFilter, type ReportFilters } from '../../api/admin-report.js';
 import { readProductAi, productAiPath } from '../../api/admin-product-ai.js';
+import { providerStates } from '../admin/product-ai/providers.js';
 import { readAgentModels, AGENT_MODELS_PATH } from '../../api/agent-models.js';
 import { modelSourcesSnapshot } from '../admin/models/source-order.js';
 import { useAdminContext } from '../admin/admin-context.js';
@@ -66,13 +67,10 @@ export function productReader(project: string) {
   if (data.project !== project) throw new Error('Project scope mismatch');
   // Only project/provider status metadata enters this group's cache; no key or setup bag.
   const raw = body as Record<string, unknown>;
-  const connection = (value: unknown): boolean | null => {
-   if (typeof value !== 'object' || value === null || !('connected' in value)) return null;
-   return typeof value.connected === 'boolean' ? value.connected : null;
-  };
-  return { project: data.project, revision: data.revision, evalBudget: data.evalBudget, key: { connected: connection(raw['key']), ...(data.key.refusedAt === undefined ? {} : { refusedAt: data.key.refusedAt }) }, vertex: { connected: connection(raw['vertex']), ...(data.vertex.refusedAt === undefined ? {} : { refusedAt: data.vertex.refusedAt }) },
-   // AI-STORES V3-5: the project's other own providers (connected or not, nothing else), its Bedrock role and the gateway's stop for it.
-   others: { bedrock: data.bedrock.connected, anthropic: data.providers.anthropic.connected, openai: data.providers.openai.connected, openrouter: data.providers.openrouter.connected, endpoint: data.providers.endpoint.connected },
+  const unreadable = (value: unknown): boolean => typeof value !== 'object' || value === null || !('connected' in value) || typeof value.connected !== 'boolean';
+  // All seven providers' status (a Google status that is not served stays unread, never "not connected").
+  const states = providerStates(data, { gemini: unreadable(raw['key']), vertex: unreadable(raw['vertex']) });
+  return { project: data.project, revision: data.revision, evalBudget: data.evalBudget, states,
    ...(data.paused === undefined ? {} : { paused: data.paused }),
    ...(data.companyLimit?.reached === true ? { companyLimitReached: data.companyLimit.message } : {}) };
  } };

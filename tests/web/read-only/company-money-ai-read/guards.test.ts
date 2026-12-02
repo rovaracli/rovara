@@ -11,8 +11,9 @@ it('never accepts a 202 body as a confirmed read, even if it parses', async () =
 it('does not turn an absent key status into not connected', async () => {
  mount('/app/admin/product-ai', async r => r.path.includes('product-ai') ? { status: 200, body: { ...product, key: {}, vertex: {} } } : reply(r));
  await screen.findByText('web');
- expect(screen.queryByText('No key')).toBeNull(); expect(screen.queryByText('Key connected')).toBeNull();
- expect(await screen.findByRole('img', { name: 'Unknown' })).toBeTruthy();
+ expect((await screen.findByTestId('summary-web')).textContent).toBe('Not read');
+ expect(screen.queryByText('No provider yet')).toBeNull(); expect(screen.queryByText('1 connected')).toBeNull();
+ expect(screen.queryByRole('button', { name: /: web$/u })).toBeNull();
 });
 it('rejects company and person mismatches in source reads', async () => {
  mount('/app/admin/ai-spending', async r => r.path.includes('model-sources') ? { status: 200, body: { ...sources, orgId: scope.orgId, developerId: 'someone-else' } } : reply(r));
@@ -36,11 +37,10 @@ it('a failed or empty model-sources read still shows the shared Unknown, never t
 it('shows the 4e block and wipes a refused product row while retaining the authorized project list', async () => {
  let bad = false;
  const f = mount('/app/admin/product-ai', async r => bad && r.path.includes('/product-ai') ? { status: 403, body: { error: { code: 'FORBIDDEN', message: 'Fixture refusal' } } } : reply(r));
- await screen.findByText('Key connected'); bad = true;
+ await screen.findByTestId('summary-web'); bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await screen.findByRole('alert');
- expect(screen.queryByText('Key connected')).toBeNull();
- expect(screen.queryByText(/AI Studio key connected/u)).toBeNull();
+ expect(screen.queryByText('1 connected')).toBeNull();
  expect(screen.getByText(/You no longer have access/u)).toBeTruthy();
  expect(f.client.getQueriesData({ predicate: query => query.queryKey[4] === 'product' }).map(([, data]) => data)).toEqual([undefined]);
 });

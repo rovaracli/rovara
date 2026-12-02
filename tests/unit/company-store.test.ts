@@ -137,6 +137,24 @@ function contract(name: string, make: () => CompanyStore) {
       expect(await store.pendingChange(A, NOW)).toBeUndefined();
     });
 
+    it("keeps the last key test of each provider on a project, per company and project, newest write wins", async () => {
+      const store = make();
+      expect(await store.keyTests(A, "web")).toEqual({});
+      await store.putKeyTest(A, "web", "anthropic", { at: NOW, result: "accepted" });
+      await store.putKeyTest(A, "web", "vertex", { at: NOW + 1, result: "refused" });
+      await store.putKeyTest(A, "web-two", "anthropic", { at: NOW + 2, result: "accepted" });
+      await store.putKeyTest(B, "web", "openai", { at: NOW + 3, result: "accepted" });
+      expect(await store.keyTests(A, "web")).toEqual({ anthropic: { at: NOW, result: "accepted" }, vertex: { at: NOW + 1, result: "refused" } });
+      await store.putKeyTest(A, "web", "anthropic", { at: NOW + 9, result: "refused" });
+      expect((await store.keyTests(A, "web")).anthropic).toEqual({ at: NOW + 9, result: "refused" });
+      expect(await store.keyTests(A, "web-two")).toEqual({ anthropic: { at: NOW + 2, result: "accepted" } });
+      expect(await store.keyTests(B, "web")).toEqual({ openai: { at: NOW + 3, result: "accepted" } });
+      await expect(store.putKeyTest(A, "web", "nope" as never, { at: NOW, result: "accepted" })).rejects.toThrow();
+      await expect(store.putKeyTest(A, "Web", "anthropic", { at: NOW, result: "accepted" })).rejects.toThrow();
+      await expect(store.putKeyTest(A, "web", "anthropic", { at: -1, result: "accepted" })).rejects.toThrow();
+      await expect(store.putKeyTest(A, "web", "anthropic", { at: NOW, result: "maybe" as never })).rejects.toThrow();
+    });
+
     it("applies a change only on its own base version, dropping it in the same write", async () => {
       const store = make();
       const waiting = change(A, 0);

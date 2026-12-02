@@ -51,7 +51,8 @@ const MAX_TRACKED_COMPANIES = 5_000;
 /** When each company's last "Check again" reached AWS, per store (this process): a try that failed counts too. The saved checkedAt covers the other processes; the gateway's per-company limit (service-call.ts BEDROCK_CHECK_COMPANY_PER_MINUTE) covers every container and PUT /org/bedrock. */
 const lastTry = new WeakMap<object, Map<string, number>>();
 const ok = (body: unknown): RouteAnswer => ({ status: 200, body });
-const refusal = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
+/** `reason` is a fixed machine word beside the sentence (AI-SETTINGS-BUILD-1202), so the page can say what to do for each of the three AWS refusals. */
+const refusal = (status: number, code: string, message: string, reason?: string): RouteAnswer => ({ status, body: { error: { code, message, ...(reason === undefined ? {} : { reason }) } } });
 /** Shown when a model is picked but not enabled yet in the company's AWS account. */
 /** Shown when a model was throttled at the connection test: what it means and what to do, in fixed words (it never says the quota IS 0: a busy account is throttled too). */
 export const BEDROCK_NO_QUOTA_STEPS = "AWS has no room for this model in your account right now: its Bedrock tokens-per-minute quota is probably 0 or used up. Tasks on this model will fail until that is fixed. Choose another model, or ask AWS to raise the quota in Service Quotas, then test the connection again.";
@@ -64,9 +65,9 @@ export const BEDROCK_WORDS = Object.freeze({
   stale: refusal(409, "CONFLICT", "The Bedrock connection changed. Refresh and try again."),
   notFound: refusal(404, "NOT_FOUND", "No Bedrock connection is saved for this company."),
   inRecovery: refusal(409, "CONFLICT", "This connection was removed less than 7 days ago. Recover it, or wait until the 7 days have passed."),
-  tooOpen: refusal(400, "CONFIG_INVALID", "This AWS role would also trust another Rovara company, so it was not saved. Create it again with the setup command (it requires your company's external id and session name), then test again."),
-  refused: refusal(400, "CONFIG_INVALID", "AWS refused Rovara for this role. Check the role ARN, and that the role was created with the setup command, then test again."),
-  inUse: refusal(409, "CONFLICT", "This AWS role is already connected to another Rovara company. Create a role for this company with the setup command."),
+  tooOpen: refusal(400, "CONFIG_INVALID", "This AWS role would also trust another Rovara company, so it was not saved. Create it again with the setup command (it requires your company's external id and session name), then test again.", "aws_too_open"),
+  refused: refusal(400, "CONFIG_INVALID", "AWS refused Rovara for this role. Check the role ARN, and that the role was created with the setup command, then test again.", "aws_refused"),
+  inUse: refusal(409, "CONFLICT", "This AWS role is already connected to another Rovara company. Create a role for this company with the setup command.", "role_in_use"),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The Bedrock connection is unavailable right now. Nothing was saved. Try again."),
   tooSoon: refusal(429, "RATE_LIMITED", "Bedrock was checked a moment ago. Wait about 30 seconds, then check again."),
 });

@@ -229,7 +229,7 @@ describe('the report pages', () => {
 describe('Product AI Project field', () => {
  it('opens the editor for a valid project that is not listed, reading only that project', async () => {
   const f = mount('/app/admin/product-ai', async r => r.path === '/v1/app/projects/other-app/product-ai' ? { status: 200, body: { ...product, project: 'other-app' } } : reply(r));
-  await screen.findByText('Key connected');
+  await screen.findByTestId('summary-web');
   const field = screen.getByLabelText('Project'), open = screen.getByRole('button', { name: 'Open' });
   expect(open).toHaveProperty('disabled', true);
   fireEvent.change(field, { target: { value: 'Bad Name' } });
@@ -237,7 +237,7 @@ describe('Product AI Project field', () => {
   expect(f.requests.some(r => r.path.includes('Bad'))).toBe(false);
   fireEvent.change(field, { target: { value: 'other-app' } });
   fireEvent.click(open);
-  expect(await screen.findByRole('region', { name: /product AI key/u })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'other-app' })).toBeTruthy();
   await waitFor(() => expect(f.requests.filter(r => r.path === '/v1/app/projects/other-app/product-ai').length).toBeGreaterThan(0));
   expect(writes(f.requests)).toHaveLength(0);
  });

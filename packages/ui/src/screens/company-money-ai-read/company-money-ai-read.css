@@ -137,8 +137,6 @@
 .rv-company-money-ai-read .g2-row:has(.g2-end .rv-button) { flex-wrap: wrap; }
 .rv-company-money-ai-read .g2-row:has(.g2-end .rv-button) .g2-copy { flex: 1 1 22rem; }
 .rv-company-money-ai-read .g2-end:has(.rv-button) { flex: 0 1 auto; max-width: 100%; margin-inline-start: 0; }
-.rv-company-money-ai-read .g2-row-notice { color: var(--rv-text); }
-.rv-company-money-ai-read .g2-row-notice[role=alert] { color: var(--rv-status-failed); }
 
 /* The product key editor: provider and key in one row, the eval budget in its own section of the same card. */
 .rv-company-money-ai-read .g2-editor { gap: var(--rv-space-4); }
@@ -148,8 +146,6 @@
 .rv-company-money-ai-read .g2-editor-fields > form { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rv-space-3); min-width: 0; margin: 0; }
 .rv-company-money-ai-read .g2-editor-fields > form > .rv-field { flex: 1 1 200px; min-width: 0; margin: 0; }
 .rv-company-money-ai-read .g2-editor-fields .rv-field input { min-width: 0; }
-.rv-company-money-ai-read .g2-editor-budget { display: grid; gap: var(--rv-space-3); border-top: 1px solid var(--rv-border); padding-top: var(--rv-space-4); }
-.rv-company-money-ai-read .g2-editor-budget .g2-editor-fields > .rv-field { flex: 1 1 160px; }
 .rv-company-money-ai-read .g2-editor .rv-admin-card { border: 0; padding: 0; background: none; box-shadow: none; display: grid; gap: var(--rv-space-3); }
 .rv-company-money-ai-read .g2-editor .rv-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rv-space-3); }
 .rv-company-money-ai-read .g2-editor .rv-section-head h2 { font-size: var(--rv-font-md); }
@@ -178,8 +174,6 @@
 /* WIRING-1 restore: report paging, the Back link, the Project field and the connect dialog. Tokens only. */
 .rv-company-money-ai-read .g2-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rv-space-2) var(--rv-space-4); margin-block-start: var(--rv-space-3); color: var(--rv-text-muted); font-size: var(--rv-font-sm); }
 .rv-company-money-ai-read .g2-pager-buttons { display: flex; flex-wrap: wrap; gap: var(--rv-space-2); }
-.rv-company-money-ai-read .g2-open-project { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rv-space-3); max-width: 560px; }
-.rv-company-money-ai-read .g2-open-project .rv-field { flex: 1 1 240px; min-width: 0; margin: 0; }
 .g2-connect { display: grid; gap: var(--rv-space-4); min-width: 0; }
 .g2-connect details, .g2-connect section { min-width: 0; }
 @media (max-width: 639px) { .rv-company-money-ai-read .g2-pager { flex-direction: column; align-items: flex-start; } }

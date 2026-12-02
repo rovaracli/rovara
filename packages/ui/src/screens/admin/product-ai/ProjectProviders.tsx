@@ -9,7 +9,8 @@ import { ApiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
 import { Banner } from "../../../design/Banner.js";
 import { Button } from "../../../design/Button.js";
-import { Select } from "../../../design/Select.js";
+import { Badge, Group, Radio, Stack, Text } from "@mantine/core";
+import { AI_PROVIDERS } from "./providers.js";
 import { SecretField } from "../../../design/SecretField.js";
 import { TextArea } from "../../../design/TextArea.js";
 import { TextField } from "../../../design/TextField.js";
@@ -50,12 +51,11 @@ export function PausedLine({ settings }: { settings: ProductAiRead }) {
 }
 
 /** The provider picker and the one form it opens. `settings` is the page's read; `send` the one change that page uses. */
-export function ProjectProviders({ settings, busy, send, path, refusal, removable = true }: { settings: ProductAiRead; busy: boolean; send: ProductAiSend; path: string; refusal?: VertexRefusalReason | undefined; /** false: the caller draws Remove itself (G2's key rows). */ removable?: boolean }) {
- const [choice, setChoice] = useState<ProviderChoice | "">(() => firstChoice(settings));
- const options = useMemo(() => PROVIDER_OPTIONS.map(o => ({ value: o.value, label: o.label })), []);
+export function ProjectProviders({ settings, busy, send, path, refusal, removable = true, initialChoice }: { settings: ProductAiRead; busy: boolean; send: ProductAiSend; path: string; refusal?: VertexRefusalReason | undefined; /** false: the caller draws Remove itself (G2's key rows). */ removable?: boolean; /** Where the chooser starts: "" asks (nothing is chosen for you); absent opens on a connected provider. */ initialChoice?: ProviderChoice | "" }) {
+ const [choice, setChoice] = useState<ProviderChoice | "">(() => initialChoice ?? firstChoice(settings));
  return <>
   <PausedLine settings={settings} />
-  <Select label="AI provider" value={choice} onValueChange={value => { setChoice(PROVIDER_OPTIONS.find(o => o.value === value)?.value ?? ""); }} options={options} />
+  <ProviderChooser value={choice} onChange={setChoice} canConnectEndpoint={settings.canConnectEndpoint} />
   {choice === "" ? <p>Choose the provider this project's app calls. Each has its own steps.</p>
    : choice === "vertex" ? <Vertex settings={settings} busy={busy} send={send} path={path} refusal={refusal} removable={removable} />
    : choice === "gemini" ? <GeminiKey settings={settings} busy={busy} send={send} path={path} />
@@ -63,6 +63,17 @@ export function ProjectProviders({ settings, busy, send, path, refusal, removabl
    : choice === "endpoint" ? <ProjectEndpoint settings={settings} busy={busy} send={send} path={path} />
    : <TokenKey provider={choice} settings={settings} busy={busy} send={send} path={path} />}
  </>;
+}
+
+/** The seven providers as choices: nothing is chosen for you, and each says what you need before you start. */
+function ProviderChooser({ value, onChange, canConnectEndpoint }: { value: ProviderChoice | ""; onChange: (value: ProviderChoice) => void; canConnectEndpoint: boolean }) {
+ return <Radio.Group label="Which provider does this app call?" description="Nothing is chosen for you. Pick the one your app's code already calls." value={value} onChange={next => { const found = AI_PROVIDERS.find(p => p.id === next); if (found !== undefined) onChange(found.id); }}>
+  <Stack gap="xs" mt="xs">{AI_PROVIDERS.map(p => <Radio.Card key={p.id} value={p.id} p="sm" radius="md" data-testid={`choose-${p.id}`} aria-label={p.name}>
+   <Group wrap="nowrap" align="flex-start" gap="sm"><Radio.Indicator mt={2} />
+    <div><Group gap="xs"><Text fw={600} size="sm">{p.name}</Text>{p.adminOnly === true && <Badge size="xs" variant="light" color={canConnectEndpoint ? "gray" : "yellow"}>Company admin</Badge>}</Group><Text size="sm" c="dimmed">{p.need}</Text></div>
+   </Group>
+  </Radio.Card>)}</Stack>
+ </Radio.Group>;
 }
 
 type FormProps = { settings: ProductAiRead; busy: boolean; send: ProductAiSend; path: string };

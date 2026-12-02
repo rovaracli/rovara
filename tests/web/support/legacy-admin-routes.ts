@@ -19,7 +19,7 @@ function AiSpendingShell() {
 }
 const legacy: Record<string, Leaf> = {
  'admin/ai-spending': async () => ({ Component: AiSpendingShell }),
- 'product-ai': async () => ({ Component: (await import('../../../packages/ui/src/screens/admin/product-ai/ProductAiScreen.js')).ProductAiScreen }),
+ 'product-ai': async () => { const { ProductAiScreen } = await import('../../../packages/ui/src/screens/admin/product-ai/ProductAiScreen.js'); const { MantineAppearance } = await import('../../../packages/ui/src/design/MantineAppearance.js'); return { Component: () => h(MantineAppearance, null, h(ProductAiScreen)) }; },
 };
 export function appRoutes(features: Parameters<typeof liveRoutes>[0]): RouteObject[] {
  const swap = (routes: RouteObject[]): RouteObject[] => routes.map(route => {

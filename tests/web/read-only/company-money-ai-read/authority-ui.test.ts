@@ -18,9 +18,9 @@ it.each(['report', 'feature', 'sources', 'models'] as const)('a failed %s refres
 // LAYOUT-COUPLED: the free-text Project field and its Open button are gone (each project has its own row). The one remaining way to name a project is the
 // ?project= link from the eval card; a name the page would not accept itself opens no editor and sends no read for it.
 it.each(['Bad Name', '../private', 'x/y'])('the ?project= link refuses %s; the Project field is there, empty', async typed => {
- const f = mount('/app/admin/product-ai?project=' + encodeURIComponent(typed)); await screen.findByText('Key connected');
+ const f = mount('/app/admin/product-ai?project=' + encodeURIComponent(typed)); await screen.findByTestId('summary-web');
  expect(screen.getByLabelText<HTMLInputElement>('Project').value).toBe(''); expect(screen.getByRole('button', { name: 'Open' })).toHaveProperty('disabled', true);
  await act(async () => { await Promise.resolve(); });
- expect(screen.queryByLabelText('AI provider')).toBeNull();
+ expect(screen.queryAllByRole('radio')).toHaveLength(0);
  expect(f.requests.filter(r => r.path.includes('/product-ai')).map(r => r.path)).toEqual(['/v1/app/projects/web/product-ai']);
 });

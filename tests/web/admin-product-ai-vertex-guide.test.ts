@@ -19,6 +19,7 @@ import { ACCOUNT_PLACEHOLDER, PROJECT_PLACEHOLDER, VERTEX_REFUSAL_REASONS, isVer
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { chooseProvider } from "./support/choose-provider.js";
 
 const me = "a".repeat(64), company = "org_aaaaaaaaaaaaaaaaaaaa";
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
@@ -41,7 +42,7 @@ const view = (vertexSetup: unknown) => ({ project: "web", revision: 3, canChange
 async function openVertex() {
  fireEvent.change(await screen.findByLabelText("Project"), { target: { value: "web" } });
  fireEvent.click(screen.getByRole("button", { name: "Open" }));
- fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "vertex" } });
+ await chooseProvider("vertex");
  await screen.findByTestId("vertex-guide");
 }
 function renderGuide(props: Partial<Parameters<typeof VertexGuide>[0]> = {}, copyText?: (text: string) => Promise<void>) {
