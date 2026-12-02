@@ -135,6 +135,15 @@ describe("a plan card with choices and a run limit", () => {
     expect(f.host.storage.get(lock)).toBe("");
     expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
   });
+  it("a lock stamped in the future (clock moved back, or another tab's clock) is treated as in flight, never cleared", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const lock = `rv:decision-approval:${scope.orgId}:${scope.developerId}:${decision.card.id}`;
+    const f = fakeHost(async () => ({ status: 200, body: view("approve_plan_with_choices") }));
+    const future = JSON.stringify({ requestId: "request-1", body: { requestId: "request-1", shownDigest: decision.digest }, startedAt: Date.now() + 600_000 });
+    f.host.storage.set(lock, future);
+    expect(await createDecisionsApi(f.host).checkApproval(decision, scope)).toBe("in_flight");
+    expect(f.host.storage.get(lock)).toBe(future);
+  });
   it("a reject lock that never reached Rovara is cleared with words that do not say approval", async () => {
     const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
     const lock = `rv:decision-approval:${scope.orgId}:${scope.developerId}:${decision.card.id}`;
