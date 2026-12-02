@@ -1,5 +1,5 @@
 import { useTaskPagePolicy } from "./task-page-policy.js";
-import { useTaskContinueEntry, useTaskStopSlot } from "./task-slots.js";
+import { useRegisterTaskRetry, useTaskContinueEntry, useTaskStopSlot } from "./task-slots.js";
 import { useLegacyRetryRequest, useLegacyTakeOverRequest } from "../../api/session-retry-compat.js";
 import { isFinalTaskActionRefusal, isTaskActionInFlight, runTaskAction, useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
@@ -67,6 +67,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
  const disabled = busy || !allowed || saved.request !== undefined;
  const takeOverDisabled = disabled || legacyTakeOver.request !== undefined || legacyTakeOver.storageError !== undefined || takeOverBusy || takeOverSaved.request !== undefined || takeOverSaved.storageError !== undefined || takeOverSaved.failure !== undefined;
  const retryDisabled = disabled || legacyRetry.request !== undefined || legacyRetry.storageError !== undefined || retrySaved.request !== undefined || retrySaved.storageError !== undefined || retrySaved.failure !== undefined;
+ useRegisterTaskRetry(page === undefined || !actions.includes("retry") ? undefined : { disabled: retryDisabled, onSelect: () => handleMenuSelect("retry") });
  const takeOverRead = useQuery({ queryKey: [...key, "people"], enabled: takeOverOpen, staleTime: 0, retry: false, queryFn: () => createPeopleApi(host).list(id) });
  const shownPeople = takeOverOpen && !takeOverRead.isError && !takeOverRead.isFetching ? takeOverRead.data?.people : undefined;
  async function run(action: "watch" | "stop" | "retry" | "take_over") {

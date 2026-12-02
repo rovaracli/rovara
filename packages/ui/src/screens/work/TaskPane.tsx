@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReadDecision } from "../../api/decisions.js";
 import { ApiError } from "../../api/errors.js";
-import { reasonSentence } from "../../text/failure-words.js";
+import { plainFailure } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
 import { failedSections, finishedSections, proofRows, sectionState, stageOf, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
@@ -133,7 +133,7 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
   const stages: Record<string, string> = { UNDERSTAND: "understanding the request", PLAN: "planning", PLAN_CRITIQUE: "checking the plan", IMPLEMENT: "coding", VERIFY: "checking the code", PULL_REQUEST: "opening the pull request", WAIT_FOR_MERGE: "updating the pull request" };
   const workflow = row.task.workflow, planWritten = workflow.stage === "PLAN" && isPlanUnreadable(workflow.blockReason);
   // Planning FINISHED when its plan could not be read (Code's fixed reason, matched exactly): say that, never "stopped while planning". Any other reason is shown as a proper sentence.
-  body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={reasonSentence(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread))} /></>}{row.group === "stopped" && <> You can retry this step from Task actions above, close it, or continue it in your tool.</>}</>;
+  body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={plainFailure(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread)).words} /></>}{row.group === "stopped" && <> You can retry this step from Task actions above, close it, or continue it in your tool.</>}</>;
  }
  return <Panel className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p></Panel>;
 }

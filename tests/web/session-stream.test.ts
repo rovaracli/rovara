@@ -214,7 +214,7 @@ it("TASK-ENDED-TOP-1202 says 'This task stopped' above the log on the stream, wi
  const notice = await screen.findByTestId("task-ended-notice");
  expect(notice.textContent).toContain("This task stopped");
  expect(notice.textContent).toContain("The build step ran out of time.");
- expect(notice.textContent).toContain("You can retry it from Task actions, or close the task.");
+ expect(notice.textContent).toContain("You can try this step again, or close the task.");
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
  expect(notice.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  f.close();
@@ -240,4 +240,42 @@ it("TASK-ENDED-TOP-1202 shows nothing on a task that is running or finished", as
  await screen.findByTestId("session-stream");
  expect(screen.queryByTestId("task-ended-notice")).toBeNull();
  done.close();
+});
+
+// TASK-ERROR-WORDS-1202: a raw error code is never the message; the words are plain and the code stays in a small technical line.
+const RAW = "RUNTIME_UNAVAILABLE: the model call failed: unknown attempt 1; retry the step";
+const rawBlocked = () => ({ ...BLOCKED, workflow: { ...BLOCKED.workflow, blockReason: RAW } });
+
+it("TASK-ERROR-WORDS-1202 says 'An AI call failed.' and keeps the code in a Technical detail line", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, rawBlocked()));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("An AI call failed. You can try this step again");
+ expect(within(notice).getByTestId("task-ended-technical").textContent).toBe("Technical detail: " + RAW);
+ expect(notice.textContent.replace(RAW, "")).not.toContain("RUNTIME_UNAVAILABLE");
+ f.close();
+});
+
+it("TASK-ERROR-WORDS-1202 'Try again' sends the page's own retry, once, and is not there when the page offers no retry", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, rawBlocked()));
+ const button = await screen.findByRole("button", { name: "Try again" });
+ act(() => { button.click(); });
+ await waitFor(() => expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/retry"))).toHaveLength(1));
+ f.close();
+ const none = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["close"] } }, rawBlocked()));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+ expect(screen.getByTestId("task-ended-notice").textContent).not.toContain("try this step again");
+ none.close();
+});
+
+it("TASK-ERROR-WORDS-1202 drops an unknown code and keeps its message, and shows no technical line for a reason that has no code", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person" }, { ...BLOCKED, workflow: { ...BLOCKED.workflow, blockReason: "SOMETHING_ODD: the disk is full" } }));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("The disk is full.");
+ expect(within(notice).getByTestId("task-ended-technical").textContent).toBe("Technical detail: SOMETHING_ODD: the disk is full");
+ f.close();
+ const plain = mount(workspaceFixture({ status: "needs_person" }, BLOCKED));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByTestId("task-ended-technical")).toBeNull();
+ plain.close();
 });
