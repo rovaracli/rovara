@@ -62,7 +62,8 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
   return () => window.clearTimeout(timer);
  }, [request?.action, request?.startedAt]);
  // An unconfirmed close is read again by itself until the task shows closed (the read only reads; it never sends a close).
- const checkNow = useRef(check);checkNow.current = check;
+ const checkNow = useRef(check);
+ useEffect(() => { checkNow.current = check; });
  useEffect(() => {
   if (request?.action !== "close" || finished) return;
   const timer = window.setInterval(() => { void checkNow.current(true); }, CLOSE_CHECK_MS);
