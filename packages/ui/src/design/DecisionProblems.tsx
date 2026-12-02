@@ -5,15 +5,20 @@ import { VisibleText } from "./VisibleText.js";
 
 /** Code's fixed line for a card with no particular reason to look at it: said on every plan card, so it is never drawn on the card's face. */
 const ALWAYS_LOOK = "It is a kind of decision that always gets a look first.";
-/** The groups that list what is wrong or why the decision needs a look (a design's open blockers, a plan's reasons, anything titled as problems). */
-const PROBLEM_GROUP = /needs a look|problem|blocker/iu;
+/**
+ * The detail groups Code serves that name what is wrong (`detailsOfItem` in Code's decisions/project.ts): "Why this needs a look" is the card's risk reasons, which for a plan whose own checks left
+ * problems standing include "3 problems were found by Rovara's own checks and left standing."; "Open blockers" is a design review's blockers, one line each. Code sends only the COUNT of a plan's
+ * standing problems (`planProblems`), not their titles, so a plan card lists that reason line and the "Plan check: N problems found" chip; titles would need Code to send them as a group.
+ */
+export const RISK_REASONS_TITLE = "Why this needs a look";
+const PROBLEM_TITLES: ReadonlySet<string> = new Set([RISK_REASONS_TITLE, "Open blockers"]);
 /** How many problems the card's face lists before it says "and N more". */
 export const PROBLEMS_ON_FACE = 3;
 
 /** The first group (of the given tab) that names problems, with the lines that are real reasons; undefined when there is none. */
 export function problemGroup(details: readonly DecisionDetailGroup[], tab: DecisionDetailGroup["tab"], skipReasons: boolean): { title: string; lines: string[] } | undefined {
  for (const group of details) {
-  if (group.tab !== tab || !PROBLEM_GROUP.test(group.title) || (skipReasons && /needs a look/iu.test(group.title))) continue;
+  if (group.tab !== tab || !PROBLEM_TITLES.has(group.title) || (skipReasons && group.title === RISK_REASONS_TITLE)) continue;
   const lines = group.lines.filter(line => line !== ALWAYS_LOOK);
   if (lines.length > 0) return { title: group.title, lines };
  }

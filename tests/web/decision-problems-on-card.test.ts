@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// DECISION-PROBLEMS-1202: a decision card lists its problems' one-line titles on the card itself (three at most, then "and N more"), not only behind its details.
+// DECISION-PROBLEMS-1202: a decision card lists what is wrong on the card itself (three lines at most, then "and N more"), not only behind its details. The groups are the ones Code serves:
+// "Why this needs a look" (the risk reasons, e.g. "3 problems were found by Rovara's own checks and left standing.") and "Open blockers".
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -29,11 +30,19 @@ function show(decisions: ReadDecision[]) {
 }
 
 it("DECISION-PROBLEMS-1202 lists up to three problems on the card, then says how many more", () => {
- show(plan([{ title: "3 problems found", lines: ["Step 2 has no test", "Step 4 changes a migration", "Step 5 is not in scope", "Step 6 has no rollback", "Step 7 is vague"] }]));
+ show(plan([{ title: "Open blockers", lines: ["Hero: contrast too low", "Footer: link has no label", "Form: error is colour only", "Nav: no focus ring", "Cards: text clipped"] }]));
  const box = screen.getByTestId("decision-problems");
- expect(within(box).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Step 2 has no test", "Step 4 changes a migration", "Step 5 is not in scope"]);
- expect(box.textContent).toContain("3 problems found");
+ expect(within(box).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Hero: contrast too low", "Footer: link has no label", "Form: error is colour only"]);
+ expect(box.textContent).toContain("Open blockers");
  expect(box.textContent).toContain("and 2 more");
+});
+
+it("DECISION-PROBLEMS-1202 shows a plan card's standing-problems reason as Code words it (beta text), above the evidence panel", () => {
+ show(plan([{ title: "Files that change", lines: ["src/retry.ts"] }, { title: "Why this needs a look", lines: ["3 problems were found by Rovara's own checks and left standing."] }]));
+ const box = screen.getByTestId("decision-problems");
+ expect(box.textContent).toContain("Why this needs a look");
+ expect(within(box).getAllByRole("listitem").map(item => item.textContent)).toEqual(["3 problems were found by Rovara's own checks and left standing."]);
+ expect(box.textContent).not.toContain("src/retry.ts");
 });
 
 it("DECISION-PROBLEMS-1202 says no 'more' line for three or fewer, lists a 'Why this needs a look' reason, and draws nothing for Code's filler line", () => {
@@ -47,7 +56,7 @@ it("DECISION-PROBLEMS-1202 says no 'more' line for three or fewer, lists a 'Why 
 });
 
 it("DECISION-PROBLEMS-1202 leaves the risk reasons out where the card already draws them", () => {
- const groups = [{ title: "Why this needs a look", lines: ["Changes the main branch"] }, { title: "Open blockers", lines: ["Hero: contrast too low"] }];
+ const groups = [{ title: "Why this needs a look", lines: ["Changes the main branch"] }, { title: "Open blockers", lines: ["Hero: contrast too low"] }, { title: "Problems", lines: ["a guessed title is not a Code group"] }];
  expect(problemGroup(groups, undefined, false)!.title).toBe("Why this needs a look");
  expect(problemGroup(groups, undefined, true)!.title).toBe("Open blockers");
 });
