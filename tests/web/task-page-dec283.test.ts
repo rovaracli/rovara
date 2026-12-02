@@ -125,7 +125,7 @@ it("DEC283 unknown rejection stays locked after reload and Check settles only a 
   const stored = [...s.f.storage.entries()].find(([key]) => key.startsWith("rv:decision-approval:") && !key.endsWith(":answer"));expect(stored?.[1]).toContain('"reason":"wrong_problem"');
   s.remount();card = await screen.findByRole("region", { name: "Your decision" });await within(card).findByRole("button", { name: "Check" });
   fireEvent.click(within(card).getByText("Not now", { selector: "summary" }));expect(within(card).getByRole<HTMLButtonElement>("button", { name: "Wrong problem" }).disabled).toBe(true);
-  fireEvent.click(within(card).getByRole("button", { name: "Check" }));await screen.findByText(/still reads as pending/);
+  fireEvent.click(within(card).getByRole("button", { name: "Check" }));await screen.findByText(/may still be receiving this/);
   expect(s.f.storage.get(stored![0])).toBe(stored![1]);s.settle();fireEvent.click(within(card).getByRole("button", { name: "Check" }));
   await waitFor(() => expect(s.f.storage.get(stored![0])).toBe(""));expect(s.f.request.mock.calls.filter(([r]) => r.path.endsWith("/reject"))).toHaveLength(1);
  } finally { s.close(); }

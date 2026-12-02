@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router";
 import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { ApiError } from "../api/errors.js";
-import { decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
+import { APPROVAL_NOT_RECEIVED_WORDS, DECISION_NOT_RECEIVED_WORDS, decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
 import { approveExtras, approveWaitsForLimit, cleanChangesReason, initialPick, requestChangesCommentIds, runLimitOf, type ApproveExtras, type PlanPick } from "../api/plan-pick.js";
 import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
@@ -50,7 +50,7 @@ export interface DecisionCardActions {
  /** `reason` is the one plain line an approve_design card with an open blocker asks for (owner Q8); it is sent only there. */
  onApprove(tab?: DecisionTabId, reason?: string, extras?: ApproveExtras): Promise<DecisionResult>;
  /** Checks a previously unknown approval with a later read and never sends another write. */
- onCheckApproval?(): Promise<"resolved" | "same_pending" | "changed_pending" | "unknown">;
+ onCheckApproval?(): Promise<"resolved" | "not_received" | "not_received_other" | "in_flight" | "unknown">;
  onHasUnknownApproval?(): Promise<boolean>;
  /** The current identity read was refused; write controls stay hidden across card remounts. */
  onAuthorityRefused?(): boolean;
@@ -179,9 +179,9 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const checkApproval = () => run(async () => {
   if (actions.onCheckApproval === undefined) throw new ApiError(409, "APPROVAL_UNKNOWN", "The earlier approval remains locked. Try Check again.");
   const result = await actions.onCheckApproval();
-  if (result === "same_pending") throw new ApiError(409, "APPROVAL_UNKNOWN", "This decision still reads as pending. The earlier approval remains locked.");
-  if (result === "changed_pending") throw new ApiError(409, "APPROVAL_UNKNOWN", "The decision changed and still reads as pending. The earlier approval remains locked.");
+  if (result === "in_flight") throw new ApiError(409, "APPROVAL_UNKNOWN", "Rovara may still be receiving this. Check again in a minute.");
   if (result === "unknown") throw new ApiError(409, "APPROVAL_UNKNOWN", "Rovara couldn't confirm the earlier approval. It remains locked.");
+  if (result !== "resolved") { setApprovalUnknown(false);setError(undefined);setNote(<p role="status">{result === "not_received" ? APPROVAL_NOT_RECEIVED_WORDS : DECISION_NOT_RECEIVED_WORDS}</p>);return; }
   setApprovalUnknown(false);setNote(<p role="status">Rovara's latest read shows this decision is no longer pending.</p>);
  });
  const sendBack = () => run(async () => {

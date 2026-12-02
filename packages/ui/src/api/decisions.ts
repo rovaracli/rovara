@@ -1,4 +1,4 @@
-import { runTaskAction, isFinalTaskActionRefusal } from "./task-action.js";
+import { runTaskAction, isFinalTaskActionRefusal, isTaskActionInFlight } from "./task-action.js";
 import { isCsrfFailure } from "../safe-action.js";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -96,6 +96,19 @@ export type DecisionResult = { kind: "decided"; outcome: "approved" | "rejected"
 export interface DecisionApprovalIdentity { orgId: string; developerId: string }
 type DecisionBasis = { identity: DecisionApprovalIdentity; sequence: number };
 const approvalLockKey = (decision: ReadDecision, identity: DecisionApprovalIdentity) => `rv:decision-approval:${identity.orgId}:${identity.developerId}:${decision.card.id}`;
+/**
+ * How long a saved request still counts as possibly in flight (the press waits 30 s for its answer). While it does, Check keeps the lock so a second press cannot overlap the first.
+ * After that, a card that still reads pending was not recorded: Check clears THAT card's lock (the key above is the only one touched) and the person can press again.
+ */
+export const APPROVAL_IN_FLIGHT_MS = 60_000;
+export const APPROVAL_NOT_RECEIVED_WORDS = "Your approval didn't reach Rovara. Approve again.";
+export const DECISION_NOT_RECEIVED_WORDS = "That didn't reach Rovara. Try again.";
+/** The fixed-shape record of an approve that did not end in a final answer: card kind, status and error code only, never the body, the digest or any token. */
+export function logApproveOutcome(failure: unknown, card: { kind: string }): void {
+ const status = failure instanceof ApiError ? failure.status : 0;
+ const code = failure instanceof ApiError && /^[A-Z][A-Z0-9_]{0,79}$/u.test(failure.code) ? failure.code : failure instanceof Error ? failure.name.slice(0, 40) : "UNKNOWN";
+ console.warn("rovara.decision_approve_failed", { kind: card.kind, status, code });
+}
 
 // Preserve the existing approval record/key while the shared runner owns writes.
 const actionHosts = new WeakMap<AppHost, AppHost>();
@@ -216,13 +229,19 @@ export function createDecisionsApi(host: AppHost) {
     }, null, () => expectedReadSequence !== undefined && !approvalReadIsCurrent(decision, identity, expectedReadSequence) ? "This decision changed. Reload before deciding." : undefined);
    } catch (failure) {
     if (confirmation !== undefined) return confirmation;
+    logApproveOutcome(failure, decision.card);
     if (isFinalTaskActionRefusal(failure)) throw failure;
     if (isCsrfFailure(failure)) throw new ApiError(403, failure instanceof ApiError ? failure.code : "CSRF_INVALID", "Couldn't change that. Reload your identity before trying again.");
     if (failure instanceof ApiError && failure.code === "PERSISTENCE_UNAVAILABLE" && !host.storage.get(lockKey)) throw new ApiError(409, "APPROVAL_NOT_PERSISTED", "This approval can't be made safely in this browser. Nothing was sent.");
     throw new ApiError(409, "APPROVAL_UNKNOWN", "Rovara didn't confirm this yet. Check this decision before trying again.");
    }
   },
-  async checkApproval(decision: ReadDecision, identity: DecisionApprovalIdentity): Promise<"resolved" | "same_pending" | "changed_pending" | "unknown"> {
+  /**
+   * Reads the cards again. Not pending: the decision was recorded, the lock is cleared ("resolved"). Still pending (same or changed digest) and the saved request is older than the in-flight window: Rovara never
+   * recorded it, so only this decision's lock is cleared and the card offers the action again ("not_received"; "not_received_other" when the lock was a reject, whose words say "That", not "approval").
+   * Still pending inside the window: the lock stays ("in_flight"). A read that cannot settle, or a lock that changed under the read: "unknown", lock kept.
+   */
+  async checkApproval(decision: ReadDecision, identity: DecisionApprovalIdentity): Promise<"resolved" | "not_received" | "not_received_other" | "in_flight" | "unknown"> {
    const lockKey = approvalLockKey(decision, identity), raw = host.storage.get(lockKey);
    let sequence: number | undefined;
    try {
@@ -235,10 +254,16 @@ export function createDecisionsApi(host: AppHost) {
     if (fence?.sequence !== sequence || fence.state !== "ready") return "unknown";
     const current = currentItems.find(item => item.card.id === decision.card.id);
     if (current === undefined) return "unknown";
-    if (current.card.status === "pending") return pending === undefined || current.digest === pending.body?.shownDigest ? "same_pending" : "changed_pending";
+    const stillPending = current.card.status === "pending", notReceived = pending?.body !== undefined && pending.body.shownDigest === undefined ? "not_received_other" : "not_received";
+    if (stillPending) {
+     if (pending === undefined || !host.storage.get(lockKey)) return notReceived;
+     const age = Date.now() - (pending.startedAt as number);
+     if (isTaskActionInFlight(actionHost(host), lockKey) || age < APPROVAL_IN_FLIGHT_MS) return "in_flight";
+    }
     if (host.storage.get(lockKey) !== raw) return "unknown";
     host.storage.set(lockKey, "");
-    return "resolved";
+    globalThis.dispatchEvent?.(new Event("rovara-task-action"));
+    return stillPending ? notReceived : "resolved";
    } catch (failure) {
     if (sequence !== undefined) recordDecisionReadFailure(identity, sequence, failure instanceof ApiError && (failure.status === 401 || failure.status === 403));
     return "unknown";
