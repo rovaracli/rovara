@@ -1,5 +1,6 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
 import type { EnvironmentState } from "@agentx/contracts/web";
+import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
 export const STATE_LABEL: Readonly<Record<EnvironmentState, { label: string; tone: Tone }>> = {
@@ -30,11 +31,10 @@ export function sourceWords(source: { kind: string; file?: string | undefined } 
   default: return file === undefined ? "source not recorded" : `found in ${file}`;
  }
 }
-const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const SAVED_VIA: Readonly<Record<string, string>> = { person: "by a person", session: "by Rovara while getting ready", auto_save: "by Rovara on its own after a task", cli: "from the command line" };
 /** When and how a repository's setup was saved, from the saved revision (`via` is Code's word: person, session, auto_save, cli). Undefined when the revision says neither. */
 export function savedByWords(current: { savedAt?: string | undefined; via?: string | undefined } | undefined): string | undefined {
- const when = current?.savedAt === undefined || !Number.isFinite(Date.parse(current.savedAt)) ? undefined : DAY.format(new Date(current.savedAt)), who = current?.via === undefined ? undefined : SAVED_VIA[current.via];
+ const when = current?.savedAt === undefined || !Number.isFinite(Date.parse(current.savedAt)) ? undefined : viewerTime(current.savedAt, { month: "short", day: "numeric", year: "numeric" }), who = current?.via === undefined ? undefined : SAVED_VIA[current.via];
  return when === undefined && who === undefined ? undefined : "saved" + (who === undefined ? "" : " " + who) + (when === undefined ? "" : " on " + when);
 }
 /** What the person's latest task found when it set the project up, said beside what Get ready proved: the two are different runs and can differ. */

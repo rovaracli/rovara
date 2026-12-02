@@ -1067,7 +1067,7 @@ describe("Environment tab: where each install line and each saved setup came fro
   it("says who saved the setup and when, beside Code's 'saved earlier' count", async () => {
     const report = { headline: "", validation: [{ repo: "api", install: "passed", checks: { passed: 1, failed: 0, slow: 0, notRun: 0, total: 1 }, cleanCopy: "checked", sources: "9 saved earlier" }], actionRequired: [] };
     const f = mount({ run: v2("done", [runRepo("api", "ready")], { report }), view: { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 3, ["npm ci"]), via: "auto_save", savedAt: "2026-11-28T09:00:00.000Z" } }] } });
-    expect((await screen.findByTestId("run-report-saved-api")).textContent).toBe("Setup saved by Rovara on its own after a task on Nov 28, 2026.");
+    expect((await screen.findByTestId("run-report-saved-api")).textContent).toBe("Setup saved by Rovara on its own after a task on " + new Date("2026-11-28T09:00:00.000Z").toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ".");
     f.close();
   });
 });
