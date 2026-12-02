@@ -40,7 +40,7 @@ import { StreamActivityItem } from "./StreamActivity.js";
 import { SetupFailedContext, SetupFailureNotice } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { splitJsonTail } from "./rail-words.js";
+import { messageParts, plainEventText, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import "./session-stream.css";
@@ -163,10 +163,15 @@ function useFollow(count: number) {
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
 function TimelineLine({ event }: { event: StreamEvent }) {
- const kind = lineKind(event), time = clockTime(event.at), { summary, details } = splitJsonTail(stripTerminalEscapes(event.text), kind, useContext(RepoNamesContext));
+ const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
+ const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
+ // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
+ const parts = kind === "message" ? messageParts(clean) : undefined, { summary, details } = splitJsonTail(plainEventText(clean), kind, useContext(RepoNamesContext));
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
-  <p><VisibleText text={summary} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+  {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
+   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time}</p>
+    : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
   {details !== undefined && <DetailsToggle><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }

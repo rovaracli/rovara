@@ -38,12 +38,12 @@ describe("the agent's activity in plain words", () => {
   it("folds the plan's JSON and any other multi-line block behind a label, and leaves the prose and a one-line code span alone", () => {
     expect(messageParts(PLAN)).toEqual([
       { kind: "prose", text: "Now I have what I need." },
-      { kind: "folded", label: "The plan, as the agent wrote it", text: "{\n  \"schemaVersion\": 1,\n  \"title\": \"Add a line\",\n  \"claims\": []\n}" },
+      { kind: "folded", label: "Show the plan as data", text: "{\n  \"schemaVersion\": 1,\n  \"title\": \"Add a line\",\n  \"claims\": []\n}" },
       { kind: "prose", text: "That is the plan." },
     ]);
     expect(messageParts("Run `npm test`.\n\n```sh\nnpm test\n```")).toEqual([{ kind: "prose", text: "Run `npm test`.\n\n```sh\nnpm test\n```" }]);
     expect(messageParts("{\n  \"schemaVersion\": 1,\n  \"title\": \"" + "x".repeat(150) + "\"\n}")[0]).toMatchObject({ kind: "folded" });
-    expect(messageParts("```agentx-plan\n{\n  \"a\": 1")[0]).toMatchObject({ kind: "folded", label: "The plan, as the agent wrote it" });
+    expect(messageParts("```agentx-plan\n{\n  \"a\": 1")[0]).toMatchObject({ kind: "folded", label: "Show the plan as data" });
   });
 
   it("keeps notes written for engineers behind a fold and says the old 'could not be read' line in plain words", () => {
@@ -62,7 +62,7 @@ describe("the agent's activity in plain words", () => {
     expect(message.container.querySelector("li")!.textContent.replace(message.container.querySelector("pre")!.textContent, "")).not.toContain("schemaVersion");
     const fold = message.container.querySelector("details")!;
     expect(fold.open).toBe(false);
-    expect(fold.querySelector("summary")!.textContent).toBe("The plan, as the agent wrote it");
+    expect(fold.querySelector("summary")!.textContent).toBe("Show the plan as data");
     expect(fold.querySelector("pre")!.textContent).toContain("\"schemaVersion\": 1");
     message.unmount();
     const note = renderUi(h(StreamActivityItem, { item: { kind: "note", operationId: "o", sequence: 2, at: AT, text: "skipped the context file of the-app: no usable base commit" } }));
