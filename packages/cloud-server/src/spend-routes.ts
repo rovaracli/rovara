@@ -34,4 +34,26 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
   } };
  } catch { return unavailable(); }
 }
-export const SPEND_ROUTES: Route[] = [{ method: "GET", path: /^\/org\/spend$/u, answer: spending }];
+/**
+ * Whether this month's company budget is used up, for any member of the company (the work list's banner). The full read above is for owners and admins and carries
+ * figures; this one says only yes or no (Z117: a member sees no company figures), so a member whose tasks wait is told why. Same meter and same arithmetic as the
+ * full read: committed (spent plus held) at or over the limit. A company with no saved limit is not "used up": the gateway's own refusal says that.
+ */
+async function budgetStatus(context: RouteContext): Promise<RouteAnswer> {
+ const who = await companyCaller(context);
+ if (refused(who)) return who;
+ if (context.query.size !== 0) return failure(400, "CONFIG_INVALID", "This page does not accept spending selectors.");
+ const backend = context.company, meter = backend?.peopleSpend;
+ if (backend === undefined || meter?.companyMonth === undefined) return unavailable();
+ const month = context.now().toISOString().slice(0, 7);
+ try {
+  const settings = await companySettings(backend.store, who.companyId);
+  if (settings === undefined) return unavailable();
+  const totals = await meter.companyMonth(who.companyId, month);
+  if (context.now().toISOString().slice(0, 7) !== month) return unavailable();
+  const limit = settings.settings.budgets.companyMonthlyUsdMicros;
+  if (totals !== undefined && !whole(totals.committed)) return unavailable();
+  return { status: 200, body: { month, usedUp: limit !== null && (totals?.committed ?? 0) >= limit } };
+ } catch { return unavailable(); }
+}
+export const SPEND_ROUTES: Route[] = [{ method: "GET", path: /^\/org\/spend$/u, answer: spending }, { method: "GET", path: /^\/org\/budget-status$/u, answer: budgetStatus }];

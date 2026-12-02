@@ -812,6 +812,30 @@ describe("company Spending read", () => {
   const rollover = world({ companyMonth: async () => { rollover.clock.at = Date.parse("2026-12-01T00:00:00Z"); return { spentMicros: 0, reservedMicros: 0, committed: 0 }; } }); await rollover.settings(A, {});
   expect((await rollover.call(await rollover.signIn("ada"), "GET", "/org/spend")).status).toBe(503);
  });
+ // PRICING-CLOUD-A-1202 (D4): a plain member is told the month's budget is used up, with no figure.
+ it("answers any company member whether this month's budget is used up, and nothing else", async () => {
+  let committed = 99_000_000;
+  const w = world({ companyMonth: async () => ({ spentMicros: committed, reservedMicros: 0, committed }) });
+  await w.settings(A, { company: 100_000_000 });
+  for (const who of ["ada", "pam", "ins"]) {
+   const answer = await w.call(await w.signIn(who), "GET", "/org/budget-status");
+   expect(answer.status).toBe(200); expect(answer.body).toEqual({ month: "2026-11", usedUp: false });
+  }
+  committed = 100_000_000;
+  const member = await w.call(await w.signIn("pam"), "GET", "/org/budget-status");
+  expect(member.body).toEqual({ month: "2026-11", usedUp: true });
+  expect(member.raw).not.toMatch(/Usd|Micros|100|limit/u);
+  await w.settings(A, { company: null });
+  expect((await w.call(await w.signIn("pam"), "GET", "/org/budget-status")).body).toEqual({ month: "2026-11", usedUp: false });
+  expect((await w.call(await w.signIn("nomad"), "GET", "/org/budget-status")).status).toBe(403);
+  expect((await w.call(await w.signIn("pam"), "GET", "/org/budget-status?companyId=" + B)).status).toBe(400);
+ });
+ it("never says used up or fine when the meter or the settings cannot be read", async () => {
+  const broken = world({ companyMonth: async () => { throw new Error("private failure"); } }); await broken.settings(A, { company: 1 });
+  const answer = await broken.call(await broken.signIn("pam"), "GET", "/org/budget-status");
+  expect(answer.status).toBe(503); expect(answer.raw).not.toContain("private failure"); expect(answer.body).not.toHaveProperty("usedUp");
+  const missing = world(); expect((await missing.call(await missing.signIn("pam"), "GET", "/org/budget-status")).status).toBe(503);
+ });
  it("distinguishes a zero limit and an absent limit, keeping provisional absence unknown", async () => {
   const w = world({ companyMonth: async () => ({ spentMicros: 1_000_000, reservedMicros: 2_000_000, committed: 3_000_000 }) });
   const cookie = await w.signIn("ada"); await w.settings(A, { company: 0 }, s => { s.budgets.learningMonthlyUsdMicros = 0; });
