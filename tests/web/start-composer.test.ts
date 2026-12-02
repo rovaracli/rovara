@@ -288,6 +288,20 @@ it("compact: says what Start is doing while the work starts, and that the cost e
  f.close();
 });
 
+// UX-WAIT-ENV-SIGNIN-1202: the Start button itself says what it is doing, not a bare spinner.
+it("compact: the Start button says 'Starting your task...' while the work starts, and 'Start' again after", async () => {
+ let release: (() => void) | undefined;
+ const f = mount("compact", { reply: request => request.path.endsWith("/code/suggest") ? NOT_SET_UP : new Promise<ApiResponse>(resolve => { release = () => { resolve({ status: 500, body: { error: { code: "INTERNAL", message: "Try again." } } }); }; }) });
+ await type("Fix the typo");
+ expect(submit().textContent).toBe("Start");
+ fireEvent.click(submit());
+ await waitFor(() => expect(submit().textContent).toBe("Starting your task..."));
+ expect(submit().disabled).toBe(true);
+ release!();
+ await waitFor(() => expect(submit().textContent).toBe("Start"));
+ f.close();
+});
+
 it("compact: a Cloud with no project workflow list (501) is asked once per page load, and the box still starts work", async () => {
  const f = mount("compact", { rosterStatus: 501, roster: { error: { code: "NOT_ON_CODE_YET", message: "A project's agent list isn't available yet." } } });
  await type("Fix the typo");

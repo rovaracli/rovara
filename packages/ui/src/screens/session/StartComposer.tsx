@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ActionIcon, Button, Fieldset, Flex, Group, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
+import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
@@ -251,7 +251,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {page
       ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
        aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
-      : <Button type="submit" rightSection={<ArrowUp size={16} aria-hidden="true" />} loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>Start</Button>}
+      // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.
+      : <Button type="submit" {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : "Start"}</Button>}
     </Flex>
    </Stack>
   </Paper>}
