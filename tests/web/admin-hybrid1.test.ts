@@ -122,6 +122,11 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 12, remainingUsd: 88 }) : ok({})));
   try { await screen.findByRole("group", { name: /Spending in/ }); expect(screen.queryByText(/Spending by project/)).toBeNull(); expect(screen.queryByRole("region", { name: "By project" })).toBeNull(); } finally { f.close(); }
  });
+ // PRICING-CLOUD-A-1202 (D8): with no saved company limit the page says AI work waits, not that nothing limits it.
+ it("says a company with no saved limit has its AI work waiting, never that it is unlimited", async () => {
+  const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 12 }) : ok({})));
+  try { await screen.findByRole("group", { name: /Spending in/ }); expect(screen.getByText("No company limit is saved yet, so AI work waits until one is set")).toBeTruthy(); expect(screen.queryByText("No company limit is set")).toBeNull(); } finally { f.close(); }
+ });
  it("has no accessibility violations with amounts shown", async () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({})));
   try { await screen.findByRole("table", { name: "Spending by project" }); await expectNoAxeViolations(f.container); } finally { f.close(); }

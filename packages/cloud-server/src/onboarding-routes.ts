@@ -19,6 +19,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
 import { COMPANY_ID, type CompanyStore, type InviteRecord } from "./company-store.js";
+import { COMPANY_MONTHLY_DEFAULT_USD_MICROS, defaultCompanySettings } from "./company-settings.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
@@ -81,6 +82,26 @@ export function openSecret(sealed: unknown, key: string, ticket: string): string
   }
 }
 
+/**
+ * Saves a new company's first settings with the default monthly limit, so its AI calls are served from the first day (the gateway refuses a company with no saved limit).
+ * Only when nothing is saved yet: a row that exists is never touched, so a retry or a race cannot undo an admin's choice. A failure is logged and never fails the creation:
+ * the company exists in Code, and the admin screen still says plainly that no limit is saved.
+ */
+export async function saveDefaultCompanyLimit(store: CompanyStore | undefined, companyId: string, by: string, now: Date): Promise<boolean> {
+  if (store === undefined || !COMPANY_ID.test(companyId)) return false;
+  try {
+    if ((await store.settings(companyId)) !== undefined) return false;
+    const settings = defaultCompanySettings();
+    settings.budgets = { ...settings.budgets, companyMonthlyUsdMicros: COMPANY_MONTHLY_DEFAULT_USD_MICROS };
+    await store.putSettings(companyId, settings, 0, by, now.toISOString());
+    console.log(JSON.stringify({ event: "cloud.company_default_limit_saved", companyId }));
+    return true;
+  } catch {
+    console.log(JSON.stringify({ event: "cloud.company_default_limit_failed", companyId }));
+    return false;
+  }
+}
+
 async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<RouteAnswer> {
   const body = context.body as Record<string, unknown> | undefined;
   if (body === null || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((key) => key === "name" || key === "inviteCode")) return CREATE_WORDS.invalid;
@@ -107,6 +128,7 @@ async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<R
   const made = companyOf({ ...access, ...(answer !== null && typeof answer === "object" ? answer as Record<string, unknown> : {}) });
   if (made === undefined || made.companyRole !== "owner") return CREATE_WORDS.failed;
   console.log(JSON.stringify({ event: "cloud.company_created", companyId: made.companyId, developerId: access.developerId }));
+  await saveDefaultCompanyLimit(context.company?.store, made.companyId, access.developerId, context.now());
   // The sign-in Cloud holds names no company: the app signs the person in again, and the new sign-in carries the company.
   return { status: 201, body: { companyId: made.companyId, signInAgain: true } };
 }
