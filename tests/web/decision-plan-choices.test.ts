@@ -2,7 +2,7 @@
 // L4-DCS: the plan, requirements and design cards Code now sends with choices (questions, optional checks, open comments, a note), a run limit and Request changes, drawn from Code's own fixtures.
 // What Approve sends is only what the person changed; Request changes sends the reason and the ticked comments; nothing is offered on a high card or where the card does not carry it.
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { createDecisionsApi, decisionActionPath, mayRequestChangesHere, readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
+import { APPROVAL_IN_FLIGHT_MS, createDecisionsApi, decisionActionPath, mayRequestChangesHere, readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
 import { approveExtras, approveWaitsForLimit, cleanNote, extrasAllowedFor, initialPick, requestChangesCommentIds, runLimitOf } from "../../packages/ui/src/api/plan-pick.js";
 import { DecisionCard } from "../../packages/ui/src/design/DecisionCard.js";
 import { DecisionList } from "../../packages/ui/src/screens/home/NeedsYou.js";
@@ -97,9 +97,66 @@ describe("a plan card with choices and a run limit", () => {
     const check = await screen.findByRole("button", { name: "Check" });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     fireEvent.click(check);
-    expect((await screen.findByRole("alert")).textContent).toContain("earlier approval remains locked");
+    expect((await screen.findByRole("alert")).textContent).toContain("may still be receiving this");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(f.posts()).toHaveLength(1);
     f.unmount();
+  });
+  it("after a failed approve that never reached Rovara, Check clears only that lock and Approve works again (APPROVE-STUCK-1201)", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, other = decisionsOf(view("approve_requirements_with_choices"))[0]!;
+    const scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const lockOf = (id: string) => `rv:decision-approval:${scope.orgId}:${scope.developerId}:${id}`;
+    const stale = JSON.stringify({ requestId: "request-1", body: { requestId: "request-1", shownDigest: decision.digest }, startedAt: Date.now() - 120_000 });
+    const f = show([decision], request => request.path.endsWith("/approve") ? answered(decision.card.id) : answered(decision.card.id), [lockOf(decision.card.id), stale]);
+    f.storage.set(lockOf(other.card.id), JSON.stringify({ requestId: "request-9", body: { requestId: "request-9", shownDigest: other.digest }, startedAt: Date.now() - 120_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Check" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Your approval didn't reach Rovara. Approve again.");
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+    expect(f.storage.get(lockOf(decision.card.id))).toBe("");
+    expect(f.storage.get(lockOf(other.card.id))).toContain("request-9");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree Rovara may spend up to \$5.00/u }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(f.posts().filter(post => post.path.endsWith("/approve"))).toHaveLength(1));
+    f.unmount();
+  });
+  it("a lock younger than the in-flight window survives Check and blocks a second press; an older one is cleared", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const lock = `rv:decision-approval:${scope.orgId}:${scope.developerId}:${decision.card.id}`;
+    const f = fakeHost(async request => request.method === "GET" ? { status: 200, body: view("approve_plan_with_choices") } : answered(decision.card.id));
+    const lockAt = (ageMs: number) => JSON.stringify({ requestId: "request-1", body: { requestId: "request-1", shownDigest: decision.digest }, startedAt: Date.now() - ageMs });
+    const api = createDecisionsApi(f.host);
+    const young = lockAt(APPROVAL_IN_FLIGHT_MS - 5_000);
+    f.host.storage.set(lock, young);
+    expect(await api.checkApproval(decision, scope)).toBe("in_flight");
+    expect(f.host.storage.get(lock)).toBe(young);
+    await expect(api.approve(decision, undefined, undefined, undefined, scope)).rejects.toMatchObject({ code: "APPROVAL_UNKNOWN" });
+    f.host.storage.set(lock, lockAt(APPROVAL_IN_FLIGHT_MS + 1_000));
+    expect(await api.checkApproval(decision, scope)).toBe("not_received");
+    expect(f.host.storage.get(lock)).toBe("");
+    expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+  });
+  it("a reject lock that never reached Rovara is cleared with words that do not say approval", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const lock = `rv:decision-approval:${scope.orgId}:${scope.developerId}:${decision.card.id}`;
+    const f = fakeHost(async () => ({ status: 200, body: view("approve_plan_with_choices") }));
+    f.host.storage.set(lock, JSON.stringify({ requestId: "request-1", body: { requestId: "request-1", reason: "wrong_problem" }, startedAt: Date.now() - 120_000 }));
+    expect(await createDecisionsApi(f.host).checkApproval(decision, scope)).toBe("not_received_other");
+    expect(f.host.storage.get(lock)).toBe("");
+  });
+  it("a final answer still releases the lock itself, and an unfinished one logs only its status and code", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, identity = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const refused = fakeHost(async () => ({ status: 409, body: { error: { code: "CHANGE_STALE", message: "The card changed." } } }));
+      await expect(createDecisionsApi(refused.host).approve(decision, undefined, undefined, undefined, identity)).rejects.toMatchObject({ code: "CHANGE_STALE" });
+      expect([...refused.storage.values()].every(value => value === "")).toBe(true);
+      const down = fakeHost(async () => ({ status: 503, body: { error: { code: "UNAVAILABLE", message: "token=SECRET-VALUE try later" } } }));
+      await expect(createDecisionsApi(down.host).approve(decision, undefined, undefined, undefined, identity)).rejects.toMatchObject({ code: "APPROVAL_UNKNOWN" });
+      const lines = warn.mock.calls.filter(call => call[0] === "rovara.decision_approve_failed");
+      expect(lines.map((call): unknown => call[1])).toEqual([{ kind: "approve_plan", status: 409, code: "CHANGE_STALE" }, { kind: "approve_plan", status: 503, code: "UNAVAILABLE" }]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("SECRET-VALUE");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(decision.digest);
+    } finally { warn.mockRestore(); }
   });
   it("restores the unknown explanation and Check from storage before the task card mounts", async () => {
     const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
@@ -110,13 +167,13 @@ describe("a plan card with choices and a run limit", () => {
     expect(f.posts()).toHaveLength(0);
     f.unmount();
   });
-  it("keeps a changed pending digest locked after Check", async () => {
+  it("a changed pending digest inside the in-flight window keeps the lock after Check", async () => {
     const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, scope = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
     const next = view("approve_plan_with_choices"), digests = next["digests"] as Record<string, string>;digests[decision.card.id] = "b".repeat(64);
     const f = fakeHost(async request => request.method === "GET" ? { status: 200, body: next } : answered(decision.card.id));
     const lock = `rv:decision-approval:${scope.orgId}:${scope.developerId}:${decision.card.id}`;
     f.host.storage.set(lock, JSON.stringify({ requestId: "request-1", body: { shownDigest: decision.digest }, startedAt: Date.now() }));
-    expect(await createDecisionsApi(f.host).checkApproval(decision, scope)).toBe("changed_pending");
+    expect(await createDecisionsApi(f.host).checkApproval(decision, scope)).toBe("in_flight");
     expect(f.host.storage.get(lock)).toContain("request-1");
     expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
   });
@@ -147,7 +204,7 @@ describe("a plan card with choices and a run limit", () => {
     f.host.storage.set(lock, "");
     const current = view("approve_plan_with_choices");
     resolveRead({ status: 200, body: current });
-    expect(await checking).toBe("same_pending");
+    expect(await checking).toBe("not_received");
     expect(f.host.storage.get(lock)).toBe("");
     expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
   });
@@ -382,13 +439,13 @@ describe("Request changes", () => {
     let lockPresent = true;
     const lockKey = `rv:decision-approval:o-aaaaaaaaaaaaaaaaaaaa:${"a".repeat(64)}:${decision.card.id}`;
     const f = fakeHost(async () => ({ status: 200, body: {} }));
-    renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { children: h(DecisionCard, { decision, actions: { onOpenEvidence: async () => undefined, onApprove: async () => ({ kind: "decided" as const, outcome: "approved" as const }), onReject: async () => ({ kind: "decided" as const, outcome: "rejected" as const }), onStale: () => undefined, onHasUnknownApproval: async () => true, onApprovalStorageChange: async key => key === lockKey ? lockPresent : undefined, onCheckApproval: async () => "changed_pending" as const } }) }) }) }));
+    renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { children: h(DecisionCard, { decision, actions: { onOpenEvidence: async () => undefined, onApprove: async () => ({ kind: "decided" as const, outcome: "approved" as const }), onReject: async () => ({ kind: "decided" as const, outcome: "rejected" as const }), onStale: () => undefined, onHasUnknownApproval: async () => true, onApprovalStorageChange: async key => key === lockKey ? lockPresent : undefined, onCheckApproval: async () => "in_flight" as const } }) }) }) }));
     expect(await screen.findByRole("button", { name: "Check" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     window.dispatchEvent(new StorageEvent("storage", { key: `rv:decision-approval:other-company:${"b".repeat(64)}:${decision.card.id}`, newValue: "foreign" }));
     expect(await screen.findByRole("button", { name: "Check" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("changed and still reads as pending");
+    expect((await screen.findByRole("alert")).textContent).toContain("may still be receiving this");
     lockPresent = false;
     window.dispatchEvent(new StorageEvent("storage", { key: lockKey, newValue: null }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Check" })).toBeNull());

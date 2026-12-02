@@ -100,6 +100,11 @@ export interface Route {
 }
 
 const ok = (body: unknown): RouteAnswer => ({ status: 200, body });
+/** The machine word of Code's error body (`{ error: { code } }`) when it is a plain upper-case word; never its message. */
+const errorCodeOf = (body: unknown): string | undefined => {
+  const code = typeof body === "object" && body !== null ? (body as { error?: { code?: unknown } }).error?.code : undefined;
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{0,79}$/u.test(code) ? code : undefined;
+};
 const auditUnavailable: RouteAnswer = { status: 503, body: { error: { code: "AUDIT_UNAVAILABLE", message: "The company audit isn't available right now." } } };
 const decisionsOff: RouteAnswer = { status: 404, body: { error: { code: "NOT_FOUND", message: "Decision cards aren't on Rovara Code yet." } } };
 const projectNotFound: RouteAnswer = { status: 404, body: { error: { code: "PROJECT_NOT_FOUND", message: "That project doesn't exist, or you can't use it." } } };
@@ -533,7 +538,7 @@ export const ROUTES: Route[] = [
     // the digest the person was shown (409 CHANGE_STALE when the card changed), the card's risk and who may decide; its answer, refusals included, reaches the
     // app unchanged. Only `?merging=1` and `?tab=` of the query go on.
     method: "POST", path: /^\/decisions\/([A-Za-z0-9_]+)\/([A-Za-z0-9_-]{1,150})\/(approve|request-changes|reject|evidence-opened)$/u,
-    answer: async ({ client, session, params, query, body }) => {
+    answer: async ({ client, session, params, query, body, log }) => {
       const [kind, subject, action] = params as [string, string, string];
       const requestId = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as { requestId?: unknown }).requestId : undefined;
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
@@ -542,7 +547,17 @@ export const ROUTES: Route[] = [
       const tab = query.get("tab");
       if (tab === "requirements" || tab === "design") forwarded.set("tab", tab);
       const suffix = forwarded.size === 0 ? "" : `?${forwarded.toString()}`;
-      return ok(await client.json<unknown>(session, `/v1/app/decisions/${encodeURIComponent(kind)}/${encodeURIComponent(subject)}/${action}${suffix}`, { method: "POST", body }));
+      // One fixed-shape line per decision write (APPROVE-STUCK-1201: a press that ended without a final answer left nothing in the logs): the action, the card kind, Code's status and error code. Never the path's subject, the body or a token.
+      const logged = (status: number, code?: string): void => { log?.({ event: "cloud.decision_action", action, kind, status, ...(code === undefined ? {} : { code }) }); };
+      try {
+        const answer = ok(await client.json<unknown>(session, `/v1/app/decisions/${encodeURIComponent(kind)}/${encodeURIComponent(subject)}/${action}${suffix}`, { method: "POST", body }));
+        logged(answer.status);
+        return answer;
+      } catch (error) {
+        if (error instanceof CodeError) logged(error.status, errorCodeOf(error.body) ?? "UNKNOWN");
+        else logged(0, error instanceof Error ? error.name.slice(0, 40) : "UNKNOWN");
+        throw error;
+      }
     },
   },
   {
