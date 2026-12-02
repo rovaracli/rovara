@@ -574,3 +574,13 @@ describe("a plan that leaves parts of the request out (Not in this plan)", () =>
     expect(extrasAllowedFor("merge", { acknowledgedNotInPlan: true })).toEqual({});
   });
 });
+
+describe("an older client against a Code that asks for the acceptance (review: old Cloud + new Code)", () => {
+  it("a refusal for the missing acceptance reaches the person in Code's own plain words and releases the lock", async () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!, identity = { orgId: "o-aaaaaaaaaaaaaaaaaaaa", developerId: "a".repeat(64) };
+    const words = "This plan leaves out parts of what was asked. Accept that they are left out, or ask for changes.";
+    const f = fakeHost(async () => ({ status: 400, body: { error: { code: "CONFIG_INVALID", message: words } } }));
+    await expect(createDecisionsApi(f.host).approve(decision, undefined, undefined, undefined, identity)).rejects.toMatchObject({ code: "CONFIG_INVALID", message: words });
+    expect([...f.storage.values()].every(value => value === "")).toBe(true);
+  });
+});
