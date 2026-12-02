@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ENV-UI PR1: the project's Environment tab (it replaced the Setup tab). Each test is something a person relies on: they see every repository's status in Code's words, a person who may save edits the install
 // script and saves it once over the revision they opened, a member only reads, and every state Code can answer is drawn without a crash.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { AppNavSchema } from "@agentx/contracts/web";
@@ -1027,5 +1027,25 @@ describe("Environment tab: the commands line of a Get ready run", () => {
     expect((await screen.findByText("This run recorded no command output.")).textContent).toBe("This run recorded no command output.");
     expect(screen.getByRole("button", { name: "Hide commands" }).getAttribute("aria-expanded")).toBe("true");
     f.close();
+  });
+});
+
+describe("Environment tab: a run that ends while the page is open", () => {
+  it("updates itself from 'getting ready' to the finished run, without a reload, even from a tab behind another one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    const going = runView("running", [runRepo("api", "gettingReady")]), finished = runView("done", [runRepo("api", "ready")], { todos: [{ id: "scan", label: "Read each repository's own files and CI", state: "done" }] });
+    const f = mount({ run: () => ({ status: 200, body: ++reads < 3 ? going : finished }) });
+    expect((await screen.findByTestId("run-status")).textContent).toBe("Rovara is getting this project ready.");
+    // The person is in another tab while it runs: a page behind another tab used to stop asking.
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(3_100);
+    await waitFor(() => expect(screen.getByTestId("run-status").textContent).toBe("The run finished."));
+    expect(screen.queryByTestId("run-stop")).toBeNull();
+    hidden.mockRestore();
+    f.close();
+    vi.useRealTimers();
   });
 });
