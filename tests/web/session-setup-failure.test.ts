@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SETUP-STEP-ERROR-1201: the step that stopped the task's own setup is drawn near the top of the task page ("Project setup failed at step 9: `uv sync` — exit 2") with the scrubbed end of its output in an expandable block.
+// SETUP-STEP-ERROR-1201: the step that stopped the task's own setup is drawn near the top of the task page ("Project setup failed at step 9: `uv sync`, exit 2") with the scrubbed end of its output in an expandable block.
 import { expect, it } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
 import { SetupFailureNotice, setupFailureEnding } from "../../packages/ui/src/screens/session/SetupFailureNotice.js";
@@ -16,7 +16,7 @@ const failure = { stage: "setup", step: 9, reason: "exited", exitCode: 2, comman
 it("says the step, the command and how it ended, with the output in a block that starts closed", () => {
  draw(failure);
  const notice = screen.getByTestId("task-setup-failure");
- expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync — exit 2");
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
  expect(notice.querySelector("code")!.textContent).toBe("uv sync");
  const details = notice.querySelector("details")!;
  expect(details.open).toBe(false);
@@ -31,7 +31,7 @@ it("says how each kind of ending reads, and draws a step with no command or no o
  const bare = { stage: failure.stage, step: failure.step, reason: failure.reason };
  draw({ ...bare, reason: "could_not_run" });
  const notice = screen.getByTestId("task-setup-failure");
- expect(notice.textContent).toBe("Project setup failed at step 9 — could not run");
+ expect(notice.textContent).toBe("Project setup failed at step 9, could not run");
  expect(notice.querySelector("details")).toBeNull();
  expect(notice.querySelector("code")).toBeNull();
 });

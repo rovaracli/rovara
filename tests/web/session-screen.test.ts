@@ -346,7 +346,7 @@ it("SETUP-STEP-ERROR-1201 shows the step that stopped the task's setup near the 
  const session = sessionFixture({ body: { kind: "task", task: taskFixture({ setupFailure }) } });
  const f = setup([], undefined, session);
  const notice = await screen.findByTestId("task-setup-failure");
- expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync — exit 2");
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
  expect(notice.querySelector("details")!.open).toBe(false);
  const more = document.querySelector("details.rv-task-more")!;
  expect(notice.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
