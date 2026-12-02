@@ -35,26 +35,26 @@ describe("a task that has no line yet, or whose worker restarts after an approva
   const NOW = Date.parse("2026-12-02T12:00:00.000Z"), at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
   it("says a new machine is starting and about how long, then that it is taking longer than usual", () => {
     vi.useFakeTimers({ now: NOW });
-    const first = renderUi(h(MantineDesktopArea, {}, h(FirstUpdateNote, { startedAt: at(30_000) })));
+    const first = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(30_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
     expect(FIRST_UPDATE_WORDS).toMatch(/new machine is starting.*about 3 minutes/u);
     first.unmount();
-    renderUi(h(MantineDesktopArea, {}, h(FirstUpdateNote, { startedAt: at(6 * 60_000) })));
+    renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(6 * 60_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_LATE_WORDS);
   });
 
   it("says a new machine may start after an approval that came after a long wait, until the next line arrives", () => {
     vi.useFakeTimers({ now: NOW });
     const decided = decidedWhile(at(8 * 60_000), 4, NOW);
-    const waiting = renderUi(h(MantineDesktopArea, {}, h(RestartNote, { decided, lines: 4 })));
+    const waiting = renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided, lines: 4 }) }));
     expect(screen.getByTestId("session-stream-restarting").textContent).toBe(RESTART_WORDS);
     waiting.unmount();
     // A new line has come in: the worker is back.
-    const back = renderUi(h(MantineDesktopArea, {}, h(RestartNote, { decided, lines: 5 })));
+    const back = renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided, lines: 5 }) }));
     expect(screen.queryByTestId("session-stream-restarting")).toBeNull();
     back.unmount();
     // A quick approval: the worker was still there.
-    renderUi(h(MantineDesktopArea, {}, h(RestartNote, { decided: decidedWhile(at(2 * 60_000), 4, NOW), lines: 4 })));
+    renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided: decidedWhile(at(2 * 60_000), 4, NOW), lines: 4 }) }));
     expect(screen.queryByTestId("session-stream-restarting")).toBeNull();
   });
 });

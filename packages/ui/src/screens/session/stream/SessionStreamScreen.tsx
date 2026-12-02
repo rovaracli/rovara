@@ -169,7 +169,7 @@ function TimelineLine({ event }: { event: StreamEvent }) {
 }
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
-function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile }) {
+function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
  const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  const lines = [
