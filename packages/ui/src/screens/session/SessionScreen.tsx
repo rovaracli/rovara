@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
 import { createTaskSessionApi, useSession, useSessionTimeline } from "../../api/sessions.js";
 import { useDecisions } from "../../api/decisions.js";
-import { SetupFailureNotice } from "./SetupFailureNotice.js";
+import { SetupFailedContext, SetupFailureNotice } from "./SetupFailureNotice.js";
 import { readTask, taskMerged, useTaskPlan, useWorkTasks, workRow, type WorkRow } from "../../api/work.js";
 import { type PlanChangeFrameFacts } from "./PlanChangeFrame.js";
 import { paths } from "../../paths.js";
@@ -259,7 +259,7 @@ function TaskPageContents() {
  const mergeChip: "merged" | "needs_you" | "ready_to_merge" | "checking" | "running" | "stopped" | "blocked" | "waiting_for_merge" | "waiting_for_owner" | undefined = fullTask !== undefined && taskMerged(fullTask) ? "merged" : slotChip ?? (feedbackOn ? prFeedbackPageChip(session, feedbackRefused) : undefined) ?? (row?.decision !== undefined && row.group === "you" ? "needs_you" : undefined);
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
- return <section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
+ return <SetupFailedContext.Provider value={task?.setupFailure !== undefined}><section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
   {setupOverlay}
   {refreshNote && <Text size="sm" c="dimmed" role="status" data-testid="task-refresh-note">Couldn't refresh this task, retrying. Showing the last update. <Button variant="quiet" busy={(bySession ? read : tasks).isFetching} onClick={() => { void (bySession ? read : tasks).refetch(); }}>Check again</Button></Text>}
   {session !== undefined ? <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(mergeChip === undefined ? {} : { chipState: mergeChip })} workHref={row === undefined ? paths.live : paths.live + "?task=" + encodeURIComponent(row.id)} />
@@ -285,5 +285,5 @@ function TaskPageContents() {
   {session !== undefined && <details className="rv-task-more rv-task-section" open={detailsOpen || undefined}><summary><TaskMark kind="chevron" /><strong>More about this task</strong><span className="rv-task-section-summary">Changes, design and evidence</span></summary>
    <div className="rv-session-work rv-task-section-body"><Workspace session={session} receiptInPage mergeInPage={mergeAtTop} reviewInPage={reviewAtTop} onComment={discuss} /></div>
   </details>}
- </section>;
+ </section></SetupFailedContext.Provider>;
 }

@@ -37,6 +37,7 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
+import { SetupFailedContext, SetupFailureNotice } from "../SetupFailureNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
 import { splitJsonTail } from "./rail-words.js";
 import "../session.css";
@@ -100,9 +101,10 @@ function SessionStream({ id }: { id: string }) {
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
- return <RepoNamesProvider repositories={repositoriesOf(task)}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
+ return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <p className="rv-muted rv-task-setup-line" role="status" data-testid="task-setup-evidence"><VisibleText text={task.setupRecheck} /></p>}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
@@ -121,7 +123,7 @@ function SessionStream({ id }: { id: string }) {
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>
   </Flex>
- </Stack></RepoNamesProvider>;
+ </Stack></SetupFailedContext.Provider></RepoNamesProvider>;
 }
 
 /** The repositories the task names (its pull requests and its changed files). */

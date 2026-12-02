@@ -2,7 +2,8 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { viewerTime } from "../../../design/viewer-time.js";
-import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "./rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
+import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 
 /** Where the agent's long or technical text sits, folded, in the stream. */
@@ -17,7 +18,7 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
 export function StreamActivityItem({ item }: { item: SessionActivityItem }) {
  const time = clock(item.at), title = time === "" ? undefined : time;
  switch (item.kind) {
-  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <VisibleText text={statusWords(item.status)} /></span>}</li>;
+  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}</li>;
   case "message":
    if (item.role === "user") return <li className={FOLD} data-kind="given" title={title}><details><summary>Instructions given to the agent</summary><pre><VisibleText text={item.text} /></pre></details></li>;
    return <li className="rv-stream-say" data-kind="message" title={title}>
