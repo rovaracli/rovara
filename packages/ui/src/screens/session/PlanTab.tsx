@@ -4,7 +4,7 @@ import { useAppHost } from "../../host.js";
 import { IconButton } from "../../design/IconButton.js";
 import { Button } from "../../design/Button.js";
 import { Money } from "../../design/Money.js";
-import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, formatMinutes } from "@agentx/contracts/web";
+import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, estimateWords, formatMinutes } from "@agentx/contracts/web";
 import type { MarkdownComment } from "../../design/SafeMarkdown.js";
 import { planParts } from "./plan-parts.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -44,5 +44,5 @@ export function PlanTab({ session, task, onComment }: { session: ReadSession; ta
  const review = session.you.owner && workflow.state === "WAITING" && (workflow.stage === "PLAN" || workflow.stage === "PLAN_REVIEW");
  // The session's own approval page for this plan (Cloud's /v1/app/approve/plan-<session>); Code's task page only when there is none.
  const reviewUrl = session.approvals.find(each => each.approvalId === "plan-" + session.sessionId)?.confirmUrl ?? host.origin + "/review/" + encodeURIComponent(task.taskId) + "/task";
- return <section aria-label="Plan evidence"><div className="rv-plan-context"><p>{workflowStateWords(workflow.state)}</p>{estimate && <>{estimate.lowUsd !== undefined && estimate.highUsd !== undefined && <p>Estimated cost: <Money usd={estimate.lowUsd} /> to <Money usd={estimate.highUsd} /></p>}{estimate.runLimitUsd !== undefined && <p>Task limit: <Money usd={estimate.runLimitUsd} /></p>}{estimate.minutes && <p>{"Estimated time: " + formatMinutes(estimate.minutes.low, estimate.minutes.high) + " to a pull request."}</p>}</>}{unchecked && <p>{CRITIC_NOT_CHECKED_LINE}</p>}{review && <Button variant="primary" onClick={() => host.openExternal(reviewUrl)}>Review and approve the plan</Button>}</div>{one && <OneScreen one={one} />}{one ? <details className="rv-plan-details"><summary>Details</summary>{full}</details> : full}</section>;
+ return <section aria-label="Plan evidence"><div className="rv-plan-context"><p>{workflowStateWords(workflow.state)}</p>{estimate && <>{estimate.lowUsd !== undefined && estimate.highUsd !== undefined && <p>Estimated cost: {estimateWords(Math.round(estimate.lowUsd * 1e6), Math.round(estimate.highUsd * 1e6))}</p>}{estimate.runLimitUsd !== undefined && <p>Task limit: <Money usd={estimate.runLimitUsd} /></p>}{estimate.minutes && <p>{"Estimated time: " + formatMinutes(estimate.minutes.low, estimate.minutes.high) + " to a pull request."}</p>}</>}{unchecked && <p>{CRITIC_NOT_CHECKED_LINE}</p>}{review && <Button variant="primary" onClick={() => host.openExternal(reviewUrl)}>Review and approve the plan</Button>}</div>{one && <OneScreen one={one} />}{one ? <details className="rv-plan-details"><summary>Details</summary>{full}</details> : full}</section>;
 }
