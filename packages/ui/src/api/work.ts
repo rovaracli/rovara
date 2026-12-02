@@ -45,6 +45,8 @@ export interface ReadTask {
  advisoryPlanFailure?: string | undefined;
  /** L4-U5: the one evidence line when Rovara re-checked the project's setup for this task (Code's fixed words); absent when there was no drift. */
  setupRecheck?: string | undefined;
+ /** The step that stopped the task's own setup (Code's `setupFailure`: number, command, how it ended, the scrubbed end of its output); absent when the setup finished or Code does not send it. */
+ setupFailure?: NonNullable<z.infer<typeof DeveloperTaskViewSchema.shape.setupFailure>> | undefined;
  money?: TaskMoneyV1 | undefined;
  startupReason?: "own-machine-starting" | "unknown" | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
@@ -134,6 +136,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
  const runResult = DeveloperTaskViewSchema.shape.run.safeParse(raw["run"]), run = runResult.success ? runResult.data : undefined;
  return {
   ...(raw["detail"] === "unread" ? { detailUnread: true as const } : {}),
+  ...opt("setupFailure", DeveloperTaskViewSchema.shape.setupFailure.safeParse(raw["setupFailure"]).data),
   ...opt("setupRecheck", ((line) => (line !== undefined && line.length > 0 && line.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(line) ? line : undefined))(str(raw["setupRecheck"]))),
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),

@@ -193,6 +193,14 @@ export const DeveloperTaskViewSchema = z.object({
   secondReview: z.object({ lines: z.array(z.string().min(1).max(320)).min(1).max(7), needsAcknowledgement: z.boolean(), acknowledged: z.boolean(), /** True for the task's owner while an acknowledgement is asked for: the page offers "I've seen it". */ canAcknowledge: z.boolean().optional() }).strict().optional(),
   /** L4-U5: the one evidence line when Rovara re-checked the project's setup for this task (fixed words; Code's `setupRecheck`). Absent when there was no drift. */
   setupRecheck: z.string().min(1).max(600).optional(),
+  /**
+   * The step that stopped the task's own setup (Code's `setupFailure`), so nobody needs special access to see why: its number (from 1), its command, how it ended and the scrubbed end of its output (redacted by Code, at most 20
+   * lines and 2 KB). Present only when the project's setup did not finish. Read tolerantly: a value this release cannot read is absent.
+   */
+  setupFailure: z.object({
+    stage: z.enum(["setup", "readiness"]), step: z.number().int().min(1).max(10_001), reason: z.enum(["exited", "timed_out", "killed", "could_not_run"]),
+    exitCode: z.number().int().min(-1).max(255).optional(), command: z.string().min(1).max(120).optional(), outputTail: z.string().min(1).max(2_048).optional(),
+  }).optional().catch(undefined),
   /** Plan 6, Task 12 (version 2 only, like `verificationReport`): the review round whose problems are being fixed, with the sentence the thread says. */
   reviewRound: z.object({ round: z.number().int().min(1).max(100), max: z.number().int().min(1).max(5), message: z.string().min(1).max(200) }).strict().optional(),
   /**

@@ -340,3 +340,19 @@ it("a task closed by a person with no merged pull request still reads as stopped
  expect(screen.getByTestId("session-status").textContent).not.toContain("Merged");
  f.close();
 });
+
+it("SETUP-STEP-ERROR-1201 shows the step that stopped the task's setup near the top of the page, above the log sections", async () => {
+ const setupFailure = { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync", outputTail: "error: no solution found" };
+ const session = sessionFixture({ body: { kind: "task", task: taskFixture({ setupFailure }) } });
+ const f = setup([], undefined, session);
+ const notice = await screen.findByTestId("task-setup-failure");
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
+ expect(notice.querySelector("details")!.open).toBe(false);
+ const more = document.querySelector("details.rv-task-more")!;
+ expect(notice.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ f.close();
+ const clean = setup([], undefined, sessionFixture());
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });
+ expect(screen.queryByTestId("task-setup-failure")).toBeNull();
+ clean.close();
+});
