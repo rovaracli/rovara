@@ -568,11 +568,12 @@ export const ROUTES: Route[] = [
       const access = await context.client.access(context.session);
       const project = mine(access, name);
       if (project === undefined) return projectNotFound;
-      const [code, setup] = await Promise.all([codeProject(context, name), projectSetupStatusOf(context, name)]);
       const role = roleOf(project.access);
       const membership = companyOf(access);
       const canEditSettings = role === "maintainer" || isCompanyAdmin(membership?.companyRole);
-      const knownFailing = membership !== undefined && canEditSettings ? await knownFailingOverview(context, name) : undefined;
+      // The four reads do not depend on each other: they run together, so the page waits for the slowest, not for the sum.
+      const [code, setup, knownFailing, running] = await Promise.all([codeProject(context, name), projectSetupStatusOf(context, name),
+        membership !== undefined && canEditSettings ? knownFailingOverview(context, name) : Promise.resolve(undefined), runningInProject(context, name)]);
       const overview = {
         project: {
           name, status: "active", ...(code === undefined ? {} : { latestRevision: code.latestRevision }),
@@ -582,7 +583,7 @@ export const ROUTES: Route[] = [
         you: { role, canStartWork: true, canEditSettings, canViewSpend: false },
         ...(knownFailing === undefined ? {} : { knownFailing }),
         agents: [],
-        running: await runningInProject(context, name),
+        running,
       };
       const parsed = ProjectOverviewReaderSchema.safeParse(overview);
       if (!parsed.success) {

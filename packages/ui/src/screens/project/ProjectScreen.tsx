@@ -16,6 +16,7 @@ import { ApiError } from "../../api/errors.js";
 import { Money } from "../../design/Money.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
+import { PROJECT_WAITING_WORDS_MS, ProjectLoading } from "./ProjectLoading.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
 import { SessionTile } from "../live/SessionTile.js";
@@ -52,7 +53,13 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const host = useAppHost(), { name } = useParams(), [params, setParams] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  const [connection, setConnection] = useState("connecting");
- const heading = useRef<HTMLHeadingElement>(null), [slowFor, setSlowFor] = useState<string>();
+ const heading = useRef<HTMLHeadingElement>(null), [slowFor, setSlowFor] = useState<string>(), [waitedFor, setWaitedFor] = useState<string>();
+ // After a few seconds the loading page says what it is waiting for.
+ useEffect(() => {
+  if (!read.isPending || project === undefined) return;
+  const timer = setTimeout(() => { setWaitedFor(project); }, PROJECT_WAITING_WORDS_MS);
+  return () => { clearTimeout(timer); };
+ }, [read.isPending, project]);
  // A first read that never comes back left the page on "Loading the project" until the person reloaded. After a while the page says so and asks again, which is what the reload did.
  useEffect(() => {
   if (!read.isPending || project === undefined) return;
@@ -75,7 +82,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   realtime.start();return () => { clearTimeout(timer);realtime.stop();invalidator.stop(); };
  }, [host, project, query, ready]);
  if (project === undefined || read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
- if (read.isPending) return <section><h1 tabIndex={-1}>Project</h1><Skeleton label="Loading the project" />{slowFor === project && <Text size="sm" c="dimmed" role="status">This is taking longer than usual. Asking again.</Text>}</section>;
+ if (read.isPending) return <><ProjectLoading waitingFor={waitedFor === project && slowFor !== project} />{slowFor === project && <Text size="sm" c="dimmed" role="status" mt="md">This is taking longer than usual. Asking again.</Text>}</>;
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
  // Wiki and Skills are whole pages with their own frame (the address stays ?tab=wiki / ?tab=skills, with &page= / &view= kept).
