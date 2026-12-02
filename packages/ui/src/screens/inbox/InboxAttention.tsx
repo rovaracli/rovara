@@ -13,7 +13,8 @@ import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { cutAtWord } from "../../text/title-words.js";
 import { WorkRowStatus } from "../work/WorkRowStatus.js";
 import { rowDetail } from "../work/WorkPreviewList.js";
 import { ErrorBlock, QueueEmpty, readFailureTodo, readFailureWords, QuietNote, QueuePeek, QueueTabs, shortAge, updatedWords, useNow, type QueueTab } from "../work/queue-preview.js";
@@ -72,7 +73,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
  }, [selected]);
  useEffect(() => { if (selected !== undefined) restore.current = selected.id; }, [selected]);
  const columns: readonly Column<AttentionItem>[] = [
-  { key: "task", title: "Task", render: row => <button type="button" className="rv-qp-row" data-attention-id={row.id} tabIndex={-1} aria-current={selected?.id === row.id ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();update("item", row.id); }}><strong><VisibleText text={row.title} /></strong><small><span className="rv-qp-proj"><VisibleText text={row.project} /></span><span className="rv-qp-detail"><VisibleText text={row.detail} /></span>{row.at !== "" && <span className="rv-qp-time-inline"> · {shortAge(row.at, now)}</span>}</small></button> },
+  { key: "task", title: "Task", render: row => <button type="button" className="rv-qp-row" data-attention-id={row.id} tabIndex={-1} aria-current={selected?.id === row.id ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();update("item", row.id); }}><strong title={visibleText(row.title)}><VisibleText text={cutAtWord(row.title)} /></strong><small><span className="rv-qp-proj"><VisibleText text={row.project} /></span><span className="rv-qp-detail"><VisibleText text={row.detail} /></span>{row.at !== "" && <span className="rv-qp-time-inline"> · {shortAge(row.at, now)}</span>}</small></button> },
   { key: "status", title: "Status", render: status },
   { key: "updated", title: "Updated", render: row => row.at !== "" ? <time dateTime={row.at}>{shortAge(row.at, now)}</time> : null },
  ];

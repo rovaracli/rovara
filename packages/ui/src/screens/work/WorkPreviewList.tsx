@@ -5,6 +5,7 @@ import { OUTCOME_WORDS, type WorkRow } from "../../api/work-read.js";
 import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { cutAtWord } from "../../text/title-words.js";
 import { shortAge } from "./queue-preview.js";
 import { WorkRowStatus } from "./WorkRowStatus.js";
 
@@ -30,7 +31,7 @@ export function WorkPreviewList({ rows, selectedId, onSelect, onOpen, lessonBatc
  const entries: Entry[] = [...rows.map(row => ({ key: row.id, row })), ...lessonBatches.map(batch => ({ key: batchId(batch.project), batch }))];
  const columns: readonly Column<Entry>[] = [
   { key: "task", title: "Task", render: entry => entry.row !== undefined
-   ? <><button type="button" className="rv-qp-row" data-task-id={entry.row.id} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong title={entry.row.title}><VisibleText text={entry.row.title} /></strong><small><span className="rv-qp-proj"><VisibleText text={entry.row.project} /></span><span className="rv-qp-detail"><VisibleText text={rowDetail(entry.row, manyProjects)} /></span><span className="rv-qp-time-inline"> · {shortAge(entry.row.updatedAt, now)}</span></small></button>{current && <InlineQuestions task={entry.row.task} />}</>
+   ? <><button type="button" className="rv-qp-row" data-task-id={entry.row.id} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong title={entry.row.title}><VisibleText text={cutAtWord(entry.row.title)} /></strong><small><span className="rv-qp-proj"><VisibleText text={entry.row.project} /></span><span className="rv-qp-detail"><VisibleText text={rowDetail(entry.row, manyProjects)} /></span><span className="rv-qp-time-inline"> · {shortAge(entry.row.updatedAt, now)}</span></small></button>{current && <InlineQuestions task={entry.row.task} />}</>
    : <button type="button" className="rv-qp-row" data-batch={entry.batch.project} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong>{batchTitle(entry.batch, now)}</strong><small><span className="rv-qp-proj"><VisibleText text={entry.batch.project} /></span><span className="rv-qp-detail">{soonCount(entry.batch, now) > 0 ? (soonCount(entry.batch, now) === 1 ? "1 lapses soon" : `${String(soonCount(entry.batch, now))} lapse soon`) : "Review lessons"} · {entry.batch.fromYou > 0 ? (entry.batch.fromYou === entry.batch.lessons.length ? "from your corrections" : `${String(entry.batch.fromYou)} from your corrections`) : "from your team's corrections"} · <VisibleText text={entry.batch.project} /></span></small></button> },
   { key: "status", title: "Status", render: entry => entry.row !== undefined ? <WorkRowStatus row={entry.row} /> : <StatusChip state="needs_you" /> },
   { key: "updated", title: "Updated", render: entry => entry.row !== undefined ? <time dateTime={entry.row.updatedAt}>{shortAge(entry.row.updatedAt, now)}</time> : null },

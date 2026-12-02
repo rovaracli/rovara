@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 import { involvedRows, useInvolvedTasks } from "../../api/work.js";
 import { ToneDot } from "../../design/StatusDot.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { cutAtWord } from "../../text/title-words.js";
 import { paths } from "../../paths.js";
 import "../work/work.css";
 import "./home.css";
@@ -24,7 +25,7 @@ export function InvolvedHome() {
    {rows.slice(0, HOME_INVOLVED_MAX).map(row => <li key={row.id}>
     <Link className="rv-inbox-row" to={`${paths.live}?task=${encodeURIComponent(row.id)}`} data-task-id={row.id}>
      <ToneDot tone={row.tone} words={row.line} />
-     <span className="rv-inbox-main"><b><VisibleText text={row.title} /></b><small><VisibleText text={row.line} /> · <VisibleText text={row.project} /></small></span>
+     <span className="rv-inbox-main"><b title={visibleText(row.title)}><VisibleText text={cutAtWord(row.title)} /></b><small><VisibleText text={row.line} /> · <VisibleText text={row.project} /></small></span>
      <span className="rv-inbox-meta"><span className="mono">{row.age}</span></span>
     </Link>
    </li>)}
