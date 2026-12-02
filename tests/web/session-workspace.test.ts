@@ -46,7 +46,7 @@ it("sends the owner to the session's own approval page for its plan, not to a pa
  fireEvent.click(screen.getByRole("button", { name: "Review and approve the plan" }));expect(f.host.openExternal).toHaveBeenCalledWith(confirmUrl);f.close();
 });
 it("shows the real plan estimate and its run limit without claiming checks passed", async () => {
- const f = setup(fixture(), "#plan");await screen.findByRole("heading", { name: "Refund investigation" });expect(screen.getByText("$0.50")).toBeTruthy();expect(screen.getByText("$1.20")).toBeTruthy();expect(screen.getByText("$2.00")).toBeTruthy();expect(screen.queryByText("Passed")).toBeNull();f.close();
+ const f = setup(fixture(), "#plan");await screen.findByRole("heading", { name: "Refund investigation" });expect(screen.getByText("Estimated cost: about $0.50 to $1.20")).toBeTruthy();expect(screen.getByText("$2.00")).toBeTruthy();expect(screen.queryByText("Passed")).toBeNull();f.close();
 });
 it("shows the time to a pull request beside the cost, and says when the plan check was unavailable (staging 0.4.10, bug D)", async () => {
  const task = taskFixture({ workflow: { ...workflow(), definitionVersion: "1.1.0", critique: { status: "done", critiques: [], revisions: 0 } },

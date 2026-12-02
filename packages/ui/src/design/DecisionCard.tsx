@@ -5,7 +5,7 @@ import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DEC
 import { useAppHost } from "../host.js";
 import { ApiError } from "../api/errors.js";
 import { APPROVAL_NOT_RECEIVED_WORDS, DECISION_NOT_RECEIVED_WORDS, decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
-import { approveExtras, approveWaitsForLimit, cleanChangesReason, initialPick, requestChangesCommentIds, runLimitOf, type ApproveExtras, type PlanPick } from "../api/plan-pick.js";
+import { approveExtras, approveWaitsForLeftOut, approveWaitsForLimit, cleanChangesReason, initialPick, requestChangesCommentIds, runLimitOf, type ApproveExtras, type PlanPick } from "../api/plan-pick.js";
 import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
 import { Button } from "./Button.js";
@@ -215,18 +215,19 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const reasonField = (which: DecisionTabId | undefined) => canApprove && blockers(which) > 0 && <div className="rv-decision-reason"><label htmlFor={"reason-" + card.id}>Why approve with an open blocker?</label><input id={"reason-" + card.id} type="text" maxLength={200} value={reason} onChange={event => setReason(event.target.value)} aria-describedby={"reason-hint-" + card.id} /><p id={"reason-hint-" + card.id} className="rv-muted">{APPROVE_REASON_HINT}</p></div>;
  const approvalLockReason = (which: DecisionTabId | undefined) => needsEvidence && !isOpened(which) ? "Open the evidence for this version before approving."
   : designBlocked(which) ? "Approve the requirements before approving the design."
+  : approveWaitsForLeftOut(card, pick) ? "Accept that the parts left out of this plan are left out before approving."
   : approveWaitsForLimit(card, pick) ? "Agree to the shown run limit before approving."
   : blockers(which) > 0 && reasonOf(which) === undefined ? "Give a reason before approving with an open blocker." : undefined;
  // The Approve control exists in two places on the task page: in the action row (after the choices) and in a bar pinned to the bottom of the page on a desktop, while the row is out of view.
  // Both are drawn by approveControl from ONE guard and ONE handler, so what they say, whether they are locked and what they do can never differ.
  const approveGuard = (which: DecisionTabId | undefined): { disabled: boolean; lockedReason?: string } => {
   const lockedReason = approvalLockReason(which);
-  return { disabled: (needsEvidence && !isOpened(which)) || designBlocked(which) || approveWaitsForLimit(card, pick) || (blockers(which) > 0 && reasonOf(which) === undefined), ...(lockedReason === undefined ? {} : { lockedReason }) };
+  return { disabled: (needsEvidence && !isOpened(which)) || designBlocked(which) || approveWaitsForLimit(card, pick) || approveWaitsForLeftOut(card, pick) || (blockers(which) > 0 && reasonOf(which) === undefined), ...(lockedReason === undefined ? {} : { lockedReason }) };
  };
  const approveWords = (which: DecisionTabId | undefined) => which === undefined ? (blockers(which) > 0 ? "Approve with a reason" : pane !== undefined ? card.actions.find(action => action.kind === "approve")?.label ?? "Approve" : "Approve") : "Approve " + (which === "requirements" ? "requirements" : "design");
  const approveControl = (which: DecisionTabId | undefined, pinned: boolean) => {
   const guard = approveGuard(which);
-  return <Button variant="primary" busy={busy} {...(pinned ? { "data-approve-pinned": "true" } : {})} {...(guard.lockedReason === undefined ? {} : { lockedReason: guard.lockedReason })} aria-describedby={approveWaitsForLimit(card, pick) ? "limit-hint-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_") : undefined} disabled={guard.disabled} onClick={() => { void approve(which); }}>{approveWords(which)}</Button>;
+  return <Button variant="primary" busy={busy} {...(pinned ? { "data-approve-pinned": "true" } : {})} {...(guard.lockedReason === undefined ? {} : { lockedReason: guard.lockedReason })} aria-describedby={approveWaitsForLeftOut(card, pick) ? "left-out-hint-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_") : approveWaitsForLimit(card, pick) ? "limit-hint-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_") : undefined} disabled={guard.disabled} onClick={() => { void approve(which); }}>{approveWords(which)}</Button>;
  };
  const approveButton = (which: DecisionTabId | undefined) => canApprove && !approvalUnknown && !authorityRefused && <>{reasonField(which)}{approveControl(which, false)}</>;
  const pinnedApprove = page !== undefined && pane !== undefined && card.kind === "approve_plan" && card.risk !== "high" && canApprove && !approvalUnknown && !authorityRefused && rowBelowFold ? <div className="rv-approve-pinned" role="group" aria-label="Approve, pinned to the bottom of the page" data-testid="approve-pinned">{approveControl(activeTab, true)}</div> : null;

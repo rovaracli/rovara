@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
+import { List } from "@mantine/core";
 import { useAppHost } from "../../host.js";
 import { IconButton } from "../../design/IconButton.js";
 import { Button } from "../../design/Button.js";
 import { Money } from "../../design/Money.js";
-import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, formatMinutes } from "@agentx/contracts/web";
+import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, estimateWords, formatMinutes } from "@agentx/contracts/web";
 import type { MarkdownComment } from "../../design/SafeMarkdown.js";
 import { planParts } from "./plan-parts.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -12,12 +13,13 @@ import type { ReadSession } from "./SessionHeader.js";
 import { visibleAnchor, workflowStateWords, type ReadTask, type CommentOnPart } from "./workspace-types.js";
 const Markdown = lazy(async () => ({ default: (await import("../../design/SafeMarkdown.js")).SafeMarkdown }));
 /** The plan on one screen (Decisions D5): the broker built it from the plan document, so this only shows it. A plan too big for one screen says so. */
-function OneScreen({ one }: { one: NonNullable<ReadTask["planOneScreen"]> }) {
+export function OneScreen({ one }: { one: NonNullable<ReadTask["planOneScreen"]> }) {
  return <section className="rv-plan-one" aria-label="Plan on one screen">
   <h2>Plan on one screen</h2>
   {one.tooBig && <p role="status">This plan is too big for one screen. Consider splitting it into smaller tasks.</p>}
   <dl><dt>Problem</dt><dd><VisibleText text={one.problem} /></dd>
    <dt>Approach</dt><dd><ul>{one.approach.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></dd>
+   {one.notInPlan !== undefined && one.notInPlan.length > 0 && <><dt>Not in this plan</dt><dd data-testid="plan-not-in-plan"><List size="sm" withPadding>{one.notInPlan.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></dd></>}
    <dt>Files that change</dt><dd>{one.files.length === 0 ? "None named" : <VisibleText text={one.files.join(", ") + (one.filesMore > 0 ? " and " + one.filesMore + " more" : "")} />}</dd>
    {one.risks.length > 0 && <><dt>Biggest risks</dt><dd><ul>{one.risks.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></dd></>}
    {one.cost !== undefined && <><dt>Cost and time</dt><dd><VisibleText text={one.cost} /></dd></>}
@@ -42,5 +44,5 @@ export function PlanTab({ session, task, onComment }: { session: ReadSession; ta
  const review = session.you.owner && workflow.state === "WAITING" && (workflow.stage === "PLAN" || workflow.stage === "PLAN_REVIEW");
  // The session's own approval page for this plan (Cloud's /v1/app/approve/plan-<session>); Code's task page only when there is none.
  const reviewUrl = session.approvals.find(each => each.approvalId === "plan-" + session.sessionId)?.confirmUrl ?? host.origin + "/review/" + encodeURIComponent(task.taskId) + "/task";
- return <section aria-label="Plan evidence"><div className="rv-plan-context"><p>{workflowStateWords(workflow.state)}</p>{estimate && <>{estimate.lowUsd !== undefined && estimate.highUsd !== undefined && <p>Estimated cost: <Money usd={estimate.lowUsd} /> to <Money usd={estimate.highUsd} /></p>}{estimate.runLimitUsd !== undefined && <p>Task limit: <Money usd={estimate.runLimitUsd} /></p>}{estimate.minutes && <p>{"Estimated time: " + formatMinutes(estimate.minutes.low, estimate.minutes.high) + " to a pull request."}</p>}</>}{unchecked && <p>{CRITIC_NOT_CHECKED_LINE}</p>}{review && <Button variant="primary" onClick={() => host.openExternal(reviewUrl)}>Review and approve the plan</Button>}</div>{one && <OneScreen one={one} />}{one ? <details className="rv-plan-details"><summary>Details</summary>{full}</details> : full}</section>;
+ return <section aria-label="Plan evidence"><div className="rv-plan-context"><p>{workflowStateWords(workflow.state)}</p>{estimate && <>{estimate.lowUsd !== undefined && estimate.highUsd !== undefined && <p>Estimated cost: {estimateWords(Math.round(estimate.lowUsd * 1e6), Math.round(estimate.highUsd * 1e6))}</p>}{estimate.runLimitUsd !== undefined && <p>Task limit: <Money usd={estimate.runLimitUsd} /></p>}{estimate.minutes && <p>{"Estimated time: " + formatMinutes(estimate.minutes.low, estimate.minutes.high) + " to a pull request."}</p>}</>}{unchecked && <p>{CRITIC_NOT_CHECKED_LINE}</p>}{review && <Button variant="primary" onClick={() => host.openExternal(reviewUrl)}>Review and approve the plan</Button>}</div>{one && <OneScreen one={one} />}{one ? <details className="rv-plan-details"><summary>Details</summary>{full}</details> : full}</section>;
 }

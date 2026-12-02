@@ -1,6 +1,6 @@
-import { formatUsdMicrodollars, type PathQuote, type PreviewV2, type QuoteField, type QuoteRange } from "@agentx/contracts/web";
+import { estimateWords, formatUsdMicrodollars, type PathQuote, type PreviewV2, type QuoteField, type QuoteRange } from "@agentx/contracts/web";
 const amount = (f: QuoteField<number>) => f.state === "available" ? formatUsdMicrodollars(f.value) : "unavailable";
-const range = (f: QuoteField<QuoteRange>) => f.state === "available" ? `about ${formatUsdMicrodollars(f.value.lowMicros)} to ${formatUsdMicrodollars(f.value.highMicros)}` : "whole-task estimate unavailable";
+const range = (f: QuoteField<QuoteRange>) => f.state === "available" ? estimateWords(f.value.lowMicros, f.value.highMicros) : "whole-task estimate unavailable";
 const name = (path: PathQuote["path"]) => path === "QUICK" ? "Quick" : "Full";
 const scopes: Record<string, string> = { engine_task: "Task limit on this install", project_task: "Project task limit", engine_day: "Daily limit on this install", gateway_task: "AI task limit", project_month: "Project monthly limit", person_month: "Your monthly limit", company_month: "Company monthly limit", purpose_month: "Monthly limit for this kind of work" };
 const stages: Record<string, string> = { legacy_aggregate: "Base work", designReview: "Design review", secondReview: "Second review", eval: "Evaluation", plan: "Planning", build: "Building", review: "Review", test: "Testing" };
