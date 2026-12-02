@@ -1,6 +1,7 @@
 // DEC 253z onboarding screens: a person Code names no company for ("You're not in a company yet"), creating a company with an operator's
 // invite code (DEC 254a), and joining one from an invite link. None needs the app's navigation (the person has no company yet).
 import { useEffect, useMemo, useState } from "react";
+import { Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export function NoCompanyScreen() {
         {slack && <Button variant="primary" data-testid="no-company-sign-out" onClick={() => { void signOut(); }}>Sign out</Button>}
         <Button variant={slack ? "secondary" : "primary"} data-testid="no-company-create" onClick={() => host.navigate("/app/create-company")}>Create your company</Button>
       </div>
-      {outFailed && <p role="alert" className="rv-auth-message" data-testid="no-company-sign-out-failed">Couldn't sign out. Try again.</p>}
+      {outFailed && <Text size="sm" role="alert" data-testid="no-company-sign-out-failed">Couldn't sign out. Try again.</Text>}
       {/* SLACK-LINK-L1: the common reason for landing here is a Slack sign-in by someone who already has a Rovara account that signs in with GitHub (a sign-in is matched by its exact identity, never by email). */}
       <p className="rv-auth-message" data-testid="no-company-github">{NO_COMPANY_GITHUB_WORDS}</p>
     </AuthStage>
