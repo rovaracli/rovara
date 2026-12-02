@@ -7,7 +7,7 @@ import {
   DESIGN_REVIEW_APPROVALS_MAX, DESIGN_REVIEW_EARLIER_MAX, DESIGN_REVIEW_REVIEWERS_MAX, DESIGN_REVIEW_ROUNDS_MAX, CODE_CITATION_UNCHECKED, DESIGN_SECTIONS, DESIGN_SOURCE_ONLY_LABEL, designFindingIsSourceOnly, FILES_READ_LABEL, codeCitationInPacket, codeCitationLinkPath, designFindingRaisedBefore, designReasonPhrase, designReviewDisagreements, inputProofSentence, resolutionOf,
   type CitablePacketItem, type DesignCitation, type DesignDisagreementKind, type DesignFinding, type DesignQuestion, type DesignReason, type DesignReviewRound as StoredDesignReviewRound, type DesignReviewTier, type DesignReviewView as StoredDesignReviewView,
   type FindingResolution, type ReviewerRole,
-  DesignActionsViewSchema, WorkflowDesignReviewSchema, type DesignActionsView,
+  DesignActionsViewSchema, WorkflowDesignReviewSchema, type DesignActionsView, spentWords,
 } from "@agentx/contracts/web";
 
 // Read projection only: the engine's stored schema remains strict. Omitted money stays
@@ -81,7 +81,8 @@ const DISAGREEMENT_WORDS: Readonly<Record<DesignDisagreementKind, string>> = {
 
 /** `$1.10`, or "not available" for a value that is not a usable amount. */
 export function usdWords(value: number | undefined): string {
-  return value === undefined || !Number.isFinite(value) || value < 0 ? "not available" : `$${value.toFixed(2)}`;
+  const micros = value === undefined ? Number.NaN : Math.round(value * 1_000_000);
+  return !Number.isSafeInteger(micros) || micros < 0 ? "not available" : spentWords(micros);
 }
 
 export interface CitationLine { text: string; /** True for a code path nobody checked: Rovara only has the reviewer's word that it exists at the pinned commit. */ unchecked: boolean; /** An https link, only where `codeLinkBase` named the repository. */ href?: string | undefined }

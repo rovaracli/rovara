@@ -19,12 +19,13 @@ import { ID } from "./support/work-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 const closes: Array<() => void> = [];
 afterEach(() => { closes.splice(0).forEach(close => close()); });
-function mount(name: string, pendingLesson = false, extra: Record<string, ApiResponse> = {}) {
+function mount(name: string, pendingLesson = false, extra: Record<string, ApiResponse> = {}, admin = true) {
  const replies: Record<string, ApiResponse> = sceneReplies(unitScenes.find(scene => scene.id === "work-all")!);
  replies["/v1/app/org/spend"] = { status: 200, body: { remainingUsd: 100 } };
  // The shared TaskPane (WIRING-2) offers a sender only once the signed-in person is read.
  replies["/v1/app/me"] = { status: 200, body: meFixture() };Object.assign(replies, extra);
  const f = fakeHost(async input => pendingLesson && input.path === "/v1/app/lessons/inbox" ? new Promise(() => undefined) : replies[input.path.split("?")[0]!] ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } });
+ f.host.features.admin = admin;
  const query = createQueryClient(), nav = AppNavReaderSchema.parse(replies["/v1/app/nav"]!.body);
  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [(name === "work" ? "/app/live" : "/app/inbox") + (name === "work" ? "?task=" : "?item=") + ID.plan] });
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
@@ -116,4 +117,19 @@ it("independent lesson refresh retains facts with disabled feedback and one reco
  await act(async () => { await f.query.invalidateQueries({ queryKey: ["learned", "project", "web", "task", ID.plan] }); });
  await waitFor(() => expect(f.view.container.querySelector("[data-testid=lessons-used] fieldset[disabled]")).toBeTruthy());
  expect(screen.getByTestId("lessons-used").textContent).toContain("Log request ids");expect(screen.getAllByText(/Updated .* · Reconnecting/u)).toHaveLength(1);
+});
+
+// PRICING-CLOUD-A-1202 (D4): a plain member gets the budget banner too, from the yes-or-no read, and sees no figure.
+it("a member sees 'this month's budget is used up' from the member-safe read, never asking the admin-only one", async () => {
+ const f = mount("work", false, { "/v1/app/org/budget-status": { status: 200, body: { month: "2026-12", usedUp: true } }, "/v1/app/org/spend": { status: 403, body: { error: { code: "FORBIDDEN", message: "Only a company owner or admin can view company spending." } } } }, false);
+ expect(await screen.findByText("This month's budget is used up")).toBeTruthy();
+ expect(screen.getByText(/Ask a company administrator to raise the limit/u)).toBeTruthy();
+ expect(screen.queryByRole("link", { name: "Raise the limit" })).toBeNull();
+ expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/spend")).toBe(false);
+ expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/budget-status")).toBe(true);
+});
+it("a member whose company still has room sees no banner", async () => {
+ const f = mount("work", false, { "/v1/app/org/budget-status": { status: 200, body: { month: "2026-12", usedUp: false } } }, false);
+ await waitFor(() => expect(f.query.getQueryState(["work", "org-spend", "member"])?.status).toBe("success"));
+ expect(screen.queryByText("This month's budget is used up")).toBeNull();
 });

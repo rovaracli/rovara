@@ -1,6 +1,7 @@
 // The Cost and time report's read layer (Feature A, slice A3). What `GET /v1/app/org/report` and `GET /v1/app/org/report/features/{id}` send, read strictly: a field that is not
 // the shape makes the whole answer "unreadable" (never a half drawn table), money is whole cents (never a float of dollars), a missing number is absent (never zero), and nothing
 // here names a person. The words for the numbers (days, cents, state) and the CSV export live here too, so a test can pin each of them.
+import { spentWords } from "@agentx/contracts/web";
 import { createApiClient, type Reader } from "./client.js";
 import type { AppHost } from "../host.js";
 
@@ -164,10 +165,7 @@ export const monthStart = (now: Date): string => new Date(Date.UTC(now.getUTCFul
 
 // ---- Words for the numbers ----
 /** Whole cents as dollars. Display only: the amounts stay integers everywhere else. */
-export function dollars(cents: number): string {
-  const whole = Math.floor(cents / 100), rest = cents % 100;
-  return `$${whole.toLocaleString("en-US")}.${String(rest).padStart(2, "0")}`;
-}
+export function dollars(cents: number): string { return spentWords(cents * 10_000); }
 /** A cost, with the floor marked: "$12.00 or more" when calls could not be priced. */
 export function costWords(cents: number, floor: boolean): string { return floor ? `${dollars(cents)} or more` : dollars(cents); }
 export const coverageWords = (numbers: ReportNumbers): string | undefined => numbers.pricedTasks === undefined ? undefined : `${numbers.pricedTasks} of ${numbers.tasks} tasks have fully priced USD costs. ${numbers.foreignCurrencyTasks ?? 0} foreign currency ${(numbers.foreignCurrencyTasks ?? 0) === 1 ? "task" : "tasks"} excluded from the USD subtotal.`;

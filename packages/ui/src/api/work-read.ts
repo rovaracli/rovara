@@ -330,7 +330,12 @@ export function useWorkReads() {
    events: (id: string) => api.get(taskPath(id) + "/events", { parse: readEvents }),
    comments: (id: string) => api.get(taskPath(id) + "/comments", { parse: readComments }),
    /** What is left of the company's budget this month (Cloud's own read, contract v0 `OrgSpendSummaryAddition`); undefined when Cloud does not serve it or the company has no budget. */
-   remainingUsd: async (): Promise<number | undefined> => {
+   remainingUsd: async (admin: boolean = true): Promise<number | undefined> => {
+    // A member may not read the company's figures (they get 403): they ask the yes-or-no read, and "used up" is drawn as nothing left, with no amount, and "room left" as an amount that never trips the banner (a read may not answer undefined).
+    if (!admin) {
+     try { return await api.get("/v1/app/org/budget-status", { parse: (body: unknown) => (isRecord(body) && typeof body["usedUp"] === "boolean" ? (body["usedUp"] ? 0 : Number.POSITIVE_INFINITY) : undefined) }); }
+     catch (failure) { if (failure instanceof ApiError && ((failure.status === 404 && failure.code === "NOT_FOUND") || (failure.status === 501 && failure.code === "NOT_ON_CODE_YET"))) return undefined;throw failure; }
+    }
     try { return await api.get("/v1/app/org/spend", { parse: (body: unknown) => (isRecord(body) ? num(body["remainingUsd"]) : undefined) }); }
     catch (failure) { if (failure instanceof ApiError && ((failure.status === 404 && failure.code === "NOT_FOUND") || (failure.status === 501 && failure.code === "NOT_ON_CODE_YET"))) return undefined;throw failure; }
    },
@@ -351,4 +356,4 @@ export function useTaskPlan(id: string | undefined) { const api = useWorkReads()
 export function useTaskProof(id: string | undefined) { const api = useWorkReads();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkReads();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 export function useTaskComments(id: string | undefined) { const api = useWorkReads();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!) }); }
-export function useOrgSpend() { const api = useWorkReads();return useQuery({ queryKey: ["work", "org-spend"], retry: false, queryFn: api.remainingUsd }); }
+export function useOrgSpend(admin: boolean = true) { const api = useWorkReads();return useQuery({ queryKey: admin ? ["work", "org-spend"] : ["work", "org-spend", "member"], retry: false, queryFn: () => api.remainingUsd(admin) }); }

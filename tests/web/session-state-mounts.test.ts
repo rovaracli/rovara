@@ -96,3 +96,33 @@ it("B3/R2/R3: definitive conversation refusal clears only its frozen request, ke
  expect(screen.getByRole("region", { name: "Task draft" }).textContent).toContain("Retain this comment");expect(screen.getByRole("region", { name: "Task draft" }).textContent).toContain("Not sent");
  expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/messages"))).toHaveLength(1);f.close();
 });
+
+// PRICING-CLOUD-A-1202 (D3): the pause card names the monthly limit Code says is binding, with the cost, the limit, the reset and the Money link.
+import { readFileSync } from "node:fs";
+import type { TaskMoneyV1 } from "@agentx/contracts/web";
+const pausedByCompany = () => {
+ const money = (JSON.parse(readFileSync("contracts/shared/task-money.v1.json", "utf8")) as { examples: TaskMoneyV1[] }).examples[0]!;
+ const av = <T>(value: T) => ({ state: "available" as const, value });
+ const stop: TaskMoneyV1["stop"] = { ...money.stop, bindingScope: av("company_month"), limits: [{ scope: "company_month", maximumMicros: av(500_000_000), availableMicros: av(0), heldMicros: av(0), resetAt: av("2026-12-01T00:00:00.000Z") }] };
+ const base = sessionFixture();
+ return sessionFixture({ money: { ...money, stop, spentMicros: av(4_980_000), finalMicros: av(4_980_000), estimatedMicros: av(0), awaitingUsageMicros: av(0) }, cost: { ...base.cost, paused: { scope: "company budget" } } });
+};
+it("F1/R4: a pause under the company's monthly limit says whose limit, how much, when it resets, and links an admin to raise it", async () => {
+ const f = mount(pausedByCompany());
+ await screen.findByRole("region", { name: "Task budget pause" });
+ expect(screen.getByText(/your company's monthly limit was reached|A monthly limit for your company refused/)).toBeTruthy();
+ expect(screen.getByText("$4.98 spent on this task so far")).toBeTruthy();
+ expect(screen.getByText("$500.00 a month")).toBeTruthy();
+ expect(screen.getByText("The limit starts again on December 1 (UTC)")).toBeTruthy();
+ expect(screen.getByRole("link", { name: "Raise the limit in Money" }).getAttribute("href")).toBe("/app/admin/ai-spending");
+ expect(screen.queryByText(/does not name a monthly-limit refusal/)).toBeNull();
+ f.close();
+});
+it("F1/R4: a member whose task is paused by the company's limit is told to ask an administrator, with no link", async () => {
+ const f = mount(pausedByCompany());
+ f.host.features.admin = false;
+ await screen.findByRole("region", { name: "Task budget pause" });
+ expect(screen.queryByRole("link", { name: "Raise the limit in Money" })).toBeNull();
+ expect(screen.getByText("Ask a company administrator to raise this limit.")).toBeTruthy();
+ f.close();
+});

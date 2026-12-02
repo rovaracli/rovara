@@ -5,7 +5,7 @@
 // company, person and task, across tabs and reloads, until a read proves what happened; Check only reads and never sends again.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { taskMoneyValue } from "@agentx/contracts/web";
+import { limitWords, taskMoneyValue } from "@agentx/contracts/web";
 import type { ReadSession } from "./SessionHeader.js";
 import { useAppHost } from "../../host.js";
 import { ApiError } from "../../api/errors.js";
@@ -35,7 +35,7 @@ const CONFIDENCE = { HIGH: "High", MEDIUM: "Medium", LOW: "Low", UNKNOWN: "Unkno
 /** Code's refusal when the feedback changed between the card and the press (core-host FEEDBACK_CHANGED_SINCE_CARD). */
 const FEEDBACK_CHANGED = "The feedback changed since this card; a new review is starting.";
 const STALE_WORDS = "The feedback or your permissions changed. Rovara is reading it again; nothing was sent.";
-const usd = (micros: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(micros / 1_000_000);
+const usd = limitWords;
 const pullWords = (session: ReadSession): string => {
  const pulls = session.body.kind === "task" ? session.body.task.pullRequests ?? [] : [];
  return pulls.length === 1 && pulls[0]!.number !== undefined ? "pull request #" + String(pulls[0]!.number) : pulls.length > 1 ? String(pulls.length) + " pull requests" : "the pull request";

@@ -40,7 +40,7 @@ const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRun
  */
 export function WorkPreviewScreen() { return <MantineDesktopArea><QueueActions><WorkPreviewContent /></QueueActions></MantineDesktopArea>; }
 function WorkPreviewContent() {
- const host = useAppHost(), navigate = useNavigate(), [params, setParams] = useSearchParams(), tasks = useWorkTasks(), involved = useInvolvedTasks(), decisions = useDecisions(), inbox = useLessonInbox(), spend = useOrgSpend(), now = useNow();
+ const host = useAppHost(), navigate = useNavigate(), [params, setParams] = useSearchParams(), tasks = useWorkTasks(), involved = useInvolvedTasks(), decisions = useDecisions(), inbox = useLessonInbox(), spend = useOrgSpend(host.kind === "web" && host.features.admin), now = useNow();
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptInvolved = servedReadState(involved), keptLessons = servedReadState(inbox), keptSpend = servedReadState(spend);
  const query = useQueryClient();
  const [searching, setSearching] = useState(false);
