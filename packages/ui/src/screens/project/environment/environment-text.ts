@@ -37,6 +37,13 @@ export function savedByWords(current: { savedAt?: string | undefined; via?: stri
  const when = current?.savedAt === undefined || !Number.isFinite(Date.parse(current.savedAt)) ? undefined : DAY.format(new Date(current.savedAt)), who = current?.via === undefined ? undefined : SAVED_VIA[current.via];
  return when === undefined && who === undefined ? undefined : "saved" + (who === undefined ? "" : " " + who) + (when === undefined ? "" : " on " + when);
 }
+/** What the person's latest task found when it set the project up, said beside what Get ready proved: the two are different runs and can differ. */
+export const LATEST_SETUP = {
+ ok: (title: string) => `Your latest task, "${title}", set the project up without a failed step.`,
+ failed: (title: string, failure: { stage: string; step: number; command?: string | undefined }) =>
+  `Your latest task, "${title}", could not finish setting up: ${failure.stage === "readiness" ? "project test command" : "setup step"} ${String(failure.step)}${failure.command === undefined ? "" : ` (${failure.command})`} failed. The status above comes from Get ready's own run, so the two can differ.`,
+ open: "Open that task",
+} as const;
 export const WORDS = {
  title: "Environment",
  sub: "Tasks install a repository's saved install lines before they start.",

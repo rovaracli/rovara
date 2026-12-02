@@ -840,6 +840,18 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     expect(isConfirmUrl(confirmUrl, "https://cloud.example.test")).toBe(true);
   });
 
+  it("says how the setup ended on the person's newest task, on the project page: the failed step when it did not finish, nothing when no task has started", async () => {
+    const { call, auth, code, sessionId } = await begin();
+    const overview = async () => ProjectOverviewSchema.parse(JSON.parse((await call("GET", "/v1/web/projects/payments/overview", { cookie: auth.cookie }))!.body));
+    code.setTask({ status: "RUNNING" });
+    expect((await overview()).latestSetup).toEqual({ sessionId, title: "Fix the README typo", at: "2026-11-14T10:00:00.000Z" });
+    code.setTask({ status: "RUNNING", setupFailure: { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync" } });
+    expect((await overview()).latestSetup).toEqual({ sessionId, title: "Fix the README typo", at: "2026-11-14T10:00:00.000Z", failure: { stage: "setup", step: 9, command: "uv sync" } });
+    // A task still starting has no setup result yet.
+    code.setTask({ status: "STARTING" });
+    expect((await overview()).latestSetup).toBeUndefined();
+  });
+
   it("lists the person's running sessions on the project page as Live tiles, until they end", async () => {
     const { call, auth, code, sessionId } = await begin();
     const overview = async (project: string) => ProjectOverviewSchema.parse(JSON.parse((await call("GET", `/v1/web/projects/${project}/overview`, { cookie: auth.cookie }))!.body));

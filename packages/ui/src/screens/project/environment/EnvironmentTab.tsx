@@ -15,11 +15,12 @@ import { GetReady } from "./GetReady.js";
 import { HostAsks } from "./HostAsks.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
-import { RUN_BUDGET_CENTS } from "@agentx/contracts/web";
-import { RUN, WORDS, headline } from "./environment-text.js";
+import { RUN_BUDGET_CENTS, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
+import type { z } from "zod";
+import { LATEST_SETUP, RUN, WORDS, headline } from "./environment-text.js";
 
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
-export function EnvironmentTab({ project, canEdit, canStartWork }: { project: string; canEdit: boolean; canStartWork: boolean }) {
+export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: { project: string; canEdit: boolean; canStartWork: boolean; /** How the setup ended on the person's newest task here (the project overview's `latestSetup`). */ latestSetup?: z.infer<typeof ProjectOverviewReaderSchema>["latestSetup"] }) {
  const read = useEnvironment(project), run = useEnvironmentRun(project), controls = useRunControls(project), query = useQueryClient();
  // The addresses a run asked for (the journal's hostAsks): each is shown in place with Allow / Don't allow, first on the tab, so the inbox card's "Open the setup" lands on it.
  const hostAsks = useHostAsks(project, run.data?.status === "running");
@@ -51,6 +52,9 @@ export function EnvironmentTab({ project, canEdit, canStartWork }: { project: st
       <Title order={2}>{WORDS.title}</Title>
       <Text data-testid="environment-headline">{headline(saves, data.repos.length)}</Text>
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
+      {latestSetup !== undefined && <Text size="sm" {...(latestSetup.failure === undefined ? { c: "dimmed" } : { role: "status", "data-failed": "" })} data-testid="environment-latest-setup">
+       <VisibleText text={latestSetup.failure === undefined ? LATEST_SETUP.ok(latestSetup.title) : LATEST_SETUP.failed(latestSetup.title, latestSetup.failure)} /> <Link to={"/s/" + latestSetup.sessionId}>{LATEST_SETUP.open}</Link>
+      </Text>}
       {canEdit && runServed && runReady && !running && <Text size="sm" c="dimmed" data-testid="environment-ai-cost">{RUN.costBefore(RUN_BUDGET_CENTS.run, RUN_BUDGET_CENTS.repo)}</Text>}
      </Stack>
      <Group gap="sm">

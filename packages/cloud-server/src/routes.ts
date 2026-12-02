@@ -282,10 +282,9 @@ interface HomeCard {
  * person see is left out.
  */
 /**
- * The project page's running sessions: the person's own sessions in `project` (their newest few) that are still going, read from Code
- * now, newest first. Sessions shared with them are not listed yet: Cloud indexes sessions by who started them.
+ * The person's own sessions in `project` (their newest few), each with its task read from Code now. Sessions shared with them are not listed yet: Cloud indexes sessions by who started them.
  */
-async function runningInProject(context: RouteContext, project: string) {
+async function projectTasksOf(context: RouteContext, project: string): Promise<Array<{ record: WorkSession; task: CodeTask }>> {
   const me = context.session.access.developerId;
   const records = (await context.work.startedBy(me)).filter((record) => record.project === project).slice(0, HOME_SESSIONS_READ);
   const read = await Promise.all(records.map(async (record) => {
@@ -296,9 +295,28 @@ async function runningInProject(context: RouteContext, project: string) {
       throw error;
     }
   }));
-  const running = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionRunning(entry.task));
+  return read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined);
+}
+
+/** The project page's running sessions: those of `tasks` that are still going, newest first. */
+async function runningOf(context: RouteContext, tasks: ReadonlyArray<{ record: WorkSession; task: CodeTask }>) {
+  const running = tasks.filter((entry) => sessionRunning(entry.task));
   return (await Promise.all(running.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)))))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/**
+ * How the setup ended on the person's newest task in the project (the Environment tab says it beside what Get ready proved): the step that stopped it when it did not finish, nothing more when it did.
+ * A task still starting has no result yet, so the next older one speaks; none: undefined.
+ */
+function latestSetupOf(tasks: ReadonlyArray<{ record: WorkSession; task: CodeTask }>) {
+  const newest = [...tasks].filter(({ task }) => task.status !== "STARTING").sort((a, b) => b.task.createdAt.localeCompare(a.task.createdAt))[0];
+  if (newest === undefined) return undefined;
+  const failure = newest.task["setupFailure"] as { stage?: unknown; step?: unknown; command?: unknown } | undefined;
+  const stage = failure?.stage === "readiness" ? "readiness" : "setup";
+  const step = typeof failure?.step === "number" && Number.isInteger(failure.step) && failure.step >= 1 ? failure.step : undefined;
+  const command = typeof failure?.command === "string" && failure.command.length > 0 ? failure.command.slice(0, 120) : undefined;
+  return { sessionId: newest.record.sessionId, title: newest.task.title.slice(0, 300) || "Task", at: newest.task.createdAt, ...(failure === undefined || step === undefined ? {} : { failure: { stage, step, ...(command === undefined ? {} : { command }) } }) };
 }
 
 /**
@@ -572,8 +590,9 @@ export const ROUTES: Route[] = [
       const membership = companyOf(access);
       const canEditSettings = role === "maintainer" || isCompanyAdmin(membership?.companyRole);
       // The four reads do not depend on each other: they run together, so the page waits for the slowest, not for the sum.
-      const [code, setup, knownFailing, running] = await Promise.all([codeProject(context, name), projectSetupStatusOf(context, name),
-        membership !== undefined && canEditSettings ? knownFailingOverview(context, name) : Promise.resolve(undefined), runningInProject(context, name)]);
+      const [code, setup, knownFailing, { running, latestSetup }] = await Promise.all([codeProject(context, name), projectSetupStatusOf(context, name),
+        membership !== undefined && canEditSettings ? knownFailingOverview(context, name) : Promise.resolve(undefined),
+        projectTasksOf(context, name).then(async (tasks) => ({ running: await runningOf(context, tasks), latestSetup: latestSetupOf(tasks) }))]);
       const overview = {
         project: {
           name, status: "active", ...(code === undefined ? {} : { latestRevision: code.latestRevision }),
@@ -584,6 +603,7 @@ export const ROUTES: Route[] = [
         ...(knownFailing === undefined ? {} : { knownFailing }),
         agents: [],
         running,
+        ...(latestSetup === undefined ? {} : { latestSetup }),
       };
       const parsed = ProjectOverviewReaderSchema.safeParse(overview);
       if (!parsed.success) {
