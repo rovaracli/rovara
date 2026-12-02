@@ -17,7 +17,7 @@ export interface ProductAiRead {
   /** Only a company admin connects or replaces the project's own address. */
   canConnectEndpoint: boolean;
   /** The project's own AWS Bedrock role (never the company's). */
-  bedrock: { connected: boolean; connectedAt?: number; refusedAt?: number; roleArn?: string; region?: string; models: Array<{ name: string; id: string; state: string }> };
+  bedrock: { connected: boolean; connectedAt?: number; refusedAt?: number; /** When the gateway last checked the role (Cloud's own record, older than `tests`). */ checkedAt?: number; roleArn?: string; region?: string; models: Array<{ name: string; id: string; state: string }> };
   bedrockRemovedUntil?: number;
   /** The gateway's stop for this project: absent where Cloud doesn't read it, `null` when nothing is stopped, `unknown` when it couldn't be read. */
   paused?: ProjectPause | null;
@@ -25,9 +25,14 @@ export interface ProductAiRead {
   projectLimit?: { message: string };
   companyLimit?: { message: string; reached: boolean | null };
   evalBudget: { calls: number; costMicros: number };
+  /** The last key test of each provider (AI-SETTINGS-BUILD-1202), when Cloud has recorded one: `gemini` is Google AI Studio. Absent for a provider means no test is recorded for it. */
+  tests: Partial<Record<TestedProvider, KeyTest>>;
   /** state: "current" counts at the stage hold now; "stale" (over 15 minutes) and "withdrawn" (the approver's membership changed) must be approved again. */
   evalApproval?: { selection: string; inputsDigest: string; maxCalls: number; maxCostMicros: number; model?: string; approvedAt: number; approvedByYou: boolean; state: "current" | "stale" | "withdrawn" };
 }
+export const TESTED_PROVIDERS = ["gemini", "vertex", "bedrock", "anthropic", "openai", "openrouter", "endpoint"] as const;
+export type TestedProvider = typeof TESTED_PROVIDERS[number];
+export interface KeyTest { at: number; result: "accepted" | "refused" }
 export const PROJECT_KEYED_PROVIDERS = ["anthropic", "openai", "openrouter", "endpoint"] as const;
 export type ProjectKeyedProvider = typeof PROJECT_KEYED_PROVIDERS[number];
 export interface ProviderStatus { connected: boolean; connectedAt?: number; updatedAt?: number; refusedAt?: number; removedUntil?: number }
@@ -56,6 +61,15 @@ function readProviderStatus(value: unknown): ProviderStatus {
   const a = isRecord(value) ? value : {};
   return { connected: a["connected"] === true, ...opt("connectedAt", whole(a["connectedAt"]) ? a["connectedAt"] : undefined), ...opt("updatedAt", whole(a["updatedAt"]) ? a["updatedAt"] : undefined), ...opt("refusedAt", whole(a["refusedAt"]) ? a["refusedAt"] : undefined), ...opt("removedUntil", whole(a["removedUntil"]) ? a["removedUntil"] : undefined) };
 }
+function readTests(value: unknown): ProductAiRead["tests"] {
+  const out: ProductAiRead["tests"] = {};
+  if (!isRecord(value)) return out;
+  for (const provider of TESTED_PROVIDERS) {
+    const t = value[provider];
+    if (isRecord(t) && whole(t["at"]) && (t["result"] === "accepted" || t["result"] === "refused")) out[provider] = { at: t["at"], result: t["result"] };
+  }
+  return out;
+}
 function readPause(value: unknown): ProjectPause | null | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
@@ -73,7 +87,7 @@ function readCompanyLimit(v: unknown): ProductAiRead["companyLimit"] {
 function readBedrock(value: unknown): ProductAiRead["bedrock"] {
   const b = isRecord(value) ? value : {};
   const models = (Array.isArray(b["models"]) ? b["models"] : []).filter(isRecord).filter(m => typeof m["name"] === "string" && typeof m["id"] === "string" && typeof m["state"] === "string").map(m => ({ name: m["name"] as string, id: m["id"] as string, state: m["state"] as string }));
-  return { connected: b["connected"] === true, ...opt("connectedAt", whole(b["connectedAt"]) ? b["connectedAt"] : undefined), ...opt("refusedAt", whole(b["refusedAt"]) ? b["refusedAt"] : undefined), ...opt("roleArn", typeof b["roleArn"] === "string" && b["roleArn"].length <= 2048 ? b["roleArn"] : undefined), ...opt("region", typeof b["region"] === "string" && /^[a-z0-9-]{1,32}$/u.test(b["region"]) ? b["region"] : undefined), models };
+  return { connected: b["connected"] === true, ...opt("connectedAt", whole(b["connectedAt"]) ? b["connectedAt"] : undefined), ...opt("refusedAt", whole(b["refusedAt"]) ? b["refusedAt"] : undefined), ...opt("checkedAt", whole(b["checkedAt"]) ? b["checkedAt"] : undefined), ...opt("roleArn", typeof b["roleArn"] === "string" && b["roleArn"].length <= 2048 ? b["roleArn"] : undefined), ...opt("region", typeof b["region"] === "string" && /^[a-z0-9-]{1,32}$/u.test(b["region"]) ? b["region"] : undefined), models };
 }
 export function readProductAi(body: unknown): ProductAiRead {
   if (!isRecord(body) || typeof body["project"] !== "string" || !whole(body["revision"]) || !isRecord(body["key"])) throw new Error("not product AI settings");
@@ -102,6 +116,7 @@ export function readProductAi(body: unknown): ProductAiRead {
     },
     ...opt("vertexRemovedUntil", whole(body["vertexRemovedUntil"]) ? body["vertexRemovedUntil"] : undefined),
     ...opt("vertexSetup", readVertexSetup(body["vertexSetup"])),
+    tests: readTests(body["tests"]),
     evalBudget: { calls: whole(budget["calls"]) ? budget["calls"] : 400, costMicros: whole(budget["costMicros"]) ? budget["costMicros"] : 4_000_000 },
     ...opt("evalApproval", approval),
   };

@@ -26,6 +26,7 @@ export function reply(request: ApiRequest): ApiResponse {
  if (path === '/v1/app/org/model-sources') return { status: 200, body: sources };
  if (path === '/v1/app/org/agent-models') return { status: 200, body: models };
  if (path === '/v1/app/projects/web/product-ai') return { status: 200, body: product };
+ if (path === '/v1/app/nav') return { status: 200, body: { me: { developerId: scope.developerId, name: 'Priya', orgRole: 'admin' }, org: { name: 'Acme' }, homeCount: 0, projects: [{ name: 'web', agents: [] }], shared: { agents: [], sessions: [] }, features: { localAgents: false, usage: false, admin: true, chains: false, notices: false, describe: false } } };
  throw new Error('Unallocated fixture read: ' + request.path);
 }
 export function fixtureHost(transport: (request: ApiRequest) => Promise<ApiResponse>): AppHost {

@@ -56,7 +56,7 @@ describe('G2 action authority and delivery', () => {
  it('product keys are write-only even when an answer includes extra secret fields', async () => {
   const marker = 'fixture-private-marker';
   const f = mount('/app/admin/product-ai?project=web', transport(r => r.path.includes('product-ai') ? { status: 200, body: { ...product, secret: marker, key: { ...product.key, value: marker } } } : undefined));
-  await screen.findByRole('button', { name: 'Remove key from web' }); // LAYOUT-COUPLED: Remove is on the project's row
+  await screen.findByRole('button', { name: 'Remove Google AI Studio' }); // LAYOUT-COUPLED: Remove is on the provider's line in the project's panel
   expect(document.body.innerHTML).not.toContain(marker); expect(JSON.stringify(f.client.getQueryCache().getAll().map(q => q.state.data))).not.toContain(marker);
  });
 });

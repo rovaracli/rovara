@@ -14,6 +14,7 @@
 //   COMPANY#<org_…>             INVITEREQUEST#<request id>  the invite a create request made, so a replay is refused
 //   INVITETOKEN#<sha256 hex>    INVITE                      the company and invite a link's token names (never the token)
 //   HOOKINSTALL#<sha256 hex>    INSTALL                     a Code install the policy hook answers, by a hash of its issuer
+//   COMPANY#<org_…>             KEYTEST#<project>#<provider> the last key test of a provider on a project: `at` (ms) and `result` (accepted or refused); shown on the AI for this app page
 //   COMPANY#<org_…>             TRIAL                       the company's unlocked trial and the GitHub account that unlocked it (written once, never overwritten)
 //   GITHUBTRIAL#<GitHub user id> TRIAL                      the company holding that GitHub account's one trial (first writer wins, never overwritten)
 //                                                           (these two are written together, in one transaction, or not at all: L2-8)
@@ -23,7 +24,7 @@ import { createHash } from "node:crypto";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
-  COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
+  COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, KEY_TEST_PROJECT, KEY_TEST_PROVIDERS, validKeyTest, type KeyTest, type KeyTestProvider, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
   type AgentAiChoice, type AgentAiSource, type CompanyProfile, type CompanyStore, type HookInstall, type InviteRecord, type InviteState, type PendingSettingsChange, type SpendLimit, type SpendLimitBasis, type SpendLimitKind, type SpendLimitList, type StoredSettings,
 } from "./company-store.js";
 import type { CompanySettings } from "./company-settings.js";
@@ -161,6 +162,25 @@ export class DynamoCompanyStore implements CompanyStore {
       TableName: this.table, Item: { pk: company(profile.companyId), sk: "PROFILE", companyId: profile.companyId, profile, version: expectedVersion + 1 }, ...versionCondition(expectedVersion),
     })));
     return expectedVersion + 1;
+  }
+
+  async keyTests(companyId: string, project: string): Promise<Partial<Record<KeyTestProvider, KeyTest>>> {
+    if (!COMPANY_ID.test(companyId) || !KEY_TEST_PROJECT.test(project)) throw new Error("the company or project does not read");
+    const prefix = `KEYTEST#${project}#`, out: Partial<Record<KeyTestProvider, KeyTest>> = {};
+    const page = await this.db.send(new QueryCommand({ TableName: this.table, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": company(companyId), ":prefix": prefix }, ConsistentRead: true }));
+    for (const item of page.Items ?? []) {
+      const provider = typeof item.sk === "string" ? item.sk.slice(prefix.length) : "";
+      // A row that is not exactly this company's, project's and provider's is left out: a test line is never worth a wrong one.
+      if (item.pk !== company(companyId) || item.companyId !== companyId || item.project !== project || item.provider !== provider || !(KEY_TEST_PROVIDERS as readonly string[]).includes(provider)) continue;
+      const test: unknown = { at: item.at as unknown, result: item.result as unknown };
+      if (validKeyTest(test)) out[provider as KeyTestProvider] = { at: test.at, result: test.result };
+    }
+    return out;
+  }
+
+  async putKeyTest(companyId: string, project: string, provider: KeyTestProvider, test: KeyTest): Promise<void> {
+    if (!COMPANY_ID.test(companyId) || !KEY_TEST_PROJECT.test(project) || !(KEY_TEST_PROVIDERS as readonly string[]).includes(provider) || !validKeyTest(test)) throw new Error("invalid key test");
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { pk: company(companyId), sk: `KEYTEST#${project}#${provider}`, companyId, project, provider, at: test.at, result: test.result } }));
   }
 
   async agentAi(companyId: string): Promise<AgentAiChoice | undefined> {

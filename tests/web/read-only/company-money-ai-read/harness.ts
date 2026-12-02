@@ -27,7 +27,7 @@ export function mountReal(path: string, transport: (request: ApiRequest) => Prom
  const requests: ApiRequest[] = [], client = createQueryClient();
  let context = initial;
  const identity = () => AppMeResponseSchema.parse({ developer: { id: context.developerId, name: 'Priya', orgRole: context.role }, org: { orgId: context.orgId, name: context.company, plan: 'team' }, identities: [] });
- const nav = () => AppNavSchema.parse({ me: { developerId: context.developerId, name: 'Priya', orgRole: context.role }, org: { name: context.company }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features: { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false } });
+ const nav = () => AppNavSchema.parse({ me: { developerId: context.developerId, name: 'Priya', orgRole: context.role }, org: { name: context.company }, homeCount: 0, projects: [{ name: 'web', agents: [] }], shared: { agents: [], sessions: [] }, features: { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false } });
  const host = fixtureHost(async request => {
   if (request.path === '/v1/app/me' || request.path === '/v1/app/nav') {
    // A transport that fails or garbles EVERYTHING (a 5xx or 202 window, an unreadable body, a throw) is testing the page's own reads, not the shell's identity probe: the shell then sees the scope. A deliberate 401/403/404 and a served identity are passed through.

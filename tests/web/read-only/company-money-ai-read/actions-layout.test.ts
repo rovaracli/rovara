@@ -38,29 +38,31 @@ it('AI: Change order and Change a model are in their section headers; no second 
  await screen.findByRole('combobox', { name: 'Company model' });
  expect(screen.getAllByRole('button', { name: /^Save/ }).map(button => button.textContent).filter(text => text === 'Save company model')).toHaveLength(1);
 });
-it('product AI: each key row has its own actions; the eval budget is a section of the key editor; no loose Project form; the approved eval spend is a section of the same card', async () => {
+it('product AI: each project row has one action; its panel holds the providers, the spending limit and the approved spend; the Project field is below the rows', async () => {
  mount('/app/admin/product-ai?project=web', transport);
- await screen.findByText('Key connected');
- const row = screen.getByRole('list', { name: 'Projects' });
- expect(within(row).getByRole('button', { name: 'Replace the key on web' }).textContent).toBe('Replace');
- expect(within(row).getByRole('button', { name: 'Remove key from web' }).textContent).toBe('Remove');
+ const table = await screen.findByRole('table', { name: 'Projects' });
+ expect(within(table).getByRole('button', { name: 'Manage: web' }).textContent).toBe('Manage');
  // The live page's Project field is restored below the rows (WIRING-1): not a loose form above them.
  expect(screen.getByLabelText('Project')).toBeTruthy();
- const editor = await screen.findByRole('region', { name: /product AI key/u });
- expect(within(editor).getByRole('region', { name: 'Eval budget' })).toBeTruthy();
- expect(within(editor).getByLabelText('Calls per stage')).toBeTruthy();
- expect(within(editor).getByRole('region', { name: 'Approved eval spend' })).toBeTruthy();
- expect(editor.textContent).not.toMatch(/UTC/u);
+ const panel = await screen.findByRole('region', { name: 'web' });
+ expect(within(panel).getByRole('region', { name: 'Spending limit for AI checks' })).toBeTruthy();
+ expect(within(panel).getByRole('region', { name: 'Approved eval spend' })).toBeTruthy();
+ expect(within(panel).getByTestId('line-gemini').textContent).toContain('Connected');
+ expect(panel.textContent).not.toMatch(/UTC/u);
  // The typed key is write-only: never filled in, never echoed.
- const key = within(editor).getByLabelText<HTMLInputElement>('Replace the key');
+ fireEvent.click(within(panel).getByRole('button', { name: 'Replace Google AI Studio' }));
+ const key = await within(panel).findByLabelText<HTMLInputElement>('Replace the key');
  expect(key.type).toBe('password'); expect(key.value).toBe(''); expect(key.autocomplete).toBe('new-password');
 });
-it('a project with no key shows Add a key on its row', async () => {
+it('a project with no provider shows Add a provider on its row, and the panel asks which one with nothing chosen', async () => {
  mount('/app/admin/product-ai', async r => r.path === '/v1/app/projects/web/product-ai' ? { status: 200, body: { ...(reply(r).body as object), key: { connected: false } } } : transport(r));
- const add = await screen.findByRole('button', { name: 'Add a key to web' });
- expect(screen.queryByRole('button', { name: 'Remove key from web' })).toBeNull();
+ const add = await screen.findByRole('button', { name: 'Add a provider: web' });
+ expect(screen.queryByRole('button', { name: /^Manage: web/ })).toBeNull();
  fireEvent.click(add);
- await waitFor(() => expect(screen.getByRole('region', { name: 'Add a product AI key to web' })).toBeTruthy());
+ const panel = await screen.findByRole('region', { name: 'Add an AI provider to web' });
+ await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('radio'));
+ expect(within(panel).getAllByRole('radio')).toHaveLength(7);
+ expect(within(panel).getAllByRole('radio').filter(radio => radio.getAttribute('aria-checked') === 'true')).toHaveLength(0);
 });
 it('a legacy address hash focuses its section on the rebuilt AI page', async () => {
  mount('/app/admin/ai-spending#ai-connections', transport);
@@ -72,9 +74,9 @@ it('AI: Change a model is not drawn when the models read does not say the person
  await screen.findByRole('button', { name: 'Change order' });
  expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
 });
-it('product AI: a row whose key state is not read draws no Replace, Remove or Add a key', async () => {
+it('product AI: a row whose status is not read draws no Manage, Fix or Add a provider', async () => {
  mount('/app/admin/product-ai', async r => r.path === '/v1/app/projects/web/product-ai' ? { status: 200, body: { ...(reply(r).body as object), key: {}, vertex: {} } } : transport(r));
- const list = await screen.findByRole('list', { name: 'Projects' });
+ const list = await screen.findByRole('table', { name: 'Projects' });
  await waitFor(() => expect(within(list).queryByText('Reading…')).toBeNull());
  expect(within(list).queryAllByRole('button')).toHaveLength(0);
 });
@@ -171,9 +173,11 @@ it('live parity: every control of the live page\'s Approved eval spend section i
  const { AppHostProvider } = await import('../../../../packages/ui/src/host.js');
  const { ProjectScopeContext } = await import('../../../../packages/ui/src/screens/admin/admin-context.js');
  const { fixtureHost } = await import('./fixtures.js');
+ const { ThemeProvider } = await import('../../../../packages/ui/src/theme.js');
+ const { MantineAppearance } = await import('../../../../packages/ui/src/design/MantineAppearance.js');
  const body = { ...(reply({ method: 'GET', path: '/v1/app/projects/web/product-ai' }).body as object), evalApproval: approved };
  const host = fixtureHost(async () => ({ status: 200, body }));
- const view = render(h(AppHostProvider, { host, children: h(QueryClientProvider, { client: createQueryClient() }, h(ProjectScopeContext.Provider, { value: scope }, h(live.ProductAiProject, { project: 'web' }))) }));
+ const view = render(h(AppHostProvider, { host, children: h(QueryClientProvider, { client: createQueryClient() }, h(ProjectScopeContext.Provider, { value: scope }, h(ThemeProvider, { host, children: h(MantineAppearance, null, h(live.ProductAiProject, { project: 'web' })) }))) }));
  await screen.findByRole('button', { name: 'Approve eval spend' });
  const names = (root: ParentNode) => [...root.querySelectorAll('label')].map(l => l.textContent).concat([...root.querySelectorAll('button')].map(b => b.textContent ?? '')).filter(text => /Question selection|Inputs digest|Most calls|Most spend|Model \(optional\)|Approve eval spend|Withdraw approval/u.test(text ?? ''));
  const liveNames = names(document.body).sort(); view.unmount();

@@ -17,6 +17,8 @@ import { PageHeader } from "../../../design/PageHeader.js";
 import { TextField } from "../../../design/TextField.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ProjectProviders } from "./ProjectProviders.js";
+import { AI_PROVIDERS, type ProviderId } from "./providers.js";
+import { refusalCodeOf, type RefusalCode } from "./refusals.js";
 import { isVertexRefusalReason, type VertexRefusalReason } from "./vertex-guide.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
 import { AdminSection, NotConnected } from "../parts.js";
@@ -45,7 +47,14 @@ export function ProductAiProject({ project }: { project: string }) {
  return <ReadSection read={read} label={`Product AI for ${project}`}>{settings => <Settings settings={settings} reload={() => { void read.refetch(); }} />}</ReadSection>;
 }
 
-export type ProductAiNotice = { ok: boolean; text: string; reason?: VertexRefusalReason } | undefined;
+export type ProductAiNotice = { ok: boolean; text: string; reason?: VertexRefusalReason; /** One of the five refusals the page explains (refusals.tsx), with the provider it was about. */ refusal?: { code: RefusalCode; provider: ProviderId }; /** What the change was, for a key connect or replace and a removal. */ change?: { provider: ProviderId; kind: "saved" | "removed" } } | undefined;
+/** The provider a change is about, from the route it goes to and its body (`gemini` when a key change names none: an older page's body). */
+export function providerOfChange(where: string, body: Record<string, unknown>): ProviderId | undefined {
+ const tail = where.split("/").pop();
+ if (tail === "vertex" || tail === "bedrock" || tail === "endpoint") return tail;
+ if (tail !== "key") return undefined;
+ return typeof body["provider"] === "string" ? AI_PROVIDERS.find(p => p.id === body["provider"])?.id : "gemini";
+}
 export type ProductAiSend = (method: "PUT" | "DELETE", where: string, body: Record<string, unknown>, done: string) => Promise<void>;
 /**
  * The one product-key change: a request id, the revision that was read, the body, and what to say on success or refusal. One press sends one change.
@@ -58,10 +67,12 @@ export function useProductAiSend(project: string, revision: number, reload: () =
   setBusy(true); setNotice(undefined);
   try {
    await api.sendAnswer(method, where, { requestId: crypto.randomUUID(), expectedRevision: revision, ...body }, { parse: answer => answer }, { retry: "never" });
-   setNotice({ ok: true, text: done });
+   const changed = providerOfChange(where, body);
+   setNotice({ ok: true, text: done, ...(changed === undefined ? {} : { change: { provider: changed, kind: method === "DELETE" ? "removed" as const : "saved" as const } }) });
    await query.invalidateQueries({ queryKey: ["admin", "lane-c", queryName] }); reload();
   } catch (error) {
-   setNotice({ ok: false, text: error instanceof ApiError ? error.message : "Couldn't save that. Try again.", ...(error instanceof ApiError && isVertexRefusalReason(error.reason) ? { reason: error.reason } : {}) });
+   const code = error instanceof ApiError ? refusalCodeOf(error.reason) : undefined, provider = providerOfChange(where, body);
+   setNotice({ ok: false, text: error instanceof ApiError ? error.message : "Couldn't save that. Try again.", ...(error instanceof ApiError && isVertexRefusalReason(error.reason) ? { reason: error.reason } : {}), ...(code !== undefined && provider !== undefined ? { refusal: { code, provider } } : {}) });
   } finally { setBusy(false); }
  };
  return { busy, notice, setNotice, send };

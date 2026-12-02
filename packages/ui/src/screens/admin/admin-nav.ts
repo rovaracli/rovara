@@ -33,8 +33,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
  { id: "connections", label: "Connections", blurb: "Where Rovara reads code, talks to your team and gets AI.", tabs: [
   { id: "connections", label: "Connections", to: `${A}/connections` },
   { id: "ai", label: "AI and spending", to: `${A}/ai-spending` },
-  { id: "product-ai", label: "AI for this app", to: `${A}/product-ai` },
  ] },
+ { id: "product-ai", label: "AI for this app", blurb: "The AI your apps call while Rovara runs or tests them, one project at a time.", tabs: [{ id: "product-ai", label: "AI for this app", to: `${A}/product-ai` }] },
  { id: "audit", label: "Audit log", blurb: "Who did what, and when.", tabs: [
   { id: "events", label: "Events", to: `${A}/audit` },
   { id: "agent-runs", label: "Agent runs", to: `${A}/audit/agent-runs` },

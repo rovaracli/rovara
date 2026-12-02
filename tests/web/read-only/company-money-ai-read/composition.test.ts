@@ -103,15 +103,15 @@ describe('G2 screens are composed from the shared design system, in the approved
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.queryByRole('heading', { name: 'The model each step uses now' })).toBeNull();
  });
- it('product AI: one row per project with a status chip and its own Replace / Remove', async () => {
+ it('product AI: one row per project with all seven providers and one action', async () => {
   mount('/app/admin/product-ai');
-  await screen.findByText('Key connected');
-  const list = screen.getByRole('list', { name: 'Projects' });
-  expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-  // Each row carries its own Replace / Remove (here the key is connected); the live page's Project field (open any project by name) is below the rows (WIRING-1 restore).
+  await screen.findByTestId('summary-web');
+  const table = screen.getByRole('table', { name: 'Projects' });
+  expect(within(table).getAllByRole('row')).toHaveLength(2); // the heading row and one project
+  // Each row has one action (here the key is connected, so Manage); the live page's Project field (open any project by name) is below the rows (WIRING-1 restore).
   expect(screen.getByLabelText('Project')).toBeTruthy(); expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
-  expect(within(list).getByRole('button', { name: 'Replace the key on web' })).toBeTruthy();
-  expect(within(list).getByRole('button', { name: 'Remove key from web' })).toBeTruthy();
+  expect(within(table).getByRole('button', { name: 'Manage: web' })).toBeTruthy();
+  expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Project', 'Bedrock', 'Anthropic', 'OpenAI', 'OpenRouter', 'AI Studio', 'Vertex AI', 'Other address', 'Action']);
  });
 });
 
@@ -124,9 +124,9 @@ it('empty source order has no saved version and uses Connected consistently', as
 });
 it('product status does not claim test outcomes, and says no unexplained lines on a row', async () => {
  mount('/app/admin/product-ai');
- await screen.findByText('Key connected');
+ await screen.findByTestId('summary-web');
  expect(screen.queryByText('Test results are not shown here.')).toBeNull();
  expect(screen.queryByText(/^Eval budget: /u)).toBeNull();
- expect(screen.getByText('Connected: Google AI Studio')).toBeTruthy();
+ expect(screen.getByTestId('summary-web').textContent).toBe('1 connected');
  expect(screen.queryByText(/Whether a test passes/u)).toBeNull();
 });

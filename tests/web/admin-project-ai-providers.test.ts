@@ -15,6 +15,7 @@ import { parseProjectEndpointModels, readProductAi } from "../../packages/ui/src
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { chooseProvider, chosenProvider } from "./support/choose-provider.js";
 
 const me = "a".repeat(64);
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
@@ -36,7 +37,7 @@ async function open(project = "web") {
  fireEvent.change(await screen.findByLabelText("Project"), { target: { value: project } });
  fireEvent.click(screen.getByRole("button", { name: "Open" }));
 }
-const choose = async (value: string) => { fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value } }); };
+const choose = chooseProvider;
 
 describe("the readers", () => {
  it("reads providers, the admin-only flag and the stop only in the shapes Cloud answers, and anything else is not a clear answer", () => {
@@ -62,15 +63,15 @@ describe("AI for this app: the project's own providers", () => {
   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base() }));
   try {
    await open();
-   const select = await screen.findByLabelText("AI provider");
-   expect([...select.querySelectorAll("option")].map(o => o.getAttribute("value") ?? "").filter(v => v !== "").sort()).toEqual(["anthropic", "bedrock", "endpoint", "gemini", "openai", "openrouter", "vertex"]);
-   expect(select).toHaveProperty("value", "");
+   const cards = await screen.findAllByRole("radio");
+   expect(cards.map(card => card.getAttribute("data-testid")?.replace("choose-", "")).sort()).toEqual(["anthropic", "bedrock", "endpoint", "gemini", "openai", "openrouter", "vertex"]);
+   expect(await chosenProvider()).toBe("");
    expect(screen.queryByLabelText("Paste the AI Studio key")).toBeNull();
   } finally { f.close(); }
  });
  it("opens on the provider that is connected", async () => {
   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base({ providers: { anthropic: { connected: true }, openai: { connected: false }, openrouter: { connected: false }, endpoint: { connected: false } } }) }));
-  try { await open(); expect(await screen.findByLabelText("AI provider")).toHaveProperty("value", "anthropic"); } finally { f.close(); }
+  try { await open(); await screen.findAllByRole("radio"); expect(await chosenProvider()).toBe("anthropic"); } finally { f.close(); }
  });
  it.each([["anthropic", "Anthropic", "sk-ant-"], ["openai", "OpenAI", "sk-proj-"], ["openrouter", "OpenRouter", "sk-or-v1-"]])("sends a %s key once with its provider, the request id and the revision, and never shows it back", async (provider, name, prefix) => {
   const sent: ApiRequest[] = [];
@@ -191,7 +192,7 @@ describe("AI for this app: Bedrock and the stop words", () => {
   for (const [paused, expectId] of [[{ source: "openrouter", scope: "project", message: words }, "paused"], [{ unknown: true }, "paused-unknown"], [null, undefined]] as const) {
    const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base({ paused }) }));
    try {
-    await open(); await screen.findByLabelText("AI provider");
+    await open(); await screen.findAllByRole("radio");
     if (expectId === undefined) { expect(screen.queryByTestId("paused")).toBeNull(); expect(screen.queryByTestId("paused-unknown")).toBeNull(); }
     else expect((await screen.findByTestId(expectId)).textContent).toContain(expectId === "paused" ? words : "Couldn't read whether AI is paused");
    } finally { f.close(); }

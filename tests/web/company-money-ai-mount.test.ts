@@ -18,7 +18,7 @@ const REAL = [
  [`/app/admin/money/report/features/${FEATURE}?range=all`, "Manage features", "Handle duplicate refunds"],
  ["/app/admin/ai-spending", "AI and spending", "fixture-model"],
  ["/app/admin/ai-spending/order", "Order of AI sources", "Your Anthropic key"],
- ["/app/admin/product-ai", "AI for this app", "Key connected"],
+ ["/app/admin/product-ai", "AI for this app", "1 connected"],
 ] as const;
 describe("the real router mounts the rebuilt company money / AI pages", () => {
  it.each(["owner", "admin"] as const)("renders every rebuilt page at its real address for an %s, through the shell and the admin layout", async role => {

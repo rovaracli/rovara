@@ -2,12 +2,15 @@
 // AI-STORES V3-5: "AI for this app" rows and editor on the live page: the project's other providers are listed and removable by name, and a company limit that is reached
 // is said on the row and in the editor. Reads only (the page draws what Cloud answers).
 import { beforeEach, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { mount } from './harness.js';
 import { product, reply, scope } from './fixtures.js';
 import type { ApiRequest } from '../../../../packages/ui/src/host.js';
+import { chooseProvider, chosenProvider } from '../../support/choose-provider.js';
 const identity = { developer: { id: scope.developerId, name: 'Priya', orgRole: 'admin' }, org: { orgId: scope.orgId, name: 'Acme', plan: 'team' }, identities: [] };
 beforeEach(() => localStorage.clear());
+// The panel opens on what is connected; the chooser opens when a person presses Add one (nothing is chosen for them).
+const addOne = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Add one' })); };
 const reached = "Your company's monthly AI limit ($100) is reached. Every project is paused until an admin raises it or the month ends.";
 const withOthers = {
  ...product, key: { connected: false }, bedrock: { connected: true, region: 'us-west-2', models: [] },
@@ -21,28 +24,33 @@ function page(requests: ApiRequest[] = []) {
   return reply(r);
  });
 }
-it('lists the project\'s other providers on its row and says a reached company limit there', async () => {
+it('says what each of the seven providers is on the project row, and a reached company limit there', async () => {
  page();
- expect((await screen.findByText('Connected: AWS Bedrock, Anthropic, OpenRouter, OpenAI-compatible address')).tagName).toBe('SPAN');
+ const row = await screen.findByTestId('row-web');
+ expect((await within(row).findByTestId('summary-web')).textContent).toBe('4 connected');
+ const cells = within(row).getAllByRole('cell').slice(1, 8).map(cell => cell.textContent);
+ expect(cells).toEqual(['connected', 'connected', 'not connected', 'connected', 'not connected', 'not connected', 'connected']);
  expect((await screen.findByTestId('row-company-limit')).textContent).toBe(reached);
 });
 it.each([
  ['OpenRouter', '/v1/app/projects/web/product-ai/key', { provider: 'openrouter' }],
- ['OpenAI-compatible address', '/v1/app/projects/web/product-ai/endpoint', {}],
+ ['Another OpenAI-compatible address', '/v1/app/projects/web/product-ai/endpoint', {}],
  ['AWS Bedrock', '/v1/app/projects/web/product-ai/bedrock', {}],
 ] as const)('removes the project\'s %s by its own route and provider', async (name, path, body) => {
  const sent: ApiRequest[] = [];
  page(sent);
- fireEvent.click(await screen.findByRole('button', { name: `Remove ${name} from web` }));
+ fireEvent.click(await screen.findByRole('button', { name: 'Manage: web' }));
+ fireEvent.click(await screen.findByRole('button', { name: `Remove ${name}` }));
  await waitFor(() => { expect(sent).toHaveLength(1); });
  expect(sent[0]).toMatchObject({ method: 'DELETE', path, body: { ...body, expectedRevision: 3 } });
 });
-it('the editor opens on a connected provider and says the project month and the reached company limit', async () => {
+it('Replace opens the chooser on that provider and the panel says the project month and the reached company limit', async () => {
  page();
- fireEvent.click(await screen.findByRole('button', { name: 'Replace the key on web' }));
+ fireEvent.click(await screen.findByRole('button', { name: 'Manage: web' }));
+ fireEvent.click(await screen.findByRole('button', { name: 'Replace AWS Bedrock' }));
  expect((await screen.findByTestId('company-limit-reached')).textContent).toBe(reached);
  expect(screen.getByTestId('project-limit').textContent).toBe('This project: $50 a month unless you change it.');
- expect(await screen.findByLabelText('AI provider')).toHaveProperty('value', 'bedrock');
+ expect(await chosenProvider()).toBe('bedrock');
 });
 
 // The live page sends every write through the action host's fence, which accepts a change only when the answer shows it (a newer revision and that provider connected
@@ -61,14 +69,14 @@ it.each([
   }
   return reply(r);
  });
- await screen.findByLabelText('AI provider');
- fireEvent.change(screen.getByLabelText('AI provider'), { target: { value: provider } });
+ await addOne();
+ await chooseProvider(provider);
  const secret = `${prefix}${'Zq'.repeat(20)}`;
  fireEvent.change(await screen.findByLabelText(label), { target: { value: secret } });
  fireEvent.click(screen.getByRole('button', { name: button }));
  await waitFor(() => { expect(sent).toHaveLength(1); });
  expect(sent[0]).toMatchObject({ method: 'PUT', path: `/v1/app/projects/web/product-ai${suffix}`, body: { provider, key: secret, expectedRevision: 3 } });
- expect((await screen.findByText('Key connected.')).getAttribute('role')).toBe('status');
+ expect((await screen.findByTestId('ai-announce')).textContent).toContain(`${_name} connected to web.`);
  expect(document.body.innerHTML).not.toContain(secret);
 });
 
@@ -83,13 +91,13 @@ it('connects the project\'s OpenAI-compatible address from the editor: the fence
   }
   return reply(r);
  });
- fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'endpoint' } });
+ await addOne(); await chooseProvider('endpoint');
  fireEvent.change(await screen.findByLabelText('Address (https, port 443)'), { target: { value: 'https://litellm.example.com/v1' } });
  fireEvent.change(screen.getByLabelText('Key'), { target: { value: `llm-${'k'.repeat(20)}` } });
  fireEvent.change(screen.getByLabelText('Models, one per line'), { target: { value: 'our-coder = $3 / $15' } });
  fireEvent.click(screen.getByRole('button', { name: 'Connect address' }));
  await waitFor(() => { expect(sent).toHaveLength(1); });
- expect((await screen.findByText('Address connected.')).getAttribute('role')).toBe('status');
+ expect((await screen.findByTestId('ai-announce')).textContent).toContain('connected to web.');
 });
 
 // The live page keeps a pending-action entry in the browser's storage so a press whose outcome is unknown is never replayed. That entry must never hold what is private: an address,
@@ -103,15 +111,15 @@ it('keeps only what shows the press, never an address, key, role or header', () 
 });
 
 it.each([
- ['endpoint', () => { fireEvent.change(screen.getByLabelText('AI provider'), { target: { value: 'endpoint' } }); }],
- ['bedrock', () => { fireEvent.change(screen.getByLabelText('AI provider'), { target: { value: 'bedrock' } }); }],
+ ['endpoint', async () => { await chooseProvider('endpoint'); }],
+ ['bedrock', async () => { await chooseProvider('bedrock'); }],
 ] as const)('an unconfirmed %s save leaves nothing private in the browser\'s storage', async (which, pick) => {
  mount('/app/admin/product-ai?project=web', async r => {
   if (r.path === '/v1/app/me') return { status: 200, body: identity };
   if (r.path.includes('product-ai')) return r.method === 'GET' ? { status: 200, body: { ...product, canConnectEndpoint: true } } : { status: 503, body: {} };
   return reply(r);
  });
- await screen.findByLabelText('AI provider'); pick();
+ await addOne(); await pick();
  const secret = `llm-${'k'.repeat(20)}`;
  if (which === 'endpoint') {
   fireEvent.change(await screen.findByLabelText('Address (https, port 443)'), { target: { value: 'https://litellm.example.com/v1' } });
@@ -139,7 +147,7 @@ it('makes the project\'s AWS setup command on the live page: the POST is sent, t
   if (r.path.includes('product-ai')) return { status: 200, body: product };
   return reply(r);
  });
- fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'bedrock' } });
+ await addOne(); await chooseProvider('bedrock');
  fireEvent.change(await screen.findByLabelText('Bedrock region'), { target: { value: 'us-west-2' } });
  fireEvent.change(screen.getByLabelText('Models, one per line: name = model id'), { target: { value: 'claude = us.anthropic.claude-sonnet-4-5-v1:0' } });
  fireEvent.click(screen.getByRole('button', { name: 'Make the AWS setup command' }));
@@ -161,7 +169,7 @@ it.each([['provider_unreachable'], ['provider_error']] as const)('a %s answer on
   if (r.path.includes('product-ai')) { if (r.method !== 'GET') { sent.push(r); return { status: 503, body: { error: { code: 'RUNTIME_UNAVAILABLE', message: words, reason } } }; } return { status: 200, body: { ...product, key: { connected: false } } }; }
   return reply(r);
  });
- fireEvent.change(await screen.findByLabelText('AI provider'), { target: { value: 'anthropic' } });
+ await addOne(); await chooseProvider('anthropic');
  fireEvent.change(await screen.findByLabelText('Paste the Anthropic key'), { target: { value: `sk-ant-${'Zq'.repeat(20)}` } });
  fireEvent.click(screen.getByRole('button', { name: 'Connect key' }));
  expect((await screen.findByText(words)).getAttribute('role')).toBe('alert');

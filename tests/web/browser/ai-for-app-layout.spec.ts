@@ -1,4 +1,4 @@
-// TEMPORARY (round 4): screenshots of "AI for this app" rows with 0, 1, 3 and 7 connected providers, and the Coding AI dialog, light and dark. Not committed.
+// Layout of "AI for this app": rows with 0, 1, 3 and 7 connected providers, and the Coding AI dialog, light and dark. Not committed.
 import { expect, test, type Page } from "@playwright/test";
 const OUT = process.env.SHOTS_OUT ?? "/tmp/shots";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -26,11 +26,19 @@ for (const theme of ["light", "dark"] as const) {
       await setup(page, theme, { "/projects/web/product-ai": product(n, n === 3 ? { paused: { source: "openrouter", scope: "project", message: "AI is paused for this project. One call cost more than expected on OpenRouter. Other projects are not affected." } } : {}) });
       await page.goto("/app/admin/product-ai");
       await expect(page.getByRole("heading", { name: "AI for this app" }).first()).toBeVisible();
-      await expect(page.locator(".g2-row").first()).toBeVisible();
+      const row = page.getByTestId("row-web");
+      await expect(row).toBeVisible();
+      await expect(row.getByTestId("summary-web")).toHaveText(n === 0 ? "No provider yet" : `${String(n)} connected`);
       if (OUT !== undefined) await page.screenshot({ path: `${OUT}/rows-${String(n)}-${theme}.png`, fullPage: true });
-      const width = await page.evaluate(() => { const copy = document.querySelector(".g2-row .g2-copy"); const row = document.querySelector(".g2-row"); const card = document.querySelector(".g2-rows"); return { copy: copy?.getBoundingClientRect().width ?? 0, rowRight: row?.getBoundingClientRect().right ?? 0, cardRight: card?.getBoundingClientRect().right ?? 0, overflow: Array.from(document.querySelectorAll(".g2-row *")).some((e) => (e as HTMLElement).getBoundingClientRect().right > (card?.getBoundingClientRect().right ?? 0) + 1) }; });
-      expect(width.copy).toBeGreaterThan(300);
-      expect(width.overflow).toBe(false);
+      // The table fits the page: all seven provider columns and the action are inside it, and nothing spills past its right edge.
+      const fit = await page.evaluate(() => { const table = document.querySelector("table[aria-label='Projects']"); const box = table?.getBoundingClientRect(); const wrap = table?.parentElement?.parentElement?.getBoundingClientRect(); return { cells: table?.querySelectorAll("tbody tr:first-child td").length ?? 0, columns: table?.querySelectorAll("thead th").length ?? 0, spill: box !== undefined && wrap !== undefined && box.right > wrap.right + 1, scrolls: (table?.parentElement?.parentElement as HTMLElement | null)?.scrollWidth !== (table?.parentElement?.parentElement as HTMLElement | null)?.clientWidth }; });
+      expect(fit.columns).toBe(9);
+      expect(fit.cells).toBe(9);
+      expect(fit.scrolls).toBe(false);
+      const words = await row.getByRole("cell").allTextContents();
+      expect(words.slice(1, 8).filter((word) => word === "connected")).toHaveLength(n);
+      expect(words.slice(1, 8).filter((word) => word === "not connected")).toHaveLength(7 - n);
+      await expect(row.getByRole("button")).toHaveText(n === 0 ? "Add a provider" : "Manage");
     });
   }
   test(`coding AI dialog (${theme})`, async ({ page }) => {
