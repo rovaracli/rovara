@@ -14,6 +14,7 @@ import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
 import { PlanFeatureLine } from "./PlanFeatureLine.js";
+import { DecisionProblems } from "./DecisionProblems.js";
 import { TaskMark } from "../screens/session/task-marks.js";
 import { useRegisterTaskPlanNoteSlot, useRegisterTaskChip } from "../screens/session/task-slots.js";
 import { TalkLadder } from "../screens/session/TalkParts.js";
@@ -286,6 +287,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    {taskPlan && tabs === undefined && <p className="rv-ds-meta rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</p>}
    {tabs === undefined ? taskPlan ? <ul className="rv-ds-evidence rv-decision-facts">{facts.filter(([label]) => label !== "Risk").map(([label, value], index) => <li key={index}><span>{label}</span><span className="rv-ds-meta"><VisibleText text={value} /></span></li>)}</ul> : <dl className="rv-kv-list">{facts.map(([label, value], index) => <div key={index} className="rv-kv"><dt><VisibleText text={label} /></dt><dd><VisibleText text={value} /></dd></div>)}</dl>
     : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+   {tabs === undefined && <DecisionProblems details={details} tab={undefined} skipReasons />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
    {taskPlan && tabs === undefined && approvalLockReason(undefined) !== undefined && <p className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p>}
    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
@@ -315,7 +317,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
   <p className="rv-decision-next">Next: <VisibleText text={card.next.text} /></p>
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
-  {tabs === undefined ? <Chips chips={card.evidence} /> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+  {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}

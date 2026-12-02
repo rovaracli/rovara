@@ -13,6 +13,7 @@ import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
 import { createTaskSessionApi, useSession, useSessionTimeline } from "../../api/sessions.js";
 import { useDecisions } from "../../api/decisions.js";
 import { SetupFailedContext, SetupFailureNotice } from "./SetupFailureNotice.js";
+import { TaskEndedNotice, taskEnding } from "./TaskEndedNotice.js";
 import { readTask, taskMerged, useTaskPlan, useWorkTasks, workRow, type WorkRow } from "../../api/work.js";
 import { type PlanChangeFrameFacts } from "./PlanChangeFrame.js";
 import { paths } from "../../paths.js";
@@ -256,6 +257,7 @@ function TaskPageContents() {
  // A task stopped by review findings: the owner's decision (the findings, a note, Send back to coding or Accept) is the card at the top, from the same read as "More about this task".
  const reviewAtTop = row !== undefined && !hasAnswer && row.decision === undefined && !feedbackOn && !mergeAtTop && session !== undefined && fullTask !== undefined && reviewPanelFacts(session, fullTask) !== undefined;
  const detailsOpen = row === undefined || (row.group === "you" && row.decision === undefined && !reviewAtTop) || ((row.task.workflow?.stage === "WAIT_FOR_MERGE" || row.step === "pull_request") && row.decision === undefined);
+ const ending = taskEnding(session?.status, task);
  const mergeChip: "merged" | "needs_you" | "ready_to_merge" | "checking" | "running" | "stopped" | "blocked" | "waiting_for_merge" | "waiting_for_owner" | undefined = fullTask !== undefined && taskMerged(fullTask) ? "merged" : slotChip ?? (feedbackOn ? prFeedbackPageChip(session, feedbackRefused) : undefined) ?? (row?.decision !== undefined && row.group === "you" ? "needs_you" : undefined);
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
@@ -268,7 +270,7 @@ function TaskPageContents() {
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
   {session?.status === "starting" && row !== undefined && <TaskStartReceiptView outcome={{ kind: "confirmed", request: { id: row.id, text: row.title, textKind: "task-title" }, currentPhase: "accepted", phases: [{ kind: "accepted" }] }} />}
   {session !== undefined && task !== undefined && <TalkPlanChangeHandoffView onPage={row?.decision?.card.kind === "approve_plan" && row.decision.card.status === "pending"} hideNote={planChange !== undefined} session={session} decision={!decisions.isError ? decisions.data?.find(entry => entry.card.taskId === task.taskId && entry.card.kind === "approve_plan") : undefined} origin={host.origin} read={decisions.isError || decisions.failureCount > 0 ? "unavailable" : "current"} onReload={() => { void decisions.refetch(); }} />}
-  {session !== undefined && <MoneyBanners session={session} />}{task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <p className="rv-muted rv-task-setup-line" role="status" data-testid="task-setup-evidence"><VisibleText text={task.setupRecheck} /></p>}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={task?.hasThread === true} actions={session?.you.actions} />}{session !== undefined && <MoneyBanners session={session} />}{task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <p className="rv-muted rv-task-setup-line" role="status" data-testid="task-setup-evidence"><VisibleText text={task.setupRecheck} /></p>}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
   {(row === undefined || hasAnswer) && conversation !== false && <div className="rv-task-bar">{conversation}</div>}
   {designTask !== undefined && <DesignActions task={designTask} sessionKey={designKey} />}
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}

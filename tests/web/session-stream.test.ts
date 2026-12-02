@@ -11,7 +11,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
+import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
 import { understandSession } from "./support/understand-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -204,4 +204,106 @@ it("SETUP-NOTICE-STREAM-1202 says the 'Getting the project ready' step finished 
  const clean = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { activity: PREPARE_DONE });
  expect((await screen.findByText(/Getting the project ready/u, { selector: "li" })).textContent).toBe("Getting the project ready · done");
  clean.close();
+});
+
+// TASK-ENDED-TOP-1202: a task that stopped or failed says so at the top of both views, with the reason in plain words and what to do next.
+const BLOCKED = { status: "INTERRUPTED", workflow: { ...workspaceWorkflow(), state: "BLOCKED", stage: "IMPLEMENT", blockReason: "the build step ran out of time" } };
+
+it("TASK-ENDED-TOP-1202 says 'This task stopped' above the log on the stream, with the reason and the next step", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, BLOCKED), { events: [line(1, "message", "Working on it")] });
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("This task stopped");
+ expect(notice.textContent).toContain("The build step ran out of time.");
+ expect(notice.textContent).toContain("You can try this step again, or close the task.");
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ expect(notice.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ f.close();
+});
+
+it("TASK-ENDED-TOP-1202 says 'This task failed' on the full task page too, and never offers an action the page does not have", async () => {
+ const f = mount(workspaceFixture({ status: "failed", you: { ...workspaceFixture().you, actions: [] } }, { status: "FAILED" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(screen.getAllByTestId("task-ended-notice")).toHaveLength(1);
+ expect(notice.textContent).toContain("This task failed");
+ expect(notice.textContent).toContain("Rovara didn't say why.");
+ expect(notice.textContent).toContain("Start a new task if you still need this done.");
+ expect(notice.textContent).not.toContain("retry");
+ f.close();
+});
+
+it("TASK-ENDED-TOP-1202 shows nothing on a task that is running or finished", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-ended-notice")).toBeNull();
+ f.close();
+ const done = mount(workspaceFixture({ status: "succeeded" }, { status: "SUCCEEDED" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-ended-notice")).toBeNull();
+ done.close();
+});
+
+// TASK-ERROR-WORDS-1202: a raw error code is never the message; the words are plain and the code stays in a small technical line.
+const RAW = "RUNTIME_UNAVAILABLE: the model call failed: unknown attempt 1; retry the step";
+const rawBlocked = () => ({ ...BLOCKED, workflow: { ...BLOCKED.workflow, blockReason: RAW } });
+
+it("TASK-ERROR-WORDS-1202 says 'An AI call failed.' and keeps the code in a Technical detail line", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, rawBlocked()));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("An AI call failed. You can try this step again");
+ expect(within(notice).getByTestId("task-ended-technical").textContent).toBe("Technical detail: " + RAW);
+ expect(notice.textContent.replace(RAW, "")).not.toContain("RUNTIME_UNAVAILABLE");
+ f.close();
+});
+
+it("TASK-ERROR-WORDS-1202 'Try again' sends the page's own retry, once, and is not there when the page offers no retry", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, rawBlocked()));
+ const button = await screen.findByRole("button", { name: "Try again" });
+ act(() => { button.click(); });
+ await waitFor(() => expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/retry"))).toHaveLength(1));
+ f.close();
+ const none = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["close"] } }, rawBlocked()));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+ expect(screen.getByTestId("task-ended-notice").textContent).not.toContain("try this step again");
+ none.close();
+});
+
+it("TASK-ERROR-WORDS-1202 drops an unknown code and keeps its message, and shows no technical line for a reason that has no code", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person" }, { ...BLOCKED, workflow: { ...BLOCKED.workflow, blockReason: "SOMETHING_ODD: the disk is full" } }));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("The disk is full.");
+ expect(within(notice).getByTestId("task-ended-technical").textContent).toBe("Technical detail: SOMETHING_ODD: the disk is full");
+ f.close();
+ const plain = mount(workspaceFixture({ status: "needs_person" }, BLOCKED));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByTestId("task-ended-technical")).toBeNull();
+ plain.close();
+});
+
+// FEED-WORDS-1202: the feed says "Getting the project ready · waiting to start", not "Prepare · accepted"; a plan's raw JSON sits behind "Show the plan as data".
+it("FEED-WORDS-1202 writes the feed's step and status lines in plain words", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "status", "Prepare · accepted"), line(2, "status", "Task · succeeded"), line(3, "status", "Step running."), line(4, "status", "Step failed."), line(5, "status", "Opened the pull request.")] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(6));
+ const text = within(log).getAllByRole("listitem").map(item => item.textContent ?? "").join("\n");
+ expect(text).toContain("Getting the project ready · waiting to start");
+ expect(text).toContain("Working on the task · done");
+ expect(text).toContain("This step is running.");
+ expect(text).toContain("This step failed.");
+ expect(text).toContain("Opened the pull request.");
+ expect(text).not.toMatch(/Prepare · accepted|Task · succeeded|Step running\./u);
+ f.close();
+});
+
+it("FEED-WORDS-1202 folds a plan's raw JSON behind 'Show the plan as data' and keeps the prose around it", async () => {
+ const plan = "I wrote the plan.\n\n```agentx-plan\n{\n  \"schemaVersion\": 1,\n  \"claims\": []\n}\n```\n\nIt has no claims yet.";
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "message", plan)] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(2));
+ expect(log.textContent).toContain("I wrote the plan.");
+ expect(log.textContent).toContain("It has no claims yet.");
+ expect(log.textContent).not.toContain("schemaVersion");
+ fireEvent.click(within(log).getByRole("button", { name: "Show the plan as data" }));
+ expect(log.textContent).toContain("schemaVersion");
+ f.close();
 });

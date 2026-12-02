@@ -6,11 +6,13 @@ import { createContext, createElement, useContext, useEffect, useRef, useState, 
 type TaskChip = "ready_to_merge" | "checking" | undefined;
 /** "Continue in my tool" is a task-level action drawn inside "Task actions" (mock 4d). TaskActions owns its guarded handler; this only carries the menu entry to the menu. */
 export type TaskContinueEntry = { disabled: boolean; onSelect: () => void; /** A short visible reason the entry is blocked (DEC 254zzz374: a plan waiting at plan review says "approve the plan first"). */ reason?: string };
-type Slots = { continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
+/** "Retry" is a task-level action SessionControls owns (its pins, saved request and lock). This only carries a handle to it, so a notice on the page can offer "Try again" with the same handler. */
+export type TaskRetryEntry = { disabled: boolean; onSelect: () => void };
+type Slots = { retryEntry: TaskRetryEntry | undefined; setRetryEntry: (entry: TaskRetryEntry | undefined) => void; continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
 const TaskSlots = createContext<Slots | undefined>(undefined);
 export function TaskSlotsProvider({ children }: { children: ReactNode }) {
- const [continueEntry, setContinueEntry] = useState<TaskContinueEntry>(), [planNote, setPlanNote] = useState<HTMLElement | null>(null), [stop, setStop] = useState<HTMLElement | null>(null), [chip, setChip] = useState<TaskChip>(undefined), [feedbackRefused, setFeedbackRefused] = useState(false);
- return createElement(TaskSlots.Provider, { value: { continueEntry, setContinueEntry, planNote, setPlanNote, stop, setStop, chip, setChip, feedbackRefused, setFeedbackRefused } }, children);
+ const [retryEntry, setRetryEntry] = useState<TaskRetryEntry>(), [continueEntry, setContinueEntry] = useState<TaskContinueEntry>(), [planNote, setPlanNote] = useState<HTMLElement | null>(null), [stop, setStop] = useState<HTMLElement | null>(null), [chip, setChip] = useState<TaskChip>(undefined), [feedbackRefused, setFeedbackRefused] = useState(false);
+ return createElement(TaskSlots.Provider, { value: { retryEntry, setRetryEntry, continueEntry, setContinueEntry, planNote, setPlanNote, stop, setStop, chip, setChip, feedbackRefused, setFeedbackRefused } }, children);
 }
 export const useTaskStopSlot = (): HTMLElement | null => useContext(TaskSlots)?.stop ?? null;
 export const useRegisterTaskStopSlot = (): ((element: HTMLElement | null) => void) | undefined => useContext(TaskSlots)?.setStop;
@@ -37,4 +39,17 @@ export function useRegisterTaskContinue(entry: { disabled: boolean; onSelect: ()
   register({ disabled, ...(reason === undefined ? {} : { reason }), onSelect: () => { latest.current?.(); } });
   return () => { register(undefined); };
  }, [register, offered, disabled, reason]);
+}
+
+/** The page's retry handle, when its controls offer Retry. */
+export const useTaskRetryEntry = (): TaskRetryEntry | undefined => useContext(TaskSlots)?.retryEntry;
+/** SessionControls registers its own retry handler; the handle always calls the latest handler and is withdrawn when Retry is not offered. */
+export function useRegisterTaskRetry(entry: TaskRetryEntry | undefined): void {
+ const register = useContext(TaskSlots)?.setRetryEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect;
+ useEffect(() => { latest.current = onSelect; });
+ useEffect(() => {
+  if (register === undefined || !offered) return;
+  register({ disabled, onSelect: () => { latest.current?.(); } });
+  return () => { register(undefined); };
+ }, [register, offered, disabled]);
 }

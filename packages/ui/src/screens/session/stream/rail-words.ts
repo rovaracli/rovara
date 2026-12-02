@@ -19,6 +19,21 @@ export function statusWords(status: string): string {
  return STATUS_NAMES[lower] ?? lower.replace(/[_-]+/gu, " ");
 }
 
+const STEP_STATUS = /^([A-Za-z][\w ]*?) · (accepted|queued|running|succeeded|failed|cancelled|canceled)$/iu;
+const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|canceled)\.$/iu;
+/**
+ * A line of the task's own timeline in plain words: "Prepare · accepted" reads "Getting the project ready · waiting to start", "Task · succeeded" reads "Working on the task · done",
+ * and "Step running." reads "This step is running." Any other line is returned as it was.
+ */
+export function plainEventText(text: string): string {
+ const named = STEP_STATUS.exec(text.trim());
+ if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!);
+ const alone = STEP_ALONE.exec(text.trim());
+ if (alone === null) return text;
+ const status = alone[1]!.toLowerCase();
+ return status === "failed" ? "This step failed." : "This step is " + statusWords(status) + ".";
+}
+
 /** A note Rovara wrote for its engineers (what it could or could not read of the repository), not for the person: it stays behind a "Technical note" fold. */
 export const isTechnicalNote = (text: string): boolean => /\bbase commit\b|\bcontext file\b|\brule files\b/iu.test(text);
 
@@ -33,13 +48,16 @@ export function plainNote(text: string): string {
 /** One part of an agent's message: prose to read, or a block (a plan as JSON, a long listing) that stays folded behind its label. */
 export type MessagePart = { kind: "prose"; text: string } | { kind: "folded"; label: string; text: string };
 const FENCE = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/gu;
-const foldLabel = (info: string): string => (/^agentx-plan\b/iu.test(info.trim()) ? "The plan, as the agent wrote it" : /^agentx-/iu.test(info.trim()) ? "What the agent wrote for Rovara" : "Code the agent wrote");
+/** The label of a folded plan: its raw JSON is for engineers, so the person opens it on purpose. */
+export const PLAN_AS_DATA = "Show the plan as data";
+const PLAN_KEYS = /"(?:claims|tasks|schemaVersion)"\s*:/u;
+const foldLabel = (info: string): string => (/^agentx-plan\b/iu.test(info.trim()) ? PLAN_AS_DATA : /^agentx-/iu.test(info.trim()) ? "What the agent wrote for Rovara" : "Code the agent wrote");
 /**
  * An agent's message split so what the person reads is prose: a fenced block of more than one line (the plan's JSON above all) folds behind a label, and a message that is only JSON folds whole.
  * A short code block (one line) stays where it is.
  */
 export function messageParts(text: string): MessagePart[] {
- if (/^\s*[{[]/u.test(text) && text.trim().length > 120 && !text.includes("```")) return [{ kind: "folded", label: "What the agent wrote for Rovara", text }];
+ if (/^\s*[{[]/u.test(text) && text.trim().length > 120 && !text.includes("```")) return [{ kind: "folded", label: PLAN_KEYS.test(text) ? PLAN_AS_DATA : "What the agent wrote for Rovara", text }];
  const parts: MessagePart[] = [];
  let last = 0;
  for (const match of text.matchAll(FENCE)) {

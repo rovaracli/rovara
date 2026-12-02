@@ -38,8 +38,9 @@ import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
 import { SetupFailedContext, SetupFailureNotice } from "../SetupFailureNotice.js";
+import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { splitJsonTail } from "./rail-words.js";
+import { messageParts, plainEventText, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import "./session-stream.css";
@@ -97,6 +98,7 @@ function SessionStream({ id }: { id: string }) {
 
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
+ const ending = taskEnding(session.status, task);
  const controls = <Group gap="xs">
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
@@ -104,6 +106,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <Text size="sm" c="dimmed" mt={4} mb="sm" role="status" data-testid="task-setup-evidence"><VisibleText text={task.setupRecheck} /></Text>}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
@@ -160,10 +163,15 @@ function useFollow(count: number) {
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
 function TimelineLine({ event }: { event: StreamEvent }) {
- const kind = lineKind(event), time = clockTime(event.at), { summary, details } = splitJsonTail(stripTerminalEscapes(event.text), kind, useContext(RepoNamesContext));
+ const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
+ const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
+ // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
+ const parts = kind === "message" ? messageParts(clean) : undefined, { summary, details } = splitJsonTail(plainEventText(clean), kind, useContext(RepoNamesContext));
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
-  <p><VisibleText text={summary} />{time !== undefined && <time className="rv-stream-time" dateTime={event.at}>{time}</time>}</p>
+  {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
+   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time}</p>
+    : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
   {details !== undefined && <DetailsToggle><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }
