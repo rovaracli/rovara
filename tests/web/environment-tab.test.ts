@@ -1049,3 +1049,25 @@ describe("Environment tab: a run that ends while the page is open", () => {
     vi.useRealTimers();
   });
 });
+
+describe("Environment tab: where each install line and each saved setup came from", () => {
+  it("names the true source of a line (learned, typed by a person, added by Rovara), never 'found in the repository' for one the repository does not hold", async () => {
+    const draft = (text: string, kind: string, file?: string) => ({ text, source: file === undefined ? { kind } : { kind, file } });
+    const f = mount({ run: draftFixture().repos.length === 0 ? undefined : runView("done", [runRepo("api", "ready", { draft: { install: [draft("npm ci", "scan", "package-lock.json"), draft("pip install -r r.txt", "learned"), draft("make deps", "person"), draft("apt-get update", "agent"), draft("npm run odd", "mystery")], checks: [] } })]) });
+    const lines = (await screen.findByTestId("run-draft-api")).textContent;
+    expect(lines).toContain("npm ci found in package-lock.json");
+    expect(lines).toContain("pip install -r r.txt learned from an earlier task");
+    expect(lines).toContain("make deps typed by a person");
+    expect(lines).toContain("apt-get update added by Rovara while getting ready");
+    expect(lines).toContain("npm run odd source not recorded");
+    expect(lines).not.toContain("learned from an earlier taskfound");
+    f.close();
+  });
+
+  it("says who saved the setup and when, beside Code's 'saved earlier' count", async () => {
+    const report = { headline: "", validation: [{ repo: "api", install: "passed", checks: { passed: 1, failed: 0, slow: 0, notRun: 0, total: 1 }, cleanCopy: "checked", sources: "9 saved earlier" }], actionRequired: [] };
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { report }), view: { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 3, ["npm ci"]), via: "auto_save", savedAt: "2026-11-28T09:00:00.000Z" } }] } });
+    expect((await screen.findByTestId("run-report-saved-api")).textContent).toBe("Setup saved by Rovara on its own after a task on Nov 28, 2026.");
+    f.close();
+  });
+});

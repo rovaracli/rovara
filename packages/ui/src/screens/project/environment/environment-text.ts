@@ -18,12 +18,24 @@ export function headline(saved: number, total: number): string {
  if (saved === total) return total === 1 ? "This repository has a saved setup." : `All ${String(total)} repositories have a saved setup.`;
  return `${String(saved)} of ${String(total)} repositories have a saved setup.`;
 }
-/** Where a suggested line came from: Cloud's labels for the two kinds Code names, with Code's file; any other kind is just "found in the repository". */
+/** Where a suggested line came from, by the kind Code names (scan, ci, agent, person, learned): a repository file, the CI setup, added by Rovara while it got ready, typed by a person, or learned from earlier tasks. A kind not named here says so, never "found in the repository". */
 export function sourceWords(source: { kind: string; file?: string | undefined } | undefined): string {
  const file = source?.file;
- if (source?.kind === "ci") return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
- if (source?.kind === "agent") return "added by Rovara while getting ready";
- return file === undefined ? "found in the repository" : `found in ${file}`;
+ switch (source?.kind) {
+  case "ci": return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
+  case "agent": return "added by Rovara while getting ready";
+  case "person": return "typed by a person";
+  case "learned": return "learned from an earlier task";
+  case "scan": return file === undefined ? "found in the repository" : `found in ${file}`;
+  default: return file === undefined ? "source not recorded" : `found in ${file}`;
+ }
+}
+const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const SAVED_VIA: Readonly<Record<string, string>> = { person: "by a person", session: "by Rovara while getting ready", auto_save: "by Rovara on its own after a task", cli: "from the command line" };
+/** When and how a repository's setup was saved, from the saved revision (`via` is Code's word: person, session, auto_save, cli). Undefined when the revision says neither. */
+export function savedByWords(current: { savedAt?: string | undefined; via?: string | undefined } | undefined): string | undefined {
+ const when = current?.savedAt === undefined || !Number.isFinite(Date.parse(current.savedAt)) ? undefined : DAY.format(new Date(current.savedAt)), who = current?.via === undefined ? undefined : SAVED_VIA[current.via];
+ return when === undefined && who === undefined ? undefined : "saved" + (who === undefined ? "" : " " + who) + (when === undefined ? "" : " on " + when);
 }
 export const WORDS = {
  title: "Environment",

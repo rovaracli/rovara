@@ -10,7 +10,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
-import { RUN, RUN_TONE, WORDS, sourceWords } from "./environment-text.js";
+import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords } from "./environment-text.js";
 import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
@@ -141,7 +141,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
     </Paper>;
    })}</Stack>
    {canEdit && <MessageBox project={project} view={view} />}
-   {view.report !== undefined && !running && <ReportBlock report={view.report} />}
+   {view.report !== undefined && !running && <ReportBlock report={view.report} saved={new Map(env.repos.flatMap(one => { const words = savedByWords(one.current); return words === undefined ? [] : [[one.repo, words] as const]; }))} />}
    {canEdit && <ContinueBar view={view} disabled={disabled || continuing} pending={continuing && continuingRepo === undefined} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>
