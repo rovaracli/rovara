@@ -18,6 +18,8 @@ export interface PlanPick {
  note: string;
  /** The person ticked "raise the run limit". */
  limitAgreed: boolean;
+ /** The person ticked "I accept that these parts are left out" (a plan that lists parts under "Not in this plan"). */
+ leftOutAccepted: boolean;
 }
 
 /** The plan fields an approve carries (every one optional; absent means "as the document has it"). */
@@ -27,6 +29,7 @@ export interface ApproveExtras {
  includedCommentIds?: string[];
  note?: string;
  acknowledgedRunLimitUsd?: number;
+ acknowledgedNotInPlan?: true;
 }
 
 /** The card's run limit as the card shows it, and whether approving raises it (a raise asks for a tick; no limit yet counts as a raise). */
@@ -39,6 +42,7 @@ export function initialPick(choices: DecisionPlanChoices | undefined): PlanPick 
   comments: new Set((choices?.openComments ?? []).map(comment => comment.id)),
   note: "",
   limitAgreed: false,
+  leftOutAccepted: false,
  };
 }
 
@@ -64,6 +68,22 @@ export function approveWaitsForLimit(card: { kind: string; runLimit?: unknown },
  return limit !== undefined && limit.raises && !pick.limitAgreed;
 }
 
+/** The card kinds that take `acknowledgedNotInPlan` on approve (Code's `DECISION_NOT_IN_PLAN_KINDS`; Cloud's copy of Code's card contract predates it, so the kind list is kept here). */
+const DECISION_NOT_IN_PLAN_KINDS: readonly string[] = ["approve_plan"];
+
+/** What a coding plan's card says the plan leaves out of the request, or undefined (any other card, or a plan that covers every ask). */
+export function leftOutOf(card: { kind: string; notInPlan?: unknown }): readonly string[] | undefined {
+ const listed = card.notInPlan;
+ if (!DECISION_NOT_IN_PLAN_KINDS.includes(card.kind) || !Array.isArray(listed)) return undefined;
+ const lines = listed.filter((line): line is string => typeof line === "string" && line !== "");
+ return lines.length === 0 ? undefined : lines;
+}
+
+/** Whether Approve must wait: the plan leaves parts of the request out and the person has not accepted that. The broker refuses the approval without it, whoever asks. */
+export function approveWaitsForLeftOut(card: { kind: string; notInPlan?: unknown }, pick: PlanPick): boolean {
+ return leftOutOf(card) !== undefined && !pick.leftOutAccepted;
+}
+
 /** The note as it is sent: control and hidden characters taken out (line breaks kept), trimmed and cut at the contract's limit; undefined when nothing is left. */
 export function cleanNote(text: string): string | undefined {
  const kept = Array.from(text.replace(/\r\n?/gu, "\n").replace(/[\p{Cc}\p{Cf}]/gu, character => (character === "\n" ? character : ""))).slice(0, DECISION_PLAN_NOTE_MAX).join("").trim();
@@ -85,7 +105,7 @@ export function commentsAreAllListed(choices: DecisionPlanChoices): boolean {
  * What an approve of this card sends for the person's picks. Only fields the card's kind takes are ever built (the broker refuses the others, never drops them): answers, comments and a note on a plan,
  * requirements or design card; optional checks on a coding plan only; the run limit on a coding plan only.
  */
-export function approveExtras(card: { kind: string; runLimit?: unknown }, choices: DecisionPlanChoices | undefined, pick: PlanPick): ApproveExtras {
+export function approveExtras(card: { kind: string; runLimit?: unknown; notInPlan?: unknown }, choices: DecisionPlanChoices | undefined, pick: PlanPick): ApproveExtras {
  const out: ApproveExtras = {};
  if (DECISION_PLAN_CHOICE_KINDS.includes(card.kind)) {
   if (choices !== undefined) {
@@ -106,6 +126,7 @@ export function approveExtras(card: { kind: string; runLimit?: unknown }, choice
  }
  const limit = runLimitOf(card);
  if (limit !== undefined && (!limit.raises || pick.limitAgreed)) out.acknowledgedRunLimitUsd = limit.proposedUsd;
+ if (leftOutOf(card) !== undefined && pick.leftOutAccepted) out.acknowledgedNotInPlan = true;
  return out;
 }
 
@@ -127,5 +148,6 @@ export function extrasAllowedFor(kind: string, extras: ApproveExtras | undefined
  }
  if (DECISION_OPTIONAL_CHECK_KINDS.includes(kind) && extras.selectedOptionalCheckIds !== undefined) out.selectedOptionalCheckIds = extras.selectedOptionalCheckIds;
  if (DECISION_RUN_LIMIT_KINDS.includes(kind) && extras.acknowledgedRunLimitUsd !== undefined) out.acknowledgedRunLimitUsd = extras.acknowledgedRunLimitUsd;
+ if (DECISION_NOT_IN_PLAN_KINDS.includes(kind) && extras.acknowledgedNotInPlan !== undefined) out.acknowledgedNotInPlan = extras.acknowledgedNotInPlan;
  return out;
 }

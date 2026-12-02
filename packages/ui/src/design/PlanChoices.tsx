@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { Checkbox, List, Text } from "@mantine/core";
 import { DECISION_APPROVE_TAKES, DECISION_PLAN_NOTE_MAX, DECISION_OPTIONAL_CHECK_KINDS } from "@agentx/contracts/web";
 import type { ReadDecision } from "../api/decisions.js";
-import { answerShown, cleanNote, commentsAreAllListed, runLimitOf, type PlanPick } from "../api/plan-pick.js";
+import { answerShown, cleanNote, commentsAreAllListed, leftOutOf, runLimitOf, type PlanPick } from "../api/plan-pick.js";
 import { VisibleText } from "./VisibleText.js";
 
 const dollars = (amount: number): string => "$" + amount.toFixed(2);
@@ -12,8 +13,8 @@ const dollars = (amount: number): string => "$" + amount.toFixed(2);
  * The choices are what the server showed with this card's digest; Approve sends only what the person changed (`approveExtras`).
  */
 export function PlanChoices({ decision, pick, onPick, disabled }: { decision: ReadDecision; pick: PlanPick; onPick: (next: PlanPick) => void; disabled: boolean }) {
- const { card, choices } = decision, limit = runLimitOf(card), id = card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
- if (choices === undefined && limit === undefined && !decision.choicesUnreadable) return null;
+ const { card, choices } = decision, limit = runLimitOf(card), leftOut = leftOutOf(card), id = card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
+ if (choices === undefined && limit === undefined && leftOut === undefined && !decision.choicesUnreadable) return null;
  const parts: ReactNode[] = [];
  if (decision.choicesUnreadable) parts.push(<p key="unreadable" className="rv-muted" data-testid="plan-choices-unreadable">Some details of this decision could not be shown. Open the details to see them.</p>);
  if (choices?.summary !== undefined) {
@@ -46,6 +47,12 @@ export function PlanChoices({ decision, pick, onPick, disabled }: { decision: Re
  if (choices !== undefined) {
   const noteId = "note-" + id;
   parts.push(<div key="note" className="rv-plan-note"><label htmlFor={noteId}>Note for Rovara (optional)</label><textarea id={noteId} rows={2} maxLength={DECISION_PLAN_NOTE_MAX} value={pick.note} disabled={disabled} onChange={event => onPick({ ...pick, note: event.target.value })} />{pick.note.trim() !== "" && cleanNote(pick.note) === undefined ? <p className="rv-muted">Only plain text goes with your decision.</p> : null}</div>);
+ }
+ if (leftOut !== undefined) {
+  parts.push(<div key="left-out" data-testid="plan-left-out"><p>Not in this plan:</p>
+   <List size="sm" withPadding>{leftOut.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List>
+   <Checkbox label="I accept that these parts are left out" checked={pick.leftOutAccepted} disabled={disabled} onChange={event => onPick({ ...pick, leftOutAccepted: event.currentTarget.checked })} />
+   {pick.leftOutAccepted ? null : <Text id={"left-out-hint-" + id} size="sm" c="dimmed">Tick the box above to approve.</Text>}</div>);
  }
  if (limit !== undefined) {
   parts.push(<div key="limit" className="rv-plan-limit"><p>{"Task limit: " + (limit.currentUsd === undefined ? "none yet" : dollars(limit.currentUsd) + " now") + ", " + dollars(limit.proposedUsd) + " once you approve."}</p>

@@ -9,10 +9,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { APPROVAL_IN_FLIGHT_MS, createDecisionsApi, decisionActionPath, mayRequestChangesHere, readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
-import { approveExtras, approveWaitsForLimit, cleanNote, extrasAllowedFor, initialPick, requestChangesCommentIds, runLimitOf } from "../../packages/ui/src/api/plan-pick.js";
+import { approveExtras, approveWaitsForLeftOut, approveWaitsForLimit, cleanNote, extrasAllowedFor, initialPick, requestChangesCommentIds, runLimitOf } from "../../packages/ui/src/api/plan-pick.js";
 import { DecisionCard } from "../../packages/ui/src/design/DecisionCard.js";
 import { DecisionList } from "../../packages/ui/src/screens/home/NeedsYou.js";
 import { renderUi } from "./support/render.js";
@@ -43,7 +44,7 @@ function show(decisions: ReadDecision[], reply?: (request: ApiRequest) => ApiRes
   });
   if (seed !== undefined) f.storage.set(seed[0], seed[1]);
   const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(Announcer, { children: h(DecisionList, { decisions, label: "Decisions" }) }) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(MantineAppearance, { children: h(Announcer, { children: h(DecisionList, { decisions, label: "Decisions" }) }) }) }) }) }));
   const posts = () => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST");
   return { ...f, ...ui, posts };
 }
@@ -519,5 +520,57 @@ describe("what an approve sends (pure)", () => {
     const merge = decisionsOf(view("merge"))[0]!;
     await api.approve(merge, undefined, undefined, { note: "n", acknowledgedRunLimitUsd: 5 }, identity);
     expect(Object.keys(f.request.mock.calls[1]![0].body as object).sort()).toEqual(["requestId", "shownDigest"]);
+  });
+});
+
+describe("a plan that leaves parts of the request out (Not in this plan)", () => {
+  const LEFT = ["Paste the six network checks into the pull request: the pull request text is written by Rovara, not by this plan."];
+  const withLeftOut = (): ReadDecision[] => {
+    const value = view("approve_plan_with_choices");
+    value.cards = value.cards.map(card => card["kind"] === "approve_plan" ? { ...card, notInPlan: LEFT } : card);
+    return decisionsOf(value);
+  };
+
+  it("lists what is left out and keeps Approve locked until the person accepts it", () => {
+    const f = show(withLeftOut());
+    expect(screen.getByTestId("plan-left-out").textContent).toContain(LEFT[0]!);
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree Rovara may spend up to \$5.00/u }));
+    const approve = screen.getByRole<HTMLButtonElement>("button", { name: "Approve" });
+    expect(approve.disabled).toBe(true);
+    expect(approve.getAttribute("aria-describedby")!.split(/\s+/u).map(id => document.getElementById(id)?.textContent).join(" ")).toContain("Tick the box");
+    fireEvent.click(screen.getByRole("checkbox", { name: "I accept that these parts are left out" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(false);
+    f.unmount();
+  });
+
+  it("sends the acceptance with the approve", async () => {
+    const decision = withLeftOut()[0]!;
+    const f = show([decision], () => answered(decision.card.id));
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree Rovara may spend up to \$5.00/u }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "I accept that these parts are left out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(f.posts().filter(post => post.path.endsWith("/approve"))).toHaveLength(1));
+    expect(f.posts().find(post => post.path.endsWith("/approve"))!.body).toMatchObject({ acknowledgedNotInPlan: true });
+    f.unmount();
+  });
+
+  it("asks nothing of a plan that covers every ask: no list, no box, no acceptance sent", () => {
+    const decision = decisionsOf(view("approve_plan_with_choices"))[0]!;
+    const f = show([decision]);
+    expect(screen.queryByTestId("plan-left-out")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "I accept that these parts are left out" })).toBeNull();
+    expect(approveWaitsForLeftOut(decision.card, initialPick(decision.choices))).toBe(false);
+    expect(approveExtras(decision.card, decision.choices, { ...initialPick(decision.choices), leftOutAccepted: true }).acknowledgedNotInPlan).toBeUndefined();
+    f.unmount();
+  });
+
+  it("builds the acceptance only after the tick, and drops it on a kind that takes none", () => {
+    const decision = withLeftOut()[0]!;
+    const pick = initialPick(decision.choices);
+    expect(approveWaitsForLeftOut(decision.card, pick)).toBe(true);
+    expect(approveExtras(decision.card, decision.choices, pick).acknowledgedNotInPlan).toBeUndefined();
+    expect(approveExtras(decision.card, decision.choices, { ...pick, leftOutAccepted: true }).acknowledgedNotInPlan).toBe(true);
+    expect(extrasAllowedFor("approve_plan", { acknowledgedNotInPlan: true })).toEqual({ acknowledgedNotInPlan: true });
+    expect(extrasAllowedFor("merge", { acknowledgedNotInPlan: true })).toEqual({});
   });
 });

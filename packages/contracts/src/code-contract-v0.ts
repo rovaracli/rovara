@@ -361,7 +361,7 @@ export interface DecisionsResponse {
 }
 export type DecisionAction = "approve" | "request-changes" | "reject" | "evidence-opened";
 /** The body of `decisions.act`: approve `{requestId, shownDigest, tab?, reason?}`; reject `{requestId, reason}` (a fixed reason word); evidence-opened `{requestId, shownDigest}`. */
-export interface DecisionActRequest { requestId: string; shownDigest?: string; reason?: string; tab?: string; acknowledgedRunLimitUsd?: number; includedCommentIds?: string[] }
+export interface DecisionActRequest { requestId: string; shownDigest?: string; reason?: string; tab?: string; acknowledgedRunLimitUsd?: number; acknowledgedNotInPlan?: true; includedCommentIds?: string[] }
 /**
  * The reply: decided, waiting on a confirmation page (nothing was decided), or (evidence-opened) whether the open was recorded. Cloud passes it through
  * unchanged, so `confirmUrl` must already be a page the app accepts (Cloud's own `/v1/app/approve/<id>`); until Cloud serves one for a card kind, the app shows no link.
