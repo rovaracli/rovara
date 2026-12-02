@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
-import { AskBox, PROJECT, ProjectPage, SessionPage, WikiPage, setAnswers, startsInNewTab } from "./pages/index.js";
+import { AskBox, PROJECT, ProjectPage, SessionPage, WikiPage, setAnswers, startsInThisTab } from "./pages/index.js";
 
 test.afterEach(async ({ page }) => { await setAnswers(page, PROJECT); });
 
@@ -40,7 +40,7 @@ test("'Start a Quick task' from an answer starts the task and opens its page", a
   await new WikiPage(page).openView(PROJECT, "ask");
   const ask = new AskBox(page);
   await ask.ask("Can refunds be partial?");
-  await startsInNewTab(page, () => ask.answer.getByRole("button", { name: "Start a Quick task" }).click());
+  await startsInThisTab(page, () => ask.answer.getByRole("button", { name: "Start a Quick task" }).click());
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 });
 
@@ -76,7 +76,7 @@ test("the start box: a small change starts Quick at once; a question is answered
   const card = new AskBox(page).card;
   await expect(card).toBeVisible();
   await expect(card.getByTestId("start-choice-full")).toContainText("suggested");
-  await startsInNewTab(page, () => card.getByTestId("start-choice-full").click());
+  await startsInThisTab(page, () => card.getByTestId("start-choice-full").click());
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 
   await setAnswers(page, PROJECT, { suggest: { kind: "small_change", classifier: "ok", pick: "quick" } });

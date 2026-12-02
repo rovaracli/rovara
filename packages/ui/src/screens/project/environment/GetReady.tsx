@@ -10,7 +10,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
-import { RUN, RUN_TONE, WORDS, sourceWords } from "./environment-text.js";
+import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords } from "./environment-text.js";
 import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
@@ -50,7 +50,7 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
  const [open, setOpen] = useState(false), journal = useRunJournal(project, open, running);
  return <Stack gap="xs" data-testid="run-terminal">
   <Group><Button size="xs" variant="default" aria-expanded={open} onClick={() => { setOpen(!open); }}>{open ? RUN.terminalClose : RUN.terminalOpen}</Button><Text size="sm" c="dimmed">{RUN.terminal}</Text></Group>
-  {open && (journal.data === undefined ? <Text size="sm" c="dimmed">{journal.isError ? RUN.journalFailed : RUN.reading}</Text> : journal.data.entries.length === 0 ? <Text size="sm" c="dimmed">{RUN.terminalNone}</Text>
+  {open && (journal.data === undefined ? <Text size="sm" c="dimmed">{journal.isError ? RUN.journalFailed : RUN.reading}</Text> : journal.data.entries.length === 0 ? <Text size="sm" c="dimmed">{running ? RUN.terminalNone : RUN.terminalNoneDone}</Text>
    : <Stack gap="xs">{journal.data.entries.map(entry => <Paper key={entry.n} withBorder p="xs" data-testid="run-command">
     <Text size="sm" ff="monospace" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={`$ ${entry.command.replace(ESCAPES, "")}`} /></Text>
     {entry.tail !== undefined && entry.tail !== "" && <Text size="xs" c="dimmed" ff="monospace" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={entry.tail.replace(ESCAPES, "")} /></Text>}
@@ -141,7 +141,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
     </Paper>;
    })}</Stack>
    {canEdit && <MessageBox project={project} view={view} />}
-   {view.report !== undefined && !running && <ReportBlock report={view.report} />}
+   {view.report !== undefined && !running && <ReportBlock report={view.report} saved={new Map(env.repos.flatMap(one => { const words = savedByWords(one.current); return words === undefined ? [] : [[one.repo, words] as const]; }))} />}
    {canEdit && <ContinueBar view={view} disabled={disabled || continuing} pending={continuing && continuingRepo === undefined} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>

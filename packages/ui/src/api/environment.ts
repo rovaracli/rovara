@@ -51,7 +51,8 @@ export const runKey = (project: string) => ["environment", project, "run"] as co
 export function useEnvironmentRun(project: string) {
  const api = useEnvironmentApi();
  // While a run goes: every 3 s, and after a failed read slower and slower (up to 30 s), so a broken connection is not hammered.
- return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), refetchInterval: query => query.state.data?.status !== "running" ? false : query.state.status === "error" ? Math.min(30_000, 3000 * 2 ** query.state.fetchFailureCount) : 3000 });
+ // `staleTime: 0` and the background poll: a run seen from another window, or from a tab that was behind another one, is read again at once on return and keeps being read while it goes.
+ return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), staleTime: 0, refetchIntervalInBackground: true, refetchInterval: query => query.state.data?.status !== "running" ? false : query.state.status === "error" ? Math.min(30_000, 3000 * 2 ** query.state.fetchFailureCount) : 3000 });
 }
 /** The commands the run ran. Each read asks only for what came after the last one it has (`after=<n>`), and one more read is made when the run ends so its last commands appear. */
 export function useRunJournal(project: string, enabled: boolean, running: boolean) {

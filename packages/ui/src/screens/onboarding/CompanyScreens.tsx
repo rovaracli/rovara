@@ -1,6 +1,8 @@
 // DEC 253z onboarding screens: a person Code names no company for ("You're not in a company yet"), creating a company with an operator's
 // invite code (DEC 254a), and joining one from an invite link. None needs the app's navigation (the person has no company yet).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Text } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { useAppHost } from "../../host.js";
@@ -16,21 +18,30 @@ import "./onboarding.css";
 
 /** SLACK-LINK-L1: what to do when this Slack sign-in is not the account you already use. Connecting Slack is on the Account page of a signed-in member (Account, Sign-in methods, Connect Slack). */
 export const NO_COMPANY_GITHUB_WORDS = "Already use Rovara with GitHub? Sign in with GitHub, then go to Account → Sign-in methods → Connect Slack.";
+/** A Slack sign-in no company is linked to: said plainly, so the person signs out and back in the usual way instead of making a second company. */
+export const NO_COMPANY_SLACK_WORDS = "This Slack sign-in isn't linked to a company. Sign in the way you usually do, or link it under Account.";
+const SignInWorkspaceSchema = z.object({ slackTeamId: z.string().optional() }).passthrough();
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
 const CreatedSchema = z.object({ companyId: z.string().regex(/^org_[0-9a-z]{20}$/u), signInAgain: z.literal(true) }).strict();
 
 export function NoCompanyScreen() {
-  const host = useAppHost();
+  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), [outFailed, setOutFailed] = useState(false);
+  // Which way this person signed in: a Slack workspace id means a Slack sign-in (this read needs no company).
+  const signIn = useQuery({ queryKey: ["sign-in-workspace"], queryFn: () => api.get("/v1/app/me/sign-in-workspace", SignInWorkspaceSchema), retry: false });
+  const slack = signIn.data?.slackTeamId !== undefined;
+  const signOut = async () => { setOutFailed(false); try { await host.signOut(); } catch { setOutFailed(true); } };
   return (
     <AuthStage
       testId="no-company"
       eyebrow="Rovara"
       footer={<p data-testid="no-company-invite">Have an invite? Open the link you were sent.</p>}
     >
-      <PageHeader title="You're not in a company yet" description="Rovara works inside a company: its people, projects and rules." focusOnMount />
+      <PageHeader title="You're not in a company yet" description={slack ? NO_COMPANY_SLACK_WORDS : "Rovara works inside a company: its people, projects and rules."} focusOnMount />
       <div className="rv-auth-actions">
-        <Button variant="primary" data-testid="no-company-create" onClick={() => host.navigate("/app/create-company")}>Create your company</Button>
+        {slack && <Button variant="primary" data-testid="no-company-sign-out" onClick={() => { void signOut(); }}>Sign out</Button>}
+        <Button variant={slack ? "secondary" : "primary"} data-testid="no-company-create" onClick={() => host.navigate("/app/create-company")}>Create your company</Button>
       </div>
+      {outFailed && <Text size="sm" role="alert" data-testid="no-company-sign-out-failed">Couldn't sign out. Try again.</Text>}
       {/* SLACK-LINK-L1: the common reason for landing here is a Slack sign-in by someone who already has a Rovara account that signs in with GitHub (a sign-in is matched by its exact identity, never by email). */}
       <p className="rv-auth-message" data-testid="no-company-github">{NO_COMPANY_GITHUB_WORDS}</p>
     </AuthStage>

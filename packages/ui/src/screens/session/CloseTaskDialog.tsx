@@ -19,6 +19,10 @@ import { TaskCloseProgressStatusView, type TaskCloseProgressStatus } from "./Tas
 /** Interim data-loss warning: a live Close deletes the task's machine and workspace with no unpublished-work check. Always shown before Close can be pressed. */
 const CLOSE_DATA_LOSS_WARNING = "Closing deletes this task's machine. Changes that aren't pushed to GitHub or in a pull request are lost and can't be recovered.";
 type Unpublished = ReadonlyArray<{ repository: string; reasons: readonly string[] }>;
+/** While a close is not confirmed, how often the dialog reads the task again by itself (read-only). */
+export const CLOSE_CHECK_MS = 5_000;
+/** How long the final "closed" line stays before the window closes by itself. */
+const CLOSED_SHOWN_MS = 2_500;
 /** One number per open and per mount: the preview reads are keyed by it, so no earlier open's preview is ever shown or bound. */
 let openings = 0;
 const nextOpening = () => ++openings;
@@ -28,12 +32,14 @@ const unpublishedKey = (work: Unpublished) => JSON.stringify(work.map(entry => [
 export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFocus, onClosed, onChecking, canClose = true }: { id: string; open: boolean; onOpenChange: (open: boolean) => void; trigger?: ReactElement; onCloseAutoFocus?: (event: Event) => void; onClosed: () => Promise<unknown> | void; onChecking?: () => void; canClose?: boolean }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]), sessions = useMemo(() => createTaskSessionApi(host), [host]);
  const identity = useSessionIdentity(host), saved = useSessionRequest(host, identity.data, id);
- const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [unpublished, setUnpublished] = useState<Unpublished>(), [progress, setProgress] = useState<TaskCloseProgressStatus>("pending");
+ const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [unpublished, setUnpublished] = useState<Unpublished>(), [progress, setProgress] = useState<TaskCloseProgressStatus>("pending"), [finished, setFinished] = useState(false);
  const sending = useRef(false), request = saved.request, locked = request !== undefined || saved.storageError !== undefined;
  const [retained, setRetained] = useState(false), [opening, setOpening] = useState(nextOpening);
  // DEC 285: an unresolved close is never cleared or resent by a Check; after three unconfirmed Checks or ten minutes the person is offered the task page to look.
  const unknown = useTaskAction(host, id), exit = useUnknownActionExit(unknown.recovery.fence, unknown.recovery.entry, host.currentPath());
- const unconfirmed = () => { if (unknown.recovery.entry !== undefined) recordUnknownActionCheck(unknown.recovery.fence, unknown.recovery.entry); };
+ const noteUnconfirmed = () => { if (unknown.recovery.entry !== undefined) recordUnknownActionCheck(unknown.recovery.fence, unknown.recovery.entry); };
+ // The task is closed: the lists that show it as running are read again at once, and the window says so for a moment before it goes.
+ const closedEverywhere = () => Promise.all([query.invalidateQueries({ queryKey: ["live"] }), query.invalidateQueries({ queryKey: ["project"] }), query.invalidateQueries({ queryKey: ["session", id] })]);
  const [previousOpen, setPreviousOpen] = useState(open);
  if (previousOpen !== open) { setPreviousOpen(open);setUnpublished(undefined);setRetained(false);setOpening(nextOpening()); }
  // The Close preview (DEC 254zzz367): read fresh on every open (a new key per open and per mount), never reused (a digest names one moment), never refetched behind the person's back.
@@ -55,13 +61,28 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
   const timer = window.setTimeout(() => setProgress("slow"), Math.max(0, 360_000 - (Date.now() - request.startedAt)));
   return () => window.clearTimeout(timer);
  }, [request?.action, request?.startedAt]);
+ // An unconfirmed close is read again by itself until the task shows closed (the read only reads; it never sends a close).
+ const checkNow = useRef(check);
+ useEffect(() => { checkNow.current = check; });
+ useEffect(() => {
+  if (request?.action !== "close" || finished) return;
+  const timer = window.setInterval(() => { void checkNow.current(true); }, CLOSE_CHECK_MS);
+  return () => window.clearInterval(timer);
+ }, [request?.action, finished]);
+ useEffect(() => {
+  if (!finished) return;
+  const timer = window.setTimeout(() => { onOpenChange(false); }, CLOSED_SHOWN_MS);
+  return () => window.clearTimeout(timer);
+ }, [finished, onOpenChange]);
  const allowed = canClose && identity.data !== undefined && saved.failure === undefined;
  function matchesShown(work: Unpublished | undefined): boolean {
   if (work !== undefined && unpublished !== undefined && unpublishedKey(work) === unpublishedKey(unpublished)) return true;
   setUnpublished(work);return false;
  }
- async function check() {
+ async function check(auto = false) {
   if (sending.current) return;setBusy(true);setError(undefined);
+  // A check the dialog makes by itself is not one the person made: only their own Checks count toward the DEC 285 offer of the task page.
+  const unconfirmed = () => { if (!auto) noteUnconfirmed(); };
   try {
    const current = await sessions.read(id);query.setQueryData(["session", id], current);
    if (identity.data === undefined || saved.scope === undefined || request?.action !== "close") return;
@@ -69,14 +90,14 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
    const task = current.body.kind === "task" ? current.body.task : undefined;
    // A close bound to a preview names the work the person saw: findings appearing later never turn it into a first ask.
    const bound = Object.hasOwn(request.body, "expectedPreviewDigest");
-   if (task?.status === "CLOSED") { clearSessionRequest(host, saved.scope, request.requestId);setBusy(false);onOpenChange(false);void Promise.resolve().then(onClosed).catch(() => undefined); }
+   if (task?.status === "CLOSED") { clearSessionRequest(host, saved.scope, request.requestId);setBusy(false);setFinished(true);void closedEverywhere();void Promise.resolve().then(onClosed).catch(() => undefined); }
    else if (!bound && task?.unpublished !== undefined && task.unpublished.length > 0 && request.body.discardUnpublished !== true && task.closing !== true) {
     clearSessionRequest(host, saved.scope, request.requestId);
     foundWork(task.unpublished);
    }
    else if (task?.closing === true) { setProgress("closing");unconfirmed(); }
    else { setProgress(Date.now() - request.startedAt >= 360_000 ? "slow" : "pending");unconfirmed(); }
-  } catch { setError("Couldn't check this task. Closure is still unconfirmed.");unconfirmed(); }
+  } catch { if (!auto) setError("Couldn't check this task. Closure is still unconfirmed.");unconfirmed(); }
   finally { setBusy(false); }
  }
  async function close(discard: boolean) {
@@ -109,7 +130,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
     return answer;
    });
    query.setQueryData(["session", id], result.value.session);
-   if (result.value.closed) { setBusy(false);onOpenChange(false);void Promise.resolve().then(onClosed).catch(() => undefined);return; }
+   if (result.value.closed) { setBusy(false);onOpenChange(false);void closedEverywhere();void Promise.resolve().then(onClosed).catch(() => undefined);return; }
    if (!discard && result.value.unpublished !== undefined && result.value.unpublished.length > 0) {
     foundWork(result.value.unpublished);return;
    }
@@ -154,7 +175,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
     return answer;
    });
    query.setQueryData(["session", id], result.value.session);
-   setBusy(false);onOpenChange(false);void Promise.resolve().then(onClosed).catch(() => undefined);
+   setBusy(false);onOpenChange(false);void closedEverywhere();void Promise.resolve().then(onClosed).catch(() => undefined);
   } catch (failure) {
    if (isSessionCsrf(failure)) {
     setError("Couldn't change that. Nothing was sent. Rovara is checking your identity.");void readSessionIdentity(host).catch(() => undefined);
@@ -177,7 +198,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
   className="rv-action-dialog" open={open} onOpenChange={onOpenChange} {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})} {...(trigger ? { trigger } : {})}>
   {legacyList !== undefined && <ul aria-label="Unpublished work">{legacyList.map(entry => <li key={entry.repository}><VisibleText text={entry.repository} />{entry.reasons.length > 0 && <>: <VisibleText text={entry.reasons.join("; ")} /></>}</li>)}</ul>}
   {!allowed && <p role="alert">Current identity or task controls are unavailable. Check the task before closing it.</p>}
-  {request?.action === "close" && <TaskCloseProgressStatusView taskId={id} state={state} onCheck={check} />}
+  {(request?.action === "close" || finished) && <TaskCloseProgressStatusView taskId={id} state={finished ? "closed" : state} onCheck={() => check()} />}
   {request?.action === "close" && exit !== undefined && <p role="status">We couldn't confirm this. <a href={exit.href}>Open the task to check</a></p>}
   {saved.storageError && <p role="alert">{saved.storageError}</p>}
   {showPreview && !locked && <>

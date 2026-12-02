@@ -379,6 +379,19 @@ export const ProjectOverviewSchema = z
     /** KF-1: present only for a project maintainer while the four test results are on (`vx`): how many tests are marked as already failing. The page shows the list (and Undo) only when this is present. */
     knownFailing: z.object({ count: z.number().int().min(0).max(500) }).strict().optional(),
     running: z.array(LiveTileSchema).max(LIVE_PAGE_MAX),
+    /**
+     * How the setup ended on the reader's newest task in this project (UX-WAIT-ENV-SIGNIN-1202): the Environment tab says it beside what Get ready proved, so "Ready" and "setup failed" are never two
+     * unrelated stories. `failure` is Code's `setupFailure` (the step that stopped it), present only when the setup did not finish. Absent when the reader has no task here or its setup is still going.
+     */
+    latestSetup: z
+      .object({
+        sessionId: SessionIdSchema,
+        title: z.string().min(1).max(300),
+        at: InstantSchema,
+        failure: z.object({ stage: z.enum(["setup", "readiness"]), step: z.number().int().min(1).max(10_001), command: z.string().min(1).max(120).optional() }).strict().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

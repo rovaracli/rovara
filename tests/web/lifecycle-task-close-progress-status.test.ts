@@ -9,8 +9,8 @@ import { sessionFixture } from "./support/session-fixture.js";
 
 const SESSION = SessionViewReaderSchema.parse(sessionFixture());
 const COPY = {
- slow: "Closing is taking longer than usual. The operation may still be running; leaving this window does not confirm closure. Check this task's close status.",
- pending: "Closing is waiting for confirmation. Its result is not yet known. Open this task to check the close status.",
+ slow: "Closing is taking longer than usual. It may still be running. This window keeps checking, and leaving it does not stop the close.",
+ pending: "Closing is in progress and Rovara has not confirmed it yet. This window checks every few seconds and will say when it is done.",
  unconfirmed: "Closing this task was not confirmed. Its workspace may still be held. Check the task's close status.",
 } as const;
 

@@ -291,6 +291,25 @@ describe("the app's API, answered from Code as the person", () => {
     expect((await call("GET", "/v1/web/projects/ledger", { cookie }))!.status).toBe(404);
   });
 
+  it("reads the project, its setup, its marked tests and the person's running tasks together, so the page waits for the slowest one", async () => {
+    // The running-tasks read starts while Code's project read is still unanswered; read one after the other, the project page waited for the sum of all of them (about 10 s on a cold Cloud).
+    const real = fakeCode();
+    let running = false, runningWhenProjectAnswered: boolean | undefined;
+    let release: () => void = () => undefined;
+    const started = new Promise<void>(resolve => { release = resolve; });
+    const work = new LocalWorkSessionStore(), startedBy = work.startedBy.bind(work);
+    work.startedBy = async (developerId: string) => { running = true;release();return startedBy(developerId); };
+    const slow = { ...real, fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+      if (new URL(typeof input === "string" || input instanceof URL ? input : input.url).pathname === "/v1/dev/client/projects/payments") { await Promise.race([started, new Promise(resolve => setTimeout(resolve, 300))]);runningWhenProjectAnswered = running; }
+      return real.fetchImpl(input, init);
+    }) as typeof fetch };
+    const { call, signIn } = setUp({ code: slow, store: new LocalSessionStore(undefined, { environment: {} }), work });
+    const { cookie } = await signIn();
+    running = false;runningWhenProjectAnswered = undefined;
+    expect((await call("GET", "/v1/web/projects/payments/overview", { cookie }))!.status).toBe(200);
+    expect(runningWhenProjectAnswered).toBe(true);
+  });
+
   it("logs invalid overview schema fields on the server without response data", async () => {
     const { call, signIn, code, logged } = setUp();const { cookie } = await signIn();
     code.setProjectRevision(0);
@@ -819,6 +838,18 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     const session = SessionResponseReaderSchema.parse(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}`, { cookie: auth.cookie }))!.body)).session;
     expect(session.approvals).toEqual([{ approvalId: `plan-${sessionId}`, title: "Review the plan", confirmUrl }]);
     expect(isConfirmUrl(confirmUrl, "https://cloud.example.test")).toBe(true);
+  });
+
+  it("says how the setup ended on the person's newest task, on the project page: the failed step when it did not finish, nothing when no task has started", async () => {
+    const { call, auth, code, sessionId } = await begin();
+    const overview = async () => ProjectOverviewSchema.parse(JSON.parse((await call("GET", "/v1/web/projects/payments/overview", { cookie: auth.cookie }))!.body));
+    code.setTask({ status: "RUNNING" });
+    expect((await overview()).latestSetup).toEqual({ sessionId, title: "Fix the README typo", at: "2026-11-14T10:00:00.000Z" });
+    code.setTask({ status: "RUNNING", setupFailure: { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync" } });
+    expect((await overview()).latestSetup).toEqual({ sessionId, title: "Fix the README typo", at: "2026-11-14T10:00:00.000Z", failure: { stage: "setup", step: 9, command: "uv sync" } });
+    // A task still starting has no setup result yet.
+    code.setTask({ status: "STARTING" });
+    expect((await overview()).latestSetup).toBeUndefined();
   });
 
   it("lists the person's running sessions on the project page as Live tiles, until they end", async () => {

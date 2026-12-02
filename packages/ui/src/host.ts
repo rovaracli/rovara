@@ -24,8 +24,7 @@ export interface AppHost {
  copyText?(text: string): Promise<void>;
  openSocket(url: string, protocols: string[]): RealtimeSocket;
  openExternal(this: void, url: string): void;navigate(url: string): void;
- /** Opens a page of this app (a path like `/s/ses_...`) in a new browser tab; false when it could not (a blocked tab, or a host with no tabs). Absent on a host without tabs. */
- openTab?(this: void, path: string): boolean;saveFile(name: string, data: Blob): void;
+ saveFile(name: string, data: Blob): void;
  signIn(this: void, returnPath: string, options?: { automatic?: boolean; /** "Sign in to join": the invite the join page looked up (lookUpInvite) picks the company, on Cloud's server. */ join?: boolean; /** L4-SIGNIN: the sign-in page's own button for one method ("Sign in with Slack" / "Sign in with GitHub"). */ method?: "slack" | "github"; /** L4-SIGNIN: "Use a different workspace": sign in with no remembered Slack workspace, and forget it. */ differentWorkspace?: boolean }): void;signOut(this: void): Promise<void>;
  /** L4-SIGNIN: which sign-in buttons Code offers (Slack, GitHub); undefined when that cannot be read, and the page then shows its one plain Sign in button. Absent on a host with one button. */
  signInOffer?(this: void): Promise<{ slack: boolean; github: boolean } | undefined>;

@@ -1,18 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ROUTES } from "./routes.js";
 
-/**
- * Press what starts a task: its session opens in a new tab, on its live stream (checked there, then the tab is closed), and the page it was started from
- * says so; that page follows its "Open it here" link, so the spec goes on in the same tab.
- */
-export async function startsInNewTab(page: Page, press: () => Promise<void>): Promise<void> {
-  const opened = page.waitForEvent("popup");
+/** Presses Start; the task opens in this same tab (one tab, no popup), on the session's live page. */
+export async function startsInThisTab(page: Page, press: () => Promise<void>): Promise<void> {
   await press();
-  const tab = await opened;
-  await tab.waitForURL(SessionPage.SHARE_ADDRESS);
-  await expect(tab.getByTestId("session-stream")).toBeVisible();
-  await tab.close();
-  await page.getByTestId("session-opened-in-tab").getByRole("link", { name: "Open it here" }).click();
+  await page.waitForURL(SessionPage.SHARE_ADDRESS);
+  await expect(page.getByTestId("session-stream")).toBeVisible();
 }
 
 export class NewSessionPage {

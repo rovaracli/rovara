@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ROUTES } from "./routes.js";
-import { startsInNewTab } from "./session.js";
+import { startsInThisTab } from "./session.js";
 
 /** A project's page, where work is started. */
 export class ProjectPage {
@@ -19,12 +19,11 @@ export class ProjectPage {
     await expect(this.text).toBeVisible();
   }
   /**
-   * Describe the work and press Start. The task's session opens in a new tab (its live stream) and this page says so; the new tab is checked and closed,
-   * and this page follows its "Open it here" link, so the spec goes on in the same tab.
+   * Describe the work and press Start. The task's session opens in this same tab (its live stream), so the spec goes on in the same tab.
    */
   async startWork(description: string): Promise<void> {
     await this.text.fill(description);
     await expect(this.start).toBeEnabled();
-    await startsInNewTab(this.page, () => this.start.click());
+    await startsInThisTab(this.page, () => this.start.click());
   }
 }

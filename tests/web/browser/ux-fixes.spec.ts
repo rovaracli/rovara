@@ -18,9 +18,10 @@ test("Task actions is a visible, named button on the task's stream and full page
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.text.fill(`Find the close button ${String(Date.now())}`);
-  const opened = page.waitForEvent("popup");
   await project.start.click();
-  const tab = await opened;
+  // Start opens the task in this same tab.
+  const tab = page;
+  await tab.waitForURL(/\/s\/ses_/u);
   await expect(tab.getByTestId("session-stream")).toBeVisible();
   for (const view of VIEWS) for (const theme of THEMES) {
     await tab.setViewportSize({ width: view.width, height: view.height });

@@ -6,7 +6,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { SessionStreamScreen, STREAM_EMPTY } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { FIRST_UPDATE_LATE_WORDS, FIRST_UPDATE_WORDS } from "../../packages/ui/src/screens/session/stream/WaitingNotes.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -61,9 +62,9 @@ it("adds new lines as the agent writes them", async () => {
  f.close();
 });
 
-it("says it is waiting for the agent's first update while there are no lines yet, and that nothing needs the person", async () => {
+it("says a new machine is starting while there are no lines yet, and that nothing needs the person", async () => {
  const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
- expect((await screen.findByTestId("session-stream-empty")).textContent).toBe(STREAM_EMPTY);
+ expect([FIRST_UPDATE_WORDS, FIRST_UPDATE_LATE_WORDS]).toContain((await screen.findByTestId("session-stream-empty")).textContent);
  expect(screen.getByTestId("session-dock").textContent).toContain("Nothing needs you right now.");
  f.close();
 });

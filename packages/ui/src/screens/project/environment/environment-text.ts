@@ -1,5 +1,6 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
 import type { EnvironmentState } from "@agentx/contracts/web";
+import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
 export const STATE_LABEL: Readonly<Record<EnvironmentState, { label: string; tone: Tone }>> = {
@@ -18,13 +19,31 @@ export function headline(saved: number, total: number): string {
  if (saved === total) return total === 1 ? "This repository has a saved setup." : `All ${String(total)} repositories have a saved setup.`;
  return `${String(saved)} of ${String(total)} repositories have a saved setup.`;
 }
-/** Where a suggested line came from: Cloud's labels for the two kinds Code names, with Code's file; any other kind is just "found in the repository". */
+/** Where a suggested line came from, by the kind Code names (scan, ci, agent, person, learned): a repository file, the CI setup, added by Rovara while it got ready, typed by a person, or learned from earlier tasks. A kind not named here says so, never "found in the repository". */
 export function sourceWords(source: { kind: string; file?: string | undefined } | undefined): string {
  const file = source?.file;
- if (source?.kind === "ci") return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
- if (source?.kind === "agent") return "added by Rovara while getting ready";
- return file === undefined ? "found in the repository" : `found in ${file}`;
+ switch (source?.kind) {
+  case "ci": return file === undefined ? "from the CI setup" : `from the CI file ${file}`;
+  case "agent": return "added by Rovara while getting ready";
+  case "person": return "typed by a person";
+  case "learned": return "learned from an earlier task";
+  case "scan": return file === undefined ? "found in the repository" : `found in ${file}`;
+  default: return file === undefined ? "source not recorded" : `found in ${file}`;
+ }
 }
+const SAVED_VIA: Readonly<Record<string, string>> = { person: "by a person", session: "by Rovara while getting ready", auto_save: "by Rovara on its own after a task", cli: "from the command line" };
+/** When and how a repository's setup was saved, from the saved revision (`via` is Code's word: person, session, auto_save, cli). Undefined when the revision says neither. */
+export function savedByWords(current: { savedAt?: string | undefined; via?: string | undefined } | undefined): string | undefined {
+ const when = current?.savedAt === undefined || !Number.isFinite(Date.parse(current.savedAt)) ? undefined : viewerTime(current.savedAt, { month: "short", day: "numeric", year: "numeric" }), who = current?.via === undefined ? undefined : SAVED_VIA[current.via];
+ return when === undefined && who === undefined ? undefined : "saved" + (who === undefined ? "" : " " + who) + (when === undefined ? "" : " on " + when);
+}
+/** What the person's latest task found when it set the project up, said beside what Get ready proved: the two are different runs and can differ. */
+export const LATEST_SETUP = {
+ ok: (title: string) => `Your latest task, "${title}", set the project up without a failed step.`,
+ failed: (title: string, failure: { stage: string; step: number; command?: string | undefined }) =>
+  `Your latest task, "${title}", could not finish setting up: ${failure.stage === "readiness" ? "project test command" : "setup step"} ${String(failure.step)}${failure.command === undefined ? "" : ` (${failure.command})`} failed. The status above comes from Get ready's own run, so the two can differ.`,
+ open: "Open that task",
+} as const;
 export const WORDS = {
  title: "Environment",
  sub: "Tasks install a repository's saved install lines before they start.",
@@ -69,7 +88,7 @@ export const RUN = {
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
  costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to $${(run / 100).toFixed(2)} for the run, $${(repo / 100).toFixed(2)} per repository.`,
- terminal: "Terminal (view)", terminalNone: "No commands have run yet.", terminalOpen: "Show commands", terminalClose: "Hide commands",
+ terminal: "What each command printed, read only.", terminalNone: "No commands have run yet.", terminalNoneDone: "This run recorded no command output.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
  // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.
  continue: "Continue", continuing: "Continuing",

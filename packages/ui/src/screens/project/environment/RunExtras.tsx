@@ -60,7 +60,7 @@ export function MessageBox({ project, view }: { project: string; view: RunView }
 }
 
 /** The end of the run in Code's fixed words: what each repository proved, and what a person does next. Cloud words only the labels. */
-export function ReportBlock({ report }: { report: RunReport }) {
+export function ReportBlock({ report, saved }: { report: RunReport; /** Per repository, when and how its setup was saved (the saved revision's own words), said beside Code's "saved earlier" count. */ saved?: ReadonlyMap<string, string> }) {
  return <Stack gap="sm" data-testid="run-report">
   <Title order={4}>{RUN.reportTitle}</Title>
   {report.validation.length > 0 && <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="run-report-table">
@@ -70,7 +70,7 @@ export function ReportBlock({ report }: { report: RunReport }) {
     <Table.Td>{RUN.install[row.install] ?? RUN.install["not_run"]}</Table.Td>
     <Table.Td>{RUN.checks(row.checks.passed, row.checks.total, row.checks.failed, row.checks.slow, row.checks.notRun)}</Table.Td>
     <Table.Td>{RUN.cleanCopy[row.cleanCopy]}</Table.Td>
-    <Table.Td>{row.sources === "" ? <VisuallyHidden>none</VisuallyHidden> : <VisibleText text={row.sources} />}</Table.Td>
+    <Table.Td>{row.sources === "" ? <VisuallyHidden>none</VisuallyHidden> : <VisibleText text={row.sources} />}{saved?.get(row.repo) !== undefined && /saved/iu.test(row.sources) && <Text size="xs" c="dimmed" data-testid={`run-report-saved-${row.repo}`}>Setup {saved.get(row.repo)}.</Text>}</Table.Td>
    </Table.Tr>)}</Table.Tbody>
   </Table></Table.ScrollContainer>}
   {report.actionRequired.length === 0 ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ENV-UI PR1: the project's Environment tab (it replaced the Setup tab). Each test is something a person relies on: they see every repository's status in Code's words, a person who may save edits the install
 // script and saves it once over the revision they opened, a member only reads, and every state Code can answer is drawn without a crash.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { AppNavSchema } from "@agentx/contracts/web";
@@ -29,14 +29,14 @@ const rev = (repo: string, revision: number, install: string[], extra: Record<st
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";
 const twoRepos = () => ({ repos: [{ repo: "api", state: "set_up", current: rev("api", 3, ["npm ci", "npm run build"]) }, { repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
 
-interface Options { message?: (request: ApiRequest) => ApiResponse; run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string; skip?: (request: ApiRequest) => ApiResponse; nav?: unknown; extra?: (request: ApiRequest) => ApiResponse | undefined }
+interface Options { latestSetup?: unknown; message?: (request: ApiRequest) => ApiResponse; run?: unknown; journal?: unknown; start?: () => ApiResponse; stop?: () => ApiResponse; scan?: () => ApiResponse; view?: unknown; canEdit?: boolean; canStart?: boolean; put?: (request: ApiRequest) => ApiResponse; path?: string; skip?: (request: ApiRequest) => ApiResponse; nav?: unknown; extra?: (request: ApiRequest) => ApiResponse | undefined }
 function mount(options: Options = {}) {
   const canEdit = options.canEdit ?? true;
   const state = { view: options.view ?? twoRepos(), run: options.run, skips: [] as ApiRequest[], puts: [] as ApiRequest[], scans: [] as string[], starts: [] as ApiRequest[], stops: [] as ApiRequest[], messages: [] as ApiRequest[], journals: [] as string[], reads: 0 };
   const f = fakeHost(async request => {
     const path = request.path.split("?")[0]!;
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-    if (path === `${BASE}/overview`) return { status: 200, body: projectFixture(canEdit ? {} : { you: { role: "contributor", canStartWork: options.canStart ?? true, canEditSettings: false, canViewSpend: false } }) };
+    if (path === `${BASE}/overview`) return { status: 200, body: { ...projectFixture(canEdit ? {} : { you: { role: "contributor", canStartWork: options.canStart ?? true, canEditSettings: false, canViewSpend: false } }), ...(options.latestSetup === undefined ? {} : { latestSetup: options.latestSetup }) } };
     if (path === "/v1/app/me") return { status: 200, body: meFixture() };
     if (path === `${BASE}/environment` && request.method === "GET") { state.reads += 1; return typeof state.view === "function" ? (state.view as () => ApiResponse)() : { status: 200, body: state.view }; }
     if (path === `${BASE}/environment/scan` && request.method === "GET") { state.scans.push(request.path); return options.scan?.() ?? err(404, "NOT_FOUND", "route not found"); }
@@ -1014,5 +1014,82 @@ describe("Environment tab: the end report, the row chips and the save over the r
     expect(f.state.puts[0]!.path.endsWith("/web")).toBe(true);
     expect(screen.getByTestId("run-review-api")).toBeTruthy();
     f.close();
+  });
+});
+
+// ---- UX-WAIT-ENV-SIGNIN-1202
+describe("Environment tab: the commands line of a Get ready run", () => {
+  it("has no dead 'Terminal (view)' label: the one thing to press is the button, and it says when a finished run recorded no output", async () => {
+    const f = mount({ run: draftFixture() });
+    await screen.findByTestId("run-terminal");
+    expect(screen.queryByText("Terminal (view)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show commands" }));
+    expect((await screen.findByText("This run recorded no command output.")).textContent).toBe("This run recorded no command output.");
+    expect(screen.getByRole("button", { name: "Hide commands" }).getAttribute("aria-expanded")).toBe("true");
+    f.close();
+  });
+});
+
+describe("Environment tab: a run that ends while the page is open", () => {
+  it("updates itself from 'getting ready' to the finished run, without a reload, even from a tab behind another one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    const going = runView("running", [runRepo("api", "gettingReady")]), finished = runView("done", [runRepo("api", "ready")], { todos: [{ id: "scan", label: "Read each repository's own files and CI", state: "done" }] });
+    const f = mount({ run: () => ({ status: 200, body: ++reads < 3 ? going : finished }) });
+    expect((await screen.findByTestId("run-status")).textContent).toBe("Rovara is getting this project ready.");
+    // The person is in another tab while it runs: a page behind another tab used to stop asking.
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(3_100);
+    await waitFor(() => expect(screen.getByTestId("run-status").textContent).toBe("The run finished."));
+    expect(screen.queryByTestId("run-stop")).toBeNull();
+    hidden.mockRestore();
+    f.close();
+    vi.useRealTimers();
+  });
+});
+
+describe("Environment tab: where each install line and each saved setup came from", () => {
+  it("names the true source of a line (learned, typed by a person, added by Rovara), never 'found in the repository' for one the repository does not hold", async () => {
+    const draft = (text: string, kind: string, file?: string) => ({ text, source: file === undefined ? { kind } : { kind, file } });
+    const f = mount({ run: draftFixture().repos.length === 0 ? undefined : runView("done", [runRepo("api", "ready", { draft: { install: [draft("npm ci", "scan", "package-lock.json"), draft("pip install -r r.txt", "learned"), draft("make deps", "person"), draft("apt-get update", "agent"), draft("npm run odd", "mystery")], checks: [] } })]) });
+    const lines = (await screen.findByTestId("run-draft-api")).textContent;
+    expect(lines).toContain("npm ci found in package-lock.json");
+    expect(lines).toContain("pip install -r r.txt learned from an earlier task");
+    expect(lines).toContain("make deps typed by a person");
+    expect(lines).toContain("apt-get update added by Rovara while getting ready");
+    expect(lines).toContain("npm run odd source not recorded");
+    expect(lines).not.toContain("learned from an earlier taskfound");
+    f.close();
+  });
+
+  it("says who saved the setup and when, beside Code's 'saved earlier' count", async () => {
+    const report = { headline: "", validation: [{ repo: "api", install: "passed", checks: { passed: 1, failed: 0, slow: 0, notRun: 0, total: 1 }, cleanCopy: "checked", sources: "9 saved earlier" }], actionRequired: [] };
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { report }), view: { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 3, ["npm ci"]), via: "auto_save", savedAt: "2026-11-28T09:00:00.000Z" } }] } });
+    expect((await screen.findByTestId("run-report-saved-api")).textContent).toBe("Setup saved by Rovara on its own after a task on " + new Date("2026-11-28T09:00:00.000Z").toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ".");
+    f.close();
+  });
+});
+
+describe("Environment tab: the latest task's setup beside what Get ready proved", () => {
+  const SESSION = "ses_" + "a".repeat(20);
+  it("says the latest task's setup failed, at which step and command, with a link to that task, even while Get ready says Ready", async () => {
+    const f = mount({ run: draftFixture(), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-12-01T20:00:00.000Z", failure: { stage: "setup", step: 9, command: "uv sync" } } });
+    const note = await screen.findByTestId("environment-latest-setup");
+    expect(note.textContent).toContain('Your latest task, "Run the tests", could not finish setting up: setup step 9 (uv sync) failed.');
+    expect(note.textContent).toContain("The status above comes from Get ready's own run");
+    expect(within(note).getByRole("link", { name: "Open that task" }).getAttribute("href")).toBe("/s/" + SESSION);
+    expect(screen.getByTestId("run-panel")).toBeTruthy();
+    f.close();
+  });
+  it("says a latest task that set up cleanly did so, and says nothing when the person has no task here", async () => {
+    const ok = mount({ latestSetup: { sessionId: SESSION, title: "Fix the typo", at: "2026-12-01T20:00:00.000Z" } });
+    expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain('Your latest task, "Fix the typo", set the project up without a failed step.');
+    ok.close();
+    const none = mount();
+    await screen.findByTestId("environment-headline");
+    expect(screen.queryByTestId("environment-latest-setup")).toBeNull();
+    none.close();
   });
 });

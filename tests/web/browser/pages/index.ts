@@ -11,7 +11,7 @@ export { PrivatePackagesCard, setPackageRegistries } from "./private-packages.js
 export { ProjectPage } from "./project.js";
 export { RepoPickerPage, resetCreatedProjects } from "./repo-picker.js";
 export { PERSON, PROJECT, ROUTES, UNSERVED_SCREENS } from "./routes.js";
-export { NewSessionPage, PeoplePanel, SessionPage, startsInNewTab } from "./session.js";
+export { NewSessionPage, PeoplePanel, SessionPage, startsInThisTab } from "./session.js";
 export { AlsoSetUpPage, SetupChecklistPage, setSetupRun } from "./setup.js";
 export { ShellPage, UnavailablePage } from "./shell.js";
 export { SignedOutPage } from "./sign-in.js";
