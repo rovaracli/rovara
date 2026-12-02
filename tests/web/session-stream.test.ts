@@ -155,3 +155,53 @@ it("keeps the task's other parts in a list on the right; an item opens its panel
  await waitFor(() => expect(document.activeElement).toBe(within(rail).getByRole("button", { name: "Pull request" })));
  f.close();
 });
+
+// SETUP-NOTICE-STREAM-1202: the session opens on the stream, so the setup-failure notice (#436) has to be there, not only on `?view=details`.
+const SETUP_FAILURE = { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync", outputTail: "error: no solution found" };
+const failedSetup = () => workspaceFixture({ status: "running" }, { status: "RUNNING", setupFailure: SETUP_FAILURE, setupRecheck: "Rovara checked the project's setup again." });
+const PREPARE_DONE = { operations: [{ operationId: "op-0", kind: "install", step: "prepare", status: "SUCCEEDED", createdAt: "2026-11-27T10:00:00.000Z" }], active: true, events: [] };
+
+it("SETUP-NOTICE-STREAM-1202 shows the setup-failure notice once near the top of the stream, above the log, with the same words and escaping as the details view", async () => {
+ const f = mount(failedSetup(), { events: [line(1, "message", "Working on it")] });
+ const notice = await screen.findByTestId("task-setup-failure");
+ expect(screen.getAllByTestId("task-setup-failure")).toHaveLength(1);
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
+ expect(notice.querySelector("details")!.open).toBe(false);
+ expect(screen.getByTestId("task-setup-evidence").textContent).toBe("Rovara checked the project's setup again.");
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ expect(notice.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ f.close();
+});
+
+it("SETUP-NOTICE-STREAM-1202 draws a command with control characters as visible text, never as markup", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", setupFailure: { ...SETUP_FAILURE, command: "<img src=x onerror=alert(1)>\u001b[31m", outputTail: "<b>bold</b>" } }));
+ const notice = await screen.findByTestId("task-setup-failure");
+ expect(notice.querySelector("img, b")).toBeNull();
+ expect(notice.textContent).toContain("<img src=x onerror=alert(1)>");
+ f.close();
+});
+
+it("SETUP-NOTICE-STREAM-1202 shows no notice when the setup finished, and the details view still shows exactly one", async () => {
+ const clean = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-setup-failure")).toBeNull();
+ clean.close();
+ const details = mount(failedSetup(), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ expect(await screen.findByTestId("task-page")).toBeTruthy();
+ expect(await screen.findAllByTestId("task-setup-failure")).toHaveLength(1);
+ expect(screen.queryByTestId("session-stream")).toBeNull();
+ details.close();
+});
+
+it("SETUP-NOTICE-STREAM-1202 says the 'Getting the project ready' step finished with a failed step, and links it to the notice", async () => {
+ const f = mount(failedSetup(), { activity: PREPARE_DONE });
+ const step = await screen.findByText(/Getting the project ready/u, { selector: "li" });
+ expect(step.textContent).toBe("Getting the project ready · finished with a failed step");
+ expect(step.textContent).not.toContain("—");
+ const link = within(step).getByRole("link", { name: "finished with a failed step" });
+ expect(link.getAttribute("href")).toBe("#" + screen.getByTestId("task-setup-failure").id);
+ f.close();
+ const clean = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { activity: PREPARE_DONE });
+ expect((await screen.findByText(/Getting the project ready/u, { selector: "li" })).textContent).toBe("Getting the project ready · done");
+ clean.close();
+});

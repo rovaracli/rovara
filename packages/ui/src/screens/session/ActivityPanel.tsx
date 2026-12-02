@@ -8,7 +8,8 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
-import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "./stream/rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, stepWords } from "./stream/rail-words.js";
+import { StepStatusText } from "./SetupFailureNotice.js";
 
 /** The most events the panel keeps; the oldest go first (a tool whose start went still shows how it ended). */
 export const ACTIVITY_EVENTS_KEPT = 5_000;
@@ -73,7 +74,7 @@ export function Long({ label, text, className, folded = false }: { label: string
 function Item({ item }: { item: SessionActivityItem }) {
  const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>;
  switch (item.kind) {
-  case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <VisibleText text={statusWords(item.status)} /></span>}</h4>;
+  case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":
    if (item.role === "user") return <div className="rv-activity-row" data-kind="given">{at}<Long label="Given to the agent" text={item.text} /></div>;
    return <div className="rv-activity-row" data-kind="message">{at}<div className="rv-activity-body">

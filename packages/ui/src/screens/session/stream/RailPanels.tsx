@@ -13,7 +13,8 @@ import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
-import { changedFileRows, editedPaths, isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "./rail-words.js";
+import { changedFileRows, editedPaths, isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
+import { StepStatusText } from "../SetupFailureNotice.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -130,7 +131,7 @@ export function RailActivity({ activity }: { activity: ReturnType<typeof useSess
    : <Stack gap={6} role="log" aria-label="Agent activity">{items.map(item => {
     const key = item.operationId + ":" + String(item.sequence) + ":" + item.kind;
     switch (item.kind) {
-     case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? "" : " · " + statusWords(item.status)}</Text>;
+     case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? null : <> · <StepStatusText label={item.label} status={item.status} /></>}</Text>;
      case "message": return item.role === "user"
       ? <Stack key={key} gap={2}><Text size="sm">Instructions given to the agent</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
