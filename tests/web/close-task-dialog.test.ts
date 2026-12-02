@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -35,7 +35,7 @@ it("keeps a 503 close locked through remount and Check never sends another close
  expect(f.closeRequests()).toHaveLength(1);
  f.unmount();
  const next = renderUi(f.tree());
- await screen.findByText(/Closing is waiting for confirmation/);
+ await screen.findByText(/Closing is in progress/);
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Close and delete the machine" }).disabled).toBe(true);
  fireEvent.click(screen.getByRole("button", { name: "Check" }));
  await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.method === "GET" && request.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID)).toBe(true));
@@ -95,5 +95,39 @@ it("shows Code's retained-workspace refusal and stops the legacy close poller", 
  expect(f.onClosed).not.toHaveBeenCalled();await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
  expect(f.closeRequests()).toHaveLength(1);
  expect(f.closeRequests()[0]!.body).not.toHaveProperty("expectedPreviewDigest");
- expect(screen.queryByText(/not confirmed|waiting for confirmation/)).toBeNull();f.unmount();f.query.clear();
+ expect(screen.queryByText(/not confirmed|Closing is in progress/)).toBeNull();f.unmount();f.query.clear();
+});
+
+afterEach(() => { vi.useRealTimers(); });
+
+// UX-WAIT-ENV-SIGNIN-1202: a close Rovara has not confirmed yet is read again by itself until the task shows closed; the window then says so, the lists that show the task as running are read again, and the window closes.
+it("an unconfirmed close is checked again by itself, says when the task is closed, refreshes the running lists and closes the window", async () => {
+ vi.useFakeTimers({ shouldAdvanceTime: true });
+ const base = sessionFixture(), open = sessionFixture({ you: { ...base.you, actions: [...base.you.actions, "close"] } });
+ const closed = workspaceFixture({ status: "stopped" }, { status: "CLOSED" });
+ let reads = 0;
+ const f = fakeHost(async (request: ApiRequest) => {
+  if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (request.method === "GET" && request.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID) return { status: 200, body: { session: ++reads > 3 ? closed : open } };
+  if (request.method === "POST" && request.path.endsWith("/close")) return { status: 503, body: { error: { code: "UPSTREAM_FAILED", message: "try later" } } };
+  return { status: 404, body: {} };
+ });
+ const query = createQueryClient(), onClosed = vi.fn(), onOpenChange = vi.fn(), invalidate = vi.spyOn(query, "invalidateQueries");
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(CloseTaskDialog, { id: SESSION_FIXTURE_ID, open: true, onOpenChange, onClosed }) }) }));
+ await pressWhenEnabled(async () => await screen.findByRole("button", { name: "Close and delete the machine" }));
+ await screen.findByText(/Closing this task was not confirmed/);
+ expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/close"))).toHaveLength(1);
+ // Nobody presses Check: the dialog reads the task again by itself.
+ await act(async () => { await vi.advanceTimersByTimeAsync(5_100); });
+ await screen.findByText(/Closing is in progress/);
+ await act(async () => { await vi.advanceTimersByTimeAsync(15_100); });
+ expect((await screen.findByRole("status")).textContent).toContain("This task is closed and its machine is deleted.");
+ expect(onClosed).toHaveBeenCalledOnce();
+ expect(invalidate.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))).toEqual(expect.arrayContaining(['["live"]', '["project"]']));
+ expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+ await act(async () => { await vi.advanceTimersByTimeAsync(2_600); });
+ expect(onOpenChange).toHaveBeenCalledWith(false);
+ // Only reads: one close was ever sent.
+ expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/close"))).toHaveLength(1);
+ ui.unmount();query.clear();
 });

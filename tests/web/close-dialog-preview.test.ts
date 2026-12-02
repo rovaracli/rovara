@@ -134,7 +134,7 @@ it("a 503 on the bound close stays UNKNOWN: locked through remount, Check never 
  await screen.findByText(/Closing this task was not confirmed/);
  expect(s.posts()).toHaveLength(1);
  s.ui.unmount();const next = renderUi(s.tree());
- await screen.findByText(/Closing is waiting for confirmation/);
+ await screen.findByText(/Closing is in progress/);
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Close and delete the machine" }).disabled).toBe(true);
  for (let i = 0; i < 3; i += 1) { fireEvent.click(screen.getByRole("button", { name: "Check" }));await settle(); }
  expect(await screen.findByRole("link", { name: "Open the task to check" })).toBeTruthy();
@@ -144,7 +144,7 @@ it("a 503 on the bound close stays UNKNOWN: locked through remount, Check never 
 it("an accepted-but-not-closed answer shows the CLOSING wording and stays locked: no second send, no onClosed", async () => {
  const s = setup({ close: () => ok({ session: withClose(), closed: false }) });
  await pressWhenEnabled(() => button("Close and delete the machine"));
- expect(await screen.findByText(/Closing this task\. Rovara accepted the close/)).toBeTruthy();
+ expect(await screen.findByText(/Rovara accepted the close and is deleting this task's machine/)).toBeTruthy();
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Close and delete the machine" }).disabled).toBe(true);
  fireEvent.click(await screen.findByRole("button", { name: "Check" }));await settle();
  expect(s.onClosed).not.toHaveBeenCalled();expect(s.posts()).toHaveLength(1);
@@ -263,7 +263,7 @@ it("DEC 254zzz347: Code's retained-workspace refusal shows its words with the Cl
  expect(s.onClosed).not.toHaveBeenCalled();
  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Close and delete the machine" }).disabled).toBe(false));
  await settle();expect(s.posts()).toHaveLength(1);
- expect(screen.queryByText(/not confirmed|waiting for confirmation/)).toBeNull();
+ expect(screen.queryByText(/not confirmed|Closing is in progress/)).toBeNull();
  const before = s.previews().length;
  fireEvent.click(within(alert).getByRole("button", { name: "Review the Close preview" }));
  await waitFor(() => expect(s.previews().length).toBeGreaterThan(before));

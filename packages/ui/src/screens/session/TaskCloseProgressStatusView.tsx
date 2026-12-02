@@ -2,11 +2,12 @@ import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
 const STATUS_COPY = {
- // A close bound to a preview that Code accepted: it says so, and it is still running until a read shows the task closed.
- closing: "Closing this task. Rovara accepted the close and is freeing its workspace. Leaving this window does not stop it. Check this task's close status.",
- slow: "Closing is taking longer than usual. The operation may still be running; leaving this window does not confirm closure. Check this task's close status.",
- pending: "Closing is waiting for confirmation. Its result is not yet known. Open this task to check the close status.",
+ // A close bound to a preview that Code accepted: it says so, and it is still running until a read shows the task closed. The window reads the task again by itself every few seconds.
+ closing: "Rovara accepted the close and is deleting this task's machine. This window checks every few seconds and will say when it is done. Leaving this window does not stop it.",
+ slow: "Closing is taking longer than usual. It may still be running. This window keeps checking, and leaving it does not stop the close.",
+ pending: "Closing is in progress and Rovara has not confirmed it yet. This window checks every few seconds and will say when it is done.",
  unconfirmed: "Closing this task was not confirmed. Its workspace may still be held. Check the task's close status.",
+ closed: "This task is closed and its machine is deleted.",
 } as const;
 
 export type TaskCloseProgressStatus = keyof typeof STATUS_COPY;
@@ -19,6 +20,6 @@ export function TaskCloseProgressStatusView({ taskId, state, onCheck }: {
 }) {
  return <div className="rv-banner rv-banner-warning" role="status" data-task-id={taskId}>
   <VisibleText text={STATUS_COPY[state]} />
-  <Button variant="quiet" onClick={() => { void onCheck(); }}>Check</Button>
+  {state !== "closed" && <Button variant="quiet" onClick={() => { void onCheck(); }}>Check</Button>}
  </div>;
 }

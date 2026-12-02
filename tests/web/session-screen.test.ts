@@ -317,7 +317,7 @@ it("says the task is closing while its workspace is checked, and does not ask th
  f.setSession(cloud(true));
  await pressWhenEnabled(async () => within(await screen.findByRole("dialog", { name: "Close this task?" })).getByRole("button", { name: "Close and delete the machine" }));
  await screen.findByText("Closing…");
- expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toContain("Closing is waiting for confirmation. Its result is not yet known.");
+ expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toContain("Closing is in progress and Rovara has not confirmed it yet.");
  expect(screen.queryByText(/Press the button again/)).toBeNull();expect(f.request.mock.calls.filter(([request]) => request.path.endsWith("/close") && request.method === "POST")).toHaveLength(1);
  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close this window" }));f.close();
 });
