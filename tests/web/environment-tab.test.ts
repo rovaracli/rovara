@@ -1016,3 +1016,16 @@ describe("Environment tab: the end report, the row chips and the save over the r
     f.close();
   });
 });
+
+// ---- UX-WAIT-ENV-SIGNIN-1202
+describe("Environment tab: the commands line of a Get ready run", () => {
+  it("has no dead 'Terminal (view)' label: the one thing to press is the button, and it says when a finished run recorded no output", async () => {
+    const f = mount({ run: draftFixture() });
+    await screen.findByTestId("run-terminal");
+    expect(screen.queryByText("Terminal (view)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show commands" }));
+    expect((await screen.findByText("This run recorded no command output.")).textContent).toBe("This run recorded no command output.");
+    expect(screen.getByRole("button", { name: "Hide commands" }).getAttribute("aria-expanded")).toBe("true");
+    f.close();
+  });
+});

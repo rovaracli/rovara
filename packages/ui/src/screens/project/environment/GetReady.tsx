@@ -50,7 +50,7 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
  const [open, setOpen] = useState(false), journal = useRunJournal(project, open, running);
  return <Stack gap="xs" data-testid="run-terminal">
   <Group><Button size="xs" variant="default" aria-expanded={open} onClick={() => { setOpen(!open); }}>{open ? RUN.terminalClose : RUN.terminalOpen}</Button><Text size="sm" c="dimmed">{RUN.terminal}</Text></Group>
-  {open && (journal.data === undefined ? <Text size="sm" c="dimmed">{journal.isError ? RUN.journalFailed : RUN.reading}</Text> : journal.data.entries.length === 0 ? <Text size="sm" c="dimmed">{RUN.terminalNone}</Text>
+  {open && (journal.data === undefined ? <Text size="sm" c="dimmed">{journal.isError ? RUN.journalFailed : RUN.reading}</Text> : journal.data.entries.length === 0 ? <Text size="sm" c="dimmed">{running ? RUN.terminalNone : RUN.terminalNoneDone}</Text>
    : <Stack gap="xs">{journal.data.entries.map(entry => <Paper key={entry.n} withBorder p="xs" data-testid="run-command">
     <Text size="sm" ff="monospace" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={`$ ${entry.command.replace(ESCAPES, "")}`} /></Text>
     {entry.tail !== undefined && entry.tail !== "" && <Text size="xs" c="dimmed" ff="monospace" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={entry.tail.replace(ESCAPES, "")} /></Text>}

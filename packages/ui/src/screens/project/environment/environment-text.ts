@@ -69,7 +69,7 @@ export const RUN = {
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
  costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to $${(run / 100).toFixed(2)} for the run, $${(repo / 100).toFixed(2)} per repository.`,
- terminal: "Terminal (view)", terminalNone: "No commands have run yet.", terminalOpen: "Show commands", terminalClose: "Hide commands",
+ terminal: "What each command printed, read only.", terminalNone: "No commands have run yet.", terminalNoneDone: "This run recorded no command output.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
  // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.
  continue: "Continue", continuing: "Continuing",
