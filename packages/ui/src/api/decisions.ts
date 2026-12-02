@@ -258,7 +258,7 @@ export function createDecisionsApi(host: AppHost) {
     if (stillPending) {
      if (pending === undefined || !host.storage.get(lockKey)) return notReceived;
      const age = Date.now() - (pending.startedAt as number);
-     if (isTaskActionInFlight(actionHost(host), lockKey) || (age >= 0 && age < APPROVAL_IN_FLIGHT_MS)) return "in_flight";
+     if (isTaskActionInFlight(actionHost(host), lockKey) || age < APPROVAL_IN_FLIGHT_MS) return "in_flight";
     }
     if (host.storage.get(lockKey) !== raw) return "unknown";
     host.storage.set(lockKey, "");
