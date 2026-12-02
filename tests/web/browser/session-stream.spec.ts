@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createWorkflowSnapshot } from "@agentx/contracts";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
-// The live session view, on the pretend Code: Start opens the task's session in a new tab, on its stream (the request, then the agent's lines), with the
+// The live session view, on the pretend Code: Start opens the task's session in this same tab, on its stream (the request, then the agent's lines), with the
 // dock at the bottom; the project page stays and says where the task went. Details is the full task page. Screenshots go to the test output folder.
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 async function violations(page: Page): Promise<string[]> {
@@ -15,14 +15,13 @@ async function violations(page: Page): Promise<string[]> {
   });
 }
 
-test("Start opens the session's live stream in a new tab, and the project page says where it went", async ({ page }) => {
+test("Start opens the session's live stream in this same tab", async ({ page }) => {
   const title = `Stream the refund fix ${String(Date.now())}`;
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.text.fill(title);
-  const opened = page.waitForEvent("popup");
   await project.start.click();
-  const tab = await opened;
+  const tab = page;
   await tab.waitForURL(SessionPage.SHARE_ADDRESS);
   const stream = tab.getByTestId("session-stream");
   await expect(stream).toBeVisible();
@@ -33,9 +32,6 @@ test("Start opens the session's live stream in a new tab, and the project page s
   expect(await violations(tab)).toEqual([]);
   await tab.emulateMedia({ colorScheme: "dark" });
   expect(await violations(tab)).toEqual([]);
-  // The project page is still there, ready for the next task, and links to the one that started.
-  await expect(page.getByTestId("session-opened-in-tab")).toContainText("Your task is running in a new tab.");
-  await expect(project.text).toHaveValue("");
   // Details is the full task page.
   await tab.getByTestId("session-details-link").click();
   await expect(tab.getByTestId("task-page")).toBeVisible();

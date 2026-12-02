@@ -180,20 +180,19 @@ for (const entry of ENTRIES) {
   let gate: (response: ApiResponse) => void = () => undefined, hold = false;
   const answer = { answerId: "a1234567890", threadId: "t-1234", outcome: "answered", text: "Refunds last thirty days.", unconfirmed: [], honesty: "I checked the code.", wikiPages: [], sources: [], action: { kind: "quick_task", label: "Start a Quick task", title: "Change the refund window" } };
   const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? (hold ? new Promise<ApiResponse>(resolve => { gate = resolve; }) : { status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } }) : request.path.endsWith("/answers") ? { status: 200, body: answer } : started() });
-  f.host.openTab = vi.fn(() => true);
   const field = await box();
   await type("How do refunds work?");
   fireEvent.click(submit());
   fireEvent.click(await screen.findByRole("button", { name: "Start a Quick task" }));
-  await screen.findByTestId("session-opened-in-tab");
+  await screen.findByTestId("session-opening");
   // The next press clears the answer, but not the note about the task started from it.
   hold = true;
   fireEvent.click(submit());
   await waitFor(() => expect(screen.queryByRole("button", { name: "Start a Quick task" })).toBeNull());
-  expect(screen.getByTestId("session-opened-in-tab")).toBeTruthy();
+  expect(screen.getByTestId("session-opening")).toBeTruthy();
   gate({ status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } });
   fireEvent.change(field, { target: { value: "Something else" } });
-  await waitFor(() => expect(screen.queryByTestId("session-opened-in-tab")).toBeNull());
+  await waitFor(() => expect(screen.queryByTestId("session-opening")).toBeNull());
   f.close();
  });
 

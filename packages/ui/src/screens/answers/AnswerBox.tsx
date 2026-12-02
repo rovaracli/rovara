@@ -20,7 +20,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { AnswerView } from "./AnswerView.js";
 import { A, isDontKnow, taskTextFromAnswer } from "./answer-text.js";
 import { viewerTime } from "../../design/viewer-time.js";
-import { OpenedInTab, openStartedSession } from "../session/stream/open-session.js";
+import { OPENING_TASK, openStartedSession } from "../session/stream/open-session.js";
 
 /**
  * Starts a Quick task from an answer (the person's own press of the one fixed button): the question and the answer, framed as untrusted, are the task's instructions, through the same route and checks as the
@@ -28,7 +28,7 @@ import { OpenedInTab, openStartedSession } from "../session/stream/open-session.
  */
 export function useStartFromAnswer(project: string) {
   const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]);
-  const [opened, setOpened] = useState<string>();
+  const [opening, setOpening] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [accepted, setAccepted] = useState(false), [pending, setPending] = useState<Exclude<SendResult<unknown>, { kind: "done" }>>();
   const action = useTaskAction(host, "answer-start:" + project);
   const sending = useRef(false), intent = useRef<{ text: string; requestId: string } | undefined>(undefined);
@@ -41,12 +41,12 @@ export function useStartFromAnswer(project: string) {
       if (result.kind !== "done") { setPending(result);return; }
       setAccepted(true);
       const session = SessionIdSchema.safeParse(result.value.sessionId);
-      if (session.success && openStartedSession(host, session.data)) setOpened(session.data);
+      if (session.success) { setOpening(true);openStartedSession(host, session.data); }
     } catch (failure) {
       setError(failure instanceof ApiError ? (failure.code === "WORKSPACE_LIMIT" ? "You have too many open tasks to start more work. Close one, then start again." : failure.message) : "Couldn't start this work. Try again.");
     } finally { sending.current = false;setBusy(false); }
   }
-  return { start, busy, error, accepted, opened, pending, project, action, check: () => createApiClient(host).get("/v1/app/sessions", { parse: (value: unknown) => value }, undefined, { retry: "never" }) };
+  return { start, busy, error, accepted, opening, pending, project, action, check: () => createApiClient(host).get("/v1/app/sessions", { parse: (value: unknown) => value }, undefined, { retry: "never" }) };
 }
 
 export function StartedNotes({ started }: { started: ReturnType<typeof useStartFromAnswer> }) {
@@ -54,7 +54,7 @@ export function StartedNotes({ started }: { started: ReturnType<typeof useStartF
   return <>
     <TaskActionNotice key={started.action.pendingKey} pending={started.action.unconfirmed} recovery={started.action.recovery} taskHref={host.currentPath()} check={started.check} />
     {started.error && <p role="alert" data-testid="answer-start-error"><VisibleText text={started.error} /></p>}
-    {started.accepted && (started.opened === undefined ? <p role="status">Work was accepted. <Link to="/app/live">Open Live</Link> to find its session.</p> : <OpenedInTab sessionId={started.opened} />)}
+    {started.accepted && (started.opening ? <p role="status" data-testid="session-opening">{OPENING_TASK}</p> : <p role="status">Work was accepted. <Link to="/app/live">Open Live</Link> to find its session.</p>)}
     {started.pending && <ConfirmInBrowser result={started.pending} subjectKey={["project", started.project, "overview"]} isApplied={() => false} />}
   </>;
 }

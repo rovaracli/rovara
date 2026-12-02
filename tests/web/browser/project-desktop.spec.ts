@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
-import { NewSessionPage, PROJECT, ProjectPage, ROUTES, ShellPage, startsInNewTab } from "./pages/index.js";
+import { NewSessionPage, PROJECT, ProjectPage, ROUTES, ShellPage, startsInThisTab } from "./pages/index.js";
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -67,6 +67,6 @@ test("the workspace compose icon starts a remote session on the selected project
  await composer.selectProject("api");
  await expect(composer.start).toBeEnabled();
  const request = page.waitForRequest(value => value.method() === "POST" && new URL(value.url()).pathname === "/v1/web/projects/api/code");
- await startsInNewTab(page, () => composer.start.click());
+ await startsInThisTab(page, () => composer.start.click());
  expect((await request).postDataJSON()).toMatchObject({ input: { text: title } });
 });

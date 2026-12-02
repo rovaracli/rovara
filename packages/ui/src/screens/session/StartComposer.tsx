@@ -23,7 +23,7 @@ import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { StartEstimateComparison, quoteCostSummary } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
-import { OpenedInTab, openStartedSession } from "./stream/open-session.js";
+import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
 
 const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
@@ -86,7 +86,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
- const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState(false), [opened, setOpened] = useState<string>();
+ const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState(false), [opening, setOpening] = useState(false);
  const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
@@ -132,7 +132,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  async function start(path?: Path) {
   if (sending.current || blocked || project === undefined) return;
-  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(false);setOpened(undefined);
+  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(false);setOpening(false);
   // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
   if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
   try {
@@ -157,8 +157,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    // A legacy answer can lack its session id: never guess one, and never send the work a second time.
    const value = result.value as { sessionId?: unknown; task: { sessionId?: unknown } };
    const session = SessionIdSchema.safeParse(value.sessionId ?? value.task.sessionId);
-   // The session opens in a new tab and this box is ready for the next task; a blocked tab opens it here instead.
-   if (session.success && openStartedSession(host, session.data)) { setOpened(session.data);setAccepted(false);setText("");setCostChange(undefined);setReviewPath(undefined);intent.current = undefined; }
+   // The session opens here, in this tab: the box stays locked (the same text is never sent twice) until the page changes.
+   if (session.success) { setOpening(true);openStartedSession(host, session.data); }
   } catch (failure) {
    // Too many open tasks: the broker's words name an AI-tool command, so the page says it in its own and offers the tasks to close.
    if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { setFull(true);setError("You have too many open tasks to start more work. Close one of these, then start again."); }
@@ -282,8 +282,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    </Stack>
   </Paper>}
   {project !== undefined && <AnswerPanel key={project + ":" + notesEpoch} project={project} answer={answer} canStart={canStart} repositories={repositories} />}
-  {opened !== undefined && !busy && <OpenedInTab sessionId={opened} />}
-  {accepted && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
+  {opening && !busy && <Text size="sm" role="status" data-testid="session-opening">{OPENING_TASK}</Text>}
+  {accepted && !opening && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
  </Stack>;
  return page
