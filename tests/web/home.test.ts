@@ -32,7 +32,7 @@ it("keeps server ranking, renders safe titles and uses the actual session identi
  expect(f.container.querySelector("img")).toBeNull();expect(screen.getByRole("link", { name: "Open session: Review the duplicate-refund fix" }).getAttribute("href")).toBe("/s/" + sessionId);expect(f.container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-23T12:00:00.000Z");f.close();
 });
 it("hides unsupported writes rather than guessing destinations or permissions", async () => {
- const f = setup();await screen.findByText("2 things need you");expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
+ const f = setup();await screen.findByText("2 things need you");expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
 });
 it("does not manufacture urgency or an unnecessary truncated-list label", async () => { const f = setup();await screen.findByText("2 things need you");expect(screen.queryByText(/Showing/u)).toBeNull();expect(screen.queryByText(/urgent|overdue|minutes saved/iu)).toBeNull();f.close(); });
 it("shows an accurate empty state only after a successful empty read", async () => { const f = setup({ cards: [], total: 0 });expect(await screen.findByRole("heading", { name: "Nothing needs you right now" })).toBeTruthy();expect(screen.getByRole("link", { name: "See work in progress" }).getAttribute("href")).toBe("/app/live");f.close(); });

@@ -83,8 +83,15 @@ export interface DecisionPane {
 }
 const PANE_HEADINGS: Record<string, string> = { answer_question: "Question for you", choose_checks: "A check failed twice", approve_spend: "Spend request" };
 
+/**
+ * A design card whose design names no files reads "Files named: 0 files", which looks like an empty design. The count comes from Rovara Code's card (Cloud only shows it): where it is zero the line says so in neutral words.
+ * Everything else is shown as it was served.
+ */
+export function chipWords(chip: ReadDecision["card"]["evidence"][number]): { label: string; value: string } {
+ return /^files named$/iu.test(chip.label.trim()) && /^0 files?$/iu.test(chip.value.trim()) ? { label: "Files", value: "No files named yet" } : { label: chip.label, value: chip.value };
+}
 function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
- return <dl className="rv-decision-evidence">{chips.map((chip, index) => <div key={index} data-state={chip.state}><dt><VisibleText text={chip.label} /></dt><dd><VisibleText text={chip.value + (STATE_WORDS[chip.state] ?? "")} /></dd></div>)}</dl>;
+ return <dl className="rv-decision-evidence">{chips.map((chip, index) => { const words = chipWords(chip);return <div key={index} data-state={chip.state}><dt><VisibleText text={words.label} /></dt><dd><VisibleText text={words.value + (STATE_WORDS[chip.state] ?? "")} /></dd></div>; })}</dl>;
 }
 
 /**
@@ -104,7 +111,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const rowBelowFold = useBelowTheFold(actionRow);
  const registerChip = useRegisterTaskChip();
  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [approvalUnknown, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
- const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState("");
+ const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState(""), [changesOpen, setChangesOpen] = useState(false);
  // What this person decided on this version of the card, kept here so the card settles at once, before Code's next read stops listing it, and cannot be decided twice. A changed card (new digest) is a new decision.
  const [settled, setSettled] = useState<{ digest: string; outcome: SettledOutcome; at: number }>();
  useEffect(() => {
@@ -193,9 +200,13 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   if (result.kind === "decided") { setChanges("");if (tabs === undefined) setSettled({ digest, outcome: "changes_requested", at: decidedAt() });else setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
  });
  const rejectControl = canReject && !authorityRefused && <details className="rv-decision-reject"><summary>Not now</summary><ul>{DECISION_REJECT_REASONS.filter(reason => card.rejectReasons.includes(reason)).map(reason => <li key={reason}><Button variant="quiet" busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { settle(await actions.onReject(reason)); }); }}>{REASON_WORDS[reason]}</Button></li>)}</ul></details>;
- const changesBox = !authorityRefused && canRequestChanges && <details className="rv-decision-changes"><summary>{DECISION_LABELS.requestChanges}</summary>
-  <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
-  <Button busy={busy} disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></details>;
+ // Request changes is a button like its neighbours (not a bare disclosure triangle); pressing it opens the box for the reason.
+ const changesBox = !authorityRefused && canRequestChanges && <div className="rv-decision-changes" data-open={changesOpen || undefined}>
+  <Button variant="secondary" aria-expanded={changesOpen} aria-controls={"changes-box-" + card.id} onClick={() => { setChangesOpen(open => !open); }}>{DECISION_LABELS.requestChanges}</Button>
+  {changesOpen && <div id={"changes-box-" + card.id}>
+   <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
+   <Button busy={busy} disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
+ </div>;
  const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link> : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
@@ -241,7 +252,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   </DecisionFrame>;
  }
  if (pane !== undefined) {
-  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chip.label, chip.value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", card.next.text] as const];
+  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", card.next.text] as const];
   const taskPlan = page !== undefined && card.kind === "approve_plan";
   const answers = pane.answers, bad = card.kind === "choose_checks" || card.kind === "approve_spend" ? "bad" : undefined;
   const answerButtons = answers !== undefined && answers.options.map(option => <Button key={option.id} busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { await answers.onAnswer(option.id);setNote(<p role="status">Answer saved. Rovara goes on from here.</p>); }); }}>{option.label}</Button>);

@@ -252,3 +252,18 @@ export function changedFileRows(served: readonly { repository: string; path: str
  }
  return [...rows.values()];
 }
+
+/** A bare "Approved" line (a decision's own word, with nothing saying what it was). */
+export const isBareApproval = (text: string): boolean => /^approved\.?$/iu.test(text.trim());
+const APPROVAL_WHAT = { plan: "the plan", requirements: "the requirements", design: "the design", pull_request: "the pull request" } as const;
+/** What a bare "Approved" line was, from the task's decisions: "You approved the requirements", for the decision nearest in time (within ten minutes); "A decision was approved." when none is known. */
+export function approvalWords(at: string, entries: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }>): string {
+ const time = Date.parse(at);
+ let best: { what: string; gap: number } | undefined;
+ for (const entry of entries) {
+  if (entry.kind !== "approval" || entry.outcome !== "approved" || entry.what === undefined || !Object.hasOwn(APPROVAL_WHAT, entry.what)) continue;
+  const gap = Math.abs(Date.parse(entry.at) - time);
+  if (!Number.isNaN(gap) && gap <= 600_000 && (best === undefined || gap < best.gap)) best = { what: entry.what, gap };
+ }
+ return best === undefined ? "A decision was approved." : "You approved " + APPROVAL_WHAT[best.what as keyof typeof APPROVAL_WHAT] + ".";
+}

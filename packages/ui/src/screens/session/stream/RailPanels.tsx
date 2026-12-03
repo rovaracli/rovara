@@ -13,9 +13,11 @@ import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
-import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
+import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
-import { criticOperations, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
+import { stageWords } from "../../../api/learned.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -49,11 +51,26 @@ function PlanBody({ plan }: { plan: ReadPlan }) {
   {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
  </Stack>;
 }
-/** The plan, from the plan document the task page reads. */
-export function RailPlan({ taskId }: { taskId: string }) {
+/** The latest plan the agent drafted in its own words (its JSON, which the stream keeps behind "Show the plan as data"), for when no plan document is saved yet. */
+export function draftPlanOf(items: readonly SessionActivityItem[]): string | undefined {
+ for (let index = items.length - 1; index >= 0; index -= 1) {
+  const item = items[index]!;
+  if (item.kind !== "message" || item.role !== "assistant") continue;
+  const part = messageParts(item.text).find(candidate => candidate.kind === "folded" && candidate.label === PLAN_AS_DATA);
+  if (part !== undefined) return part.text;
+ }
+ return undefined;
+}
+/** The plan, from the plan document the task page reads. With none saved yet it shows the agent's latest draft when there is one, or says which stage the task is at. */
+export function RailPlan({ taskId, stage, items = [] }: { taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[] }) {
  const read = useTaskPlan(taskId);
  if (read.isPending) return <Loading label="Loading the plan" />;
- if (read.isError) return notThere(read.error) ? <Quiet>No plan yet. It appears once Rovara writes one.</Quiet> : <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;
+ if (read.isError && notThere(read.error)) {
+  const draft = draftPlanOf(items);
+  if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet><DetailsToggle label={PLAN_AS_DATA}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={draft} /></Text></DetailsToggle></Stack>;
+  return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. The task is at " + stageWords(stage).toLowerCase() + ". It appears once Rovara writes one."}</Quiet>;
+ }
+ if (read.isError) return <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;
  return <PlanBody plan={read.data} />;
 }
 
@@ -128,14 +145,15 @@ export function RailPeople({ session }: { session: ReadSession }) {
 
 /** The agent's activity: each step, its words and tool calls as plain lines, with the raw arguments and results behind Details. */
 export function RailActivity({ activity }: { activity: ReturnType<typeof useSessionActivity> }) {
- const { state, items, ended, retry } = activity, critics = criticOperations(items), retried = retriedFailures(items), reviewed = finishedReviewItems(items, ended);
+ const { state, items, ended, retry } = activity, critics = criticOperations(items), retried = retriedFailures(items), failedOps = failedSteps(items), reviewed = finishedReviewItems(items, ended);
  if (state.load === "hidden" || state.load === "unavailable") return <Quiet>Live activity isn't available for this session.</Quiet>;
  if (state.load === "loading") return state.trouble === "stopped" ? <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} /> : <Loading label="Loading the agent's activity" />;
  return <Stack gap="xs">
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
-   : <Stack gap={6} role="log" aria-label="Agent activity">{items.map(item => {
-    const key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
+   : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(items, critics).map(entry => {
+    if (entry.kind === "meta") return <Stack key={"m:" + entry.operationId} gap={2}><Text size="sm" c="dimmed">{metaHeader(entry.items.length)}</Text><DetailsToggle label="Show">{entry.items.map(meta => <Stack key={meta.sequence + ":" + meta.kind} gap={2}><Text size="xs" c="dimmed">{metaLabel(meta)}</Text><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={meta.text} /></Text></Stack>)}</DetailsToggle></Stack>;
+    const item = entry.item, key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
     if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
     switch (item.kind) {
      case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? null : <> · <StepStatusText label={item.label} status={item.status} /></>}</Text>;
@@ -144,7 +162,7 @@ export function RailActivity({ activity }: { activity: ReturnType<typeof useSess
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
        ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>;
-     case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} />;
+     case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} />;
      case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
      default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;
