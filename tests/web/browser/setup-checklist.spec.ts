@@ -22,7 +22,8 @@ test("Settings holds Also set up, Archive, Slack and Linear; the old Setup addre
   const checklist = new SetupChecklistPage(page);
   await checklist.openSettings(PROJECT);
   await expect(new AlsoSetUpPage(page).section).toBeVisible();
-  await expect(page.getByTestId("also-aievals-line")).toHaveText("Not available yet.");
+  await expect(page.getByTestId("also-aievals")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "People in this project" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Review archive" })).toBeVisible();
   await expect(page.getByTestId("project-integrations")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Setup" })).toHaveCount(0);

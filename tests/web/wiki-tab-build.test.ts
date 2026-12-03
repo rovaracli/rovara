@@ -94,7 +94,8 @@ describe("the empty Wiki tab", () => {
     // The copy names no button this person does not have, and the nightly-upkeep offer is not drawn even if the upkeep read says the company may enable it (same gate as Build).
     expect(here.textContent).not.toContain("press Build the wiki");
     expect(here.textContent).toContain("A project admin builds it.");
-    await within(here).findByTestId("wiki-setup-upkeep");
+    // Nightly upkeep is a setting: it is in the project's Settings, not on the Wiki tab.
+    expect(within(here).queryByTestId("wiki-setup-upkeep")).toBeNull();
     expect(within(here).queryByTestId("wiki-setup-upkeep-offer")).toBeNull();
     expect(builds(f)).toHaveLength(0);
     f.close();

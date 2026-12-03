@@ -42,12 +42,12 @@ function mount(options: Options = {}) {
 const also = async () => within(await screen.findByTestId("settings-also"));
 
 describe("Settings: Also set up", () => {
-  it("an admin sees the eval check, the AI eval line and the wiki build, each saying where it stands", async () => {
+  it("an admin sees the eval check and the wiki build, each saying where it stands, and no row that is not built yet", async () => {
     const f = mount();
     const section = await also();
     expect(section.getByRole("heading", { name: "Also set up" })).toBeTruthy();
     await waitFor(() => expect(section.getByTestId("also-evalcheck-line").textContent).toContain("no check in your workflow files"));
-    expect(section.getByTestId("also-aievals-line").textContent).toBe("Not available yet.");
+    expect(section.queryByTestId("also-aievals")).toBeNull();
     f.close();
   });
   it("a repository with no workflow files says so, never 'couldn't read'; today's Code (no reason) keeps the older words", async () => {
@@ -56,12 +56,11 @@ describe("Settings: Also set up", () => {
     expect(screen.getByTestId("also-evalcheck-line").textContent).not.toContain("couldn't read");
     none.close();
   });
-  it("the AI eval line has no Approve, no button and no money, and nothing says Rovara runs evals on every pull request", async () => {
+  it("the AI eval row that was not available yet is gone: nothing says Rovara runs evals", async () => {
     const f = mount();
-    const row = (await also()).getByTestId("also-aievals");
-    expect(within(row).queryAllByRole("button")).toHaveLength(0);
-    expect(row.textContent).not.toMatch(/\$|approve|every pull request/iu);
-    expect(screen.queryByText("Rovara runs your AI eval", { exact: false })).toBeTruthy();
+    await also();
+    expect(screen.queryByTestId("also-aievals")).toBeNull();
+    expect(screen.queryByText("Rovara runs your AI eval", { exact: false })).toBeNull();
     f.close();
   });
   it("a member sees no Also set up section at all", async () => {

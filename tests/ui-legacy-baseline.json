@@ -1085,7 +1085,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/ProjectAnswerReadPanel.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 3,
       "cssImports": 1
     },
     "packages/ui/src/screens/wiki-skills-read/ReadEntry.tsx": {
@@ -1121,7 +1121,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/parts.tsx": {
-      "rvClassNames": 35,
+      "rvClassNames": 33,
       "cssImports": 0
     },
     "packages/ui/src/screens/work/AgentsRow.tsx": {

@@ -137,11 +137,26 @@ describe("mounted on the real routes", () => {
    expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
   } finally { f.close(); }
  });
- it("every link of the project frame goes to a real tab of the project page", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki" });
+ it("Wiki and Skills sit inside the project page's one frame: the same name, the same tab row, no breadcrumb and no second tab row", async () => {
+  const names = ["Tasks", "Environment", "Wiki", "How we work", "Settings"];
+  for (const address of ["/app/projects/payments?tab=wiki", "/app/projects/payments?tab=how-we-work&view=skills", "/app/projects/payments"]) {
+   const f = mount({ initial: address });
+   try {
+    await screen.findByRole("heading", { level: 1, name: "payments" });
+    expect(within(await screen.findByRole("tablist", { name: "Project" })).getAllByRole("tab").map(tab => tab.textContent), address).toEqual(names);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+   } finally { f.close(); }
+  }
+ });
+ it("the Skills pill of How we work opens the skills list, and its address is ?tab=how-we-work&view=skills", async () => {
+  const f = mount({ initial: "/app/projects/payments?tab=how-we-work" });
   try {
-   const tabs = within(await screen.findByRole("navigation", { name: "Project sections" }));
-   for (const link of tabs.getAllByRole("link")) expect(link.getAttribute("href")).toMatch(/^\/app\/projects\/payments(\?tab=(how-we-work|settings))?$/u);
+   fireEvent.click(await screen.findByRole("link", { name: "Skills" }));
+   expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
+   expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
+   expect(f.router.state.location.search).toBe("?tab=how-we-work&view=skills");
   } finally { f.close(); }
  });
 });

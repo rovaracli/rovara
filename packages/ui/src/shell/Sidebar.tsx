@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { NavLink, useMatch } from "react-router";
-import { ActionIcon, Badge, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
+import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
 import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
@@ -44,6 +44,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
       rightSection={item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
+     {inbox.isLoading && <Box mih={34} aria-hidden="true" />}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">
@@ -99,7 +100,8 @@ function Shortcut({ to, label, icon: Icon, onClick }: { to: string; label: strin
 function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  const tasks = useWorkTasks();
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
- if (tasks.data === undefined) return null;
+ // The rows are not known yet: their place is kept, so the menu does not jump when they arrive.
+ if (tasks.data === undefined) return tasks.isLoading ? <Box mih={24} aria-hidden="true" /> : null;
  const now = new Date();
  const rows = tasks.data.map(task => workRow(task, undefined, now)).filter(row => row.group !== "done" && row.group !== "stopped")
   .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));

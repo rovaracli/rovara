@@ -49,7 +49,7 @@ export function WikiPageReadScreen({ pageId, marked = false }: { pageId: string;
  const live = page.data !== undefined && !page.isError && page.failureCount === 0 && corrections.data !== undefined && !corrections.isError && corrections.failureCount === 0;
  const view = live ? viewOf(corrections.data) : undefined;
  if (!valid) return <p role="alert">Page unavailable.</p>;
- return <ReadState read={page} label="this wiki page" code="WIKI-PAGE-READ-FAILED" back={back} notFound={T.NO_PAGE} header={(confirmed, readAt) => <Header project={project} trail={["Wiki", confirmed && page.data !== undefined ? page.data.page.title : "Page"]} {...(confirmed && page.data !== undefined ? { meta: "Wiki page · written " + day(page.data.page.writtenAt), readAt } : {})} />}>{page.data !== undefined && (() => {
+ return <ReadState read={page} label="this wiki page" code="WIKI-PAGE-READ-FAILED" back={back} notFound={T.NO_PAGE} header={confirmed => <Header trail={["Wiki", confirmed && page.data !== undefined ? page.data.page.title : "Page"]} {...(confirmed && page.data !== undefined ? { meta: "Wiki page · written " + day(page.data.page.writtenAt) } : {})} />}>{page.data !== undefined && (() => {
   const data = page.data, claims = new Map(data.page.claims.map(claim => [claim.claimId, claim]));
   const sections = groups(data.page.blocks), used = new Set<string>();
   const forGroup = (group: Group) => group.blocks.flatMap(block => block.kind === "heading" ? [] : block.claimIds).flatMap(id => { const claim = claims.get(id); if (claim === undefined || used.has(id)) return []; used.add(id); return [claim]; });

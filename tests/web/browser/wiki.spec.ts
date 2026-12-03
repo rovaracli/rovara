@@ -20,7 +20,11 @@ test("the Wiki opens at its index, then a page of section cards with source chip
   const wiki = new WikiPage(page);
   await wiki.open(PROJECT);
   await expect(wiki.heading(`What Rovara knows about ${PROJECT}`)).toBeVisible();
-  await expect(wiki.root.getByRole("link", { name: "Wiki" }).first()).toHaveAttribute("aria-current", "page");
+  // One project frame: the name, the repository and the one tab row are the project page's, with Wiki the selected tab; the wiki draws no breadcrumb or second tab row.
+  await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
+  await expect(wiki.tab).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tablist", { name: "Project" }).getByRole("tab")).toHaveText(["Tasks", "Environment", "Wiki", "How we work", "Settings"]);
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   await expect(wiki.rows.first()).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await wiki.root.getByRole("link", { name: "Product overview" }).first().click();
@@ -91,7 +95,7 @@ test("empty and edge states: no wiki yet, a build running, a stopped build, and 
   expect(await violations(page)).toEqual([]);
   await setWiki(page, PROJECT, { state: "building" });
   await page.reload();
-  await expect(wiki.root).toContainText("The first wiki build is running.");
+  await expect(wiki.root).toContainText("No wiki pages yet. The first build is running.");
   await setWiki(page, PROJECT, { state: "stopped" });
   await page.reload();
   await expect(wiki.root).toContainText("Last build: stopped");

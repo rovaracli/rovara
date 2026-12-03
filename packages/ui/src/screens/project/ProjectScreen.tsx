@@ -6,12 +6,12 @@ import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { LIVE_REFETCH_DEBOUNCE_MS } from "../../constants.js";
-import { useParams, useSearchParams, Link } from "react-router";
+import { useParams, useSearchParams, useLocation, useNavigate, Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AgentIdSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
 import { useProject } from "../../api/projects.js";
 import { useWikiIndex, wikiOffered } from "../../api/wiki.js";
-import { SKILLS_TAB, skillsOffered, useSkills } from "../../api/skills.js";
+import { skillsOffered, useSkills } from "../../api/skills.js";
 import { ApiError } from "../../api/errors.js";
 import { Money } from "../../design/Money.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
@@ -24,9 +24,10 @@ import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
 import { SOURCES_TAB_OFFERED } from "./sources-tab-gate.js";
+import { resolveAddress, tabSearch, type ProjectTabId } from "./project-address.js";
 // Sources is its own chunk: nothing of it loads until the tab is opened. Lessons live inside How we work as its "Learned" section (DEC 231c), so the old Lessons tab is gone
-// and its address (`?tab=lessons`) opens How we work.
-// G4: the rebuilt How we work views (Rules, Learned, Models by stage, History), its own chunk. They hold the live lesson and suggested-rule tools.
+// and its address (`?tab=lessons`) is rewritten to How we work > Learned (see project-address.ts, which owns every address of this page).
+// G4: the rebuilt How we work views (Rules, Learned, Models by stage, History, Skills), its own chunk. They hold the live lesson and suggested-rule tools.
 const HowWeWorkViews = lazy(async () => ({ default: (await import("../rules-lessons-read/LazyPages.js")).default }));
 const SourcesTab = lazy(async () => ({ default: (await import("./lessons/SourcesTab.js")).SourcesTab }));
 // KF-1: the marked tests and Undo. Its own chunk; the page asks for it only when the server says the list exists (the four test results are on, and the reader is a maintainer).
@@ -36,21 +37,22 @@ const ProjectChecklist = lazy(async () => ({ default: (await import("../setup/Pr
 // The Environment tab (ENV-UI PR1): each repository's saved install script. Its own chunk.
 const EnvironmentTab = lazy(async () => ({ default: (await import("./environment/EnvironmentTab.js")).EnvironmentTab }));
 const ProjectSettingsTab = lazy(async () => ({ default: (await import("./ProjectSettingsTab.js")).ProjectSettingsTab }));
-// The project's Wiki and Skills (leads 4 W5 and L4-JA), rebuilt on the design system: their own chunk. A tab is offered only when Code serves the list (the index / skills list reads once and is kept for a minute); the pages
-// load when the tab is opened. They draw their own project frame (header, project tabs, How we work pills), so the host shows nothing else of the project page while one is open.
+// The project's Wiki and Skills (leads 4 W5 and L4-JA), rebuilt on the design system: their own chunk. A tab or pill is offered only when Code serves the list (the index / skills list reads once and is kept for a minute); the pages
+// load when the tab is opened. They draw only their content: this page draws the one project frame (name, facts, tabs) around them. Skills is a pill of How we work; Wiki is a tab.
 const WikiSkillsPages = lazy(async () => ({ default: (await import("../wiki-skills-read/ReadEntry.js")).WikiSkillsReadEntry }));
 import "../live/live.css";
 import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
 const PROJECT_SLOW_MS = 12_000;
-const tabsFor = (sources: boolean, wiki: boolean, skills: boolean): ReadonlySet<string> => new Set(["environment", "how-we-work", ...(sources ? ["sources"] : []), "settings", ...(wiki ? ["wiki"] : []), ...(skills ? ["skills"] : [])]);
+const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Ask and follow work.", environment: "How Rovara installs and tests each repository.", wiki: "What Rovara understands about the code.", "how-we-work": "The rules Rovara follows here, and what it has learned.", sources: "Where Rovara's knowledge of this project comes from.", settings: "Rules for this project." };
+const ROLE_WORDS: Readonly<Record<string, string>> = { maintainer: "a maintainer", contributor: "a contributor", viewer: "a viewer" } as const;
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
 
 function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
- const host = useAppHost(), { name } = useParams(), [params, setParams] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
+ const host = useAppHost(), { name } = useParams(), [params] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  const [connection, setConnection] = useState("connecting");
  const heading = useRef<HTMLHeadingElement>(null), [slowFor, setSlowFor] = useState<string>(), [waitedFor, setWaitedFor] = useState<string>();
@@ -70,8 +72,15 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   return () => { clearTimeout(timer); };
  }, [read.isPending, project, query]);
  useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
- const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && params.get("tab") === "wiki";
- const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && params.get("tab") === "skills";
+ const asked = params.get("tab"), askedView = params.get("view"), navigate = useNavigate(), location = useLocation();
+ const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && asked === "wiki";
+ const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && (asked === "skills" || asked === "how-we-work" && askedView === "skills");
+ // One address scheme (project-address.ts): an old or unknown address is rewritten to the page it opens, so the address bar always says what is shown.
+ const address = resolveAddress(params, location.hash, { sources: sourcesTabOffered, wiki: wikiTab || wikiPending, skills: skillsTab || skillsPending });
+ useEffect(() => {
+  if (!ready) return;
+  if (address.search !== (params.toString() === "" ? "" : "?" + params.toString()) || address.hash !== location.hash) void navigate({ search: address.search, hash: address.hash }, { replace: true });
+ }, [ready, address.search, address.hash, params, location.hash, navigate]);
  useEffect(() => {
   if (!ready) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -85,18 +94,11 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  if (read.isPending) return <><ProjectLoading waitingFor={waitedFor === project && slowFor !== project} />{slowFor === project && <Text size="sm" c="dimmed" role="status" mt="md">This is taking longer than usual. Asking again.</Text>}</>;
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
- // Wiki and Skills are whole pages with their own frame (the address stays ?tab=wiki / ?tab=skills, with &page= / &view= kept).
- const tab = params.get("tab");
- if (tab === "wiki" && (wikiTab || wikiPending)) return <Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} /></Suspense>;
- if (tab === "skills" && (skillsTab || skillsPending)) return <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} /></Suspense>;
- const data = read.data;
- // The old Setup tab is gone (its optional parts live on Settings under "Also set up"); its address opens the Environment tab, which replaces it.
- const selected = tab === "lessons" ? "how-we-work" : tab === "setup" ? "environment" : tab !== null && tabsFor(sourcesTabOffered, wikiTab || wikiPending, skillsTab || skillsPending).has(tab) ? tab : "overview";
+ const data = read.data, selected = address.tab;
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [
-  ["overview", "Overview"], ["environment", "Environment"], ["how-we-work", "How we work"],
-  ...(wikiTab ? [["wiki", "Wiki"]] as const : []), ...(skillsTab ? [["skills", SKILLS_TAB]] as const : []),
+  ["tasks", "Tasks"], ["environment", "Environment"], ...(wikiTab || wikiPending && selected === "wiki" ? [["wiki", "Wiki"]] as const : []), ["how-we-work", "How we work"],
   ...(sourcesTabOffered ? [["sources", "Sources"]] as const : []), ["settings", "Settings"],
  ] as const;
  return <section className="rv-project rv-mantine-project">
@@ -114,13 +116,15 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
     </span>)}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
+    {ROLE_WORDS[data.you.role] !== undefined && <Text span data-testid="project-role">You are {ROLE_WORDS[data.you.role]} here</Text>}
    </Group>
   </Stack>
-  <Tabs value={selected} onChange={value => { if (value !== null) setParams(value === "overview" ? {} : { tab: value }, { replace: true }); }} keepMounted={false}>
+  <Tabs value={selected} onChange={value => { if (value !== null) void navigate({ search: tabSearch(value as ProjectTabId) }, { replace: true }); }} keepMounted={false}>
    <Tabs.List aria-label="Project" className="rv-project-tabs">
     {tabs.map(([value, label]) => <Tabs.Tab key={value} value={value}>{label}</Tabs.Tab>)}
    </Tabs.List>
-   <Tabs.Panel value="overview" keepMounted className="rv-project-overview">
+   <Text size="sm" c="dimmed" mt="xs" mb="md" data-testid="project-tab-line">{TAB_LINES[selected]}</Text>
+   <Tabs.Panel value="tasks" keepMounted className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
       {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
@@ -132,8 +136,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       </Paper>
      </Stack>
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>
-      <Suspense fallback={null}><ProjectChecklist project={project} /></Suspense>
-      <Paper withBorder component="section" p="lg" className="rv-project-panel">
+      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} /></Suspense>
+      {data.agents.length > 0 && <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Agents on this project</Title>
        <ul className="rv-project-agents">{data.agents.map((agent, index) => {
         const valid = AgentIdSchema.safeParse(agent.agentId).success;
@@ -143,7 +147,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
          <p className="rv-muted"><VisibleText text={agent.description} /></p>
         </li>;
        })}</ul>
-      </Paper>
+      </Paper>}
       {budget !== undefined && <Paper withBorder component="section" p="lg" className="rv-project-panel rv-project-budget">
        <Title order={2} title="UTC billing month">Budget, {month}</Title>
        <p><Money usd={budget.spentUsd} />{budget.limitUsd === undefined ? " spent" : <> of <Money usd={budget.limitUsd} /></>}</p>
@@ -157,13 +161,12 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense>
     </section>}
    </Tabs.Panel>
-   {wikiTab && <Tabs.Panel value="wiki">{null}</Tabs.Panel>}
-   {skillsTab && <Tabs.Panel value="skills">{null}</Tabs.Panel>}
+   {(wikiTab || wikiPending) && <Tabs.Panel value="wiki"><Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} area="wiki" /></Suspense></Tabs.Panel>}
    <Tabs.Panel value="environment" pt="md"><Suspense fallback={<Skeleton label="Loading the environment" />}>
     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
    </Suspense></Tabs.Panel>
    <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
-    <HowWeWorkViews project={project} repository={data.project.repositories[0]} />
+    <HowWeWorkViews project={project} repository={data.project.repositories[0]} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
    </Suspense></Tabs.Panel>
    {sourcesTabOffered && <Tabs.Panel value="sources" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading sources" />}>
     <SourcesTab project={project} />

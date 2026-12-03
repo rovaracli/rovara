@@ -65,7 +65,7 @@ it("retired detail never advertises a waiting version from its retained active-v
  try {
   fireEvent.click((await screen.findAllByRole("button", { name: "Open safe-retries" }))[0]!);
   await screen.findByText(detail.skill.content);
-  expect(screen.getByText(/^Skill · retired · Read from Rovara/)).toBeTruthy();
+  expect(screen.getByText(/^Skill · retired$/)).toBeTruthy();
   expect(screen.queryByText("Text of this version: Can't tell yet.")).toBeNull();
  } finally { f.close(); }
 });

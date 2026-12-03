@@ -54,7 +54,7 @@ export function Chip({ children, tone }: { children: ReactNode; tone?: "attentio
 /** A bordered list of rows (title + meta + trailing facts), the shared list shape for versions, lessons and recipes. */
 export function List({ children, label }: { children: ReactNode; label: string }) { return <ul className="g4-list" aria-label={label}>{children}</ul>; }
 export function Meta({ children }: { children: ReactNode[] }) { return <p className="g4-meta">{children.filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}</p>; }
-export const views = [["rules", "Rules"], ["learned", "Learned"], ["models", "Models by stage"], ["history", "History"]] as const;
+export const views = [["rules", "Rules"], ["learned", "Learned"], ["models", "Models by stage"], ["history", "History"], ["skills", "Skills"]] as const;
 export type ProjectView = (typeof views)[number][0];
 /** The How we work views, one page each as on the board. Links change only the `view` query; every other query (the host's tab) stays. `hidden`: views whose read this install does not offer get no pill (unless it is the one already open). */
 export function ViewPills({ current, hidden = [] }: { current: ProjectView; hidden?: readonly ProjectView[] }) {

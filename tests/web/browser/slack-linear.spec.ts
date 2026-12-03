@@ -53,7 +53,7 @@ test("added to another workspace than the sign-in's: 'You signed in from … but
 
 test("Project settings: link a private channel after /invite and Check, change it, remove it", async ({ page }) => {
   const connect = new ConnectPage(page);
-  await page.goto(`${ROUTES.admin.projects}/web`);
+  await page.goto(`${ROUTES.project("web")}?tab=settings`);
   await expect(connect.channelRow).toBeVisible();
   await connect.channelSelect.selectOption("GPRIVATE1");
   await connect.channelLink.click();
@@ -70,7 +70,7 @@ test("Project settings: link a private channel after /invite and Check, change i
 
 test("an open Slack picker survives a narrow window, a focus and a visibility change (nothing is unmounted)", async ({ page }) => {
   const connect = new ConnectPage(page);
-  await page.goto(`${ROUTES.admin.projects}/web`);
+  await page.goto(`${ROUTES.project("web")}?tab=settings`);
   await expect(connect.channelRow).toBeVisible();
   await connect.channelSelect.selectOption("GPRIVATE1");
   await connect.channelLink.click();
@@ -78,10 +78,8 @@ test("an open Slack picker survives a narrow window, a focus and a visibility ch
   // Mark the very elements: a remount would make new ones without the mark.
   await page.evaluate(() => { document.querySelector('[data-testid="slack-invite-needed"]')?.setAttribute("data-mark", "same"); document.querySelector('[data-testid="slack-channel-picker"]')?.setAttribute("data-mark", "same"); });
   await page.setViewportSize({ width: 600, height: 720 });
-  await expect(page.getByTestId("admin-narrow")).toBeVisible();
   await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.getByTestId("admin-narrow")).toHaveCount(0);
   await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
   await page.waitForTimeout(500);
   await expect(page.locator('[data-testid="slack-invite-needed"][data-mark="same"]')).toBeVisible();
@@ -94,17 +92,17 @@ test("an open Slack picker survives a narrow window, a focus and a visibility ch
 
 test("Project settings: Connect Linear, back to the same page, pick the project's team, remove it", async ({ page, baseURL }) => {
   const connect = new ConnectPage(page);
-  await page.goto(`${ROUTES.admin.projects}/web`);
+  await page.goto(`${ROUTES.project("web")}?tab=settings`);
   await expect(connect.linearRow).toContainText("Connect Linear once");
   const { state, redirectUri } = await connect.pressAndStopAt(connect.linearConnect, "linear.app");
   expect(redirectUri).toBe(`${baseURL}/api/connect/linear/callback`);
   // Cancel at Linear first: nothing happens, and a fresh press is needed.
   await connect.returnFrom("linear", { error: "access_denied", state });
-  await page.waitForURL((url) => url.pathname === `${ROUTES.admin.projects}/web` && url.search === "?linear=cancelled");
+  await page.waitForURL((url) => url.pathname === ROUTES.project("web") && url.search === "?tab=settings&linear=cancelled");
   await expect(connect.linearRefused).toHaveText("Linear wasn't connected. You can connect it any time.");
   const again = await connect.pressAndStopAt(connect.linearConnect.first(), "linear.app");
   await connect.returnFrom("linear", { code: FAKE_LINEAR_CODES.connected, state: again.state });
-  await page.waitForURL((url) => url.pathname === `${ROUTES.admin.projects}/web` && url.search === "?linear=result");
+  await page.waitForURL((url) => url.pathname === ROUTES.project("web") && url.search === "?tab=settings&linear=result");
   await expect(connect.linearConnected).toHaveText("Connected to Linear workspace Example Linear.");
   await connect.teamSelect.selectOption("lin-team-web");
   await connect.teamSave.click();

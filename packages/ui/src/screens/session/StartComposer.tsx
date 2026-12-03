@@ -37,12 +37,13 @@ const PATH_WORDS: Record<Path, { name: string; what: string }> = {
  * Which process runs the work, read only from "How we work" data the page already has (it never asks for it): the project's own process by the name its roster gives it, the
  * built-in one, or just "this project's process" when the page can't say more.
  */
-function useRunsLine(project: string | undefined, agents: readonly { agentId: string; name: string }[]): string {
+function useRunsLine(project: string | undefined, agents: readonly { agentId: string; name: string }[]): string | undefined {
  const loaded = useHowWeWork(project ?? "", false).data;
- if (loaded === undefined) return "Runs: this project's process";
+ // When the page cannot name the process there is no line: "this project's process" said nothing.
+ if (loaded === undefined) return undefined;
  if (loaded.process.kind === "builtin") return "Runs: the built-in process (Rovara Code)";
  const name = agents.find(agent => agent.agentId === loaded.process.agentId)?.name;
- return name === undefined ? "Runs: this project's process" : "Runs: " + name + " (Rovara Code)";
+ return name === undefined ? undefined : "Runs: " + name + " (Rovara Code)";
 }
 
 /** The answer the box gave in place, with its one "Start a Quick task" button (its own start, so a project is always known here). */
@@ -240,7 +241,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     <Textarea id={field} data-testid="start-work-text" {...(page ? { "data-page-focus": "", maxLength: CODE_TEXT_MAX } : {})} variant={page ? "unstyled" : "default"}
      {...(page ? { "aria-label": label } : { label })}
      placeholder={page ? "Describe what you want to build, investigate, or fix" : "Describe a change or ask about this project"} rows={3} resize={page ? "none" : "vertical"}
-     disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart ? " " + field + "-runs" : "")}
+     disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
      onChange={event => { setText(event.currentTarget.value);setNotesEpoch(epoch => epoch + 1);setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
     {isCode && projectAllowsStart && <Fieldset legend="How should Rovara run it?" disabled={locked} data-testid="start-path" variant="unstyled" p={0} m={0}>
@@ -264,7 +265,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     </Flex>
    </Stack>
   </Paper>}
-  {!noProject && isCode && projectAllowsStart && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
+  {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />

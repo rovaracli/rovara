@@ -69,8 +69,9 @@ it("holds missing index revision metadata rather than inventing a source", async
 it.each([false, true])("retains the served empty/building explanation in the list (running=%s)", async running => {
  const f = mount(undefined, r => r.path.endsWith("/wiki") ? { status: 200, body: { ...index, state: "empty", pages: [], ...(running ? { lastBuild: { buildId: "build-001", kind: "first", state: "running", startedAt: "2026-11-21T12:00:00.000Z" } } : {}) } } : reply(r));
  try {
-  const list = await screen.findByRole("region", { name: "All pages" });
-  expect(within(list).getByText(running ? "The first wiki build is running." : "No wiki pages yet.")).toBeTruthy();
+  await screen.findByRole("region", { name: "All pages" });
+  // One status line says it (not a notice per fact).
+  expect(screen.getAllByText(running ? "No wiki pages yet. The first build is running." : "No wiki pages yet.")).toHaveLength(1);
   expect(screen.queryByRole("region", { name: "Wiki reading pane" })).toBeNull();
  } finally { f.close(); }
 });

@@ -11,8 +11,10 @@ it("Wiki index: header, one chip per row from served facts, All pages list and t
  const f = mount();
  try {
   await screen.findByRole("link", { name: "Product overview" });
-  expect(screen.getByRole("heading", { level: 1, name: "web" })).toBeTruthy();
-  expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Wiki").getAttribute("aria-current")).toBe("page");
+  // The project's frame (name, tabs) is the host's: this page draws no heading 1, breadcrumb or tab row of its own.
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
   const row = within(screen.getByRole("list", { name: "All pages" })).getByRole("listitem");
   expect(within(row).getByText("Disputed")).toBeTruthy();
   expect(within(row).getByText("Source changed")).toBeTruthy();
@@ -77,10 +79,10 @@ const accessEnded = async () => {
  expect(within(alert).getByText("WIKI-ACCESS-ENDED")).toBeTruthy();
  expect(within(alert).getByRole("button", { name: "Load again" })).toBeTruthy();
  expect(within(alert).getByRole("button", { name: "Copy reference" })).toBeTruthy();
- // One frame for every page: breadcrumb, project tabs and pills, and never the project name.
- expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
- expect(screen.getByRole("navigation", { name: "Project sections" })).toBeTruthy();
- expect(screen.getByRole("navigation", { name: "How we work" })).toBeTruthy();
+ // The frame is the host's (the project page draws it): no breadcrumb, tab row or pills here, and never the project name.
+ expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+ expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
+ expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
  expect(screen.queryByRole("heading", { level: 1, name: "web" })).toBeNull();
  expect(screen.queryByText("web")).toBeNull();
  return alert;
@@ -145,16 +147,14 @@ it("shared policy: on 5xx, the page stays with one 'Updated HH:MM · Reconnectin
  } finally { f.close(); }
 });
 
-it("Project frame: the sections row and How we work pills sit under the header with the current ones marked", async () => {
+it("Project frame: the Skills content draws no tab row, pills or breadcrumb of its own (the host frame is the only one)", async () => {
  const f = mount("/app/projects/web?tab=skills");
  try {
   await screen.findAllByRole("button", { name: "Open safe-retries" });
-  const tabs = within(screen.getByRole("navigation", { name: "Project sections" }));
-  expect(tabs.getAllByRole("link").map(link => link.textContent)).toEqual(["Tasks", "How we work", "People", "Setup", "Settings"]);
-  expect(tabs.getByRole("link", { name: "How we work" }).getAttribute("aria-current")).toBe("page");
-  const pills = within(screen.getByRole("navigation", { name: "How we work" }));
-  expect(pills.getByRole("link", { name: "Skills" }).getAttribute("aria-current")).toBe("page");
-  expect(pills.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   noWrites(f.container);
  } finally { f.close(); }
 });
