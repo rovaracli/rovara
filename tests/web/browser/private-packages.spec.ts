@@ -73,7 +73,7 @@ test("connected: Replace shows an empty box and keeps the scopes; Remove asks fi
   await card.open();
   await expect(card.state).toHaveText("Connected");
   await expect(card.card).toContainText("@example-org, @example-labs");
-  await card.button("Replace token").click();
+  await card.button("Replace").click();
   await expect(card.token).toHaveValue("");
   await card.token.fill(TOKEN);
   await card.button("Replace token").click();
@@ -119,4 +119,89 @@ test("a plain member is never offered the card, and Cloud refuses the route with
   const answer = await page.request.get("/v1/web/company/package-registries");
   expect(answer.status()).toBe(403);
   expect(JSON.stringify(await answer.json())).toContain("Only a company owner or admin");
+});
+
+// ---- npmjs.com beside GitHub Packages (the second registry): pick it, paste its token in a password box, save by its own host; both are listed with Replace and Remove.
+const NPMJS = "registry.npmjs.org";
+const GITHUB_HOST = "npm.pkg.github.com";
+/** A fake npm token built at runtime from a repeated character (no literal in the source). */
+const NPM_TOKEN = ["npm", "_", "q".repeat(36)].join("");
+
+test("the owner picks npmjs.com, reads npm's steps, saves an npm token in a password box, and the card lists it beside nothing else; the browser sent the token once and never shows it", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (request) => { if (request.method() !== "GET" || request.url().includes(NPM_TOKEN)) sent.push(`${request.method()} ${request.url()} ${request.postData() ?? ""}`); });
+  const card = new PrivatePackagesCard(page);
+  await card.open();
+  await expect(card.registryPicker.locator("option")).toHaveText(["GitHub Packages", "npmjs.com"]);
+  await card.registryPicker.selectOption(NPMJS);
+  await expect(card.npmToken).toHaveAttribute("type", "password");
+  await expect(card.token).toHaveCount(0);
+  await expect(card.card).toContainText("an npm access token that can only read your private packages");
+  await expect(card.card).toContainText("Granular Access Token");
+  expect(await violations(page)).toEqual([]);
+  await card.fill(NPM_TOKEN, "@example-npm", card.npmToken);
+  await card.button("Connect").click();
+  await expect(card.row(NPMJS).getByTestId("private-packages-state")).toHaveText("Connected");
+  await expect(card.row(NPMJS)).toContainText("@example-npm");
+  await expect(card.row(NPMJS)).toContainText(NPMJS);
+  await expect(card.row(GITHUB_HOST)).toHaveCount(0);
+  await expect(card.npmToken).toHaveCount(0);
+  expect(await page.content()).not.toContain(NPM_TOKEN);
+  expect(page.url()).not.toContain(NPM_TOKEN);
+  const written = sent.filter((line) => line.includes(NPM_TOKEN));
+  expect(written).toHaveLength(1);
+  expect(written[0]).toMatch(/^PUT .*\/v1\/web\/company\/package-registries /u);
+  expect(written[0]).toContain(NPMJS);
+  await page.reload();
+  await expect(card.row(NPMJS).getByTestId("private-packages-state")).toHaveText("Connected");
+  expect(await page.content()).not.toContain(NPM_TOKEN);
+  expect(await violations(page)).toEqual([]);
+});
+
+test("GitHub Packages connected: 'Add another registry' adds npmjs.com; both are listed with their scopes, each with Replace and Remove, and nothing more can be added", async ({ page }) => {
+  await setPackageRegistries(page, { row: { state: "set", revision: 2, scopes: ["@example-org"] } });
+  const card = new PrivatePackagesCard(page);
+  await card.open();
+  await expect(card.row(GITHUB_HOST).getByTestId("private-packages-state")).toHaveText("Connected");
+  await card.addAnother.click();
+  await expect(card.registryPicker).toHaveCount(0);
+  await expect(card.card).toContainText("Registry: npmjs.com");
+  await card.fill(NPM_TOKEN, "@example-npm", card.npmToken);
+  await card.button("Connect").click();
+  await expect(card.row(NPMJS).getByTestId("private-packages-state")).toHaveText("Connected");
+  await expect(card.row(GITHUB_HOST)).toContainText("@example-org");
+  await expect(card.row(NPMJS)).toContainText("@example-npm");
+  for (const host of [GITHUB_HOST, NPMJS]) {
+    await expect(card.row(host).getByRole("button", { name: "Replace", exact: true })).toBeVisible();
+    await expect(card.row(host).getByRole("button", { name: "Remove", exact: true })).toBeVisible();
+  }
+  await expect(card.addAnother).toHaveCount(0);
+  expect(await page.content()).not.toContain(NPM_TOKEN);
+  expect(await violations(page)).toEqual([]);
+});
+
+test("each registry is replaced and removed on its own: removing npmjs.com leaves GitHub Packages connected, and Code's npm refusal words show as given", async ({ page }) => {
+  await setPackageRegistries(page, { row: { state: "set", revision: 2, scopes: ["@example-org"] } });
+  await setPackageRegistries(page, { row: { host: NPMJS, state: "set", revision: 1, scopes: ["@example-npm"] } });
+  const card = new PrivatePackagesCard(page);
+  await card.open();
+  const npm = card.row(NPMJS);
+  await npm.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(card.npmToken).toHaveValue("");
+  await card.npmToken.fill("npm_tooshort");
+  await npm.getByRole("button", { name: "Replace token", exact: true }).click();
+  await expect(card.page.getByTestId("private-packages-error")).toContainText("doesn't look like an npm token");
+  await card.npmToken.fill(["npm", "_", "x".repeat(20)].join(""));
+  await npm.getByRole("button", { name: "Replace token", exact: true }).click();
+  await expect(card.page.getByTestId("private-packages-error")).toContainText("npmjs.com needs an npm access token");
+  await card.npmToken.fill(NPM_TOKEN);
+  await npm.getByRole("button", { name: "Replace token", exact: true }).click();
+  await expect(card.page.getByTestId("private-packages-said")).toContainText("Token saved");
+  await expect(card.npmToken).toHaveCount(0);
+  await npm.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(card.page.getByTestId("private-packages-remove-confirm")).toContainText("Remove the npmjs.com token?");
+  await card.page.getByTestId("private-packages-remove-confirm").getByRole("button", { name: "Remove token" }).click();
+  await expect(npm.getByTestId("private-packages-state")).toHaveText("Being removed");
+  await expect(card.row(GITHUB_HOST).getByTestId("private-packages-state")).toHaveText("Connected");
+  expect(await page.content()).not.toContain(NPM_TOKEN);
 });
