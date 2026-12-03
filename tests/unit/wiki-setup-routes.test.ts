@@ -299,8 +299,8 @@ describe("no dollar figure, task id or commit reaches the app (M6, M7)", () => {
 
 describe("an answer that does not read is not shown at all, whatever else it says (M7 to M10)", () => {
   const bad: Array<[string, (view: Record<string, any>) => Record<string, any>]> = [
-    ["payer is a person", (v) => ({ ...v, payer: "person" })], ["no payer", (v) => { const { payer, ...rest } = v; void payer; return rest; }], ["unknown status", (v) => ({ ...v, status: "paused" })], ["unknown end word", (v) => ({ ...v, stop: "angry" })],
-    ["a sentence Code never fixed", (v) => ({ ...v, message: `Pay now ${LEAK}` })], ["a different connect-key sentence", (v) => ({ ...v, connectKey: "Send your key here" })], ["unknown ai key state", (v) => ({ ...v, aiKey: "maybe" })],
+    ["payer is a person", (v) => ({ ...v, payer: "person" })], ["no payer", (v) => { const { payer, ...rest } = v; void payer; return rest; }], ["unknown status", (v) => ({ ...v, status: "paused" })], ["an end word that is not a plain word", (v) => ({ ...v, stop: "Angry <b>" })],
+    ["a different connect-key sentence", (v) => ({ ...v, connectKey: "Send your key here" })], ["unknown ai key state", (v) => ({ ...v, aiKey: "maybe" })],
     ["limits off", (v) => ({ ...v, limits: { ...v["limits"], pages: 301 } })], ["page counts negative", (v) => ({ ...v, wiki: { pages: -1, refreshPages: 0 } })], ["summary not whole", (v) => ({ ...v, summary: { ...v["summary"], claimsKept: 1.5 } })],
     ["spend not a number", (v) => ({ ...v, summary: { ...v["summary"], spentCents: "free" } })], ["canManage missing", (v) => { const { canManage, ...rest } = v; void canManage; return rest; }], ["agents.on not boolean", (v) => ({ ...v, agents: { on: "yes" } })], ["startedAt not a time", (v) => ({ ...v, startedAt: "yesterday" })],
     ["stoppedBy time is not a time", (v) => ({ ...v, stoppedBy: { name: "Mia", at: "soon" } })],
@@ -705,5 +705,16 @@ describe("Code's newer facts about a stopped build are read tolerantly", () => {
       expect(body, JSON.stringify(extra)).not.toHaveProperty("notWritten");
       expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ status: "stopped" });
     }
+  });
+});
+
+describe("a sentence Code never fixed fails soft (the build view only)", () => {
+  it("is never shown: the page reads \"The wiki build stopped.\" and the state still loads", async () => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { message: `Pay now ${LEAK}` })) : undefined));
+    const res = await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "stopped", message: "The wiki build stopped." });
+    expect(res.text).not.toContain(LEAK);
+    expect(WikiSetupBuildSchema.parse(res.body)).toMatchObject({ message: "The wiki build stopped." });
   });
 });

@@ -2,8 +2,8 @@
   "format": 1,
   "source": {
     "repository": "PrepLabsAI/Rovara",
-    "ref": "ae914d62b",
-    "sha": "ae914d62b5ea734538797395c1fef85849c03e6f"
+    "ref": "origin/mainline",
+    "sha": "f4f423fcf3965ff13a165ded02e0f828fa9856b4"
   },
   "values": {
     "wiki-build-words/words.busy": "Rovara is already building this project's wiki.",
@@ -12,7 +12,7 @@
     "wiki-build-words/words.noRepositories": "This project has no repository Rovara can read, so there is nothing to build.",
     "wiki-build-words/words.noMap": "Map the project's files first, then build the wiki.",
     "wiki-build-words/words.nothingToContinue": "There is no stopped wiki build to continue.",
-    "wiki-build-words/words.raiseCap": "This wiki build already used its spending limit. Raise the limit, then continue.",
+    "wiki-build-words/words.raiseCap": "This wiki build used its own spending limit, and that limit cannot be changed from this page yet. The pages it finished are kept and can be read. Refresh now writes the pages that are missing.",
     "wiki-build-words/words.built": "Wiki built.",
     "wiki-build-words/words.budget_used": "The wiki build reached its spending limit. It kept the pages it finished.",
     "wiki-build-words/words.pages_used": "The wiki build reached its page limit. It kept the pages it finished.",
@@ -21,7 +21,7 @@
     "wiki-build-words/words.needs_ai_key": "Connect an AI key to build the wiki. The pages already written are kept.",
     "wiki-build-words/words.repo_unreadable": "Rovara could not read a repository at the commit it started from. It kept the pages it finished.",
     "wiki-build-words/words.access_lost": "The person who started the wiki build can no longer build it. It kept the pages it finished.",
-    "wiki-build-words/words.infrastructure": "The wiki build could not go on. Try again; finished pages are kept.",
+    "wiki-build-words/words.infrastructure": "The wiki build could not go on: its AI calls failed, or Rovara had a fault. If the AI calls failed, check the model your company chose under AI and spending. Try again; finished pages are kept.",
     "wiki-build-words/words.code_moved": "The code changed while the wiki build was starting, so Rovara could not read the commit it planned from. Nothing was lost. Start the build again and it will plan from the latest code.",
     "wiki-build-words/words.upkeep_paused": "Nightly upkeep reached its spending limit, so the wiki refresh paused. It kept the pages it finished.",
     "upkeep-consent-words/notAllowed": "Only company owners and admins can allow or stop Rovara's automatic runs for the company.",

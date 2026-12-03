@@ -213,6 +213,32 @@ describe("while and after a build", () => {
     g.close();
   });
 
+  it("a build that ended page_too_large (one page outgrew its share) shows Code's words, keeps Continue with its note, and never says it reached its spending limit", async () => {
+    const words = "One page needed more than its share ($3) of the build budget. Nothing was charged past it. The pages it finished are kept. Continue tries that page once more; if it is still too large, it is skipped and the build goes on.";
+    const stopped = build({ status: "stopped", stop: "page_too_large", message: words, canContinue: true, summary: { pagesPlanned: 40, pagesWritten: 12, pagesKeptFromEarlier: 0, claimsKept: 70, claimsDropped: 2 }, wiki: { pages: 12, refreshPages: 0 } });
+    const f = mount(row(), { build: () => ({ status: 200, body: stopped }), post: () => ({ status: 200, body: built() }) });
+    const li = await open();
+    expect((await screen.findByTestId("wiki-setup-message")).textContent).toBe(words);
+    expect(li.textContent).not.toContain("spending limit");
+    expect(screen.getByTestId("wiki-setup-continue").textContent).toBe("Continue");
+    expect(li.textContent).toContain("Starts where it stopped.");
+    expect(screen.queryByTestId("wiki-setup-raise-cap")).toBeNull();
+    fireEvent.click(screen.getByTestId("wiki-setup-continue"));
+    await waitFor(() => expect(calls(f, "POST", ROOT + "/wiki-build/continue")).toHaveLength(1));
+    f.close();
+  });
+
+  it("a stopped build with no sentence (an end word this app does not know) says 'The wiki build stopped.' and still offers Continue; nothing throws", async () => {
+    const stopped = build({ status: "stopped", canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
+    const f = mount(row(), { build: () => ({ status: 200, body: stopped }), post: () => ({ status: 200, body: built() }) });
+    const li = await open();
+    expect((await screen.findByTestId("wiki-setup-message")).textContent).toBe("The wiki build stopped.");
+    expect(li.textContent).not.toContain("spending limit");
+    expect(screen.getByTestId("wiki-setup-continue").textContent).toBe("Continue");
+    expect(li.textContent).toContain("Starts where it stopped.");
+    f.close();
+  });
+
   it("a build refused because no model the company's sources offer can run it shows Code's words and a link to Change a model", async () => {
     const other = build({ status: "stopped", stop: "repo_unreadable", message: WORDS.repo_unreadable, canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
     const words = "This company's model isn't offered by its AI sources now. Choose another model.";

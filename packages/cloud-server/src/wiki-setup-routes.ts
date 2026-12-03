@@ -43,13 +43,16 @@ export const WIKI_SETUP_CODE_WORDS = Object.freeze({
   nothingToRefreshNow: "No page is marked wrong, changed or missing, so there is nothing to refresh.",
   built: "Wiki built.",
   budget_used: "The wiki build reached its spending limit. It kept the pages it finished.",
+  page_too_large: "One page needed more than its share of the build budget. Nothing was charged past it. The pages it finished are kept.",
   pages_used: "The wiki build reached its page limit. It kept the pages it finished.",
   time_used: "The wiki build ran out of time. It kept the pages it finished.",
   stopped_by_person: "The wiki build was stopped. It kept the pages it finished.",
   needs_ai_key: "Connect an AI key to build the wiki. The pages already written are kept.",
   repo_unreadable: "Rovara could not read a repository at the commit it started from. It kept the pages it finished.",
   access_lost: "The person who started the wiki build can no longer build it. It kept the pages it finished.",
-  infrastructure: "The wiki build could not go on. Try again; finished pages are kept.",
+  infrastructure: "The wiki build could not go on: its AI calls failed, or Rovara had a fault. If the AI calls failed, check the model your company chose under AI and spending. Try again; finished pages are kept.",
+  /** The older Code wording of the same end, still sent by installs that have not taken Code #1839. */
+  infrastructureOlder: "The wiki build could not go on. Try again; finished pages are kept.",
   code_moved: "The code changed while the wiki build was starting, so Rovara could not read the commit it planned from. Nothing was lost. Start the build again and it will plan from the latest code.",
   upkeep_paused: "Nightly upkeep reached its spending limit, so the wiki refresh paused. It kept the pages it finished.",
   projectNotFound: "project not found",
@@ -76,6 +79,7 @@ export const WIKI_SETUP_WORDS = Object.freeze({
   upkeepNeedsConsent: "A company admin must allow nightly upkeep first.",
   upkeepConsentNotAllowed: "Only company owners and admins can allow nightly upkeep for the company.",
   systemRunsNotAllowed: "Only company owners and admins can see or change nightly upkeep for the company.",
+  buildStopped: "The wiki build stopped.",
 });
 const C = WIKI_SETUP_CODE_WORDS;
 const W = WIKI_SETUP_WORDS;
@@ -199,12 +203,14 @@ const emptyBody = (body: unknown): Record<string, unknown> | undefined => (body 
 // ---- Answers: rebuilt, no dollar figure (but the upkeep cap and spend below) ----------------------------------------------------------------------------------------------------------------------------------------
 
 const KNOWN_SENTENCES: ReadonlySet<string> = new Set(Object.values(C));
-const END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused"] as const;
+const END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused", "page_too_large"] as const;
+/** Code's `page_too_large` sentence names the page's share in dollars ("$3", "$2.50"), so it is read as this template (the app's contract repeats it). */
+const PAGE_TOO_LARGE_SENTENCE = /^One page needed more than its share \(\$\d{1,3}(?:\.\d{2})?\) of the build budget\. Nothing was charged past it\. The pages it finished are kept\. Continue tries that page once more; if it is still too large, it is skipped and the build goes on\.$/u;
+const isEndWord = (value: unknown): boolean => (END_WORDS as readonly unknown[]).includes(value);
 const AI_KEYS = ["connected", "missing", "unknown"] as const;
 const REPO_STATUSES = ["ok", "partial", "unavailable"] as const;
 const CHIP_KINDS = ["write_first", "skip_old", "skip_generated"] as const;
 const count = (value: unknown): number => need(whole(value, 0, 10_000_000), value) as number;
-const sentence = (value: unknown): string => need(typeof value === "string" && KNOWN_SENTENCES.has(value), value) as string;
 
 function mapRepo(value: unknown): Record<string, unknown> {
   const r = rec(value);
@@ -249,6 +255,22 @@ export function mapViewAnswer(value: unknown, project: string): Record<string, u
   };
 }
 
+/**
+ * How a build ended: the end word and Code's fixed sentence, rebuilt. This view fails SOFT: an end word or a sentence this Cloud does not know yet (a newer Code wording) must not blank the page. The unknown word
+ * and the unknown sentence are dropped (never passed on) and a stopped build reads Cloud's own "The wiki build stopped.", with Continue when the word was unknown (Code decides if it is accepted).
+ * Only a plain lowercase word is read as an unknown word; any other shape is still refused, and so is every other field of the answer (who pays, the limits, the counts).
+ */
+function buildEnd(v: Record<string, unknown>, status: unknown): { fields: Record<string, unknown>; unknown: boolean } {
+  const word = v["stop"], said = v["message"];
+  const unknown = typeof word === "string" && !isEndWord(word) && /^[a-z][a-z0-9_]{0,39}$/u.test(word);
+  const stop: Record<string, unknown> = word === undefined || unknown ? {} : { stop: need(oneOf(word, END_WORDS), word) };
+  const known = typeof said === "string" && (KNOWN_SENTENCES.has(said) || (word === "page_too_large" && PAGE_TOO_LARGE_SENTENCE.test(said)));
+  if (said !== undefined && !known && typeof said !== "string") need(false, said);
+  const generic = status === "stopped" && (unknown || (said !== undefined && !known));
+  const message = generic ? W.buildStopped : known ? said : undefined;
+  return { fields: { ...stop, ...(message === undefined ? {} : { message }) }, unknown: unknown && status === "stopped" };
+}
+
 /** Code's build state, rebuilt. Dropped on purpose: the task id, the dollar members (`budgetCents`, `pageReserveCents`, `spentCents`), the clock limit and who pays (always the project). */
 export function buildAnswer(value: unknown): Record<string, unknown> {
   const v = rec(value);
@@ -262,19 +284,20 @@ export function buildAnswer(value: unknown): Record<string, unknown> {
   const agents = rec(v["agents"]), wiki = rec(v["wiki"]);
   const aiKey = need(oneOf(v["aiKey"], AI_KEYS), v["aiKey"]);
   if (v["connectKey"] !== undefined) need(v["connectKey"] === C.connectKey, undefined);
+  const status = need(oneOf(v["status"], ["none", "running", "built", "stopped"] as const), v["status"]);
+  const end = buildEnd(v, status);
   return {
-    status: need(oneOf(v["status"], ["none", "running", "built", "stopped"] as const), v["status"]),
+    status,
     limits: { pages: limits["pages"] },
     ...(v["startedAt"] === undefined ? {} : { startedAt: need(when(v["startedAt"]), v["startedAt"]) }),
-    ...(v["stop"] === undefined ? {} : { stop: need(oneOf(v["stop"], END_WORDS), v["stop"]) }),
-    ...(v["message"] === undefined ? {} : { message: sentence(v["message"]) }),
+    ...end.fields,
     ...(summary === undefined ? {} : {
       summary: {
         pagesPlanned: need(whole(summary["pagesPlanned"], 0, 10_000), summary["pagesPlanned"]), pagesWritten: need(whole(summary["pagesWritten"], 0, 10_000), summary["pagesWritten"]),
         pagesKeptFromEarlier: need(whole(summary["pagesKeptFromEarlier"], 0, 10_000), summary["pagesKeptFromEarlier"]), claimsKept: count(summary["claimsKept"]), claimsDropped: count(summary["claimsDropped"]),
       },
     }),
-    ...(v["canContinue"] === undefined ? {} : { canContinue: flag(v["canContinue"]) }),
+    ...(v["canContinue"] === undefined ? (end.unknown ? { canContinue: true } : {}) : { canContinue: flag(v["canContinue"]) }),
     // Code's newer facts about a stopped build (read tolerantly: absent on today's Code; a value that does not read is dropped, never a refusal of the state).
     // Keyed on the fact, never on a sentence: `nextStep` is Code's own text, kept as given when it is one plain line (else the app shows its own fixed sentence).
     ...(v["needsLimit"] === true ? { needsLimit: true as const, ...(text(v["nextStep"], 400) ? { nextStep: v["nextStep"] } : {}) } : {}),

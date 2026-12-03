@@ -13,7 +13,7 @@ describe("the 2-hour park word and the wiki end word", () => {
     expect(WIKI_SETUP_CODE_WORDS.code_moved).toContain("The code changed while the wiki build was starting");
     const view = { status: "stopped", limits: { pages: 10, budgetCents: 500, wallClockMin: 60, pageReserveCents: 50 }, payer: "project", stop: "code_moved", message: WIKI_SETUP_CODE_WORDS.code_moved, canManage: true, aiKey: "connected", agents: { on: true }, wiki: { pages: 3, refreshPages: 1 } };
     expect(buildAnswer(view)).toMatchObject({ stop: "code_moved", message: WIKI_SETUP_CODE_WORDS.code_moved });
-    expect(() => buildAnswer({ ...view, stop: "code_moved_x" })).toThrow();
+    expect(() => buildAnswer({ ...view, stop: "Code Moved" })).toThrow();
     expect(readFileSync("packages/ui/src/screens/wiki-skills-read/WikiSetupReadPanel.tsx", "utf8")).toContain("code_moved: \"The code changed while it started\"");
   });
 });

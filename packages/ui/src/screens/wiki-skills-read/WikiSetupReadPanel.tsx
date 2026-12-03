@@ -4,7 +4,7 @@ import { useRead, useScope } from "./read-model.js";
 import { ReadState } from "./ReadState.js";
 import { Card, Chip, Fact, Facts, Header, Notice, Row, Rows, dayTime } from "./parts.js";
 
-const ENDED: Record<string, string> = { built: "Built", budget_used: "The budget was used", pages_used: "The page limit was reached", time_used: "The time limit was reached", stopped_by_person: "Stopped by a person", needs_ai_key: "Needs a connected AI key", repo_unreadable: "A repository could not be read", access_lost: "Access to a repository was lost", infrastructure: "Stopped on Rovara's side", code_moved: "The code changed while it started", upkeep_paused: "Upkeep is paused" };
+const ENDED: Record<string, string> = { built: "Built", budget_used: "The budget was used", pages_used: "The page limit was reached", time_used: "The time limit was reached", stopped_by_person: "Stopped by a person", needs_ai_key: "Needs a connected AI key", repo_unreadable: "A repository could not be read", access_lost: "Access to a repository was lost", infrastructure: "Stopped on Rovara's side", code_moved: "The code changed while it started", upkeep_paused: "Upkeep is paused", page_too_large: "One page was larger than its share of the budget" };
 /** The viewer's own local date and time (no fixed zone). */
 const when = dayTime;
 export function WikiSetupReadPanel() {
@@ -25,7 +25,7 @@ export function WikiSetupReadPanel() {
   <Card title="Build" level={3} chip={b.status === "running" ? <Chip tone="running">Running</Chip> : b.status === "built" ? <Chip tone="ok">Built</Chip> : b.status === "stopped" ? <Chip icon="stop">Stopped</Chip> : <Chip icon="dash" dashed>No build yet</Chip>}>
    <Facts>
     {b.summary !== undefined && <Fact label="Pages">{`${String(b.summary.pagesWritten)} of ${String(b.summary.pagesPlanned)} planned pages written`}</Fact>}
-    {b.stop !== undefined && <Fact label="How it ended">{b.message ?? ENDED[b.stop] ?? b.stop}</Fact>}
+    {(b.stop !== undefined || b.message !== undefined) && <Fact label="How it ended">{b.message ?? (b.stop === undefined ? "" : ENDED[b.stop] ?? b.stop)}</Fact>}
     {b.startedAt !== undefined && <Fact label="Started">{when(b.startedAt)}</Fact>}
     <Fact label="Pages in the wiki">{String(b.wiki.pages)}</Fact>
     <Fact label="Tasks read the wiki">{b.agents.on ? "On" : "Off"}</Fact>

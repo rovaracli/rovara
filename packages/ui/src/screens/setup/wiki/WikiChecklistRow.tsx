@@ -155,7 +155,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
         </>}
     </section>;
   } else {
-    const message = view.message;
+    const message = view.message ?? (view.status === "stopped" ? T.STOPPED_GENERIC : undefined);
     const skipped = ready === undefined ? undefined : skippedLine(ready.repositories);
     const folders = ready?.repositories.flatMap((repo) => repo.skippedFolders.map((folder) => `${repo.name}/${folder.replace(/^\/+/u, "")}`)) ?? [];
     main = <section aria-label="Build result" data-testid="wiki-setup-result" data-status={view.status}>
