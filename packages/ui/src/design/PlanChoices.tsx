@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Checkbox, List, Text } from "@mantine/core";
-import { DECISION_APPROVE_TAKES, DECISION_PLAN_NOTE_MAX, DECISION_OPTIONAL_CHECK_KINDS, limitWords } from "@agentx/contracts/web";
+import { DECISION_APPROVE_TAKES, DECISION_PLAN_NOTE_MAX, DECISION_OPTIONAL_CHECK_KINDS, isPricedFromPlanText, limitWords } from "@agentx/contracts/web";
+import { LIMIT_IF_APPROVED_WORDS } from "../screens/session/stream/StreamCostLine.js";
 import type { ReadDecision } from "../api/decisions.js";
 import { answerShown, cleanNote, commentsAreAllListed, leftOutOf, runLimitOf, type PlanPick } from "../api/plan-pick.js";
 import { VisibleText } from "./VisibleText.js";
@@ -15,6 +16,8 @@ const dollars = (amount: number): string => (Number.isSafeInteger(Math.round(amo
 export function PlanChoices({ decision, pick, onPick, disabled }: { decision: ReadDecision; pick: PlanPick; onPick: (next: PlanPick) => void; disabled: boolean }) {
  const { card, choices } = decision, limit = runLimitOf(card), leftOut = leftOutOf(card), id = card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
  if (choices === undefined && limit === undefined && leftOut === undefined && !decision.choicesUnreadable) return null;
+ // A plan priced from its own plan states its limit as one line: what approving sets (spent so far plus up to), in place of the older now / once you approve line. Read from Code's words until Code carries the flag.
+ const fromPlan = card.kind === "approve_plan" && isPricedFromPlanText(card.next.text);
  const parts: ReactNode[] = [];
  if (decision.choicesUnreadable) parts.push(<p key="unreadable" className="rv-muted" data-testid="plan-choices-unreadable">Some details of this decision could not be shown. Open the details to see them.</p>);
  if (choices?.summary !== undefined) {
@@ -55,7 +58,7 @@ export function PlanChoices({ decision, pick, onPick, disabled }: { decision: Re
    {pick.leftOutAccepted ? null : <Text id={"left-out-hint-" + id} size="sm" c="dimmed">Tick the box above to approve.</Text>}</div>);
  }
  if (limit !== undefined) {
-  parts.push(<div key="limit" className="rv-plan-limit"><p>{"Task limit: " + (limit.currentUsd === undefined ? "none yet" : dollars(limit.currentUsd) + " now") + ", " + dollars(limit.proposedUsd) + " once you approve."}</p>
+  parts.push(<div key="limit" className="rv-plan-limit"><p>{fromPlan ? LIMIT_IF_APPROVED_WORDS + ": " + dollars(limit.proposedUsd) + " (spent so far plus up to)" : "Task limit: " + (limit.currentUsd === undefined ? "none yet" : dollars(limit.currentUsd) + " now") + ", " + dollars(limit.proposedUsd) + " once you approve."}</p>
    {limit.raises ? <label><input type="checkbox" checked={pick.limitAgreed} disabled={disabled} onChange={event => onPick({ ...pick, limitAgreed: event.target.checked })} /> {"I agree Rovara may spend up to " + dollars(limit.proposedUsd) + " on this task."}</label> : null}{limit.raises && !pick.limitAgreed ? <p id={"limit-hint-" + id} className="rv-muted">Tick the box above to approve.</p> : null}</div>);
  }
  if (choices !== undefined) parts.push(<p key="takes" className="rv-muted rv-plan-takes">{DECISION_APPROVE_TAKES}</p>);

@@ -35,11 +35,12 @@ const MESSAGES: Readonly<Record<string, string>> = {
 export function createCodeApi(host: AppHost) {
  const api = createApiClient(host);
  return {
+  /** A comparison asks with `scopeLabels`: this app reads a Full path that prices only planning (Code PR 1832). Cloud's route takes the word back off for a Code that does not know it. */
   async previewStart(project: string, signal?: AbortSignal, comparison?: PreviewRequestV2) {
    let timer: ReturnType<typeof setTimeout> | undefined, cancel: (() => void) | undefined;
    try {
     const name = ProjectOverviewProjectSchema.shape.name.parse(project);
-    const response = await Promise.race([host.transport.request({ method: "POST", path: "/v1/app/projects/" + encodeURIComponent(name) + "/start-preview", body: comparison ?? {}, retry: "never" }), new Promise<never>((_, reject) => {
+    const response = await Promise.race([host.transport.request({ method: "POST", path: "/v1/app/projects/" + encodeURIComponent(name) + "/start-preview", body: comparison === undefined ? {} : { ...comparison, scopeLabels: true }, retry: "never" }), new Promise<never>((_, reject) => {
      cancel = () => { reject(new Error("preview cancelled")); };timer = setTimeout(cancel, 30_000);
      if (signal?.aborted === true) cancel();else signal?.addEventListener("abort", cancel, { once: true });
     })]);

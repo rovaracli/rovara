@@ -151,6 +151,8 @@ export const DeveloperTaskViewSchema = z.object({
   testOffer: z.object({ capUsd: z.number().nonnegative() }).strict().optional(),
   /** Plan 3, Task 34: what the coding plan under review is expected to cost and the run limit approving it accepts. */
   runEstimate: RunEstimateSchema.optional(),
+  /** The estimate is the plan's own price for the work still to do (build, test and review), kept beside `runEstimate`, never inside it (Code PR 1832). Absent: a whole-task start figure, or a Code that does not serve it. */
+  runEstimateFromPlan: z.literal(true).optional(),
   /** Plan 5, Task 2: the task's session and its link (`<origin>/s/<sessionId>`); absent on a task with no session (before sessions, a chain step, an install without agents). */
   sessionId: SessionIdSchema.optional(),
   sessionUrl: z.string().url().optional(),

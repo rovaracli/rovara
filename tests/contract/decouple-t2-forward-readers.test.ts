@@ -130,7 +130,7 @@ describe("true-only flags read by what they do", () => {
       "broken", "lastRunFailed", "linked", "madeByRovara", "neverStarted", "noOtherCompany", "notRevised", "offline", "otherCompanyFailed", "partialDiff", "programNotFound", "retireProposed", "notesOptIn", "reviewRequired",
       "sameModelAsPlanner", "trialUsed", "truncated", "unlisted", "workflowBlocked",
     ]);
-    expect([...DISPLAY_FLAG_KEYS]).toEqual(["process", "you"]);
+    expect([...DISPLAY_FLAG_KEYS]).toEqual(["process", "runEstimateFromPlan", "you"]);
     expect(new Set([...GRANT_FLAG_KEYS, ...WARNING_FLAG_KEYS, ...DISPLAY_FLAG_KEYS]).size).toBe(GRANT_FLAG_KEYS.length + WARNING_FLAG_KEYS.length + DISPLAY_FLAG_KEYS.length);
   });
   // Pre-review S1 / Opus S3: the flags are classified by PATH (reader and field), not by bare key name, so a new schema that reuses a listed key (a `fix: true` that means "a fix is needed") fails here until it is decided.
@@ -206,6 +206,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "AgentProfileResponseReaderSchema.current.recipe.chain[].process": "display",
   "ChangesFeedPageReaderSchema.reset": "strict",
   "DeveloperTaskViewReaderSchema.evidence.checks[].tests.names[].unlisted": "warning",
+  "DeveloperTaskViewReaderSchema.runEstimateFromPlan": "display",
   "DeveloperTaskViewReaderSchema.workflow.branchSync.approved": "grant",
   "DeveloperTaskViewReaderSchema.workflow.critique.notRevised": "warning",
   "DeveloperTaskViewReaderSchema.workflow.critique.sameModelAsPlanner": "warning",
@@ -241,6 +242,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "LoadedKnowledgeResponseReaderSchema.stages[].manifest.recordTruncated": "strict",
   "ProjectOverviewReaderSchema.running[].lastRunFailed": "warning",
   "SessionCloseResponseReaderSchema.session.body.task.evidence.checks[].tests.names[].unlisted": "warning",
+  "SessionCloseResponseReaderSchema.session.body.task.runEstimateFromPlan": "display",
   "SessionCloseResponseReaderSchema.session.body.task.workflow.branchSync.approved": "grant",
   "SessionCloseResponseReaderSchema.session.body.task.workflow.critique.notRevised": "warning",
   "SessionCloseResponseReaderSchema.session.body.task.workflow.critique.sameModelAsPlanner": "warning",
@@ -259,6 +261,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "SessionListReaderSchema.sessions[].summary.offline": "warning",
   "SessionListReaderSchema.sessions[].summary.workflowBlocked": "warning",
   "SessionResponseReaderSchema.session.body.task.evidence.checks[].tests.names[].unlisted": "warning",
+  "SessionResponseReaderSchema.session.body.task.runEstimateFromPlan": "display",
   "SessionResponseReaderSchema.session.body.task.workflow.branchSync.approved": "grant",
   "SessionResponseReaderSchema.session.body.task.workflow.critique.notRevised": "warning",
   "SessionResponseReaderSchema.session.body.task.workflow.critique.sameModelAsPlanner": "warning",
@@ -274,6 +277,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "SessionResponseReaderSchema.session.you.live.fix": "grant",
   "SessionResponseReaderSchema.session.you.mayMerge": "grant",
   "SessionStepTaskResponseReaderSchema.task.evidence.checks[].tests.names[].unlisted": "warning",
+  "SessionStepTaskResponseReaderSchema.task.runEstimateFromPlan": "display",
   "SessionStepTaskResponseReaderSchema.task.workflow.branchSync.approved": "grant",
   "SessionStepTaskResponseReaderSchema.task.workflow.critique.notRevised": "warning",
   "SessionStepTaskResponseReaderSchema.task.workflow.critique.sameModelAsPlanner": "warning",
@@ -287,6 +291,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "SessionTileReaderSchema.summary.offline": "warning",
   "SessionTileReaderSchema.summary.workflowBlocked": "warning",
   "SessionViewReaderSchema.body.task.evidence.checks[].tests.names[].unlisted": "warning",
+  "SessionViewReaderSchema.body.task.runEstimateFromPlan": "display",
   "SessionViewReaderSchema.body.task.workflow.branchSync.approved": "grant",
   "SessionViewReaderSchema.body.task.workflow.critique.notRevised": "warning",
   "SessionViewReaderSchema.body.task.workflow.critique.sameModelAsPlanner": "warning",
@@ -308,6 +313,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "StageModelsResponseReaderSchema.stages[].effective.noOtherCompany": "warning",
   "StageModelsResponseReaderSchema.stages[].effective.otherCompanyFailed": "warning",
   "TaskResponseReaderSchema.task.evidence.checks[].tests.names[].unlisted": "warning",
+  "TaskResponseReaderSchema.task.runEstimateFromPlan": "display",
   "TaskResponseReaderSchema.task.workflow.branchSync.approved": "grant",
   "TaskResponseReaderSchema.task.workflow.critique.notRevised": "warning",
   "TaskResponseReaderSchema.task.workflow.critique.sameModelAsPlanner": "warning",

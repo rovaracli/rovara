@@ -4,7 +4,8 @@ import type { ReadDecision } from "../../../api/decisions.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
-import { approvalCostLine } from "./StreamCostLine.js";
+import { runLimitOf } from "../../../api/plan-pick.js";
+import { approvalCostLine, planPricedCostLines, pricedFromPlan } from "./StreamCostLine.js";
 
 /** How many claims an approval card lists before "and N more". */
 export const CLAIMS_SHOWN = 3;
@@ -26,11 +27,17 @@ export function ApprovalContext({ session, task, decision }: { session: ReadSess
  const plan = useTaskPlan(wantsClaims ? taskId : undefined);
  if (!APPROVALS.has(kind)) return null;
  const claims = wantsClaims && plan.data !== undefined ? claimLines(plan.data.requirements.map(requirement => requirement.title)) : [];
- const cost = approvalCostLine(session.money, task?.runEstimate);
- if (claims.length === 0 && cost === undefined) return null;
+ // A plan priced from its own plan is the task's `runEstimateFromPlan` (its card's words, "This plan: ...", say the same for a Code that does not serve the field yet). Both shapes work: an older Code's card keeps the one "Estimate" line.
+ // The card's own choices already state the limit when it has one (`PlanChoices`), so this block adds it only when the card has none: one limit line, never two.
+ // Room for the owner's two coming decisions (a plan above $25 says so plainly and only an owner or admin approves it; "Planning needs more than expected" is its own card kind): their words join `planLines` here once Code's shapes are final.
+ const fromPlan = kind === "approve_plan" && pricedFromPlan(task, decision.card.next.text);
+ const planLines = fromPlan ? planPricedCostLines(task?.runEstimate, { highUsd: decision.card.next.costUsd, omitLimit: runLimitOf(decision.card) !== undefined }) : [];
+ const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate);
+ if (claims.length === 0 && cost === undefined && planLines.length === 0) return null;
  return <Stack gap={4} mb="sm" data-testid="approval-context">
   {claims.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">What you are approving</Text>
    <List size="sm" spacing={2} aria-label="What you are approving">{claims.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></Stack>}
   {cost !== undefined && <Text size="xs" c="dimmed" data-testid="approval-cost"><VisibleText text={cost} /></Text>}
+  {planLines.length > 0 && <Stack gap={0} data-testid="approval-cost">{planLines.map((line, index) => <Text key={index} size="xs" c="dimmed"><VisibleText text={line} /></Text>)}</Stack>}
  </Stack>;
 }
