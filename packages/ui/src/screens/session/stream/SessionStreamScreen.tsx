@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box, Code, Flex, Group, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { Box, Code, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
@@ -168,19 +168,16 @@ function TimelineLine({ event }: { event: StreamEvent }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
- const parts = kind === "message" ? messageParts(clean) : undefined, { summary, details } = splitJsonTail(plainEventText(clean), kind, useContext(RepoNamesContext));
  // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
- if (kind !== "tool" && INTERNAL_PATH.test(clean)) return <li className="rv-stream-line" data-kind={kind}>
-  <span className="rv-stream-mark" aria-hidden="true" />
-  <p>A file the agent looked for wasn't found.{time}</p>
-  <DetailsToggle label={TECHNICAL_DETAIL}><Code block><VisibleText text={clean} /></Code></DetailsToggle>
- </li>;
+ const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
+ const parts = kind === "message" && !internal ? messageParts(clean) : undefined;
+ const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(clean), kind, repos);
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
    : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time}</p>
     : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
-  {details !== undefined && <DetailsToggle><Code block><VisibleText text={details} /></Code></DetailsToggle>}
+  {details !== undefined && <DetailsToggle {...(internal ? { label: TECHNICAL_DETAIL } : {})}><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }
 

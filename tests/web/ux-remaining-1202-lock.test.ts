@@ -20,7 +20,7 @@ for (const pane of [false, true]) {
  it(`LOCK-REASON-1202 ${pane ? "in the pane" : "on the card"}: the reason is visible text beside the disabled Approve, not a title`, () => {
   const { host } = fakeHost();
   const decision = readDecisions(DecisionCardsViewReaderSchema.parse(fixture.views["approve_dependency"]))[0]!;
-  renderUi(h(MemoryRouter, null, h(AppHostProvider, { host, children: h(DecisionCard, { decision, actions: actions() as never, ...(pane ? { pane: {} } : {}) }) })));
+  renderUi(h(MemoryRouter, null, h(AppHostProvider, { host, children: h(DecisionCard, { decision, actions: actions(), ...(pane ? { pane: {} } : {}) }) })));
   const approve = screen.getByRole<HTMLButtonElement>("button", { name: "Approve" });
   expect(approve.disabled).toBe(true);
   expect(approve.getAttribute("title")).toBeNull();

@@ -9,6 +9,7 @@ import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
 import { isTechnicalNote, messageParts, plainNote, stepWords } from "./stream/rail-words.js";
+import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
 
@@ -74,7 +75,7 @@ export function Long({ label, text, className, folded = false }: { label: string
 
 function Item({ item, critic }: { item: SessionActivityItem; critic: boolean }) {
  const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, folded = foldedText(item, critic);
- if (folded !== undefined) return <div className="rv-activity-row" data-kind={item.kind}>{at}<div className="rv-activity-body"><p className="rv-activity-text"><VisibleText text={folded.summary} /></p><Long label={TECHNICAL_DETAIL} text={folded.detail} folded /></div></div>;
+ if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded /></Stack>;
  switch (item.kind) {
   case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":

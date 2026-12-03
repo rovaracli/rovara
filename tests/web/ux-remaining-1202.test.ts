@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
 // UX-REMAINING-1202: the session page's header and tab title are cut at a whole word, with the full title on hover.
-import { expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { vi } from "vitest";
+import { expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
-import { FIRST_UPDATE_LATE_WORDS, FIRST_UPDATE_WORDS } from "../../packages/ui/src/screens/session/stream/WaitingNotes.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
-import { understandSession } from "./support/understand-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 type Session = ReturnType<typeof workspaceFixture>;
-const evt = (n: number) => "evt_" + n.toString(16).padStart(24, "0");
-const line = (n: number, codeKind: string, text: string, type = codeKind === "status" || codeKind === "error" ? "status" : "step") => ({ eventId: evt(n), at: `2026-11-27T10:0${String(n)}:00.000Z`, type, actor: { kind: type === "status" ? "system" : "agent" }, codeKind, text });
 
 function mount(first: Session, options: { events?: unknown[]; path?: string; answers?: () => { status: number; body: unknown }; activity?: unknown } = {}) {
  let live: Session = first, events = options.events ?? [];
@@ -42,12 +39,13 @@ it("TITLE-CUT-1202 cuts a long task title at a word in the page header and the t
  const f = mount(workspaceFixture({ status: "running", title }, { status: "RUNNING" }), { events: [] });
  const heading = await screen.findByTestId("session-title");
  expect(heading.getAttribute("title")).toBe(title);
- expect(heading.textContent!.endsWith("…")).toBe(true);
- expect(heading.textContent!.length).toBeLessThanOrEqual(100);
- expect(title.startsWith(heading.textContent!.slice(0, -1))).toBe(true);
- expect(title.charAt(heading.textContent!.length - 1)).toBe(" ");
- await waitFor(() => expect(f.host.setTitle).toHaveBeenCalled());
- const tab = vi.mocked(f.host.setTitle!).mock.calls.map(call => call[0]).find(name => name.endsWith(" · Rovara") && name !== "Rovara")!;
+ expect(heading.textContent.endsWith("…")).toBe(true);
+ expect(heading.textContent.length).toBeLessThanOrEqual(100);
+ expect(title.startsWith(heading.textContent.slice(0, -1))).toBe(true);
+ expect(title.charAt(heading.textContent.length - 1)).toBe(" ");
+ const { setTitle } = f.host as unknown as { setTitle: ReturnType<typeof vi.fn> };
+ await waitFor(() => { expect(setTitle).toHaveBeenCalled(); });
+ const tab = (setTitle.mock.calls as string[][]).map(call => call[0]!).find(name => name.endsWith(" · Rovara") && name !== "Rovara")!;
  const tabTitle = tab.slice(0, -" · Rovara".length);
  expect(tabTitle.length).toBeLessThanOrEqual(60);
  expect(tabTitle.endsWith("…")).toBe(true);
@@ -105,7 +103,7 @@ it("CRITIC-FOLD-1202 shows one plain line for the plan check's reasoning and its
  await waitFor(() => expect(log.textContent).toContain("The plan check reviewed the plan."));
  expect(log.textContent).toContain("A file the agent looked for wasn't found.");
  // The raw text is in the page only inside closed folds (Details / Technical detail), never in a visible line.
- const outside = (needle: string) => [...log.querySelectorAll("li, p, span")].filter(node => node.children.length === 0 && node.textContent!.includes(needle) && node.closest("details") === null);
+ const outside = (needle: string) => [...log.querySelectorAll("li, p, span")].filter(node => node.children.length === 0 && node.textContent.includes(needle) && node.closest("details") === null);
  expect(outside("greps for a symbol")).toHaveLength(0);
  expect(outside("/mnt/workspace")).toHaveLength(0);
  expect(log.textContent).not.toContain("Read /mnt/workspace");

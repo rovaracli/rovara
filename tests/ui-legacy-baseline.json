@@ -885,7 +885,7 @@
       "cssImports": 3
     },
     "packages/ui/src/screens/session/SessionScreen.tsx": {
-      "rvClassNames": 40,
+      "rvClassNames": 38,
       "cssImports": 2
     },
     "packages/ui/src/screens/session/ShareDialog.tsx": {
@@ -921,7 +921,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/session/TalkPlanChangeHandoffView.tsx": {
-      "rvClassNames": 15,
+      "rvClassNames": 14,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/TalkQuestionRecoveryView.tsx": {

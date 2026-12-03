@@ -342,13 +342,13 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
  const [slowReading, setSlowReading] = useState(false);
  useEffect(() => {
-  if (!reading) { setSlowReading(false);return; }
+  if (!reading) return;
   const started = Date.now();
   const timer = setInterval(() => {
    if (Date.now() - started >= READING_SLOW_MS) setSlowReading(true);
    void Promise.all([readiness.refetch(), query.invalidateQueries({ queryKey: ["session", sessionId] })]);
   }, READING_POLL_MS);
-  return () => { clearInterval(timer); };
+  return () => { clearInterval(timer);setSlowReading(false); };
  }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
  const headline = ({
   merged: receipt ? "#" + String(mergedRows[0]!.number) + " is merged" + mergedInto : "Merged",

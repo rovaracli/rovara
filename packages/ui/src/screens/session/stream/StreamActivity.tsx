@@ -18,7 +18,7 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  */
 export function StreamActivityItem({ item, critic = false }: { item: SessionActivityItem; critic?: boolean }) {
  const time = clock(item.at), title = time === "" ? undefined : time, folded = foldedText(item, critic);
- if (folded !== undefined) return <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
+ if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
  switch (item.kind) {
   case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}</li>;
   case "message":
