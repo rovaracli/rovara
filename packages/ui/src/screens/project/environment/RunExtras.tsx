@@ -6,7 +6,7 @@ import { RUN_BUDGET_CENTS, RUN_MESSAGE_MAX, RUN_NOTE_MAX, mayMessage, serves2, t
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, useRunControls, type StartMore } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
-import { WORDS, RUN, withoutContactUs } from "./environment-text.js";
+import { WORDS, RUN, codeWords } from "./environment-text.js";
 
 /** Press Continue: the repositories that are not finished run again, the rest are kept. One POST with the run's task id and the person's own note, if any. Shown to a person who may start a run, only when Code says there is something to continue. */
 export function ContinueBar({ view, lead, disabled, pending, error, onContinue }: { view: RunView; /** The Continue button is the page's main button only while nothing else (a token, a save) is waiting for the person. */ lead: boolean; disabled: boolean; pending: boolean; error?: string | undefined; onContinue: (more: StartMore) => void }) {
@@ -78,7 +78,7 @@ export function ReportBlock({ report, saved, inline, waiting }: { report: RunRep
   {report.actionRequired.length === 0 ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>
    : next.length === 0 ? null
    : <Stack gap={4} data-testid="run-report-actions"><Text size="sm" fw={600}>{RUN.reportNext}</Text>{next.map((action, index) => <Text key={`${action.repo}:${String(index)}`} size="sm" data-fix={action.fix} data-testid={`run-action-${action.repo}`}>
-    <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={withoutContactUs(action.words)} />
+    <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={codeWords(action.words)} />
    </Text>)}</Stack>}
  </Stack>;
 }

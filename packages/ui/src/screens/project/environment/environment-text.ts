@@ -42,6 +42,10 @@ export function resultHeadline(view: Pick<RunView, "status" | "repos">, saved: n
 }
 /** Code's sentences end with "Contact us if this looks wrong." for a self-serve person, who cannot contact anyone from this page: Cloud drops that sentence and says the fix itself. */
 export const withoutContactUs = (text: string): string => text.replace(/\s*Contact us if this looks wrong\.?/giu, "").trim();
+/** Start and re-run are one action with one label, "Get ready" (the state decides whether it is the main button). Code's sentences still say "Update with Rovara" for the second press: the page says the one label. */
+export const oneStartLabel = (text: string): string => text.replace(/Update with Rovara/gu, RUN.start);
+/** Code's words as the page shows them: no "contact us" sentence, and the one start label. */
+export const codeWords = (text: string): string => oneStartLabel(withoutContactUs(text));
 /** A to-do Code marks done for a step that never really ran (the install lines or the clean copy of a repository that waited for a person) reads "skipped", so the list agrees with the report. */
 export function todoState(todo: RunView["todos"][number], view: Pick<RunView, "status" | "repos" | "report">): string {
  if (todo.state !== "done") return todo.state;
@@ -105,7 +109,7 @@ export const RUN_TONE: Readonly<Record<string, Tone>> = { ready: "good", works_w
 export const RUN = {
  addPackageToken: "Add a package token", addOrReplaceToken: "Add or replace the package token", addToken: "Add the package token", tokenCardTitle: "Private packages", hideTokenCard: "Hide the token form", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet. Skip it for now: tasks still read and edit this repository.",
  skippedToken: "Not tested (no package token). Setup is finished for the rest, and tasks can start: they read and edit this repository but never test it.",
- start: "Get ready", again: "Update with Rovara", starting: "Starting", stop: "Stop", stopping: "Stopping",
+ start: "Get ready", starting: "Starting", stop: "Stop", stopping: "Stopping",
  title: "Getting ready",
  status: { running: "Rovara is getting this project ready.", done: "The run finished.", stopped: "The run was stopped.", failed: "The run could not finish." } as Readonly<Record<string, string>>,
  todos: (done: number, total: number, skipped: number) => `${String(done)} of ${String(total)} steps done${skipped > 0 ? `, ${String(skipped)} skipped` : ""}`,
@@ -139,7 +143,7 @@ export const RUN = {
  cleanCopy: { checked: "Checked on a clean copy", not_checked: "Skipped" } as Readonly<Record<string, string>>,
  skippedWaiting: (what: string) => `Skipped, waiting for ${what}`,
  checks: (passed: number, total: number, failed: number, slow: number, notRun: number) => total === 0 ? "No checks" : passed === 0 && failed === 0 && slow === 0 && notRun === total ? `${plural(total, "check", "checks")} skipped` : `${String(passed)} of ${String(total)} ${total === 1 ? "check" : "checks"} passed${failed > 0 ? `, ${String(failed)} failed` : ""}${slow > 0 ? `, ${String(slow)} slow` : ""}${notRun > 0 ? `, ${String(notRun)} not run` : ""}`,
- fix: { ask: "Needs you", update: "Update with Rovara", save: "Save", code_change: "Change the code", continue: "Continue" } as Readonly<Record<string, string>>,
+ fix: { ask: "Needs you", update: "Get ready", save: "Save", code_change: "Change the code", continue: "Continue" } as Readonly<Record<string, string>>,
 } as const;
 
 /** The addresses a Get ready run could not reach: Cloud's fixed words (the wildcard and international notes are Code's, PROJECT_ADDRESSES_WORDS; asks are always exact names, so only the international note applies here). */

@@ -10,7 +10,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
-import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords, todoState, waitingFor, withoutContactUs } from "./environment-text.js";
+import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords, todoState, waitingFor, codeWords } from "./environment-text.js";
 import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
@@ -120,12 +120,12 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
       {repo.asks.filter(ask => !(ask.kind === "address" && ask.host !== undefined && askedHosts?.has(ask.host) === true)).map((ask, index) => ask.kind === "token" && ask.detail !== undefined && repo.pending.length > 0
        // Needs Code API 1.14: `pending` is the signal that Code serves Skip and Try again (never a version number); an older Code (prod 1.12 today) draws the plain ask below.
        // A package token the repository needs, in Code's words, with the form to add it here (company owner or admin, GitHub Packages), Try again (this repository only) and Skip for now (kept by Code).
-       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={withoutContactUs(ask.why ?? RUN.asks["token"]!)} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
+       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={codeWords(ask.why ?? RUN.asks["token"]!)} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
           trying={continuing && continuingRepo === repo.repo} busy={continuing || controls.skip.isPending || disabled} tryError={continuingRepo === repo.repo ? tryAgainError : undefined}
           onTryAgain={() => { if (view.taskId !== undefined) onContinue({ continueOf: view.taskId, repos: [repo.repo] }); }}
           skipPending={controls.skip.isPending && controls.skip.variables?.repo === repo.repo} skipError={controls.skip.isError && controls.skip.variables?.repo === repo.repo ? (controls.skip.error instanceof ApiError ? controls.skip.error.message : RUN.skipFailed) : undefined}
           onSkip={skipped => { controls.skip.mutate({ repo: repo.repo, skipped }); }} />
-       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={withoutContactUs(`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`)} /></Text></Alert>)}
+       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={codeWords(`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`)} /></Text></Alert>)}
       {repo.notes.map((note, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={note} /></Text>)}
       {(repo.carriedFrom !== undefined || stillWorks || repo.change === "differs_from_saved") && <Group gap="xs" data-testid={`run-chips-${repo.repo}`}>
        {repo.carriedFrom !== undefined && <Text size="xs" c="dimmed" data-testid={`run-kept-${repo.repo}`}>{RUN.kept}</Text>}

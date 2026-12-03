@@ -272,6 +272,9 @@ describe("Environment tab: Suggest from repo (the scan)", () => {
     const lines = screen.getAllByTestId("found-line").map(line => line.textContent);
     expect(lines).toEqual(["npm ci found in package-lock.json", "npm run build from the CI file .github/workflows/ci.yml"]);
     expect(screen.getByTestId("install-found").textContent).toContain("System packages were not installed.");
+    // A long command wraps inside the drawer instead of running past its edge.
+    for (const code of screen.getByTestId("install-found").querySelectorAll("code")) { expect(code.style.overflowWrap).toBe("anywhere");expect(code.style.whiteSpace).toBe("pre-wrap"); }
+    expect(screen.getByTestId("install-found").querySelectorAll("code").length).toBeGreaterThan(0);
     typeLines("npm ci\nnpm run build\nnpm run extra");
     fireEvent.click(screen.getByTestId("found-check-lint"));
     fireEvent.click(screen.getByTestId("install-save"));
@@ -486,10 +489,10 @@ describe("Environment tab: the Get ready run", () => {
     expect((f.state.stops[0]!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
     f.close();
   });
-  it("Get ready sends one start with a fresh request id; with a saved repository the button says 'Update with Rovara'", async () => {
+  it("Get ready sends one start with a fresh request id; with or without a saved repository the one label is 'Get ready'", async () => {
     const f = mount({ run: runView("none", []) });
     const button = await screen.findByTestId("environment-get-ready");
-    expect(button.textContent).toBe("Update with Rovara");
+    expect(button.textContent).toBe("Get ready");
     fireEvent.click(button);
     await waitFor(() => expect(f.state.starts).toHaveLength(1));
     expect(f.state.starts[0]!.path).toBe(`${BASE}/environment/session`);
@@ -846,7 +849,7 @@ describe("Environment tab: Continue", () => {
     expect(f.state.starts[0]!.body).toMatchObject({ continueOf: "t1", note: "use pnpm here" });
     f.close();
   });
-  it("Update with Rovara stays a plain start: no continueOf, no note", async () => {
+  it("Get ready after a run stays a plain start: no continueOf, no note", async () => {
     const f = mount({ run: stoppedAfterOne() });
     fireEvent.click(await screen.findByTestId("environment-get-ready"));
     await waitFor(() => expect(f.state.starts).toHaveLength(1));
@@ -1032,7 +1035,7 @@ describe("Environment tab: the end report, the row chips and the save over the r
     expect(web.getByText("Install lines failed")).toBeTruthy();
     expect(web.getByText("No checks")).toBeTruthy();
     expect(web.getAllByText("Skipped").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("run-action-web").textContent).toBe("web (Update with Rovara) Press Update with Rovara to try again. You can add a note about what to try.");
+    expect(screen.getByTestId("run-action-web").textContent).toBe("web (Get ready) Press Get ready to try again. You can add a note about what to try.");
     expect(screen.getByTestId("run-action-web").getAttribute("data-fix")).toBe("update");
     expect(screen.getByTestId("run-action-api").textContent).toBe("api (Save) Review the setup Rovara found and save it.");
     f.close();
