@@ -20,8 +20,7 @@ function useHiddenViews(project: string): ProjectView[] {
  const modelsChecking = models.isPending, historyChecking = how.isPending || (agentId !== undefined && history.isPending);
  return [...(modelsChecking || readNotOffered(models) ? ["models" as const] : []), ...(historyChecking || readNotOffered(history) ? ["history" as const] : [])];
 }
-/** The How we work tab's content: the four views as pills, one page each. The project's title and tab strip are the host's (ProjectScreen). */
-/** `skills`: the Skills view's page, given by the host only when this install serves skills; without it there is no Skills pill. */
+/** The How we work tab's content: the views as pills, one page each. The project's title and tab strip are the host's (ProjectScreen). `skills`: the Skills view's page, given by the host only when this install serves skills; without it there is no Skills pill. */
 export function ProjectViews({ project, view, repository, skills }: { project: string; view: ProjectView; repository?: { fullName: string; defaultBranch: string } | undefined; skills?: ReactNode }) {
  const hidden = useHiddenViews(project);
  return <div className="g4-page g4-project"><ViewPills current={view} hidden={skills === undefined ? [...hidden, "skills"] : hidden} /><StaleSlot />
