@@ -47,7 +47,7 @@ async function budgetStatus(context: RouteContext): Promise<RouteAnswer> {
  if (backend === undefined || meter?.companyMonth === undefined) return unavailable();
  const month = context.now().toISOString().slice(0, 7);
  try {
-  const settings = await companySettings(backend.store, who.companyId);
+  const settings = await ensureCompanySettings(backend.store, who.companyId);
   if (settings === undefined) return unavailable();
   const totals = await meter.companyMonth(who.companyId, month);
   if (context.now().toISOString().slice(0, 7) !== month) return unavailable();
