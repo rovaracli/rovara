@@ -11,6 +11,7 @@ import type { LessonItem } from "../../packages/contracts/src/code-contract-v0.j
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { GraduationReader, SAME_CHOICE_WORDS, TARGET_BUTTON_WORDS, TARGET_WORDS, WAITING_WORDS, becameWords, bothPlacesWords, graduatedWords, needsWords, parsePaths, plainPath, provenWords, taskIdFrom, tidyUseWords, whereWords } from "../../packages/ui/src/api/graduation.js";
 import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
@@ -51,7 +52,7 @@ function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
   const path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) }) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, sends: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method !== "GET") };
 }
 const week = () => screen.findByTestId("this-week");

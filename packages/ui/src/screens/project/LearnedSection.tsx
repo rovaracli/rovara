@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { Alert, Badge, ColorSwatch, Fieldset, Group, Paper, Radio, Stack, Text, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { LessonRetireReason } from "@agentx/contracts/code-contract-v0";
 import { ApiError } from "../../api/errors.js";
@@ -39,7 +40,7 @@ const failureWords = (error: unknown, fallback: string) => (error instanceof Api
 function ModeRow({ project }: { project: string }) {
  const read = useLessonMode(project), api = useLearnedApi(), query = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), frozen = useIdentityFrozen();
  if (read.isPending) return <Skeleton label="Loading the learning mode" />;
- if (read.isError) return lessonsOff(read.error) || notServed(read.error) ? null : <p role="alert" className="rv-lesson-failed"><VisibleText text={failureWords(read.error, "Couldn't load the learning mode.")} /></p>;
+ if (read.isError) return lessonsOff(read.error) || notServed(read.error) ? null : <Text role="alert" size="sm" c="red"><VisibleText text={failureWords(read.error, "Couldn't load the learning mode.")} /></Text>;
  const mode = read.data;
  async function change(next: LessonMode) {
   if (busy || next === mode.mode) return;
@@ -48,15 +49,18 @@ function ModeRow({ project }: { project: string }) {
   catch (failure) { setError(failureWords(failure, "Couldn't change the mode. Reload to check where it stands.")); }
   finally { setBusy(false); }
  }
- const locked = mode.lockedByCompany && <p data-testid="company-locked"><span className="rv-locked">Company locked</span> The company's setting keeps this project at {modeLabel(mode.effective)}.</p>;
- if (!mode.canChange) return <div className="rv-learned-mode" data-testid="learning-mode"><p><b>Learning: {modeLabel(mode.effective)}.</b> {MODES.find(entry => entry.value === mode.effective)?.hint}</p>{locked}<p className="rv-muted">Only an admin of this project, or an owner or admin of the company, can change it.</p></div>;
- return <fieldset className="rv-learned-mode" data-testid="learning-mode" disabled={busy || frozen}>
-  <legend>Learning</legend>
-  <div className="rv-choices">{MODES.map(entry => <label key={entry.value} className="rv-choice"><input type="radio" name={"learning-mode-" + project} value={entry.value} checked={mode.mode === entry.value} onChange={() => { void change(entry.value); }} /><span>{entry.label}</span></label>)}</div>
-  <p className="rv-muted" aria-live="polite">{MODES.find(entry => entry.value === mode.mode)?.hint}</p>
-  {locked}
-  {error !== undefined && <p role="alert" className="rv-lesson-failed"><VisibleText text={error} /></p>}
- </fieldset>;
+ const locked = mode.lockedByCompany && <Text size="sm" data-testid="company-locked"><Badge variant="light" color="gray" size="sm" mr={6}>Company locked</Badge>The company's setting keeps this project at {modeLabel(mode.effective)}.</Text>;
+ if (!mode.canChange) return <Stack gap="xs" data-testid="learning-mode"><Text><b>Learning: {modeLabel(mode.effective)}.</b> {MODES.find(entry => entry.value === mode.effective)?.hint}</Text>{locked}<Text size="sm" c="dimmed">Only an admin of this project, or an owner or admin of the company, can change it.</Text></Stack>;
+ return <Fieldset legend="Learning" variant="unstyled" p={0} m={0} data-testid="learning-mode" disabled={busy || frozen}>
+  <Stack gap="xs">
+   <Radio.Group name={"learning-mode-" + project} value={mode.mode} onChange={value => { const next = MODES.find(entry => entry.value === value);if (next !== undefined) void change(next.value); }}>
+    <Group gap="md">{MODES.map(entry => <Radio key={entry.value} value={entry.value} label={entry.label} />)}</Group>
+   </Radio.Group>
+   <Text size="sm" c="dimmed" aria-live="polite">{MODES.find(entry => entry.value === mode.mode)?.hint}</Text>
+   {locked}
+   {error !== undefined && <Text role="alert" size="sm" c="red"><VisibleText text={error} /></Text>}
+  </Stack>
+ </Fieldset>;
 }
 
 type Action = { kind: "idle" } | { kind: "retiring"; reason: string } | { kind: "dropping"; reason: string } | { kind: "busy" } | { kind: "done"; text: string } | { kind: "error"; text: string };
@@ -73,39 +77,39 @@ function LearnedLesson({ project, lesson, list }: { project: string; lesson: Les
   catch (failure) { setAction({ kind: "error", text: failureWords(failure, "That didn't go through. Reload to check where it stands.") }); }
  }
  const busy = action.kind === "busy";
- const actions = action.kind === "done" ? <p role="status" className="rv-learned-note">{action.text}</p>
-  : action.kind === "retiring" ? <div className="rv-retire-form">
+ const actions = action.kind === "done" ? <Text role="status" size="sm" c="dimmed">{action.text}</Text>
+  : action.kind === "retiring" ? <Stack gap="xs">
    <Select label={`Why retire "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={RETIRE_REASONS} onValueChange={reason => setAction({ kind: "retiring", reason })} />
    <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = RETIRE_REASONS.find(entry => entry.value === action.reason)?.value as LessonRetireReason;void run(async () => { await api.retire(project, lesson.id, reason);return "Retired. Rovara no longer gives it to tasks."; }); }}>Retire lesson</Button>
-   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></div>
-  : action.kind === "dropping" ? <div className="rv-retire-form">
+   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></Stack>
+  : action.kind === "dropping" ? <Stack gap="xs">
    <Select label={`Why drop "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={REJECT_REASONS} onValueChange={reason => setAction({ kind: "dropping", reason })} />
    <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = REJECT_REASONS.find(entry => entry.value === action.reason)!.value;void run(async () => { await api.drop(project, lesson.id, lesson.version, reason);return "Dropped."; }); }}>Drop lesson</Button>
-   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></div>
-  : <div className="rv-lesson-actions">
+   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></Stack>
+  : <Group gap="xs">
    {list === "proposed" && lesson.canApprove && <Button busy={busy} aria-label={`Keep: ${lesson.title}`} onClick={() => { void run(async () => (await api.keep(project, lesson.id, lesson.version)).status === "pending" ? "Kept. It waits for one more person before Rovara uses it." : "Kept. Rovara uses it in tasks from now on."); }}>Keep</Button>}
    {list === "proposed" && lesson.canReject && <Button variant="quiet" disabled={busy} aria-label={`Drop: ${lesson.title}`} onClick={() => setAction({ kind: "dropping", reason: "" })}>Drop</Button>}
    {list === "approved" && lesson.canRetire && <Button variant="quiet" disabled={busy} aria-label={`Retire: ${lesson.title}`} onClick={() => setAction({ kind: "retiring", reason: "" })}>Retire</Button>}
    {list === "approved" && !lesson.canRetire && <Button variant="quiet" busy={busy} aria-label={`Ask to retire: ${lesson.title}`} onClick={() => { void run(async () => { await api.askRetire(project, lesson.id);return "Asked. The people who decide lessons will see your request."; }); }}>Ask to retire</Button>}
-  </div>;
- return <li><article className="rv-lesson" aria-labelledby={"learned-" + lesson.id} data-lesson-id={lesson.id}>
-  <header className="rv-lesson-head"><h3 id={"learned-" + lesson.id}><VisibleText text={lesson.title} /></h3>{fresh && <span className="rv-lesson-new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>New</span>}{from !== undefined && <span className={"rv-lesson-from" + (lesson.from.some(person => person.you === true) ? " you" : "")}>{from}</span>}</header>
-  {lesson.description !== "" && <p className="rv-lesson-description"><VisibleText text={lesson.description} /></p>}
-  {lesson.body !== "" && lesson.body !== lesson.description && <details><summary>The full lesson</summary><p className="rv-lesson-body"><VisibleText text={lesson.body} /></p></details>}
-  <ul className="rv-lesson-facts">
-   {list === "retired" && lesson.became !== undefined ? <li data-testid="lesson-became">{becameWords(lesson.became.kind)}{lesson.became.at > 0 && <> <span className="rv-muted"><RelativeTime at={new Date(lesson.became.at).toISOString()} /></span></>}</li>
-    : list === "retired" ? <li>{RETIRED_STATUS[lesson.status] ?? "No longer used"}{reasonWords(lesson.rejectedReason) === undefined ? "" : `: ${reasonWords(lesson.rejectedReason)!.toLowerCase()}`}</li> : <li>{usageWords(lesson)}</li>}
-   {list === "proposed" && lesson.supportTasks > 0 && <li className="rv-muted">Rovara was corrected on this {lesson.supportTasks === 1 ? "once" : `${lesson.supportTasks} times`}.</li>}
-   {lesson.trial === "trial" && <li>On trial</li>}
-   {lesson.needs !== undefined && lesson.needs.required === 2 && list === "proposed" && <li>{lesson.needs.have === 1 ? "One person kept it; needs one more" : "Needs two people to keep it"}</li>}
-   {lesson.citations.slice(0, 3).map((one, index) => { const words = citationWords(one); return <li key={index}>{words.href === undefined ? <span className="mono"><VisibleText text={words.text} /></span> : <a href={words.href} target="_blank" rel="noreferrer">{words.text}</a>}</li>; })}
-  </ul>
-  {list === "proposed" && relationWords(lesson, () => undefined).map(words => <p key={words} className="rv-lesson-relation"><VisibleText text={words} /></p>)}
-  {expiry !== undefined && <p className={"rv-lesson-expiry" + (expiry.soon ? " soon" : "")}>{expiry.soon && <span className="rv-tone-dot" data-tone="wait" aria-hidden="true" />}{expiry.text}</p>}
+  </Group>;
+ return <li><Paper component="article" withBorder p="md" radius="md" aria-labelledby={"learned-" + lesson.id} data-lesson-id={lesson.id}><Stack gap="xs">
+  <Group gap="xs" align="baseline"><Title order={3} size="h5" id={"learned-" + lesson.id}><VisibleText text={lesson.title} /></Title>{fresh && <Badge variant="light" size="sm" leftSection={<svg viewBox="0 0 16 16" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>}>New</Badge>}{from !== undefined && <Badge variant="light" size="sm" color={lesson.from.some(person => person.you === true) ? "blue" : "gray"} tt="none">{from}</Badge>}</Group>
+  {lesson.description !== "" && <Text size="sm"><VisibleText text={lesson.description} /></Text>}
+  {lesson.body !== "" && lesson.body !== lesson.description && <details><summary>The full lesson</summary><Text size="sm" mt="xs"><VisibleText text={lesson.body} /></Text></details>}
+  <Stack component="ul" gap={2} p={0} m={0} style={{ listStyle: "none" }}>
+   {list === "retired" && lesson.became !== undefined ? <Text component="li" size="sm" data-testid="lesson-became">{becameWords(lesson.became.kind)}{lesson.became.at > 0 && <> <Text span size="sm" c="dimmed"><RelativeTime at={new Date(lesson.became.at).toISOString()} /></Text></>}</Text>
+    : list === "retired" ? <Text component="li" size="sm">{RETIRED_STATUS[lesson.status] ?? "No longer used"}{reasonWords(lesson.rejectedReason) === undefined ? "" : `: ${reasonWords(lesson.rejectedReason)!.toLowerCase()}`}</Text> : <Text component="li" size="sm">{usageWords(lesson)}</Text>}
+   {list === "proposed" && lesson.supportTasks > 0 && <Text component="li" size="sm" c="dimmed">Rovara was corrected on this {lesson.supportTasks === 1 ? "once" : `${lesson.supportTasks} times`}.</Text>}
+   {lesson.trial === "trial" && <Text component="li" size="sm">On trial</Text>}
+   {lesson.needs !== undefined && lesson.needs.required === 2 && list === "proposed" && <Text component="li" size="sm">{lesson.needs.have === 1 ? "One person kept it; needs one more" : "Needs two people to keep it"}</Text>}
+   {lesson.citations.slice(0, 3).map((one, index) => { const words = citationWords(one); return <Text component="li" size="sm" key={index}>{words.href === undefined ? <span className="mono"><VisibleText text={words.text} /></span> : <a href={words.href} target="_blank" rel="noreferrer">{words.text}</a>}</Text>; })}
+  </Stack>
+  {list === "proposed" && relationWords(lesson, () => undefined).map(words => <Text key={words} size="sm" c="dimmed"><VisibleText text={words} /></Text>)}
+  {expiry !== undefined && <Group gap={6} wrap="nowrap">{expiry.soon && <ColorSwatch size={8} color="var(--rv-status-needs-you)" aria-hidden="true" />}<Text size="sm" {...(expiry.soon ? { fw: 600 } : { c: "dimmed" })}>{expiry.text}</Text></Group>}
   <WriteRegion>{actions}</WriteRegion>
   {list === "proposed" && lesson.canApprove && lesson.contradicts !== undefined && action.kind === "idle" && <WriteRegion><BothPlaces project={project} lesson={lesson} /></WriteRegion>}
-  {action.kind === "error" && <p role="alert" className="rv-lesson-failed"><VisibleText text={action.text} /></p>}
- </article></li>;
+  {action.kind === "error" && <Text role="alert" size="sm" c="red"><VisibleText text={action.text} /></Text>}
+ </Stack></Paper></li>;
 }
 
 const EMPTY: Record<LessonList, string> = {
@@ -132,16 +136,16 @@ function LessonsList({ project, list, onOff, focus }: { project: string; list: L
  if (read.isPending) return <Skeleton label="Loading lessons" />;
  if (read.isError) {
   if (off) return null;
-  if (notServed(read.error)) return <p className="rv-muted" data-testid="lessons-not-served"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Lessons aren't on Rovara Code yet."} /></p>;
-  return <div role="alert" className="rv-section-error"><p><VisibleText text={failureWords(read.error, "Couldn't load the lessons. Try again.")} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></div>;
+  if (notServed(read.error)) return <Text size="sm" c="dimmed" data-testid="lessons-not-served"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Lessons aren't on Rovara Code yet."} /></Text>;
+  return <Alert color="red" role="alert"><Stack gap="xs" align="flex-start"><Text size="sm"><VisibleText text={failureWords(read.error, "Couldn't load the lessons. Try again.")} /></Text><Button onClick={() => { void read.refetch(); }}>Try again</Button></Stack></Alert>;
  }
  const pages = read.data.pages, lessons = pages.flatMap(one => one.lessons), last = pages[pages.length - 1];
  return <>
-  {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <p className="rv-learned-note">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</p>}
-  {lessons.length === 0 ? <p className="rv-muted">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</p>
-   : <ul className="rv-learned-list" aria-label={list === "approved" ? "Approved lessons" : list === "proposed" ? "Proposed lessons" : "Retired lessons"}>{lessons.map(lesson => <LearnedLesson key={lesson.id} project={project} lesson={lesson} list={list} />)}</ul>}
-  {focus !== undefined && !focusFound && !read.hasNextPage && <p role="status" className="rv-learned-note" data-testid="focus-missing">That lesson isn't in the approved list now. It may be waiting for a decision, or retired or dropped.</p>}
-  {last?.partial && <p className="rv-muted rv-learned-note">Some lessons took too long to read. Load more to see the rest.</p>}
+  {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <Text size="sm" c="dimmed">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</Text>}
+  {lessons.length === 0 ? <Text size="sm" c="dimmed">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</Text>
+   : <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: "none" }} aria-label={list === "approved" ? "Approved lessons" : list === "proposed" ? "Proposed lessons" : "Retired lessons"}>{lessons.map(lesson => <LearnedLesson key={lesson.id} project={project} lesson={lesson} list={list} />)}</Stack>}
+  {focus !== undefined && !focusFound && !read.hasNextPage && <Text role="status" size="sm" c="dimmed" data-testid="focus-missing">That lesson isn't in the approved list now. It may be waiting for a decision, or retired or dropped.</Text>}
+  {last?.partial && <Text size="sm" c="dimmed">Some lessons took too long to read. Load more to see the rest.</Text>}
   {read.hasNextPage && <Button busy={read.isFetchingNextPage} onClick={() => { void read.fetchNextPage(); }}>Load more</Button>}
  </>;
 }
@@ -186,7 +190,7 @@ function AreaBrowser({ project, tree }: { project: string; tree: ReturnType<type
   <div className="rv-areas-main" aria-live="polite">
    {pick === undefined ? <p className="rv-areas-pick">Pick a repository or folder to see what Rovara was taught about it. {data.total} approved {data.total === 1 ? "lesson" : "lessons"} in all.</p>
     : chosen.isPending ? <Skeleton label="Loading lessons" />
-    : chosen.isError ? <p role="alert" className="rv-lesson-failed"><VisibleText text={failureWords(chosen.error, "Couldn't load that area.")} /></p>
+    : chosen.isError ? <Text role="alert" size="sm" c="red"><VisibleText text={failureWords(chosen.error, "Couldn't load that area.")} /></Text>
     : <>
      <h3 className="rv-areas-pick" data-testid="area-title"><VisibleText text={areaTitle(pick)} /> <span className="rv-muted">({selection?.lessons.length ?? 0}{selection?.moreLessons === undefined ? "" : " of " + String((selection?.lessons.length ?? 0) + selection.moreLessons)})</span></h3>
      {selection === undefined || selection.lessons.length === 0 ? <p className="rv-muted">No approved lessons here.</p>
@@ -235,7 +239,7 @@ function RetireRequests({ project }: { project: string }) {
   <ul className="rv-learned-list">{requests.data.requests.map(request => <li key={request.lessonId}><p className="rv-learned-note"><b><VisibleText text={request.title} /></b> <span className="rv-muted">asked by <VisibleText text={request.by} />, <RelativeTime at={new Date(request.at).toISOString()} /></span></p>
    {!stale && <div className="rv-retire-form"><Select label={`Why retire "${request.title}"`} value={reasons[request.lessonId] ?? ""} placeholder="Choose a reason" options={RETIRE_REASONS} onValueChange={reason => setReasons(old => ({ ...old, [request.lessonId]: reason }))} /><Button variant="danger" busy={busy === request.lessonId} disabled={reasons[request.lessonId] === undefined} onClick={() => { void retire(request.lessonId); }}>Retire lesson</Button></div>}</li>)}</ul>
   {requests.data.more && <p className="rv-muted rv-learned-note">More requests wait than are shown here.</p>}
-  {error !== undefined && <p role="alert" className="rv-lesson-failed"><VisibleText text={error} /></p>}
+  {error !== undefined && <Text role="alert" size="sm" c="red"><VisibleText text={error} /></Text>}
  </section>;
 }
 

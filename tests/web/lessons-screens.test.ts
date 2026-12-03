@@ -9,6 +9,7 @@ import type { LessonItem } from "../../packages/contracts/src/code-contract-v0.j
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { InboxReader, batchTitle, citationWords, expiryWords, fromWords, resultWords, usageWords } from "../../packages/ui/src/api/learned.js";
 import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
@@ -33,7 +34,7 @@ const BATCH = { project: "web", fromYou: 1, lessons: [lesson("les_mine0001", { f
 function mount(element: ReturnType<typeof h>, answer: (request: ApiRequest) => ApiResponse | undefined, path = "/app/live") {
   const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() } : answer(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: path.split("?")[0]!, element })) }) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path: path.split("?")[0]!, element })) })) }) }) }));
   return { ...f, ...ui, query, close() { ui.unmount();query.clear(); } };
 }
 
