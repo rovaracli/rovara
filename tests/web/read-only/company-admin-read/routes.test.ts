@@ -36,7 +36,7 @@ it("keeps the settings blocks, with every 'edited elsewhere' row a link", async 
  await mount("/app/admin/settings");
  await screen.findByText("Review every change");
  expect(within(here()).getByRole("heading", { level: 1 }).textContent).toBe("Company settings");
- expect(within(here()).getAllByRole("heading", { level: 2 }).map(node => node.textContent)).toEqual(["A change is waiting for approval", "Company policy", "Monthly limit", "Company", "Nightly upkeep for the company", "Edited elsewhere, one home each"]);
+ expect(within(here()).getAllByRole("heading", { level: 2 }).map(node => node.textContent)).toEqual(["A change is waiting for approval", "Company policy", "Monthly limit", "Company", "What Rovara may do", "Nightly upkeep for the company", "Edited elsewhere, one home each"]);
  // The knowledge switch and the outbound addresses draw their own cards only when their own reads are served (their live tests prove them); this fixture serves neither.
  const company = screen.getByRole("region", { name: "Company" });
  expect(within(company).getByText("Company name")).toBeTruthy();

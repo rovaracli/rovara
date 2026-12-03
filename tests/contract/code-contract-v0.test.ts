@@ -91,7 +91,8 @@ describe("code contract v0 tables", () => {
     // Plus the company's private package token (PKG-TOKEN-UI): status, connect or replace, remove, passed to Code as the person: 3 rows (209 → 212).
     // SETUP-AGENT-REMOVAL: minus the setup run's journal read (1 row) and browser testing's page, its read and seven changes (8 rows): 209 → 200.
     // PRICING-CLOUD-A-1202: plus the member-safe "this month's budget is used up" read: 1 row (200 → 201).
-    expect(counts.appCloudServerToday).toBe(201);
+    // WHAT-ROVARA-MAY-DO (1203): plus the company's maximum autonomy, read and changed through Code's own route as the person: 2 rows (201 → 203; they were listed as later rows before).
+    expect(counts.appCloudServerToday).toBe(203);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

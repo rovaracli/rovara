@@ -289,6 +289,23 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const companyKeyOf = (name: string) => project(name)?.companyId ?? "main";
   // L4-P3 (owner 2026-11-17): allowing or withdrawing the consent is a company owner's or admin's (no step-up since owner DEC 254zzz73).
   const companyConsentKey = (person: Person) => (companyOfPerson(person) === FAKE_COMPANY_ID ? "main" : companyOfPerson(person));
+  // "What Rovara may do": Code's `GET`/`PUT /v1/app/org/agent-guardrails`. Any member reads; only a live company owner or admin changes it. It starts on the default (`prepare`, revision 0).
+  const maxAutonomy = new Map<string, { level: "suggest" | "prepare" | "run"; revision: number; requestId?: string }>();
+  const guardrailsAnswer = (method: string, person: Person, body: unknown): { status: number; body: unknown } => {
+    const admin = person.administrator && !companyless.has(person.developerId);
+    const key = companyConsentKey(person);
+    const now = maxAutonomy.get(key) ?? { level: "prepare" as const, revision: 0 };
+    const view = (one: { level: string; revision: number }) => ({ maxAutonomy: one.level, revision: one.revision, canChange: admin });
+    if (method === "GET") return { status: 200, body: view(now) };
+    if (!admin) return failure(403, "FORBIDDEN", "Only a company owner or admin can change what Rovara may do.");
+    const given = body as { requestId?: unknown; expectedRevision?: unknown; maxAutonomy?: unknown } | undefined;
+    if (typeof given?.requestId !== "string" || typeof given.expectedRevision !== "number" || !["suggest", "prepare", "run"].includes(String(given.maxAutonomy))) return failure(400, "CONFIG_INVALID", "That is not a level Rovara offers. Choose Suggest only, Prepare or Run.");
+    if (now.requestId === given.requestId) return { status: 200, body: view(now) };
+    if (given.expectedRevision !== now.revision) return failure(409, "CHANGE_STALE", "This changed since you opened it. Reload it and try again.");
+    const next = { level: given.maxAutonomy as "suggest" | "prepare" | "run", revision: now.revision + 1, requestId: given.requestId };
+    maxAutonomy.set(key, next);
+    return { status: 200, body: view(next) };
+  };
   /** Code's `GET`/`PUT /v1/app/company/system-runs`: a live company owner or admin only (a member is 403, a person with no company is not served). */
   const systemRunsAnswer = (method: string, person: Person, body: unknown): { status: number; body: unknown } => {
     const admin = person.administrator && !companyless.has(person.developerId);
@@ -2403,6 +2420,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           let parsed: unknown = {};
           if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = packageRegistriesAnswer(method, who, parsed);
+          return send(answered.status, answered.body);
+        }
+        if (url.pathname === "/v1/app/org/agent-guardrails" && (method === "GET" || method === "PUT")) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = guardrailsAnswer(method, who, parsed);
           return send(answered.status, answered.body);
         }
         if (url.pathname === "/v1/app/company/system-runs" && (method === "GET" || method === "PUT")) {
