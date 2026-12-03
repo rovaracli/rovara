@@ -1,4 +1,4 @@
-import { AppMeResponseReaderSchema, HowWeWorkViewReaderSchema, AgentVersionsResponseReaderSchema, StageModelsResponseReaderSchema, WeeklyLessonsReaderSchema, LessonRepeatsReaderSchema, ProjectOverviewProjectSchema, ProjectPlaybookResponseReaderSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, HowWeWorkViewReaderSchema, AgentVersionsResponseReaderSchema, StageModelsResponseReaderSchema, WeeklyLessonsReaderSchema, LessonRepeatsReaderSchema, ProjectOverviewProjectSchema, ProjectPlaybookResponseReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts/web";
 import { createApiClient, type Reader } from "../../api/client.js";
 import { SetupRecipesStateReader } from "../../api/setup-recipes.js";
 import type { AppHost } from "../../host.js";
@@ -16,6 +16,7 @@ export function createRulesLessonsReads(host: AppHost) {
   identity: () => api.get("/v1/app/me", AppMeResponseReaderSchema),
   how: (project: string) => projectRead(project, "/how-we-work", HowWeWorkViewReaderSchema),
   playbook: (project: string) => projectRead(project, "/playbook", ProjectPlaybookResponseReaderSchema),
+  environment: (project: string) => projectRead(project, "/environment", EnvironmentViewReaderSchema),
   models: (project: string) => projectRead(project, "/stage-models", StageModelsResponseReaderSchema),
   history: (agentId: string) => api.get("/v1/app/agents/" + encodeURIComponent(agentId) + "/versions", AgentVersionsResponseReaderSchema),
   weekly: (project: string) => projectRead(project, "/lessons/weekly", WeeklyLessonsReaderSchema),

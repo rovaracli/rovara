@@ -20,7 +20,7 @@ describe("REVIEW-1 server lesson compatibility", () => {
 describe("REVIEW-1 How we work read hierarchy", () => {
  it("keeps the approved read regions in order and leaves out facts this read does not report", async () => {
   mount();
-  const follows = await screen.findByRole("heading", { name: "Rules for every task in this project" });
+  const follows = await screen.findByRole("heading", { name: "Rules for the whole project" });
   const design = await screen.findByRole("heading", { name: "Design review" });
   expect(follows.compareDocumentPosition(design) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Instructions from the repo" })).toBeNull();
@@ -45,14 +45,14 @@ describe("REVIEW-1 How we work read hierarchy", () => {
  it("does not infer design review from a playbook without the setting, and leaves the row out", async () => {
   const data = bodies();delete data.playbook.playbook.designReview;
   mount(undefined, responder(data));
-  await screen.findByRole("heading", { name: "Rules for every task in this project" });
+  await screen.findByRole("heading", { name: "Rules for the whole project" });
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Design review" })).toBeNull());
   expect(screen.queryByText("On for new tasks")).toBeNull();
   expect(screen.queryByText(/can.t tell yet/i)).toBeNull();
  });
  it("hides the design review row when playbook settings are not offered, with no Load again", async () => {
   const answer = responder();mount(undefined, async r => r.path.endsWith("/playbook") ? { status: 501, body: {} } : answer(r));
-  await screen.findByRole("heading", { name: "Rules for every task in this project" });
+  await screen.findByRole("heading", { name: "Rules for the whole project" });
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Design review" })).toBeNull());
   expect(screen.queryByText(/can.t tell yet/i)).toBeNull();
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();

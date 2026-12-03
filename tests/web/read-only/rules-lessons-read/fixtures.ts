@@ -1,4 +1,4 @@
-import { AppMeResponseReaderSchema, HowWeWorkViewReaderSchema, AgentVersionsResponseReaderSchema, StageModelsResponseReaderSchema, WeeklyLessonsReaderSchema, LessonRepeatsReaderSchema, ProjectPlaybookResponseReaderSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, HowWeWorkViewReaderSchema, AgentVersionsResponseReaderSchema, StageModelsResponseReaderSchema, WeeklyLessonsReaderSchema, LessonRepeatsReaderSchema, ProjectPlaybookResponseReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts/web";
 import { howWeWorkView, LAYER } from "../../support/how-we-work-view.js";
 import { stageModelsRaw } from "../../support/stage-models-raw.js";
 import { meFixture } from "../../support/fixtures.js";
@@ -13,6 +13,11 @@ export const bodies = () => ({
  playbook: ProjectPlaybookResponseReaderSchema.parse({ playbook: { revision: 1, defaultProcess: { kind: "builtin" }, designReview: { mode: "always", tier: "standard", allowSkip: true, capUsdPerTask: 10, highRiskApprover: { kind: "maintainers" } } }, designReviewAllowed: true }),
  history: AgentVersionsResponseReaderSchema.parse({ versions: [{ version: 2, current: true, publishedBy: "Priya", publishedAt: "2026-11-15T12:00:00Z", note: "Keep changes small" }] }),
  models: StageModelsResponseReaderSchema.parse(stageModelsRaw()),
+ environment: EnvironmentViewReaderSchema.parse({ repos: [
+  { repo: "acme/api", state: "set_up", current: { repo: "acme/api", revision: 2, digest: "d1", install: [], checks: [{ id: "c1", label: "Unit tests (pytest)", text: "pytest", kind: "test", source: { kind: "ci", file: ".github/workflows/ci.yml" } }, { id: "c2", label: "Lint (ruff)", text: "ruff check", kind: "lint", source: { kind: "ci", file: ".github/workflows/ci.yml" } }, { id: "c3", label: "unit tests (pytest)", text: "pytest -q", kind: "test" }] } },
+  { repo: "acme/web", state: "set_up", current: { repo: "acme/web", revision: 1, digest: "d2", install: [], checks: [{ id: "c4", label: "Unit tests (pytest)", text: "vitest", kind: "test" }] } },
+  { repo: "acme/tools", state: "not_set_up" },
+ ] }),
  page: { project: "payments", list: "approved" as const, lessons: [lesson], partial: false },
  weekly: WeeklyLessonsReaderSchema.parse({ project: "payments", weekly: { needLook: [{ lessonId: lesson.id, title: lesson.title, cause: "asked_to_keep" }], picks: [] } }),
  repeats: LessonRepeatsReaderSchema.parse({ project: "payments", month: "2026-11", repeated: 2, corrections: 12, enoughData: true, split: {}, truncated: false }),
@@ -24,7 +29,7 @@ export function responder(data = bodies()) {
   if (request.method !== "GET") throw new Error("Mutation attempted");
   const url = new URL(request.path, "https://fixture.invalid");
   const path = url.pathname;
-  const table: Record<string, unknown> = { "/v1/app/me": data.identity, [ROOT + "/how-we-work"]: data.how, [ROOT + "/playbook"]: data.playbook, [ROOT + "/stage-models"]: data.models, [ROOT + "/lessons"]: { ...data.page, list: url.searchParams.get("list") ?? "approved" }, [ROOT + "/lessons/weekly"]: data.weekly, [ROOT + "/lessons/repeats"]: data.repeats, ["/v1/app/agents/" + LAYER + "/versions"]: data.history, "/v1/app/lessons/inbox": data.inbox, "/v1/app/org/setup-recipes": data.recipes };
+  const table: Record<string, unknown> = { "/v1/app/me": data.identity, [ROOT + "/how-we-work"]: data.how, [ROOT + "/playbook"]: data.playbook, [ROOT + "/stage-models"]: data.models, [ROOT + "/environment"]: data.environment, [ROOT + "/lessons"]: { ...data.page, list: url.searchParams.get("list") ?? "approved" }, [ROOT + "/lessons/weekly"]: data.weekly, [ROOT + "/lessons/repeats"]: data.repeats, ["/v1/app/agents/" + LAYER + "/versions"]: data.history, "/v1/app/lessons/inbox": data.inbox, "/v1/app/org/setup-recipes": data.recipes };
   return path in table ? { status: 200, body: table[path] } : { status: 404, body: { error: { code: "NOT_FOUND", message: "No fixture read" } } };
  };
 }

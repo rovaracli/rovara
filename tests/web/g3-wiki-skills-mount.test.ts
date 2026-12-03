@@ -150,14 +150,19 @@ describe("mounted on the real routes", () => {
    } finally { f.close(); }
   }
  });
- it("the Skills pill of How we work opens the skills list, and its address is ?tab=how-we-work&view=skills", async () => {
+ it("Skills is a section of the How we work page, with no pill, and the old ?view=skills address is rewritten to its #skills section", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=how-we-work" });
   try {
-   fireEvent.click(await screen.findByRole("link", { name: "Skills" }));
    expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
    expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
-   expect(f.router.state.location.search).toBe("?tab=how-we-work&view=skills");
+   expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
+   expect(f.router.state.location.search).toBe("?tab=how-we-work");
   } finally { f.close(); }
+  const old = mount({ initial: "/app/projects/payments?tab=how-we-work&view=skills" });
+  try {
+   expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
+   await waitFor(() => expect(old.router.state.location.search + old.router.state.location.hash).toBe("?tab=how-we-work#skills"));
+  } finally { old.close(); }
  });
 });
 

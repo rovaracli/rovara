@@ -29,7 +29,7 @@ export function ThisWeek({ project }: { project: string }) {
   const { canDecide: decides, card, tidy, drafts } = read.data;
   if (!decides || (card === undefined && tidy === undefined && drafts.length === 0 && (extras.data?.weekly.needLook.length ?? 0) === 0)) return null;
   return <section className="rv-thisweek" aria-labelledby="this-week-title" data-testid="this-week"><WriteRegion>
-    <h3 id="this-week-title">Waiting for a decision</h3>
+    <h3 id="this-week-title">Lessons waiting for a decision</h3>
     {extras.data?.weekly.needLook.map((lesson, index) => { const id = typeof lesson["lessonId"] === "string" ? lesson["lessonId"] : typeof lesson["id"] === "string" ? lesson["id"] : String(index), title = typeof lesson["title"] === "string" ? lesson["title"] : "Lesson";return lesson["cause"] === "asked_to_keep" ? <KeepCard key={id} project={project} lesson={lesson} /> : <p key={id} className="rv-muted" data-testid="needs-a-look">Needs a look: <Link to={`/app/projects/${encodeURIComponent(project)}?tab=how-we-work`}><strong><VisibleText text={title} /></strong></Link>{/[.!?…]$/u.test(title) ? "" : "."} {needLookWords(lesson["cause"])}</p>; })}
     {card !== undefined && <GraduationCardView key={card.lessonId + ":" + String(card.version) + ":" + card.target + ":" + String(card.needs.have)} project={project} card={card} />}
     {tidy !== undefined && <TidyCardView project={project} tidy={tidy} />}

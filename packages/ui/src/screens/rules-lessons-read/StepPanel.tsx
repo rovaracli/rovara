@@ -1,0 +1,71 @@
+import { Link } from "react-router";
+import { VisibleText } from "../../design/VisibleText.js";
+import { RuleText } from "./RuleText.js";
+import { checkTotal, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
+
+const MODELS_HREF = "/app/admin/ai-spending#ai-models", COMPANY_RULES_HREF = "/app/admin/how-we-work";
+const toneClass = (tone: RuleEntry["tag"]["tone"]) => "hww-tag hww-tag-" + tone;
+export const SourceTag = ({ tag }: { tag: RuleEntry["tag"] }) => <span className={toneClass(tag.tone)}>{tag.text}</span>;
+
+/** One rule: who set it, then its words (folded to a few lines with "Show all"). A company rule says it is locked and points owners and admins to where it is set. */
+function RuleRow({ rule, admin }: { rule: RuleEntry; admin: boolean }) {
+ return <li className="hww-rule"><span><SourceTag tag={rule.tag} /></span><div><RuleText text={rule.text} /></div>
+  <span className="hww-rule-act">{rule.source === "company" && (admin ? <Link to={COMPANY_RULES_HREF}>Company rules</Link> : <span className="hww-quiet">Set by your company</span>)}</span></li>;
+}
+/** Company and project rules show in full; Rovara's own defaults show the first, and the rest behind one line. */
+export function RuleList({ rules, admin, label }: { rules: readonly RuleEntry[]; admin: boolean; label: string }) {
+ const defaults = rules.filter(rule => rule.source === "rovara"), shown = rules.filter(rule => rule.source !== "rovara"), first = defaults.slice(0, 1), more = defaults.slice(1);
+ return <ul className="hww-rules" aria-label={label}>
+  {shown.map((rule, index) => <RuleRow key={"s" + index} rule={rule} admin={admin} />)}
+  {first.map((rule, index) => <RuleRow key={"d" + index} rule={rule} admin={admin} />)}
+  {more.length > 0 && <li className="hww-more"><details><summary>Show {more.length} more Rovara {more.length === 1 ? "default" : "defaults"}</summary><ul className="hww-rules" aria-label="More Rovara defaults">{more.map((rule, index) => <RuleRow key={index} rule={rule} admin={admin} />)}</ul></details></li>}
+ </ul>;
+}
+export type ModelsState = "ok" | "loading" | "off" | "failed";
+function ModelRow({ step, admin, state }: { step: Step; admin: boolean; state: ModelsState }) {
+ // While the model read is on its way, or this install does not serve it, the row says nothing: a "can't tell" line would claim something the page does not know.
+ if (!step.noModel && state !== "ok" && state !== "failed" && (step.models === undefined || step.models.length === 0)) return null;
+ return <div className="hww-row"><h4>AI model</h4><div className="hww-model">
+  {step.noModel ? <><b>None.</b><span>This step runs your commands. If a check fails, Build fixes it.</span></>
+   : step.models === undefined || step.models.length === 0 ? <span className="hww-quiet">Can’t tell yet which model runs this step.</span>
+   : step.models.map((model: ModelFact) => <span key={model.stage} className="hww-model-one">
+     {step.models!.length > 1 && <span className="hww-quiet">{model.stage === "security_review" ? "Security review" : "Code review"}</span>}
+     <b><VisibleText text={model.label} /></b>{model.thinking !== null && <span className="hww-quiet">Thinking: {model.thinking}</span>}<span className={model.locked ? "hww-tag hww-tag-company" : "hww-tag hww-tag-company-soft"}>{model.by}</span></span>)}
+  {!step.noModel && admin && <Link to={MODELS_HREF}>Change in Administration &gt; AI and spending</Link>}
+ </div></div>;
+}
+const projectRules = (rules: readonly RuleEntry[]) => rules.filter(rule => rule.source === "project" || /file|playbook/iu.test(rule.source));
+function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefined; step: Step }) {
+ const total = groups === undefined ? 0 : checkTotal(groups), repos = groups?.filter(group => group.checks.length > 0).length ?? 0;
+ return <div className="hww-row"><h4>Checks<small>{groups === undefined ? "" : <>{total} required<br />in {repos} {repos === 1 ? "repo" : "repos"}</>}</small></h4><div>
+  {groups !== undefined && groups.length > 0 && <table className="hww-checks"><caption className="hww-sr">Required checks, by repo</caption><thead><tr><th scope="col">Repo</th><th scope="col">Required checks</th><th scope="col">Found in</th></tr></thead><tbody>
+   {groups.map(group => <tr key={group.repo}><th scope="row"><VisibleText text={group.repo} /></th>
+    <td>{group.state === "checks" ? group.checks.map(check => <span key={check.label} className="hww-tag"><VisibleText text={check.label} /></span>)
+     : <span className="hww-quiet">{group.state === "not_set_up" ? "Not set up yet." : "No checks saved."} <Link to={{ search: "?tab=environment" }}>Open Environment</Link></span>}</td>
+    <td>{group.checks.some(check => check.file !== undefined) ? [...new Set(group.checks.flatMap(check => check.file === undefined ? [] : [check.file]))].map(file => <code key={file}><VisibleText text={file} /></code>) : <span className="hww-quiet">Not recorded</span>}</td></tr>)}
+  </tbody></table>}
+  {step.checked.length > 0 && <div className="hww-from-rules"><h5>From the project’s rules</h5><p className="hww-quiet">The rules do not say which repo each of these belongs to.</p><ul>{step.checked.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
+  {(groups === undefined || groups.length === 0) && step.checked.length === 0 && <p className="hww-quiet">No checks to show yet. <Link to={{ search: "?tab=environment" }}>Open Environment</Link></p>}
+  {groups !== undefined && <p className="hww-quiet hww-hint">These are the checks saved for each repository on Environment. Known-failing checks are marked there.</p>}
+ </div></div>;
+}
+const lines = (label: string, items: readonly string[]) => items.length === 0 ? null : <div className="hww-row"><h4>{label}</h4><ul className="hww-plain">{items.map(item => <li key={item}><VisibleText text={item} /></li>)}</ul></div>;
+/** The chosen step: its AI model (read-only; owners and admins get the link to change it), its rules by source, and what is specific to it (checks by repo, evidence, approvals). */
+export function StepPanel({ step, groups, admin, modelsState }: { step: Step; groups: readonly CheckGroup[] | undefined; admin: boolean; modelsState: ModelsState }) {
+ const mine = projectRules(step.rules), others = step.rules.filter(rule => !mine.includes(rule)), id = "hww-step-" + step.id;
+ return <section className="hww-panel" aria-labelledby={id + "-title"} id={id}>
+  <header><h3 id={id + "-title"} tabIndex={-1}>{step.number} · {step.name}</h3><p>{step.line}</p></header>
+  <ModelRow step={step} admin={admin} state={modelsState} />
+  {step.id === "check" && <ChecksTable groups={groups} step={step} />}
+  <div className="hww-row"><h4>Rules<small>{step.rules.length === 0 ? "none" : `${step.rules.length} in force`}</small></h4><div>
+   {others.length === 0 ? <p className="hww-quiet">No company or Rovara rules for this step.</p> : <RuleList rules={others} admin={admin} label={`Rules for ${step.name}`} />}
+   {step.reachNote && <p className="hww-quiet hww-reach">Project-wide rules don’t reach this step. Only a rule written for this step applies.</p>}
+  </div></div>
+  <div className="hww-row"><h4>Project rules<small>{mine.length === 0 ? "none yet" : `${mine.length} in force`}</small></h4><div>
+   {mine.length === 0 ? <p className="hww-quiet">No project rules yet.</p> : <RuleList rules={mine} admin={admin} label={`Project rules for ${step.name}`} />}
+  </div></div>
+  {step.id !== "check" && lines("Checked", step.checked)}
+  {lines(step.id === "pull_request" ? "Evidence kept" : "Evidence", step.evidence)}
+  {lines("Who approves", step.approves)}
+ </section>;
+}
