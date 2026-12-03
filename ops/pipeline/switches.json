@@ -6,7 +6,7 @@
       "region": "us-east-1",
       "deployAccount": "${DEPLOY_ACCOUNT}",
       "codeUrl": "https://lznfb0pf48.execute-api.us-east-1.amazonaws.com",
-      "aiSourceKinds": "openai,bedrock",
+      "aiSourceKinds": "openai,bedrock,openrouter",
       "productAi": "on",
       "rovaraAiExempt": null,
       "pending": []
@@ -15,7 +15,7 @@
       "region": "us-east-1",
       "deployAccount": null,
       "codeUrl": "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com",
-      "aiSourceKinds": "openai",
+      "aiSourceKinds": "openai,openrouter",
       "productAi": "on",
       "rovaraAiExempt": null,
       "pending": []

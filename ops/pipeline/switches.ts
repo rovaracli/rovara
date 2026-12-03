@@ -8,7 +8,7 @@ export type SwitchesEnvironment = "beta" | "production";
 export const SWITCHES_ENVIRONMENTS: readonly SwitchesEnvironment[] = ["beta", "production"];
 
 /** Repeated from packages/contracts/src/model-sources.ts PRODUCTION_SOURCE_KINDS (a contract test holds the two equal). */
-export const PRODUCTION_SOURCE_KINDS: readonly string[] = ["openai", "bedrock"];
+export const PRODUCTION_SOURCE_KINDS: readonly string[] = ["openai", "bedrock", "openrouter"];
 
 export interface SwitchesRow {
   region: string;
