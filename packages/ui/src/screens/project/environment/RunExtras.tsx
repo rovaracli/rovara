@@ -6,10 +6,10 @@ import { RUN_BUDGET_CENTS, RUN_MESSAGE_MAX, RUN_NOTE_MAX, mayMessage, serves2, t
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, useRunControls, type StartMore } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
-import { WORDS, RUN } from "./environment-text.js";
+import { WORDS, RUN, withoutContactUs } from "./environment-text.js";
 
 /** Press Continue: the repositories that are not finished run again, the rest are kept. One POST with the run's task id and the person's own note, if any. Shown to a person who may start a run, only when Code says there is something to continue. */
-export function ContinueBar({ view, disabled, pending, error, onContinue }: { view: RunView; disabled: boolean; pending: boolean; error?: string | undefined; onContinue: (more: StartMore) => void }) {
+export function ContinueBar({ view, lead, disabled, pending, error, onContinue }: { view: RunView; /** The Continue button is the page's main button only while nothing else (a token, a save) is waiting for the person. */ lead: boolean; disabled: boolean; pending: boolean; error?: string | undefined; onContinue: (more: StartMore) => void }) {
  const [note, setNote] = useState("");
  const left = view.continue?.repos ?? [];
  if (!serves2(view) || view.continue?.available !== true || view.taskId === undefined || view.status === "running") return null;
@@ -17,9 +17,8 @@ export function ContinueBar({ view, disabled, pending, error, onContinue }: { vi
  return <Stack gap="xs" data-testid="run-continue">
   <Text size="sm" data-testid="run-continue-left">{RUN.continueLeft(left)}</Text>
   <Text size="sm" c="dimmed">{RUN.continueKept}</Text>
-  <Text size="sm" c="dimmed" data-testid="run-continue-cost">{RUN.continueCost(RUN_BUDGET_CENTS.run, RUN_BUDGET_CENTS.repo)}</Text>
   <Textarea label={RUN.noteLabel} description={RUN.noteHelp} value={note} maxLength={RUN_NOTE_MAX} rows={3} onChange={event => { setNote(event.currentTarget.value); }} data-testid="run-continue-note" />
-  <Group><Button loading={pending} disabled={disabled} onClick={() => { onContinue({ continueOf: taskId, ...(trimmed === "" ? {} : { note: trimmed }) }); }} data-testid="run-continue-press">{pending ? RUN.continuing : RUN.continue}</Button></Group>
+  <Group><Button variant={lead ? "filled" : "default"} loading={pending} disabled={disabled} onClick={() => { onContinue({ continueOf: taskId, ...(trimmed === "" ? {} : { note: trimmed }) }); }} data-testid="run-continue-press">{pending ? RUN.continuing : RUN.continue}</Button><Text size="xs" c="dimmed" data-testid="run-continue-cost">{RUN.costLine(RUN_BUDGET_CENTS.run)}</Text></Group>
   {error !== undefined && <Alert color="red" role="alert" data-testid="run-continue-failed"><Text size="sm"><VisibleText text={error} /></Text></Alert>}
  </Stack>;
 }
@@ -60,22 +59,26 @@ export function MessageBox({ project, view }: { project: string; view: RunView }
 }
 
 /** The end of the run in Code's fixed words: what each repository proved, and what a person does next. Cloud words only the labels. */
-export function ReportBlock({ report, saved }: { report: RunReport; /** Per repository, when and how its setup was saved (the saved revision's own words), said beside Code's "saved earlier" count. */ saved?: ReadonlyMap<string, string> }) {
+/** A skipped step reads quiet and neutral, with what it waits for, so it cannot be mistaken for a failure; a step that ran is said plainly. */
+const muted = (words: string, skipped: boolean, waiting: string | undefined) => skipped ? <Text span size="sm" c="dimmed">{waiting === undefined ? words : RUN.skippedWaiting(waiting)}</Text> : words;
+export function ReportBlock({ report, saved, inline, waiting }: { report: RunReport; /** Repositories whose next step is drawn in place above (a package token): not said again here. */ inline?: ReadonlySet<string>; /** What a repository waits for ("a package token"): said where a step was skipped. */ waiting?: ReadonlyMap<string, string>; /** Per repository, when and how its setup was saved (the saved revision's own words), said beside Code's "saved earlier" count. */ saved?: ReadonlyMap<string, string> }) {
+ const next = report.actionRequired.filter(action => !(action.fix === "ask" && inline?.has(action.repo) === true));
  return <Stack gap="sm" data-testid="run-report">
   <Title order={4}>{RUN.reportTitle}</Title>
   {report.validation.length > 0 && <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="run-report-table">
    <Table.Thead><Table.Tr><Table.Th>{WORDS.repo}</Table.Th><Table.Th>{RUN.reportInstall}</Table.Th><Table.Th>{RUN.reportChecks}</Table.Th><Table.Th>{RUN.reportCopy}</Table.Th><Table.Th>{RUN.reportSources}</Table.Th></Table.Tr></Table.Thead>
    <Table.Tbody>{report.validation.map(row => <Table.Tr key={row.repo} data-testid={`run-report-${row.repo}`}>
     <Table.Td fw={600}><VisibleText text={row.repo} /></Table.Td>
-    <Table.Td>{RUN.install[row.install] ?? RUN.install["not_run"]}</Table.Td>
-    <Table.Td>{RUN.checks(row.checks.passed, row.checks.total, row.checks.failed, row.checks.slow, row.checks.notRun)}</Table.Td>
-    <Table.Td>{RUN.cleanCopy[row.cleanCopy]}</Table.Td>
+    <Table.Td>{muted(RUN.install[row.install] ?? RUN.install["not_run"]!, row.install === "not_checked" || row.install === "not_run", waiting?.get(row.repo))}</Table.Td>
+    <Table.Td>{muted(RUN.checks(row.checks.passed, row.checks.total, row.checks.failed, row.checks.slow, row.checks.notRun), row.checks.total > 0 && row.checks.passed === 0 && row.checks.failed === 0 && row.checks.slow === 0 && row.checks.notRun === row.checks.total, undefined)}</Table.Td>
+    <Table.Td>{muted(RUN.cleanCopy[row.cleanCopy]!, row.cleanCopy === "not_checked", undefined)}</Table.Td>
     <Table.Td>{row.sources === "" ? <VisuallyHidden>none</VisuallyHidden> : <VisibleText text={row.sources} />}{saved?.get(row.repo) !== undefined && /saved/iu.test(row.sources) && <Text size="xs" c="dimmed" data-testid={`run-report-saved-${row.repo}`}>Setup {saved.get(row.repo)}.</Text>}</Table.Td>
    </Table.Tr>)}</Table.Tbody>
   </Table></Table.ScrollContainer>}
   {report.actionRequired.length === 0 ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>
-   : <Stack gap={4} data-testid="run-report-actions"><Text size="sm" fw={600}>{RUN.reportNext}</Text>{report.actionRequired.map((action, index) => <Text key={`${action.repo}:${String(index)}`} size="sm" data-fix={action.fix} data-testid={`run-action-${action.repo}`}>
-    <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={action.words} />
+   : next.length === 0 ? null
+   : <Stack gap={4} data-testid="run-report-actions"><Text size="sm" fw={600}>{RUN.reportNext}</Text>{next.map((action, index) => <Text key={`${action.repo}:${String(index)}`} size="sm" data-fix={action.fix} data-testid={`run-action-${action.repo}`}>
+    <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={withoutContactUs(action.words)} />
    </Text>)}</Stack>}
  </Stack>;
 }

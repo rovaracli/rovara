@@ -415,7 +415,7 @@ const draftFixture = () => runView("done", [runRepo("api", "ready"), runRepo("we
 describe("Environment tab: the Get ready run", () => {
   it("shows the finished run: to-dos, each repository in Code's words, the proposed lines with where each came from, and the commands' checks", async () => {
     const f = mount({ run: draftFixture() });
-    expect((await screen.findByTestId("run-todo-count")).textContent).toBe("3 of 5 to-dos done");
+    expect((await screen.findByTestId("run-todo-count")).textContent).toBe("3 of 5 steps done, 1 skipped");
     expect(screen.getByTestId("run-status").textContent).toBe("The run finished.");
     const api = within(screen.getByTestId("run-repo-api"));
     expect(api.getByText("Ready")).toBeTruthy();
@@ -566,22 +566,29 @@ describe("Environment tab: the Get ready run", () => {
     await waitFor(() => expect(screen.getAllByRole("alert").map(node => node.textContent).join(" ")).toContain("not waiting for a package token"));
     f.close();
   });
-  it("another registry gets no token form: Rovara can't store its tokens yet, with Skip for now; a stored token that was not usable here gets no form either", async () => {
+  it("another registry gets no token form: Rovara can't store its tokens yet, with Skip for now; a stored token that was not usable here is replaced from the same button, with no \"contact us\"", async () => {
     const other = mount({ run: runView("done", [waiting(false, { host: "npm.corp.example.com", why: "Read and edit only: needs a package token for @corp (npm.corp.example.com). Add one at Admin, Connections, Private packages." })]), nav: adminNav("owner") });
-    expect((await screen.findByTestId("run-ask-other-registry")).textContent).toBe("Rovara can't store tokens for this registry yet; contact us.");
+    expect((await screen.findByTestId("run-ask-other-registry")).textContent).toBe("Rovara can't store tokens for this registry yet. Skip it for now: tasks still read and edit this repository.");
     expect(screen.queryByTestId("package-token-inline")).toBeNull();
     expect(screen.queryByTestId("run-ask-admin")).toBeNull();
     expect(screen.getByTestId("run-ask-skip-api")).toBeTruthy();
     other.close();
-    const unused = mount({ run: runView("done", [waiting(false, { detail: "unused", why: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested. Contact us if this looks wrong." })]), nav: adminNav("owner") });
-    expect((await screen.findByTestId("run-ask")).textContent).toContain("could not use the stored package token");
+    const unused = mount({ run: runView("done", [waiting(false, { detail: "unused", why: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested. Contact us if this looks wrong." })]), nav: adminNav("owner"), extra: registriesExtra });
+    const askText = (await screen.findByTestId("run-ask")).textContent ?? "";
+    expect(askText).toContain("could not use the stored package token");
+    expect(askText).not.toContain("Contact us");
+    // A saved token that was not usable here is replaced from the same button: the card opens only when it is pressed.
     expect(screen.queryByTestId("package-token-inline")).toBeNull();
     expect(screen.queryByTestId("run-ask-other-registry")).toBeNull();
+    fireEvent.click(screen.getByTestId("run-ask-token-api"));
+    expect(screen.getByTestId("run-ask-token-api").textContent).toBe("Hide the token form");
+    await screen.findByTestId("package-token-inline");
     unused.close();
   });
   it("an admin adds the token right there, then Try again re-runs ONLY this repository (repos + only on the start), shows it is working, and says a refusal beside the button", async () => {
     let refuse = true;
     const f = mount({ run: runView("done", [waiting(), runRepo("web", "failed", { draft: undefined })], { continue: { available: true, repos: ["api", "web"] } }), nav: adminNav("owner"), extra: registriesExtra, start: () => (refuse ? err(409, "WORKSPACE_BUSY", "Rovara is already getting this project ready.") : { status: 200, body: { sessionId: "s2", taskId: "t2", repos: [{ repo: "api" }], carried: [{ repo: "web" }] } }) });
+    fireEvent.click(await screen.findByTestId("run-ask-token-api"));
     await screen.findByTestId("package-token-inline");
     fireEvent.change(await screen.findByLabelText("GitHub token"), { target: { value: FAKE_TOKEN } });
     await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme{Enter}");
@@ -603,6 +610,7 @@ describe("Environment tab: the Get ready run", () => {
   });
   it("Try again is disabled while a press is in flight (a double press sends one start) and is not offered while a run is going", async () => {
     const f = mount({ run: runView("done", [waiting()], { continue: { available: true, repos: ["api"] } }), nav: adminNav("owner"), extra: registriesExtra });
+    fireEvent.click(await screen.findByTestId("run-ask-token-api"));
     await screen.findByTestId("package-token-inline");
     fireEvent.change(await screen.findByLabelText("GitHub token"), { target: { value: FAKE_TOKEN } });
     await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme{Enter}");
@@ -696,7 +704,7 @@ describe("Environment tab: Get ready review fixes", () => {
   });
   it("F3: before Get ready is pressed it says what the AI may cost, from the one copied constant", async () => {
     const f = mount({ run: runView("none", []) });
-    expect((await screen.findByTestId("environment-ai-cost")).textContent).toBe("Uses your AI budget only when an install step needs fixing: up to $3.00 for the run, $1.00 per repository.");
+    expect((await screen.findByTestId("environment-ai-cost")).textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
     f.close();
     const member = mount({ canEdit: false, run: runView("none", []) });
     await screen.findByTestId("environment-headline");
@@ -758,11 +766,67 @@ const v2 = (status: string, repos: unknown[], extra: Record<string, unknown> = {
 const stoppedAfterOne = () => v2("stopped", [runRepo("api", "ready", { baseRevision: 3, change: "same_as_saved", carriedFrom: "t0" }), runRepo("web", "not_started", { draft: undefined })]);
 const SES = `ses_${"a".repeat(20)}`;
 
+describe("Environment tab: one story (batch 1203)", () => {
+  const GH = "npm.pkg.github.com", ME = "a".repeat(64), REGISTRIES = "/v1/app/company/package-registries";
+  const adminNav = (role: string) => AppNavSchema.parse({ me: { developerId: ME, name: "Priya", orgRole: role }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features: { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false } });
+  const registriesExtra = (request: ApiRequest): ApiResponse | undefined => request.path === REGISTRIES && request.method === "GET" ? { status: 200, body: { registries: [{ host: GH, state: "set", revision: 1, scopes: ["@other"], setAt: "2026-11-30T12:00:00.000Z", setBy: ME }] } } : undefined;
+  const tokenRepo = () => runRepo("api", "needs_you", { asks: [{ kind: "token", host: GH, scopes: ["@acme"], detail: "unused", why: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested. Contact us if this looks wrong." }], pending: [{ kind: "package_token", host: GH, scopes: ["@acme"], detail: "unused", skipped: false, words: "Pending: package token (GitHub Packages)" }] });
+  const stoppedAtToken = () => v2("done", [tokenRepo()], {
+    todos: [{ id: "scan", label: "Read each repository's own files and CI", state: "done" }, { id: "install:api", label: "Run the install lines of api", state: "done" }, { id: "verify:api", label: "Check api on a clean copy", state: "done" }, { id: "report", label: "Report what is ready", state: "done" }],
+    stop: "done", summary: { ready: 0, worksWithLimits: 0, needsYou: 1, failed: 0, notStarted: 0, gettingReady: 0, total: 1, headline: "0 of 1 repository is ready. 1 needs a package token." }, continue: { available: true, repos: ["api"] },
+    report: { headline: "0 of 1 repository is ready. 1 needs a package token.", validation: [{ repo: "api", install: "not_checked", checks: { passed: 0, failed: 0, slow: 0, notRun: 4, total: 4 }, cleanCopy: "not_checked", sources: "5 found in the repository's files" }], actionRequired: [{ repo: "api", fix: "ask", words: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested. Contact us if this looks wrong." }] },
+  });
+  it("a run that waits for a package token says so in one headline, and the page never says 'no setup is saved' or 'done' over it", async () => {
+    const f = mount({ run: stoppedAtToken(), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("environment-headline")).textContent).toBe("Needs you: a package token.");
+    expect(screen.queryByText("No setup is saved yet.")).toBeNull();
+    // The bare word under "The run finished." is gone.
+    expect(screen.getByTestId("run-status").textContent).toBe("The run finished.");
+    expect(screen.queryByTestId("run-stop-words")).toBeNull();
+    f.close();
+  });
+  it("steps that never ran read 'skipped', not 'done', and the count agrees with the report", async () => {
+    const f = mount({ run: stoppedAtToken(), nav: adminNav("owner"), extra: registriesExtra });
+    expect((await screen.findByTestId("run-todo-count")).textContent).toBe("2 of 4 steps done, 2 skipped");
+    const items = within(screen.getByTestId("run-todos")).getAllByRole("listitem").map(item => [item.getAttribute("data-state"), item.textContent]);
+    expect(items).toEqual([["done", "Read each repository's own files and CI done"], ["skipped", "Run the install lines of api skipped"], ["skipped", "Check api on a clean copy skipped"], ["done", "Report what is ready done"]]);
+    const row = within(screen.getByTestId("run-report-api"));
+    expect(row.getByText("Skipped, waiting for a package token")).toBeTruthy();
+    expect(row.getByText("4 checks skipped")).toBeTruthy();
+    expect(row.queryByText(/not checked|not run/iu)).toBeNull();
+    f.close();
+  });
+  it("the token is asked for once: one main button, no 'contact us', Skip for now is quiet, and 'what to do next' does not repeat it", async () => {
+    const f = mount({ run: stoppedAtToken(), nav: adminNav("owner"), extra: registriesExtra });
+    const ask = await screen.findByTestId("run-ask");
+    expect(ask.textContent).not.toMatch(/contact us/iu);
+    expect(screen.getByTestId("run-ask-token-api").textContent).toBe("Add or replace the package token");
+    expect(screen.queryByTestId("run-report-actions")).toBeNull();
+    expect(screen.queryByTestId("run-report-nothing")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/contact us/iu);
+    // Only the token button is the filled one: Get ready and Continue step back while the token waits.
+    expect(screen.getByTestId("environment-get-ready").getAttribute("data-variant")).toBe("default");
+    expect(screen.getByTestId("run-continue-press").getAttribute("data-variant")).toBe("default");
+    expect(screen.getByTestId("run-ask-skip-api").getAttribute("data-variant")).toBe("subtle");
+    // One money line, next to Continue, not at the top as well.
+    expect(screen.queryByTestId("environment-ai-cost")).toBeNull();
+    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
+    f.close();
+  });
+  it("a ready run says Ready, and Continue leads once nothing waits for the person", async () => {
+    const f = mount({ run: v2("done", [runRepo("api", "ready")], { continue: { available: true, repos: ["api"] }, report: { headline: "1 of 1 repository is ready.", validation: [], actionRequired: [] } }) });
+    expect((await screen.findByTestId("environment-headline")).textContent).toBe("Ready. Save the setup below to keep it.");
+    expect(screen.getByTestId("run-continue-press").getAttribute("data-variant")).toBe("filled");
+    expect(screen.getByTestId("environment-get-ready").getAttribute("data-variant")).toBe("default");
+    f.close();
+  });
+});
+
 describe("Environment tab: Continue", () => {
   it("after a Stop it says how many repositories Continue runs AT LEAST, what it may cost for this press and what is kept; one press sends continueOf = the run's task id and nothing else", async () => {
     const f = mount({ run: stoppedAfterOne(), start: () => ({ status: 200, body: { sessionId: SES, taskId: "t2", repos: [{ repo: "web" }], carried: [{ repo: "api" }] } }) });
     expect((await screen.findByTestId("run-continue-left")).textContent).toBe("Continue runs at least 1 repository: web.");
-    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Uses your AI budget only if an install step needs fixing: up to $3.00 for this Continue, at most $1.00 of it on one repository.");
+    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
     expect(screen.getByTestId("run-continue").textContent).toContain("Repositories that already worked are kept, at no cost, when their code, setup and machine are unchanged. Rovara says which after you press.");
     expect(screen.getByTestId("run-continue").textContent).not.toContain("cost nothing");
     expect(screen.getByTestId("run-headline").textContent).toBe("1 of 2 repositories are ready.");
@@ -967,7 +1031,7 @@ describe("Environment tab: the end report, the row chips and the save over the r
     expect(api.getByText("2 from CI, 1 added by Rovara")).toBeTruthy();
     expect(web.getByText("Install lines failed")).toBeTruthy();
     expect(web.getByText("No checks")).toBeTruthy();
-    expect(web.getByText("Not checked on a clean copy")).toBeTruthy();
+    expect(web.getAllByText("Skipped").length).toBeGreaterThan(0);
     expect(screen.getByTestId("run-action-web").textContent).toBe("web (Update with Rovara) Press Update with Rovara to try again. You can add a note about what to try.");
     expect(screen.getByTestId("run-action-web").getAttribute("data-fix")).toBe("update");
     expect(screen.getByTestId("run-action-api").textContent).toBe("api (Save) Review the setup Rovara found and save it.");
@@ -976,7 +1040,7 @@ describe("Environment tab: the end report, the row chips and the save over the r
   it("the checks line says how many never ran, so '0 of 2 checks passed' does not hide it", async () => {
     const odd = { ...report, validation: [{ repo: "api", install: "passed", checks: { passed: 0, failed: 0, slow: 0, notRun: 2, total: 2 }, cleanCopy: "checked", sources: "" }] };
     const f = mount({ run: v2("done", [runRepo("api", "ready")], { report: odd }) });
-    expect(within(await screen.findByTestId("run-report-api")).getByText("0 of 2 checks passed, 2 not run")).toBeTruthy();
+    expect(within(await screen.findByTestId("run-report-api")).getByText("2 checks skipped")).toBeTruthy();
     f.close();
   });
   it("with nothing to do next the report says so; while the run goes there is no report, only the summary", async () => {

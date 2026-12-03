@@ -10,7 +10,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadinessBadge } from "./ReadinessBadge.js";
 import type { Proposal } from "./InstallEditor.js";
 import { ContinueBar, MessageBox, ReportBlock } from "./RunExtras.js";
-import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords } from "./environment-text.js";
+import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords, todoState, waitingFor, withoutContactUs } from "./environment-text.js";
 import { PackageTokenAsk } from "./PackageTokenAsk.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
@@ -43,6 +43,7 @@ export function proposalOf(repo: RunRepoView): Proposal | undefined {
  const draft = repo.draft;
  return draft === undefined ? undefined : { repo: repo.repo, state: "read", install: draft.install, checks: draft.checks, notes: repo.notes, ...(draft.noAutomatedTests === undefined ? {} : { noAutomatedTests: draft.noAutomatedTests }) };
 }
+const WRAP = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 // eslint-disable-next-line no-control-regex -- stripping terminal escape sequences from the commands' output
 const ESCAPES = /\u001b\[[0-9;?]*[ -/]*[@-~]|[\u0000-\u0008\u000b-\u001f\u007f]/gu;
 
@@ -66,7 +67,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
  const running = view.status === "running", envOf = (name: string) => env.repos.find(one => one.repo === name);
  const handled = (name: string) => reviewed.has(name) || results[name] !== undefined;
- const todosDone = view.todos.filter(todo => todo.state === "done").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo), baseOf(view, repo)));
+ const todoStates = view.todos.map(todo => todoState(todo, view)), todosDone = todoStates.filter(state => state === "done").length, todosSkipped = todoStates.filter(state => state === "skipped").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo), baseOf(view, repo)));
  async function saveAll() {
   setSaving(true);
   const next: Record<string, Result> = { ...results };
@@ -81,6 +82,10 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
    }
   } finally { setResults(next);setSaving(false);onChanged(); }
  }
+ // A package-token ask drawn in place (PackageTokenAsk) says what to do once: the report's "what to do next" does not repeat it, and its button leads the page until the token is dealt with.
+ const inlineAsk = (repo: RunRepoView) => repo.pending.length > 0 && repo.asks.some(ask => ask.kind === "token" && ask.detail !== undefined);
+ const inlineRepos = new Set(view.repos.filter(inlineAsk).map(repo => repo.repo)), tokenOpen = view.repos.some(repo => inlineAsk(repo) && !repo.pending.some(one => one.skipped));
+ const waiting = new Map(view.repos.flatMap(repo => { const what = waitingFor(repo); return what === undefined ? [] : [[repo.repo, what] as const]; }));
  const counts = Object.values(results), savedNow = counts.filter(result => result.kind === "saved").length, unsure = counts.filter(result => result.kind === "unknown").length, failed = counts.filter(result => result.kind === "error" || result.kind === "newer").length;
  return <Paper withBorder p="md" component="section" aria-label={RUN.title} data-testid="run-panel">
   <Stack gap="md">
@@ -88,8 +93,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
     <Stack gap={2}>
      <Title order={3}>{RUN.title}</Title>
      <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>
-     {(view.stop ?? view.failure) !== undefined && view.status !== "running" && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
-     {(view.report?.headline || view.summary?.headline || "") !== "" && <Text size="sm" fw={600} data-testid="run-headline"><VisibleText text={view.report?.headline || view.summary?.headline || ""} /></Text>}
+     {(view.stop ?? view.failure) !== undefined && (view.status === "stopped" || view.status === "failed") && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
      {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
      {reconnectingAt !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="run-reconnecting">{WORDS.reconnecting(reconnectingAt)}</Text>}
     </Stack>
@@ -97,8 +101,8 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
    </Group>
    {controls.stop.isError && <Alert color="red" role="alert"><VisibleText text={controls.stop.error instanceof ApiError ? controls.stop.error.message : RUN.stopFailed} /></Alert>}
    {view.todos.length > 0 && <Stack gap="xs">
-    <Text size="sm" fw={600} data-testid="run-todo-count">{RUN.todos(todosDone, view.todos.length)}</Text>
-    <List size="sm" spacing={2} data-testid="run-todos">{view.todos.map(todo => <List.Item key={todo.id} data-state={todo.state}><VisibleText text={todo.label} /> <Text span c="dimmed" size="xs">{todo.state === "doing" ? "now" : todo.state === "done" ? "done" : todo.state === "skipped" ? "skipped" : ""}</Text></List.Item>)}</List>
+    <Text size="sm" fw={600} data-testid="run-todo-count">{RUN.todos(todosDone, view.todos.length, todosSkipped)}</Text>
+    <List size="sm" spacing={2} data-testid="run-todos">{view.todos.map((todo, index) => <List.Item key={todo.id} data-state={todoStates[index]}><VisibleText text={todo.label} /> <Text span c="dimmed" size="xs">{todoStates[index] === "doing" ? "now" : todoStates[index] === "done" ? "done" : todoStates[index] === "skipped" ? "skipped" : ""}</Text></List.Item>)}</List>
    </Stack>}
    <Stack gap="sm">{view.repos.map(repo => {
     const mine = envOf(repo.repo), result = results[repo.repo], proposal = proposalOf(repo), done = alreadySaved(repo, mine) || result?.kind === "saved";
@@ -109,19 +113,19 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
       <Group justify="space-between" wrap="wrap"><Text fw={600}><VisibleText text={repo.repo} /></Text><ReadinessBadge label={repo.readiness.words} tone={RUN_TONE[repo.readiness.key] ?? "neutral"} /></Group>
       {repo.readiness.detail !== "" && <Text size="sm" c="dimmed"><VisibleText text={repo.readiness.detail} /></Text>}
       {repo.draft !== undefined && (repo.draft.install.length === 0 && repo.draft.checks.length === 0 ? <Text size="sm" c="dimmed">{RUN.draftEmpty}</Text> : <Stack gap={2} data-testid={`run-draft-${repo.repo}`}>
-       {repo.draft.install.map((line, index) => <Text key={`i${String(index)}`} size="sm"><code><VisibleText text={line.text} /></code> <Text span c="dimmed">{sourceWords(line.source)}</Text></Text>)}
-       {repo.draft.checks.map(check => <Text key={check.id} size="sm">Check <VisibleText text={check.label} />: <code><VisibleText text={check.text} /></code> <Text span c="dimmed">{[sourceWords(check.source), check.result === undefined ? undefined : RUN.checkResult(check.result.status, check.result.seconds)].filter(part => part !== undefined).join(", ")}</Text></Text>)}
+       {repo.draft.install.map((line, index) => <Text key={`i${String(index)}`} size="sm" style={WRAP}><code><VisibleText text={line.text} /></code> <Text span c="dimmed">{sourceWords(line.source)}</Text></Text>)}
+       {repo.draft.checks.map(check => <Text key={check.id} size="sm" style={WRAP}>Check <VisibleText text={check.label} />: <code><VisibleText text={check.text} /></code> <Text span c="dimmed">{[sourceWords(check.source), check.result === undefined ? undefined : RUN.checkResult(check.result.status, check.result.seconds)].filter(part => part !== undefined).join(", ")}</Text></Text>)}
        {repo.draft.damaged === true && <Text size="sm" c="dimmed" data-testid={`run-damaged-${repo.repo}`}>{RUN.damaged}</Text>}
       </Stack>)}
       {repo.asks.filter(ask => !(ask.kind === "address" && ask.host !== undefined && askedHosts?.has(ask.host) === true)).map((ask, index) => ask.kind === "token" && ask.detail !== undefined && repo.pending.length > 0
        // Needs Code API 1.14: `pending` is the signal that Code serves Skip and Try again (never a version number); an older Code (prod 1.12 today) draws the plain ask below.
        // A package token the repository needs, in Code's words, with the form to add it here (company owner or admin, GitHub Packages), Try again (this repository only) and Skip for now (kept by Code).
-       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={ask.why ?? RUN.asks["token"]!} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
+       ? <PackageTokenAsk key={`a${String(index)}`} repo={repo.repo} why={withoutContactUs(ask.why ?? RUN.asks["token"]!)} host={ask.host} detail={ask.detail} skipped={repo.pending.some(one => one.skipped)} canAct={canEdit && !running}
           trying={continuing && continuingRepo === repo.repo} busy={continuing || controls.skip.isPending || disabled} tryError={continuingRepo === repo.repo ? tryAgainError : undefined}
           onTryAgain={() => { if (view.taskId !== undefined) onContinue({ continueOf: view.taskId, repos: [repo.repo] }); }}
           skipPending={controls.skip.isPending && controls.skip.variables?.repo === repo.repo} skipError={controls.skip.isError && controls.skip.variables?.repo === repo.repo ? (controls.skip.error instanceof ApiError ? controls.skip.error.message : RUN.skipFailed) : undefined}
           onSkip={skipped => { controls.skip.mutate({ repo: repo.repo, skipped }); }} />
-       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`} /></Text></Alert>)}
+       : <Alert key={`a${String(index)}`} color="yellow" data-testid="run-ask"><Text size="sm"><VisibleText text={withoutContactUs(`${RUN.asks[ask.kind] ?? RUN.asks["choice"]}${ask.name === undefined ? "" : ` ${ask.name}`}${ask.host === undefined ? "" : ` (${ask.host})`}${ask.why === undefined ? "" : ` ${ask.why}`}`)} /></Text></Alert>)}
       {repo.notes.map((note, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={note} /></Text>)}
       {(repo.carriedFrom !== undefined || stillWorks || repo.change === "differs_from_saved") && <Group gap="xs" data-testid={`run-chips-${repo.repo}`}>
        {repo.carriedFrom !== undefined && <Text size="xs" c="dimmed" data-testid={`run-kept-${repo.repo}`}>{RUN.kept}</Text>}
@@ -141,8 +145,8 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
     </Paper>;
    })}</Stack>
    {canEdit && <MessageBox project={project} view={view} />}
-   {view.report !== undefined && !running && <ReportBlock report={view.report} saved={new Map(env.repos.flatMap(one => { const words = savedByWords(one.current); return words === undefined ? [] : [[one.repo, words] as const]; }))} />}
-   {canEdit && <ContinueBar view={view} disabled={disabled || continuing} pending={continuing && continuingRepo === undefined} error={continueError} onContinue={onContinue} />}
+   {view.report !== undefined && !running && <ReportBlock report={view.report} inline={inlineRepos} waiting={waiting} saved={new Map(env.repos.flatMap(one => { const words = savedByWords(one.current); return words === undefined ? [] : [[one.repo, words] as const]; }))} />}
+   {canEdit && <ContinueBar view={view} lead={!tokenOpen && toSave.length === 0} disabled={disabled || continuing} pending={continuing && continuingRepo === undefined} error={continueError} onContinue={onContinue} />}
    {!running && toSave.length > 0 && (canEdit
     ? <Group data-testid="run-savebar"><Button loading={saving} disabled={disabled} onClick={() => { void saveAll(); }} data-testid="run-save">{RUN.saveNamed(toSave.map(repo => repo.repo))}</Button></Group>
     : <Text size="sm" role="status" data-testid="run-waiting">{RUN.waitingAdmin}</Text>)}

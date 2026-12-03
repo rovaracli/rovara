@@ -15,9 +15,9 @@ import { GetReady } from "./GetReady.js";
 import { HostAsks } from "./HostAsks.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
-import { RUN_BUDGET_CENTS, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
+import { RUN_BUDGET_CENTS, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
-import { LATEST_SETUP, RUN, WORDS, headline } from "./environment-text.js";
+import { LATEST_SETUP, RUN, WORDS, headline, resultHeadline } from "./environment-text.js";
 
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: { project: string; canEdit: boolean; canStartWork: boolean; /** How the setup ended on the person's newest task here (the project overview's `latestSetup`). */ latestSetup?: z.infer<typeof ProjectOverviewReaderSchema>["latestSetup"] }) {
@@ -41,6 +41,10 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
  const runServed = !(run.isError && scanAbsent(run.error)), runView = run.data, running = runView?.status === "running", runReady = run.isSuccess || runView !== undefined;
  // The last press was a Continue (it carried continueOf): its answer is said even when nothing was kept, and its refusal is drawn beside the Continue button.
  const continued = controls.start.variables?.continueOf !== undefined, tryingRepo = controls.start.variables?.repos?.[0];
+ // One headline from the run's result; Code's own sentence (what the counts mean for tasks) sits under it once. One main button: Get ready only while no run has been read; after a run the Continue, Try again, Save or token button leads.
+ const codeHeadline = runView !== undefined ? runView.report?.headline || runView.summary?.headline || "" : "";
+ const leadsHere = runView === undefined || runView.status === "none";
+ const continueBelow = runView !== undefined && serves2(runView) && runView.continue?.available === true && runView.taskId !== undefined && !running;
  const startError = controls.start.isError && continued ? (controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed) : undefined;
  return <Stack gap="lg">
   <HostAsks project={project} read={hostAsks} view={run.data} canEdit={canEdit} continuing={controls.start.isPending} continuingRepo={tryingRepo}
@@ -50,17 +54,20 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
     <Group justify="space-between" align="flex-start" wrap="wrap">
      <Stack gap={4}>
       <Title order={2}>{WORDS.title}</Title>
-      <Text data-testid="environment-headline">{headline(saves, data.repos.length)}</Text>
+      <Text data-testid="environment-headline">{runView === undefined || !runServed ? headline(saves, data.repos.length) : resultHeadline(runView, saves, data.repos.length) ?? headline(saves, data.repos.length)}</Text>
+      {codeHeadline !== "" && <Text size="sm" c="dimmed" data-testid="run-headline"><VisibleText text={codeHeadline} /></Text>}
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
       {latestSetup !== undefined && <Text size="sm" {...(latestSetup.failure === undefined ? { c: "dimmed" } : { role: "status", "data-failed": "" })} data-testid="environment-latest-setup">
        <VisibleText text={latestSetup.failure === undefined ? LATEST_SETUP.ok(latestSetup.title) : LATEST_SETUP.failed(latestSetup.title, latestSetup.failure)} /> <Link to={"/s/" + latestSetup.sessionId}>{LATEST_SETUP.open}</Link>
       </Text>}
-      {canEdit && runServed && runReady && !running && <Text size="sm" c="dimmed" data-testid="environment-ai-cost">{RUN.costBefore(RUN_BUDGET_CENTS.run, RUN_BUDGET_CENTS.repo)}</Text>}
      </Stack>
+     <Stack gap={4} align="flex-end">
      <Group gap="sm">
-      {canEdit && runServed && runReady && <Button loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : saves > 0 ? RUN.again : RUN.start}</Button>}
+      {canEdit && runServed && runReady && <Button variant={leadsHere ? "filled" : "default"} loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : saves > 0 ? RUN.again : RUN.start}</Button>}
       {canStartWork && <Button component={Link} to={`/app/projects/${encodeURIComponent(project)}#start-work`} variant="default" data-testid="environment-start">{WORDS.startTask}</Button>}
      </Group>
+     {canEdit && runServed && runReady && !running && !continueBelow && <Text size="xs" c="dimmed" data-testid="environment-ai-cost">{RUN.costLine(RUN_BUDGET_CENTS.run)}</Text>}
+     </Stack>
     </Group>
     {controls.start.isError && !continued && <Alert color="red" role="alert" data-testid="environment-start-failed"><Text size="sm"><VisibleText text={controls.start.error instanceof ApiError ? controls.start.error.message : RUN.startFailed} /></Text></Alert>}
     {controls.start.isSuccess && continued && <Text size="sm" role="status" data-testid="environment-continued">{RUN.continued(controls.start.data.repos?.length ?? 0, controls.start.data.carried?.length ?? 0)}</Text>}
