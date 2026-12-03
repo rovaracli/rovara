@@ -1,5 +1,5 @@
 import { List, Stack, Text } from "@mantine/core";
-import { useTaskPlan } from "../../../api/work.js";
+import { useTaskDocument } from "../../../api/work.js";
 import type { ReadDecision } from "../../../api/decisions.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { ReadSession } from "../SessionHeader.js";
@@ -11,9 +11,12 @@ import { approvalCostLine, planPricedCostLines, pricedFromPlan } from "./StreamC
 export const CLAIMS_SHOWN = 3;
 const APPROVALS: ReadonlySet<string> = new Set(["approve_requirements", "approve_design", "approve_plan"]);
 
-/** The claims as the card lists them: the first three, then "and 2 more". */
+/** The longest a claim runs on a card before it is cut with "…" (the plan document has the whole text). */
+export const CLAIM_SHOWN_MAX = 140;
+const cut = (title: string): string => { const one = title.replace(/\s+/gu, " ").trim(); return one.length <= CLAIM_SHOWN_MAX ? one : one.slice(0, CLAIM_SHOWN_MAX - 1).trimEnd() + "…"; };
+/** The claims as the card lists them: the first three (long ones shortened), then "and 2 more". */
 export function claimLines(titles: readonly string[]): string[] {
- const shown = titles.slice(0, CLAIMS_SHOWN), more = titles.length - shown.length;
+ const shown = titles.slice(0, CLAIMS_SHOWN).map(cut), more = titles.length - shown.length;
  return more > 0 ? [...shown, "and " + String(more) + " more"] : shown;
 }
 
@@ -24,7 +27,8 @@ export function claimLines(titles: readonly string[]): string[] {
 export function ApprovalContext({ session, task, decision }: { session: ReadSession; task: ReadTask | undefined; decision: ReadDecision }) {
  const kind = decision.card.kind, taskId = task?.taskId;
  const wantsClaims = kind === "approve_requirements" || decision.tabs?.some(tab => tab.id === "requirements") === true;
- const plan = useTaskPlan(wantsClaims ? taskId : undefined);
+ // The claims live in the document the card approves: a Full task has its requirements long before any plan exists, so reading "the plan" found nothing and the card said only "3 claims".
+ const plan = useTaskDocument(wantsClaims ? taskId : undefined, kind === "approve_plan" ? "plan" : "requirements");
  if (!APPROVALS.has(kind)) return null;
  const claims = wantsClaims && plan.data !== undefined ? claimLines(plan.data.requirements.map(requirement => requirement.title)) : [];
  // A plan priced from its own plan is the task's `runEstimateFromPlan` (its card's words, "This plan: ...", say the same for a Code that does not serve the field yet). Both shapes work: an older Code's card keeps the one "Estimate" line.

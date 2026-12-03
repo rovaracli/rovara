@@ -16,6 +16,8 @@ export interface CodeTask {
   status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
   workflow?: {
     designReview?: unknown;
+    /** "QUICK" or "STANDARD" (Code's workflow path): a Quick task has no spec. */
+    path?: string;
     stage?: string; state?: string; revision?: number; blockReason?: string; artifacts?: Array<{ type?: string; version?: number; sha256?: string }>;
     /** The code the reviews look at, and the checks that ran on it (Code's workflow snapshot). */
     candidate?: { digest?: string };
@@ -182,6 +184,8 @@ const STATUS_WORDS: Record<SessionStatus, string> = {
 const STEP_WORDS: Record<string, string> = {
   PLAN: "Planning", PLAN_REVIEW: "Plan review", IMPLEMENT: "Coding", VERIFY: "Checking", REVIEW: "Reviewing", PULL_REQUEST: "Pull request",
 };
+/** A Quick task has no spec to write: its plan is the agent working from the request, and the person is asked to review a plan. */
+const QUICK_STEP_WORDS: Record<string, string> = { PLAN: "Working", PLAN_REVIEW: "Plan ready for review" };
 
 /** Whether the session is still going: not stopped, done, failed or cancelled. */
 // An unknown status is NOT running (T2 / pre-review S2): it stays off the project's Live board, which lists running work.
@@ -194,7 +198,7 @@ export const sessionRunning = (task: CodeTask): boolean => { const status = sess
 export function liveTile(session: WorkSession, task: CodeTask, viewer: { developerId: string; name?: string; companyRole?: string }, origin: string, people?: SessionPeople, extras: SessionExtras = {}) {
   const view = sessionView(session, task, viewer, origin, people, extras);
   const plan = view.you.owner && waitingPlan(task) !== undefined && extras.planOnCard !== true;
-  const step = task.workflow?.stage === undefined ? undefined : STEP_WORDS[task.workflow.stage];
+  const step = task.workflow?.stage === undefined ? undefined : (task.workflow.path === "QUICK" ? QUICK_STEP_WORDS[task.workflow.stage] : undefined) ?? STEP_WORDS[task.workflow.stage];
   return {
     contractVersion: view.contractVersion,
     sessionId: view.sessionId,

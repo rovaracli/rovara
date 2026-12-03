@@ -75,6 +75,34 @@ it("reads the planning card and the admin-only plan from the card's own words", 
  expect(planNeedsAdmin(readDecisions(DecisionCardsViewReaderSchema.parse(views["approve_plan"]))[0]!.card)).toBe(false);
 });
 
+it("reads the plan card's own needsAdmin flag first, and falls back to the chip when the flag is absent", () => {
+ const card = (flag: unknown, viewerMay: boolean, risk: "low" | "high" = "low") => {
+  const json = JSON.parse(JSON.stringify(planView({ viewerMay, risk }))) as ViewJson;
+  // Code #1833 sends the flag and no chip; an older Code sends the chip and no flag.
+  json.cards[0]!.evidence = json.cards[0]!.evidence.filter(chip => (chip as { label: string }).label !== "Who approves");
+  if (flag !== undefined) json.cards[0]!.needsAdmin = flag;
+  return readDecisions(DecisionCardsViewReaderSchema.parse(json))[0]!.card;
+ };
+ // The flag alone, with no chip.
+ expect(planNeedsAdmin(card({ viewerMay: false }, false))).toBe(true);
+ expect(viewerMayNotApprovePlan(card({ viewerMay: false }, false))).toBe(true);
+ expect(planNeedsAdmin(card({ viewerMay: true }, true))).toBe(true);
+ expect(viewerMayNotApprovePlan(card({ viewerMay: true }, true))).toBe(false);
+ // On a high plan (no Approve for anyone) the flag now tells the person who may from the one who may not.
+ expect(viewerMayNotApprovePlan(card({ viewerMay: false }, false, "high"))).toBe(true);
+ expect(viewerMayNotApprovePlan(card({ viewerMay: true }, true, "high"))).toBe(false);
+ // The flag wins over a chip and a missing Approve that would say otherwise.
+ const flagged = JSON.parse(JSON.stringify(planView({ viewerMay: false }))) as ViewJson;
+ flagged.cards[0]!.needsAdmin = { viewerMay: true };
+ expect(viewerMayNotApprovePlan(readDecisions(DecisionCardsViewReaderSchema.parse(flagged))[0]!.card)).toBe(false);
+ // No flag and no chip: an ordinary plan. A malformed flag reads as absent.
+ expect(planNeedsAdmin(card(undefined, true))).toBe(false);
+ expect(planNeedsAdmin(card({ viewerMay: "yes" }, true))).toBe(false);
+ expect(viewerMayNotApprovePlan(card(undefined, true))).toBe(false);
+ // No flag, the chip only (an older Code): as before.
+ expect(viewerMayNotApprovePlan(readDecisions(DecisionCardsViewReaderSchema.parse(planView({ viewerMay: false })))[0]!.card)).toBe(true);
+});
+
 it("planning card: the question names the figure, Approve says Allow more, and Close task asks once before it closes", async () => {
  const s = mount(planningView({ moreUsd: 2 }));
  try {
@@ -197,7 +225,7 @@ it("the task's runEstimateFromPlan makes the plan card say 'This plan' even when
 });
 it("without the field and without the words, the older whole-task Estimate line stays", () => {
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $2.80 · limit $3.90");
+ expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $2.80 · Limit set when you approve the plan");
 });
 it("an older build with the words only still reads as the plan's price (the fallback)", () => {
  approvalOf("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { runEstimate: ESTIMATE });

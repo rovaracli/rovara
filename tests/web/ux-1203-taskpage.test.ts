@@ -63,7 +63,7 @@ it("GAP-5 draws a not-found miss and a retried failure grey with their words, an
  const miss = renderUi(draw(tool(1, "ls", "failed", "Path not found: /mnt/workspace/.github"), false));
  expect(screen.getByText("Not found", { exact: false }).textContent).toContain("Not found");
  expect(document.body.textContent).not.toContain("Failed");
- expect(document.body.textContent).toContain("A file the agent looked for wasn't found.");
+ expect(document.body.textContent).toContain("The agent checked for a file that isn't in the project.");
  miss.unmount();
  const retried = renderUi(draw(tool(2, "bash", "failed", "E902 No such file or directory"), true));
  expect(document.body.textContent).toContain("Failed, then retried");

@@ -2,6 +2,7 @@ import { List, Text } from "@mantine/core";
 import type { DecisionDetailGroup } from "@agentx/contracts/web";
 import { MantineAppearance } from "./MantineAppearance.js";
 import { VisibleText } from "./VisibleText.js";
+import { planCheckPointWords, type PlanCheckPoint } from "./plan-check-points.js";
 
 /** Code's fixed line for a card with no particular reason to look at it: said on every plan card, so it is never drawn on the card's face. */
 const ALWAYS_LOOK = "It is a kind of decision that always gets a look first.";
@@ -29,14 +30,15 @@ export function problemGroup(details: readonly DecisionDetailGroup[], tab: Decis
  * The problems of a decision on the card itself: their one-line titles (three at most, then "and N more"), so the person sees what is wrong without opening the
  * evidence. The full list stays behind the card's details. `skipReasons`: the card already draws its risk reasons, so that group is not said twice.
  */
-export function DecisionProblems({ details, tab, skipReasons = false }: { details: readonly DecisionDetailGroup[]; tab: DecisionDetailGroup["tab"]; skipReasons?: boolean }) {
- const group = problemGroup(details, tab, skipReasons);
- if (group === undefined) return null;
- const shown = group.lines.slice(0, PROBLEMS_ON_FACE), more = group.lines.length - shown.length;
+export function DecisionProblems({ details, tab, skipReasons = false, points = [] }: { details: readonly DecisionDetailGroup[]; tab: DecisionDetailGroup["tab"]; skipReasons?: boolean; /** The plan check's problems in plain words, when Code names them (`planCheckPoints`): they are listed under "Why this needs a look". */ points?: readonly PlanCheckPoint[] }) {
+ const group = problemGroup(details, tab, skipReasons), named = tab === undefined ? points : [];
+ if (group === undefined && named.length === 0) return null;
+ const lines = group?.lines ?? [], shown = lines.slice(0, PROBLEMS_ON_FACE), more = lines.length - shown.length;
  // A decision card is drawn on pages with and without the design system's provider (the Home list has none), so the lines bring their own.
  return <MantineAppearance><div data-testid="decision-problems">
-  <Text size="sm" fw={600}><VisibleText text={group.title} /></Text>
-  <List size="sm" spacing={2}>{shown.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List>
+  <Text size="sm" fw={600}><VisibleText text={group?.title ?? RISK_REASONS_TITLE} /></Text>
+  {shown.length > 0 && <List size="sm" spacing={2}>{shown.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List>}
   {more > 0 && <Text size="sm" c="dimmed">{"and " + String(more) + " more"}</Text>}
+  {named.length > 0 && <List size="sm" spacing={2} aria-label="Problems the plan check found" data-testid="plan-check-points">{named.map((point, index) => <List.Item key={index}><VisibleText text={planCheckPointWords(point)} />{point.claim !== undefined && <Text size="xs" c="dimmed">About: <VisibleText text={point.claim} /></Text>}</List.Item>)}</List>}
  </div></MantineAppearance>;
 }

@@ -1,17 +1,23 @@
 import { useEffect, useState } from "react";
-import { BlockingProgress } from "../../design/BlockingProgress.js";
+import { Button, Paper, Progress, Stack, Text } from "@mantine/core";
+import { VisibleText } from "../../design/VisibleText.js";
 
 export const SETUP_TITLE = "Setting up your task";
 /** The one step Code reports before a task's first stage: its workspace (the repository and its dev container) is being prepared. */
 export const SETUP_STEP = "Getting the repository and its dev container ready";
 /** Code serves no setup percentage: the bar is the time since the task started against the usual setup time, and the screen says so. */
-export const SETUP_NOTE = "Estimated from the usual setup time of 2 to 3 minutes. This screen closes by itself when the workspace is ready.";
+export const SETUP_NOTE = "Estimated from the usual setup time of 2 to 3 minutes. This closes by itself when the workspace is ready.";
+/** Past the usual setup time the estimate has run out: the bar stops claiming a percentage and the panel says so. */
+export const SETUP_LATE = "Taking longer than usual";
+export const SETUP_LATE_NOTE = "Setup is still going. It can take a few more minutes. This closes by itself when the workspace is ready, and you can use the rest of the app meanwhile.";
 export const SETUP_FAILED = "The task stopped before its workspace was ready. Open the task to see what Rovara reported.";
 export const SETUP_UNREAD = "Rovara couldn't check on this task. Nothing was changed.";
 export const SETUP_ESCAPE = "Show the task";
 /** How often the page reads the task again while it is set up, in case a realtime notice is missed. */
 export const SETUP_POLL_MS = 5_000;
 const USUAL_MS = 180_000;
+/** Whether a setup that began `elapsedMs` ago has run past the usual setup time. */
+export const setupIsLate = (elapsedMs: number): boolean => Number.isFinite(elapsedMs) && elapsedMs > USUAL_MS;
 
 /**
  * The bar's position, from how long the task has been setting up: 90% at the usual setup time, then a slow creep to 95%. It never reaches 100%
@@ -22,7 +28,7 @@ export function setupPercent(elapsedMs: number): number {
  return Math.floor(90 * Math.min(1, elapsed / USUAL_MS) + 5 * Math.min(1, Math.max(0, elapsed - USUAL_MS) / (2 * USUAL_MS)));
 }
 
-export type TaskSetupState = { shown: false } | { shown: true; kind: "running"; percent: number } | { shown: true; kind: "failed" | "unread" };
+export type TaskSetupState = { shown: false } | { shown: true; kind: "running"; percent: number; late: boolean } | { shown: true; kind: "failed" | "unread" };
 
 /**
  * Whether a task that is not set up yet covers the page. It shows while the session reads "starting", closes by itself when the task moves on,
@@ -46,18 +52,42 @@ export function useTaskSetup({ status, createdAt, readFailed, visible, refresh }
   return () => clearInterval(poll);
  }, [starting, visible, refresh]);
  const dismiss = () => setDismissed(true);
- if (starting) return { shown: true, kind: "running", percent: setupPercent(now - (createdAt === undefined ? now : Date.parse(createdAt))), dismiss };
+ if (starting) { const elapsed = now - (createdAt === undefined ? now : Date.parse(createdAt));return { shown: true, kind: "running", percent: setupPercent(elapsed), late: setupIsLate(elapsed), dismiss }; }
  if (!seen || dismissed) return { shown: false, dismiss };
  if (readFailed) return { shown: true, kind: "unread", dismiss };
  if (status === "failed") return { shown: true, kind: "failed", dismiss };
  return { shown: false, dismiss };
 }
 
-/** The task page's setup screen. `onRetry` reads the task again; a failed setup offers no Retry, because Code serves no way to retry one. */
+/**
+ * The task page's setup panel. It sits in the page, inside the app's frame (the sidebar and header stay usable), and not over it: setup can take minutes and nothing about it needs the rest of the app locked.
+ * `onRetry` reads the task again; a failed setup offers no Retry, because Code serves no way to retry one.
+ */
 export function TaskSetupOverlay({ state, onRetry, retrying }: { state: TaskSetupState & { dismiss: () => void }; onRetry: () => void; retrying: boolean }) {
  if (!state.shown) return null;
- const escape = { label: SETUP_ESCAPE, onClick: state.dismiss };
- if (state.kind === "running") return <BlockingProgress open title={SETUP_TITLE} step={SETUP_STEP} percent={state.percent} note={SETUP_NOTE} />;
- return <BlockingProgress open title={SETUP_TITLE} step={SETUP_STEP} percent={0} escape={escape}
-  error={state.kind === "unread" ? { message: SETUP_UNREAD, onRetry, retrying } : { message: SETUP_FAILED }} />;
+ if (state.kind === "running") {
+  const late = state.late;
+  return <Paper component="section" withBorder p="md" radius="md" aria-label={SETUP_TITLE} aria-busy data-testid="blocking-progress" data-state-kind="running">
+   <Stack gap="xs">
+    <Text component="h2" fw={600} fz="lg"><VisibleText text={SETUP_TITLE} /></Text>
+    <Text size="sm" c="dimmed" data-testid="blocking-progress-step"><VisibleText text={late ? SETUP_LATE : SETUP_STEP} /></Text>
+    {late
+     ? <Progress value={100} animated striped aria-label={SETUP_LATE} data-testid="blocking-progress-bar" />
+     : <><Progress value={state.percent} aria-label={SETUP_STEP} aria-valuenow={state.percent} aria-valuemin={0} aria-valuemax={100} data-testid="blocking-progress-bar" /><Text size="sm" ff="monospace" data-testid="blocking-progress-percent" aria-hidden="true">{String(state.percent)}%</Text></>}
+    <Text size="xs" c="dimmed"><VisibleText text={late ? SETUP_LATE_NOTE : SETUP_NOTE} /></Text>
+   </Stack>
+  </Paper>;
+ }
+ const message = state.kind === "unread" ? SETUP_UNREAD : SETUP_FAILED;
+ return <Paper component="section" withBorder p="md" radius="md" aria-label={SETUP_TITLE} data-testid="blocking-progress" data-state-kind="error">
+  <Stack gap="xs">
+   <Text component="h2" fw={600} fz="lg"><VisibleText text={SETUP_TITLE} /></Text>
+   <Text size="sm" c="dimmed"><VisibleText text={"Stopped: " + SETUP_STEP} /></Text>
+   <Text role="alert" size="sm" data-testid="blocking-progress-error"><VisibleText text={message} /></Text>
+   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+    {state.kind === "unread" && <Button size="xs" loading={retrying} onClick={onRetry} data-testid="blocking-progress-retry">Retry</Button>}
+    <Button size="xs" variant={state.kind === "unread" ? "subtle" : "filled"} onClick={state.dismiss} data-testid="blocking-progress-escape">{SETUP_ESCAPE}</Button>
+   </div>
+  </Stack>
+ </Paper>;
 }

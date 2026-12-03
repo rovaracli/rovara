@@ -27,12 +27,30 @@ const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|ca
  */
 export function plainEventText(text: string, finished = false): string {
  if (REVIEW_NOTE.test(text.trim())) return reviewNoteWords(text, finished);
+ if (/^dispatch(?:ing|ed)\b/iu.test(text.trim())) return "Handing the work to the agent.";
  const named = STEP_STATUS.exec(text.trim());
  if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!);
  const alone = STEP_ALONE.exec(text.trim());
  if (alone === null) return text;
  const status = alone[1]!.toLowerCase();
  return status === "failed" ? "This step failed." : "This step is " + statusWords(status) + ".";
+}
+
+const OPEN_STEP = new Set(["accepted", "queued", "running"]);
+/**
+ * The indexes of the timeline lines that are out of date: a step's "waiting to start" or "running" line that a later line of the same step has replaced ("Getting the project ready · waiting to start"
+ * above its own "done"). A finished, failed or stopped line is history and stays; so does the newest line of a step, whatever it says.
+ */
+export function supersededStepLines(lines: readonly string[]): ReadonlySet<number> {
+ const gone = new Set<number>(), later = new Set<string>();
+ for (let index = lines.length - 1; index >= 0; index -= 1) {
+  const named = STEP_STATUS.exec(lines[index]!.trim());
+  if (named === null) continue;
+  const label = stepWords(named[1]!).toLowerCase();
+  if (OPEN_STEP.has(named[2]!.toLowerCase()) && later.has(label)) gone.add(index);
+  later.add(label);
+ }
+ return gone;
 }
 
 /** Rovara's own progress line for a review: "Rovara is running the code review on this candidate." (saved activity from before the rename says "AgentX"). */
@@ -85,6 +103,10 @@ export function plainNote(text: string, finished = false): string {
 /** One part of an agent's message: prose to read, or a block (a plan as JSON, a long listing) that stays folded behind its label. */
 export type MessagePart = { kind: "prose"; text: string } | { kind: "folded"; label: string; text: string };
 const FENCE = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/gu;
+/** A plan's own fenced JSON (the draft the agent hands to Rovara): for engineers and for the Plan panel's draft, never part of the feed. */
+const PLAN_FENCE = /```agentx-plan\b[^\n]*\n[\s\S]*?(?:```|$)/giu;
+/** The text without its `agentx-plan` blocks (and whatever blank lines they leave). */
+export const withoutPlanFence = (text: string): string => text.replace(PLAN_FENCE, "").replace(/\n{3,}/gu, "\n\n").trim();
 /** The label of a folded plan: its raw JSON is for engineers, so the person opens it on purpose. */
 export const PLAN_AS_DATA = "Show the plan as data";
 const PLAN_KEYS = /"(?:claims|tasks|schemaVersion)"\s*:/u;
@@ -120,7 +142,8 @@ export function repoNamesOf(repositories: Iterable<string | undefined>): RepoNam
  return names;
 }
 const IN_REPO = /^(?:\/(?:[^/]+\/)*?|)repo\/([^/]+)\/(.+)$/u;
-const tidy = (path: string): string => path.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/u, "");
+/** The agent's machine keeps the project under /mnt/workspace: that prefix is the machine's, never the person's, so a path is shown from the project's own folder down. */
+const tidy = (path: string): string => path.trim().replaceAll("\\", "/").replace(/^\/mnt\/workspace\/+/u, "").replace(/^(?:\.\/)+/u, "");
 /**
  * A file path split into its repository and the path inside it. The agent's workspace keeps each checkout under `repo/<name>/`, so `repo/seller-intel/README.md` is
  * `README.md` of seller-intel, but only when `<name>` is a repository the task is known to use; any other path (a project's own `repo/utils/x.ts`) is kept as it is.
@@ -159,6 +182,8 @@ const READ = new Set(["read", "read_file", "view", "open", "cat"]);
 const RUN = new Set(["bash", "shell", "sh", "exec", "run", "command", "run_command", "execute", "terminal"]);
 const LIST = new Set(["ls", "list", "list_files"]);
 const SEARCH = new Set(["grep", "search", "find", "glob", "rg", "ripgrep", "find_files"]);
+/** What an agent's "submit ..." tool call means to a person: it handed its work to Rovara. */
+const SUBMIT_WORDS: Readonly<Record<string, string>> = { understanding: "Shared its understanding of the request", "plan check": "Reported what the plan check found", plan: "Handed in the plan" };
 const SHORT = 60;
 const short = (text: string): string => (text.length <= SHORT ? text : text.slice(0, SHORT - 1) + "…");
 
@@ -176,9 +201,14 @@ export function toolSummary(name: string, args: string, repos: RepoNames = NO_RE
  if (READ.has(key)) return path === undefined ? "Read a file" : "Read " + path;
  if (RUN.has(key)) return "Ran a command";
  if (LIST.has(key)) return path === undefined ? "Listed files" : "Listed " + path;
- if (SEARCH.has(key)) { const pattern = field(args, ["pattern", "query"]); return pattern === undefined ? "Searched the code" : "Searched for " + short(pattern); }
+ if (SEARCH.has(key)) {
+  const pattern = field(args, ["pattern", "query"]);
+  // A pattern with no letters or digits in it ("**/*") is "everything": say that, not the glob.
+  if (pattern === undefined) return "Searched the code";
+  return /[\p{L}\p{N}]/u.test(pattern) ? "Searched for " + short(repoRelative(pattern, repos)) : "Looked through the project's files";
+ }
  const submitted = /^submit[\s_-]+(.+)$/u.exec(key)?.[1];
- if (submitted !== undefined) return "Submitted the " + submitted.replace(/[_-]+/gu, " ").trim();
+ if (submitted !== undefined) { const what = submitted.replace(/[_-]+/gu, " ").trim();return SUBMIT_WORDS[what] ?? "Handed in the " + what; }
  return "Used " + spaced(key).toLowerCase();
 }
 
@@ -267,3 +297,6 @@ export function approvalWords(at: string, entries: ReadonlyArray<{ kind: string;
  }
  return best === undefined ? "A decision was approved." : "You approved " + APPROVAL_WHAT[best.what as keyof typeof APPROVAL_WHAT] + ".";
 }
+
+/** The parts of a message the feed draws: `messageParts` without the plan's JSON, which only the Plan panel reads (`draftPlanOf`). */
+export function shownParts(text: string): MessagePart[] { return messageParts(text).filter(part => !(part.kind === "folded" && part.label === PLAN_AS_DATA)); }

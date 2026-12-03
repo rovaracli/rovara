@@ -5,7 +5,7 @@ import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
 import { MantineAppearance } from "../design/MantineAppearance.js";
-import { VisibleText } from "../design/VisibleText.js";
+import { VisibleText, visibleText } from "../design/VisibleText.js";
 import { StatusDot, ToneDot } from "../design/StatusDot.js";
 import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
@@ -108,8 +108,9 @@ function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  if (rows.length === 0) return <Text size="sm" c="dimmed" px="xs">Nothing active.</Text>;
  return <div className="rv-sidebar-work-list">
   {rows.map(row => <MantineNavLink key={row.id} component={NavLink} to={paths.session(row.task.sessionId ?? row.id)}
-   {...navigateProps} noWrap leftSection={<ToneDot tone={row.tone} words={row.line} />}
-   label={<Text component="span" size="sm" truncate className="rv-nav-task-title"><VisibleText text={row.title} /></Text>}
+   {...navigateProps} title={visibleText(row.title)} leftSection={<ToneDot tone={row.tone} words={row.line} />}
+   // Two lines, not one: tasks started from the same words share their first letters, and "Append the line "B…" told them apart no better than a number would. The whole title is on hover.
+   label={<Text component="span" size="sm" lineClamp={2} className="rv-nav-task-title" style={{ overflowWrap: "anywhere" }}><VisibleText text={row.title} /></Text>}
    rightSection={<Text component="span" size="xs" c="dimmed" aria-hidden="true">{row.age}</Text>} />)}
  </div>;
 }
