@@ -52,7 +52,7 @@ it("with nothing running, the empty line says it is about the person's own tasks
 it("the header shows the linked Slack channel from the existing route (name for an editor)", async () => {
  const f = project({ slack: request => request.path.startsWith("/v1/app/slack/channels") ? ok({ channels: [{ id: "C0123ABCD", name: "payments-dev", isPrivate: false }] }) : ok({ connected: true, channels: [{ id: "C0123ABCD" }] }) });
  const channel = await screen.findByTestId("project-slack-channel");
- await waitFor(() => expect(channel.textContent).toBe("Slack #payments-dev"));
+ await waitFor(() => expect(channel.textContent).toBe("#payments-dev"));
  expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
  expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/projects/payments/slack/channel")).toBe(true);
  f.unmount();
@@ -60,19 +60,23 @@ it("the header shows the linked Slack channel from the existing route (name for 
 
 it("an editor sees the name the read carries, and #<id> (never blank) when the list does not hold the channel", async () => {
  const named = project({ slack: request => request.path.startsWith("/v1/app/slack/channels") ? ok({ channels: [] }) : ok({ connected: true, channels: [{ id: "C0123ABCD", name: "from-read" }] }) });
- await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("Slack #from-read"));
+ await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("#from-read"));
  named.unmount();
  const missing = project({ slack: request => request.path.startsWith("/v1/app/slack/channels") ? ok({ channels: [{ id: "C0999ZZZZ", name: "other", isPrivate: false }] }) : ok({ connected: true, channels: [{ id: "C0123ABCD" }] }) });
- await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("Slack #C0123ABCD"));
+ await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("#C0123ABCD"));
  missing.unmount();
 });
 
-it("a person who cannot edit sees that a channel is linked, never its raw id", async () => {
+it("a person who cannot edit sees #name when the read carries it, and #<id> otherwise, never the old vague line", async () => {
  const f = project({ overview: projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }), slack: () => ok({ connected: true, channels: [{ id: "C0123ABCD" }] }) });
- expect((await screen.findByTestId("project-slack-channel")).textContent).toBe("A linked Slack channel");
- expect(document.body.textContent).not.toContain("C0123ABCD");
+ expect((await screen.findByTestId("project-slack-channel")).textContent).toBe("#C0123ABCD");
+ expect(document.body.textContent).not.toContain("A linked Slack channel");
  expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/slack/channels")).toBe(false);
  f.unmount();
+ const named = project({ overview: projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }), slack: () => ok({ connected: true, channels: [{ id: "C0123ABCD", name: "payments-dev" }] }) });
+ expect((await screen.findByTestId("project-slack-channel")).textContent).toBe("#payments-dev");
+ expect(named.request.mock.calls.some(([request]) => request.path === "/v1/app/slack/channels")).toBe(false);
+ named.unmount();
 });
 
 it("no channel is drawn when none is linked, the workspace is not connected, or the read is refused", async () => {
