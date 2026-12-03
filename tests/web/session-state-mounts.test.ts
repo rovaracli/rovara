@@ -126,3 +126,11 @@ it("F1/R4: a member whose task is paused by the company's limit is told to ask a
  expect(screen.getByText("Ask a company administrator to raise this limit.")).toBeTruthy();
  f.close();
 });
+it("F1/R4 review: a member whose task is paused by the company's limit sees no company limit amount (only their own task's cost)", async () => {
+ const f = mount(pausedByCompany());
+ f.host.features.admin = false;
+ await screen.findByRole("region", { name: "Task budget pause" });
+ expect(screen.queryByText("$500.00 a month")).toBeNull();
+ expect(screen.getByText("$4.98 spent on this task so far")).toBeTruthy();
+ f.close();
+});
