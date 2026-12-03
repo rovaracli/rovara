@@ -36,6 +36,7 @@ import { EVAL_CHECK_ROUTES } from "./eval-check-routes.js";
 import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
+import { AGENT_GUARDRAILS_ROUTES } from "./agent-guardrails-routes.js";
 import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
@@ -1217,6 +1218,8 @@ export const ROUTES: Route[] = [
   ...EVAL_CHECK_ROUTES,
   // L4-P3: the company's one control over nightly upkeep (read, allow, withdraw): company owners and admins only; Code decides again.
   ...SYSTEM_RUNS_ROUTES,
+  // What Rovara may do (the guardrails' maximum autonomy): any member reads, owners and admins change; Code decides again and writes the audit entry.
+  ...AGENT_GUARDRAILS_ROUTES,
   // PKG-TOKEN-UI: the company's private package token (status, connect or replace, remove): company owners and admins only; Code checks the token with GitHub and decides again.
   ...PACKAGE_TOKEN_ROUTES,
   ...MERGE_ROUTES,

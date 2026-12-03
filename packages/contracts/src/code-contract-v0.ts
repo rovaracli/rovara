@@ -1522,8 +1522,8 @@ GET /v1/app/org/setup-agent/locks | c | later | | setup-limits |
 PUT /v1/app/org/setup-agent/locks | c | later | | setup-limits |
 POST /v1/app/org/setup-agent/locks/approve | c | later | | setup-limits |
 POST /v1/app/org/setup-agent/locks/repair | c | later | | setup-limits |
-GET /v1/app/org/agent-guardrails | c | later | | builder |
-PUT /v1/app/org/agent-guardrails | c | later | | admin/agents/PrLearningLockRow |
+GET /v1/app/org/agent-guardrails | k | later | | admin/settings/WhatRovaraMayDo | T
+PUT /v1/app/org/agent-guardrails | k | later | | admin/settings/WhatRovaraMayDo | T
 GET /v1/app/org/insights-access | c | later | | insights |
 POST /v1/app/org/insights-access | c | later | | insights |
 GET /v1/app/insights | c | later | | insights |
