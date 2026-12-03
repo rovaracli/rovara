@@ -3,7 +3,7 @@
 // sealed into the same write-only store as the product keys, in the company's learning document (product-keys.ts LEARNING_OWNER):
 // never a project's, never linked into one, never used for a product call.
 //
-//   GET    /org/learning-ai        what is connected (never a key), the company's learning cap, and why lessons are or may be paused
+//   GET    /org/learning-ai        what is connected (never a key), the company's learning cap, whether lessons are on (and whether a change that turns them on waits for a second admin), and why they are or may be paused
 //   PUT    /org/learning-ai/key    {requestId, expectedRevision, provider, key}: connect, or replace the provider's key when one is connected
 //   DELETE /org/learning-ai/key    {requestId, expectedRevision, provider}: remove (7-day recovery window in the store)
 //   PUT    /org/learning-ai/vertex {requestId, expectedRevision, projectId, location, audience, serviceAccount | null}: the company's Vertex AI federation setup (AI-STORES V3-5b),
@@ -131,12 +131,19 @@ async function guarded<T>(run: () => Promise<T>, companyId?: string): Promise<T 
 }
 
 /** The company's learning cap and lessons switch from Cloud's company settings; null when this Cloud keeps none or they don't read. */
-async function budgetOf(context: RouteContext, companyId: string): Promise<{ learningMonthlyUsdMicros: number; companyMonthlyUsdMicros: number | null; lessonsOn: boolean } | null> {
+async function budgetOf(context: RouteContext, companyId: string): Promise<{ learningMonthlyUsdMicros: number; companyMonthlyUsdMicros: number | null; lessonsOn: boolean; lessonsPending: boolean } | null> {
   if (context.company === undefined) return null;
   try {
     const current = await companySettings(context.company.store, companyId);
     if (current === undefined) return null;
-    return { learningMonthlyUsdMicros: current.settings.budgets.learningMonthlyUsdMicros, companyMonthlyUsdMicros: current.settings.budgets.companyMonthlyUsdMicros, lessonsOn: current.settings.featureGates["lessons"] === true };
+    const lessonsOn = current.settings.featureGates["lessons"] === true;
+    // A change waiting for a second admin that would switch lessons on (the Lessons card says so and points at the approval, rather than offering the switch again).
+    let lessonsPending = false;
+    try {
+      const waiting = await context.company.store.pendingChange(companyId, context.now().getTime());
+      lessonsPending = !lessonsOn && waiting !== undefined && (waiting.settings as { featureGates?: Record<string, unknown> }).featureGates?.["lessons"] === true;
+    } catch { /* an unreadable waiting change is not shown */ }
+    return { learningMonthlyUsdMicros: current.settings.budgets.learningMonthlyUsdMicros, companyMonthlyUsdMicros: current.settings.budgets.companyMonthlyUsdMicros, lessonsOn, lessonsPending };
   } catch { return null; }
 }
 
@@ -165,6 +172,7 @@ async function answer(context: RouteContext, who: Admin, v: ProductAiView): Prom
     removed: v.removed.filter((r) => providersShown(context, v).some((p) => p === r.provider)).map((r) => ({ provider: r.provider, recoverUntil: r.recoverUntil })),
     learningCap: budget === null ? null : { monthlyUsdMicros: budget.learningMonthlyUsdMicros, companyMonthlyUsdMicros: budget.companyMonthlyUsdMicros },
     lessonsOn: budget === null ? null : budget.lessonsOn,
+    lessonsPending: budget !== null && budget.lessonsPending,
     pausedNow,
     pauseReasons: Object.entries(LEARNING_PAUSE_WORDS).map(([reason, message]) => ({ reason, message })),
   });

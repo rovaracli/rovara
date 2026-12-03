@@ -81,7 +81,7 @@ export function lineState(spentUsd: number, limitUsd: number | undefined, heldUs
 // ---- Company settings (Cloud's company backend: GET and PUT /v1/app/org/settings) ----
 export const ORG_SETTINGS_PATH = "/v1/app/org/settings";
 export interface CompanyRule { text: string; priority: "required" | "preferred" }
-export interface PendingChange { changeId: string; proposedBy: string; proposedAt: string; expiresAt: string; instructions: CompanyRule[] }
+export interface PendingChange { changeId: string; proposedBy: string; proposedAt: string; expiresAt: string; instructions: CompanyRule[]; /** What the waiting change sets the Lessons gate to (absent when it leaves it unset). */ lessonsOn?: boolean }
 /** Cloud's company backend says whether the model gateway will serve the company: it refuses a company with no monthly cap, and Cloud sets no default amount. */
 export type GatewayReadiness = { ready: true } | { ready: false; reason: string; message: string };
 export function readGatewayReadiness(value: unknown): GatewayReadiness | undefined {
@@ -133,7 +133,7 @@ export function readCompanySettings(body: unknown): CompanySettingsRead {
     websites: isRecord(ceiling) ? (ceiling["mode"] === "listed" ? { mode: "listed", hosts } : ceiling["mode"] === "any" ? { mode: "any" } : undefined) : undefined,
     start: isRecord(start) && typeof start["allow"] === "boolean" ? { allow: start["allow"], maxEstimateUsd: maxEstimate === undefined ? undefined : maxEstimate / MICROS } : undefined,
     pending: isRecord(pending) && pendingSettings !== undefined && str(pending["changeId"]) !== undefined && str(pending["proposedBy"]) !== undefined
-      ? { changeId: str(pending["changeId"])!, proposedBy: str(pending["proposedBy"])!, proposedAt: str(pending["proposedAt"]) ?? "", expiresAt: str(pending["expiresAt"]) ?? "", instructions: readRules(pendingSettings["instructions"]) }
+      ? { changeId: str(pending["changeId"])!, proposedBy: str(pending["proposedBy"])!, proposedAt: str(pending["proposedAt"]) ?? "", expiresAt: str(pending["expiresAt"]) ?? "", instructions: readRules(pendingSettings["instructions"]), ...(isRecord(pendingSettings["featureGates"]) && typeof pendingSettings["featureGates"]["lessons"] === "boolean" ? { lessonsOn: pendingSettings["featureGates"]["lessons"] } : {}) }
       : undefined,
     raw: settings,
   };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
-import { audit, project, refused, reply, settings } from "./fixtures.js";
+import { audit, pendingSettings, project, refused, reply, settings } from "./fixtures.js";
 import { mount } from "./mount.js";
 
 const pages = ["/app/admin", "/app/admin/settings", "/app/admin/audit"] as const;
@@ -104,4 +104,15 @@ it("audit results use the shared chip look: recorded reads Done, an unconfirmed 
  expect(within(table).getByText("Done").closest(".rv-status-chip")?.getAttribute("data-hue")).toBe("ok");
  expect(within(table).getByText("Not confirmed").closest(".rv-status-chip")?.getAttribute("data-hue")).toBe("idle");
  expect(table.textContent).not.toMatch(/UTC/);
+});
+it("a waiting change that switches Lessons on says so in the pending block, and one that does not says nothing about Lessons", async () => {
+ const lessonsPending = { ...pendingSettings, pending: { ...pendingSettings.pending, settings: { ...pendingSettings.pending.settings, featureGates: { lessons: true } } } };
+ await mount("/app/admin/settings", r => r.path === "/v1/app/org/settings" ? { status: 200, body: lessonsPending } : reply(r));
+ expect((await screen.findByTestId("pending-lessons-on")).textContent).toContain("switches Lessons on");
+});
+it("no Lessons line in the pending block when the company already has Lessons on", async () => {
+ const alreadyOn = { ...pendingSettings, settings: { ...pendingSettings.settings, featureGates: { lessons: true } }, pending: { ...pendingSettings.pending, settings: { ...pendingSettings.pending.settings, featureGates: { lessons: true } } } };
+ await mount("/app/admin/settings", r => r.path === "/v1/app/org/settings" ? { status: 200, body: alreadyOn } : reply(r));
+ await screen.findByText("A change is waiting for approval");
+ expect(screen.queryByTestId("pending-lessons-on")).toBeNull();
 });
