@@ -1,12 +1,14 @@
 import { Fragment, type ReactNode } from "react";
-import { ApiError } from "../../api/errors.js";
 import { isAccessEnded, servedReadState } from "../../api/served-read.js";
-import { Button } from "../../design/Button.js";
 import { ErrorBlock } from "./parts.js";
+import { isNotOffered, NOT_OFFERED_LINE } from "./not-offered.js";
 import { StaleMark } from "./stale.js";
 type Read<T> = { data: T | undefined; dataUpdatedAt: number; isPending: boolean; isFetching: boolean; isError: boolean; failureCount: number; error: unknown; failureReason?: unknown; refetch(): unknown };
-/** Shared display policy: transient failures retain facts; access loss removes them. */
-export function ReadState<T>({ read, children, refName = "READ", scope = "section", safe }: { read: Read<T>; children: (data: T) => ReactNode; refName?: string; scope?: "page" | "section"; safe?: string | undefined }) {
+/**
+ * Shared display policy: transient failures retain facts; access loss removes them.
+ * `unavailable`: what shows when this install does not offer the read. Leave it out for one calm line (no button); pass `null` to hide the section.
+ */
+export function ReadState<T>({ read, children, refName = "READ", scope = "section", safe, unavailable }: { read: Read<T>; children: (data: T) => ReactNode; refName?: string; scope?: "page" | "section"; safe?: string | undefined; unavailable?: ReactNode }) {
  const shown = servedReadState(read);
  if (shown.data !== undefined && shown.staleSince !== undefined) {
   // Stale: the last data stays; the page draws one quiet line (StaleSlot). Nothing says "error" and nothing is hidden.
@@ -14,10 +16,9 @@ export function ReadState<T>({ read, children, refName = "READ", scope = "sectio
   return <><StaleMark key="stale" at={shown.staleSince} /><Fragment key="read">{children(shown.data)}</Fragment></>;
  }
  if (read.isError || read.failureCount > 0) {
+  // Checked before access loss: Code answers some "off" states with a 404, which is not the person losing access.
+  if (isNotOffered(read.error)) return unavailable === null ? null : <p className="g4-held" data-kind="unknown">{unavailable ?? NOT_OFFERED_LINE}</p>;
   const denied = isAccessEnded(read.error) || isAccessEnded(read.failureReason);
-  const unavailable = !denied && read.error instanceof ApiError && read.error.status === 501;
-  // Without retained facts, access loss gets the shared 4e access block; only 501 means unsupported.
-  if (unavailable) return <div className="g4-error" data-kind="unknown"><p role="alert">We can&#8217;t tell yet. This read isn&#8217;t available on this install.</p><Button onClick={() => { void read.refetch(); }}>Load again</Button></div>;
   return <ErrorBlock kind={denied ? "denied" : "failed"} scope={scope} refName={refName} retry={() => { void read.refetch(); }} {...(safe === undefined ? {} : { safe })} />;
  }
  // Kept facts stay on screen during a re-read: unmounting them would drop an in-flight write's outcome and its single-flight lock.

@@ -27,6 +27,6 @@ for (const [route, queryPart, fact] of [
   const query = view.query.getQueryCache().getAll().find(query => query.queryKey.includes(queryPart))!;
   await act(async () => { query.setState({ fetchFailureCount: 1, fetchFailureReason: new ApiError(403, "FORBIDDEN", "Ended"), fetchStatus: "fetching" }); });
   await waitFor(() => expect(screen.queryByText(fact)).toBeNull());
-  if (queryPart === "playbook") expect(await screen.findByText("We can’t tell yet. The current setting could not be read.")).toBeTruthy();
+  if (queryPart === "playbook") expect(await screen.findByText("Rovara couldn’t read this section")).toBeTruthy();
  });
 }

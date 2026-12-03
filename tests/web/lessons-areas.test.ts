@@ -162,6 +162,18 @@ it("a folder name that is not a plain name is never drawn, and lesson text is dr
 });
 
 // ---- where Rovara learns from ----
+it("folds the sources list to one line on day one (nothing seen by any source), and opening it shows every source", async () => {
+  const quiet = SOURCES({ sources: SOURCES().sources.map(row => ({ ...row, seen: 0, suggested: 0, kept: 0, paused: false, example: undefined })) });
+  const f = mount(h(LearnedSection, { project: "web" }), answers({ sources: ok(quiet) }));
+  await learned();
+  const sources = await screen.findByTestId("learning-sources");
+  const details = sources.querySelector("details");
+  expect(details).toBeTruthy();
+  expect(details!.open).toBe(false);
+  expect(within(sources).getByText(/Nothing yet in the last 30 days/)).toBeTruthy();
+  expect(within(sources).getAllByRole("listitem", { hidden: true }).filter(li => li.getAttribute("data-source") !== null)).toHaveLength(LEARNING_SOURCE_KEYS.length);
+  f.close();
+});
 it("lists a row per source in Cloud's words with counts, one example and Pause; pausing sends exactly one boolean and the row says it is paused", async () => {
   const f = mount(h(LearnedSection, { project: "web" }), answers());
   await learned();

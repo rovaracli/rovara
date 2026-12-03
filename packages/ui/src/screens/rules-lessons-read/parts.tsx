@@ -44,7 +44,8 @@ export function whenShort(iso: string): string { return local(iso, { day: "numer
 export function whenAt(iso: string): string { const time = Date.parse(iso);return Number.isNaN(time) ? iso : new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "short" }) + ", " + new Date(time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
 /** When the page last answered, in the viewer's own clock ("Read at 15:36"). No zone is pinned. */
 export function readAt(at: number): string { return at > 0 ? "Read at " + new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""; }
-export function Fact({ children, from }: { children: ReactNode; from?: string }) { return <div className="g4-fact"><p>{children}</p>{from !== undefined && <small>{from}</small>}</div>; }
+/** `block`: the content is its own blocks (a list), which cannot sit inside a paragraph. */
+export function Fact({ children, from, block = false }: { children: ReactNode; from?: string; block?: boolean }) { return <div className="g4-fact">{block ? <div>{children}</div> : <p>{children}</p>}{from !== undefined && <small>{from}</small>}</div>; }
 /** A fact Rovara has not been told: one quiet line, no icon, no action. */
 export function Held({ children }: { children: ReactNode }) { return <p className="g4-held">{children}</p>; }
 const chipIcons = { attention: <path d="M8 4.5v4M8 11v.2" />, ok: <path d="m4 8.5 2.5 2.5L12 5.5" />, new: <path d="M8 3.5v9M3.5 8h9" /> };
@@ -55,12 +56,12 @@ export function List({ children, label }: { children: ReactNode; label: string }
 export function Meta({ children }: { children: ReactNode[] }) { return <p className="g4-meta">{children.filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}</p>; }
 export const views = [["rules", "Rules"], ["learned", "Learned"], ["models", "Models by stage"], ["history", "History"]] as const;
 export type ProjectView = (typeof views)[number][0];
-/** The How we work views, one page each as on the board. Links change only the `view` query; every other query (the host's tab) stays. */
-export function ViewPills({ current }: { current: ProjectView }) {
+/** The How we work views, one page each as on the board. Links change only the `view` query; every other query (the host's tab) stays. `hidden`: views whose read this install does not offer get no pill (unless it is the one already open). */
+export function ViewPills({ current, hidden = [] }: { current: ProjectView; hidden?: readonly ProjectView[] }) {
  const { NavLink } = useDesktopControls();
  const [params] = useSearchParams();
  const to = (view: ProjectView) => { const next = new URLSearchParams(params);next.delete("tab");next.set("tab", "how-we-work");next.set("view", view);return { search: "?" + next.toString() }; };
- return <nav className="g4-pills" aria-label="How we work">{views.map(([view, label]) => <NavLink key={view} to={to(view)} replace {...(view === current ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>;
+ return <nav className="g4-pills" aria-label="How we work">{views.filter(([view]) => view === current || !hidden.includes(view)).map(([view, label]) => <NavLink key={view} to={to(view)} replace {...(view === current ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>;
 }
 /** What a failed read says is safe. Pages that write never say the page only reads, and never say "nothing was changed" after a change went through (they pass `safe`). */
 export const SAFE_AFTER_READ = "Rovara couldn’t read this page.";
