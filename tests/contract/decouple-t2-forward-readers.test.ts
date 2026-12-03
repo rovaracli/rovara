@@ -128,7 +128,7 @@ describe("true-only flags read by what they do", () => {
     expect([...GRANT_FLAG_KEYS]).toEqual(["approved", "ask", "coOwner", "fix", "mayMerge", "notesSwitch"]);
     expect([...WARNING_FLAG_KEYS]).toEqual([
       "broken", "lastRunFailed", "linked", "madeByRovara", "neverStarted", "noOtherCompany", "notRevised", "offline", "otherCompanyFailed", "partialDiff", "programNotFound", "retireProposed", "notesOptIn", "reviewRequired",
-      "sameModelAsPlanner", "trialUsed", "truncated", "unlisted", "workflowBlocked",
+      "sameModelAsPlanner", "shared", "trialUsed", "truncated", "unlisted", "workflowBlocked",
     ]);
     expect([...DISPLAY_FLAG_KEYS]).toEqual(["process", "runEstimateFromPlan", "you"]);
     expect(new Set([...GRANT_FLAG_KEYS, ...WARNING_FLAG_KEYS, ...DISPLAY_FLAG_KEYS]).size).toBe(GRANT_FLAG_KEYS.length + WARNING_FLAG_KEYS.length + DISPLAY_FLAG_KEYS.length);
@@ -307,6 +307,10 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "SessionViewReaderSchema.you.live.fix": "grant",
   "SessionViewReaderSchema.you.mayMerge": "grant",
   "SlackChannelsResponseReaderSchema.channels[].linked": "warning",
+  "SlackChannelsResponseReaderSchema.channels[].shared": "warning",
+  "SlackLinkResponseReaderSchema.channel.shared": "warning",
+  "SlackLinkResponseReaderSchema.shared": "warning",
+  "SlackProjectChannelResponseReaderSchema.channels[].shared": "warning",
   "SourceOptionsViewReaderSchema.truncated": "warning",
   "SourcesAdminViewReaderSchema.notesSwitch": "grant",
   "SourcesAdminViewReaderSchema.sources[].notesOptIn": "warning",

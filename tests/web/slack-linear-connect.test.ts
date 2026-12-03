@@ -197,6 +197,63 @@ it("links a private channel after /invite and Check, then changes and removes it
  f.close();
 });
 
+// The date is shown in the viewer's own time zone, as every time in the app is.
+const DAY = new Date("2026-12-03T12:00:00.000Z").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+it("a shared channel: labelled in the picker, linked only after the warning and 'Link shared channel' (confirmShared: true), and the linked view says who confirmed it", async () => {
+ const linked: unknown[] = [];
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), {
+  "/v1/app/projects/web/slack/channel": (r) => {
+   if (r.method === "GET") return { status: 200, body: { connected: true, channels: linked } };
+   const body = r.body as { channelId: string; confirmShared?: true };
+   if (body.confirmShared !== true) return err(409, "SLACK_CHANNEL_SHARED_CONFIRM", "This channel is shared with people outside your company. They can read Rovara's replies here. Confirm to link it.");
+   linked.length = 0;linked.push({ id: body.channelId, shared: true, confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya Rivera" });
+   return { status: 200, body: { status: "linked", channel: { id: body.channelId, name: "partners", isPrivate: false, shared: true }, alreadyLinked: false, replaced: [], shared: true } };
+  },
+  "/v1/app/slack/channels": { status: 200, body: { channels: [{ id: "CWEB00001", name: "web-dev", isPrivate: false }, { id: "CSHARED01", name: "partners", isPrivate: false, shared: true }] } },
+ }, "/app/admin/projects/web");
+ const select = (await screen.findByTestId("slack-channel-picker")).querySelector("select")!;
+ expect([...select.options].find(o => o.value === "CSHARED01")?.textContent).toBe("#partners (shared with another company)");
+ expect([...select.options].find(o => o.value === "CWEB00001")?.textContent).toBe("#web-dev");
+ // An ordinary channel shows no warning and the ordinary button.
+ fireEvent.change(select, { target: { value: "CWEB00001" } });
+ expect(screen.queryByTestId("slack-shared-warning")).toBeNull();
+ expect(screen.queryByTestId("slack-shared-confirm")).toBeNull();
+ // A shared one shows the warning and replaces the button; nothing is sent until it is pressed.
+ fireEvent.change(select, { target: { value: "CSHARED01" } });
+ expect(screen.getByTestId("slack-shared-warning").textContent).toBe("This channel is shared with people outside your company. They can read Rovara's replies here. Confirm to link it.");
+ expect(screen.queryByTestId("slack-channel-link")).toBeNull();
+ expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method === "PUT")).toEqual([]);
+ fireEvent.click(screen.getByTestId("slack-shared-confirm"));
+ expect((await screen.findByTestId("slack-channel-linked")).textContent).toBe("Linked to #partners.");
+ expect(screen.getByTestId("slack-channel-shared").textContent).toBe(`Shared channel. Confirmed by Maya Rivera on ${DAY}.`);
+ expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method === "PUT").map(r => r.body)).toEqual([{ channelId: "CSHARED01", confirmShared: true }]);
+ f.close();
+});
+
+it("a shared channel linked without a name or date says only what is known; an ordinary link says nothing about sharing", async () => {
+ for (const [row, words] of [[{ id: "CSHARED01", shared: true }, "Shared channel."], [{ id: "CSHARED01", shared: true, confirmedByName: "Maya Rivera" }, "Shared channel. Confirmed by Maya Rivera."], [{ id: "CSHARED01", shared: true, confirmedAt: "2026-12-03T12:00:00.000Z" }, `Shared channel. Confirmed on ${DAY}.`], [{ id: "CSHARED01" }, undefined]] as const) {
+  const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: false }), { "/v1/app/projects/web/slack/channel": { status: 200, body: { connected: true, channels: [row] } } }, "/app/admin/projects/web");
+  await screen.findByTestId("slack-channel-linked");
+  expect(screen.queryByTestId("slack-channel-shared")?.textContent).toBe(words);
+  f.close();
+ }
+});
+
+it("an Old Code without the shared field behaves as before: no label, the ordinary Link channel button sends no confirm", async () => {
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), {
+  "GET /v1/app/projects/web/slack/channel": { status: 200, body: { connected: true, channels: [] } },
+  "PUT /v1/app/projects/web/slack/channel": { status: 200, body: { status: "linked", channel: { id: "CWEB00001", name: "web-dev", isPrivate: false }, alreadyLinked: false, replaced: [] } },
+  "/v1/app/slack/channels": { status: 200, body: { channels: [{ id: "CWEB00001", name: "web-dev", isPrivate: false }] } },
+ });
+ const select = (await screen.findByTestId("slack-channel-picker")).querySelector("select")!;
+ expect([...select.options].some(o => (o.textContent ?? "").includes("shared"))).toBe(false);
+ fireEvent.change(select, { target: { value: "CWEB00001" } });
+ fireEvent.click(screen.getByTestId("slack-channel-link"));
+ await waitFor(() => expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method === "PUT").map(r => r.body)).toEqual([{ channelId: "CWEB00001" }]));
+ f.close();
+});
+
 it("shows Cloud's refusal words when a link is refused", async () => {
  const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), {
   "GET /v1/app/projects/web/slack/channel": { status: 200, body: { connected: true, channels: [] } },
