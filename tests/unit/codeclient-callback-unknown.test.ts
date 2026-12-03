@@ -9,18 +9,19 @@ const session = (): CodeSession => ({ accessToken: "old", refreshToken: "refresh
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 describe("callback writes preserve unknown rather than a failure redirect (review F1)", () => {
-  it.each(["github", "github-link", "slack", "linear", "sign-in"] as const)("%s commit then 401 stays unknown with one write", async provider => {
+  it.each(["github", "github-link", "slack", "linear", "linear-link", "sign-in"] as const)("%s commit then 401 stays unknown with one write", async provider => {
     const store = new LocalSessionStore(undefined, { environment: {} });
     await store.create("cookie", session());
     const now = () => new Date("2026-11-20T12:00:00.000Z");
     const state = "s".repeat(43);
     let path: string, cookie = "rovara_cloud_session=cookie";
     const query = new URLSearchParams({ state, code: "synthetic-code" });
-    if (provider === "slack" || provider === "linear") {
-      const flow = createConnectFlow({ provider, store, now, secureCookies: true });
-      const binderCookie = await flow.bind(session(), "cookie", state, "/app/onboard");
+    if (provider === "slack" || provider === "linear" || provider === "linear-link") {
+      const connect = provider === "linear-link" ? "linear" : provider;
+      const flow = createConnectFlow({ provider: connect, store, now, secureCookies: true });
+      const binderCookie = provider === "linear-link" ? await flow.bind(session(), "cookie", state, "/app/account", "link") : await flow.bind(session(), "cookie", state, "/app/onboard");
       cookie += `; ${binderCookie.split(";")[0]!}`;
-      path = `/api/connect/${provider}/callback`;
+      path = `/api/connect/${connect}/callback`;
     } else if (provider === "sign-in") {
       const linkId = `lnk_${"l".repeat(43)}`;
       await store.putPending(linkPendingKey("cookie"), { verifier: "synthetic-verifier", returnTo: "/app/account", at: now().getTime(), link: { method: "github", developerId: access.developerId, stateHash: sha256(state), linkId } });

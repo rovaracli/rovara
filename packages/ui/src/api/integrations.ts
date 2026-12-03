@@ -9,6 +9,7 @@ import {
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
+import { LINEAR_PEOPLE_PATH, linearPersonPath, readLinearPeople, readLinearUnlinked } from "./linear-link.js";
 
 export function createIntegrationsApi(host: AppHost) {
  const api = createApiClient(host), never = { retry: "never" as const };
@@ -31,6 +32,8 @@ export function createIntegrationsApi(host: AppHost) {
   linearResult: () => api.sendAnswer("POST", "/v1/app/linear/connect/result", {}, LinearConnectResultSchema, never),
   linearStatus: () => api.get("/v1/app/linear", LinearStatusResponseReaderSchema),
   linearDisconnect: () => api.sendAnswer("DELETE", "/v1/app/linear", undefined, LinearDisconnectResponseReaderSchema, never),
+  linearPeople: () => api.get(LINEAR_PEOPLE_PATH, { parse: readLinearPeople }),
+  linearRemovePerson: (personId: string) => api.sendAnswer("DELETE", linearPersonPath(personId), undefined, { parse: readLinearUnlinked }, never),
   projectTeam: (name: string) => api.get(`${project(name)}/linear`, LinearProjectTeamResponseReaderSchema),
   pickTeam: (name: string, teamId: string) => api.sendAnswer("PUT", `${project(name)}/linear`, LinearPickBodySchema.parse({ teamId }), LinearPickResponseReaderSchema, never),
   clearTeam: (name: string) => api.sendAnswer("DELETE", `${project(name)}/linear`, undefined, LinearClearResponseReaderSchema, never),

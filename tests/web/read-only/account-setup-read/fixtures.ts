@@ -1,11 +1,13 @@
 import { AppMeResponseReaderSchema, ProjectSetupChecklistSchema, SetupAgentViewSchema, SetupJournalReplySchema, AgentDirectoryResponseReaderSchema, GithubConnectionsResponseReaderSchema, SlackWorkspaceResponseReaderSchema } from "@agentx/contracts/web";
 import { readMyGithub } from "../../../../packages/ui/src/api/github-link.js";
+import { readMyLinear } from "../../../../packages/ui/src/api/linear-link.js";
 import { readMySignIns } from "../../../../packages/ui/src/api/sign-ins.js";
 import { readLessonsSlackSwitch } from "../../../../packages/ui/src/api/lessons-slack.js";
 import type { ApiRequest, ApiResponse } from "../../../../packages/ui/src/host.js";
 
 export const identity = AppMeResponseReaderSchema.parse({ developer: { id: "a".repeat(64), name: "Priya", orgRole: "member", nameChosen: true }, org: { orgId: "org_fixture", name: "Acme", plan: "team" }, identities: [] });
 export const github = readMyGithub({ linked: true, login: "priya-dev", linkedAt: "2026-11-17T12:00:00Z" });
+export const linear = readMyLinear({ connected: true, linked: false });
 export const signIns = readMySignIns({ signIns: [{ method: "slack", primary: true }] });
 export const learning = readLessonsSlackSwitch({ optOut: true });
 export const checklist = ProjectSetupChecklistSchema.parse({
@@ -27,7 +29,7 @@ export const slack = SlackWorkspaceResponseReaderSchema.parse({ workspace: null 
 export const refusal = (status: number): ApiResponse => ({ status, body: { error: { code: "READ_UNAVAILABLE", message: "PRIVATE ERROR DETAIL" } } });
 export function respond(request: ApiRequest): ApiResponse {
  if (request.method !== "GET") throw new Error("G5 attempted a write");
- const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, 
+ const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/linear": linear, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, 
  "/v1/app/projects/web/setup-status": checklist, "/v1/app/projects/web/setup-agent": run,
  "/v1/app/projects/web/setup-agent/journal": journal, 
  "/v1/app/agents?scope=all": offered, "/v1/app/github/connections": connections, "/v1/app/slack": slack } as Record<string, unknown>)[request.path];

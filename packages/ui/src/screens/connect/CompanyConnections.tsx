@@ -14,6 +14,7 @@ import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { LinearConnectButton } from "./LinearConnect.js";
+import { LinearPeople } from "./LinearPeople.js";
 import { readFailure } from "./read-failure.js";
 import "./connect.css";
 
@@ -117,6 +118,7 @@ function LinearConnection({ role }: { role: Role }) {
     <p><strong><VisibleText text={data.workspace.name} /></strong> <StatusPill tone={data.status === "connected" ? "ok" : "bad"} label={data.status === "connected" ? "Working" : data.status === "needs_reconnect" ? "Needs reconnecting" : "Disconnected"} /></p>
     {data.connectedAt !== undefined && <p className="rv-connect-note">Connected <VisibleText text={`${data.connectedBy?.name === undefined ? "" : `by ${data.connectedBy.name} `}${when(data.connectedAt)}`} />.</p>}
     {data.status === "needs_reconnect" && <p data-testid="connections-linear-broken">Linear refused Rovara's token. Reconnect Linear.</p>}
+    {data.status === "connected" && <LinearPeople role={role} />}
    </>}
    {canConnect && data.status !== "connected" && <div className="rv-connect-actions"><LinearConnectButton label={data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} /></div>}
    {data.workspace !== undefined && data.status !== "disconnected" && <Disconnect what="Linear" role={role} testId="linear" effect="Rovara's Linear token is revoked and every project's Linear team is cleared." run={async () => {

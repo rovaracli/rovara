@@ -18,6 +18,7 @@ import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
   oneValue, companyOwnerOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
+import type { LinearLink } from "./linear-link.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
 
 export const LINEAR_CALLBACK_PATH = connectCallbackPath("linear");
@@ -127,6 +128,8 @@ export interface LinearConnectDeps {
   secureCookies: boolean;
   /** The app's own origin: Linear must send the person back to `<origin>/api/connect/linear/callback`. */
   origin: string;
+  /** The person's own Linear account link (linear-link.ts): a return whose cookie binding says `flow: "link"` is handed to it. Absent: a link return is refused. */
+  link?: Pick<LinearLink, "finish" | "refusedLanding">;
 }
 
 export function createLinearConnect(deps: LinearConnectDeps) {
@@ -264,8 +267,14 @@ export function createLinearConnect(deps: LinearConnectDeps) {
         deps.log({ event: "cloud.linear_callback_refused", reason });
         return { location: flow.landing(back, word), setCookie: flow.clearCookie };
       };
-      if (!bound.ok) return refuse(bound.reason);
+      // The cookie's binding names the flow: the person's own Linear link comes back through this same callback and lands on the Account page.
+      if (!bound.ok) return bound.flow === "link" && deps.link !== undefined ? { ...deps.link.refusedLanding(bound.reason), setCookie: flow.clearCookie } : refuse(bound.reason);
       const code = oneValue(query, "code"), error = oneValue(query, "error");
+      if (bound.flow === "link") {
+        if (deps.link === undefined) return refuse("no_link", bound.back);
+        const done = await deps.link.finish(bound, { code, error });
+        return { location: done.location, setCookie: flow.clearCookie };
+      }
       if (code === null || error === null || (code === undefined) === (error === undefined)) return refuse("query", bound.back);
       if (error !== undefined) return error === "access_denied" ? refuse("cancelled", bound.back, "cancelled") : refuse("query", bound.back);
       if (code === undefined || !LINEAR_CODE.test(code)) return refuse("query", bound.back);
