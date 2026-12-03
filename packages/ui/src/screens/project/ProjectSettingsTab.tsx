@@ -52,7 +52,7 @@ export function ProjectSettingsTab({ project, canEdit }: { project: string; canE
   {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
   {canEdit && <AiForAppCard project={project} companyAdmin={scope.role !== "member"} />}
   <ProjectIntegrations project={project} canEdit={canEdit} />
-  <div id="people"><ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} /></div>
+  <div id="people" style={{ minWidth: 0 }}><ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} /></div>
   <Lifecycle project={project} scope={scope} />
   <TicketUpdatesSettings project={project} />
   <LocalToolsSetting key={`local-tools:${scope.orgId}:${scope.developerId}:${project}`} project={project} />
