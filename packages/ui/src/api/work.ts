@@ -279,6 +279,9 @@ export function finishedSections(task: ReadTask | undefined, failed?: ReadonlySe
 const STAGE_WORDS: Record<string, string> = {
  UNDERSTAND: "Reading the request", PLAN: "Writing the spec", PLAN_CRITIQUE: "Checking the spec", PLAN_REVIEW: "Spec ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
 };
+/** A Quick task has no spec: it writes a plan from the request, so its stages are worded as a plan and its work as "working". */
+const QUICK_STAGE_WORDS: Record<string, string> = { PLAN: "Working on the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review" };
+const stageLine = (stage: string, quick: boolean): string | undefined => (quick ? QUICK_STAGE_WORDS[stage] : undefined) ?? STAGE_WORDS[stage];
 /** The card kinds that approve a spec (the plan, its requirements or its design). */
 const SPEC_KINDS: ReadonlySet<string> = new Set(["approve_plan", "approve_requirements", "approve_design"]);
 export interface WorkRow {
@@ -303,11 +306,11 @@ export function stepOf(task: ReadTask): Step {
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
  const kind = decision.card.kind;
- if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick spec" : "Approve spec";
+ if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick plan" : "Approve spec";
  return ({ merge: "Merge", answer_question: "Question", choose_checks: "Check failed twice", approve_spend: "Spend request" } as Record<string, string>)[kind] ?? "Decide";
 }
 export function workRow(task: ReadTask, decision: ReadDecision | undefined, now: Date): WorkRow {
- const path: WorkRow["path"] = task.workflow?.path === "QUICK" ? "Quick spec" : task.workflow?.path === "STANDARD" ? "Full spec" : undefined, step = stepOf(task), stage = task.workflow?.stage, state = task.workflow?.state;
+ const path: WorkRow["path"] = task.workflow?.path === "QUICK" ? "Quick spec" : task.workflow?.path === "STANDARD" ? "Full spec" : undefined, step = stepOf(task), stage = task.workflow?.stage, state = task.workflow?.state, quick = path === "Quick spec";
  const base = { id: task.taskId, title: task.title, project: task.project, path, step, updatedAt: task.updatedAt, age: ageLabel(task.updatedAt, now), task, decision, minutes: decision?.card.next.minutes };
  const waitingSince = decision?.card.createdAt ?? task.updatedAt, stale = now.getTime() - Date.parse(waitingSince) >= DAY_MS;
  if (decision !== undefined) {
@@ -325,13 +328,13 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
   if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: "Stopped " + ageLabel(waitingSince, now) + " ago" };
   return { ...base, group: "you", tone: "bad", need: "Stopped", line: "Rovara stopped before it finished", waitingSince, stale: waited >= DAY_MS };
  }
- if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: "Review spec", line: STAGE_WORDS["PLAN_REVIEW"]!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
- if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : STAGE_WORDS[stage] ?? "Waiting" };
+ if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
- return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : STAGE_WORDS[stage] ?? "Working" };
+ return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
 /** Rows in the order the list shows them: "Needs you" puts anything waiting a day or more first, then the quickest decision (its estimate in minutes; none last), then the newest. */
 export function sortRows(rows: readonly WorkRow[]): WorkRow[] {
@@ -403,6 +406,8 @@ export function useWorkApi() {
     catch (failure) { if (failure instanceof ApiError && (failure.status === 404 || failure.status === 501)) return [];throw failure; }
    },
    plan: (id: string) => api.get(taskPath(id) + "/documents/plan", { parse: readPlan }),
+   /** One stored document of the task (`requirements`, `design` or `plan`): a Full task has its requirements before any plan exists, so a card for them reads this and not the plan. */
+   document: (id: string, name: "requirements" | "design" | "plan") => api.get(taskPath(id) + "/documents/" + name, { parse: readPlan }),
    proof: (id: string) => api.get(taskPath(id) + "/evidence", { parse: readProofIndex }),
    events: (id: string) => api.get(taskPath(id) + "/events", { parse: readEvents }),
    comments: (id: string) => api.get(taskPath(id) + "/comments", { parse: readComments }),
@@ -444,6 +449,7 @@ export function useWorkTasks(enabled = true, identity?: SessionIdentity) {
 /** The tasks the person is involved in. Its own read, so a failure here never takes the person's own list with it. */
 export function useInvolvedTasks(enabled = true) { const api = useWorkApi();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }
 export function useTaskPlan(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id], retry: false, enabled: id !== undefined, queryFn: () => api.plan(id!) }); }
+export function useTaskDocument(id: string | undefined, name: "requirements" | "design" | "plan") { const api = useWorkApi();return useQuery({ queryKey: ["work", "document", name, id], retry: false, enabled: id !== undefined, queryFn: () => api.document(id!, name) }); }
 export function useTaskProof(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 export function useTaskComments(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!) }); }

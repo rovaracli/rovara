@@ -45,9 +45,9 @@ function mount(session: ReturnType<typeof sessionFixture>, seedDraft = false, op
 }
 it("F1/R4: real starting data mounts acceptance without inventing machine readiness", async () => {
  const f = mount(workspaceFixture({ status: "starting" }, { status: "STARTING" }));
- // The setup screen covers the page while the task is starting; the receipt is still drawn behind it.
- await screen.findByRole("dialog", { name: "Setting up your task" });
- await screen.findByRole("region", { name: "Task start receipt", hidden: true });
+ // The setup panel sits in the page while the task is starting; the receipt is drawn beside it.
+ await screen.findByRole("region", { name: "Setting up your task" });
+ await screen.findByRole("region", { name: "Task start receipt" });
  expect(screen.getByText("Request accepted")).toBeTruthy();expect(screen.queryByText("Machine ready")).toBeNull();expect(screen.queryByText("First command")).toBeNull();f.close();
 });
 it("F1/R4: a served budget pause uses the pause view without claiming a monthly refusal", async () => {

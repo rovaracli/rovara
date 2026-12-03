@@ -59,11 +59,12 @@ describe("the agent's activity in plain words", () => {
     expect(step.container.textContent).toBe("Getting the project ready · waiting to start");
     step.unmount();
     const message = renderUi(h(StreamActivityItem, { item: { kind: "message", role: "assistant", operationId: "o", sequence: 1, at: AT, text: PLAN } }));
-    expect(message.container.querySelector("li")!.textContent.replace(message.container.querySelector("pre")!.textContent, "")).not.toContain("schemaVersion");
-    const fold = message.container.querySelector("details")!;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector("summary")!.textContent).toBe("Show the plan as data");
-    expect(fold.querySelector("pre")!.textContent).toContain("\"schemaVersion\": 1");
+    // The plan's JSON is for the Plan panel's draft, not the feed: only the prose around it is drawn, and no fold or label for it.
+    expect(message.container.textContent).toContain("Now I have what I need.");
+    expect(message.container.textContent).toContain("That is the plan.");
+    expect(message.container.textContent).not.toContain("schemaVersion");
+    expect(message.container.textContent).not.toContain("Show the plan as data");
+    expect(message.container.querySelector("details")).toBeNull();
     message.unmount();
     const note = renderUi(h(StreamActivityItem, { item: { kind: "note", operationId: "o", sequence: 2, at: AT, text: "skipped the context file of the-app: no usable base commit" } }));
     expect(note.container.querySelector("summary")!.textContent).toBe("Technical note");

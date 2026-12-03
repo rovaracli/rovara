@@ -114,6 +114,12 @@ for (const action of matrix) for (const status of [409, 503]) it(`${action.name}
  const f = mount("/app/" + ("inbox" in action ? "inbox" : "live?task=" + ("selection" in action ? action.selection : ID.plan)), "scene" in action ? action.scene : "work-all", outcome, action.setup);
  await action.prepare();action.press();
  await waitFor(() => expect(f.writes()).toHaveLength(1));
+ // Opening the evidence only records what was shown: a failed open is said plainly, leaves no lock and is simply tried again (it is never an approval to check).
+ if (action.name === "Open evidence") {
+  await waitFor(() => expect(f.view.container.textContent).toContain("couldn't record that you opened the evidence"));
+  expect(f.view.container.textContent).not.toMatch(/Check this decision before trying again/u);
+  return;
+ }
  await waitFor(() => expect(f.view.container.textContent).toContain("Rovara didn't confirm this yet."));
  await waitFor(() => expect(f.query.isFetching()).toBe(0));
  // The shared decision card (WIRING-2) takes its sender away or disables it while the outcome is unknown and offers Check instead, so a second press finds no live sender.

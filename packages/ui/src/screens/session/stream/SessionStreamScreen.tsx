@@ -41,12 +41,12 @@ import { ApprovalContext } from "./ApprovalContext.js";
 import { StreamActivityItem, StreamMetaGroup } from "./StreamActivity.js";
 import { groupActivity } from "./meta-groups.js";
 import { StreamCostLine } from "./StreamCostLine.js";
-import { criticOperations, failedSteps, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, messageParts, plainEventText, rovaraWords, splitJsonTail } from "./rail-words.js";
+import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -114,7 +114,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} />
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
@@ -140,6 +140,11 @@ function SessionStream({ id }: { id: string }) {
 
 /** The repositories the task names (its pull requests and its changed files). */
 export const repositoriesOf = (task: ReadTask | undefined): (string | undefined)[] => [...(task?.pullRequests ?? []).map(pull => pull.repository), ...(task?.changedFiles ?? []).map(file => file.repository)];
+
+/** Whether the task's plan is approved, as far as the page can tell: not while a requirements, design or plan card still waits for the person. */
+export function planApproved(card: ReadDecision | undefined): boolean {
+ return card === undefined || !["approve_requirements", "approve_design", "approve_plan"].includes(card.card.kind);
+}
 
 type StreamEvent = ReturnType<typeof useSessionTimeline>["events"][number];
 /** How a line of the stream looks: a tool call, the agent's own words, a progress note, a status change or an error. */
@@ -177,9 +182,10 @@ function TimelineLine({ event, reviewOver = false, approvals = [] }: { event: St
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
  // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
- const parts = kind === "message" && !internal ? messageParts(clean) : undefined;
+ const parts = kind === "message" && !internal ? shownParts(clean) : undefined;
  const bare = kind !== "tool" && kind !== "message" && isBareApproval(clean);
- const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
+ const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
+ if (parts !== undefined && parts.length === 0) return null;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
@@ -196,7 +202,9 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
  const approvals = useQuery({ queryKey: ["session", session.sessionId, "log"], queryFn: () => logApi.read(session.sessionId), retry: false }).data?.entries ?? [];
  const critics = criticOperations(activity);
- const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
+ const visible = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
+ // A step line that a later line of the same step has replaced ("waiting to start" above its own "done") is out of date and is left out.
+ const outOfDate = supersededStepLines(visible.map(event => (lineKind(event) === "tool" || lineKind(event) === "message" ? "" : event.text))), shown = visible.filter((_, index) => !outOfDate.has(index));
  // A review's "is running" line reads as a finished one once the review is over: the session is no longer working, or something later was recorded.
  const over = !WORKING.has(session.status), retried = retriedFailures(activity), failedOps = failedSteps(activity), reviewed = finishedReviewItems(activity, over);
  const timelineOver = finishedReviewLines(shown.map(event => ({ text: lineKind(event) === "progress" ? event.text : undefined, milestone: ["progress", "status", "error"].includes(lineKind(event)) })), over);

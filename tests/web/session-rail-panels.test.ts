@@ -115,11 +115,11 @@ it("People falls back to the session's owner when Code serves no people list", a
 it("Activity and the main feed say what each tool call did in a line, and keep the raw JSON behind Details", async () => {
  const f = mount();
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
- await waitFor(() => expect(log.textContent).toContain("Submitted the plan check"));
+ await waitFor(() => expect(log.textContent).toContain("Reported what the plan check found"));
  expect(log.textContent).toContain("Edited README.md");
  expect(log.textContent).not.toContain("{\"");
  const panel = await open("Activity");
- await waitFor(() => expect(panel.textContent).toContain("Submitted the plan check"));
+ await waitFor(() => expect(panel.textContent).toContain("Reported what the plan check found"));
  expect(panel.textContent).not.toContain("{\"");
  expect(panel.textContent).not.toContain("Arguments");
  const toggles = within(panel).getAllByRole("button", { name: "Details" });
@@ -131,7 +131,7 @@ it("Activity and the main feed say what each tool call did in a line, and keep t
 it("the timeline's own tool line with a JSON tail reads as one plain line", async () => {
  const f = mount({ activity: false, events: [{ eventId: "evt_" + "1".padStart(24, "0"), at: "2026-11-27T10:03:00.000Z", type: "step", actor: { kind: "agent" }, codeKind: "tool", text: "Submit plan check {\"points\":[{\"claim\":\"readme\"}]}" }] });
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
- await waitFor(() => expect(log.textContent).toContain("Submitted the plan check"));
+ await waitFor(() => expect(log.textContent).toContain("Reported what the plan check found"));
  expect(log.textContent).not.toContain("{\"");
  expect(within(log).getByRole("button", { name: "Details" })).toBeTruthy();
  f.close();
@@ -151,8 +151,8 @@ it("reads paths, tool calls and files as plain words", () => {
  expect(toolSummary("edit", JSON.stringify(EDIT_ARGS), REPOS)).toBe("Edited README.md");
  expect(toolSummary("edit", "{\"path\":\"repo/seller-intel/a.ts\",\"edits\":[{\"oldText\":\"cut sho", REPOS)).toBe("Edited a.ts");
  expect(toolSummary("bash", "{\"command\":\"npm test\"}")).toBe("Ran a command");
- expect(toolSummary("submit_plan_check", "{\"points\":[]}")).toBe("Submitted the plan check");
- expect(splitJsonTail("Submit plan check {\"a\":1}", "tool")).toEqual({ summary: "Submitted the plan check", details: "{\"a\":1}" });
+ expect(toolSummary("submit_plan_check", "{\"points\":[]}")).toBe("Reported what the plan check found");
+ expect(splitJsonTail("Submit plan check {\"a\":1}", "tool")).toEqual({ summary: "Reported what the plan check found", details: "{\"a\":1}" });
  expect(splitJsonTail("Read src/refund.ts", "tool")).toEqual({ summary: "Read src/refund.ts", details: undefined });
 });
 

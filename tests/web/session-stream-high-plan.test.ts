@@ -78,8 +78,8 @@ it(`Approve stays locked when Code does not record the evidence (${kind.kind})`,
  panel.open = true;
  fireEvent(panel, new Event("toggle"));
  await waitFor(() => expect(posts(f, f.EVIDENCE)).toHaveLength(1));
- // The failure is not a recorded open: Approve is gone or locked, never enabled, and nothing was approved.
- await waitFor(() => expect(dock.textContent).toMatch(/didn't confirm|Check/u));
+ // The failure is not a recorded open: Approve is locked (never enabled, never relabelled Check) and nothing was approved.
+ await waitFor(() => expect(dock.textContent).toMatch(/couldn't record that you opened the evidence/u));
  const approve = within(dock).queryByRole("button", { name: "Approve" });
  if (approve !== null) expect((approve as HTMLButtonElement).disabled || approve.getAttribute("aria-disabled") === "true").toBe(true);
  expect(posts(f, f.APPROVE)).toHaveLength(0);

@@ -101,7 +101,7 @@ it("CRITIC-FOLD-1202 shows one plain line for the plan check's reasoning and its
  const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [], activity: CRITIC });
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
  await waitFor(() => expect(log.textContent).toContain("The plan check reviewed the plan."));
- expect(log.textContent).toContain("A file the agent looked for wasn't found.");
+ expect(log.textContent).toContain("The agent checked for a file that isn't in the project.");
  // The raw text is in the page only inside closed folds (Details / Technical detail), never in a visible line.
  const outside = (needle: string) => [...log.querySelectorAll("li, p, span")].filter(node => node.children.length === 0 && node.textContent.includes(needle) && node.closest("details") === null);
  expect(outside("greps for a symbol")).toHaveLength(0);

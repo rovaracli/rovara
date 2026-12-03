@@ -24,12 +24,14 @@ export function estimateRange(estimate: CostEstimate | undefined): string | unde
  * The one cost line on the task page: what the task has spent so far (the words every task screen uses), its limit, and the estimate Rovara gave when the plan was approved.
  * Only facts Rovara served are told; a part that was not served is left out. Undefined when nothing was served.
  */
-export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined {
+export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (money === undefined && limit === undefined && range === undefined) return undefined;
- const parts = [taskMoneyWords(money), ...(limit === undefined ? [] : ["limit " + limit])];
+ const parts = [taskMoneyWords(money), ...(limit === undefined ? [] : [planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS])];
  return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
+/** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
+export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
  const limitMicros = money === undefined ? undefined : taskMoneyValue(money.stop.taskMaximumMicros);
  return limitMicros !== undefined ? limitWords(limitMicros) : estimate?.runLimitUsd !== undefined && !Number.isNaN(microsOfUsd(estimate.runLimitUsd)) ? limitWords(microsOfUsd(estimate.runLimitUsd)) : undefined;
@@ -38,11 +40,11 @@ const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefi
 export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (limit === undefined && range === undefined) return undefined;
- return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : "limit " + limit].filter(part => part !== undefined).join(" · ");
+ return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : LIMIT_WHEN_APPROVED_WORDS].filter(part => part !== undefined).join(" · ");
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined }) {
- const line = costLine(money, estimate);
+export function StreamCostLine({ money, estimate, planApproved = true }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean }) {
+ const line = costLine(money, estimate, planApproved);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;
 }

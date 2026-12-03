@@ -129,12 +129,14 @@ function actionHost(host: AppHost): AppHost {
  } };
  actionHosts.set(host, adapter);return adapter;
 }
+/** Opening the evidence keeps its own lock, so a failed open can never read as an approval that was sent and not confirmed (which would swap Approve for Check). */
+const evidenceLockKey = (decision: ReadDecision, identity: DecisionApprovalIdentity) => approvalLockKey(decision, identity).replace("rv:decision-approval:", "rv:decision-evidence:");
 /** The task's remaining decision writes use the same subject/claim as approval. */
-export async function runDecisionAction<T>(host: AppHost, decision: ReadDecision, body: Record<string, unknown> & { requestId: string }, send: (body: Record<string, unknown> & { requestId: string }) => Promise<T>, basis?: DecisionBasis): Promise<T> {
+export async function runDecisionAction<T>(host: AppHost, decision: ReadDecision, body: Record<string, unknown> & { requestId: string }, send: (body: Record<string, unknown> & { requestId: string }) => Promise<T>, basis?: DecisionBasis, lock: "approval" | "evidence" = "approval"): Promise<T> {
  const me = await createApiClient(host).get("/v1/app/me", AppMeResponseReaderSchema, undefined, { retry: "never" });
  const identity = { orgId: me.org.orgId, developerId: me.developer.id };
  rememberDecisionIdentity(host, identity);
- const key = approvalLockKey(decision, identity);
+ const key = lock === "evidence" ? evidenceLockKey(decision, identity) : approvalLockKey(decision, identity);
  let waiting: { value: T } | undefined;
  try { return await runTaskAction(actionHost(host), key, "decision", body, async request => {
   const value = await send(request.body as typeof body);
@@ -143,6 +145,8 @@ export async function runDecisionAction<T>(host: AppHost, decision: ReadDecision
  }, null, () => decisionAuthorityRefused(host, decision) || basis !== undefined && (fenceScope(identity) !== fenceScope(basis.identity) || !approvalReadIsCurrent(decision, basis.identity, basis.sequence)) ? "This decision is no longer available. Read it again before deciding." : undefined); }
  catch (failure) {
   if (waiting !== undefined) return waiting.value;
+  // Opening the evidence is safe to send again (it only records what was shown), so a failed open leaves no lock behind and never blocks approval.
+  if (lock === "evidence") { try { host.storage.set(key, ""); } catch { /* Unwritable storage leaves the lock; the next open is refused with the same plain words. */ } }
   if (isCsrfFailure(failure) || isFinalTaskActionRefusal(failure)) throw failure;
   if (failure instanceof ApiError && ["ACTION_CLAIM_UNAVAILABLE", "PERSISTENCE_UNAVAILABLE"].includes(failure.code)) {
    let pending = false;
@@ -210,7 +214,7 @@ export function createDecisionsApi(host: AppHost) {
   ? value.cardId !== decision.card.id ? (() => { throw new ApiError(409, "APPROVAL_UNKNOWN", "Rovara didn't confirm this yet. Check this decision before trying again."); })() : { kind: "needs_confirmation", confirmUrl: isConfirmUrl(value.confirmUrl, host.origin) ? value.confirmUrl : undefined, merging: value.merging }
   : { kind: "decided", outcome: value.outcome };
  return {
-  async evidenceOpened(decision: ReadDecision, tab?: DecisionTabId) { return runDecisionAction(host, decision, { requestId: crypto.randomUUID(), shownDigest: decision.digest }, async body => done(await api.send("POST", evidencePath(decision.card, tab), body, exactAnswer(DecisionEvidenceOpenedAnswerSchema), { retry: "never" }))); },
+  async evidenceOpened(decision: ReadDecision, tab?: DecisionTabId) { return runDecisionAction(host, decision, { requestId: crypto.randomUUID(), shownDigest: decision.digest }, async body => done(await api.send("POST", evidencePath(decision.card, tab), body, exactAnswer(DecisionEvidenceOpenedAnswerSchema), { retry: "never" })), undefined, "evidence"); },
   async approve(decision: ReadDecision, tab?: DecisionTabId, reason?: string, extras?: ApproveExtras, identity?: DecisionApprovalIdentity, expectedReadSequence?: number): Promise<DecisionResult> {
    const path = mayApproveHere(decision.card) ? decisionActionPath(decision.card, "approve") : decidedOnItsCard(decision.card) ? onCardApprovePath(decision.card) : undefined;
    if (path === undefined) throw new ApiError(403, "FORBIDDEN", "This action is unavailable.");
