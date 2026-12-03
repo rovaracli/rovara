@@ -112,7 +112,7 @@ test("the session page's right-hand list shows the task's real plan, changes, ch
   const stream = page.getByTestId("session-stream");
   await expect(stream).toBeVisible();
   const rail = page.getByRole("complementary", { name: "About this session" });
-  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Changes", /1 file changed/u], ["Checks", /2 recorded results/u], ["Pull request", /acme\/seller-intel #3/u], ["Activity", /Submitted the plan check/u], ["People", /Owner/u]];
+  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Changes", /1 file changed/u], ["Checks", /2 recorded results/u], ["Pull request", /acme\/seller-intel #3/u], ["Activity", /Reported what the plan check found/u], ["People", /Owner/u]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [name, content] of panels) {

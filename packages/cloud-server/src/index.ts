@@ -29,7 +29,7 @@ export {
   type CompanyAuditDeps, type CompanyAuditEngineStatus, type CompanyAuditEntry, type CompanyAuditPage, type EngineAuditPageQuery, type EngineAuditSource, type EnginePageResult, type EngineRecord, type ParsedAuditQuery,
 } from "./company-audit.js";
 export {
-  CODE_LOCK_FIELDS, COMPANY_MONTHLY_DEFAULT_USD_MICROS, COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, canonical, defaultCompanySettings, foldInstruction, governsSettings, hookRulesOf, loosens, settingsDecision, validateCompanySettings,
+  CODE_LOCK_FIELDS, COMPANY_MONTHLY_DEFAULT_USD_MICROS, COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, canonical, defaultCompanySettings, foldInstruction, gateChange, governsSettings, hookRulesOf, loosens, settingsDecision, validateCompanySettings,
   type CompanyBudgets, type CompanyInstruction, type CompanySettings, type LockValue, type SettingsCheck, type SettingsDecision, type WebsiteCeiling,
 } from "./company-settings.js";
 export {
@@ -62,6 +62,7 @@ export { SLACK_CALLBACK_PATH, SLACK_OUTCOMES, SLACK_WORDS } from "./slack-connec
 export { LESSONS_SLACK_WORDS } from "./lessons-slack-switch.js";
 export { LINK_FAILURES, LINK_LANDING, LINK_METHODS, LINK_TTL_MS, SIGN_IN_LINK_WORDS, linkPendingKey, type LinkPending } from "./sign-in-links.js";
 export { LINEAR_CALLBACK_PATH, LINEAR_OUTCOMES, LINEAR_WORDS } from "./linear-connect.js";
+export { LINEAR_LINK_LANDING, LINEAR_LINK_OUTCOMES, LINEAR_LINK_WORDS } from "./linear-link.js";
 export { SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_ROUTES, SETUP_CHECKLIST_WORDS, SETUP_HOST_CODE_WORDS, SETUP_HOST_WORDS, checklistAnswer, environmentReady, hostDecideBody, hostRefusal, projectSetupStatusOf, readEnvironmentReady, setupRefusal, skipBody, withEnvironmentFact, withModelCallFact } from "./setup-checklist-routes.js";
 export { LIFECYCLE_ANSWERS, LIFECYCLE_WORDS, PROJECT_LIFECYCLE_ROUTES, lifecycleBody, lifecycleRefusal } from "./project-lifecycle-routes.js";
 export { WIKI_CORRECTION_ANSWERS, WIKI_CORRECTION_ROUTES, WIKI_CORRECTION_WORDS, acknowledgedAnswer, correctionsAnswer, disputedAnswer, gapsAnswer, markedAnswer, noteAddedAnswer, suggestedAnswer, wikiCorrectionRefusal } from "./wiki-corrections-routes.js";

@@ -24,9 +24,10 @@ export const metaHeader = (count: number): string => "Behind the scenes (" + Str
 export function groupActivity(items: readonly SessionActivityItem[], critics: ReadonlySet<string>): ActivityEntry[] {
  const metaOf = new Map<string, MetaItem[]>();
  for (const item of items) if (isMetaItem(item, critics.has(item.operationId))) metaOf.set(item.operationId, [...(metaOf.get(item.operationId) ?? []), item]);
- const entries: ActivityEntry[] = [], placed = new Set<string>();
+ const entries: ActivityEntry[] = [], placed = new Set<string>(), stale = staleStepItems(items);
  let lastStep: string | undefined;
  for (const item of items) {
+  if (stale.has(item)) continue;
   if (isMetaItem(item, critics.has(item.operationId))) {
    const all = metaOf.get(item.operationId)!;
    if (all.length < 2) entries.push({ kind: "item", item });
@@ -41,4 +42,18 @@ export function groupActivity(items: readonly SessionActivityItem[], critics: Re
   entries.push({ kind: "item", item });
  }
  return entries;
+}
+
+const OPEN_STATUS = new Set(["accepted", "queued", "running", "pending", "starting"]);
+/** The step headers a later header of the same step has replaced while they still said "waiting to start" or "running": they would read as live beside the step's own "done". */
+function staleStepItems(items: readonly SessionActivityItem[]): ReadonlySet<SessionActivityItem> {
+ const stale = new Set<SessionActivityItem>(), later = new Set<string>();
+ for (let index = items.length - 1; index >= 0; index -= 1) {
+  const item = items[index]!;
+  if (item.kind !== "step") continue;
+  const key = item.operationId + "\u0000" + stepWords(item.label).toLowerCase();
+  if (item.status !== undefined && OPEN_STATUS.has(item.status.trim().toLowerCase()) && later.has(key)) stale.add(item);
+  later.add(key);
+ }
+ return stale;
 }

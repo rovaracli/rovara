@@ -296,7 +296,7 @@ it("FEED-WORDS-1202 writes the feed's step and status lines in plain words", asy
  f.close();
 });
 
-it("FEED-WORDS-1202 folds a plan's raw JSON behind 'Show the plan as data' and keeps the prose around it", async () => {
+it("FEED-WORDS-1202 leaves a plan's raw JSON and its label out of the feed and keeps the prose around it", async () => {
  const plan = "I wrote the plan.\n\n```agentx-plan\n{\n  \"schemaVersion\": 1,\n  \"claims\": []\n}\n```\n\nIt has no claims yet.";
  const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "message", plan)] });
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
@@ -304,7 +304,6 @@ it("FEED-WORDS-1202 folds a plan's raw JSON behind 'Show the plan as data' and k
  expect(log.textContent).toContain("I wrote the plan.");
  expect(log.textContent).toContain("It has no claims yet.");
  expect(log.textContent).not.toContain("schemaVersion");
- fireEvent.click(within(log).getByRole("button", { name: "Show the plan as data" }));
- expect(log.textContent).toContain("schemaVersion");
+ expect(log.textContent).not.toContain("Show the plan as data");
  f.close();
 });

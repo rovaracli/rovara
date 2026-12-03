@@ -21,6 +21,8 @@ export const CONNECT_DEFAULT_BACK = "/app/onboard";
 export interface ConnectPending {
   provider: ConnectProvider;
   kind: "state" | "result";
+  /** kind state only. `link`: the person's own account link (linear-link.ts), whose return the callback hands to that module; absent: the company's connect. */
+  flow?: "link";
   /** sha256 of this sign-in's cookie key. */
   session: string;
   developerId: string;
@@ -70,7 +72,7 @@ export interface ConnectFlowDeps {
 }
 
 /** What the callback found: the person's sign-in and the binding's page, or why it refused (a reason word for the log only). */
-export type Bound = { ok: true; session: CodeSession; sessionCookie: string; back: string; state: string } | { ok: false; reason: "no_binding" | "session" | "state" };
+export type Bound = { ok: true; session: CodeSession; sessionCookie: string; back: string; state: string; flow?: "link" } | { ok: false; reason: "no_binding" | "session" | "state"; flow?: "link" };
 
 export function createConnectFlow(deps: ConnectFlowDeps) {
   const { provider } = deps;
@@ -81,12 +83,12 @@ export function createConnectFlow(deps: ConnectFlowDeps) {
     clearCookie: cookie("", 0),
     landing: (back: string, word: string) => `${back}?${provider}=${word}`,
 
-    /** Binds Code's state to this browser and this sign-in; answers the cookie to set. */
-    async bind(session: CodeSession, sessionCookie: string, state: string, back: string): Promise<string> {
+    /** Binds Code's state to this browser and this sign-in; answers the cookie to set. `flow: "link"` marks the person's own account link (same cookie, same callback). */
+    async bind(session: CodeSession, sessionCookie: string, state: string, back: string, flow?: "link"): Promise<string> {
       const binder = randomBytes(32).toString("base64url");
       await deps.store.putPending(connectStateKey(provider, binder), {
         verifier: "", returnTo: back, at: nowMs(),
-        connect: { provider, kind: "state", session: sessionBinding(provider, sessionCookie), developerId: session.access.developerId, stateHash: sha256(state), back },
+        connect: { provider, kind: "state", ...(flow === undefined ? {} : { flow }), session: sessionBinding(provider, sessionCookie), developerId: session.access.developerId, stateHash: sha256(state), back },
       });
       return cookie(binder, CONNECT_TTL_MS / 1000);
     },
@@ -101,14 +103,16 @@ export function createConnectFlow(deps: ConnectFlowDeps) {
       const binding = kept?.connect;
       if (kept === undefined || binding === undefined || binding.provider !== provider || binding.kind !== "state" || nowMs() - kept.at > CONNECT_TTL_MS
         || connectBack(binding.back) === undefined) return { ok: false, reason: "no_binding" };
+      // The binding is known here, so a refusal below can still say which flow it was (a link lands on the Account page, not on onboarding).
+      const flow = binding.flow === "link" ? { flow: "link" as const } : {};
       const session = sessionCookie === undefined ? undefined : await deps.store.get(sessionCookie);
       if (session === undefined || sessionCookie === undefined || !sameDigest(binding.session, sessionBinding(provider, sessionCookie)) || session.access.developerId !== binding.developerId) {
-        return { ok: false, reason: "session" };
+        return { ok: false, reason: "session", ...flow };
       }
       const states = query.getAll("state");
       const state = states.length === 1 ? states[0]! : undefined;
-      if (state === undefined || !CONNECT_SECRET.test(state) || binding.stateHash === undefined || !sameDigest(binding.stateHash, sha256(state))) return { ok: false, reason: "state" };
-      return { ok: true, session, sessionCookie, back: binding.back, state };
+      if (state === undefined || !CONNECT_SECRET.test(state) || binding.stateHash === undefined || !sameDigest(binding.stateHash, sha256(state))) return { ok: false, reason: "state", ...flow };
+      return { ok: true, session, sessionCookie, back: binding.back, state, ...flow };
     },
 
     /** Keeps an outcome for this sign-in (sealed, single use, ten minutes from `at`). */

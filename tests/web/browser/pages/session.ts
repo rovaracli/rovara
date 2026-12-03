@@ -22,7 +22,7 @@ export class NewSessionPage {
     this.project = page.getByRole("combobox", { name: /^Project: /u });
     this.machine = page.getByRole("combobox", { name: /^Machine: /u });
     this.request = page.getByRole("textbox", { name: "What should Rovara Code do?" });
-    this.start = page.getByRole("button", { name: "Start session", exact: true });
+    this.start = page.getByRole("button", { name: /^Start(?: session|,)/u });
   }
 
   async selectProject(name: string): Promise<void> {

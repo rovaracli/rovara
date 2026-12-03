@@ -173,6 +173,7 @@ export function CompanySettingsReadScreen() {
       <div><h3>Now, and still in force</h3>{!settings.instructionsKnown || settings.instructions.length === 0 ? rules : <RuleList rules={settings.instructions} compareTo={pending.instructions} onlyHere="removed" />}</div>
       <div><h3>If approved</h3>{pending.instructions.length === 0 ? <p>No rules were returned in the pending change.</p> : <RuleList rules={pending.instructions} {...(settings.instructionsKnown ? { compareTo: settings.instructions, onlyHere: "added" as const } : {})} />}</div>
      </div>
+     {pending.lessonsOn === true && (settings.raw["featureGates"] as Record<string, unknown> | undefined)?.["lessons"] !== true && <p data-testid="pending-lessons-on">This change switches Lessons on for the company: Rovara learns from finished tasks and suggests team lessons.</p>}
      <Facts><Fact label="Proposed by">{mine ? "You" : "Another admin"}</Fact></Facts>
      <div className="rv-car-actions">
       {!mine && <Button variant="primary" busy={actions.busy} disabled={actions.checking} onClick={() => { void actions.decide(pending.changeId, "approve"); }}>Approve this change</Button>}

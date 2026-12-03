@@ -29,6 +29,13 @@ export class ConnectPage {
   readonly linearConnect: Locator;
   readonly linearConnected: Locator;
   readonly linearRefused: Locator;
+  /** Account's "Your Linear account" row (the person's own link) and the Connections card's "People linked". */
+  readonly linearLinkConnect: Locator;
+  readonly linearLinkNotice: Locator;
+  readonly linearDisplay: Locator;
+  readonly linearUnlink: Locator;
+  readonly linearPeople: Locator;
+  readonly linearPeopleCount: Locator;
   readonly teamSelect: Locator;
   readonly teamSave: Locator;
   readonly team: Locator;
@@ -57,6 +64,12 @@ export class ConnectPage {
     this.linearConnect = page.getByTestId("linear-connect");
     this.linearConnected = page.getByTestId("linear-connected");
     this.linearRefused = page.getByTestId("linear-refused-message");
+    this.linearLinkConnect = page.getByRole("button", { name: "Connect your Linear account" });
+    this.linearLinkNotice = page.getByTestId("linear-link-notice");
+    this.linearDisplay = page.getByTestId("linear-display");
+    this.linearUnlink = page.getByRole("button", { name: "Unlink your Linear account" });
+    this.linearPeople = page.getByTestId("linear-people");
+    this.linearPeopleCount = page.getByTestId("linear-people-count");
     this.teamSelect = page.getByLabel("Linear team");
     this.teamSave = page.getByTestId("linear-team-save");
     this.team = page.getByTestId("linear-team");

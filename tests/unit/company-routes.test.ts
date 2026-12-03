@@ -943,6 +943,21 @@ describe("a sole owner/admin loosens alone (DEC 254zzz79 (2))", () => {
     expect(w.log).toContainEqual(expect.objectContaining({ event: "cloud.company_settings_changed", companyId: B, version: 2, loosening: true, selfApproved: true }));
   });
 
+  it("the Lessons switch: a sole admin's own turn-on applies at once, audited as a lessons change and a self-approval; off is audited as a lessons change", async () => {
+    const audit = new LocalCloudAuditStore(undefined, {});
+    const w = world({ audit });
+    const dan = await w.signIn("dan", 10);
+    const read = (await w.call(dan, "GET", "/org/settings")).body as unknown as { version: number; settings: CompanySettings };
+    const on = await w.call(dan, "PUT", "/org/settings", { expectedVersion: read.version, settings: { ...read.settings, featureGates: { ...read.settings.featureGates, lessons: true } } });
+    expect(on.status).toBe(200);
+    expect(((await w.store.settings(B))!.settings as CompanySettings).featureGates).toEqual({ lessons: true });
+    const off = await w.call(dan, "PUT", "/org/settings", { expectedVersion: read.version + 1, settings: { ...read.settings, featureGates: { lessons: false } } });
+    expect(off.status).toBe(200);
+    const rows = (await audit.read(B, { max: 50 })).rows.filter((row) => row.action === "company.rules.changed").map((row) => ({ subject: row.subject, detail: row.detail ?? "" }));
+    expect(rows).toEqual(expect.arrayContaining([{ subject: "feature_gate:lessons", detail: `lessons on; ${SELF}` }, { subject: "feature_gate:lessons", detail: "lessons off" }]));
+    expect(rows).toHaveLength(2);
+  });
+
   it("a tightening change is not a self-approval: no audit line, whoever the admin is", async () => {
     const audit = new LocalCloudAuditStore(undefined, {});
     const w = world({ audit });

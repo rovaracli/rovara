@@ -245,7 +245,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
      onChange={event => { setText(event.currentTarget.value);setNotesEpoch(epoch => epoch + 1);setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
-    {isCode && projectAllowsStart && <Fieldset legend="How should Rovara run it?" disabled={locked} data-testid="start-path" variant="unstyled" p={0} m={0}>
+    {/* The choice is on the page from the start, before a project is picked (then it only waits): a start box with no Quick or Full left people unsure what Start would do. */}
+    {isCode && (projectAllowsStart || (page && projects.isSuccess && project === undefined && !noProject)) && <Fieldset legend="How should Rovara run it?" disabled={locked || !projectAllowsStart} data-testid="start-path" variant="unstyled" p={0} m={0}>
      <Radio.Group name={pathName} value={shownPath} onChange={value => { setChosen(value === "full" ? "full" : "quick");setOffer(undefined);setReviewPath(undefined); }}>
       {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks, and the whole page then fails to draw. */}
       <Flex wrap="wrap" gap="xs">
@@ -258,7 +259,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
      <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
-     {page
+     {page && upTo === undefined
       ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
        aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
       // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.

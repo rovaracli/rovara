@@ -123,6 +123,63 @@ describe("Learning AI key: the learning cap and why lessons are paused", () => {
   });
 });
 
+describe("The Lessons switch: the company-settings write, the company's second-person rule, and the audit", () => {
+  const lessons = async (w: ReturnType<typeof world>, who: string, on: boolean) => {
+    const read = await w.call(who, "GET", "/org/settings");
+    const settings = (read.body as unknown as { settings: { featureGates: Record<string, boolean> } }).settings;
+    return w.call(who, "PUT", "/org/settings", { expectedVersion: (read.body as unknown as { version: number }).version, settings: { ...settings, featureGates: { ...settings.featureGates, lessons: on } } });
+  };
+  const records = async (w: ReturnType<typeof world>) => (await w.audit.read(A, { max: 50 })).rows.filter((r) => r.action.startsWith("company.")).map((r) => ({ action: r.action, subject: r.subject, detail: r.detail ?? "" })).sort((a, b) => a.action.localeCompare(b.action));
+
+  it("turning lessons on waits for a second admin (202, nothing applied), the card's read says so, and the approval applies it and is audited as a lessons change", async () => {
+    const w = world({ company: true });
+    const ada = await w.signIn("ada", 30), oz = await w.signIn("oz", 30);
+    const proposed = await lessons(w, ada, true);
+    expect(proposed.status).toBe(202);
+    const changeId = (proposed.body as unknown as { pending: { changeId: string } }).pending.changeId;
+    // Not applied: the Lessons card reads lessons off, with the waiting change named.
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ lessonsOn: false, lessonsPending: true, pausedNow: expect.arrayContaining(["lessons_off"]) as unknown });
+    // The proposer cannot approve their own change while another admin exists; the other admin can.
+    expect((await w.call(ada, "POST", `/org/settings/pending/${changeId}/approve`, {})).status).toBe(403);
+    expect((await w.call(oz, "POST", `/org/settings/pending/${changeId}/approve`, {})).status).toBe(200);
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ lessonsOn: true, lessonsPending: false });
+    expect(await records(w)).toEqual([
+      { action: "company.rules.changed", subject: `change:${changeId}`, detail: "lessons on" },
+      { action: "company.rules.proposed", subject: `change:${changeId}`, detail: "" },
+    ]);
+  });
+
+  it("turning lessons off applies at once (a tightening needs nobody) and the audit line names the gate", async () => {
+    const w = world({ company: true });
+    await w.setCompanySettings(A, (s) => { s.featureGates["lessons"] = true; });
+    const ada = await w.signIn("ada", 30);
+    const off = await lessons(w, ada, false);
+    expect(off.status).toBe(200);
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ lessonsOn: false, lessonsPending: false });
+    expect(await records(w)).toEqual([{ action: "company.rules.changed", subject: "feature_gate:lessons", detail: "lessons off" }]);
+  });
+
+  it("a member cannot write the gate, and a stale version is refused without changing it", async () => {
+    const w = world({ company: true });
+    const cal = await w.signIn("cal", 30), ada = await w.signIn("ada", 30);
+    const settings = (await w.call(ada, "GET", "/org/settings")).body.settings as object;
+    expect((await w.call(cal, "PUT", "/org/settings", { expectedVersion: 0, settings: { ...settings, featureGates: { lessons: true } } })).status).toBe(403);
+    const stale = await w.call(ada, "PUT", "/org/settings", { expectedVersion: 7, settings: { ...settings, featureGates: { lessons: false } } });
+    expect(stale.status).toBe(409);
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ lessonsOn: false });
+    expect(await records(w)).toEqual([]);
+  });
+
+  it("a waiting change that does not turn lessons on is not shown as lessons waiting", async () => {
+    const w = world({ company: true });
+    const ada = await w.signIn("ada", 30);
+    const read = await w.call(ada, "GET", "/org/settings");
+    const settings = (read.body as unknown as { settings: { instructions: unknown[] } }).settings;
+    expect((await w.call(ada, "PUT", "/org/settings", { expectedVersion: 0, settings: { ...settings, instructions: [{ text: "Be kind.", priority: "required" }] } })).status).toBe(202);
+    expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ lessonsOn: false, lessonsPending: false });
+  });
+});
+
 describe("Learning AI key: a key PUT is observable, and a wrong-provider key is refused before anything is saved", () => {
   it("a connect and a replace each answer a revision above the one sent, and a later read reports that same revision", async () => {
     const w = world();

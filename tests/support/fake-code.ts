@@ -145,7 +145,9 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const githubTickets = new Map<string, { developerId: string; spent: boolean }>();
   const githubBound = new Map<number, { accountLogin: string; connectedAt: string; by: Person }>();
   // Guided onboarding PR 11 (Code PRs #836, #840, #838): single-use Slack and Linear states, the company's workspace, channel links and Linear team picks.
-  const connectStates = new Map<string, { developerId: string; spent: boolean; provider: "slack" | "linear" }>();
+  const connectStates = new Map<string, { developerId: string; spent: boolean; provider: "slack" | "linear" | "linear-link" }>();
+  /** Code's person-link rows for Linear (linear-account-link-routes.ts), by the member's id: the Linear name and when they linked. */
+  const linearLinks = new Map<string, { display: string; accountId: string; linkedAt: string }>();
   let slackWorkspace: { teamId: string; teamName: string; connectedAt: string; by: Person } | undefined;
   const slackLinks = new Map<string, string>();
   const slackChannels = [{ id: "CGENERAL1", name: "general", isPrivate: false }, { id: "CWEBDEV01", name: "web-dev", isPrivate: false }, { id: "GPRIVATE1", name: "private-team", isPrivate: true }];
@@ -588,6 +590,42 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (project(name) === undefined) return failure(404, "NOT_FOUND", "project not found");
     if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin, or the project's admin, can choose its Linear team.");
     if (linearWorkspace === undefined) return failure(409, "LINEAR_NOT_CONNECTED", "Linear isn't connected for this company. A company owner or admin can connect it in Company settings, Connections.");
+    return undefined;
+  };
+  /** Code's `GET/POST/DELETE /v1/dev/me/tracker-accounts/linear[/link[/claim]]` and the admin's `/v1/dev/company/linear/people[/{id}]`, with Code's rules: the single-use state, the same person, first link wins, admins only list and remove. */
+  const LINEAR_ME = "/v1/dev/me/tracker-accounts/linear", LINEAR_PEOPLE = "/v1/dev/company/linear/people";
+  const linearLinkAnswer = (method: string, pathname: string, person: Person, body: Record<string, unknown>): { status?: number; body: unknown } | undefined => {
+    const connected = linearWorkspace !== undefined;
+    if (pathname === LINEAR_ME && method === "GET") {
+      const mine = linearLinks.get(person.developerId);
+      return { body: mine === undefined ? { connected, linked: false } : { connected, linked: true, display: mine.display, linkedAt: mine.linkedAt } };
+    }
+    if (pathname === LINEAR_ME && method === "DELETE") return { body: { unlinked: linearLinks.delete(person.developerId) } };
+    if (pathname === `${LINEAR_ME}/link` && method === "POST") {
+      if (linearWorkspace === undefined) return failure(409, "LINEAR_NOT_CONNECTED", "Linear isn't connected for this company. A company owner or admin can connect it in Company settings, Connections.");
+      const state = randomBytes(32).toString("base64url");
+      connectStates.set(state, { developerId: person.developerId, spent: false, provider: "linear-link" });
+      const authorize = new URL("https://linear.app/oauth/authorize");
+      for (const [key, value] of Object.entries({ client_id: "fakelinearclient", redirect_uri: linearRedirectUri, response_type: "code", scope: "read", state, actor: "user", prompt: "consent", code_challenge: "c".repeat(43), code_challenge_method: "S256" })) authorize.searchParams.set(key, value);
+      return { body: { state, expiresAt: new Date(now().getTime() + 600_000).toISOString(), authorizeUrl: authorize.toString() } };
+    }
+    if (pathname === `${LINEAR_ME}/link/claim` && method === "POST") {
+      const kept = typeof body["state"] === "string" ? connectStates.get(body["state"]) : undefined;
+      if (kept === undefined || kept.spent || kept.developerId !== person.developerId || kept.provider !== "linear-link" || body["code"] !== FAKE_LINEAR_CODES.connected) return failure(403, "LINK_START_AGAIN", "Start again from Rovara.");
+      kept.spent = true;
+      const accountId = `lin-${person.key}`;
+      for (const [owner, link] of linearLinks) if (link.accountId === accountId && owner !== person.developerId) return failure(409, "EXTERNAL_ACCOUNT_TAKEN", "This Linear account is already connected to another member of your company.");
+      const mine = linearLinks.get(person.developerId);
+      if (mine !== undefined && mine.accountId !== accountId) return failure(409, "EXTERNAL_ACCOUNT_LINK_EXISTS", "You already have a Linear account connected. Disconnect it first.");
+      if (mine === undefined) linearLinks.set(person.developerId, { display: `${person.name} (Linear)`, accountId, linkedAt: iso() });
+      return { body: { status: "linked" as const, alreadyLinked: mine !== undefined, account: { display: `${person.name} (Linear)` } } };
+    }
+    const removing = /^\/v1\/dev\/company\/linear\/people\/([a-f0-9]{64})$/u.exec(pathname);
+    if ((pathname === LINEAR_PEOPLE && method === "GET") || (removing !== null && method === "DELETE")) {
+      if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can see or remove Linear links.");
+      if (removing !== null) return { body: { unlinked: linearLinks.delete(removing[1]!) } };
+      return { body: { connected, people: [...linearLinks].map(([personId, link]) => ({ personId, name: [PRIYA, SAM, ZED].find((one) => one.developerId === personId)?.name, display: link.display, linkedAt: link.linkedAt })) } };
+    }
     return undefined;
   };
   const roleIn = (person: Person, name: string) => project(name)?.members.get(person.developerId);
@@ -1652,6 +1690,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if (linearWorkspace === undefined) return failure(409, "LINEAR_NOT_CONNECTED", "Linear isn't connected for this company. A company owner or admin can connect it in Company settings, Connections.");
       const name = linearWorkspace.name;
       linearWorkspace = undefined;
+      linearLinks.clear();
       const projects = [...linearPicks.keys()];
       linearPicks.clear();
       return { body: { status: "disconnected" as const, workspaceName: name, projects } };
@@ -2483,6 +2522,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = environmentAnswer(method, url.pathname, url.searchParams, who, parsed);
           if (answered !== undefined) return send(answered.status, answered.body);
+        }
+        if (url.pathname === LINEAR_ME || url.pathname.startsWith(`${LINEAR_ME}/`) || url.pathname === LINEAR_PEOPLE || url.pathname.startsWith(`${LINEAR_PEOPLE}/`)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: Record<string, unknown> = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw) as Record<string, unknown>; } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = linearLinkAnswer(method, url.pathname, who, parsed);
+          if (answered !== undefined) return send(answered.status ?? 200, answered.body);
         }
         // Code serves its decision cards on its own `/v1/app/decisions...` (core host, L4-MF1); the contract rows still carry the historical `/v1/dev/client/decisions...`, which real Code never served and
         // Cloud no longer asks. The fake answers the real path with the same cards, and the contract path too (the "answers every route in the contract" test reads the rows as they are); a spec that wants to

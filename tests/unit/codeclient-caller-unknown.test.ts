@@ -73,6 +73,7 @@ describe("unknown writes survive audited adapters (review F1)", () => {
     ["/slack/install", {}, "POST"], ["/slack/disconnect", {}, "POST"],
     ["/linear/connect", {}, "POST"], ["/linear", {}, "DELETE"],
     ["/me/github/link", {}, "POST"], ["/me/github", {}, "DELETE"],
+    ["/me/linear/link", {}, "POST"], ["/me/linear", {}, "DELETE"], [`/company/linear/people/${"a".repeat(64)}`, {}, "DELETE"],
     ["/me/sign-ins/github", {}, "DELETE"],
     ["/me/lessons-slack", { optOut: true }, "PUT"],
     ["/projects/payments/intake/updates", { requestId: ID, settings: { comments: true, changeStatus: false, statuses: {} } }, "PUT"],

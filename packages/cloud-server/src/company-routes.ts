@@ -18,7 +18,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CodeError } from "./code-client.js";
 import { COMPANY_NAME_FALLBACK, companyCaller, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
-import { canonical, COMPANY_SETTINGS_LIMITS, loosens, plainObject, settingsDecision, validateCompanySettings } from "./company-settings.js";
+import { canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, validateCompanySettings } from "./company-settings.js";
 import {
   CompanyStoreConflict, INVITE_DAYS, OPEN_INVITES_MAX, PENDING_CHANGE_DAYS, companySettings,
   type CompanyStore, type InviteRecord, type PendingSettingsChange,
@@ -108,6 +108,12 @@ async function audited(context: RouteContext, who: Caller, action: CloudAuditAct
   }
 }
 
+/** The audit line's detail: a one-gate change says which gate and which way ("lessons on"), and a self-approval by the company's only admin says so. */
+function auditDetail(gate: { gate: string; on: boolean } | undefined, selfApproved: boolean): string | undefined {
+  const parts = [...(gate === undefined ? [] : [`${gate.gate} ${gate.on ? "on" : "off"}`]), ...(selfApproved ? [SELF_APPROVED_ONLY_ADMIN] : [])];
+  return parts.length === 0 ? undefined : parts.join("; ");
+}
+
 function pendingView(change: PendingSettingsChange) {
   return { changeId: change.changeId, settings: change.settings, baseVersion: change.baseVersion, proposedBy: change.proposedBy, proposedAt: change.proposedAt, expiresAt: change.expiresAt };
 }
@@ -174,7 +180,8 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
     throw error;
   }
   log(who, { event: "cloud.company_settings_changed", version, loosening, ...(alone ? { selfApproved: true } : {}) });
-  await audited(context, who, canonical(next.budgets) === canonical(current.settings.budgets) ? "company.rules.changed" : "company.budget.changed", undefined, alone ? SELF_APPROVED_ONLY_ADMIN : undefined);
+  const gate = gateChange(current.settings, next);
+  await audited(context, who, canonical(next.budgets) === canonical(current.settings.budgets) ? "company.rules.changed" : "company.budget.changed", gate === undefined ? undefined : `feature_gate:${gate.gate}`, auditDetail(gate, alone));
   return ok({ companyId: who.companyId, version, settings: next });
 }
 
@@ -206,7 +213,7 @@ async function approveChange(context: RouteContext): Promise<RouteAnswer> {
     throw error;
   }
   log(who, { event: "cloud.company_settings_approved", changeId, version, proposedBy: change.proposedBy, ...(own ? { selfApproved: true } : {}) });
-  await audited(context, who, canonical(read.settings.budgets) === canonical(current.settings.budgets) ? "company.rules.changed" : "company.budget.changed", `change:${changeId}`, own ? SELF_APPROVED_ONLY_ADMIN : undefined);
+  await audited(context, who, canonical(read.settings.budgets) === canonical(current.settings.budgets) ? "company.rules.changed" : "company.budget.changed", `change:${changeId}`, auditDetail(gateChange(current.settings, read.settings), own));
   return ok({ companyId: who.companyId, version, settings: read.settings });
 }
 

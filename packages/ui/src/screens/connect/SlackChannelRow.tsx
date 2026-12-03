@@ -18,6 +18,16 @@ interface Props { project: string; mode: Mode; canEdit: boolean; skipped?: boole
 /** The state a checklist shows for this row: done (linked), optional (not linked), skipped (the caller's "Set up later"). */
 export type SlackRowState = "done" | "optional" | "skipped";
 
+/** The warning a shared channel shows before it can be linked (the company owner or admin's explicit opt-in). */
+const SHARED_WARNING = "This channel is shared with people outside your company. They can read Rovara's replies here. Confirm to link it.";
+const sharedLabel = " (shared with another company)";
+
+/** "Shared channel. Confirmed by <name> on <date>." with whatever of the name and the date Code gave. */
+function confirmedWords(who?: string, at?: string): string {
+ const when = at === undefined || Number.isNaN(Date.parse(at)) ? undefined : new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+ return `Shared channel.${who === undefined && when === undefined ? "" : ` Confirmed${who === undefined ? "" : ` by ${who}`}${when === undefined ? "" : ` on ${when}`}.`}`;
+}
+
 /** A pasted channel id (C… or G…), or a Slack channel link (…/archives/C…): the id it names, else undefined. */
 export function pastedChannelId(text: string): string | undefined {
  const value = text.trim();
@@ -25,13 +35,13 @@ export function pastedChannelId(text: string): string | undefined {
  return /^https:\/\/[^\s/]+\/archives\/([CG][A-Z0-9]{2,31})(?:[/?#]\S*)?$/u.exec(value)?.[1];
 }
 
-type Channel = { id: string; name: string; isPrivate: boolean; linked?: true | undefined; linkedProject?: string | undefined };
+type Channel = { id: string; name: string; isPrivate: boolean; shared?: true | undefined; linked?: true | undefined; linkedProject?: string | undefined };
 const otherProject = (channel: Channel, project: string) => channel.linked === true && channel.linkedProject !== project;
-const optionOf = (channel: Channel, project: string) => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${otherProject(channel, project) ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: otherProject(channel, project) });
+const optionOf = (channel: Channel, project: string) => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.shared === true ? sharedLabel : ""}${otherProject(channel, project) ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: otherProject(channel, project) });
 
 function ChannelPicker({ project, current, onDone, onCancel }: { project: string; current?: string; onDone: () => void; onCancel?: () => void }) {
  const api = useIntegrationsApi(), query = useQueryClient();
- const [chosen, setChosen] = useState<string>(), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string }>();
+ const [chosen, setChosen] = useState<string>(), [chosenShared, setChosenShared] = useState(false), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string; confirmShared: boolean }>();
  // Pages are appended, never replaced. The list is dropped when the picker closes (gcTime 0) so a reopened picker shows each channel's current link.
  const pages = useInfiniteQuery({ queryKey: ["slack", "channels", project, "pages"], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => api.slackChannels(project, pageParam), getNextPageParam: last => last.nextCursor, retry: false, gcTime: 0, refetchOnWindowFocus: false });
  const loaded = useMemo(() => { const seen = new Map<string, Channel>();for (const one of pages.data?.pages ?? []) for (const channel of one.channels) if (!seen.has(channel.id)) seen.set(channel.id, channel);return [...seen.values()]; }, [pages.data]);
@@ -40,11 +50,11 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
  const searching = needle !== "" && pasted === undefined, readPages = pages.data?.pages.length ?? 0, hasMore = pages.hasNextPage, fetching = pages.isFetchingNextPage, failedMore = pages.isFetchNextPageError, loadMore = pages.fetchNextPage;
  // A search keeps reading pages until one channel matches or the list ends (Code filters each Slack page, so a page may hold only a few channels, or none: the page count is what re-runs this).
  useEffect(() => { if (searching && shown.length === 0 && hasMore && !fetching && !failedMore) void loadMore(); }, [searching, shown.length, readPages, hasMore, fetching, failedMore, loadMore]);
- async function link(channelId: string, check: boolean) {
+ async function link(channelId: string, check: boolean, confirmShared = false) {
   setBusy(true);setError(undefined);
   try {
-   const answer = await api.linkChannel(project, channelId, check);
-   if (answer.status === "invite_needed") { setInvite({ id: channelId, message: answer.message });return; }
+   const answer = await api.linkChannel(project, channelId, check, confirmShared);
+   if (answer.status === "invite_needed") { setInvite({ id: channelId, message: answer.message, confirmShared });return; }
    if (typeof answer.channel.name === "string") rememberChannelName(query, project, channelId, answer.channel.name);
    setInvite(undefined);void query.invalidateQueries({ queryKey: ["slack", "project-channel", project] });onDone();
   } catch (e) { setError(e instanceof Error ? e.message : "Slack could not be checked just now; try again."); }
@@ -59,20 +69,23 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
  return <div className="rv-connect-picker" data-testid="slack-channel-picker">
   <TextField label="Find a channel" hint="Type part of its name, or paste its id (starts with C or G) or its Slack link." value={search} onChange={event => setSearch(event.target.value)} placeholder="Search channels" autoComplete="off" data-testid="slack-channel-search" />
   {pasted !== undefined && <>
-   <Button data-testid="slack-channel-use-id" disabled={pastedTaken} onClick={() => { setChosen(pasted);setInvite(undefined); }}>{pastedKnown === undefined ? `Use channel ${pasted}` : `Use ${channelLabel(pasted, pastedKnown.name)}`}</Button>
+   <Button data-testid="slack-channel-use-id" disabled={pastedTaken} onClick={() => { setChosen(pasted);setChosenShared(pastedKnown?.shared === true);setInvite(undefined); }}>{pastedKnown === undefined ? `Use channel ${pasted}` : `Use ${channelLabel(pasted, pastedKnown.name)}`}</Button>
    {pastedTaken && <p data-testid="slack-channel-taken">That channel is linked to {pastedKnown.linkedProject ?? "another project"}. Unlink it there first.</p>}
   </>}
-  <Select label="Slack channel" value={value} onValueChange={next => { setChosen(next);setInvite(undefined); }} options={options} placeholder="Pick a channel" />
+  <Select label="Slack channel" value={value} onValueChange={next => { setChosen(next);setChosenShared(loaded.find(channel => channel.id === next)?.shared === true);setInvite(undefined); }} options={options} placeholder="Pick a channel" />
   {searching && (fetching || (shown.length === 0 && hasMore && !failedMore)) && <p role="status" data-testid="slack-channels-loading">Loading more…</p>}
   {searching && shown.length === 0 && !hasMore && !fetching && <p role="status" data-testid="slack-channels-no-match">No channel named <strong><VisibleText text={search.trim()} /></strong> in the list. A private channel shows once Rovara is invited; or paste the channel's id or Slack link above.</p>}
   {failedMore && <p role="alert" data-testid="slack-channels-more-error">Couldn't load more channels just now.</p>}
   {hasMore && <Button data-testid="slack-channels-more" busy={fetching} onClick={() => { void loadMore(); }}>More channels</Button>}
   <div className="rv-connect-actions">
-   <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-channel-link" onClick={() => { if (chosen !== undefined) void link(chosen, false); }}>Link channel</Button>
+   {chosenShared
+    ? <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-shared-confirm" onClick={() => { if (chosen !== undefined) void link(chosen, false, true); }}>Link shared channel</Button>
+    : <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-channel-link" onClick={() => { if (chosen !== undefined) void link(chosen, false); }}>Link channel</Button>}
    {onCancel !== undefined && <Button onClick={onCancel}>Cancel</Button>}
   </div>
+  {chosenShared && chosen !== current && <p role="alert" data-testid="slack-shared-warning"><VisibleText text={SHARED_WARNING} /></p>}
   <p className="rv-connect-note">Or type <code>/rovara link {project}</code> in the channel.</p>
-  {invite !== undefined && <div role="status" data-testid="slack-invite-needed"><p><VisibleText text={invite.message} /></p><Button variant="primary" busy={busy} data-testid="slack-channel-check" onClick={() => { void link(invite.id, true); }}>Check</Button></div>}
+  {invite !== undefined && <div role="status" data-testid="slack-invite-needed"><p><VisibleText text={invite.message} /></p><Button variant="primary" busy={busy} data-testid="slack-channel-check" onClick={() => { void link(invite.id, true, invite.confirmShared); }}>Check</Button></div>}
   {error !== undefined && <p role="alert" data-testid="slack-channel-error"><VisibleText text={error} /></p>}
  </div>;
 }
@@ -103,6 +116,7 @@ export function SlackChannelRow({ project, mode, canEdit, skipped = false, onSki
  </>);
  if (channelId !== undefined && !editing) return wrap(<>
   <p role="status" data-testid="slack-channel-linked">Linked to <strong><VisibleText text={channelLabel(channelId, name)} /></strong>.</p>
+  {linked.data.channels[0]?.shared === true && <p data-testid="slack-channel-shared"><VisibleText text={confirmedWords(linked.data.channels[0].confirmedByName, linked.data.channels[0].confirmedAt)} /></p>}
   {canEdit && <div className="rv-connect-actions"><Button data-testid="slack-channel-change" onClick={() => { setEditing(true);setNote(undefined); }}>Change</Button><Button busy={busy} data-testid="slack-channel-remove" onClick={() => { void unlink(); }}>Remove</Button></div>}
   {error !== undefined && <p role="alert" data-testid="slack-channel-error"><VisibleText text={error} /></p>}
  </>);

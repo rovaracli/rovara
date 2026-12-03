@@ -22,6 +22,7 @@ import { HeldConnection } from "../ai-spending/HeldConnection.js";
 import { useProductAiSend } from "../product-ai/ProductAiScreen.js";
 import { Vertex } from "../product-ai/Vertex.js";
 import { isVertexRefusalReason } from "../product-ai/vertex-guide.js";
+import { LessonsSwitch } from "./LessonsSwitch.js";
 
 const reader = { parse: readLearningAi };
 const PAYER_SOURCE: Partial<Record<LearningProvider, AgentAiSource>> = { anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key" };
@@ -69,6 +70,7 @@ function Settings({ settings, reload, choice }: { settings: LearningAiRead; relo
    notice={provider === noticeCard && !change.held ? notice : undefined} held={<HeldConnection change={change} checkLabel={provider === "gemini" ? "Check Gemini key" : `Check ${LEARNING_PROVIDER_LABELS[provider].replace(" (agents only)", "")} key`} showNotice={provider === noticeCard} />} />)}
   {(choice === undefined || choice === "vertex") && <VertexAccount settings={settings} reload={reload} />}
   <AdminSection title="Lessons" note={settings.pausedNow.length === 0 ? "No pause reported; model readiness is checked separately" : "Paused"}>
+   <LessonsSwitch settings={settings} reload={reload} />
    {settings.learningCap === undefined ? <p>The learning cap isn't readable here.</p>
     : <p>Lessons may spend up to <b><Money usd={settings.learningCap.monthlyUsdMicros / 1_000_000} /></b> a month on learning{settings.learningCap.companyMonthlyUsdMicros === undefined ? "" : <>, inside the company's monthly cap of <Money usd={settings.learningCap.companyMonthlyUsdMicros / 1_000_000} /></>}. Change it in the company's budgets.</p>}
    {settings.pausedNow.length > 0 && <ul data-testid="paused-now">{settings.pausedNow.map(reason => <li key={reason}><VisibleText text={reasons.get(reason) ?? "Lessons are paused."} /></li>)}</ul>}

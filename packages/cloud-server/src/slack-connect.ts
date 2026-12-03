@@ -47,6 +47,9 @@ export const SLACK_WORDS = Object.freeze({
   channelNoToken: "Rovara can't reach your Slack workspace just now. A company owner or admin can add Rovara to Slack again.",
   channelTaken: "This channel is already linked to another project. Unlink it there first.",
   channelShared: "This channel is shared with another organization, so it can't be linked. Pick a channel only your workspace uses.",
+  // A shared channel is linked as an admin opt-in: Cloud's own words (Code's sentences are not parsed).
+  sharedConfirm: "This channel is shared with people outside your company. They can read Rovara's replies here. Confirm to link it.",
+  sharedAdminOnly: "Only a company owner or admin can link a channel that is shared with people outside your company.",
   channelArchived: "This channel is archived. Pick another channel.",
   channelRefused: "This channel can't be linked. Pick another channel.",
   invite: "Type `/invite @Rovara` in the channel, then press Check.",
@@ -68,6 +71,7 @@ const SLACK_SCOPES = /^[a-z:._]{1,64}(?:,[a-z:._]{1,64}){0,39}$/u;
 const SLACK_CODE = /^[A-Za-z0-9._-]{1,256}$/u;
 const SLACK_ERROR = /^[a-z_]{1,64}$/u;
 const CHANNEL_NAME = /^[\p{L}\p{N}_.-]{1,80}$/u;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/u;
 const CURSOR = /^[A-Za-z0-9=+/_-]{1,512}$/u;
 const CHANNELS_MAX = 1000;
 const PROJECTS_MAX = 500;
@@ -138,6 +142,7 @@ function channelRefusal(error: CodeError): ConnectAnswer {
   }
   if (notAvailable(error.status)) return connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notAvailable);
   if (error.status === 409 && code === "SLACK_NOT_CONNECTED") return connectRefusal(409, "SLACK_NOT_CONNECTED", message === SLACK_WORDS.channelNoToken ? SLACK_WORDS.channelNoToken : SLACK_WORDS.channelNotConnected);
+  if (error.status === 409 && code === "SLACK_CHANNEL_SHARED_CONFIRM") return connectRefusal(409, "SLACK_CHANNEL_SHARED_CONFIRM", SLACK_WORDS.sharedConfirm);
   if (error.status === 409 && code === "SLACK_CHANNEL_TAKEN") return connectRefusal(409, "SLACK_CHANNEL_TAKEN", SLACK_WORDS.channelTaken);
   if (error.status === 409 && code === "SLACK_CHANNEL_REFUSED") {
     return connectRefusal(409, "SLACK_CHANNEL_REFUSED", message === SLACK_WORDS.channelShared ? SLACK_WORDS.channelShared : message === SLACK_WORDS.channelArchived ? SLACK_WORDS.channelArchived : SLACK_WORDS.channelRefused);
@@ -146,9 +151,20 @@ function channelRefusal(error: CodeError): ConnectAnswer {
   return connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);
 }
 
-function channelView(value: unknown): { id: string; name: string; isPrivate: boolean } | undefined {
+function channelView(value: unknown): { id: string; name: string; isPrivate: boolean; shared?: true } | undefined {
   if (!isObject(value) || typeof value.id !== "string" || !SLACK_CHANNEL.test(value.id) || typeof value.name !== "string" || !CHANNEL_NAME.test(value.name) || typeof value.isPrivate !== "boolean") return undefined;
-  return { id: value.id, name: value.name, isPrivate: value.isPrivate };
+  return { id: value.id, name: value.name, isPrivate: value.isPrivate, ...(value.shared === true ? { shared: true as const } : {}) };
+}
+
+/** A linked channel as the project's read keeps it: the id, and for a shared one who confirmed it (a display name) and when (a timestamp). A mark that does not read is dropped, never passed on. */
+function linkedChannelView(row: unknown): { id: string; name?: string; shared?: true; confirmedAt?: string; confirmedByName?: string } | undefined {
+  if (!isObject(row) || typeof row.channelId !== "string" || !SLACK_CHANNEL.test(row.channelId)) return undefined;
+  // The channel's own name too, once Code's read sends it (the same words check as the channel list's); a name that does not read is dropped.
+  const channelName = typeof row.name === "string" && CHANNEL_NAME.test(row.name) ? { name: row.name } : {};
+  if (row.shared !== true) return { id: row.channelId, ...channelName };
+  const name = displayName(row.confirmedByName, 100);
+  const at = typeof row.confirmedAt === "string" && ISO_TIME.test(row.confirmedAt) && Number.isFinite(Date.parse(row.confirmedAt)) ? row.confirmedAt : undefined;
+  return { id: row.channelId, ...channelName, shared: true, ...(at === undefined ? {} : { confirmedAt: at }), ...(name === undefined ? {} : { confirmedByName: name }) };
 }
 
 const unreadable = () => connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);
@@ -163,7 +179,7 @@ function linkAnswer(body: unknown): ConnectAnswer {
   const channel = channelView(body.channel);
   if (body.status !== "linked" || channel === undefined || typeof body.alreadyLinked !== "boolean" || !Array.isArray(body.replaced) || body.replaced.length > REPLACED_MAX
     || !body.replaced.every((id) => typeof id === "string" && SLACK_CHANNEL.test(id))) return unreadable();
-  return { status: 200, body: { status: "linked", channel, alreadyLinked: body.alreadyLinked, replaced: body.replaced } };
+  return { status: 200, body: { status: "linked", channel, alreadyLinked: body.alreadyLinked, replaced: body.replaced, ...(body.shared === true ? { shared: true } : {}) } };
 }
 
 export interface SlackConnectDeps {
@@ -195,8 +211,13 @@ export function createSlackConnect(deps: SlackConnectDeps) {
 
   const projectPath = (project: string) => `${CODE_SLACK}/projects/${encodeURIComponent(project)}/channel`;
   const badProject = () => connectRefusal(404, "NOT_FOUND", SLACK_WORDS.projectNotFound);
-  const linkBody = (body: unknown): string | undefined =>
-    isObject(body) && Object.keys(body).length === 1 && typeof body.channelId === "string" && SLACK_CHANNEL.test(body.channelId) ? body.channelId : undefined;
+  /** The body: a channel id, and `confirmShared: true` only when the person confirmed a shared channel (any other value, or any other member, is refused). */
+  const linkBody = (body: unknown): { channelId: string; confirmShared: boolean } | undefined => {
+    if (!isObject(body) || typeof body.channelId !== "string" || !SLACK_CHANNEL.test(body.channelId)) return undefined;
+    const keys = Object.keys(body);
+    if (keys.length === 1) return { channelId: body.channelId, confirmShared: false };
+    return keys.length === 2 && body.confirmShared === true ? { channelId: body.channelId, confirmShared: true } : undefined;
+  };
 
   const routes = {
     /** POST /v1/app/slack/install: Code's install as the person, the cookie binding, and Slack's address. */
@@ -301,23 +322,26 @@ export function createSlackConnect(deps: SlackConnectDeps) {
       if (!PROJECT_NAME.test(project)) return badProject();
       return ask(session, projectPath(project), {}, channelRefusal, (answer) => {
         if (!isObject(answer) || !Array.isArray(answer.channels) || answer.channels.length > REPLACED_MAX + 1) return unreadable();
-        const linked: Array<{ id: string; name?: string }> = [];
+        const channels: unknown[] = [];
         for (const row of answer.channels as unknown[]) {
-          if (!isObject(row) || typeof row.channelId !== "string" || !SLACK_CHANNEL.test(row.channelId)) return unreadable();
-          // Code's read carries the id; a name too once Code sends it (the same words check as the channel list's).
-          linked.push({ id: row.channelId, ...(typeof row.name === "string" && CHANNEL_NAME.test(row.name) ? { name: row.name } : {}) });
+          const view = linkedChannelView(row);
+          if (view === undefined) return unreadable();
+          channels.push(view);
         }
         const connected = answer.workspace !== null && workspaceOf(answer.workspace) !== undefined;
-        return { status: 200, body: { connected, channels: linked } };
+        return { status: 200, body: { connected, channels } };
       });
     },
 
     /** PUT /v1/app/projects/{p}/slack/channel {channelId} and POST …/check: link, or "invite_needed". */
     async link(session: CodeSession, project: string, body: unknown, check: boolean): Promise<ConnectAnswer> {
       if (!PROJECT_NAME.test(project)) return badProject();
-      const channelId = linkBody(body);
-      if (channelId === undefined) return connectRefusal(400, "CONFIG_INVALID", SLACK_WORDS.pickChannel);
-      const answer = await ask(session, check ? `${projectPath(project)}/check` : projectPath(project), { method: check ? "POST" : "PUT", body: { channelId } }, channelRefusal, linkAnswer);
+      const asked = linkBody(body);
+      if (asked === undefined) return connectRefusal(400, "CONFIG_INVALID", SLACK_WORDS.pickChannel);
+      const { channelId, confirmShared } = asked;
+      // With the confirm, Code's 403 can only be the company owner/admin rule for a shared channel.
+      const refuse = (error: CodeError): ConnectAnswer => (confirmShared && error.status === 403 ? connectRefusal(403, "FORBIDDEN", SLACK_WORDS.sharedAdminOnly) : channelRefusal(error));
+      const answer = await ask(session, check ? `${projectPath(project)}/check` : projectPath(project), { method: check ? "POST" : "PUT", body: { channelId, ...(confirmShared ? { confirmShared: true } : {}) } }, refuse, linkAnswer);
       if (answer.status === 200) deps.log({ event: "cloud.slack_channel_linked", developerId: session.access.developerId, outcome: (answer.body as { status: string }).status });
       return answer;
     },

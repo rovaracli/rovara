@@ -17,6 +17,7 @@ import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
 import { PlanFeatureLine } from "./PlanFeatureLine.js";
 import { DecisionProblems } from "./DecisionProblems.js";
+import { planCheckPointsOf } from "./plan-check-points.js";
 import { TaskMark } from "../screens/session/task-marks.js";
 import { useRegisterTaskPlanNoteSlot, useRegisterTaskChip } from "../screens/session/task-slots.js";
 import { TalkLadder } from "../screens/session/TalkParts.js";
@@ -30,6 +31,8 @@ export function mergeQuestion(merging: Confirming["merging"]): string {
  const parts = merging.map(pull => (merging.length > 1 ? pull.repositoryId + " " : "") + "#" + String(pull.number) + " into " + pull.baseBranch);
  return "Merge " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1]! : parts[0]!) + "? This can't be undone from Rovara.";
 }
+/** What the card says when the server could not record that the evidence was opened: the person opens it again; no approval was sent. */
+export const EVIDENCE_NOT_RECORDED_WORDS = "Rovara couldn't record that you opened the evidence. Close it and open it again to approve.";
 const RISK_WORDS: Record<string, string> = { low: "Low risk", medium: "Medium risk", high: "High risk" };
 const STATE_WORDS: Record<string, string> = { good: "", warning: " (check this)", bad: " (problem)", unknown: "" };
 const REASON_WORDS: Record<DecisionRejectReason, string> = { wrong_problem: "Wrong problem", wrong_approach: "Wrong approach", too_big: "Too big", missing_test: "Missing test", not_now: "Not now", other: "Other" };
@@ -153,6 +156,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const focused = new URLSearchParams(useLocation().search).get(DECISION_FOCUS_PARAM) === card.id, frameId = "decision-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
  useEffect(() => { const frame = focused ? document.getElementById(frameId) : null; if (frame !== null && typeof frame.scrollIntoView === "function") frame.scrollIntoView({ block: "center" }); }, [focused, frameId]);
  const focusProps = { id: frameId, ...(focused ? { "data-focused": "true", style: { outline: "2px solid currentColor", outlineOffset: 2 } } : {}) };
+ // The plan check's problems in plain words, when Code names them on the plan card (`planPoints`; nothing until it does).
+ const pointsOnCard = card.kind === "approve_plan" ? planCheckPointsOf(card) : [];
  const planExtras = decision.choices !== undefined || runLimitOf(card) !== undefined;
  const canRequestChanges = (onCard ? mayRequestChangesOnTaskPage(card) : mayRequestChangesHere(card)) && actions.onRequestChanges !== undefined;
  const canReject = card.actions.some(action => action.kind === "reject") && card.risk !== "high" && (page === undefined || card.kind === "fix_setup");
@@ -162,11 +167,13 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  // The requirements are approved before the design: the design tab's Approve waits for them.
  const designBlocked = (which: DecisionTabId | undefined) => which === "design" && tabs?.some(item => item.id === "requirements" && !item.approved) === true;
  const isOpened = (which: DecisionTabId | undefined) => opened[which ?? "card"] === digest;
- async function run(work: () => Promise<void>) {
+ async function run(work: () => Promise<void>, evidence = false) {
   if (busy) return;
   setBusy(true);setError(undefined);setNote(null);setConfirming(undefined);
   try { await work(); } catch (failure) {
-  if (failure instanceof ApiError && failure.code === "APPROVAL_UNKNOWN") { setApprovalUnknown(true);setError(failure.message); }
+  // Opening the evidence is not an approval: a failure to record it is its own plain error, and never turns Approve into Check.
+  if (evidence && failure instanceof ApiError && failure.code === "APPROVAL_UNKNOWN") setError(EVIDENCE_NOT_RECORDED_WORDS);
+  else if (failure instanceof ApiError && failure.code === "APPROVAL_UNKNOWN") { setApprovalUnknown(true);setError(failure.message); }
   else if (failure instanceof ApiError && failure.code === "IDENTITY_UNREAD") { setAuthorityRefused(true);setError(failure.message); }
    else if (failure instanceof ApiError && failure.code === "CHANGE_STALE") { setOpened({});actions.onStale();setError(failure.message); }
    else if (adminOnly && failure instanceof ApiError && (failure.code === "FORBIDDEN" || failure.status === 403)) setError(PLAN_NEEDS_ADMIN_WORDS);
@@ -181,7 +188,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   if (result.confirmUrl !== undefined) { const url = result.confirmUrl;setNote(<p role="status">Nothing is decided yet. <Button variant="quiet" onClick={() => host.openExternal(url)}>Confirm on the next page</Button></p>); }
   else setNote(<p role="status">Nothing is decided yet. Open the decision to confirm it.</p>);
  };
- const open = (which: DecisionTabId | undefined) => run(async () => { await actions.onOpenEvidence(which);setOpened(current => ({ ...current, [which ?? "card"]: digest })); });
+ const open = (which: DecisionTabId | undefined) => run(async () => { await actions.onOpenEvidence(which);setOpened(current => ({ ...current, [which ?? "card"]: digest })); }, true);
  /** An approve_design card with an open blocker asks for one plain line before it approves (owner Q8). On a card with tabs the line belongs to the design tab. */
  const blockers = (which: DecisionTabId | undefined) => card.kind === "approve_design" || which === "design" ? openBlockersOnCard(which === undefined ? card.evidence : tabs?.find(item => item.id === which)?.evidence ?? card.evidence) : 0;
  const reasonOf = (which: DecisionTabId | undefined) => blockers(which) > 0 ? cleanApproveReason(reason) : undefined;
@@ -312,7 +319,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    {taskPlan && tabs === undefined && <p className="rv-ds-meta rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</p>}
    {tabs === undefined ? taskPlan ? <ul className="rv-ds-evidence rv-decision-facts">{facts.filter(([label]) => label !== "Risk").map(([label, value], index) => <li key={index}><span>{label}</span><span className="rv-ds-meta"><VisibleText text={value} /></span></li>)}</ul> : <dl className="rv-kv-list">{facts.map(([label, value], index) => <div key={index} className="rv-kv"><dt><VisibleText text={label} /></dt><dd><VisibleText text={value} /></dd></div>)}</dl>
     : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
-   {tabs === undefined && <DecisionProblems details={details} tab={undefined} skipReasons />}
+   {tabs === undefined && <DecisionProblems details={details} tab={undefined} skipReasons points={pointsOnCard} />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
    {taskPlan && tabs === undefined && approvalLockReason(undefined) !== undefined && <p className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p>}
    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
@@ -342,7 +349,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
   <p className="rv-decision-next">Next: <VisibleText text={card.next.text} /></p>
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
-  {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+  {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}

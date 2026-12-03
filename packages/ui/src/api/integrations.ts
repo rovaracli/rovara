@@ -9,6 +9,7 @@ import {
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
+import { LINEAR_PEOPLE_PATH, linearPersonPath, readLinearPeople, readLinearUnlinked } from "./linear-link.js";
 
 export function createIntegrationsApi(host: AppHost) {
  const api = createApiClient(host), never = { retry: "never" as const };
@@ -22,14 +23,17 @@ export function createIntegrationsApi(host: AppHost) {
   slackDisconnect: () => api.sendAnswer("POST", "/v1/app/slack/disconnect", {}, SlackDisconnectResponseReaderSchema, never),
   slackChannels: (name: string, cursor?: string) => api.get("/v1/app/slack/channels?" + new URLSearchParams({ project: ProjectOverviewProjectSchema.shape.name.parse(name), ...(cursor === undefined ? {} : { cursor }) }).toString(), SlackChannelsResponseReaderSchema),
   projectChannel: (name: string) => api.get(`${project(name)}/slack/channel`, SlackProjectChannelResponseReaderSchema),
-  linkChannel: (name: string, channelId: string, check = false) => check
-   ? api.sendAnswer("POST", `${project(name)}/slack/channel/check`, SlackLinkBodySchema.parse({ channelId }), SlackLinkResponseReaderSchema, never)
-   : api.sendAnswer("PUT", `${project(name)}/slack/channel`, SlackLinkBodySchema.parse({ channelId }), SlackLinkResponseReaderSchema, never),
+  // `confirmShared` is sent only for a channel Code marked `shared` (an older Code never does), after the person pressed "Link shared channel".
+  linkChannel: (name: string, channelId: string, check = false, confirmShared = false) => check
+   ? api.sendAnswer("POST", `${project(name)}/slack/channel/check`, SlackLinkBodySchema.parse({ channelId, ...(confirmShared ? { confirmShared: true } : {}) }), SlackLinkResponseReaderSchema, never)
+   : api.sendAnswer("PUT", `${project(name)}/slack/channel`, SlackLinkBodySchema.parse({ channelId, ...(confirmShared ? { confirmShared: true } : {}) }), SlackLinkResponseReaderSchema, never),
   unlinkChannel: (name: string) => api.sendAnswer("DELETE", `${project(name)}/slack/channel`, undefined, SlackUnlinkResponseReaderSchema, never),
   linearConnect: () => api.sendAnswer("POST", "/v1/app/linear/connect", back(), LinearConnectStartResponseReaderSchema, never),
   linearResult: () => api.sendAnswer("POST", "/v1/app/linear/connect/result", {}, LinearConnectResultSchema, never),
   linearStatus: () => api.get("/v1/app/linear", LinearStatusResponseReaderSchema),
   linearDisconnect: () => api.sendAnswer("DELETE", "/v1/app/linear", undefined, LinearDisconnectResponseReaderSchema, never),
+  linearPeople: () => api.get(LINEAR_PEOPLE_PATH, { parse: readLinearPeople }),
+  linearRemovePerson: (personId: string) => api.sendAnswer("DELETE", linearPersonPath(personId), undefined, { parse: readLinearUnlinked }, never),
   projectTeam: (name: string) => api.get(`${project(name)}/linear`, LinearProjectTeamResponseReaderSchema),
   pickTeam: (name: string, teamId: string) => api.sendAnswer("PUT", `${project(name)}/linear`, LinearPickBodySchema.parse({ teamId }), LinearPickResponseReaderSchema, never),
   clearTeam: (name: string) => api.sendAnswer("DELETE", `${project(name)}/linear`, undefined, LinearClearResponseReaderSchema, never),

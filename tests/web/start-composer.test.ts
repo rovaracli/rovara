@@ -17,6 +17,7 @@ import { h } from "./support/h.js";
 import { projectFixture } from "./support/project-fixture.js";
 import { renderUi } from "./support/render.js";
 import { taskFixture } from "./support/session-fixture.js";
+import { quoteFixture } from "./support/start-preview-fixture.js";
 
 const SESSION = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/code";
 const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
@@ -309,3 +310,26 @@ it("compact: a Cloud with no project workflow list (501) is asked once per page 
  expect(screen.queryByRole("combobox", { name: /^Workflow/u })).toBeNull();
  expect(submit().disabled).toBe(false);
  f.close();});
+
+it("the page's Start says the most it should cost, like the project's Start box", async () => {
+ const page = mount("page", { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
+ await type("Fix the typo");
+ // The estimate is asked after a keystroke made once the project is known.
+ fireEvent.change(await box(), { target: { value: "Fix the typo now" } });
+ await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+ const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Start, up to $3.00" });
+ expect(start.getAttribute("data-testid")).toBe("start-work-submit");
+ fireEvent.click(radio(/^Full/u));
+ expect((await screen.findByRole("button", { name: /^Start, up to \$10\.00$/u })).textContent).toContain("up to $10.00");
+ page.close();
+});
+
+it("the page shows the Quick or Full choice before a project is chosen, and only waits to use it", async () => {
+ const page = mount("page", { initial: "/app/sessions/new" });
+ await box();
+ const choice = await screen.findByTestId("start-path");
+ expect(choice).toBeTruthy();
+ expect(radio(/^Quick/u).matches(":disabled")).toBe(true);
+ expect(radio(/^Full/u).matches(":disabled")).toBe(true);
+ page.close();
+});

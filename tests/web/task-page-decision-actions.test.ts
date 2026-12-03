@@ -16,7 +16,9 @@ for (const operation of ["changes", "reject", "evidence"] as const) for (const c
   return operation === "changes" ? api.requestChanges(decision, "Please add a regression") : operation === "reject" ? api.reject(decision, "not_now") : api.evidenceOpened(decision);
  };
  await expect(send()).rejects.toBeTruthy();
- expect(await createDecisionsApi(f.host).hasUnknownApproval(decision, identity)).toBe(true);
+ // Opening the evidence only records what was shown, so a failed open leaves no lock: it never turns Approve into Check and it can be sent again. Every other write keeps the lock.
+ const evidence = operation === "evidence";
+ expect(await createDecisionsApi(f.host).hasUnknownApproval(decision, identity)).toBe(!evidence);
  await expect(send()).rejects.toBeTruthy();
- expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(1);
+ expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(evidence ? 2 : 1);
 });

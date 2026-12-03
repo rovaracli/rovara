@@ -92,7 +92,8 @@ describe("code contract v0 tables", () => {
     // SETUP-AGENT-REMOVAL: minus the setup run's journal read (1 row) and browser testing's page, its read and seven changes (8 rows): 209 → 200.
     // PRICING-CLOUD-A-1202: plus the member-safe "this month's budget is used up" read: 1 row (200 → 201).
     // WHAT-ROVARA-MAY-DO (1203): plus the company's maximum autonomy, read and changed through Code's own route as the person: 2 rows (201 → 203; they were listed as later rows before).
-    expect(counts.appCloudServerToday).toBe(203);
+    // LINEAR-ACCOUNT-LINK-1203: plus the person's own Linear account link (read, link, unlink) and the admin's list of who linked and Remove, passed to Code's /v1/dev/me/tracker-accounts/linear and /v1/dev/company/linear/people routes as the person: 5 rows (203 → 208).
+    expect(counts.appCloudServerToday).toBe(208);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

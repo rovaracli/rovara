@@ -26,13 +26,14 @@ it.each(Object.keys(CONTROLS))("%s sends only reads until a listed control is pr
  expect(f.host.signIn).not.toHaveBeenCalled(); expect(Reflect.get(f.host, "navigate")).not.toHaveBeenCalled();
  f.close();
 });
-// The three files that hold a live handler are listed by name, each with the writers it must NOT use; every other file of the area (all the setup views) may not write at all.
+// The four files that hold a live handler are listed by name, each with the writers it must NOT use; every other file of the area (all the setup views) may not write at all.
 const WRITERS: Record<string, RegExp> = {
  "AccountReadScreen.tsx": /createScriptTokenApi|\.send(?:Answer)?\(/,
  "AutomationKeysReadScreen.tsx": /NameForm|\.send(?:Answer)?\(/,
  "GithubAccountReadScreen.tsx": /createScriptTokenApi|NameForm/,
+ "LinearLinkRow.tsx": /createScriptTokenApi|NameForm/,
 };
-it("mounted area imports no writer API or writer screen outside the three live account pages", () => {
+it("mounted area imports no writer API or writer screen outside the four live account files", () => {
  const root = resolve("packages/ui/src/screens/account-setup-read");
  const files = readdirSync(root).filter(f => /\.tsx?$/.test(f));
  for (const file of files) {

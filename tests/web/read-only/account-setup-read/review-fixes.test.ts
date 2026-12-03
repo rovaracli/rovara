@@ -22,7 +22,8 @@ it.each([
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
   // Unreadable list: no Unlink or Connect is offered (the page's other live controls are elsewhere).
   expect(item.querySelector("form,input,select,textarea,button:not([data-read-retry])")).toBeNull();
-  expect(screen.queryByRole("button", { name: /^(Unlink|Connect) / })).toBeNull();
+  // (Account's own "Connect your Linear account" row is a different read and stays offered, so this looks only inside the sign-ins row.)
+  expect(panel.queryByRole("button", { name: /^(Unlink|Connect) / })).toBeNull();
   expect(f.host.signIn).not.toHaveBeenCalled();
  } finally { f.close(); }
 });

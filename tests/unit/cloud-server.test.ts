@@ -863,13 +863,13 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     code.setTask(PLAN_WAITING);
     const confirmUrl = `https://cloud.example.test/v1/app/approve/plan-${sessionId}`;
     expect((await overview("payments")).running).toEqual([expect.objectContaining({
-      sessionId, kind: "task", title: "Fix the README typo", project: "payments", status: "needs_person", statusWords: "Waiting for you", step: "Plan review",
+      sessionId, kind: "task", title: "Fix the README typo", project: "payments", status: "needs_person", statusWords: "Waiting for you", step: "Plan ready for review",
       needsYou: true, following: true, approvalUrl: confirmUrl, actions: ["watch", "comment", "close"],
     })]);
     // Code's task status is its worker's last run: between steps it reads SUCCEEDED while the workflow still waits on the person.
     code.setTask({ status: "SUCCEEDED" });
     expect((await overview("payments")).running).toEqual([expect.objectContaining({
-      sessionId, status: "needs_person", statusWords: "Waiting for you", step: "Plan review", needsYou: true,
+      sessionId, status: "needs_person", statusWords: "Waiting for you", step: "Plan ready for review", needsYou: true,
       approvalUrl: confirmUrl, actions: ["watch", "comment", "close"],
     })]);
     code.setTask({ status: "CLOSED" });
