@@ -1,12 +1,10 @@
-import { Flex, Group, Stack } from "@mantine/core";
+import { Button as MantineButton, Flex, Group, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
-import { PageHeader } from "../../design/PageHeader.js";
 import { VisibleText } from "../../design/VisibleText.js";
-import { SOURCES_TAB_OFFERED } from "../project/sources-tab-gate.js";
 
 /** A titled block of the page; the heading names the region for readers and tests. */
 export function Section({ title, aside, children, label }: { title: string; aside?: ReactNode; children: ReactNode; label?: string }) {
@@ -77,26 +75,18 @@ export function dayTime(iso: string) {
  return Number.isNaN(at.getTime()) ? iso : day(iso) + ", " + at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-export type Crumb = { label: string; href?: string };
-/** The project frame of every board: the project sections row and the How we work pills. Targets follow the host's `?tab=` convention; WIRING owns the host tabs. */
-// Every target is a real tab of the project page: the setup checklist is on the overview, and the project's people are in its Settings.
-const SECTIONS = ([["Tasks", ""], ["How we work", "how-we-work"], ["Sources", "sources"], ["People", "settings"], ["Setup", ""], ["Settings", "settings"]] as const).filter(([label]) => label !== "Sources" || SOURCES_TAB_OFFERED);
-const PILLS = [["Rules", "how-we-work"], ["Learned", "how-we-work"], ["Models by stage", "how-we-work"], ["History", "how-we-work"], ["Wiki", "wiki"], ["Skills", "skills"]] as const;
-export function ProjectTabs({ project, pill }: { project: string; pill: "Wiki" | "Skills" }) {
- const { NavLink } = useDesktopControls();
- const base = "/app/projects/" + encodeURIComponent(project), to = (tab: string) => tab === "" ? base : base + "?tab=" + tab;
- return <>
-  <nav className="rv-wsr-tabs" aria-label="Project sections">{SECTIONS.map(([label, tab]) => <NavLink key={label} to={to(tab)} {...(label === "How we work" ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>
-  <nav className="rv-wsr-pills" aria-label="How we work">{PILLS.map(([label, tab]) => <NavLink key={label} to={to(tab)} {...(label === pill ? { "aria-current": "page" as const } : {})}>{label}</NavLink>)}</nav>
- </>;
-}
-/** The shared header: project name, one meta line, breadcrumbs to the places the host really has, then the project frame. */
-export function Header({ project, trail, meta, readAt, always = false }: { project: string; trail: readonly string[]; meta?: string; readAt?: string | undefined; always?: boolean }) {
- const base = "/app/projects/" + encodeURIComponent(project);
- const known: Record<string, string> = { [project]: base, "How we work": base + "?tab=how-we-work", Wiki: base + "?tab=wiki", Skills: base + "?tab=skills" };
- const crumbs: Crumb[] = [{ label: "Projects" }, { label: project, href: base }, { label: "How we work", href: known["How we work"]! }, ...trail.map((label, index) => (index < trail.length - 1 && known[label] !== undefined ? { label, href: known[label] } : { label }))];
- const line = readAt === undefined && !always ? "" : [meta, readAt === undefined ? undefined : "Read from Rovara " + readAt].filter((part): part is string => part !== undefined).join(" · ");
- return <><PageHeader title={project} breadcrumbs={crumbs} {...(line === "" ? {} : { meta: line })} /><ProjectTabs project={project} pill={trail[0] === "Skills" ? "Skills" : "Wiki"} /></>;
+/**
+ * The head of a wiki or skills page, inside the project page's one frame (the host draws the name, tabs and pills). It holds only what the page adds: a "Back to Wiki" link on a page below the wiki's list, and one quiet line of facts.
+ * No breadcrumb, no tab row and no read time ("Read from Rovara 11:20" was an internal note).
+ */
+export function Header({ trail, meta }: { trail: readonly string[]; meta?: string }) {
+ // The link is drawn with the page itself (`meta` is only given once the page is read); a page that is not there, or not readable, has its own "Back to Wiki" in its held or error block.
+ const below = trail[0] === "Wiki" && trail.length > 1 && meta !== undefined;
+ if (!below && (meta === undefined || meta === "")) return <></>;
+ return <Stack gap={4}>
+  {below && <MantineButton component={Link} to="?tab=wiki" variant="subtle" size="compact-sm" w="fit-content">Back to Wiki</MantineButton>}
+  {meta !== undefined && meta !== "" && <Text size="sm" c="dimmed">{meta}</Text>}
+ </Stack>;
 }
 
 /** A page lead: heading and one plain paragraph on the left, quiet links on the right (the board's head row). */
@@ -139,17 +129,9 @@ export function StaleLine({ at }: { at: string | undefined }) {
  return <p className="rv-wsr-stale" role="status"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 2a6 6 0 1 1-6 6" /></svg>{at === undefined ? "Reconnecting" : "Updated " + at + " · Reconnecting"}</p>;
 }
 
-/** Which project frame an access-ended page keeps. The project name is never part of it: nothing from the project stays on the page. */
-export const AccessFrameContext = createContext<{ project: string; pill: "Wiki" | "Skills" } | undefined>(undefined);
-/**
- * Access ended: the 4e error block with its own reference, under one frame shared by every page (breadcrumb, the project
- * tabs and pills; no project name). `bare` leaves the frame out for a block nested inside a page.
- */
-export function AccessEnded({ onRetry, busy = false, bare = false }: { onRetry: () => void; busy?: boolean; bare?: boolean }) {
- const frame = useContext(AccessFrameContext);
- const block = <ErrorBlock code="WIKI-ACCESS-ENDED" title="Access ended" happened="Your access to this project ended. Nothing from it is shown." safe="Nothing was changed. Nothing from this project stays on this page." todo="Ask a project maintainer to add you again, then load the page again." busy={busy} onRetry={onRetry} />;
- if (bare || frame === undefined) return block;
- return <><PageHeader title={frame.pill} breadcrumbs={[{ label: "Projects" }, { label: "How we work" }, { label: frame.pill }]} /><ProjectTabs project={frame.project} pill={frame.pill} />{block}</>;
+/** Access ended: the 4e error block with its own reference. The project's frame is the host's and keeps no project name. `bare` is kept for a block nested inside a page (it looks the same now that the frame is the host's). */
+export function AccessEnded({ onRetry, busy = false }: { onRetry: () => void; busy?: boolean; bare?: boolean }) {
+ return <ErrorBlock code="WIKI-ACCESS-ENDED" title="Access ended" happened="Your access to this project ended. Nothing from it is shown." safe="Nothing was changed. Nothing from this project stays on this page." todo="Ask a project maintainer to add you again, then load the page again." busy={busy} onRetry={onRetry} />;
 }
 
 /** A held read: Rovara has no answer to show, so it says so once and offers a way back. */

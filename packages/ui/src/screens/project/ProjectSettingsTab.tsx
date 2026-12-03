@@ -1,7 +1,8 @@
 // Guided onboarding PR 9 (DEC 254k, 254n item 3): Project settings on the project's own page, reachable by the people Code lets change the project: company
 // owners and admins AND the project's admins (the admin area is company admins only). "Also set up" (for those who may change the project), Archive and Restore (preview first), Slack and Linear, and
 // the AI and spend limit. Code decides who may do each; every control shows only what Code offers this person.
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AppProjectLifecycleSchema, PROJECT_LIFECYCLE_WORDS } from "@agentx/contracts/web";
 import { useOnboardingApi } from "../../api/onboarding.js";
@@ -41,15 +42,17 @@ function Lifecycle({ project, scope }: { project: string; scope: AdminContext })
 }
 
 export function ProjectSettingsTab({ project, canEdit }: { project: string; canEdit: boolean }) {
- const api = useOnboardingApi();
+ const api = useOnboardingApi(), { hash } = useLocation();
  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+ // `?tab=settings#people` (the old People address) opens at the people section once the page is drawn.
+ useEffect(() => { if (me.data !== undefined && hash.length > 1) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.(); }, [me.data, hash]);
  if (me.data === undefined) return me.isError ? <p role="alert">Couldn't load your account. Reload this page.</p> : <Skeleton label="Loading Project settings" />;
  const scope: AdminContext = { orgId: me.data.org.orgId, company: me.data.org.name, developerId: me.data.developer.id, role: me.data.developer.orgRole === "owner" || me.data.developer.orgRole === "admin" ? me.data.developer.orgRole : "member", checking: me.isFetching };
  return <ProjectScopeContext.Provider value={scope}><div className="rv-project-settings" data-testid="project-settings">
   {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
   {canEdit && <AiForAppCard project={project} companyAdmin={scope.role !== "member"} />}
   <ProjectIntegrations project={project} canEdit={canEdit} />
-  <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
+  <div id="people"><ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} /></div>
   <Lifecycle project={project} scope={scope} />
   <TicketUpdatesSettings project={project} />
   <LocalToolsSetting key={`local-tools:${scope.orgId}:${scope.developerId}:${project}`} project={project} />

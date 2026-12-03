@@ -9,7 +9,7 @@ import { Scope, useDenial, useIdentity } from "./read-model.js";
 import { ReadState, ReadSurfaceContext } from "./ReadState.js";
 import { HoldContext, createHold, useRefreshScope } from "./hold.js";
 import { WikiRefreshAlso } from "../../api/wiki.js";
-import { AccessEnded, AccessFrameContext, Header, Notice, readClock } from "./parts.js";
+import { AccessEnded, Header, Notice } from "./parts.js";
 import { WikiIndexReadScreen } from "./WikiIndexReadScreen.js";
 import { SkillsReadScreen } from "./SkillsReadScreen.js";
 import { WikiSetupReadPanel } from "./WikiSetupReadPanel.js";
@@ -20,17 +20,21 @@ function RefreshProvider({ scopeKey, children }: { scopeKey: readonly (string | 
  const refresh = useRefreshScope(scopeKey);
  return <WikiRefreshAlso.Provider value={refresh}>{children}</WikiRefreshAlso.Provider>;
 }
-function ScopedEntry({ scopeKey, project, slot, readAt }: { scopeKey: readonly (string | number)[]; project: string; slot: "project" | "setup" | "answer"; readAt?: string | undefined }) {
- const denial = useDenial(scopeKey), [params] = useSearchParams(), client = useQueryClient(), [hold] = useState(createHold);
+function ScopedEntry({ scopeKey, project, slot, area }: { scopeKey: readonly (string | number)[]; project: string; slot: "project" | "setup" | "answer"; area: "wiki" | "skills" | undefined }) {
+ const denial = useDenial(scopeKey), client = useQueryClient(), [hold] = useState(createHold);
  // Load again forgets the refusal; the reads then run again and a restored grant shows the page.
  if (denial.data !== null) return <AccessEnded onRetry={() => { client.setQueryData([...scopeKey, "denied"], null); }} />;
  return <HoldContext.Provider value={hold}><Scope.Provider value={{ key: scopeKey, project }}><RefreshProvider scopeKey={scopeKey}>
- {slot === "setup" ? <WikiSetupReadPanel /> : slot === "answer" ? <ProjectAnswerReadPanel readAt={readAt} /> : params.get("tab") === "wiki" ? <WikiIndexReadScreen /> : params.get("tab") === "skills" ? <SkillsReadScreen /> : <Notice>Choose Wiki or Skills in the project.</Notice>}
+ {slot === "setup" ? <WikiSetupReadPanel /> : slot === "answer" ? <ProjectAnswerReadPanel /> : area === "wiki" ? <WikiIndexReadScreen /> : area === "skills" ? <SkillsReadScreen /> : <Notice>Choose Wiki or Skills in the project.</Notice>}
  </RefreshProvider></Scope.Provider></HoldContext.Provider>;
 }
-/** WIRING supplies existing project/setup/home slots; this adds no production route. */
-export function WikiSkillsReadEntry({ project: supplied, slot = "project" }: { project?: string; slot?: "project" | "setup" | "answer" }) {
+/**
+ * The Wiki and Skills content, mounted by the project page inside its one frame (the host draws the name, tabs and pills). `area` says which; without it the address decides (`?tab=wiki`, or `?tab=skills` / `view=skills`).
+ * WIRING supplies existing project/setup/home slots; this adds no production route.
+ */
+export function WikiSkillsReadEntry({ project: supplied, slot = "project", area: given }: { project?: string; slot?: "project" | "setup" | "answer"; area?: "wiki" | "skills" }) {
  const params = useParams(), [query] = useSearchParams(), project = supplied ?? params["name"] ?? "", identity = useIdentity();
+ const area = given ?? (query.get("tab") === "wiki" ? "wiki" : query.get("tab") === "skills" || query.get("view") === "skills" ? "skills" : undefined);
  const client = useQueryClient(), cache = client.getQueryCache();
  const me = servedReadState(identity.read).data;
  const scopeKey = me === undefined ? undefined : ["g3", identity.token, me.org.orgId, me.developer.id, project];
@@ -46,6 +50,5 @@ export function WikiSkillsReadEntry({ project: supplied, slot = "project" }: { p
  }, () => undefined);
  const valid = ProjectOverviewProjectSchema.shape.name.safeParse(project);
  if (!valid.success) return <div className="rv-wiki-skills-read"><p role="alert">Project unavailable.</p></div>;
- const frame = { project, pill: slot === "project" && query.get("tab") === "skills" ? "Skills" as const : "Wiki" as const };
- return <MantineAppearance><Stack className="rv-wiki-skills-read" gap="lg" miw={0}><AccessFrameContext.Provider value={frame}><ReadSurfaceContext.Provider value={{ staleSince }}><ReadState read={identity.read} code={slot === "answer" ? "WIKI-ASK-READ-FAILED" : "WIKI-IDENTITY-READ-FAILED"} {...(slot === "answer" ? { header: (confirmed: boolean) => confirmed ? null : <Header project={project} trail={["Wiki", "Ask"]} /> } : {})}>{me !== undefined && <ScopedEntry key={me.org.orgId + ":" + me.developer.id + ":" + project} scopeKey={["g3", identity.token, me.org.orgId, me.developer.id, project]} project={project} slot={slot} readAt={identity.read.dataUpdatedAt > 0 ? readClock(identity.read.dataUpdatedAt) : undefined} />}</ReadState></ReadSurfaceContext.Provider></AccessFrameContext.Provider></Stack></MantineAppearance>;
+ return <MantineAppearance><Stack className="rv-wiki-skills-read" gap="lg" miw={0}><ReadSurfaceContext.Provider value={{ staleSince }}><ReadState read={identity.read} code={slot === "answer" ? "WIKI-ASK-READ-FAILED" : "WIKI-IDENTITY-READ-FAILED"} {...(slot === "answer" ? { header: (confirmed: boolean) => confirmed ? null : <Header trail={["Wiki", "Ask"]} /> } : {})}>{me !== undefined && <ScopedEntry key={me.org.orgId + ":" + me.developer.id + ":" + project} scopeKey={["g3", identity.token, me.org.orgId, me.developer.id, project]} project={project} slot={slot} area={area} />}</ReadState></ReadSurfaceContext.Provider></Stack></MantineAppearance>;
 }

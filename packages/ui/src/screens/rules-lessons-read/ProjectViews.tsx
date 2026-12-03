@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useAreaRead, useReadContext } from "./ReadEntry.js";
 import { ReadState } from "./ReadState.js";
 import { ProjectHowWeWorkReadScreen } from "./ProjectHowWeWorkReadScreen.js";
@@ -20,9 +21,10 @@ function useHiddenViews(project: string): ProjectView[] {
  return [...(modelsChecking || readNotOffered(models) ? ["models" as const] : []), ...(historyChecking || readNotOffered(history) ? ["history" as const] : [])];
 }
 /** The How we work tab's content: the four views as pills, one page each. The project's title and tab strip are the host's (ProjectScreen). */
-export function ProjectViews({ project, view, repository }: { project: string; view: ProjectView; repository?: { fullName: string; defaultBranch: string } | undefined }) {
+/** `skills`: the Skills view's page, given by the host only when this install serves skills; without it there is no Skills pill. */
+export function ProjectViews({ project, view, repository, skills }: { project: string; view: ProjectView; repository?: { fullName: string; defaultBranch: string } | undefined; skills?: ReactNode }) {
  const hidden = useHiddenViews(project);
- return <div className="g4-page g4-project"><ViewPills current={view} hidden={hidden} /><StaleSlot />
-  {view === "rules" ? <ProjectHowWeWorkReadScreen project={project} repository={repository} /> : view === "learned" ? <LearnedView project={project} /> : view === "models" ? <ProjectModelChoicesReadPanel project={project} /> : <HistoryScreen project={project} />}
+ return <div className="g4-page g4-project"><ViewPills current={view} hidden={skills === undefined ? [...hidden, "skills"] : hidden} /><StaleSlot />
+  {view === "rules" ? <ProjectHowWeWorkReadScreen project={project} repository={repository} /> : view === "learned" ? <LearnedView project={project} /> : view === "models" ? <ProjectModelChoicesReadPanel project={project} /> : view === "skills" ? (skills ?? null) : <HistoryScreen project={project} />}
  </div>;
 }

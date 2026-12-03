@@ -397,7 +397,7 @@ describe("review fixes", () => {
     const f = mount({}, "screen");
     await screen.findByRole("heading", { name: "payments" });
     expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();
-    // The rebuilt Wiki page (G3) owns the whole frame at this address.
+    // The rebuilt Wiki page (G3) is the page at this address.
     expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
     f.close();
   });
@@ -414,9 +414,10 @@ describe("review fixes", () => {
 describe("the tab on the project page", () => {
   it("is offered when Code serves a wiki, opens from the address, and is hidden when Code has none or the person has none", async () => {
     const on = mount({}, "screen");
-    // The rebuilt Wiki page (G3) opens from the address and draws its own project frame (the Wiki pill).
+    // The rebuilt Wiki page (G3) opens from the address inside the project page's one frame (the Wiki tab is the selected one).
     expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("tab", { name: "Wiki" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
     on.close();
     for (const answer of [refusal(501, "NOT_ON_CODE_YET", WORDS.notYet), refusal(404, "NOT_FOUND", WORDS.notFound), refusal(403, "FORBIDDEN", WORDS.forbidden)]) {
       const off = mount({ index: () => answer, initial: "/app/projects/payments?tab=wiki" }, "screen");

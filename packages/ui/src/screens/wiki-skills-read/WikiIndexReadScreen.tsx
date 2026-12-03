@@ -11,7 +11,7 @@ import { WikiCorrectionsReadScreen } from "./WikiCorrectionsReadScreen.js";
 import { ProjectAnswerReadPanel } from "./ProjectAnswerReadPanel.js";
 import { WikiSetupReadPanel } from "./WikiSetupReadPanel.js";
 import { WikiBuildHere } from "./WikiBuildHere.js";
-import { Chip, Header, HeadRow, HeldLine, Notice, Row, Rows, Section, day, readClock } from "./parts.js";
+import { Chip, Header, HeadRow, HeldLine, Notice, Row, Rows, Section, day } from "./parts.js";
 
 const LAST_BUILD: Record<string, string> = { running: "running", done: "done", stopped: "stopped", failed: "failed" };
 /** One chip per page, from the facts the index serves: an open mark, changed sources, or sources found. */
@@ -48,10 +48,10 @@ export function WikiIndexReadScreen() {
  const serverSearch = typed.length >= 2;
  const matches = index?.pages.filter(row => (row.title + " " + row.summary).toLowerCase().includes(search.toLowerCase())) ?? [];
  const back = { label: "Back to Wiki", href: href({ tab: "wiki" }) };
- return <ReadState read={read} label={view === "disputed" || view === "gaps" ? "the wiki corrections" : page !== null && view === null ? "this wiki page" : "this wiki"} code={view === "disputed" || view === "gaps" ? "WIKI-CORRECTIONS-READ-FAILED" : page !== null && view === null ? "WIKI-PAGE-READ-FAILED" : "WIKI-INDEX-READ-FAILED"} {...(selected ? { back } : {})} staleLine={!selected} header={(confirmed, readAt) => selected && confirmed ? null : <Header project={project} trail={view === "disputed" || view === "gaps" ? ["Wiki", "Corrections"] : view === "setup" ? ["Wiki", "Scope and build"] : view === "ask" ? ["Wiki", "Ask"] : page !== null ? ["Wiki", "Page"] : ["Wiki"]} {...(confirmed && !selected && index !== undefined ? { meta: "Wiki · " + String(index.pages.length) + (index.pages.length === 1 ? " page" : " pages"), readAt } : {})} />}>{index !== undefined && (
- view === "disputed" || view === "gaps" ? (canOpen ? <WikiCorrectionsReadScreen view={view} canResolve={canResolve} /> : first === undefined ? <HeldLine back={back}>Can&apos;t tell yet.</HeldLine> : <ReadState read={{ ...permission, isFetching: permission.refetching }} back={back} header={() => <Header project={project} trail={["Wiki", "Corrections"]} />}><HeldLine back={back}>This list isn&apos;t available to you.</HeldLine></ReadState>)
+ return <ReadState read={read} label={view === "disputed" || view === "gaps" ? "the wiki corrections" : page !== null && view === null ? "this wiki page" : "this wiki"} code={view === "disputed" || view === "gaps" ? "WIKI-CORRECTIONS-READ-FAILED" : page !== null && view === null ? "WIKI-PAGE-READ-FAILED" : "WIKI-INDEX-READ-FAILED"} {...(selected ? { back } : {})} staleLine={!selected} header={confirmed => selected && confirmed ? null : <Header trail={view === "disputed" || view === "gaps" ? ["Wiki", "Corrections"] : view === "setup" ? ["Wiki", "Scope and build"] : view === "ask" ? ["Wiki", "Ask"] : page !== null ? ["Wiki", "Page"] : ["Wiki"]} {...(confirmed && !selected && index !== undefined ? { meta: "Wiki · " + String(index.pages.length) + (index.pages.length === 1 ? " page" : " pages") } : {})} />}>{index !== undefined && (
+ view === "disputed" || view === "gaps" ? (canOpen ? <WikiCorrectionsReadScreen view={view} canResolve={canResolve} /> : first === undefined ? <HeldLine back={back}>Can&apos;t tell yet.</HeldLine> : <ReadState read={{ ...permission, isFetching: permission.refetching }} back={back} header={() => <Header trail={["Wiki", "Corrections"]} />}><HeldLine back={back}>This list isn&apos;t available to you.</HeldLine></ReadState>)
  : view === "setup" ? <WikiSetupReadPanel />
- : view === "ask" ? <ProjectAnswerReadPanel readAt={readClock(read.dataUpdatedAt)} />
+ : view === "ask" ? <ProjectAnswerReadPanel />
  : page !== null ? <WikiPageReadScreen key={page} pageId={page} marked={index.pages.find(row => row.pageId === page)?.flagged === true} />
  : <div className="rv-wsr-page">
  <HeadRow title={"What Rovara knows about " + project} text="Short pages Rovara wrote from the repo's code. Every page lists the files it was built from." actions={<>{index.state !== "empty" && <Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "setup" })}>Scope and build</Link>}<Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "ask" })}>Ask a question</Link></>} />

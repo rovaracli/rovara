@@ -74,10 +74,10 @@ it("has no address editor on the project page: allowing a site is done where the
  expect(screen.queryByRole("button", { name: "Edit allowed addresses" })).toBeNull();
  expect(screen.queryByRole("navigation", { name: "Administration" })).toBeNull();f.close();
 });
-it("does not offer the Sources tab (no route anywhere), and ?tab=sources opens the Overview", async () => {
+it("does not offer the Sources tab (no route anywhere), and ?tab=sources opens Tasks", async () => {
  const f = setup(undefined, { path: "/app/projects/payments?tab=sources" });
  await screen.findByRole("heading", { name: "payments" });
  expect(screen.queryByRole("tab", { name: "Sources" })).toBeNull();
- expect(screen.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
+ expect(screen.getByRole("tab", { name: "Tasks" }).getAttribute("aria-selected")).toBe("true");
  expect(f.request.mock.calls.some(([request]) => request.path.includes("/record/sources"))).toBe(false);f.close();
 });

@@ -12,7 +12,7 @@ export function WikiSetupReadPanel() {
  const map = useRead("map", "wiki-map", WikiSetupMapViewSchema), build = useRead("build", "wiki-build", WikiSetupBuildSchema);
  // One state for the page: if either read is not confirmed, neither card shows earlier details.
  const both = { isPending: map.isPending || build.isPending, isFetching: map.isFetching || build.isFetching, isError: map.isError || build.isError, failureCount: Math.max(map.failureCount, build.failureCount), error: map.error ?? build.error, data: map.data !== undefined && build.data !== undefined ? true : undefined, dataUpdatedAt: Math.min(map.dataUpdatedAt, build.dataUpdatedAt), refetch: () => Promise.all([map.refetch(), build.refetch()]) };
- return <ReadState read={both} label="the wiki scope and build" code="WIKI-SETUP-READ-FAILED" header={(confirmed, readAt) => <Header project={project} trail={["Wiki", "Scope and build"]} {...(confirmed ? { meta: "Wiki · scope and build", readAt } : {})} />}>{map.data !== undefined && build.data !== undefined && (() => {
+ return <ReadState read={both} label="the wiki scope and build" code="WIKI-SETUP-READ-FAILED" header={confirmed => <Header trail={["Wiki", "Scope and build"]} {...(confirmed ? { meta: "Wiki · scope and build" } : {})} />}>{map.data !== undefined && build.data !== undefined && (() => {
   const b = build.data;
   return <div className="rv-wsr-page">
   <Card title="What the wiki is built from" level={3}>{map.data.status === "none" ? <Notice>No saved scope was returned.</Notice> : <>
