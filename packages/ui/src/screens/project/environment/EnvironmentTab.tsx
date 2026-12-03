@@ -63,7 +63,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
      </Stack>
      <Stack gap={4} align="flex-end">
      <Group gap="sm">
-      {canEdit && runServed && runReady && <Button variant={leadsHere ? "filled" : "default"} loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : saves > 0 ? RUN.again : RUN.start}</Button>}
+      {canEdit && runServed && runReady && <Button variant={leadsHere ? "filled" : "default"} loading={controls.start.isPending} disabled={stale || running || data.repos.length === 0} onClick={() => { controls.start.mutate(); }} data-testid="environment-get-ready">{controls.start.isPending ? RUN.starting : RUN.start}</Button>}
       {canStartWork && <Button component={Link} to={`/app/projects/${encodeURIComponent(project)}#start-work`} variant="default" data-testid="environment-start">{WORDS.startTask}</Button>}
      </Group>
      {canEdit && runServed && runReady && !running && !continueBelow && <Text size="xs" c="dimmed" data-testid="environment-ai-cost">{RUN.costLine(RUN_BUDGET_CENTS.run)}</Text>}

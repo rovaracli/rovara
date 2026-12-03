@@ -1,13 +1,15 @@
 // One repository's install script: the lines that install what the repository needs, in the order they run. A person who may save edits and saves them; everyone else reads them.
 // Code judges every line (limits, secrets, the stale check) and its sentence is shown as Code wrote it. A save is sent once; when its outcome is unknown the editor re-reads and compares, and never sends again.
 import { useState } from "react";
-import { Alert, Button, Checkbox, Group, Stack, Text, Textarea } from "@mantine/core";
+import { Alert, Button, Checkbox, Code, Group, Stack, Text, Textarea } from "@mantine/core";
 import { environmentSaveFrom, type EnvironmentRepoView, type EnvironmentRevisionView, type ScanRepoView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, scanAbsent, useEnvironmentApi, useSaveEnvironment } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { WORDS, sourceWords } from "./environment-text.js";
 
+/** A command is one unbroken string: in the drawer it wraps wherever it must instead of running past the edge. */
+const WRAP = { style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } } as const;
 const linesOf = (text: string): string[] => text.split("\n").map(line => line.trim()).filter(line => line !== "");
 const textOf = (revision: EnvironmentRevisionView | undefined): string => (revision?.install ?? []).map(line => line.text).join("\n");
 type Phase = { kind: "editing" } | { kind: "refused"; error: ApiError; reload: boolean } | { kind: "unknown"; sent: string[] } | { kind: "checked"; saved: boolean };
@@ -74,20 +76,20 @@ export function InstallEditor({ project, repo, canEdit, disabled, proposal, onSa
   {proposed !== undefined && <Stack gap="xs" data-testid="install-found">
    <Text fw={600} size="sm">{WORDS.found}</Text>
    {proposed.install.length === 0 && proposed.checks.length === 0 && <Text size="sm" c="dimmed">{WORDS.foundNothing}</Text>}
-   {proposed.install.map((line, index) => <Text key={`i${String(index)}`} size="sm" data-testid="found-line"><code><VisibleText text={line.text} /></code> <Text span c="dimmed">{sourceWords(line.source)}</Text></Text>)}
+   {proposed.install.map((line, index) => <Text key={`i${String(index)}`} size="sm" data-testid="found-line"><Code {...WRAP}><VisibleText text={line.text} /></Code> <Text span c="dimmed">{sourceWords(line.source)}</Text></Text>)}
    {proposed.checks.map(check => <Checkbox key={check.id} size="xs" checked={!left.has(check.id)} data-testid={`found-check-${check.id}`}
     onChange={event => { const next = new Set(left);if (event.currentTarget.checked) next.delete(check.id);else next.add(check.id);setLeft(next); }}
-    label={<span><VisibleText text={`${WORDS.checkWord} ${check.label}: `} /><code><VisibleText text={check.text} /></code> <Text span c="dimmed">{sourceWords(check.source)}</Text></span>} />)}
+    label={<span><VisibleText text={`${WORDS.checkWord} ${check.label}: `} /><Code {...WRAP}><VisibleText text={check.text} /></Code> <Text span c="dimmed">{sourceWords(check.source)}</Text></span>} />)}
    {proposed.notes.map((words, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={words} /></Text>)}
   </Stack>}
   {newer !== undefined && <Alert color="blue" data-testid="install-newer"><Stack gap="xs">
    <Text size="sm" fw={600}>{WORDS.newerTitle(newer.revision)}</Text>
-   {newer.install.length === 0 ? <Text size="sm" c="dimmed">{WORDS.newerNone}</Text> : newer.install.map((line, index) => <Text key={`m${String(index)}`} size="sm" data-testid="newer-line"><code><VisibleText text={line.text} /></code></Text>)}
+   {newer.install.length === 0 ? <Text size="sm" c="dimmed">{WORDS.newerNone}</Text> : newer.install.map((line, index) => <Text key={`m${String(index)}`} size="sm" data-testid="newer-line"><Code {...WRAP}><VisibleText text={line.text} /></Code></Text>)}
    <Group><Button size="xs" variant="default" onClick={() => { setText(textOf(newer));setNote(undefined); }} data-testid="install-use-newer">{WORDS.useThese}</Button></Group>
   </Stack></Alert>}
   {opened !== undefined && proposed === undefined && opened.checks.length > 0 && <Stack gap={2} data-testid="install-checks">
    <Text size="sm" fw={600}>{WORDS.checksTitle}</Text>
-   {opened.checks.map(check => <Text key={check.id} size="sm"><VisibleText text={`${check.label}: `} /><code><VisibleText text={check.text} /></code></Text>)}
+   {opened.checks.map(check => <Text key={check.id} size="sm"><VisibleText text={`${check.label}: `} /><Code {...WRAP}><VisibleText text={check.text} /></Code></Text>)}
   </Stack>}
   {canEdit && opened === undefined && (proposed === undefined || proposed.checks.every(check => left.has(check.id))) && <Text size="sm" c="dimmed" data-testid="install-no-checks">{WORDS.noChecks}</Text>}
   {trouble !== undefined && <Alert color="red" role="alert" data-testid="install-trouble"><VisibleText text={trouble} /></Alert>}
