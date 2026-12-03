@@ -8,6 +8,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
 import { CompanyRepeatsLine, companyRepeatWords, repeatWords } from "../../packages/ui/src/screens/project/lessons/RepeatsLine.js";
@@ -46,7 +47,7 @@ const answers = (options: Options) => (request: ApiRequest): ApiResponse => {
 function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request));
   const query = createQueryClient(), path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) }) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, calls: (method: string, suffix: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === method && new URL(request.path, "https://x.example").pathname.endsWith(suffix)) };
 }
 const announced = () => document.querySelector(".rv-visually-hidden[aria-live]")?.textContent ?? "";

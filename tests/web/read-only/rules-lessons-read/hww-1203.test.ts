@@ -110,8 +110,22 @@ describe("How we work: pills for reads this install does not offer", () => {
   mount(HOW);
   const nav = await screen.findByRole("navigation", { name: "How we work" });
   await screen.findByRole("heading", { name: "Rules for every task in this project" });
-  expect(within(nav).getByText("Models by stage")).toBeTruthy();
-  expect(within(nav).getByText("History")).toBeTruthy();
+  expect(await within(nav).findByText("Models by stage")).toBeTruthy();
+  expect(await within(nav).findByText("History")).toBeTruthy();
+ });
+ it("draws no Models by stage or History pill until their check has answered, then draws both", async () => {
+  const answer = responder(bodies());
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  mount(HOW, async request => { const path = new URL(request.path, "https://fixture.invalid").pathname;if (path === ROOT + "/stage-models" || path === "/v1/app/agents/" + LAYER + "/versions") await gate;return answer(request); });
+  const nav = await screen.findByRole("navigation", { name: "How we work" });
+  expect(within(nav).getByText("Rules")).toBeTruthy();
+  expect(within(nav).getByText("Learned")).toBeTruthy();
+  expect(within(nav).queryByText("Models by stage")).toBeNull();
+  expect(within(nav).queryByText("History")).toBeNull();
+  release();
+  expect(await within(nav).findByText("Models by stage")).toBeTruthy();
+  expect(await within(nav).findByText("History")).toBeTruthy();
  });
  it("a direct link to an unavailable view shows one calm line, not a box with a button", async () => {
   const view = mount(HOW + "&view=models", refusing({ [ROOT + "/stage-models"]: notYet }));
