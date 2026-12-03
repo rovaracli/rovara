@@ -20,8 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SCOPE = /^@[a-z0-9][a-z0-9._~-]{0,213}$/u;
 const PRINTABLE = /^[\x21-\x7e]+$/u;
 const TOKEN_MIN = 16, TOKEN_MAX = 8_192, SCOPES_MAX = 8, REVISION_MAX = 1_000_000, MESSAGE_MAX = 600;
-/** Text that looks like a GitHub token (classic, OAuth, fine-grained and the other prefixes). */
-const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}/u;
+/** Text that looks like a GitHub token (classic, OAuth, fine-grained and the other prefixes) or an npm access token (`npm_`). */
+const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}/u;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 
 /** Cloud's fixed words; the app's contract holds the same (packages/contracts/src/app-package-tokens.ts), and a test keeps them equal. */

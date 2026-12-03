@@ -1,14 +1,24 @@
 // The company's private package token, as the web app sees it (PKG-TOKEN-UI, owner 2026-11-29; Code `GET`/`PUT`/`DELETE /v1/app/company/package-registries`, served by Code's core host).
-// A company owner or admin pastes a classic GitHub token (read:packages only) once; Code checks it with GitHub, keeps it in its secret store, and never answers it back. Every answer here is a status line:
+// A company owner or admin pastes a classic GitHub token (read:packages only) or an npm access token (read-only) once, for each registry; Code checks it with GitHub, keeps it in its secret store, and never answers it back. Every answer here is a status line:
 // who set it and when, the npm scopes it serves, never a token, a length or a hash of one. Cloud's server holds its own copy of the fixed words (it has no zod); a test keeps the two equal.
 import { z } from "zod";
 
 /** The path the app calls (Cloud's server forwards it to Code's route of the same path). */
 export const PACKAGE_REGISTRIES_PATH = "/v1/app/company/package-registries" as const;
-/** The one registry host Code can hold a token for, for now. */
+/** GitHub Packages' npm registry: the first registry Code can hold a token for. */
 export const PACKAGE_REGISTRY_HOST = "npm.pkg.github.com" as const;
+/** The registries Code can hold a token for, in the order the page lists them: its host, the name a person reads, what the token is called on the form and what it starts with. */
+export const PACKAGE_REGISTRIES = [
+  { host: PACKAGE_REGISTRY_HOST, name: "GitHub Packages", tokenLabel: "GitHub token", tokenStart: "ghp_" },
+  { host: "registry.npmjs.org", name: "npmjs.com", tokenLabel: "npm token", tokenStart: "npm_" },
+] as const;
+export type PackageRegistryHost = (typeof PACKAGE_REGISTRIES)[number]["host"];
+export const packageRegistryOf = (host: string | undefined) => PACKAGE_REGISTRIES.find((one) => one.host === host);
+export const isPackageRegistryHost = (host: string | undefined): host is PackageRegistryHost => packageRegistryOf(host) !== undefined;
 /** GitHub's classic token page with the one scope Rovara needs and a note already filled in. The steps beside it say the same in words, so a changed page still works. */
 export const PACKAGE_TOKEN_GITHUB_URL = "https://github.com/settings/tokens/new?scopes=read:packages&description=Rovara%20packages" as const;
+/** npm's own guide to access tokens (the steps beside the link say the same in words). */
+export const PACKAGE_TOKEN_NPM_URL = "https://docs.npmjs.com/creating-and-viewing-access-tokens" as const;
 
 export const PackageScopeSchema = z.string().regex(/^@[a-z0-9][a-z0-9._~-]{0,213}$/u);
 /** Code's most scopes for one host. */

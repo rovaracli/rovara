@@ -7,7 +7,7 @@ import { userEvent } from "@testing-library/user-event";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AppNavSchema, AppMeResponseSchema, PACKAGE_TOKEN_GITHUB_URL, PACKAGE_TOKEN_WORDS, PackageRegistriesViewSchema } from "@agentx/contracts/web";
+import { AppNavSchema, AppMeResponseSchema, PACKAGE_REGISTRIES, PACKAGE_TOKEN_GITHUB_URL, PACKAGE_TOKEN_NPM_URL, PACKAGE_TOKEN_WORDS, PackageRegistriesViewSchema } from "@agentx/contracts/web";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -22,6 +22,12 @@ const ME = "a".repeat(64), MAYA = "b".repeat(64);
 const PATH = "/v1/app/company/package-registries";
 const HOST = "npm.pkg.github.com";
 const TOKEN = "ghp" + "_ThisIsAFakeTokenForTestsOnly0123456789";
+const NPMJS = "registry.npmjs.org";
+/** A fake npm token built at runtime from a repeated character (never a literal). */
+const NPM_TOKEN = ["npm", "_", "q".repeat(36)].join("");
+const npmLine = (over: Record<string, unknown> = {}) => ({ host: NPMJS, state: "not_set", revision: 0, scopes: [], ...over });
+const npmConnected = (over: Record<string, unknown> = {}) => npmLine({ state: "set", revision: 2, scopes: ["@acme-npm"], setAt: "2026-11-29T09:00:00.000Z", setBy: ME, ...over });
+const viewOf = (...lines: Record<string, unknown>[]): ApiResponse => ({ status: 200, body: { registries: lines } });
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
 const err = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 const line = (over: Record<string, unknown> = {}) => ({ host: HOST, state: "not_set", revision: 0, scopes: [], ...over });
@@ -168,7 +174,7 @@ describe("connected, replace and remove", () => {
     await waitFor(() => expect(within(box).getByTestId("private-packages-by").textContent).toContain("Maya"));
     expect(box.textContent).toContain(HOST);
     expect(screen.queryByLabelText("GitHub token")).toBeNull();
-    fireEvent.click(within(box).getByRole("button", { name: "Replace token" }));
+    fireEvent.click(within(box).getByRole("button", { name: "Replace" }));
     expect(screen.getByLabelText<HTMLInputElement>("GitHub token").value).toBe("");
     fireEvent.change(screen.getByLabelText("GitHub token"), { target: { value: TOKEN } });
     fireEvent.click(screen.getByRole("button", { name: "Replace token" }));
@@ -232,6 +238,168 @@ describe("after a stale or unknown answer", () => {
     expect(calls(f, "PUT")).toHaveLength(1);
     await waitFor(() => expect(screen.getByTestId("private-packages-state").textContent).toBe("Connected"));
     expect(leaks(f, TOKEN)).toEqual([]);
+    f.close();
+  });
+});
+
+describe("a second registry: npmjs.com beside GitHub Packages", () => {
+  const rowOf = async (host: string) => within(await screen.findByTestId(`private-packages-row-${host}`));
+  const em = (text: string | null) => (text ?? "").includes("\u2014");
+
+  it("the page knows both registries, in order, with what each token is called", () => {
+    expect(PACKAGE_REGISTRIES.map((one) => [one.host, one.name, one.tokenLabel, one.tokenStart])).toEqual([[HOST, "GitHub Packages", "GitHub token", "ghp_"], [NPMJS, "npmjs.com", "npm token", "npm_"]]);
+  });
+
+  it("with nothing stored the owner picks the registry: GitHub Packages first, then npmjs.com shows npm's steps and an npm token field (a password box), and sends nothing yet", async () => {
+    const f = mount("owner", () => viewOf(line(), npmLine()));
+    await formReady();
+    const picker = screen.getByLabelText<HTMLSelectElement>("Registry");
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["GitHub Packages", "npmjs.com"]);
+    expect(picker.value).toBe(HOST);
+    fireEvent.change(picker, { target: { value: NPMJS } });
+    const secret = await screen.findByLabelText("npm token");
+    expect(secret.getAttribute("type")).toBe("password");
+    expect(screen.queryByLabelText("GitHub token")).toBeNull();
+    const text = (await card()).textContent ?? "";
+    for (const part of ["an npm access token that can only read your private packages", "Access Tokens", "Granular Access Token", "Read-only", "automation token"]) expect(text, part).toContain(part);
+    expect(within(await card()).getByRole("link", { name: /npm's guide to access tokens/u }).getAttribute("href")).toBe(PACKAGE_TOKEN_NPM_URL);
+    expect(em(text)).toBe(false);
+    expect(calls(f, "PUT")).toHaveLength(0);
+    await expectNoAxeViolations(document.body);
+    f.close();
+  });
+
+  it("connecting npm sends the token once to npmjs.com's host with revision 0, clears the field, and the card then lists npmjs.com as connected without ever showing the token", async () => {
+    let state: Record<string, unknown> = npmLine();
+    const f = mount("owner", (r) => { if (r.method === "PUT") { const body = r.body as { scopes: string[] }; state = npmConnected({ revision: 1, scopes: body.scopes }); return { status: 200, body: state }; } return viewOf(line(), state); });
+    await formReady();
+    fireEvent.change(screen.getByLabelText("Registry"), { target: { value: NPMJS } });
+    fireEvent.change(await screen.findByLabelText("npm token"), { target: { value: NPM_TOKEN } });
+    await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme-npm{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const row = await rowOf(NPMJS);
+    await waitFor(() => expect(row.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    const sent = calls(f, "PUT");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toMatchObject({ expectedRevision: 0, host: NPMJS, scopes: ["@acme-npm"], token: NPM_TOKEN });
+    expect(sent[0]!.retry).toBe("never");
+    expect(row.getByText(/@acme-npm/u)).toBeTruthy();
+    expect((await card()).textContent).toContain(NPMJS);
+    expect(screen.queryByLabelText("npm token")).toBeNull();
+    expect(leaks(f, NPM_TOKEN)).toEqual([]);
+    expect(f.request.mock.calls.filter(([r]) => JSON.stringify(r).includes(NPM_TOKEN))).toHaveLength(1);
+    f.close();
+  });
+
+  it("GitHub Packages connected: the card says so and offers 'Add another registry' (the mock's row); it opens npmjs.com's form (the only one left), saves it by its own host, and Close hides it", async () => {
+    let npm: Record<string, unknown> = npmLine();
+    const f = mount("owner", (r) => { if (r.method === "PUT") { npm = npmConnected({ revision: 1 }); return { status: 200, body: npm }; } return viewOf(connected(), npm); });
+    const github = await rowOf(HOST);
+    await waitFor(() => expect(github.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    const toggle = screen.getByRole("button", { name: "Add another registry" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByLabelText("Registry")).toBeNull();
+    expect((await card()).textContent).toContain("Registry: npmjs.com");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByLabelText("npm token")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add another registry" }));
+    fireEvent.change(await screen.findByLabelText("npm token"), { target: { value: NPM_TOKEN } });
+    await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme-npm{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    expect(calls(f, "PUT")[0]!.body).toMatchObject({ expectedRevision: 0, host: NPMJS, token: NPM_TOKEN });
+    await waitFor(() => expect(screen.getAllByTestId("private-packages-state").map((badge) => badge.textContent)).toEqual(["Connected", "Connected"]));
+    expect(screen.queryByRole("button", { name: "Add another registry" })).toBeNull();
+    expect(leaks(f, NPM_TOKEN)).toEqual([]);
+    f.close();
+  });
+
+  it("both stored side by side: each registry has its scopes, who connected it, and its own Replace and Remove; no 'Add another registry' is left to offer", async () => {
+    const f = mount("owner", () => viewOf(connected(), npmConnected()));
+    const github = await rowOf(HOST), npm = await rowOf(NPMJS);
+    await waitFor(() => expect(npm.getByTestId("private-packages-by").textContent).toContain("Priya"));
+    expect(github.getByText(/@acme, @acme-labs/u)).toBeTruthy();
+    expect(npm.getByText(/@acme-npm/u)).toBeTruthy();
+    for (const row of [github, npm]) { expect(row.getByRole("button", { name: "Replace" })).toBeTruthy(); expect(row.getByRole("button", { name: "Remove" })).toBeTruthy(); }
+    expect(screen.queryByRole("button", { name: "Add another registry" })).toBeNull();
+    expect(screen.queryByTestId("private-packages-add")).toBeNull();
+    expect(em((await card()).textContent)).toBe(false);
+    await expectNoAxeViolations(document.body);
+    expect(calls(f, "PUT")).toHaveLength(0);
+    f.close();
+  });
+
+  it("Replace on the npm row sends npm's host and the revision it saw; the GitHub row is untouched", async () => {
+    let npm: Record<string, unknown> = npmConnected();
+    const f = mount("owner", (r) => { if (r.method === "PUT") { npm = npmConnected({ revision: 3 }); return { status: 200, body: npm }; } return viewOf(connected(), npm); });
+    const row = await rowOf(NPMJS);
+    fireEvent.click(await row.findByRole("button", { name: "Replace" }));
+    expect(screen.getByLabelText<HTMLInputElement>("npm token").value).toBe("");
+    expect(screen.queryByLabelText("GitHub token")).toBeNull();
+    fireEvent.change(screen.getByLabelText("npm token"), { target: { value: NPM_TOKEN } });
+    fireEvent.click(screen.getByRole("button", { name: "Replace token" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    expect(calls(f, "PUT")[0]!.body).toMatchObject({ expectedRevision: 2, host: NPMJS, scopes: ["@acme-npm"], token: NPM_TOKEN });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Token saved"));
+    expect((await rowOf(HOST)).getByText(/@acme, @acme-labs/u)).toBeTruthy();
+    expect(leaks(f, NPM_TOKEN)).toEqual([]);
+    f.close();
+  });
+
+  it("Remove on the npm row asks first, names npmjs.com, sends npm's host and revision, and leaves GitHub Packages connected", async () => {
+    let npm: Record<string, unknown> = npmConnected();
+    const f = mount("owner", (r) => { if (r.method === "DELETE") { npm = npmLine({ state: "being_removed", revision: 3, scopes: ["@acme-npm"], setAt: "2026-11-29T09:00:00.000Z", setBy: ME, removedAt: "2026-11-30T10:00:00.000Z" }); return { status: 200, body: npm }; } return viewOf(connected(), npm); });
+    const row = await rowOf(NPMJS);
+    fireEvent.click(await row.findByRole("button", { name: "Remove" }));
+    const ask = await screen.findByTestId("private-packages-remove-confirm");
+    expect(ask.textContent).toContain("Remove the npmjs.com token?");
+    expect(ask.textContent).toContain("revoke it on npmjs.com");
+    expect(calls(f, "DELETE")).toHaveLength(0);
+    fireEvent.click(within(ask).getByRole("button", { name: "Remove token" }));
+    await waitFor(() => expect(calls(f, "DELETE")).toHaveLength(1));
+    expect(calls(f, "DELETE")[0]!.body).toMatchObject({ expectedRevision: 2, host: NPMJS });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Token removed"));
+    expect((await rowOf(NPMJS)).getByTestId("private-packages-state").textContent).toBe("Being removed");
+    expect((await rowOf(HOST)).getByTestId("private-packages-state").textContent).toBe("Connected");
+    f.close();
+  });
+
+  it("Code's refusal words for an npm token show as given; words that carry an npm token read as the fixed unavailable words; the field is empty afterwards", async () => {
+    const words = "npmjs.com needs an npm access token (it starts with npm_). Use a granular access token that can only read your private packages.";
+    for (const [reply, expected] of [[err(400, "CONFIG_INVALID", words), words], [err(400, "CONFIG_INVALID", `rejected ${NPM_TOKEN}`), PACKAGE_TOKEN_WORDS.unavailable], [err(400, "CONFIG_INVALID", "bad npm_AbCdEf0123456789"), PACKAGE_TOKEN_WORDS.unavailable]] as const) {
+      const f = mount("owner", (r) => (r.method === "PUT" ? reply : viewOf(line(), npmLine())));
+      await formReady();
+      fireEvent.change(screen.getByLabelText("Registry"), { target: { value: NPMJS } });
+      fireEvent.change(await screen.findByLabelText("npm token"), { target: { value: NPM_TOKEN } });
+      await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme-npm{Enter}");
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      expect((await within(await card()).findByRole("alert")).textContent).toBe(expected);
+      expect(screen.getByLabelText<HTMLInputElement>("npm token").value).toBe("");
+      expect(leaks(f, NPM_TOKEN)).toEqual([]);
+      f.close();
+    }
+  });
+
+  it("an npm token too short or with a space is refused on the page (with npm's wording) and nothing is sent", async () => {
+    const f = mount("owner", () => viewOf(line(), npmLine()));
+    await formReady();
+    fireEvent.change(screen.getByLabelText("Registry"), { target: { value: NPMJS } });
+    for (const value of ["npm_short", `${NPM_TOKEN.slice(0, 20)} ${NPM_TOKEN.slice(20)}`]) {
+      fireEvent.change(await screen.findByLabelText("npm token"), { target: { value } });
+      await userEvent.type(screen.getByRole("combobox", { name: "npm scopes" }), "@acme-npm{Enter}");
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      expect((await within(await card()).findByTestId("private-packages-error")).textContent).toContain("doesn't look like an npm token");
+    }
+    expect(calls(f, "PUT")).toHaveLength(0);
+    f.close();
+  });
+
+  it("a Code that lists only GitHub Packages (an older one) still draws npmjs.com as a registry that can be added", async () => {
+    const f = mount("owner", () => view(connected()));
+    await rowOf(HOST);
+    expect(screen.getByRole("button", { name: "Add another registry" })).toBeTruthy();
     f.close();
   });
 });

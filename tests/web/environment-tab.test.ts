@@ -611,6 +611,32 @@ describe("Environment tab: the Get ready run", () => {
     expect((f.state.starts[1]!.body as { requestId: string }).requestId).not.toBe((f.state.starts[0]!.body as { requestId: string }).requestId);
     f.close();
   });
+  it("the Environment 'Private packages' card lists the stored registries with Replace and Remove, and 'Add another registry' saves npmjs.com by its own host (the token only in that one request)", async () => {
+    const NPMJS = "registry.npmjs.org", NPM_TOKEN = ["npm", "_", "q".repeat(36)].join("");
+    const puts: ApiRequest[] = [];
+    const extra = (request: ApiRequest): ApiResponse | undefined => {
+      if (request.path !== REGISTRIES) return undefined;
+      if (request.method === "GET") return { status: 200, body: { registries: [{ host: GH, state: "set", revision: 2, scopes: ["@acme"], setAt: "2026-11-30T12:00:00.000Z", setBy: ME }, { host: NPMJS, state: "not_set", revision: 0, scopes: [] }] } };
+      puts.push(request);
+      return { status: 200, body: { host: NPMJS, state: "set", revision: 1, scopes: ["@acme-npm"], setAt: "2026-11-30T12:05:00.000Z", setBy: ME } };
+    };
+    const f = mount({ run: runView("done", [waiting(false, { detail: "unused", why: "Read and edit only: Rovara could not use the stored package token for @acme (GitHub Packages) on this repository, so it was not installed or tested." })], { continue: { available: true, repos: ["api"] } }), nav: adminNav("owner"), extra });
+    fireEvent.click(await screen.findByTestId("run-ask-token-api"));
+    const card = within(await screen.findByTestId("package-token-inline"));
+    const github = within(await screen.findByTestId(`private-packages-row-${GH}`));
+    expect(github.getByText(/GitHub Packages/u)).toBeTruthy();
+    expect(github.getByRole("button", { name: "Replace" })).toBeTruthy();
+    expect(github.getByRole("button", { name: "Remove" })).toBeTruthy();
+    fireEvent.click(card.getByRole("button", { name: "Add another registry" }));
+    fireEvent.change(await card.findByLabelText("npm token"), { target: { value: NPM_TOKEN } });
+    await userEvent.type(card.getByRole("combobox", { name: "npm scopes" }), "@acme-npm{Enter}");
+    fireEvent.click(card.getByRole("button", { name: "Connect" }));
+    await screen.findByTestId("run-ask-try-again-api");
+    expect(puts).toHaveLength(1);
+    expect(puts[0]!.body).toMatchObject({ host: NPMJS, expectedRevision: 0, scopes: ["@acme-npm"], token: NPM_TOKEN });
+    expect(document.body.innerHTML).not.toContain(NPM_TOKEN);
+    f.close();
+  });
   it("Try again is disabled while a press is in flight (a double press sends one start) and is not offered while a run is going", async () => {
     const f = mount({ run: runView("done", [waiting()], { continue: { available: true, repos: ["api"] } }), nav: adminNav("owner"), extra: registriesExtra });
     fireEvent.click(await screen.findByTestId("run-ask-token-api"));

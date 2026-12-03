@@ -1,10 +1,10 @@
-// A repository that waits for a package token (PACKAGE-KEY-WIRING, owner 2026-11-30): Code's words, the SAME token form as Admin, Connections, Private packages (embedded for a company owner or admin, for GitHub Packages only;
+// A repository that waits for a package token (PACKAGE-KEY-WIRING, owner 2026-11-30): Code's words, the SAME token form as Admin, Connections, Private packages (embedded for a company owner or admin, for the registries Rovara stores a token for: GitHub Packages and npmjs.com;
 // a member is told to ask one, another registry is told Rovara can't store its tokens yet), "Try again" once the token is saved (re-runs ONLY this repository), and "Skip for now" (Code keeps it: a reload shows the same;
 // setup is finished for the rest, and the repository is read and edited, never tested). Nothing here stores a token: the form does, through Code's one route.
 import { useState } from "react";
 import { Alert, Button, Group, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { PACKAGE_REGISTRY_HOST } from "@agentx/contracts/web";
+import { isPackageRegistryHost } from "@agentx/contracts/web";
 import type { AppNavReaderSchema } from "@agentx/contracts/web";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { PackageTokenInline } from "../../admin/connections/PrivatePackages.js";
@@ -28,7 +28,7 @@ export function PackageTokenAsk(props: AskState) {
  const admin = me?.orgRole === "owner" || me?.orgRole === "admin";
  const [saved, setSaved] = useState(false), [shown, setShown] = useState(false);
  // The token form is for the one registry Rovara stores a token for. A token that is saved but was not usable here (`unused`) can be replaced too: the fix is the same button.
- const form = host === PACKAGE_REGISTRY_HOST;
+ const form = isPackageRegistryHost(host);
  if (skipped) return <Alert color="gray" data-testid={`run-ask-skipped-${repo}`}><Stack gap="xs"><Text size="sm">{RUN.skippedToken}</Text>
   {canAct && <Group><Button size="xs" variant="default" loading={skipPending} disabled={busy} onClick={() => { props.onSkip(false); }} data-testid={`run-ask-reopen-${repo}`}>{RUN.addPackageToken}</Button></Group>}
   {skipError !== undefined && <Text size="sm" role="alert" c="red"><VisibleText text={skipError} /></Text>}</Stack></Alert>;
