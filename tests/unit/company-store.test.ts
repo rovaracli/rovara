@@ -5,9 +5,9 @@ import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { ConditionalCheckFailedException, CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  COMPANY_TABLE, CompanyStoreConflict, DynamoCompanyStore, LocalCompanyStore, StoreCompanyRules, StoreHookInstalls, cloudDocumentClient, defaultCompanySettings, hookRulesOf,
+  COMPANY_TABLE, CompanyStoreConflict, companySettings, ensureCompanySettings, saveDefaultCompanyLimit, DynamoCompanyStore, LocalCompanyStore, StoreCompanyRules, StoreHookInstalls, cloudDocumentClient, defaultCompanySettings, hookRulesOf,
   validHookInstall, type CompanyStore, type HookInstall, type InviteRecord, type PendingSettingsChange,
 } from "../../packages/cloud-server/src/index.js";
 
@@ -319,15 +319,57 @@ function contract(name: string, make: () => CompanyStore) {
       expect(await store.unlockTrial(losers[0]!, B, iso(NOW))).toBe("unlocked");
     });
 
+    // PRICING-CLOUD-A-1202 (owner: existing companies with no saved limit get the $500 default, in code, once).
+    describe("the $500 default for a company with no saved settings", () => {
+      const limitOf = (read: Awaited<ReturnType<typeof ensureCompanySettings>>) => read?.settings.budgets.companyMonthlyUsdMicros;
+      it("creates the row with 500,000,000 micro-dollars when none exists, and logs one line with the company id only", async () => {
+        const store = make(), lines: string[] = [], spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });
+        try {
+          const read = await ensureCompanySettings(store, A);
+          expect(limitOf(read)).toBe(500_000_000);
+          expect(read?.version).toBe(1);
+          expect(await ensureCompanySettings(store, A)).toEqual(read);
+        } finally { spy.mockRestore(); }
+        expect(lines).toEqual([JSON.stringify({ event: "cloud.company_default_limit_saved", companyId: A })]);
+        expect(limitOf(await companySettings(store, B))).toBeNull();
+      });
+      it("never changes a row that exists: a low limit, zero, and no limit by choice all stay as saved", async () => {
+        for (const [company, saved] of [[A, 1_000_000], [B, 0], ["org_cccccccccccccccccccc", null]] as const) {
+          const store = make(), settings = defaultCompanySettings();
+          settings.budgets = { ...settings.budgets, companyMonthlyUsdMicros: saved, learningMonthlyUsdMicros: Math.min(settings.budgets.learningMonthlyUsdMicros, saved ?? Infinity) };
+          await store.putSettings(company, settings, 0, "dev", iso(NOW));
+          const read = await ensureCompanySettings(store, company);
+          expect(limitOf(read)).toBe(saved);
+          expect(read?.version).toBe(1);
+          expect(await saveDefaultCompanyLimit(store, company, "system", new Date(NOW))).toBe(false);
+        }
+      });
+      it("creates exactly one row when many runs race", async () => {
+        const store = make(), lines: string[] = [], spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });
+        try {
+          const reads = await Promise.all(Array.from({ length: 8 }, () => ensureCompanySettings(store, A)));
+          for (const read of reads) { expect(limitOf(read)).toBe(500_000_000); expect(read?.version).toBe(1); }
+        } finally { spy.mockRestore(); }
+        expect(lines.filter((line) => line.includes("cloud.company_default_limit_saved"))).toHaveLength(1);
+        expect((await store.settings(A))?.version).toBe(1);
+      });
+      it("leaves an unreadable company id alone", async () => {
+        const store = make();
+        expect(await saveDefaultCompanyLimit(store, "acme", "system", new Date(NOW))).toBe(false);
+        expect(await store.settings("acme")).toBeUndefined();
+      });
+    });
+
     it("answers the hook from the store: defaults, saved settings, and nothing for a row that does not read", async () => {
       const store = make();
       const rules = new StoreCompanyRules(store);
       expect(await rules.read(A)).toEqual(hookRulesOf(defaultCompanySettings()));
       expect(await rules.read("acme")).toBeUndefined();
-      await store.putSettings(A, { ...defaultCompanySettings(), start: { allow: false, maxEstimateUsdMicros: null }, locks: { extra_review: true } }, 0, "dev", iso(NOW));
+      // The hook's first question about a company with no saved row saved the $500 default (version 1): the next save is made against it.
+      await store.putSettings(A, { ...defaultCompanySettings(), start: { allow: false, maxEstimateUsdMicros: null }, locks: { extra_review: true } }, 1, "dev", iso(NOW));
       expect(await rules.read(A)).toEqual({ start: { allow: false }, decisions: [{ what: "setting.loosen", secondPerson: true }], locks: { extra_review: true } });
       expect(await rules.read(B)).toEqual(hookRulesOf(defaultCompanySettings()));
-      await store.putSettings(B, { ...defaultCompanySettings(), locks: { not_a_field: 1 } }, 0, "dev", iso(NOW));
+      await store.putSettings(B, { ...defaultCompanySettings(), locks: { not_a_field: 1 } }, 1, "dev", iso(NOW));
       expect(await rules.read(B)).toBeUndefined();
       const installs = new StoreHookInstalls(store);
       await store.putHookInstall(install());

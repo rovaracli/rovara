@@ -6,7 +6,7 @@
 // bearer token finds the invite, and the route then checks the invite's company against the person's. `LocalCompanyStore` (memory) and
 // `DynamoCompanyStore` (company-dynamo.ts) meet the same tests (tests/unit/company-store.test.ts).
 import { POLICY_HOOK_PATTERNS, type CompanyRules, type CompanyRulesReader, type PolicyHookInstalls, type PublicJwk } from "./policy-hook.js";
-import { defaultCompanySettings, hookRulesOf, plainObject, validateCompanySettings, type CompanyBudgets, type CompanySettings } from "./company-settings.js";
+import { COMPANY_MONTHLY_DEFAULT_USD_MICROS, defaultCompanySettings, hookRulesOf, plainObject, validateCompanySettings, type CompanyBudgets, type CompanySettings } from "./company-settings.js";
 
 export const COMPANY_ID = POLICY_HOOK_PATTERNS.OrgId;
 
@@ -328,6 +328,29 @@ export function validHookInstall(value: unknown): value is HookInstall {
   return companyIds.every((id) => typeof id === "string" && COMPANY_ID.test(id)) && new Set(companyIds).size === companyIds.length;
 }
 
+/**
+ * Saves a company's first settings with the default monthly limit ($500, owner decision 4), so the gateway (which refuses a company with no saved limit) serves its AI calls.
+ * It creates the row ONLY when none exists: a conditional write at version 0, so a row that exists (including a limit someone saved as 0 or as "no limit") is never touched,
+ * and two runs at once create one row (the loser's write conflicts and is dropped). Logs one line with the company id only, when it created the row. A failure is logged and
+ * returns false: the caller goes on with the defaults it had before.
+ */
+export async function saveDefaultCompanyLimit(store: CompanyStore, companyId: string, by: string, now: Date): Promise<boolean> {
+  if (!COMPANY_ID.test(companyId)) return false;
+  try {
+    if ((await store.settings(companyId)) !== undefined) return false;
+    const settings = defaultCompanySettings();
+    settings.budgets = { ...settings.budgets, companyMonthlyUsdMicros: COMPANY_MONTHLY_DEFAULT_USD_MICROS };
+    await store.putSettings(companyId, settings, 0, by, now.toISOString());
+    console.log(JSON.stringify({ event: "cloud.company_default_limit_saved", companyId }));
+    return true;
+  } catch (error) {
+    if (!(error instanceof CompanyStoreConflict)) console.log(JSON.stringify({ event: "cloud.company_default_limit_failed", companyId }));
+    return false;
+  }
+}
+/** Who the lazy backfill is recorded as. */
+export const DEFAULT_LIMIT_BACKFILL_BY = "system:default-company-limit";
+
 /** The settings a company works under: saved and readable, the defaults when none were saved, undefined when the saved row does not read. */
 export async function companySettings(store: CompanyStore, companyId: string): Promise<{ settings: CompanySettings; version: number; updatedAt?: string; updatedBy?: string } | undefined> {
   const stored = await store.settings(companyId);
@@ -339,6 +362,16 @@ export async function companySettings(store: CompanyStore, companyId: string): P
 }
 
 /**
+ * Like `companySettings`, but a company with NO saved row (one made before the $500 default was saved at creation) first gets that default row created, then reads it back.
+ * It is used where every company passes sooner or later (the policy hook's question at each action, and the Work page's budget read), so an existing company is backfilled the
+ * first time it works, with no one running anything by hand. Only a missing row is ever filled; if the save fails the company works under the unsaved defaults as before.
+ */
+export async function ensureCompanySettings(store: CompanyStore, companyId: string): Promise<{ settings: CompanySettings; version: number; updatedAt?: string; updatedBy?: string } | undefined> {
+  if (COMPANY_ID.test(companyId) && (await store.settings(companyId)) === undefined) await saveDefaultCompanyLimit(store, companyId, DEFAULT_LIMIT_BACKFILL_BY, new Date());
+  return companySettings(store, companyId);
+}
+
+/**
  * The policy hook's rules reader over the store. The hook asks only about a company on the asking install's allow-list, so a company
  * with no saved settings answers the defaults; a saved row that does not read answers undefined, which the hook turns into a refusal.
  */
@@ -346,7 +379,7 @@ export class StoreCompanyRules implements CompanyRulesReader {
   constructor(private readonly store: CompanyStore) {}
   async read(companyId: string): Promise<CompanyRules | undefined> {
     if (!COMPANY_ID.test(companyId)) return undefined;
-    const current = await companySettings(this.store, companyId);
+    const current = await ensureCompanySettings(this.store, companyId);
     return current === undefined ? undefined : hookRulesOf(current.settings);
   }
 }

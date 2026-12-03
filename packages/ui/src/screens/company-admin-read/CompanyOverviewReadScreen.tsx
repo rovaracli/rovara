@@ -28,7 +28,7 @@ function MoneyLine() {
  if (!spend.isError && spend.data?.empty === true) return <span>No AI spending recorded yet this month</span>;
  if (summary === undefined || summary.state === "unknown") return isNotConnected(spend.error) || summary?.state === "unknown" ? <span data-testid="not-connected">Spending numbers aren&apos;t connected yet</span> : <span role="alert" data-testid="spend-error">Couldn&apos;t load spending.</span>;
  return <span data-testid="overview-spend">{summary.spentUsd === undefined ? "Spent this month: unavailable" : <><Money usd={summary.spentUsd} /> spent this month</>}
-  {summary.limitUsd === undefined ? " · no company limit is set" : <> of <Money usd={summary.limitUsd} /></>}
+  {summary.limitUsd === undefined ? " · no company limit is saved yet, so AI work waits until one is set" : <> of <Money usd={summary.limitUsd} /></>}
   {summary.remainingUsd !== undefined && summary.limitUsd !== undefined && (summary.remainingUsd < 0 ? <> · <Money usd={-summary.remainingUsd} /> over</> : <> · <Money usd={summary.remainingUsd} /> left</>)}</span>;
 }
 function OverBudget() {
