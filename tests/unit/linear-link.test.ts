@@ -185,7 +185,7 @@ describe("start (POST /v1/app/me/linear/link)", () => {
     const nova = await w.signIn(NOVA);
     const state = randomBytes(32).toString("base64url");
     const good = { client_id: "linearclient1", redirect_uri: LINEAR_REDIRECT, response_type: "code", scope: "read", state, actor: "user", prompt: "consent", code_challenge: randomBytes(32).toString("base64url"), code_challenge_method: "S256" };
-    const at = (q: Record<string, string>, base = "https://linear.app/oauth/authorize") => `${base}?${new URLSearchParams(q)}`;
+    const at = (q: Record<string, string>, base = "https://linear.app/oauth/authorize") => `${base}?${new URLSearchParams(q).toString()}`;
     const bad = [
       at({ ...good, actor: "app" }), at({ ...good, scope: "read,write" }), at({ ...good, redirect_uri: "https://evil.example.test/cb" }), at({ ...good, state: "Z".repeat(43) }),
       at({ ...good, extra: "1" }), at(good, "https://linear.app.evil.example/oauth/authorize"), at(good, "https://linear.app/other"), at(good, "http://linear.app/oauth/authorize"),

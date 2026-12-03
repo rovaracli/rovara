@@ -8,11 +8,14 @@ test.describe.configure({ mode: "serial" });
 
 test("link your Linear account from Account, see it under People linked, remove it, link again and unlink", async ({ page, baseURL }) => {
   const connect = new ConnectPage(page);
-  // The company's Linear connection first (an earlier spec of the run may have made it already).
+  // The company's Linear connection first (an earlier spec of the run may have made it already). The pretend Code keeps it for the whole run and
+  // slack-linear.spec.ts starts from "Linear isn't connected", so what this spec connected, it disconnects at the end.
   await page.goto(ROUTES.admin.connections);
   const card = page.getByTestId("connections-linear");
   await expect(card).toBeVisible();
+  let connectedHere = false;
   if (await card.getByTestId("linear-connect").isVisible()) {
+    connectedHere = true;
     const company = await connect.pressAndStopAt(card.getByTestId("linear-connect"), "linear.app");
     await connect.returnFrom("linear", { code: FAKE_LINEAR_CODES.connected, state: company.state });
     await page.waitForURL((url) => url.pathname === ROUTES.admin.connections);
@@ -51,4 +54,11 @@ test("link your Linear account from Account, see it under People linked, remove 
   await page.getByRole("dialog", { name: "Unlink your Linear account?" }).getByRole("button", { name: "Unlink Linear" }).click();
   await expect(connect.linearLinkNotice).toHaveText("Your Linear account is unlinked.");
   await expect(connect.linearLinkConnect).toBeVisible();
+
+  if (connectedHere) {
+    await page.goto(ROUTES.admin.connections);
+    await card.getByTestId("linear-disconnect").click();
+    await card.getByTestId("linear-disconnect-confirm").click();
+    await expect(card.getByTestId("linear-connect")).toBeVisible();
+  }
 });
