@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { TaskMoneyV1 } from "@agentx/contracts/web";
+import { viewerTime } from "../../packages/ui/src/design/viewer-time.js";
 import { budgetPauseEvidence } from "../../packages/ui/src/screens/session/budget-pause-evidence.js";
 
 const av = <T>(value: T) => ({ state: "available" as const, value });
@@ -22,5 +23,7 @@ it.each([
  expect(text.includes("$123.45")).toBe(shown);
  if (!shown) expect(evidence).not.toHaveProperty("allowance");
  expect(text).toContain("$4.98 spent on this task so far");
- expect(text).toContain("December 1");
+ // In the viewer's own time and zone (never a fixed UTC date).
+ expect(text).toContain(viewerTime(new Date("2026-12-01T00:00:00.000Z"), { month: "long", day: "numeric" }));
+ expect(text).not.toContain("UTC");
 });
