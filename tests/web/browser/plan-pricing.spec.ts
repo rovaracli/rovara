@@ -86,8 +86,10 @@ test("the plan card says 'This plan' and the limit if you approve when the plan 
   await new ProjectPage(page).startWork(`Plan priced from the plan ${String(Date.now())}`);
   const cost = page.getByTestId("approval-cost");
   await expect(cost).toContainText("This plan: usually about $1.20, up to $2.80");
-  await expect(cost).toContainText("Limit if you approve: $3.90 (spent so far plus up to)");
   await expect(cost).not.toContainText("Estimate:");
+  // One limit line, from the card's choices, in place of "Task limit: now / once you approve".
+  await expect(page.getByText("Limit if you approve: $3.90 (spent so far plus up to)")).toHaveCount(1);
+  await expect(page.getByText(/Task limit: .* once you approve/u)).toHaveCount(0);
 });
 
 test("the plan card keeps the older Estimate line when Code has not changed its words", async ({ page }) => {

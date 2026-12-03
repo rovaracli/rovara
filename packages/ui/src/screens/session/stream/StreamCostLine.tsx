@@ -47,9 +47,9 @@ export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";
  * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: usually about $1.20, up to $2.80", then
  * "Limit if you approve: $4.00 (spent so far plus up to)". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
  */
-export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined }): string[] {
+export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined; /** The card's own choices state the limit: leave this line out so it is said once. */ omitLimit?: boolean | undefined }): string[] {
  const high = estimate?.highUsd ?? served.highUsd, low = estimate?.lowUsd;
- const limit = served.limitUsd ?? estimate?.runLimitUsd, limitMicros = limit === undefined ? Number.NaN : microsOfUsd(limit);
+ const limit = served.omitLimit === true ? undefined : served.limitUsd ?? estimate?.runLimitUsd, limitMicros = limit === undefined ? Number.NaN : microsOfUsd(limit);
  return [
   ...(high === undefined || Number.isNaN(microsOfUsd(high)) ? [] : [planEstimateWords(low === undefined || Number.isNaN(microsOfUsd(low)) ? undefined : low, high)]),
   ...(Number.isNaN(limitMicros) ? [] : [LIMIT_IF_APPROVED_WORDS + ": " + limitWords(limitMicros) + " (spent so far plus up to)"]),

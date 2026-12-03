@@ -6,6 +6,8 @@ import { screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { PLANNING_REST_LINE, isPricedFromPlanText, planEstimateWords, planningEstimateWords, memberPreview, plannedOnly, parsePreviewV2, restrictPreviewV2 } from "@agentx/contracts/web";
 import { ApprovalContext } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
+import { PlanChoices } from "../../packages/ui/src/design/PlanChoices.js";
+import { initialPick } from "../../packages/ui/src/api/plan-pick.js";
 import { PlanTab } from "../../packages/ui/src/screens/session/PlanTab.js";
 import { StartEstimateComparison, quoteCostSummary, startUpTo } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { approvalCostLine, planPricedCostLines } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
@@ -55,8 +57,30 @@ it("the plan card says 'This plan' and the limit if you approve when the plan wa
  renderApproval(card("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { costUsd: 2.8, runLimit: { currentUsd: 1, proposedUsd: 3.9 } }), { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 });
  const text = screen.getByTestId("approval-cost").textContent ?? "";
  expect(text).toContain("This plan: usually about $1.20, up to $2.80");
- expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
  expect(text).not.toMatch(/Estimate:|updated after planning/);
+ // The card's own choices say the limit, so this block does not say it a second time.
+ expect(text).not.toContain("Limit if you approve");
+});
+it("says the limit from the estimate when the card carries none of its own", () => {
+ renderApproval(card("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { costUsd: 2.8 }), { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 });
+ expect(screen.getByTestId("approval-cost").textContent).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
+});
+function renderChoices(nextText: string) {
+ const decision = { card: { id: "approve_plan:11111111-1111-4111-8111-111111111111", kind: "approve_plan", next: { text: nextText }, runLimit: { currentUsd: 1, proposedUsd: 3.9 } }, tabs: undefined, details: [], choices: undefined } as never;
+ return renderUi(h(MantineAppearance, { children: h(PlanChoices, { decision, pick: initialPick(undefined), onPick: () => undefined, disabled: false }) }));
+}
+it("the card's choices say the limit once, as 'Limit if you approve', in place of the now / once you approve line", () => {
+ renderChoices("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request");
+ const text = screen.getByTestId("plan-choices").textContent ?? "";
+ expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(text).not.toContain("Task limit:");
+ expect(text).toContain("I agree Rovara may spend up to $3.90 on this task.");
+});
+it("the card's choices keep the older now / once you approve line for a whole-task estimate", () => {
+ renderChoices("Builds in about 25 minutes, about $3.10, opens a pull request");
+ const text = screen.getByTestId("plan-choices").textContent ?? "";
+ expect(text).toContain("Task limit: $1.00 now, $3.90 once you approve.");
+ expect(text).not.toContain("Limit if you approve");
 });
 it("leaves the limit line out when Code served no limit, rather than guessing one", () => {
  renderApproval(card("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { costUsd: 2.8 }), undefined);
