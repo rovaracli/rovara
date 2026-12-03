@@ -933,7 +933,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/session/TaskBudgetPauseView.tsx": {
-      "rvClassNames": 11,
+      "rvClassNames": 9,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/TaskCaptureViewer.tsx": {

@@ -1,3 +1,4 @@
+import { Button } from "@mantine/core";
 import { Card } from "../../design/Card.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
@@ -17,10 +18,12 @@ export type TaskBudgetPauseEvidence =
  | { kind: "test_cap" }
  | { kind: "budget_unavailable" };
 
-export function TaskBudgetPauseView({ read, evidence, moneyHref }: {
+export function TaskBudgetPauseView({ read, evidence, moneyHref, askAdmin = false }: {
  read: "current" | "unavailable";
  evidence: TaskBudgetPauseEvidence;
  moneyHref?: string;
+ /** The person cannot change limits: the card says to ask a company administrator. */
+ askAdmin?: boolean;
 }) {
  if (read === "unavailable") return <Card className="rv-session-banners" aria-label="Task budget details">
   <h2>Task budget details are unavailable</h2>
@@ -50,7 +53,8 @@ export function TaskBudgetPauseView({ read, evidence, moneyHref }: {
     {evidence.reset !== undefined && <div className="rv-kv"><dt>Reset</dt><dd><VisibleText text={evidence.reset} /></dd></div>}
     {evidence.persistedWork !== undefined && <div className="rv-kv"><dt>What is safe</dt><dd><VisibleText text={evidence.persistedWork} /></dd></div>}
    </dl>
-   {moneyHref !== undefined && <p><a className="rv-button rv-button-primary" href={moneyHref}>Raise the limit in Money</a></p>}
+   {moneyHref !== undefined && <p><Button component="a" href={moneyHref}>Raise the limit in Money</Button></p>}
+   {moneyHref === undefined && askAdmin && <p>Ask a company administrator to raise this limit.</p>}
   </Card>;
  }
 

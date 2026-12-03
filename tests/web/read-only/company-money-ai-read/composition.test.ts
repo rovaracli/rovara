@@ -1,8 +1,23 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { spentWords, taskMoneyWords, type TaskMoneyV1 } from '@agentx/contracts/web';
+import { dollarsShort } from '../../../../packages/ui/src/screens/company-money-ai-read/Parts.js';
 import { mount } from './harness.js';
+const taskMoneySample = async (): Promise<TaskMoneyV1> => (JSON.parse(readFileSync('contracts/shared/task-money.v1.json', 'utf8')) as { examples: TaskMoneyV1[] }).examples[0]!;
 import { FEATURE, denied, failed, reply, detail } from './fixtures.js';
+// PRICING-CLOUD-A-1202: the live cost report writes money in the same words as the task page, for the same amount.
+it('the cost report shows one task\'s amount exactly as the task page and the Money component do', async () => {
+  mount('/app/admin/money/report?range=all');
+  const table = await screen.findByRole('table', { name: 'Cost and time by feature' });
+  const words = spentWords(6123 * 10_000);
+  expect(words).toBe('$61.23');
+  expect(within(table).getAllByText(words + ' or more').length).toBeGreaterThan(0);
+  expect(taskMoneyWords({ ...(await taskMoneySample()), state: 'current', terminal: true, finality: 'final', spentMicros: { state: 'available', value: 6123 * 10_000 } })).toBe(words);
+  expect(dollarsShort(6100)).toBe('$61.00');
+  expect(dollarsShort(0)).toBe('$0.00');
+});
 describe('G2 screens are composed from the shared design system, in the approved boards\' structure', () => {
  it('money report: Reports title, the feature table with a totals row and the selected-feature card, the live New feature control', async () => {
   const f = mount('/app/admin/money/report?range=all');

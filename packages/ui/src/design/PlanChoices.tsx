@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { Checkbox, List, Text } from "@mantine/core";
-import { DECISION_APPROVE_TAKES, DECISION_PLAN_NOTE_MAX, DECISION_OPTIONAL_CHECK_KINDS } from "@agentx/contracts/web";
+import { DECISION_APPROVE_TAKES, DECISION_PLAN_NOTE_MAX, DECISION_OPTIONAL_CHECK_KINDS, limitWords } from "@agentx/contracts/web";
 import type { ReadDecision } from "../api/decisions.js";
 import { answerShown, cleanNote, commentsAreAllListed, leftOutOf, runLimitOf, type PlanPick } from "../api/plan-pick.js";
 import { VisibleText } from "./VisibleText.js";
 
-const dollars = (amount: number): string => "$" + amount.toFixed(2);
+const dollars = (amount: number): string => (Number.isSafeInteger(Math.round(amount * 1_000_000)) && amount >= 0 ? limitWords(Math.round(amount * 1_000_000)) : "unavailable");
 
 /**
  * What a plan, requirements or design card offers beside Approve (OWNER DECISION 7, from Code's card): the key facts, the document's questions with Rovara's recommendation, the optional checks (coding

@@ -578,7 +578,7 @@ describe("a project's AI and spend limit", () => {
   }, "/app/setup");
   try {
    expect((await screen.findByTestId("project-spend-same")).querySelector("input")!.checked).toBe(true);
-   expect(screen.getByTestId("project-spend-applied").textContent).toBe("Applies now: $50 a task.");
+   expect(screen.getByTestId("project-spend-applied").textContent).toBe("Applies now: $50.00 a task.");
    fireEvent.click(screen.getByTestId("project-spend-own").querySelector("input")!);
    fireEvent.change(screen.getByLabelText(/Per-task limit \(USD\)/u), { target: { value: "12.50" } });
    fireEvent.click(screen.getByRole("button", { name: "Save" }));

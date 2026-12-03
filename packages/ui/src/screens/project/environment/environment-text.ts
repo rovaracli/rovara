@@ -1,5 +1,5 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
-import type { EnvironmentState } from "@agentx/contracts/web";
+import { limitWords, spentWords, type EnvironmentState } from "@agentx/contracts/web";
 import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
@@ -78,7 +78,7 @@ export const RUN = {
  title: "Getting ready",
  status: { running: "Rovara is getting this project ready.", done: "The run finished.", stopped: "The run was stopped.", failed: "The run could not finish." } as Readonly<Record<string, string>>,
  todos: (done: number, total: number) => `${String(done)} of ${String(total)} to-dos done`,
- ai: (cents: number) => `AI used so far: $${(cents / 100).toFixed(2)}`,
+ ai: (cents: number) => `AI used so far: ${spentWords(cents * 10_000)}`,
  asks: { token: "A token for a private package registry is needed.", secret: "A secret the install needs.", address: "The install reaches an address that is not allowed yet.", version: "The install needs a tool version a person has to choose.", choice: "The install needs a choice only a person can make." } as Readonly<Record<string, string>>,
  review: "Review", save: "Save", saveNamed: (names: readonly string[]) => names.length === 1 ? `Save ${names[0]!}` : names.length === 2 ? `Save ${names[0]!} and ${names[1]!}` : `Save ${String(names.length)} setups`,
  saved: "Saved", waitingAdmin: "Waiting for a project admin to save.",
@@ -87,7 +87,7 @@ export const RUN = {
  savedSince: "Saved since this run started. Review the draft against it before you save.", reviewedHere: "You reviewed this one. It is not saved again from here.", newer: "A newer setup is saved. Press Review to read it before you save.",
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
- costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to $${(run / 100).toFixed(2)} for the run, $${(repo / 100).toFixed(2)} per repository.`,
+ costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to ${limitWords(run * 10_000)} for the run, ${limitWords(repo * 10_000)} per repository.`,
  terminal: "What each command printed, read only.", terminalNone: "No commands have run yet.", terminalNoneDone: "This run recorded no command output.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
  // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.
@@ -95,10 +95,10 @@ export const RUN = {
  // `continue.repos` is at least what a Continue runs (a repository whose code, saved setup or machine image changed runs too), so the words say "at least"; the start's own answer is the truth afterwards.
  continueLeft: (names: readonly string[]) => names.length === 0 ? "Continue runs the repositories that are not finished." : `Continue runs at least ${String(names.length)} ${names.length === 1 ? "repository" : "repositories"}: ${names.join(", ")}.`,
  continueKept: "Repositories that already worked are kept, at no cost, when their code, setup and machine are unchanged. Rovara says which after you press.",
- continueCost: (run: number, repo: number) => `Uses your AI budget only if an install step needs fixing: up to $${(run / 100).toFixed(2)} for this Continue, at most $${(repo / 100).toFixed(2)} of it on one repository.`,
+ continueCost: (run: number, repo: number) => `Uses your AI budget only if an install step needs fixing: up to ${limitWords(run * 10_000)} for this Continue, at most ${limitWords(repo * 10_000)} of it on one repository.`,
  continued: (running: number, kept: number) => `Continuing: ${String(running)} to run, ${String(kept)} kept from the earlier run.`,
  noteLabel: "Note for Rovara (optional)", noteHelp: "Rovara reads it if it has to fix an install step. Up to 500 characters.",
- aiBoth: (now: number, before: number) => `AI used: $${(now / 100).toFixed(2)} in this run, $${(before / 100).toFixed(2)} before.`,
+ aiBoth: (now: number, before: number) => `AI used: ${spentWords(now * 10_000)} in this run, ${spentWords(before * 10_000)} before.`,
  kept: "Kept from the earlier run", stillWorks: "Still works, nothing to save", differs: "Different from the saved setup",
  tellTitle: "Tell Rovara", tellLabel: "Message for Rovara", tellSend: "Send", tellSending: "Sending",
  tellHelp: "Say what to try on a repository that fails, such as another package manager or a working folder. It can't change limits, open addresses or take secrets.",

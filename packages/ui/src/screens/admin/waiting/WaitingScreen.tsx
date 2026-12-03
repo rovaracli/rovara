@@ -2,6 +2,7 @@ import "./waiting.css";
 import { useMemo, useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { z } from "zod";
+import { spentWords } from "@agentx/contracts/web";
 import { Button } from "../../../design/Button.js";
 import { PageHeader } from "../../../design/PageHeader.js";
 import { DataTable } from "../../../design/DataTable.js";
@@ -42,7 +43,7 @@ function ScopedWaiting() {
  const approvals = useAdminRead("approvals", "/v1/app/approvals?status=PENDING", schemas.approvals), spend = useAdminRead("spend-requests", "/v1/app/spend-requests", schemas.spend);
  function table(rows: WaitingRow[], label: string, readAt: number) { const visible = rows.filter(row => (kind === "all" || kind === row.kind) && (age === "all" || age === waitingAge(row.createdAt, readAt)));return <><p role="status" aria-label={`${label} shown in this list`} aria-live="polite" aria-atomic="true">{label}: {visible.length} of {rows.length} shown in this list.</p>{visible.length === 0 ? <p>No pending items visible to you in this list and filter.</p> : <DataTable caption="Pending items visible to you" rows={visible} rowKey={r => r.id} columns={[
  { key: "why", title: "Why waiting", render: r => r.kind === "spend" ? "Spending request" : "Approval" }, { key: "who", title: "Who can act", render: () => "Eligible approvers, confirmed when opened" },
- { key: "time", title: "Created", render: r => checkedTime(r.createdAt) }, { key: "amount", title: "Requested amount", render: r => r.amount === undefined ? "Not provided" : `$${r.amount.toFixed(2)}` },
+ { key: "time", title: "Created", render: r => checkedTime(r.createdAt) }, { key: "amount", title: "Requested amount", render: r => r.amount === undefined ? "Not provided" : spentWords(Math.round(r.amount * 1_000_000)) },
  { key: "open", title: "Action", render: r => r.confirmUrl === undefined ? "Confirmation link unavailable" : <Button onClick={() => { if (r.confirmUrl !== undefined && !r.confirmUrl.includes("?") && isConfirmUrl(r.confirmUrl, host.origin)) host.openExternal(r.confirmUrl); }}>Open confirmation</Button> },
  ]} />}</>; }
  return <section className="rv-admin-waiting"><PageHeader focusOnMount title="Waiting for people" description="Only work returned for your existing permissions. This queue gives no extra access to private content." />

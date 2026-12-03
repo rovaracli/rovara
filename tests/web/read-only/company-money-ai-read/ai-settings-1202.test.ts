@@ -121,7 +121,7 @@ describe('the spending limit and the approved spend, in words', () => {
   const card = await screen.findByRole('region', { name: 'Spending limit for AI checks' });
   expect(within(card).getByTestId('spending-words').textContent).toContain("Rovara allows up to 250 AI calls and $7.50 each time your app's AI tests run.");
   expect(card.textContent).not.toMatch(/per stage|stage/iu);
-  expect(spendingWords({ calls: 400, costMicros: 4_000_000 })).toBe("Rovara allows up to 400 AI calls and $4 each time your app's AI tests run.");
+  expect(spendingWords({ calls: 400, costMicros: 4_000_000 })).toBe("Rovara allows up to 400 AI calls and $4.00 each time your app's AI tests run.");
  });
  it('opens the inputs only on Change and sends the same body as before', async () => {
   const f = page(body(), r => ({ status: 200, body: { ...body(), revision: 4, evalBudget: { calls: 12, costMicros: 2_000_000 } , secret: String(r.method) } }), '/app/admin/product-ai?project=web&manage=1');
@@ -145,7 +145,7 @@ describe('the spending limit and the approved spend, in words', () => {
  it('the approved-spend line says none, current, stale and withdrawn in their own words; the form is one press away from a project page, open from a check\'s link', async () => {
   expect(approvalWords(undefined)).toMatch(/^None approved\./u);
   const approval = { selection: 's', inputsDigest: 'd'.repeat(64), maxCalls: 5, maxCostMicros: 1_000_000, approvedAt: NOW, approvedByYou: true };
-  expect(approvalWords({ ...approval, state: 'current' })).toMatch(/^Approved .*, up to 5 calls and \$1\. An approval counts for 15 minutes/u);
+  expect(approvalWords({ ...approval, state: 'current' })).toMatch(/^Approved .*, up to 5 calls and \$1\.00\. An approval counts for 15 minutes/u);
   expect(approvalWords({ ...approval, state: 'stale' })).toMatch(/more than 15 minutes old/u);
   expect(approvalWords({ ...approval, state: 'withdrawn' })).toMatch(/withdrawn/u);
   page(body(), undefined, '/app/admin/product-ai?project=web&manage=1');

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { spentWords } from '@agentx/contracts/web';
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { StatusChip } from '../../design/StatusChip.js';
 /** The one Unknown marker: a fact that is not served. Never a verdict, never repeated as plain text. */
@@ -77,9 +78,9 @@ export function readTime(iso: string | number, now: Date = new Date()): string {
  if (day(date) === day(now)) return date.toLocaleTimeString('en-GB', hm);
  return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', ...hm });
 }
-/** Whole dollars when the cents are zero ("$61"), cents otherwise ("$61.23"). */
+/** A cost from whole cents, in the one wording every screen uses ("$61.00", "$61.23"), with "or more" when some calls could not be priced. */
 export function dollarsShort(cents: number, floor = false): string {
- const text = `$${cents % 100 === 0 ? (cents / 100).toLocaleString('en-US') : (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+ const text = spentWords(cents * 10_000);
  return floor ? `${text} or more` : text;
 }
 /** A length of time as "2 h 05 min", "35 min", "1 d 3 h". Calendar time, so it can include waiting. */

@@ -9,6 +9,7 @@
 //
 // PR 9 (the setup shell) places this step; Company settings shows the same component (screens/admin/ai-spending).
 import { useContext, useEffect, useRef, useState } from "react";
+import { limitWords, microsOfUsd } from "@agentx/contracts/web";
 import { Link, useLocation } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { COMPANY_MONTHLY_DEFAULT_USD, ENGINE_MODEL_PATH, dollarsOf, readEngineModel, type EngineModelRead } from "../../api/ai-spend.js";
@@ -146,7 +147,7 @@ type Loaded = { model: EngineModelRead; source: AgentAiRead; settings: CompanySe
 function observedSettings(read: Loaded): string {
  const serving = read.source.source ?? read.source.effectiveSource;
  const cap = read.settings.monthlyCapUsd;
- return `Current AI source: ${serving === null ? "could not be checked" : sourceLabel(serving)}. Company monthly limit: ${typeof cap === "number" ? `$${usdText(cap)}` : "not saved"}. Company model: ${read.model.model ?? "unavailable"}.`;
+ return `Current AI source: ${serving === null ? "could not be checked" : sourceLabel(serving)}. Company monthly limit: ${typeof cap === "number" && !Number.isNaN(microsOfUsd(cap)) ? limitWords(microsOfUsd(cap)) : "not saved"}. Company model: ${read.model.model ?? "unavailable"}.`;
 }
 type Choice = "rovara" | "own";
 type Notice = { ok: boolean; text: string; reads?: Loaded; check?: boolean } | undefined;

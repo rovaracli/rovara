@@ -315,3 +315,36 @@ it("shows the member's own estimate and task maximum in the start box without su
   expect(region.textContent).not.toMatch(/Planning allowance|Initial hold|past tasks|8\.10|7\.10/);
  } finally { f.close(); }
 });
+
+// PRICING-CLOUD-A-1202 (D6): a quote that says "Blocked by company monthly limit" holds Start back, with the reason, instead of refusing a moment after the press.
+const blockedQuote = (paths: Array<"QUICK" | "FULL">, blocked: boolean | null = true) => async () => {
+ const { quoteFixture } = await import("./support/start-preview-fixture.js");
+ const member = restrictPreviewV2(parsePreviewV2(quoteFixture())!);
+ for (const q of member.options) if (paths.includes(q.path)) Object.assign(q, { firstBindingLimit: { state: "available", value: { scope: "RESTRICTED", blocked, bindingScope: "company_month" } } });
+ return { status: 200, body: { ...member, project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } } as ApiResponse;
+};
+it("disables Start and says why when the quote says both paths are blocked, and a fresh quote clears it", async () => {
+ let blocked = true;
+ const f = setup(undefined, { preview: async () => (blocked ? await blockedQuote(["QUICK", "FULL"])() : await blockedQuote([], null)()) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Fix it" } });
+  const note = await screen.findByTestId("start-held-back");
+  expect(note.textContent).toContain("Blocked by company monthly limit. Start waits until this clears.");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(posts(f)).toHaveLength(0);
+  blocked = false;
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(false));
+  expect(screen.queryByTestId("start-held-back")).toBeNull();
+ } finally { f.close(); }
+});
+it("keeps Start open when only the path that is not chosen yet is blocked", async () => {
+ const f = setup(undefined, { preview: blockedQuote(["FULL"]) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Fix it" } });
+  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  expect(screen.queryByTestId("start-held-back")).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(false);
+ } finally { f.close(); }
+});

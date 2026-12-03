@@ -3,7 +3,7 @@ import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack,
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
-import { START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, formatUsdMicrodollars, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
+import { START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
 import { useAgents } from "../../api/agents.js";
 import { fixedAnswerWords, useAnswersApi, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
 import type { SendResult } from "../../api/client.js";
@@ -21,7 +21,7 @@ import { AnswerView } from "../answers/AnswerView.js";
 import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
 import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
-import { StartEstimateComparison, quoteCostSummary } from "../project/StartEstimateComparison.js";
+import { StartEstimateComparison, quoteCostSummary, startHeldBack } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
@@ -91,7 +91,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
  const [notesEpoch, setNotesEpoch] = useState(0);
- const [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
+ const [recheck, setRecheck] = useState(0), [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
  const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
  // What the box is doing for the person while Start waits (the button shows only a spinner), and the text whose cost estimate is still being worked out.
  const [working, setWorking] = useState<string>(), [estimatingFor, setEstimatingFor] = useState<string>();
@@ -102,7 +102,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // The spending-stop preview is a POST: it is sent only after the person acts (their first keystroke in this box for this project), never when the page loads.
  const [askedFor, setAskedFor] = useState<string>(), asked = project !== undefined && askedFor === project;
  const tooLong = text.length > CODE_TEXT_MAX, locked = busy || accepted || pending !== undefined;
- const blocked = locked || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong;
+ // A quote that says a limit blocks the path that would run holds Start back, with the reason; "Check again" asks for a fresh quote.
+ const heldBack = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? startHeldBack(preview.quote, reviewPath ?? chosen) : undefined;
+ const blocked = locked || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong || heldBack !== undefined;
 
  useEffect(() => {
   if (!asked || project === undefined || !projectAllowsStart || !isCode || !text.trim() || tooLong) return;
@@ -121,7 +123,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    }).finally(() => { if (live) setEstimatingFor(undefined); });
   }, delay);
   return () => { live = false;clearTimeout(timer);abort.abort(); };
- }, [code, project, projectAllowsStart, isCode, asked, text, tooLong]);
+ }, [code, project, projectAllowsStart, isCode, asked, text, tooLong, recheck]);
 
  /** What the last project or workflow left on screen belongs to it alone. */
  function forget() {
@@ -260,7 +262,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
-   : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + formatUsdMicrodollars(preview.stop) + ". Checked again when work starts."}</Text>)}
+   : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}
+  {heldBack !== undefined && <Group gap="xs" data-testid="start-held-back"><Text size="sm" role="status">{heldBack + ". Start waits until this clears."}</Text><Button variant="subtle" size="compact-sm" onClick={() => { setRecheck(count => count + 1); }}>Check again</Button></Group>}
   {costChange !== undefined && <Text size="sm" role="status">{costChange}</Text>}
   {projects.isError && <Text size="sm" role="alert">Couldn't load your projects. <Button variant="subtle" size="compact-sm" onClick={() => { void projects.refetch(); }}>Retry</Button></Text>}
   {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
