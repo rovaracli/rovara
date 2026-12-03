@@ -390,7 +390,8 @@ describe("requirements and design cards", () => {
 describe("Request changes", () => {
   it("sends the reason and the ticked comments to the card's own request-changes route", async () => {
     const f = show(decisionsOf(view("approve_plan_with_choices")), () => ({ status: 200, body: { cardId: "approve_plan:plan2", outcome: "rejected", remainingTabs: [] } }));
-    const send = within(screen.getByText("Request changes", { selector: "summary" }).closest("details")!).getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
+    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
     expect(send.disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: " Cover the refund path. " } });
     fireEvent.click(screen.getByRole("checkbox", { name: "What about timeouts?" }));
@@ -403,8 +404,9 @@ describe("Request changes", () => {
   });
   it("sends no comment list when the card has no open comments", async () => {
     const f = show(decisionsOf(view("approve_plan")), () => ({ status: 200, body: { cardId: "approve_plan:plan1", outcome: "rejected", remainingTabs: [] } }));
+    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
     fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: "Smaller." } });
-    fireEvent.click(within(screen.getByText("Request changes", { selector: "summary" }).closest("details")!).getByRole("button", { name: "Send back for changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send back for changes" }));
     await waitFor(() => expect(f.posts()).toHaveLength(1));
     expect(Object.keys(f.posts()[0]!.body as object).sort()).toEqual(["reason", "requestId", "shownDigest"]);
   });
@@ -433,6 +435,7 @@ describe("Request changes", () => {
   });
   it("sends a reason typed over several lines as one line", async () => {
     const f = show(decisionsOf(view("approve_plan")), () => ({ status: 200, body: { cardId: "approve_plan:plan1", outcome: "rejected", remainingTabs: [] } }));
+    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
     fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: "Smaller.\nAnd add a test." } });
     fireEvent.click(screen.getByRole("button", { name: "Send back for changes" }));
     await waitFor(() => expect(f.posts()).toHaveLength(1));

@@ -127,7 +127,7 @@ code,pre,kbd{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);font-we
 .rv-plan-note{display:grid;gap:var(--rv-space-2)}
 .rv-plan-note textarea,.rv-decision-changes textarea{width:100%;box-sizing:border-box}
 .rv-decision-changes{display:grid;gap:var(--rv-space-2);min-width:0}
-.rv-decision-changes[open]{flex:1 1 100%}
+.rv-decision-changes[data-open]{flex:1 1 100%}
 /* Hybrid 1 components (DEC 223): step rail, tone dot and pill, eval box, the decision card as "Your decision". Colours are the app's own --rv-* tokens. */
 .rv-step-rail{display:flex;list-style:none;margin:0;padding:0;border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm);overflow:visible;font-size:var(--rv-font-sm);background:var(--rv-bg-raised)}
 .rv-step-rail li{flex:1;min-width:0;border-right:1px solid var(--rv-border);color:var(--rv-text-subtle)}

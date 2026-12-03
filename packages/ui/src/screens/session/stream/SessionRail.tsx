@@ -82,7 +82,7 @@ function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefin
  if (id === "changes") return <RailChanges session={session} task={task} activity={activity.items} />;
  if (empty !== undefined) return <Text size="sm" c="dimmed">{empty}</Text>;
  if (taskId === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
- if (id === "plan") return <RailPlan taskId={taskId} />;
+ if (id === "plan") return <RailPlan taskId={taskId} stage={task?.workflow?.stage} items={activity.items} />;
  if (id === "checks") return <RailChecks taskId={taskId} />;
  if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
  if (id === "design") return <DesignTab task={task} />;

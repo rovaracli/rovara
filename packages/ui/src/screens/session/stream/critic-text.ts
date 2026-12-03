@@ -19,6 +19,24 @@ const LOOKUP_TOOLS: ReadonlySet<string> = new Set(["read", "ls", "find", "grep"]
 const MISSING = /\b(?:not found|no such file|ENOENT|does not exist|cannot find)\b/iu;
 /** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
 export const isNotFoundMiss = (tool: string, result: string): boolean => INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result));
+const UNKNOWN_TOOL = /^\s*(?:Error:\s*)?Tool\s+\S+\s+not found\b/iu;
+const BAD_ARGUMENTS = /\bvalidation failed\b|\bvalidation error\b|\binvalid (?:arguments|parameters|input)\b/iu;
+/**
+ * How a failed tool call was misused, when its result says so: a tool the agent named that does not exist here ("Tool submit_understanding not found"), or arguments the tool did not accept ("Validation failed
+ * for tool find"). The agent's own slip, which it recovers from, not a failure of the task's work. Undefined for any other failure.
+ */
+export function toolMisuse(result: string): "unknown_tool" | "bad_arguments" | undefined {
+ return UNKNOWN_TOOL.test(result) ? "unknown_tool" : BAD_ARGUMENTS.test(result) ? "bad_arguments" : undefined;
+}
+/** The one grey line for a misused tool. */
+export const TOOL_MISUSE_WORDS = { unknown_tool: "The agent tried a tool that isn't available here.", bad_arguments: "The agent sent a tool call that wasn't accepted, so it adjusted." } as const;
+/** The step's own words for how it ended mean it failed (so a misused tool in it stays red). */
+const STEP_FAILED = /^(?:failed|error|errored|cancelled|canceled|timed[_ ]?out)$/iu;
+/** The operations whose step itself failed: a tool misuse inside one of them is not shown as harmless. */
+export function failedSteps(items: readonly SessionActivityItem[]): ReadonlySet<string> {
+ return new Set(items.flatMap(item => (item.kind === "step" && item.status !== undefined && STEP_FAILED.test(item.status.trim()) ? [item.operationId] : [])));
+}
+
 /**
  * The failed tool calls that the agent later repeated successfully (the same tool, later in the same step, ended done): a first try that missed and a retry that worked, which is how
  * agents normally work and not a problem with the task. Keyed like an activity item: operation, sequence, kind.

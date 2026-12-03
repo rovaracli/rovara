@@ -44,14 +44,14 @@ const posts = (f: ReturnType<typeof setup>) => f.request.mock.calls.map(([reques
 const box = () => screen.findByRole("textbox", { name: "What should Rovara Code do?" });
 it("posts the text to the project's code route and opens the returned session", async () => {
  const f = setup(), navigate = vi.spyOn(f.host, "navigate");
- fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));
  expect(posts(f)).toHaveLength(1);expect(posts(f)[0]).toMatchObject({ path: CODE, body: { input: { text: "Fix the duplicate refunds" }, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
  expect(Object.keys(posts(f)[0]!.body as object).sort()).toEqual(["input", "requestId"]);f.close();
 });
 it("opens the started session in this same tab, never a new one, and says it is opening while the page changes", async () => {
  const f = setup(), navigate = vi.spyOn(f.host, "navigate"), open = vi.spyOn(window, "open").mockImplementation(() => null);
- const input = await box();fireEvent.change(input, { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ const input = await box();fireEvent.change(input, { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));
  expect(navigate).toHaveBeenCalledOnce();expect(open).not.toHaveBeenCalled();
  expect((await screen.findByTestId("session-opening")).textContent).toBe("Opening your task...");
@@ -66,12 +66,12 @@ for (const modifier of ["metaKey", "ctrlKey"] as const) it("submits with " + mod
 it("sends once while a start is in flight and disables the box", async () => {
  let finish: ((value: ApiResponse) => void) | undefined;const send = vi.fn(async () => new Promise<ApiResponse>(resolve => { finish = resolve; }));
  const f = setup(undefined, { send }), navigate = vi.spyOn(f.host, "navigate"), input = await box();fireEvent.change(input, { target: { value: "Add a retry" } });
- const start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });fireEvent.click(start);fireEvent.click(start);fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+ const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ });fireEvent.click(start);fireEvent.click(start);fireEvent.keyDown(input, { key: "Enter", metaKey: true });
  expect((input as HTMLTextAreaElement).disabled).toBe(true);expect(start.disabled).toBe(true);await waitFor(() => expect(send).toHaveBeenCalledTimes(1));await new Promise(resolve => setTimeout(resolve, 30));expect(send).toHaveBeenCalledTimes(1);
  finish?.(started());await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
 it("counts characters and cannot submit text over 4,000 characters or blank text", async () => {
- const f = setup(), input = await box(), start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });
+ const f = setup(), input = await box(), start = screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ });
  expect(start.disabled).toBe(true);expect(screen.getByText("0 / 4000")).toBeTruthy();
  fireEvent.change(input, { target: { value: "   " } });expect(start.disabled).toBe(true);
  fireEvent.change(input, { target: { value: "x".repeat(4000) } });expect(screen.getByText("4000 / 4000")).toBeTruthy();expect(start.disabled).toBe(false);
@@ -80,11 +80,11 @@ it("counts characters and cannot submit text over 4,000 characters or blank text
 });
 it("shows no box to a viewer", async () => {
  const f = setup(projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }));await screen.findByRole("heading", { name: "payments" });
- expect(screen.queryByRole("textbox", { name: "What should Rovara Code do?" })).toBeNull();expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
+ expect(screen.queryByRole("textbox", { name: "What should Rovara Code do?" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
 });
 it("shows PROCESS_UNAVAILABLE's message and does not navigate", async () => {
  const f = setup(undefined, { send: async () => ({ status: 400, body: { error: { code: "PROCESS_UNAVAILABLE", message: PROCESS_START_REFUSED_MESSAGE } } }) }), navigate = vi.spyOn(f.host, "navigate");
- fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  expect((await screen.findByRole("alert")).textContent).toBe(PROCESS_START_REFUSED_MESSAGE);expect(navigate).not.toHaveBeenCalled();
  expect((await box() as HTMLTextAreaElement).value).toBe("Fix it");f.close();
 });
@@ -129,7 +129,7 @@ it("answers a full workspace limit with the person's open tasks as links with a 
   if (request.path === "/v1/app/sessions/" + first) { const current = sessionFixture({ sessionId: first });return { status: 200, body: { session: { ...current, you: { ...current.you, actions: [...current.you.actions, "close"] } } } }; }
   return request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles: open } } : undefined;
  } }), navigate = vi.spyOn(f.host, "navigate");
- fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  expect((await screen.findByRole("alert")).textContent).toBe("You have too many open tasks to start more work. Close one of these, then start again.");
  expect(document.body.textContent).not.toContain("agentx_close_task");
  const list = await screen.findByRole("list", { name: "Your open tasks" });
@@ -147,19 +147,19 @@ it("answers a full workspace limit with the person's open tasks as links with a 
  expect(send.mock.calls.find(([request]) => request.path.endsWith("/close"))![0]).toMatchObject({ method: "POST", body: { requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
  // The refusal is gone, so the same text can be started again.
  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
- fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
+ fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
 it("a start refused because no model the company's AI sources offer can run it shows Code's words and a link to Change a model", async () => {
  const words = "This company's model isn't offered by its AI sources now. Choose another model.";
  const f = setup(undefined, { send: async () => ({ status: 403, body: { error: { code: "MODEL_NOT_ALLOWED", message: words } } }) });
- fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  const alert = await screen.findByTestId("start-work-error");
  expect(alert.textContent).toContain(words);
  expect(within(alert).getByRole("link", { name: "Change a model" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");f.close();
 });
 it("offers no Close for a task the person does not own, and says so when none can be closed from here", async () => {
  const f = setup(undefined, { send: async () => LIMIT, get: request => request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles: [liveFixture({ actions: ["watch"] })] } } : undefined });
- fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
  expect(await screen.findByText("No task of yours can be closed from here. Ask an admin to free a place.")).toBeTruthy();expect(screen.queryByRole("button", { name: "Close" })).toBeNull();f.close();
 });
 
@@ -184,7 +184,7 @@ it("says plainly that the spending stop is not shown yet when the preview answer
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   expect(await screen.findByText("Spending stop: not shown yet. It is checked when work starts.")).toBeTruthy();
   expect(screen.queryByText(/Effective spending stop:/)).toBeNull();expect(screen.queryByRole("alert")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(posts(f)).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(posts(f)).toHaveLength(1));
  } finally { f.close(); }
 });
 it("an unknown preview for another project shows nothing", async () => {
@@ -193,11 +193,11 @@ it("an unknown preview for another project shows nothing", async () => {
 });
 for (const result of [{ status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } }, { status: 503, body: {} }, { status: 200, body: { kind: "captured", effectiveStopMicrousd: "bad" } }]) it(`unclear preview ${JSON.stringify(result)} never blocks Start`, async () => {
  const f = setup(undefined, { preview: async () => result });
- try { fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(posts(f)).toHaveLength(1));expect(screen.queryByText(/Effective spending stop:/)).toBeNull(); } finally { f.close(); }
+ try { fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(posts(f)).toHaveLength(1));expect(screen.queryByText(/Effective spending stop:/)).toBeNull(); } finally { f.close(); }
 });
 it("a pending preview never disables Start", async () => {
  const f = setup(undefined, { preview: async () => new Promise<ApiResponse>(() => undefined) });
- try { fireEvent.change(await box(), { target: { value: "Fix it" } });expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(false);fireEvent.click(screen.getByRole("button", { name: "Start" }));await waitFor(() => expect(posts(f)).toHaveLength(1)); } finally { f.close(); }
+ try { fireEvent.change(await box(), { target: { value: "Fix it" } });expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(posts(f)).toHaveLength(1)); } finally { f.close(); }
 });
 
 it("opts in after typing and shows Quick/Full estimates with planning exposure and partial limits", async () => {
@@ -206,8 +206,8 @@ it("opts in after typing and shows Quick/Full estimates with planning exposure a
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   expect(await screen.findByRole("region", { name: "Quick and Full cost estimates" })).toBeTruthy();
-  expect(screen.getByText(/Quick: about \$1.00 to \$3.00/)).toBeTruthy();
-  expect(screen.getByText(/Full: about \$4.00 to \$10.00/)).toBeTruthy();
+  expect(screen.getByText(/Quick: usually about \$1.00, up to \$3.00/)).toBeTruthy();
+  expect(screen.getByText(/Full: usually about \$4.00, up to \$10.00/)).toBeTruthy();
   expect(screen.getAllByText(/not model-priced/).length).toBeGreaterThan(0);
   expect(screen.getByText(/No money is reserved/)).toBeTruthy();
   expect(previews(f)[0]?.body).toEqual({ quoteVersion: 2, inputText: "Fix it" });
@@ -221,10 +221,10 @@ it("refreshes changed quotes and discloses the cost change before starting", asy
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  refreshed = true;fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  refreshed = true;fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   expect(await screen.findByText(/Cost estimate changed/)).toBeTruthy();
   expect(posts(f)).toHaveLength(0);
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   await waitFor(() => expect(posts(f)).toHaveLength(1));
  } finally { f.close(); }
 });
@@ -248,7 +248,7 @@ it("starts once after refreshing an expired quote with equal ranges", async () =
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", inputsDigest: (++revision % 2 ? "a" : "b").repeat(64), asOf: revision === 1 ? new Date(now - 1000).toISOString() : new Date(now + 120_000).toISOString(), expiresAt: revision === 1 ? new Date(now + 60_000).toISOString() : new Date(now + 180_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } }); await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  clock.mockReturnValue(now + 120_000); fireEvent.click(screen.getByRole("button", { name: "Start" })); await waitFor(() => expect(posts(f)).toHaveLength(1));
+  clock.mockReturnValue(now + 120_000); fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ })); await waitFor(() => expect(posts(f)).toHaveLength(1));
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
  } finally { clock.mockRestore(); f.close(); }
 });
@@ -283,18 +283,18 @@ it.each([
   expect(screen.queryByText(/Initial hold|available;/)).toBeNull();
  } finally { f.close(); }
 });
-it("reviews Full with unchanged visible ranges without claiming the estimate changed", async () => {
+it("starts Full in one step when its estimate was already on screen and has not changed, and the button names the most it should cost", async () => {
  const { quoteFixture } = await import("./support/start-preview-fixture.js");
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }), suggest: { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } });
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } }); await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
-  fireEvent.click(await screen.findByTestId("start-choice-full"));
-  await screen.findByText("Full path selected. Review before starting.");
-  expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
-  expect(posts(f).filter(r => r.path === CODE)).toHaveLength(0);
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(screen.getByRole("button", { name: "Start, up to $3.00" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  expect(screen.getByRole("button", { name: "Start, up to $10.00" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Start, up to $10.00" }));
   await waitFor(() => expect(posts(f).filter(r => r.path === CODE)).toHaveLength(1));
+  expect(screen.queryByText("Full path selected. Review before starting.")).toBeNull();
+  expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
   expect(posts(f).find(r => r.path === CODE)?.body).toMatchObject({ path: "full" });
  } finally { f.close(); }
 });
@@ -309,8 +309,8 @@ it("shows the member's own estimate and task maximum in the start box without su
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  expect(region.textContent).toContain("Quick: about $1.00 to $3.00");
-  expect(region.textContent).toContain("Full: about $4.00 to $10.00");
+  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
+  expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
   expect(region.textContent).toContain("Task limit: $12.00");
   expect(region.textContent).not.toMatch(/Planning allowance|Initial hold|past tasks|8\.10|7\.10/);
  } finally { f.close(); }
@@ -330,12 +330,12 @@ it("disables Start and says why when the quote says both paths are blocked, and 
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   const note = await screen.findByTestId("start-held-back");
   expect(note.textContent).toContain("Blocked by company monthly limit. Start waits until this clears.");
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   expect(posts(f)).toHaveLength(0);
   blocked = false;
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(false));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false));
   expect(screen.queryByTestId("start-held-back")).toBeNull();
  } finally { f.close(); }
 });
@@ -345,6 +345,6 @@ it("keeps Start open when only the path that is not chosen yet is blocked", asyn
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   await screen.findByRole("region", { name: "Quick and Full cost estimates" });
   expect(screen.queryByTestId("start-held-back")).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start" }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);
  } finally { f.close(); }
 });

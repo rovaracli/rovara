@@ -155,7 +155,7 @@
 .rv-qp-peek .rv-decision-reject,.rv-qp-peek .rv-decision-changes{margin:0}
 .rv-qp-peek .rv-decision-reject>summary,.rv-qp-peek .rv-decision-changes>summary{display:inline-flex;align-items:center;min-height:44px;padding:0;font-size:var(--rv-font-md);font-weight:500;color:var(--rv-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer;list-style:none}
 .rv-qp-peek .rv-decision-reject>summary::-webkit-details-marker,.rv-qp-peek .rv-decision-changes>summary::-webkit-details-marker,.rv-qp-peek .rv-decision-panel>summary::-webkit-details-marker{display:none}
-.rv-qp-peek .rv-decision-reject[open],.rv-qp-peek .rv-decision-changes[open]{flex:1 1 100%;padding:var(--rv-space-3);border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm)}
+.rv-qp-peek .rv-decision-reject[open],.rv-qp-peek .rv-decision-changes[data-open]{flex:1 1 100%;padding:var(--rv-space-3);border:1px solid var(--rv-border);border-radius:var(--rv-radius-sm)}
 .rv-qp-peek .rv-decision-changes textarea{min-height:88px}
 .rv-qp-peek .rv-decision-reject ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--rv-space-2)}
 /* The evidence disclosure is a row with a chevron and a rule, as the boards' "Checks and reviews" rows. */

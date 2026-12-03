@@ -249,7 +249,7 @@ it("the compact variant has a labelled Start button that says it is busy while s
  let finish: (response: ApiResponse) => void = () => undefined;
  const compact = mount("compact", { reply: request => request.path.endsWith("/code/suggest") ? NOT_SET_UP : new Promise<ApiResponse>(resolve => { finish = resolve; }) });
  await type("Fix the typo");
- const start = screen.getByRole<HTMLButtonElement>("button", { name: "Start" });
+ const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ });
  expect(start.textContent).toContain("Start");
  expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
  fireEvent.click(start);

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box, Code, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
+import { Box, Code, Flex, Group, Paper, ScrollArea, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSessionLogApi } from "../../../api/session-log.js";
 import type { ReadAppNav, SessionActivityItem } from "@agentx/contracts/web";
 import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
@@ -36,14 +37,16 @@ import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
-import { StreamActivityItem } from "./StreamActivity.js";
+import { ApprovalContext } from "./ApprovalContext.js";
+import { StreamActivityItem, StreamMetaGroup } from "./StreamActivity.js";
+import { groupActivity } from "./meta-groups.js";
 import { StreamCostLine } from "./StreamCostLine.js";
-import { criticOperations, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { activityKey, finishedReviewItems, finishedReviewLines, messageParts, plainEventText, rovaraWords, splitJsonTail } from "./rail-words.js";
+import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, messageParts, plainEventText, rovaraWords, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -95,7 +98,9 @@ function SessionStream({ id }: { id: string }) {
 
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
- if (read.isPending) return <section className="rv-stream"><h1 tabIndex={-1}>Session</h1><Skeleton label="Loading the session" /></section>;
+ if (read.isPending) return <section className="rv-stream" data-testid="session-loading"><h1 tabIndex={-1}>{read.retained?.title === undefined ? "Session" : <VisibleText text={read.retained.title} />}</h1>
+  <Text size="sm" c="dimmed" role="status">Loading this session. The task, its steps and what needs you appear in a moment.</Text>
+  <Stack gap="xs" role="progressbar" aria-label="Loading the session"><MantineSkeleton height={18} width="45%" radius="sm" /><MantineSkeleton height={12} width="70%" radius="sm" /><MantineSkeleton height={120} radius="md" /></Stack></section>;
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (session === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
@@ -166,14 +171,15 @@ function useFollow(count: number) {
 }
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
-function TimelineLine({ event, reviewOver = false }: { event: StreamEvent; reviewOver?: boolean }) {
+function TimelineLine({ event, reviewOver = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
  // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
  const parts = kind === "message" && !internal ? messageParts(clean) : undefined;
- const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
+ const bare = kind !== "tool" && kind !== "message" && isBareApproval(clean);
+ const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
@@ -186,14 +192,19 @@ function TimelineLine({ event, reviewOver = false }: { event: StreamEvent; revie
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
+ const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
+ // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
+ const approvals = useQuery({ queryKey: ["session", session.sessionId, "log"], queryFn: () => logApi.read(session.sessionId), retry: false }).data?.entries ?? [];
  const critics = criticOperations(activity);
  const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  // A review's "is running" line reads as a finished one once the review is over: the session is no longer working, or something later was recorded.
- const over = !WORKING.has(session.status), retried = retriedFailures(activity), reviewed = finishedReviewItems(activity, over);
+ const over = !WORKING.has(session.status), retried = retriedFailures(activity), failedOps = failedSteps(activity), reviewed = finishedReviewItems(activity, over);
  const timelineOver = finishedReviewLines(shown.map(event => ({ text: lineKind(event) === "progress" ? event.text : undefined, milestone: ["progress", "status", "error"].includes(lineKind(event)) })), over);
  const lines = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} /> })),
-  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + activityKey(item), node: <StreamActivityItem key={"a:" + activityKey(item)} item={item} critic={critics.has(item.operationId)} retried={retried.has(activityKey(item))} reviewOver={reviewed.has(activityKey(item))} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} approvals={approvals} /> })),
+  ...groupActivity(activity, critics).map((entry, index) => entry.kind === "meta"
+   ? { at: Date.parse(entry.items[0]!.at), order: index, key: "m:" + entry.operationId, node: <StreamMetaGroup key={"m:" + entry.operationId} items={entry.items} /> }
+   : { at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} /> }),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>
@@ -227,7 +238,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
   };
  }, [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><ApprovalContext session={session} task={task} decision={card} /><DecisionCard key={card.card.id} decision={card} actions={actions} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  const ended = ENDED_WORDS[session.status];

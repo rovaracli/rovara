@@ -1,3 +1,4 @@
+import { Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -6,6 +7,7 @@ import { isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-word
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 import { foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
+import { metaHeader, metaLabel, type MetaItem } from "./meta-groups.js";
 
 /** Where the agent's long or technical text sits, folded, in the stream. */
 const FOLD = "rv-stream-fold";
@@ -16,7 +18,7 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  * its thinking and what it was given stay folded, and a tool call is one plain line ("Edited README.md") whose arguments and result sit behind a Details toggle. Every text came from the model or the
  * repository and is shown as text (markdown without HTML, no images, safe links only). The time is on hover, not on every line.
  */
-export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean }) {
+export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false, stepFailed = false }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean; stepFailed?: boolean }) {
  const time = clock(item.at), title = time === "" ? undefined : time, folded = foldedText(item, critic);
  if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
  switch (item.kind) {
@@ -28,9 +30,16 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
     {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
      : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;
-  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} /></li>;
+  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} stepFailed={stepFailed} /></li>;
   default: return item.kind === "note" && isTechnicalNote(item.text)
    ? <li className={FOLD} data-kind="note" title={title}><details><summary>Technical note</summary><pre><VisibleText text={item.text} /></pre></details></li>
    : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.text} /></li>;
  }
+}
+
+/** A stage's instructions and technical notes under one quiet header, so the same labels are not repeated between its steps. */
+export function StreamMetaGroup({ items }: { items: readonly MetaItem[] }) {
+ return <li className={FOLD} data-kind="meta"><details><summary>{metaHeader(items.length)}</summary>
+  {items.map(item => <div key={item.sequence + ":" + item.kind}><Text size="xs" c="dimmed">{metaLabel(item)}</Text><pre><VisibleText text={item.text} /></pre></div>)}
+ </details></li>;
 }
