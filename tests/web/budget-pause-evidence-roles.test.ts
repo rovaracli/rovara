@@ -10,7 +10,7 @@ const av = <T>(value: T) => ({ state: "available" as const, value });
 const pausedBy = (scope: "company_month" | "project_month" | "person_month"): TaskMoneyV1 => {
  const money = (JSON.parse(readFileSync("contracts/shared/task-money.v1.json", "utf8")) as { examples: TaskMoneyV1[] }).examples[0]!;
  const stop: TaskMoneyV1["stop"] = { ...money.stop, bindingScope: av(scope), limits: [{ scope, maximumMicros: av(123_456_789), availableMicros: av(0), heldMicros: av(0), resetAt: av("2026-12-01T00:00:00.000Z") }] };
- return { ...money, stop, spentMicros: av(4_980_000) } as TaskMoneyV1;
+ return { ...money, stop, spentMicros: av(4_980_000) };
 };
 
 it.each([
