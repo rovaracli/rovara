@@ -3,6 +3,7 @@
 // the stop from its own spend settings. The page shows that plainly. Only a person who may use the project (Code's access check, made now, names it) gets an answer: any other project is the one 404; the company in the
 // answer is the one Code's access check names, never the browser's. The body is `{}` (a request id and a path word are accepted, nothing else).
 // (This file was saved-env-routes.ts: its saved-environment panel and test-environment routes went with the Setup tab, 2026-11-29.)
+import { memberPreview } from "@agentx/contracts";
 import { parsePreviewRequestV2, parsePreviewV2, restrictPreviewV2 } from "./start-estimates.js";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
@@ -48,7 +49,7 @@ export const START_PREVIEW_ROUTES: Route[] = [
           const raw = await context.client.json<unknown>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/start-estimates`, { method: "POST", body: v2 });
           const quote = parsePreviewV2(raw);
           if (quote === undefined || quote.orgId !== who.companyId || quote.project !== project || Date.parse(quote.expiresAt) <= context.now().getTime() || Date.parse(quote.asOf) > context.now().getTime()) return answer(502, "RUNTIME_UNAVAILABLE", "The cost comparison could not be read just now.");
-          return { status: 200, body: who.companyRole === "owner" || who.companyRole === "admin" ? quote : restrictPreviewV2(quote) };
+          return { status: 200, body: who.companyRole === "owner" || who.companyRole === "admin" ? quote : memberPreview(restrictPreviewV2(quote), quote) };
         } catch (error) {
           if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
           if (error instanceof CodeError && error.status === 404 && !notYetFromCode(error)) return A.projectNotFound;

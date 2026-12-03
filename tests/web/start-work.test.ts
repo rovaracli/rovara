@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { PROCESS_START_REFUSED_MESSAGE } from "@agentx/contracts/web";
+import { PROCESS_START_REFUSED_MESSAGE, memberPreview } from "@agentx/contracts/web";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { createRunApi } from "../../packages/ui/src/api/runs.js";
 import { createCodeApi } from "../../packages/ui/src/api/code.js";
@@ -346,5 +346,68 @@ it("keeps Start open when only the path that is not chosen yet is blocked", asyn
   await screen.findByRole("region", { name: "Quick and Full cost estimates" });
   expect(screen.queryByTestId("start-held-back")).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);
+ } finally { f.close(); }
+});
+
+// Per-plan pricing (Code PR 1832): a Full task commits at Start only to its planning; the rest is priced from the plan. Quick is priced whole, from the files the text names, so its quote follows the text.
+const freshDates = () => ({ project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() });
+it("shows a Full task's planning price and says the rest is priced from the plan, with no whole-task figure for Full", async () => {
+ const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
+ const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }), suggest: { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } });
+ try {
+  fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
+  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  expect(region.textContent).toContain("Planning: up to about $0.60");
+  expect(region.textContent).toContain("The rest is priced from the plan, before any code changes.");
+  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
+  expect(region.textContent).not.toMatch(/Full: usually about|Full: about/);
+  // The starting limit is shown where the box shows limits (the details), not as a whole-task figure.
+  expect(region.textContent).toContain("Planning allowance: $1.20 (the limit this task starts with)");
+  expect(region.textContent).toContain("Building: priced from the plan");
+  // Full has no whole-task up-to figure for the button; Quick keeps its own.
+  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: /Quick/ }));
+  expect(screen.getByRole("button", { name: "Start, up to $3.00" })).toBeTruthy();
+ } finally { f.close(); }
+});
+it("tells a member the Full price is set from the plan, with no planning dollars, and keeps their Quick figure", async () => {
+ const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
+ const full = parsePreviewV2(plannedQuoteFixture())!, member = memberPreview(restrictPreviewV2(full), full);
+ const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...member, ...freshDates() } }) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
+  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
+  expect(region.textContent).toContain("Full: priced from the plan.");
+  expect(region.textContent).not.toMatch(/Planning|0\.60|1\.20|Initial hold/);
+ } finally { f.close(); }
+});
+it("keeps the old shape working: a quote with every stage included reads as before, and no planning words appear", async () => {
+ const { quoteFixture } = await import("./support/start-preview-fixture.js");
+ const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), ...freshDates() } }) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Fix it" } });
+  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
+  expect(region.textContent).not.toMatch(/Planning: up to|priced from the plan/);
+  expect(region.textContent).toContain("Planning allowance: $6.00.");
+ } finally { f.close(); }
+});
+it("refreshes the quote when the request text changes (debounced), and does not call that a cost change to review", async () => {
+ const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
+ const f = setup(undefined, { preview: async () => {
+  const text = (previews(f).at(-1)?.body as { inputText?: string } | undefined)?.inputText ?? "";
+  return { status: 200, body: { ...plannedQuoteFixture(text.includes("src/a.ts") ? 6_000_000 : 3_000_000), ...freshDates() } };
+ } });
+ try {
+  const field = await box();
+  fireEvent.change(field, { target: { value: "Fix it" } });
+  expect((await screen.findByRole("region", { name: "Quick and Full cost estimates" })).textContent).toContain("Quick: usually about $1.00, up to $3.00");
+  fireEvent.change(field, { target: { value: "Fix it in src/a.ts" } });fireEvent.change(field, { target: { value: "Fix it in src/a.ts and more" } });
+  await waitFor(() => expect(screen.getByRole("region", { name: "Quick and Full cost estimates" }).textContent).toContain("Quick: usually about $2.00, up to $6.00"));
+  // Two quick edits are one debounced request, each asked for its own text; the stale figure never stands for the new text.
+  expect(previews(f).map(request => (request.body as { inputText: string }).inputText)).toEqual(["Fix it", "Fix it in src/a.ts and more"]);
+  expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
  } finally { f.close(); }
 });

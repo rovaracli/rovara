@@ -4,7 +4,7 @@ import { PreviewV2Schema, PreviewRequestV2Schema, TaskStopStartPreviewSchema } f
 import { describe, expect, it, vi } from "vitest";
 import { START_PREVIEW_ROUTES } from "../../packages/cloud-server/src/start-preview-routes.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
-import { quoteFixture } from "../support/start-preview-fixture.js";
+import { plannedQuoteFixture, quoteFixture } from "../support/start-preview-fixture.js";
 import { restrictPreviewV2, parsePreviewV2 } from "../../packages/contracts/src/start-estimates.js";
 const orgId = "org_aaaaaaaaaaaaaaaaaaaa";
 const preview = START_PREVIEW_ROUTES.find(r => r.path.test("/projects/web/start-preview"))!;
@@ -100,4 +100,23 @@ it("keeps the own-task maximum through Cloud restriction without remaining or he
  const q = answer.body as { options: object[] };
  for (const option of q.options) expect(option).toMatchObject({ taskMaximumMicros: { state: "available", value: 12_000_000 } });
  expect(JSON.stringify(answer.body)).not.toMatch(/8100013|7100017|planningAllowanceMicros|stages|basis/);
+});
+
+// Per-plan pricing (Code PR 1832): a Full quote that prices only planning (build, test and review not included) passes Cloud's strict reader; an admin gets it whole, and a member's copy has no Full range (no stages to say it is planning only).
+it("accepts Code's planning-only Full quote, gives an admin the whole quote, and gives a member no Full range", async () => {
+ const raw = plannedQuoteFixture();
+ expect(parsePreviewV2(raw)).toBeDefined();
+ expect(PreviewV2Schema.safeParse(raw).success).toBe(true);
+ for (const role of ["owner", "admin"]) expect(await preview.answer(context({ quoteVersion: 2 }, raw, [{ name: "web" }], role))).toEqual({ status: 200, body: raw });
+ const member = await preview.answer(context({ quoteVersion: 2 }, raw));
+ expect(member.status).toBe(200);
+ const options = (member.body as { options: Array<{ path: string; range: unknown }> }).options;
+ expect(options[0]!.range).toEqual({ state: "available", value: { lowMicros: 1_000_000, highMicros: 3_000_000 } });
+ expect(options[1]!.range).toEqual({ state: "unavailable", reason: "not_applicable" });
+ expect(PreviewV2Schema.safeParse(member.body).success).toBe(true);
+ expect(JSON.stringify(member.body)).not.toMatch(/\b(600000|300000|1200000)\b|stages/);
+});
+it("leaves an older quote (every stage included) as the restricted copy always was", async () => {
+ const member = await preview.answer(context({ quoteVersion: 2 }));
+ expect((member.body as { options: Array<{ range: { state: string } }> }).options.map(o => o.range.state)).toEqual(["available", "available"]);
 });

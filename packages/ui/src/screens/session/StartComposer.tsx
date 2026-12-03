@@ -98,7 +98,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const [working, setWorking] = useState<string>(), [estimatingFor, setEstimatingFor] = useState<string>();
  // Quick or Full, chosen next to Start. Untouched, the classifier decides (its pick is then shown here as the default); once the person picks one, Start sends exactly that.
  const [chosen, setChosen] = useState<Path>(), [suggested, setSuggested] = useState<Path>();
- const lastQuote = useRef<PreviewV2 | undefined>(undefined), requested = useRef<string | undefined>(undefined);
+ const lastQuote = useRef<PreviewV2 | undefined>(undefined), lastQuoteText = useRef<string | undefined>(undefined), requested = useRef<string | undefined>(undefined);
  const sending = useRef(false), intent = useRef<{ project: string; agent: string; text: string; requestId: string } | undefined>(undefined);
  // The spending-stop preview is a POST: it is sent only after the person acts (their first keystroke in this box for this project), never when the page loads.
  const [askedFor, setAskedFor] = useState<string>(), asked = project !== undefined && askedFor === project;
@@ -118,8 +118,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     if (!live) return;
     if (value === undefined) { setPreview(undefined);return; }
     const quote = value.kind === "comparison" ? value : undefined;
-    if (quote !== undefined && lastQuote.current?.project === project && quoteCostSummary(lastQuote.current) !== quoteCostSummary(quote)) setCostChange("Cost estimate changed. " + quoteCostSummary(lastQuote.current) + " → " + quoteCostSummary(quote) + ". Review before starting.");
-    lastQuote.current = quote;
+    // A Quick quote is priced from the files the text names, so editing the text changes it: that is the quote following the text, not a change to review. Only a fresh quote for the same text that differs is announced.
+    if (quote !== undefined && lastQuote.current?.project === project && lastQuoteText.current === text && quoteCostSummary(lastQuote.current) !== quoteCostSummary(quote)) setCostChange("Cost estimate changed. " + quoteCostSummary(lastQuote.current) + " → " + quoteCostSummary(quote) + ". Review before starting.");
+    lastQuote.current = quote;lastQuoteText.current = text;
     setPreview({ project, inputText: text, ...(value.kind === "captured" ? { stop: value.effectiveStopMicrousd } : {}), ...(quote === undefined ? {} : { quote }) });
    }).finally(() => { if (live) setEstimatingFor(undefined); });
   }, delay);
@@ -128,7 +129,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  /** What the last project or workflow left on screen belongs to it alone. */
  function forget() {
-  setError(undefined);setFull(false);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;
+  setError(undefined);setFull(false);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined;
  }
  const changeProject = (value: string | null) => { setSelection(value);setAgent(initialAgent);forget(); };
  const changeAgent = (value: string) => { setAgent(value);forget(); };
@@ -144,7 +145,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     if (before !== undefined) {
      const refreshed = await code.previewStart(project, undefined, { quoteVersion: 2, inputText: text });
      if (refreshed?.kind !== "comparison") { setCostChange("Cost comparison unavailable. Start again to continue with spending checked when work starts.");setPreview(undefined);return; }
-     setPreview({ project, inputText: text, quote: refreshed });lastQuote.current = refreshed;
+     setPreview({ project, inputText: text, quote: refreshed });lastQuote.current = refreshed;lastQuoteText.current = text;
      const selected = path ?? reviewPath ?? "quick";
      const changed = quoteCostSummary(before) !== quoteCostSummary(refreshed);
      // The estimate for this text was already on screen beside the Start button (which names the most it should cost), so a pick of Full starts at once; only a changed estimate asks for another look.
