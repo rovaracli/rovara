@@ -210,6 +210,21 @@ describe("Code's refusals", () => {
     }
   });
 
+  it("an npm token in Code's words is held back the same way (npm_ and base62 characters), while npm's own refusal sentence passes", async () => {
+    const npm = ["npm", "_", "q".repeat(36)].join("");
+    for (const message of [`npm said no to ${npm}`, `rejected ${["npm", "_", "AbCdEf0123456789"].join("")}`]) {
+      const s = setUp((call) => (call.method === "PUT" && call.path === PACKAGE_REGISTRIES_PATH ? err(400, "CONFIG_INVALID", message) : undefined));
+      const answer = await s.send("PUT", PATH, await s.as("ada-token"), put({ host: "registry.npmjs.org", token: npm }));
+      expect(answer.text).not.toMatch(/npm_/u);
+      expect(errorOf(answer).message).toBe(PACKAGE_TOKEN_WORDS.unavailable);
+    }
+    const words = "npmjs.com needs an npm access token (it starts with npm_). Use a granular access token that can only read your private packages.";
+    const s = setUp((call) => (call.method === "PUT" && call.path === PACKAGE_REGISTRIES_PATH ? err(400, "CONFIG_INVALID", words) : undefined));
+    const answer = await s.send("PUT", PATH, await s.as("ada-token"), put({ host: "registry.npmjs.org", token: ["npm", "_", "q".repeat(14)].join("") }));
+    expect(errorOf(answer).message).toBe(words);
+    expect(s.logs.join("\n")).not.toContain(npm);
+  });
+
   it("a refusal helper keeps an unknown outcome as it is", () => {
     const unknown = Object.assign(new CodeError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "The request's outcome is unknown. Check its status before trying again." } }), { outcomeUnknown: true });
     expect(packageTokensRefusal(unknown, "PUT", TOKEN)).toEqual({ status: 503, body: unknown.body });
