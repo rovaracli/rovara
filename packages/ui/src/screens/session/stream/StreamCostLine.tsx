@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import { estimateWords, limitWords, microsOfUsd, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
 
 /** The task's own estimate, as the plan carried it (dollars). */
 export interface CostEstimate { lowUsd?: number | undefined; highUsd?: number | undefined; runLimitUsd?: number | undefined }
@@ -41,6 +41,27 @@ export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostE
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (limit === undefined && range === undefined) return undefined;
  return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : LIMIT_WHEN_APPROVED_WORDS].filter(part => part !== undefined).join(" · ");
+}
+
+/**
+ * Whether a task's estimate is the plan's own price for the work still to do (Code PR 1832). The task's `runEstimateFromPlan` says so (it lives beside `runEstimate`, never inside it); the words of Code's own card or plan line
+ * ("This plan: ...") say the same for a Code that does not serve the field yet.
+ */
+export const pricedFromPlan = (task: { runEstimateFromPlan?: true | undefined } | undefined, words: unknown): boolean => task?.runEstimateFromPlan === true || isPricedFromPlanText(words);
+
+/** The limit line on a plan priced from its own plan: what is spent so far plus the up-to figure, which is the limit approving freezes. */
+export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";
+/**
+ * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: usually about $1.20, up to $2.80", then
+ * "Limit if you approve: $4.00 (spent so far plus up to)". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
+ */
+export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined; /** The card's own choices state the limit: leave this line out so it is said once. */ omitLimit?: boolean | undefined }): string[] {
+ const high = estimate?.highUsd ?? served.highUsd, low = estimate?.lowUsd;
+ const limit = served.omitLimit === true ? undefined : served.limitUsd ?? estimate?.runLimitUsd, limitMicros = limit === undefined ? Number.NaN : microsOfUsd(limit);
+ return [
+  ...(high === undefined || Number.isNaN(microsOfUsd(high)) ? [] : [planEstimateWords(low === undefined || Number.isNaN(microsOfUsd(low)) ? undefined : low, high)]),
+  ...(Number.isNaN(limitMicros) ? [] : [LIMIT_IF_APPROVED_WORDS + ": " + limitWords(limitMicros) + " (spent so far plus up to)"]),
+ ];
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */

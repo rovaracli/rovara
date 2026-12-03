@@ -69,7 +69,7 @@ export const WARNING_FLAG_KEYS: readonly string[] = [
   "broken", "lastRunFailed", "linked", "madeByRovara", "neverStarted", "noOtherCompany", "notRevised", "offline", "otherCompanyFailed", "partialDiff", "programNotFound", "retireProposed", "notesOptIn", "reviewRequired",
   "sameModelAsPlanner", "trialUsed", "truncated", "unlisted", "workflowBlocked",
 ];
-export const DISPLAY_FLAG_KEYS: readonly string[] = ["process", "you"];
+export const DISPLAY_FLAG_KEYS: readonly string[] = ["process", "runEstimateFromPlan", "you"];
 
 function flagReader(key: string, field: z.ZodType): z.ZodType | undefined {
   const outer = defOf(field);
