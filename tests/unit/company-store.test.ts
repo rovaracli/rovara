@@ -333,8 +333,8 @@ function contract(name: string, make: () => CompanyStore) {
         expect(lines).toEqual([JSON.stringify({ event: "cloud.company_default_limit_saved", companyId: A })]);
         expect(limitOf(await companySettings(store, B))).toBeNull();
       });
-      it("never changes a row that exists: a low limit, zero, and no limit by choice all stay as saved", async () => {
-        for (const [company, saved] of [[A, 1_000_000], [B, 0], ["org_cccccccccccccccccccc", null]] as const) {
+      it("never changes a saved number: a low limit, zero and a higher limit all stay as saved", async () => {
+        for (const [company, saved] of [[A, 1_000_000], [B, 0], ["org_cccccccccccccccccccc", 900_000_000]] as const) {
           const store = make(), settings = defaultCompanySettings();
           settings.budgets = { ...settings.budgets, companyMonthlyUsdMicros: saved, learningMonthlyUsdMicros: Math.min(settings.budgets.learningMonthlyUsdMicros, saved ?? Infinity) };
           await store.putSettings(company, settings, 0, "dev", iso(NOW));
@@ -343,6 +343,32 @@ function contract(name: string, make: () => CompanyStore) {
           expect(read?.version).toBe(1);
           expect(await saveDefaultCompanyLimit(store, company, "system", new Date(NOW))).toBe(false);
         }
+      });
+      it("fills a saved row whose monthly limit is unset (the gateway refuses it like a missing row), keeping every other saved setting", async () => {
+        const store = make(), lines: string[] = [], spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });
+        const settings = { ...defaultCompanySettings(), start: { allow: false, maxEstimateUsdMicros: 5_000_000 }, locks: { extra_review: true }, featureGates: { beta: true } };
+        await store.putSettings(A, settings, 0, "dev", iso(NOW));
+        try {
+          const read = await ensureCompanySettings(store, A);
+          expect(limitOf(read)).toBe(500_000_000);
+          expect(read?.version).toBe(2);
+          expect(read?.settings).toEqual({ ...settings, budgets: { ...settings.budgets, companyMonthlyUsdMicros: 500_000_000 } });
+          expect(await ensureCompanySettings(store, A)).toEqual(read);
+        } finally { spy.mockRestore(); }
+        expect(lines).toEqual([JSON.stringify({ event: "cloud.company_default_limit_saved", companyId: A })]);
+      });
+      it("changes an unset limit exactly once when many runs race, and leaves a row that does not read alone", async () => {
+        const store = make(), lines: string[] = [], spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });
+        await store.putSettings(A, defaultCompanySettings(), 0, "dev", iso(NOW));
+        await store.putSettings(B, { ...defaultCompanySettings(), locks: { not_a_field: 1 } }, 0, "dev", iso(NOW));
+        try {
+          const reads = await Promise.all(Array.from({ length: 8 }, () => ensureCompanySettings(store, A)));
+          for (const read of reads) { expect(limitOf(read)).toBe(500_000_000); expect(read?.version).toBe(2); }
+          expect(await ensureCompanySettings(store, B)).toBeUndefined();
+        } finally { spy.mockRestore(); }
+        expect(lines.filter((line) => line.includes("cloud.company_default_limit_saved"))).toHaveLength(1);
+        expect((await store.settings(A))?.version).toBe(2);
+        expect((await store.settings(B))?.version).toBe(1);
       });
       it("creates exactly one row when many runs race", async () => {
         const store = make(), lines: string[] = [], spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });

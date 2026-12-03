@@ -835,8 +835,10 @@ describe("company Spending read", () => {
   const w = world({ companyMonth: async () => ({ spentMicros: 1_000_000, reservedMicros: 2_000_000, committed: 3_000_000 }) });
   const cookie = await w.signIn("ada"); await w.settings(A, { company: 0 }, s => { s.budgets.learningMonthlyUsdMicros = 0; });
   expect((await w.call(cookie, "GET", "/org/spend")).body).toMatchObject({ limitUsd: 0, remainingUsd: -3 });
+  // An unset limit is filled with the $500 default when the admin page reads it (the gateway refuses a company with none); a saved 0 stays 0 (above).
   await w.settings(A, { company: null }); const result = await w.call(cookie, "GET", "/org/spend"); expect(result.status).toBe(200);
-  for (const field of ["limitUsd", "remainingUsd", "provisionalMicros"]) expect(result.body).not.toHaveProperty(field);
+  expect(result.body).toMatchObject({ limitUsd: 500, remainingUsd: 497 });
+  expect(result.body).not.toHaveProperty("provisionalMicros");
  });
 });
 
