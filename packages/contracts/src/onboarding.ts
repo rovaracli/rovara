@@ -104,7 +104,7 @@ export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ tea
 export const SlackDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string().optional(), projectsLosingChannel: z.array(z.string()) });
 const SlackChannelSchema = z.object({ id: z.string(), name: z.string(), isPrivate: z.boolean() });
 export const SlackChannelsResponseSchema = z.object({ channels: z.array(SlackChannelSchema.extend({ linked: z.literal(true).optional(), linkedProject: z.string().optional() })), nextCursor: z.string().optional() });
-export const SlackProjectChannelResponseSchema = z.object({ connected: z.boolean(), channels: z.array(z.object({ id: z.string() })) });
+export const SlackProjectChannelResponseSchema = z.object({ connected: z.boolean(), channels: z.array(z.object({ id: z.string(), name: z.string().optional() })) });
 export const SlackLinkBodySchema = z.object({ channelId: z.string().regex(/^[CG][A-Z0-9]{2,31}$/) }).strict();
 export const SlackLinkResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("linked"), channel: SlackChannelSchema, alreadyLinked: z.boolean(), replaced: z.array(z.string()) }),

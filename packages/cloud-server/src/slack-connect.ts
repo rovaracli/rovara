@@ -296,18 +296,19 @@ export function createSlackConnect(deps: SlackConnectDeps) {
       });
     },
 
-    /** GET /v1/app/projects/{p}/slack/channel: the project's channel ids, and whether the company has a workspace connected. */
+    /** GET /v1/app/projects/{p}/slack/channel: the project's channel ids (and names, when Code sends them), and whether the company has a workspace connected. */
     async projectChannel(session: CodeSession, project: string): Promise<ConnectAnswer> {
       if (!PROJECT_NAME.test(project)) return badProject();
       return ask(session, projectPath(project), {}, channelRefusal, (answer) => {
         if (!isObject(answer) || !Array.isArray(answer.channels) || answer.channels.length > REPLACED_MAX + 1) return unreadable();
-        const ids: string[] = [];
+        const linked: Array<{ id: string; name?: string }> = [];
         for (const row of answer.channels as unknown[]) {
           if (!isObject(row) || typeof row.channelId !== "string" || !SLACK_CHANNEL.test(row.channelId)) return unreadable();
-          ids.push(row.channelId);
+          // Code's read carries the id; a name too once Code sends it (the same words check as the channel list's).
+          linked.push({ id: row.channelId, ...(typeof row.name === "string" && CHANNEL_NAME.test(row.name) ? { name: row.name } : {}) });
         }
         const connected = answer.workspace !== null && workspaceOf(answer.workspace) !== undefined;
-        return { status: 200, body: { connected, channels: ids.map((id) => ({ id })) } };
+        return { status: 200, body: { connected, channels: linked } };
       });
     },
 

@@ -68,6 +68,24 @@ test("Project settings: link a private channel after /invite and Check, change i
   await expect(connect.channelNote).toContainText("Channel removed.");
 });
 
+test("Project settings: find a channel by searching its name or pasting its id, and the linked card shows its name", async ({ page }) => {
+  const connect = new ConnectPage(page);
+  await page.goto(`${ROUTES.project("web")}?tab=settings`);
+  await expect(connect.channelRow).toBeVisible();
+  const picker = page.getByTestId("slack-channel-picker");
+  await picker.getByTestId("slack-channel-search").fill("web-d");
+  await expect(connect.channelSelect.locator("option:not([value=''])")).toHaveText(["#web-dev"]);
+  await picker.getByTestId("slack-channel-search").fill("CWEBDEV01");
+  await picker.getByTestId("slack-channel-use-id").click();
+  await expect(connect.channelSelect).toHaveValue("CWEBDEV01");
+  await connect.channelLink.click();
+  await expect(connect.channelLinked).toHaveText("Linked to #web-dev.");
+  await page.reload();
+  await expect(connect.channelLinked).toHaveText("Linked to #web-dev.");
+  await connect.channelRemove.click();
+  await expect(connect.channelNote).toContainText("Channel removed.");
+});
+
 test("an open Slack picker survives a narrow window, a focus and a visibility change (nothing is unmounted)", async ({ page }) => {
   const connect = new ConnectPage(page);
   await page.goto(`${ROUTES.project("web")}?tab=settings`);
