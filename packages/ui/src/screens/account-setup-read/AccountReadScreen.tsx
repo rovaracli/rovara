@@ -16,6 +16,7 @@ import { ConnectedSignIns } from "../account/ConnectedSignIns.js";
 import { SlackLearningSwitch } from "../account/SlackLearningSwitch.js";
 import { NameReadRow } from "./NameReadRow.js";
 import { GithubLinkReadPanel } from "./GithubLinkReadPanel.js";
+import { LinearLinkRow } from "./LinearLinkRow.js";
 import { Foot, GuardedSubmit, Pill, Row, Rows, Section, Unknown, VisibleText } from "./parts.js";
 import { ReconnectingLine } from "./reconnecting.js";
 import { COULDNT_REFRESH, rereadFailed, useNoteWrite, useReadIdentity, useWritable } from "./read-model.js";
@@ -76,6 +77,7 @@ function AccountBody() {
     <ConnectedSignIns />
     <Rows label="Identities">
     <GithubLinkReadPanel />
+    <LinearLinkRow />
    </Rows></Section>
    <Section title="Your companies">
     <Rows>

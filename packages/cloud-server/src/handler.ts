@@ -27,6 +27,7 @@ import { GITHUB_APP_PATHS, GITHUB_CALLBACK_PATH, GITHUB_DISCONNECT_PATH, GITHUB_
 import { connectCookieName } from "./connect-flow.js";
 import { SLACK_CALLBACK_PATH, createSlackConnect } from "./slack-connect.js";
 import { LINEAR_CALLBACK_PATH, createLinearConnect } from "./linear-connect.js";
+import { createLinearLink } from "./linear-link.js";
 import { createSignInLinks } from "./sign-in-links.js";
 import { createLessonsSlackSwitch } from "./lessons-slack-switch.js";
 
@@ -134,7 +135,9 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
   const github = createGithubConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, link: githubLink, ...(options.company === undefined ? {} : { companies: options.company.store }) });
   // Guided onboarding PR 11: Add to Slack, the channel picker, Connect Linear and the team pick (slack-connect.ts, linear-connect.ts).
   const slack = createSlackConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, origin: options.origin });
-  const linear = createLinearConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, origin: options.origin });
+  // The person's own Linear account link and the admin's list of who linked (linear-link.ts); its return comes through the Connect Linear callback (the cookie's binding names the flow).
+  const linearLink = createLinearLink({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, redirectUri: `${new URL(options.origin).origin}${LINEAR_CALLBACK_PATH}` });
+  const linear = createLinearConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, origin: options.origin, link: linearLink });
   // DEC 254w: Connected sign-ins (sign-in-links.ts). Its return arrives at the registered sign-in callback, so the callback below asks `isReturn` first.
   const signInLinks = createSignInLinks({ client: options.client, store: options.store, now, log, expiredCookie: cookie("", 0) });
   // L4-SRC-SL: the person's own "Don't learn from my Slack messages" switch (lessons-slack-switch.ts).
@@ -360,7 +363,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
               // Guided onboarding PR 12b: disconnect one of the company's GitHub accounts (company owner only).
               : method === "DELETE" && GITHUB_DISCONNECT_PATH.test(apiPath) ? () => github.disconnect(session!, GITHUB_DISCONNECT_PATH.exec(apiPath)![1]!, parsedBody(request.body)) : undefined;
     // Guided onboarding PR 11: Slack and Linear (the start and result routes need this sign-in's cookie, as GitHub's).
-    const connectRoute = githubCall === undefined ? slack.route(method, apiPath, request.query) ?? linear.route(method, apiPath) ?? signInLinks.route(method, apiPath) ?? lessonsSlackSwitch.route(method, apiPath) ?? githubLink.route(method, apiPath) : undefined;
+    const connectRoute = githubCall === undefined ? slack.route(method, apiPath, request.query) ?? linear.route(method, apiPath) ?? linearLink.route(method, apiPath) ?? signInLinks.route(method, apiPath) ?? lessonsSlackSwitch.route(method, apiPath) ?? githubLink.route(method, apiPath) : undefined;
     const connectCall = githubCall ?? (connectRoute === undefined ? undefined : () => connectRoute(session!, id, parsedBody(request.body)));
     if (connectCall !== undefined) {
       try {

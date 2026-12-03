@@ -43,3 +43,9 @@ export function isSlackAuthorizeUrl(value: string, appOrigin: string): boolean {
 export function isLinearAuthorizeUrl(value: string, appOrigin: string): boolean {
  return isConsentUrl(value, appOrigin, "https://linear.app", "/oauth/authorize", ["actor", "client_id", "code_challenge", "code_challenge_method", "prompt", "redirect_uri", "response_type", "scope", "state"], "/api/connect/linear/callback")&&new URL(value).searchParams.get("actor")==="app";
 }
+/** Linear's consent page for a person linking their own Linear account (as themselves, `actor=user`, scope `read`, PKCE), coming back to this app's /api/connect/linear/callback. */
+export function isLinearLinkUrl(value: string, appOrigin: string): boolean {
+ if (!isConsentUrl(value, appOrigin, "https://linear.app", "/oauth/authorize", ["actor", "client_id", "code_challenge", "code_challenge_method", "prompt", "redirect_uri", "response_type", "scope", "state"], "/api/connect/linear/callback")) return false;
+ const q = new URL(value).searchParams;
+ return q.get("actor") === "user" && q.get("scope") === "read";
+}
