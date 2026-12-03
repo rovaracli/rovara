@@ -13,9 +13,9 @@ import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
-import { changedFileRows, editedPaths, isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
+import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
-import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -29,6 +29,11 @@ function ReadFailed({ words, error, retry }: { words: string; error: unknown; re
  return <Alert color="red" variant="light" role="alert" p="xs"><Text size="sm">{words}</Text><Button variant="subtle" size="compact-xs" onClick={retry}>Try again</Button></Alert>;
 }
 
+/** One acceptance line. An empty condition leaves out the "When" prefix, so there is no stray "When , ". */
+export function criterionLine(when: string, then: string): string {
+ const condition = when.trim();
+ return condition === "" ? then : "When " + condition + ", " + then;
+}
 const ITEM_WORDS = { todo: "Not started", running: "Working", done: "Done", blocked: "Blocked" } as const;
 function PlanBody({ plan }: { plan: ReadPlan }) {
  return <Stack gap="sm">
@@ -37,7 +42,7 @@ function PlanBody({ plan }: { plan: ReadPlan }) {
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
   {plan.requirements.map(requirement => <Stack key={requirement.id} gap={2}>
    <Text size="sm" fw={500}><VisibleText text={requirement.title} /></Text>
-   {requirement.criteria.length > 0 && <List size="xs" spacing={2}>{requirement.criteria.map(criterion => <List.Item key={criterion.id}><VisibleText text={"When " + criterion.when + ", " + criterion.then} /></List.Item>)}</List>}
+   {requirement.criteria.length > 0 && <List size="xs" spacing={2}>{requirement.criteria.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
   </Stack>)}
   {plan.requirements.length === 0 && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
   {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Plan items</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
@@ -123,14 +128,14 @@ export function RailPeople({ session }: { session: ReadSession }) {
 
 /** The agent's activity: each step, its words and tool calls as plain lines, with the raw arguments and results behind Details. */
 export function RailActivity({ activity }: { activity: ReturnType<typeof useSessionActivity> }) {
- const { state, items, ended, retry } = activity, critics = criticOperations(items);
+ const { state, items, ended, retry } = activity, critics = criticOperations(items), retried = retriedFailures(items), reviewed = finishedReviewItems(items, ended);
  if (state.load === "hidden" || state.load === "unavailable") return <Quiet>Live activity isn't available for this session.</Quiet>;
  if (state.load === "loading") return state.trouble === "stopped" ? <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} /> : <Loading label="Loading the agent's activity" />;
  return <Stack gap="xs">
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
    : <Stack gap={6} role="log" aria-label="Agent activity">{items.map(item => {
-    const key = item.operationId + ":" + String(item.sequence) + ":" + item.kind, folded = foldedText(item, critics.has(item.operationId));
+    const key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
     if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
     switch (item.kind) {
      case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? null : <> · <StepStatusText label={item.label} status={item.status} /></>}</Text>;
@@ -139,9 +144,9 @@ export function RailActivity({ activity }: { activity: ReturnType<typeof useSess
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
        ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>;
-     case "tool": return <ToolCallLine key={key} item={item} />;
+     case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} />;
      case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
-      return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text)} /></Text>;
+      return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
      default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;
     }
    })}</Stack>}

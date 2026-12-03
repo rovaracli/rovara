@@ -15,6 +15,26 @@ export function criticOperations(items: readonly SessionActivityItem[]): Readonl
  return new Set(items.flatMap(item => (item.kind === "step" && item.label.trim().toLowerCase() === PLAN_CHECK_STEP ? [item.operationId] : [])));
 }
 
+const LOOKUP_TOOLS: ReadonlySet<string> = new Set(["read", "ls", "find", "grep"]);
+const MISSING = /\b(?:not found|no such file|ENOENT|does not exist|cannot find)\b/iu;
+/** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
+export const isNotFoundMiss = (tool: string, result: string): boolean => INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result));
+/**
+ * The failed tool calls that the agent later repeated successfully (the same tool, later in the same step, ended done): a first try that missed and a retry that worked, which is how
+ * agents normally work and not a problem with the task. Keyed like an activity item: operation, sequence, kind.
+ */
+export function retriedFailures(items: readonly SessionActivityItem[]): ReadonlySet<string> {
+ const retried = new Set<string>(), worked = new Set<string>();
+ for (let index = items.length - 1; index >= 0; index -= 1) {
+  const item = items[index]!;
+  if (item.kind !== "tool") continue;
+  const key = item.operationId + "\u0000" + item.name.trim().toLowerCase();
+  if (item.status === "done") worked.add(key);
+  else if (item.status === "failed" && worked.has(key)) retried.add(item.operationId + ":" + String(item.sequence) + ":" + item.kind);
+ }
+ return retried;
+}
+
 /** What a tool's failed result says in one line when its text is internal (a path in the machine), else undefined: the raw text stays behind Details. */
 export const internalFailureWords = (result: string): string | undefined => (INTERNAL_PATH.test(result) ? FILE_WORDS : undefined);
 
