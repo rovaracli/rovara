@@ -64,7 +64,7 @@ test("Save with the model untouched writes only spending, keeping the served AI 
   await screen.openStep();
   await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
   await screen.save.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500. Company model: zai.glm-4.6.");
+  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: zai.glm-4.6.");
   await expect(screen.save).toBeEnabled();
   expect(writes.map(write => write.path)).toEqual(["/v1/web/org/settings"]);
   expect(writes[0]?.body).toMatchObject({ expectedVersion: 0, settings: { budgets: { companyMonthlyUsdMicros: 500_000_000 } } });
@@ -79,7 +79,7 @@ test("an explicit model choice saves after spending and can go back to Rovara's 
   await screen.model.selectOption("claude-sonnet-4-5");
   expect(writes).toEqual([]);
   await screen.save.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500. Company model: claude-sonnet-4-5.");
+  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: claude-sonnet-4-5.");
   await expect(screen.save).toBeEnabled();
   expect(writes.map(write => write.path)).toEqual(["/v1/web/org/settings", "/v1/web/org/engine-model"]);
   expect(writes[1]?.body).toEqual({ model: "claude-sonnet-4-5" });
@@ -89,7 +89,7 @@ test("an explicit model choice saves after spending and can go back to Rovara's 
   await expect(clear).toBeVisible();
   await expect(screen.freshSignIn).toHaveCount(0);
   await clear.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500. Company model: zai.glm-4.6.");
+  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: zai.glm-4.6.");
   await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
   await expect(screen.save).toBeEnabled();
   expect(writes).toHaveLength(3);
