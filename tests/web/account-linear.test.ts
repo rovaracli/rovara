@@ -215,6 +215,8 @@ describe("Connections: People linked on the Linear card", () => {
    await screen.findByTestId("connections-linear");
    await screen.findByText("Acme Linear");
    expect(screen.queryByTestId("linear-people")).toBeNull();
+   expect(screen.queryByText(/who linked Linear/u)).toBeNull();
+   expect(screen.queryByTestId("linear-person-remove")).toBeNull();
    expect(f.request.mock.calls.some(([r]) => r.path.startsWith("/v1/app/company/linear/people"))).toBe(false);
   } finally { f.close(); }
  });
