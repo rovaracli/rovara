@@ -23,7 +23,7 @@ export function MoneyBanners({ session }: { session: ReadSession }) {
  const parsed = session.body.kind === "task" ? DeveloperTaskViewSchema.safeParse(session.body.task) : undefined, task = parsed?.success ? parsed.data : undefined;
  const isAdmin = host.kind === "web" && host.features.admin;
  // What Code says paused the task (its own words and the limit that binds), from this read: never a guessed reason.
- const pause = session.cost.paused === undefined && task?.paused === undefined ? undefined : budgetPauseEvidence({ scope: session.cost.paused?.scope ?? "budget", message: task?.paused?.message, money: session.money });
+ const pause = session.cost.paused === undefined && task?.paused === undefined ? undefined : budgetPauseEvidence({ scope: session.cost.paused?.scope ?? "budget", message: task?.paused?.message, money: session.money, admin: isAdmin });
  // RULING Q30: a paused scope is display text, never a structured budget request target.
  function open(url: string | undefined) { return url !== undefined && isConfirmUrl(url, host.origin) ? <Button onClick={() => host.openExternal(url)}>Open</Button> : undefined; }
  async function check() {

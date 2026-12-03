@@ -1,5 +1,6 @@
 // The project page edits its task limit; monthly limits live on Spending limits.
 import { Link } from "react-router";
+import { limitWords, microsOfUsd } from "@agentx/contracts/web";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { dollarsOf, readSpendLimits, spendLimitsPath, type SpendLimitsRead } from "../../api/ai-spend.js";
@@ -25,7 +26,7 @@ export const PROJECT_SPEND_WORDS = Object.freeze({
  saved: "Saved. The new limit applies to the next task that starts.",
 });
 const W = PROJECT_SPEND_WORDS;
-const money = (usd: number) => `$${Number.isInteger(usd) ? String(usd) : usd.toFixed(2)}`;
+const money = (usd: number) => { const micros = microsOfUsd(usd); return Number.isNaN(micros) ? "an amount that is not available" : limitWords(micros); };
 
 export function ProjectSpendLimits({ project, developerId }: { project: string; developerId: string }) {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);

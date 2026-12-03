@@ -1,13 +1,14 @@
 // "Spending limit for AI checks" (AI-SETTINGS-BUILD-1202): what the project's eval budget limits, in plain words with the real numbers, and the one approved-spend status line.
 // The inputs open only when Change is pressed. The long approval form stays one press away ("Approve a run"), where the check asks for it.
 import { useState } from "react";
+import { limitWords } from "@agentx/contracts/web";
 import { Button, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { EVAL_APPROVAL_COUNTS_MINUTES, productAiPath, usdToMicros, type ProductAiRead } from "../../../api/admin-product-ai.js";
 import { EvalApprovalSection, type ProductAiSend } from "./ProductAiScreen.js";
 import { when } from "./when.js";
 
-/** "$4", "$12.50": dollars as a person says them. */
-export const dollars = (micros: number): string => { const d = micros / 1_000_000; return `$${Number.isInteger(d) ? d.toLocaleString("en-US") : d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+/** "$4.00", "$12.50": a limit in the one wording every screen uses. */
+export const dollars = (micros: number): string => limitWords(micros);
 /** The limit in words, from the project's own budget (never typed in): up to N AI calls and $X each time the app's AI tests run. */
 export const spendingWords = (budget: ProductAiRead["evalBudget"]): string => `Rovara allows up to ${budget.calls.toLocaleString("en-US")} AI calls and ${dollars(budget.costMicros)} each time your app's AI tests run.`;
 /** One status line for the approved spend (an approval is not a limit: it lets one run hold money). */

@@ -57,7 +57,7 @@ describe('Change spending (the monthly limit and who pays)', () => {
  it('the section reads who pays and the limit from the same routes the dialog saves to', async () => {
   spendingPage();
   const section = await screen.findByRole('region', { name: 'Spending' });
-  expect(await within(section).findByText('Your Anthropic key')).toBeTruthy(); expect(within(section).getByText('$500')).toBeTruthy();
+  expect(await within(section).findByText('Your Anthropic key')).toBeTruthy(); expect(within(section).getByText('$500.00')).toBeTruthy();
  });
  it('allowed: a changed limit sends exactly one PUT with the version that was read, and nothing else', async () => {
   const f = spendingPage();

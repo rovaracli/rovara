@@ -16,7 +16,7 @@ const resetWords = (iso: string | undefined): string | undefined => {
  * and gives the task's cost so far, the limit and when it resets, and says where an administrator raises it. Otherwise it carries Code's own words for the pause
  * (never an invented reason).
  */
-export function budgetPauseEvidence(input: { scope: string; message?: string | undefined; money?: TaskMoneyV1 | undefined }): { evidence: TaskBudgetPauseEvidence; raiseAt: string | undefined } {
+export function budgetPauseEvidence(input: { scope: string; message?: string | undefined; money?: TaskMoneyV1 | undefined; admin: boolean }): { evidence: TaskBudgetPauseEvidence; raiseAt: string | undefined } {
  const stop = input.money?.stop, binding = stop === undefined ? undefined : taskMoneyValue(stop.bindingScope);
  const owner = binding === undefined || binding === null ? undefined : MONTHLY[binding];
  if (stop === undefined || binding === undefined || binding === null || owner === undefined) {
@@ -28,7 +28,8 @@ export function budgetPauseEvidence(input: { scope: string; message?: string | u
   evidence: {
    kind: "monthly_limit_refusal", scope: owner,
    ...(spent === undefined ? {} : { cost: spentWords(spent) + " spent on this task so far" }),
-   ...(maximum === undefined ? {} : { allowance: limitWords(maximum) + " a month" }),
+   // A company or project limit is the company's figure: only an administrator sees it. A member sees their own task's cost and their own monthly limit.
+   ...(maximum === undefined || (!input.admin && binding !== "person_month") ? {} : { allowance: limitWords(maximum) + " a month" }),
    ...(reset === undefined ? {} : { reset: "The limit starts again on " + reset }),
   },
   raiseAt: WHERE[binding],
