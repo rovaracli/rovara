@@ -99,6 +99,7 @@ it("B3/R2/R3: definitive conversation refusal clears only its frozen request, ke
 
 // PRICING-CLOUD-A-1202 (D3): the pause card names the monthly limit Code says is binding, with the cost, the limit, the reset and the Money link.
 import { readFileSync } from "node:fs";
+import { viewerTime } from "../../packages/ui/src/design/viewer-time.js";
 import type { TaskMoneyV1 } from "@agentx/contracts/web";
 const pausedByCompany = () => {
  const money = (JSON.parse(readFileSync("contracts/shared/task-money.v1.json", "utf8")) as { examples: TaskMoneyV1[] }).examples[0]!;
@@ -113,7 +114,9 @@ it("F1/R4: a pause under the company's monthly limit says whose limit, how much,
  expect(screen.getByText(/your company's monthly limit was reached|A monthly limit for your company refused/)).toBeTruthy();
  expect(screen.getByText("$4.98 spent on this task so far")).toBeTruthy();
  expect(screen.getByText("$500.00 a month")).toBeTruthy();
- expect(screen.getByText("The limit starts again on December 1 (UTC)")).toBeTruthy();
+ // The reset moment is drawn in the viewer's own time and zone, like every other time on the page.
+ const reset = new Date("2026-12-01T00:00:00.000Z");
+ expect(screen.getByText("The limit starts again at " + viewerTime(reset, { hour: "numeric", minute: "2-digit" }) + " your time on " + viewerTime(reset, { month: "long", day: "numeric" }))).toBeTruthy();
  expect(screen.getByRole("link", { name: "Raise the limit in Money" }).getAttribute("href")).toBe("/app/admin/ai-spending");
  expect(screen.queryByText(/does not name a monthly-limit refusal/)).toBeNull();
  f.close();
