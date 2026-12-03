@@ -63,16 +63,16 @@ describe("ops/pipeline/switches.json: separate beta and production rows", () => 
     expect(file.environments.beta).not.toBe(file.environments.production);
   });
 
-  it("holds the beta settings (read from the beta stack templates and parameters, 2026-11-24), plus `bedrock` among the source kinds (DEC 254zzz524: the company's own Bedrock for its agents)", () => {
+  it("holds the beta settings (read from the beta stack templates and parameters, 2026-11-24), plus `bedrock` (DEC 254zzz524: the company's own Bedrock for its agents) and `openrouter` (owner go 2026-12-03) among the source kinds", () => {
     expect(file.environments.beta).toEqual({
       region: "us-east-1", deployAccount: DEPLOY_ACCOUNT_PLACEHOLDER, codeUrl: "https://lznfb0pf48.execute-api.us-east-1.amazonaws.com",
-      aiSourceKinds: "openai,bedrock", productAi: "on", rovaraAiExempt: null, pending: [],
+      aiSourceKinds: "openai,bedrock,openrouter", productAi: "on", rovaraAiExempt: null, pending: [],
     });
   });
 
   it("holds production's settings, read from the live production stacks by the prod session (read-only, 2026-11-24)", () => {
     expect(file.environments.production).toEqual({
-      region: "us-east-1", deployAccount: null, codeUrl: "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com", aiSourceKinds: "openai", productAi: "on", rovaraAiExempt: null, pending: [],
+      region: "us-east-1", deployAccount: null, codeUrl: "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com", aiSourceKinds: "openai,openrouter", productAi: "on", rovaraAiExempt: null, pending: [],
     });
     expect(codeUrlFor("production", file)).toBe("https://3m38w35kz2.execute-api.us-east-1.amazonaws.com");
     expect(codeUrlFor("beta", file)).toBe("https://lznfb0pf48.execute-api.us-east-1.amazonaws.com");
@@ -127,7 +127,7 @@ describe("the loader's names equal the infra constants they repeat", () => {
 describe("each row against the PRODUCTION_SOURCE_KINDS rule", () => {
   it("production's source kinds pass the production rule, and a production row naming another kind is refused on load", () => {
     expect(productionSourceKindsAllowed(file.environments.production.aiSourceKinds)).toBe(true);
-    expect(() => parseSwitches(mutate((v) => { v.environments.production!.aiSourceKinds = "openai,openrouter"; }))).toThrow(/production may switch on only/u);
+    expect(() => parseSwitches(mutate((v) => { v.environments.production!.aiSourceKinds = "openai,anthropic"; }))).toThrow(/production may switch on only/u);
     expect(() => parseSwitches(mutate((v) => { v.environments.production!.rovaraAiExempt = `org_${"a".repeat(20)}`; }))).toThrow(/never production/u);
     // DEC 254zzz520: bring-your-own Bedrock has no switch: a row that still carries the old key is an unknown key.
     expect(() => parseSwitches(mutate((v) => { v.environments.production!.bedrockByo = "on"; }))).toThrow(/unknown key bedrockByo/u);
@@ -149,18 +149,18 @@ describe("each row against the PRODUCTION_SOURCE_KINDS rule", () => {
 
 describe("the rows fed to the real stacks", () => {
   it("production's web stack is made with its row (the production source kinds rule runs at synth)", () => {
-    expect(webServerEnv("production").vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai");
-    expect(contextArgs("production", filled, {})).toEqual({ rovaraCloudApp: "production", agentxRegion: "us-east-1", rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai" });
+    expect(webServerEnv("production").vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,openrouter");
+    expect(contextArgs("production", filled, {})).toEqual({ rovaraCloudApp: "production", agentxRegion: "us-east-1", rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai,openrouter" });
   });
 
   it("beta's web stack is made with its row and the deploy account", () => {
     const context = contextArgs("beta", filled, SIGNED_IN);
     expect(context).toEqual({
-      rovaraCloudApp: "beta", agentxRegion: "us-east-1", agentxAccount: FAKE, rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai,bedrock",
+      rovaraCloudApp: "beta", agentxRegion: "us-east-1", agentxAccount: FAKE, rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai,bedrock,openrouter",
     });
     const { stack, vars } = webServerEnv("beta");
     expect(stack.account).toBe(FAKE);
-    expect(vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,bedrock");
+    expect(vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,bedrock,openrouter");
   });
 
 });

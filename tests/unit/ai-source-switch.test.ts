@@ -162,13 +162,13 @@ describe(`-c ${AI_SOURCE_KINDS_CONTEXT_KEY}`, () => {
   it("refuses a malformed value, and production", () => {
     for (const bad of BAD) expect(() => aiSourceKindsContext(bad)).toThrow(`${AI_SOURCE_KINDS_CONTEXT_KEY} must be AI source kinds`);
     expect(() => aiSourceKindsContext(1)).toThrow(AI_SOURCE_KINDS_CONTEXT_KEY);
-    for (const kinds of ["openrouter", "openai,openrouter", "bedrock,endpoint", "endpoint", "anthropic", "openai,bedrock,openrouter"]) {
+    for (const kinds of ["bedrock,endpoint", "endpoint", "anthropic", "openai,anthropic", "openai,bedrock,openrouter,endpoint"]) {
       expect(() => cloudEnv({ [AI_SOURCE_KINDS_CONTEXT_KEY]: kinds }, "production"), kinds).toThrow(PRODUCTION_SOURCE_KINDS_REFUSAL);
     }
   });
 
-  it("Rovara-cloud#308 + DEC 254zzz524: production may switch on OpenAI and the company's own Bedrock (agents), and the value reaches Cloud's server", () => {
-    expect(PRODUCTION_SOURCE_KINDS).toEqual(["openai", "bedrock"]);
+  it("Rovara-cloud#308 + DEC 254zzz524: production may switch on OpenAI, the company's own Bedrock and OpenRouter (agents), and the value reaches Cloud's server", () => {
+    expect(PRODUCTION_SOURCE_KINDS).toEqual(["openai", "bedrock", "openrouter"]);
     expect(productionSourceKindsAllowed("bedrock")).toBe(true);
     expect(productionSourceKindsAllowed("openai,bedrock")).toBe(true);
     expect(productionSourceKindsAllowed("bedrock,endpoint")).toBe(false);
@@ -177,8 +177,11 @@ describe(`-c ${AI_SOURCE_KINDS_CONTEXT_KEY}`, () => {
     expect(productionSourceKindsAllowed(undefined)).toBe(true);
     expect(productionSourceKindsAllowed("")).toBe(true);
     expect(productionSourceKindsAllowed("openai")).toBe(true);
-    expect(productionSourceKindsAllowed("openai,openrouter")).toBe(false);
+    expect(productionSourceKindsAllowed("openai,openrouter")).toBe(true);
+    expect(productionSourceKindsAllowed("openai,anthropic")).toBe(false);
     const context = { [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai" };
     expect(cloudEnv(context, "production")[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai");
+    // Owner go 2026-12-03: production's own row, as switches.json holds it.
+    expect(cloudEnv({ [AI_SOURCE_KINDS_CONTEXT_KEY]: "openai,openrouter" }, "production")[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,openrouter");
   });
 });
