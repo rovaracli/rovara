@@ -16,31 +16,44 @@ interface Props { project: string; mode: Mode; canEdit: boolean; skipped?: boole
 /** The state a checklist shows for this row: done (linked), optional (not linked), skipped (the caller's "Set up later"). */
 export type SlackRowState = "done" | "optional" | "skipped";
 
+/** The warning a shared channel shows before it can be linked (the company owner or admin's explicit opt-in). */
+const SHARED_WARNING = "This channel is shared with people outside your company. They can read Rovara's replies here. Confirm to link it.";
+const sharedLabel = " (shared with another company)";
+
+/** "Shared channel. Confirmed by <name> on <date>." with whatever of the name and the date Code gave. */
+function confirmedWords(who?: string, at?: string): string {
+ const when = at === undefined || Number.isNaN(Date.parse(at)) ? undefined : new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+ return `Shared channel.${who === undefined && when === undefined ? "" : ` Confirmed${who === undefined ? "" : ` by ${who}`}${when === undefined ? "" : ` on ${when}`}.`}`;
+}
+
 function ChannelPicker({ project, current, onDone, onCancel }: { project: string; current?: string; onDone: () => void; onCancel?: () => void }) {
  const api = useIntegrationsApi(), query = useQueryClient();
- const [cursor, setCursor] = useState<string>(), [chosen, setChosen] = useState<string>(), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string }>();
+ const [cursor, setCursor] = useState<string>(), [chosen, setChosen] = useState<string>(), [chosenShared, setChosenShared] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string; confirmShared: boolean }>();
  const page = useQuery({ queryKey: ["slack", "channels", project, cursor ?? ""], queryFn: () => api.slackChannels(project, cursor), retry: false });
- async function link(channelId: string, check: boolean) {
+ async function link(channelId: string, check: boolean, confirmShared = false) {
   setBusy(true);setError(undefined);
   try {
-   const answer = await api.linkChannel(project, channelId, check);
-   if (answer.status === "invite_needed") { setInvite({ id: channelId, message: answer.message });return; }
+   const answer = await api.linkChannel(project, channelId, check, confirmShared);
+   if (answer.status === "invite_needed") { setInvite({ id: channelId, message: answer.message, confirmShared });return; }
    setInvite(undefined);void query.invalidateQueries({ queryKey: ["slack", "project-channel", project] });void query.invalidateQueries({ queryKey: ["slack", "channels", project] });onDone();
   } catch (e) { setError(e instanceof Error ? e.message : "Slack could not be checked just now; try again."); }
   finally { setBusy(false); }
  }
  if (page.isPending) return <p>Loading channels…</p>;
  if (page.isError) return <><p data-testid="slack-channels-error"><VisibleText text={readFailure(page.error, "Couldn't load Slack channels just now; try again.")} /></p><Button onClick={() => { void page.refetch(); }}>Try again</Button></>;
- const options = page.data.channels.map(channel => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.linked === true && channel.linkedProject !== project ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: channel.linked === true && channel.linkedProject !== project }));
+ const options = page.data.channels.map(channel => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.shared === true ? sharedLabel : ""}${channel.linked === true && channel.linkedProject !== project ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: channel.linked === true && channel.linkedProject !== project }));
  return <div className="rv-connect-picker" data-testid="slack-channel-picker">
-  <Select label="Slack channel" value={chosen ?? current ?? ""} onValueChange={value => { setChosen(value);setInvite(undefined); }} options={options} placeholder="Pick a channel" />
+  <Select label="Slack channel" value={chosen ?? current ?? ""} onValueChange={value => { setChosen(value);setChosenShared(page.data.channels.find(channel => channel.id === value)?.shared === true);setInvite(undefined); }} options={options} placeholder="Pick a channel" />
   {page.data.nextCursor !== undefined && <Button data-testid="slack-channels-more" onClick={() => setCursor(page.data.nextCursor)}>More channels</Button>}
   <div className="rv-connect-actions">
-   <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-channel-link" onClick={() => { if (chosen !== undefined) void link(chosen, false); }}>Link channel</Button>
+   {chosenShared
+    ? <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-shared-confirm" onClick={() => { if (chosen !== undefined) void link(chosen, false, true); }}>Link shared channel</Button>
+    : <Button variant="primary" busy={busy} disabled={chosen === undefined || chosen === current} data-testid="slack-channel-link" onClick={() => { if (chosen !== undefined) void link(chosen, false); }}>Link channel</Button>}
    {onCancel !== undefined && <Button onClick={onCancel}>Cancel</Button>}
   </div>
+  {chosenShared && chosen !== current && <p role="alert" data-testid="slack-shared-warning"><VisibleText text={SHARED_WARNING} /></p>}
   <p className="rv-connect-note">Or type <code>/rovara link {project}</code> in the channel.</p>
-  {invite !== undefined && <div role="status" data-testid="slack-invite-needed"><p><VisibleText text={invite.message} /></p><Button variant="primary" busy={busy} data-testid="slack-channel-check" onClick={() => { void link(invite.id, true); }}>Check</Button></div>}
+  {invite !== undefined && <div role="status" data-testid="slack-invite-needed"><p><VisibleText text={invite.message} /></p><Button variant="primary" busy={busy} data-testid="slack-channel-check" onClick={() => { void link(invite.id, true, invite.confirmShared); }}>Check</Button></div>}
   {error !== undefined && <p role="alert" data-testid="slack-channel-error"><VisibleText text={error} /></p>}
  </div>;
 }
@@ -72,6 +85,7 @@ export function SlackChannelRow({ project, mode, canEdit, skipped = false, onSki
  </>);
  if (channelId !== undefined && !editing) return wrap(<>
   <p role="status" data-testid="slack-channel-linked">Linked to <strong>{name === undefined ? <>a Slack channel (<code>{channelId}</code>)</> : <VisibleText text={`#${name}`} />}</strong>.</p>
+  {linked.data.channels[0]?.shared === true && <p data-testid="slack-channel-shared"><VisibleText text={confirmedWords(linked.data.channels[0].confirmedByName, linked.data.channels[0].confirmedAt)} /></p>}
   {canEdit && <div className="rv-connect-actions"><Button data-testid="slack-channel-change" onClick={() => { setEditing(true);setNote(undefined); }}>Change</Button><Button busy={busy} data-testid="slack-channel-remove" onClick={() => { void unlink(); }}>Remove</Button></div>}
   {error !== undefined && <p role="alert" data-testid="slack-channel-error"><VisibleText text={error} /></p>}
  </>);

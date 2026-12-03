@@ -22,9 +22,10 @@ export function createIntegrationsApi(host: AppHost) {
   slackDisconnect: () => api.sendAnswer("POST", "/v1/app/slack/disconnect", {}, SlackDisconnectResponseReaderSchema, never),
   slackChannels: (name: string, cursor?: string) => api.get("/v1/app/slack/channels?" + new URLSearchParams({ project: ProjectOverviewProjectSchema.shape.name.parse(name), ...(cursor === undefined ? {} : { cursor }) }).toString(), SlackChannelsResponseReaderSchema),
   projectChannel: (name: string) => api.get(`${project(name)}/slack/channel`, SlackProjectChannelResponseReaderSchema),
-  linkChannel: (name: string, channelId: string, check = false) => check
-   ? api.sendAnswer("POST", `${project(name)}/slack/channel/check`, SlackLinkBodySchema.parse({ channelId }), SlackLinkResponseReaderSchema, never)
-   : api.sendAnswer("PUT", `${project(name)}/slack/channel`, SlackLinkBodySchema.parse({ channelId }), SlackLinkResponseReaderSchema, never),
+  // `confirmShared` is sent only for a channel Code marked `shared` (an older Code never does), after the person pressed "Link shared channel".
+  linkChannel: (name: string, channelId: string, check = false, confirmShared = false) => check
+   ? api.sendAnswer("POST", `${project(name)}/slack/channel/check`, SlackLinkBodySchema.parse({ channelId, ...(confirmShared ? { confirmShared: true } : {}) }), SlackLinkResponseReaderSchema, never)
+   : api.sendAnswer("PUT", `${project(name)}/slack/channel`, SlackLinkBodySchema.parse({ channelId, ...(confirmShared ? { confirmShared: true } : {}) }), SlackLinkResponseReaderSchema, never),
   unlinkChannel: (name: string) => api.sendAnswer("DELETE", `${project(name)}/slack/channel`, undefined, SlackUnlinkResponseReaderSchema, never),
   linearConnect: () => api.sendAnswer("POST", "/v1/app/linear/connect", back(), LinearConnectStartResponseReaderSchema, never),
   linearResult: () => api.sendAnswer("POST", "/v1/app/linear/connect/result", {}, LinearConnectResultSchema, never),

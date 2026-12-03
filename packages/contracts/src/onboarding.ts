@@ -102,12 +102,13 @@ export const SlackInstallResultSchema = z.discriminatedUnion("status", [
 ]);
 export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ teamName: z.string().optional(), state: z.enum(["connected", "disconnected"]), connectedAt: z.string(), connectedBy: z.object({ kind: z.enum(["person", "operator"]), name: z.string().optional() }) }).nullable() });
 export const SlackDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string().optional(), projectsLosingChannel: z.array(z.string()) });
-const SlackChannelSchema = z.object({ id: z.string(), name: z.string(), isPrivate: z.boolean() });
+// Shared Slack channels (Slack Connect, org-shared): `shared: true` marks one that people outside the company can read. Absent from an older Code, which never offered them.
+const SlackChannelSchema = z.object({ id: z.string(), name: z.string(), isPrivate: z.boolean(), shared: z.literal(true).optional() });
 export const SlackChannelsResponseSchema = z.object({ channels: z.array(SlackChannelSchema.extend({ linked: z.literal(true).optional(), linkedProject: z.string().optional() })), nextCursor: z.string().optional() });
-export const SlackProjectChannelResponseSchema = z.object({ connected: z.boolean(), channels: z.array(z.object({ id: z.string() })) });
-export const SlackLinkBodySchema = z.object({ channelId: z.string().regex(/^[CG][A-Z0-9]{2,31}$/) }).strict();
+export const SlackProjectChannelResponseSchema = z.object({ connected: z.boolean(), channels: z.array(z.object({ id: z.string(), shared: z.literal(true).optional(), confirmedAt: z.string().optional(), confirmedByName: z.string().optional() })) });
+export const SlackLinkBodySchema = z.object({ channelId: z.string().regex(/^[CG][A-Z0-9]{2,31}$/), confirmShared: z.literal(true).optional() }).strict();
 export const SlackLinkResponseSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("linked"), channel: SlackChannelSchema, alreadyLinked: z.boolean(), replaced: z.array(z.string()) }),
+  z.object({ status: z.literal("linked"), channel: SlackChannelSchema, alreadyLinked: z.boolean(), replaced: z.array(z.string()), shared: z.literal(true).optional() }),
   z.object({ status: z.literal("invite_needed"), channel: z.object({ id: z.string() }), message: z.string() }),
 ]);
 export const SlackUnlinkResponseSchema = z.object({ status: z.literal("unlinked"), channels: z.array(z.string()) });
