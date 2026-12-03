@@ -26,9 +26,9 @@ export function PackageTokenAsk(props: AskState) {
  const { repo, why, host, detail, skipped, canAct, trying, busy, tryError, skipPending, skipError } = props;
  const me = useQuery<ReturnType<typeof AppNavReaderSchema.parse>, Error, { developerId: string; orgRole: string } | undefined>({ queryKey: ["nav"], enabled: false, select: nav => nav.me }).data;
  const admin = me?.orgRole === "owner" || me?.orgRole === "admin";
- const [saved, setSaved] = useState(false);
- // The form is for the one registry Rovara stores a token for, and not when a stored token was never tried here (a token is not the problem then).
- const form = host === PACKAGE_REGISTRY_HOST && detail !== "unused";
+ const [saved, setSaved] = useState(false), [shown, setShown] = useState(false);
+ // The token form is for the one registry Rovara stores a token for. A token that is saved but was not usable here (`unused`) can be replaced too: the fix is the same button.
+ const form = host === PACKAGE_REGISTRY_HOST;
  if (skipped) return <Alert color="gray" data-testid={`run-ask-skipped-${repo}`}><Stack gap="xs"><Text size="sm">{RUN.skippedToken}</Text>
   {canAct && <Group><Button size="xs" variant="default" loading={skipPending} disabled={busy} onClick={() => { props.onSkip(false); }} data-testid={`run-ask-reopen-${repo}`}>{RUN.addPackageToken}</Button></Group>}
   {skipError !== undefined && <Text size="sm" role="alert" c="red"><VisibleText text={skipError} /></Text>}</Stack></Alert>;
@@ -36,10 +36,14 @@ export function PackageTokenAsk(props: AskState) {
   <Text size="sm"><VisibleText text={why} /></Text>
   {saved
    ? <Group><Text size="sm" role="status">{RUN.tokenSavedTryAgain}</Text>{canAct && <Button size="xs" loading={trying} disabled={busy} onClick={props.onTryAgain} data-testid={`run-ask-try-again-${repo}`}>{trying ? RUN.tryingAgain : RUN.tryAgain}</Button>}</Group>
-   : !form ? (detail === "unused" ? null : <Text size="sm" c="dimmed" data-testid="run-ask-other-registry">{RUN.otherRegistryToken}</Text>)
-   : admin && me !== undefined ? <PackageTokenInline developerId={me.developerId} role={me.orgRole} onSaved={() => { setSaved(true); }} /> : <Text size="sm" c="dimmed" data-testid="run-ask-admin">{RUN.askAdminForToken}</Text>}
+   : !form ? <Text size="sm" c="dimmed" data-testid="run-ask-other-registry">{RUN.otherRegistryToken}</Text>
+   : admin && me !== undefined ? <Stack gap="xs">
+     <Group><Button size="xs" aria-expanded={shown} onClick={() => { setShown(!shown); }} data-testid={`run-ask-token-${repo}`}>{shown ? RUN.hideTokenCard : detail === "missing" || detail === undefined ? RUN.addToken : RUN.addOrReplaceToken}</Button></Group>
+     {shown && <Stack gap="xs" data-testid="run-ask-token-card"><Text size="sm" fw={600}>{RUN.tokenCardTitle}</Text><PackageTokenInline developerId={me.developerId} role={me.orgRole} onSaved={() => { setSaved(true); }} /></Stack>}
+    </Stack>
+   : <Text size="sm" c="dimmed" data-testid="run-ask-admin">{RUN.askAdminForToken}</Text>}
   {tryError !== undefined && <Alert color="red" role="alert" data-testid={`run-ask-try-failed-${repo}`}><Text size="sm"><VisibleText text={tryError} /></Text></Alert>}
-  {!saved && canAct && <Group><Button size="xs" variant="default" loading={skipPending} disabled={busy} onClick={() => { props.onSkip(true); }} data-testid={`run-ask-skip-${repo}`}>{RUN.skipToken}</Button></Group>}
+  {!saved && canAct && <Group><Button size="xs" variant="subtle" loading={skipPending} disabled={busy} onClick={() => { props.onSkip(true); }} data-testid={`run-ask-skip-${repo}`}>{RUN.skipToken}</Button></Group>}
   {skipError !== undefined && <Text size="sm" role="alert" c="red"><VisibleText text={skipError} /></Text>}
  </Stack></Alert>;
 }

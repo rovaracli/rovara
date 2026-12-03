@@ -1,5 +1,5 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
-import { limitWords, spentWords, type EnvironmentState } from "@agentx/contracts/web";
+import { limitWords, spentWords, type EnvironmentState, type RunView } from "@agentx/contracts/web";
 import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
@@ -18,6 +18,37 @@ export function headline(saved: number, total: number): string {
  if (saved === 0) return "No setup is saved yet.";
  if (saved === total) return total === 1 ? "This repository has a saved setup." : `All ${String(total)} repositories have a saved setup.`;
  return `${String(saved)} of ${String(total)} repositories have a saved setup.`;
+}
+const ASK_WORDS: Readonly<Record<string, string>> = { token: "a package token", secret: "a secret", address: "an address decision", version: "a tool version", choice: "a choice" };
+const joinWords = (parts: readonly string[]) => parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]!}`;
+/** What a repository that needs a person waits for, in a few words ("a package token"), or undefined when it waits for nothing. */
+export const waitingFor = (repo: RunView["repos"][number]): string | undefined => repo.readiness.key === "needs_you" && repo.asks.length > 0 ? joinWords([...new Set(repo.asks.map(ask => ASK_WORDS[ask.kind] ?? ASK_WORDS["choice"]!))]) : undefined;
+/** The one headline of the tab once a Get ready run has been read: it says what the RESULT is (ready, needs you, failed), never how many steps were tried, so it cannot disagree with the report below it. */
+export function resultHeadline(view: Pick<RunView, "status" | "repos">, saved: number, total: number): string | undefined {
+ if (view.status === "none") return undefined;
+ if (view.status === "running") return "Rovara is getting this project ready.";
+ if (view.status === "stopped") return "The run was stopped before it finished.";
+ if (view.repos.length === 0) return view.status === "done" ? headline(saved, total) : "The run could not finish.";
+ const keys = view.repos.map(repo => repo.readiness.key), failed = keys.filter(key => key === "failed").length, needs = keys.filter(key => key === "needs_you").length;
+ if (view.status === "failed" && failed === 0 && needs === 0) return "The run could not finish.";
+ if (needs > 0) {
+  const kinds = [...new Set(view.repos.flatMap(repo => repo.readiness.key === "needs_you" ? repo.asks.map(ask => ASK_WORDS[ask.kind] ?? ASK_WORDS["choice"]!) : []))];
+  return `Needs you: ${kinds.length === 0 ? plural(needs, "repository waits", "repositories wait") + " for a person" : joinWords(kinds)}.`;
+ }
+ if (failed > 0) return `Failed: ${failed === view.repos.length && failed === 1 ? "the repository" : `${String(failed)} of ${String(view.repos.length)} repositories`} could not be set up.`;
+ if (keys.some(key => key === "getting_ready" || key === "not_started")) return "Not finished: some repositories have not been run yet.";
+ const limited = keys.some(key => key === "works_with_limits");
+ return `${limited ? "Ready, with limits" : "Ready"}${saved >= total && total > 0 ? ". The setup is saved." : ". Save the setup below to keep it."}`;
+}
+/** Code's sentences end with "Contact us if this looks wrong." for a self-serve person, who cannot contact anyone from this page: Cloud drops that sentence and says the fix itself. */
+export const withoutContactUs = (text: string): string => text.replace(/\s*Contact us if this looks wrong\.?/giu, "").trim();
+/** A to-do Code marks done for a step that never really ran (the install lines or the clean copy of a repository that waited for a person) reads "skipped", so the list agrees with the report. */
+export function todoState(todo: RunView["todos"][number], view: Pick<RunView, "status" | "repos" | "report">): string {
+ if (todo.state !== "done") return todo.state;
+ const [kind, ...rest] = todo.id.split(":"), repo = rest.join(":"), row = view.report?.validation.find(one => one.repo === repo), ready = view.repos.find(one => one.repo === repo)?.readiness.key;
+ if (kind === "install") return row !== undefined ? (row.install === "not_checked" || row.install === "not_run" ? "skipped" : "done") : ready === "needs_you" || ready === "failed" ? "skipped" : "done";
+ if (kind === "verify") return row !== undefined ? (row.cleanCopy === "not_checked" ? "skipped" : "done") : ready === "needs_you" || ready === "failed" ? "skipped" : "done";
+ return "done";
 }
 /** Where a suggested line came from, by the kind Code names (scan, ci, agent, person, learned): a repository file, the CI setup, added by Rovara while it got ready, typed by a person, or learned from earlier tasks. A kind not named here says so, never "found in the repository". */
 export function sourceWords(source: { kind: string; file?: string | undefined } | undefined): string {
@@ -72,12 +103,12 @@ export const WORDS = {
 /** The Get ready run: Cloud's labels. What Code says about a repository's readiness (its words and detail) is shown as Code wrote it; these are the run's own parts. */
 export const RUN_TONE: Readonly<Record<string, Tone>> = { ready: "good", works_with_limits: "warn", needs_you: "warn", failed: "bad", getting_ready: "neutral", not_started: "neutral" };
 export const RUN = {
- addPackageToken: "Add a package token", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet; contact us.",
+ addPackageToken: "Add a package token", addOrReplaceToken: "Add or replace the package token", addToken: "Add the package token", tokenCardTitle: "Private packages", hideTokenCard: "Hide the token form", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet. Skip it for now: tasks still read and edit this repository.",
  skippedToken: "Not tested (no package token). Setup is finished for the rest, and tasks can start: they read and edit this repository but never test it.",
  start: "Get ready", again: "Update with Rovara", starting: "Starting", stop: "Stop", stopping: "Stopping",
  title: "Getting ready",
  status: { running: "Rovara is getting this project ready.", done: "The run finished.", stopped: "The run was stopped.", failed: "The run could not finish." } as Readonly<Record<string, string>>,
- todos: (done: number, total: number) => `${String(done)} of ${String(total)} to-dos done`,
+ todos: (done: number, total: number, skipped: number) => `${String(done)} of ${String(total)} steps done${skipped > 0 ? `, ${String(skipped)} skipped` : ""}`,
  ai: (cents: number) => `AI used so far: ${spentWords(cents * 10_000)}`,
  asks: { token: "A token for a private package registry is needed.", secret: "A secret the install needs.", address: "The install reaches an address that is not allowed yet.", version: "The install needs a tool version a person has to choose.", choice: "The install needs a choice only a person can make." } as Readonly<Record<string, string>>,
  review: "Review", save: "Save", saveNamed: (names: readonly string[]) => names.length === 1 ? `Save ${names[0]!}` : names.length === 2 ? `Save ${names[0]!} and ${names[1]!}` : `Save ${String(names.length)} setups`,
@@ -87,7 +118,7 @@ export const RUN = {
  savedSince: "Saved since this run started. Review the draft against it before you save.", reviewedHere: "You reviewed this one. It is not saved again from here.", newer: "A newer setup is saved. Press Review to read it before you save.",
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
- costBefore: (run: number, repo: number) => `Uses your AI budget only when an install step needs fixing: up to ${limitWords(run * 10_000)} for the run, ${limitWords(repo * 10_000)} per repository.`,
+ costLine: (run: number) => `Free unless a step needs fixing. Then at most ${limitWords(run * 10_000)}.`,
  terminal: "What each command printed, read only.", terminalNone: "No commands have run yet.", terminalNoneDone: "This run recorded no command output.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
  // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.
@@ -95,7 +126,6 @@ export const RUN = {
  // `continue.repos` is at least what a Continue runs (a repository whose code, saved setup or machine image changed runs too), so the words say "at least"; the start's own answer is the truth afterwards.
  continueLeft: (names: readonly string[]) => names.length === 0 ? "Continue runs the repositories that are not finished." : `Continue runs at least ${String(names.length)} ${names.length === 1 ? "repository" : "repositories"}: ${names.join(", ")}.`,
  continueKept: "Repositories that already worked are kept, at no cost, when their code, setup and machine are unchanged. Rovara says which after you press.",
- continueCost: (run: number, repo: number) => `Uses your AI budget only if an install step needs fixing: up to ${limitWords(run * 10_000)} for this Continue, at most ${limitWords(repo * 10_000)} of it on one repository.`,
  continued: (running: number, kept: number) => `Continuing: ${String(running)} to run, ${String(kept)} kept from the earlier run.`,
  noteLabel: "Note for Rovara (optional)", noteHelp: "Rovara reads it if it has to fix an install step. Up to 500 characters.",
  aiBoth: (now: number, before: number) => `AI used: ${spentWords(now * 10_000)} in this run, ${spentWords(before * 10_000)} before.`,
@@ -105,9 +135,10 @@ export const RUN = {
  tellDelivered: "Delivered", tellNotDelivered: "Not delivered", tellQueued: "Sent, not confirmed yet", tellFailed: "Couldn't send. Try again.", tellStopFirst: "To change what Rovara does, press Stop, then Continue with a note.",
  tellUnknown: "Rovara didn't hear back, so it may have got your message. You can send it again: Rovara takes the same message only once.",
  reportTitle: "Report", reportNothing: "Nothing is left to do.", reportNext: "What to do next", reportInstall: "Install", reportChecks: "Checks", reportCopy: "Clean copy", reportSources: "Where the lines came from",
- install: { passed: "Install lines passed", failed: "Install lines failed", not_checked: "Install lines not checked", not_run: "Install lines not run" } as Readonly<Record<string, string>>,
- cleanCopy: { checked: "Checked on a clean copy", not_checked: "Not checked on a clean copy" } as Readonly<Record<string, string>>,
- checks: (passed: number, total: number, failed: number, slow: number, notRun: number) => total === 0 ? "No checks" : `${String(passed)} of ${String(total)} ${total === 1 ? "check" : "checks"} passed${failed > 0 ? `, ${String(failed)} failed` : ""}${slow > 0 ? `, ${String(slow)} slow` : ""}${notRun > 0 ? `, ${String(notRun)} not run` : ""}`,
+ install: { passed: "Install lines passed", failed: "Install lines failed", not_checked: "Skipped", not_run: "Skipped" } as Readonly<Record<string, string>>,
+ cleanCopy: { checked: "Checked on a clean copy", not_checked: "Skipped" } as Readonly<Record<string, string>>,
+ skippedWaiting: (what: string) => `Skipped, waiting for ${what}`,
+ checks: (passed: number, total: number, failed: number, slow: number, notRun: number) => total === 0 ? "No checks" : passed === 0 && failed === 0 && slow === 0 && notRun === total ? `${plural(total, "check", "checks")} skipped` : `${String(passed)} of ${String(total)} ${total === 1 ? "check" : "checks"} passed${failed > 0 ? `, ${String(failed)} failed` : ""}${slow > 0 ? `, ${String(slow)} slow` : ""}${notRun > 0 ? `, ${String(notRun)} not run` : ""}`,
  fix: { ask: "Needs you", update: "Update with Rovara", save: "Save", code_change: "Change the code", continue: "Continue" } as Readonly<Record<string, string>>,
 } as const;
 

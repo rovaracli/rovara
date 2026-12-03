@@ -97,10 +97,10 @@ test("after a stop: the report in Code's words, Continue says at least how many 
   await expect(page.getByTestId("run-headline")).toHaveText("1 of 2 repositories are ready.");
   await expect(page.getByTestId("run-report-web")).toContainText("Install lines passed");
   await expect(page.getByTestId("run-report-web")).toContainText("Checked on a clean copy");
-  await expect(page.getByTestId("run-report-api")).toContainText("Not checked on a clean copy");
+  await expect(page.getByTestId("run-report-api")).toContainText("Skipped");
   await expect(page.getByTestId("run-action-api")).toHaveText("api (Continue) Press Continue to run the repositories that are not finished.");
   await expect(page.getByTestId("run-continue-left")).toHaveText("Continue runs at least 1 repository: api.");
-  await expect(page.getByTestId("run-continue-cost")).toHaveText("Uses your AI budget only if an install step needs fixing: up to $3.00 for this Continue, at most $1.00 of it on one repository.");
+  await expect(page.getByTestId("run-continue-cost")).toHaveText("Free unless a step needs fixing. Then at most $3.00.");
   await page.getByTestId("run-continue-note").fill("api needs the private registry flag");
   await bothThemes(page, "session2-stopped-report-continue");
   await page.getByTestId("run-continue-press").click();
