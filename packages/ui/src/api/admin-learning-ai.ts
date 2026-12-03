@@ -17,6 +17,8 @@ export interface LearningAiRead {
   removed: Array<{ provider: LearningProvider; recoverUntil: number }>;
   learningCap?: { monthlyUsdMicros: number; companyMonthlyUsdMicros?: number };
   lessonsOn?: boolean;
+  /** A change that switches lessons on waits for a second company admin. */
+  lessonsPending?: boolean;
   /** AI-STORES V3-5b: the company's Vertex AI federation setup (never a secret), the setup guide's values, and the providers that serve lessons only for now. */
   vertex: { connected: boolean; connectedAt?: number; updatedAt?: number; refusedAt?: number; projectId?: string; location?: string; serviceAccount?: string };
   vertexRemovedUntil?: number;
@@ -51,6 +53,7 @@ export function readLearningAi(body: unknown): LearningAiRead {
     removed: (Array.isArray(body["removed"]) ? body["removed"] : []).filter(isRecord).filter(r => named(r["provider"]) && whole(r["recoverUntil"])).map(r => ({ provider: r["provider"] as LearningProvider, recoverUntil: r["recoverUntil"] as number })),
     ...opt("learningCap", cap !== undefined && whole(cap["monthlyUsdMicros"]) ? { monthlyUsdMicros: cap["monthlyUsdMicros"], ...opt("companyMonthlyUsdMicros", whole(cap["companyMonthlyUsdMicros"]) ? cap["companyMonthlyUsdMicros"] : undefined) } : undefined),
     ...opt("lessonsOn", typeof body["lessonsOn"] === "boolean" ? body["lessonsOn"] : undefined),
+    ...opt("lessonsPending", typeof body["lessonsPending"] === "boolean" ? body["lessonsPending"] : undefined),
     vertex: readVertexAccount(body["vertex"]),
     ...opt("vertexRemovedUntil", whole(body["vertexRemovedUntil"]) ? body["vertexRemovedUntil"] : undefined),
     ...opt("vertexSetup", readVertexSetup(body["vertexSetup"])),

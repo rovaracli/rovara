@@ -3,7 +3,7 @@
 // and the legacy step-up fields an older document may still carry (owner DEC 254zzz73 removed step-up).
 import { describe, expect, it } from "vitest";
 import {
-  COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, answerFor, defaultCompanySettings, hookRulesOf, loosens, settingsDecision,
+  COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, answerFor, defaultCompanySettings, gateChange, hookRulesOf, loosens, settingsDecision,
   validateCompanySettings, type CompanySettings,
 } from "../../packages/cloud-server/src/index.js";
 
@@ -216,5 +216,17 @@ describe("what the hook answers from, and the settings decision", () => {
     expect(settingsDecision(withPart({ decisions: [{ what: "setting.loosen", allow: false }] }), true, "requirement", "dev")).toEqual({ allow: false });
     expect(settingsDecision(withPart({ decisions: [{ what: "setting.change", minApprovers: 2 }] }), false, "requirement", "dev")).toMatchObject({ allow: true, secondPerson: true });
     expect(settingsDecision(withPart({ decisions: [{ what: "setting.change", minApprovers: 3 }] }), false, "requirement", "dev")).toEqual({ allow: false });
+  });
+});
+
+describe("gateChange (what the Lessons switch's audit line names)", () => {
+  it("names the one gate a change flips, and nothing for a change that touches anything else or more than one gate", () => {
+    const current = withPart({ featureGates: { beta: true } });
+    expect(gateChange(current, { ...current, featureGates: { beta: true, lessons: true } })).toEqual({ gate: "lessons", on: true });
+    expect(gateChange(current, { ...current, featureGates: { beta: false } })).toEqual({ gate: "beta", on: false });
+    expect(gateChange(current, { ...current, featureGates: {} })).toEqual({ gate: "beta", on: false });
+    expect(gateChange(current, structuredClone(current))).toBeUndefined();
+    expect(gateChange(current, { ...current, featureGates: { beta: false, lessons: true } })).toBeUndefined();
+    expect(gateChange(current, { ...current, featureGates: { beta: true, lessons: true }, evalBudgetUsdMicros: 5 })).toBeUndefined();
   });
 });

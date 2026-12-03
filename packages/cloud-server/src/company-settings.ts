@@ -295,6 +295,17 @@ export function loosens(current: CompanySettings, next: CompanySettings): boolea
   return caps.some((name) => !capNotLooser(next.budgets[name], current.budgets[name]));
 }
 
+/**
+ * The one feature gate a change flips, when the gate is ALL it changes (every other part of the document is the same): the Lessons switch's
+ * audit line names it. Undefined for any change that touches anything else, or more than one gate.
+ */
+export function gateChange(current: CompanySettings, next: CompanySettings): { gate: string; on: boolean } | undefined {
+  if (canonical({ ...next, featureGates: {} }) !== canonical({ ...current, featureGates: {} })) return undefined;
+  const flipped = [...new Set([...Object.keys(current.featureGates), ...Object.keys(next.featureGates)])].filter((gate) => next.featureGates[gate] !== current.featureGates[gate]);
+  const gate = flipped[0];
+  return flipped.length === 1 && gate !== undefined ? { gate, on: next.featureGates[gate] === true } : undefined;
+}
+
 /** What the policy hook answers from (policy-hook.ts `answerFor`). Feature gates, the ceiling, instructions and budgets are not in contract H-1's answers. */
 export function hookRulesOf(settings: CompanySettings): CompanyRules {
   return {
