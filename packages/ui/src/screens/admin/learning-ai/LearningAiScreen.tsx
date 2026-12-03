@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { LEARNING_AI_PATH, LEARNING_PROVIDER_LABELS, keyWhitespaceHint, readLearningAi, wrongProviderKeyHint, type LearningAiRead, type LearningProvider } from "../../../api/admin-learning-ai.js";
 import { isNotConnected } from "../../../api/admin-company.js";
+import { AGENT_AI_PATH, readAgentAi, type AgentAiSource } from "../../../api/admin-agent-ai.js";
 import { ApiError } from "../../../api/errors.js";
 import { Button } from "../../../design/Button.js";
 import { Money } from "../../../design/Money.js";
@@ -23,10 +24,13 @@ import { Vertex } from "../product-ai/Vertex.js";
 import { isVertexRefusalReason } from "../product-ai/vertex-guide.js";
 
 const reader = { parse: readLearningAi };
+const PAYER_SOURCE: Partial<Record<LearningProvider, AgentAiSource>> = { anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key" };
 const when = (ms: number) => viewerTime(new Date(ms), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The Coding AI source whose one form the merged list shows (CodingAiSources; "none": a source with its own form elsewhere, only the Lessons status); absent: every key's card at once, as the page was. */
 export type CodingKeyChoice = LearningProvider | "vertex" | "none";
+/** Said when Remove is pressed on the key that pays for the company's AI: nothing is sent, and the next step is named. */
+export const KEY_PAYS_WORDS = "This key pays for your AI. Choose who pays first (Change spending), then remove it.";
 export function CompanyKeyConnections({ choice, introduced = true }: { choice?: CodingKeyChoice; /** false: the caller's list already says what this is. */ introduced?: boolean } = {}) {
  const read = useAdminRead("learning-ai", LEARNING_AI_PATH, reader, { stable: true });
  return <section>{introduced && <p className="rv-muted">Rovara's agents use this to write, review and test code in every project. Connect your own (Rovara's own AI needs no key): Anthropic, OpenAI, OpenRouter, Google AI Studio, Google Vertex AI, AWS Bedrock, or an OpenAI-compatible address. Hosted learning and answers currently need Anthropic. These keys are never used for your projects' own AI calls (AI for this app).</p>}
@@ -46,6 +50,9 @@ function Settings({ settings, reload, choice }: { settings: LearningAiRead; relo
  const [saved, setSaved] = useState<LearningProvider>();
  // Whether a saved key's source is in the order: a key is used only when it is.
  const sources = useAdminRead("key-source-order", "/v1/app/org/model-sources", modelSourcesSnapshot, { stable: true });
+ // Who pays (the saved choice, or the default): removing that source's key would leave the company's AI with nothing to run on. An unreadable answer blocks nothing.
+ const agent = useAdminRead("agent-connection", AGENT_AI_PATH, { parse: readAgentAi }, { stable: true }).data;
+ const paying = agent === undefined ? null : agent.source ?? agent.effectiveSource;
  async function send(method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) {
   if (typeof body["provider"] === "string") setActed(body["provider"] as LearningProvider);
   if (await change.send(method, body, done)) {
@@ -58,7 +65,7 @@ function Settings({ settings, reload, choice }: { settings: LearningAiRead; relo
  const noticeCard = acted !== undefined && settings.listed.includes(acted) ? acted : settings.listed[0];
  const reasons = new Map(settings.pauseReasons.map(r => [r.reason, r.message]));
  return <>
-  {settings.listed.filter(provider => choice === undefined || choice === provider).map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send}
+  {settings.listed.filter(provider => choice === undefined || choice === provider).map(provider => <Account key={provider} provider={provider} settings={settings} busy={busy} order={provider === saved ? orderOf(provider, sources.data?.order) : undefined} locked={change.held} send={send} pays={paying !== null && PAYER_SOURCE[provider] === paying}
    notice={provider === noticeCard && !change.held ? notice : undefined} held={<HeldConnection change={change} checkLabel={provider === "gemini" ? "Check Gemini key" : `Check ${LEARNING_PROVIDER_LABELS[provider].replace(" (agents only)", "")} key`} showNotice={provider === noticeCard} />} />)}
   {(choice === undefined || choice === "vertex") && <VertexAccount settings={settings} reload={reload} />}
   <AdminSection title="Lessons" note={settings.pausedNow.length === 0 ? "No pause reported; model readiness is checked separately" : "Paused"}>
@@ -73,7 +80,8 @@ function Settings({ settings, reload, choice }: { settings: LearningAiRead; relo
 const KEY_SOURCE: Partial<Record<LearningProvider, string>> = { anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key" };
 /** Whether a provider's key is in the source order; undefined for a provider that is no source (Gemini) or while the order is unread. */
 const orderOf = (provider: LearningProvider, order: readonly string[] | undefined): "in" | "out" | undefined => KEY_SOURCE[provider] === undefined || order === undefined ? undefined : order.includes(KEY_SOURCE[provider]) ? "in" : "out";
-function Account({ provider, settings, busy, locked, send, notice, held, order }: { provider: LearningProvider; settings: LearningAiRead; busy: boolean; order: "in" | "out" | undefined; locked: boolean; notice: { ok: boolean; text: string } | undefined; held: ReactNode; send: (method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) => Promise<void> }) {
+function Account({ provider, settings, busy, locked, send, notice, held, order, pays }: { provider: LearningProvider; /** This key's source is who pays for the company's AI. */ pays: boolean; settings: LearningAiRead; busy: boolean; order: "in" | "out" | undefined; locked: boolean; notice: { ok: boolean; text: string } | undefined; held: ReactNode; send: (method: "PUT" | "DELETE", body: Record<string, unknown>, done: string) => Promise<void> }) {
+ const [payBlocked, setPayBlocked] = useState(false);
  const a = settings.accounts[provider], title = LEARNING_PROVIDER_LABELS[provider], label = title.replace(" (agents only)", ""), removed = settings.removed.find(r => r.provider === provider);
  return <AdminSection title={title} note={a.connected ? (a.refusedAt === undefined ? "Connected" : "Refused") : "Not connected"}>
   {a.connected ? <p>A key is connected{a.updatedAt === undefined ? "" : `, last changed ${when(a.updatedAt)}`}. It is never shown here.{a.refusedAt === undefined ? "" : ` ${label} refused it at ${when(a.refusedAt)}: replace it.`}</p>
@@ -85,7 +93,8 @@ function Account({ provider, settings, busy, locked, send, notice, held, order }
   {order !== undefined && notice?.ok === true && <p data-testid="key-in-order">{order === "in" ? "This key is in the order, so tasks can use it." : "This key is not in the order, so tasks won't use it. Use Change order to add it."}</p>}
   <fieldset disabled={busy || locked} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
   <SecretField label={a.connected ? `Replace the ${label} key` : `Paste the ${label} key`} submitLabel={a.connected ? "Replace key" : "Connect key"} allowFile validate={value => keyWhitespaceHint(value) ?? wrongProviderKeyHint(provider, value, settings.listed)} onSubmit={value => send("PUT", { provider, key: value.trim() }, a.connected ? "Key replaced." : "Key connected.")} />
-  {a.connected && <p><Button busy={busy} variant="danger" onClick={() => { void send("DELETE", { provider }, `${label} key removed.`); }}>Remove {label} key</Button></p>}
+  {a.connected && <p><Button busy={busy} variant="danger" onClick={() => { if (pays) { setPayBlocked(true); return; } setPayBlocked(false); void send("DELETE", { provider }, `${label} key removed.`); }}>Remove {label} key</Button></p>}
+  {a.connected && pays && payBlocked && <p role="alert" data-testid={`key-pays-${provider}`}>{KEY_PAYS_WORDS} <Link to="/app/admin/ai-spending#ai-spending">Change spending</Link></p>}
   </fieldset>
  </AdminSection>;
 }

@@ -11,7 +11,8 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from '../../packag
 import { ProjectScopeContext } from '../../packages/ui/src/screens/admin/admin-context.js';
 import { companyMoneyAiReadRoutes } from '../../packages/ui/src/routes/company-money-ai-read-routes.js';
 import { ThemeProvider } from '../../packages/ui/src/theme.js';
-import { CONNECTION_HELD_SEND, CONNECTION_NOT_CONFIRMED, CONNECTION_NOT_CONFIRMED_SHORT, CONNECTION_NO_ANSWER, CONNECTION_PAUSED, persistConnectionHold, useConnectionChange } from '../../packages/ui/src/screens/admin/ai-spending/connection-change.js';
+import { CONNECTION_HELD_SEND, CONNECTION_NOT_CONFIRMED, CONNECTION_NOT_CONFIRMED_SHORT, CONNECTION_NO_ANSWER, CONNECTION_NO_ANSWER_REMOVED, CONNECTION_PAUSED, persistConnectionHold, useConnectionChange } from '../../packages/ui/src/screens/admin/ai-spending/connection-change.js';
+import { KEY_PAYS_WORDS } from '../../packages/ui/src/screens/admin/learning-ai/LearningAiScreen.js';
 import { renderUi } from './support/render.js';
 import { expectNoAxeViolations } from './support/axe.js';
 import { fixtureHost, reply, scope } from './read-only/company-money-ai-read/fixtures.js';
@@ -28,7 +29,7 @@ const learning = (revision: number, connected = ['anthropic']) => ({
  removed: [], pausedNow: [], pauseReasons: [],
 });
 
-function mount(options: { putOutcome?: () => Promise<ApiResponse>; revision?: number; connected?: string[]; identityFails?: boolean; readBody?: unknown } = {}) {
+function mount(options: { putOutcome?: () => Promise<ApiResponse>; revision?: number; connected?: string[]; identityFails?: boolean; readBody?: unknown; payer?: string } = {}) {
  let revision = options.revision ?? 1;
  const identityStatus = 200;
  const requests: ApiRequest[] = [], client = createQueryClient();
@@ -37,6 +38,7 @@ function mount(options: { putOutcome?: () => Promise<ApiResponse>; revision?: nu
   if (r.path === '/v1/app/me') return { status: options.identityFails === true && identityStatus === 200 && requests.filter(x => x.path === '/v1/app/me').length > 1 ? 503 : identityStatus, body: me };
   if (r.path === KEY_PATH) { if (options.putOutcome) return options.putOutcome(); revision += 1; return { status: 200, body: learning(revision, options.connected) }; }
   if (r.path === READ_PATH) return { status: 200, body: options.readBody ?? learning(revision, options.connected) };
+  if (r.path === '/v1/app/org/agent-ai') return { status: 200, body: { version: 1, source: options.payer ?? 'rovara', choices: [{ source: 'rovara', available: true }, { source: 'anthropic_key', available: true }, { source: 'openai_key', available: true }] } };
   if (r.path === '/v1/app/org/bedrock') return { status: 503, body: {} };
   return reply(r);
  });
@@ -392,6 +394,68 @@ describe('copy and look of the hold notice (vision review)', () => {
    expect(within(region).getByLabelText('Paste the OpenRouter key')).toBeTruthy();
    const link = within(region).getByRole('link', { name: 'AI and spending > AI source order' });
    expect(link.getAttribute('href')).toBe('/app/admin/ai-spending');
+  } finally { f.close(); }
+ });
+});
+
+describe('Remove a company key (REMOVE-AI-KEY-1203): it sends, shows the result, and never loops silently', () => {
+ const removeBtn = (region: HTMLElement, name: string) => within(region).getByRole<HTMLButtonElement>('button', { name });
+ const deletes = (f: ReturnType<typeof mount>) => f.requests.filter(r => r.method === 'DELETE');
+ const unavailable = async (): Promise<ApiResponse> => ({ status: 503, body: { error: { code: 'RUNTIME_UNAVAILABLE', message: 'Learning AI keys are unavailable right now. Try again.' } } });
+ it('the loop: a removal Rovara answers with a reason shows that reason, not "didn\'t get an answer", and each Remove sends again', async () => {
+  const f = mount({ connected: ['openai'], putOutcome: unavailable });
+  try {
+   fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+   const region = await card('OpenAI');
+   fireEvent.click(removeBtn(region, 'Remove OpenAI key'));
+   expect(await within(region).findByText(/Learning AI keys are unavailable right now\./u)).toBeTruthy();
+   expect(deletes(f)).toHaveLength(1);
+   expect(within(region).queryByText(CONNECTION_NO_ANSWER)).toBeNull();
+   expect(within(region).getByText(/whether the key was removed/u)).toBeTruthy();
+   // Paused; Check reads the same settings; Continue unlocks; the next Remove sends a real request again (no silent refusal).
+   expect(removeBtn(region, 'Remove OpenAI key').matches(':disabled')).toBe(true);
+   fireEvent.click(within(region).getByRole('button', { name: 'Check OpenAI key' }));
+   fireEvent.click(await within(region).findByRole('button', { name: 'Continue with these settings' }));
+   await waitFor(() => expect(removeBtn(region, 'Remove OpenAI key').matches(':disabled')).toBe(false));
+   fireEvent.click(removeBtn(region, 'Remove OpenAI key'));
+   await waitFor(() => expect(deletes(f)).toHaveLength(2));
+   expect(await within(region).findByText(/Learning AI keys are unavailable right now\./u)).toBeTruthy();
+  } finally { f.close(); }
+ });
+ it('a removal whose answer never came says "removed", not "the new key was saved"', async () => {
+  const f = mount({ connected: ['openai'], putOutcome: held503 });
+  try {
+   fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+   const region = await card('OpenAI');
+   fireEvent.click(removeBtn(region, 'Remove OpenAI key'));
+   expect(await within(region).findByText(CONNECTION_NO_ANSWER_REMOVED)).toBeTruthy();
+   expect(within(region).queryByText(CONNECTION_NO_ANSWER)).toBeNull();
+  } finally { f.close(); }
+ });
+ it('Remove sends the DELETE and shows the result when the key does not pay', async () => {
+  const f = mount({ connected: ['openai'], payer: 'rovara' });
+  try {
+   fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+   const region = await card('OpenAI');
+   fireEvent.click(removeBtn(region, 'Remove OpenAI key'));
+   await waitFor(() => expect(deletes(f)).toHaveLength(1));
+   expect(deletes(f)[0]).toMatchObject({ path: KEY_PATH, body: { provider: 'openai' } });
+   expect(await within(region).findByText('OpenAI key removed.')).toBeTruthy();
+  } finally { f.close(); }
+ });
+ it('the key that pays: Remove sends nothing, says who pays first and points to Change spending', async () => {
+  const f = mount({ connected: ['openai'], payer: 'openai_key' });
+  try {
+   fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+   const region = await card('OpenAI');
+   await waitFor(() => expect(f.requests.some(r => r.path === '/v1/app/org/agent-ai')).toBe(true));
+   await new Promise(resolve => setTimeout(resolve, 50));
+   fireEvent.click(removeBtn(region, 'Remove OpenAI key'));
+   const note = await within(region).findByTestId('key-pays-openai');
+   expect(note.textContent).toContain(KEY_PAYS_WORDS);
+   expect(within(note).getByRole('link', { name: 'Change spending' }).getAttribute('href')).toBe('/app/admin/ai-spending#ai-spending');
+   expect(deletes(f)).toHaveLength(0);
+   expect(screen.queryAllByText(heldWords)).toHaveLength(0);
   } finally { f.close(); }
  });
 });
