@@ -34,8 +34,8 @@ export const MAY_DO_LEVELS: readonly { value: AutonomyLevel; label: string; word
   more: "It also asks a person first before it fixes failing checks, brings a branch up to date, or checks newer code again, until someone says go." },
  { value: "prepare", label: "Prepare", words: "Rovara marks its pull request ready for review when its checks pass.",
   more: "It also fixes failing checks and keeps its branch up to date on its own, within its limits. A person still decides when to merge. This is what a company has until it chooses." },
- { value: "run", label: "Run", words: "The highest level an agent may be set to.",
-  more: "Today Rovara treats it the same as Prepare for pull requests: a person still decides when to merge." },
+ { value: "run", label: "Run", words: "For now, the same as Prepare: Rovara does nothing more at this level yet.",
+  more: "Choosing it today changes nothing about what Rovara does. A person still decides when to merge." },
 ];
 
 export function createAgentGuardrailsApi(host: AppHost) {

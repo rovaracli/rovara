@@ -40,6 +40,8 @@ describe("the levels", () => {
     expect(MAY_DO_LEVELS.map((level) => level.value)).toEqual(["suggest", "prepare", "run"]);
     expect(MAY_DO_LEVELS.map((level) => level.label)).toEqual(["Suggest only", "Prepare", "Run"]);
     for (const level of MAY_DO_LEVELS) expect(`${level.words} ${level.more}`).not.toMatch(/—|–/u);
+    // Run is stored but does nothing more than Prepare today: its first words say so plainly.
+    expect(MAY_DO_LEVELS.find((level) => level.value === "run")?.words).toMatch(/^For now, the same as Prepare/u);
   });
   it("the reader accepts exactly the shape Cloud sends", () => {
     expect(readMayDo({ maxAutonomy: "run", revision: 2, canChange: false })).toEqual({ maxAutonomy: "run", revision: 2, canChange: false });
