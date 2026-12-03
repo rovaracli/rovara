@@ -104,6 +104,22 @@ describe("the company step, AI and spending", () => {
   } finally { f.close(); }
  });
 
+ // PRICING-CLOUD-A-1202: "no limit" is not a choice (the gateway refuses AI work without one): an empty or zero limit is refused before anything is sent.
+ it("offers no way to save no limit: an empty or zero monthly limit is refused and nothing is written", async () => {
+  const c = company({ cap: 500_000_000, source: null, model: null });
+  const f = mountRoute("/app/admin/ai-spending", c.respond);
+  try {
+   const field = await screen.findByLabelText<HTMLInputElement>(/Company monthly limit/u);
+   for (const value of ["", "0"]) {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The monthly limit must be an amount in dollars above 0, like 500 or 1500.50, up to 1,000,000.")).toBeTruthy();
+   }
+   expect(screen.queryByRole("checkbox", { name: /no limit|unlimited/iu })).toBeNull();
+   expect(c.writes).toHaveLength(0);
+  } finally { f.close(); }
+ });
+
  it("a served default shows company billing and a working Change link on the real route", async () => {
   const c = company({ cap: 500_000_000, source: null, model: null });
   const f = mountRoute("/app/admin/ai-spending", r => r.path === "/v1/app/org/agent-ai" && r.method === "GET"

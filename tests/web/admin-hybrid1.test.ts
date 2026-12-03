@@ -159,7 +159,7 @@ describe("model gateway readiness", () => {
   const f = mount("/app/admin/settings", r => (r.path === "/v1/app/org/settings" ? ok(settingsBody({ modelGateway: CAP_UNSET })) : ok({})));
   try {
    expect(await screen.findByText("Set a monthly limit to use the model gateway.")).toBeTruthy();
-   expect(screen.getByText(/No monthly limit is set/)).toBeTruthy();
+   expect(screen.getByText(/No monthly limit is saved yet, so AI work waits until one is set/)).toBeTruthy();
   } finally { f.close(); }
  });
  it("shows a read-only monthly limit linking to the sole editor and preserves all budgets when saving rules", async () => {

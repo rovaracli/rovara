@@ -90,7 +90,7 @@ test("Company settings shows the monthly limit read-only and links to its sole e
   await expect(admin.heading("Company settings")).toBeVisible();
   await expect(page.getByText("No company rules yet")).toBeVisible();
   await expect(page.getByText("Set a monthly limit to use the model gateway.")).toBeVisible();
-  await expect(page.getByText(/No monthly limit is set/u)).toBeVisible();
+  await expect(page.getByText(/No monthly limit is saved yet, so AI work waits until one is set/u)).toBeVisible();
   const monthly = page.getByRole("region", { name: "Monthly limit", exact: true });
   await expect(monthly.getByRole("link", { name: "AI and spending" })).toHaveAttribute("href", "/app/admin/ai-spending");
   await expect(monthly.getByRole("textbox")).toHaveCount(0);

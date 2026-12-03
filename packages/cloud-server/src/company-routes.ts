@@ -121,6 +121,10 @@ async function readSettings(context: RouteContext): Promise<RouteAnswer> {
   return ok({ companyId: who.companyId, ...current, modelGateway: modelGatewayReadiness(current.settings), ...(pending === undefined ? {} : { pending: pendingView(pending) }) });
 }
 
+/** Said when a save would remove the company's monthly limit. */
+export const LIMIT_REQUIRED_WORDS = "A monthly limit is required for AI work. Set an amount; you can raise it any time.";
+const LIMIT_REQUIRED: RouteAnswer = { status: 400, body: { error: { code: "CONFIG_INVALID", message: LIMIT_REQUIRED_WORDS } } };
+
 async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
   const who = await admin(context);
   if ("status" in who) return who;
@@ -134,6 +138,8 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
   const next = read.settings;
   const current = await companySettings(who.backend.store, who.companyId);
   if (current === undefined) return WORDS.unreadable;
+  // The gateway refuses every AI call of a company with no monthly limit, so "no limit" is not a choice: a limit that is set can be changed or raised, never removed.
+  if (next.budgets.companyMonthlyUsdMicros === null && current.settings.budgets.companyMonthlyUsdMicros !== null) return LIMIT_REQUIRED;
   const loosening = loosens(current.settings, next);
   // The company's current rules decide: a second admin approves (the proposer need not be a decider) or this admin decides now.
   const required = settingsDecision(current.settings, loosening, "requirement", who.developerId);

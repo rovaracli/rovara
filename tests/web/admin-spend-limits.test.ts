@@ -59,6 +59,15 @@ describe("Spending limits page", () => {
    expect(document.body.textContent).toMatch(/do not apply to a project's product AI or to lessons' learning/u);
   } finally { f.close(); }
  });
+ // PRICING-CLOUD-A-1202: an unset company limit is said as what it does, never as "No limit".
+ it("says an unset company monthly limit is not saved yet and AI work waits, not that there is no limit", async () => {
+  const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body({ defaults: { companyMonthlyUsd: null, memberMonthlyUsd: null, projectMonthlyUsd: null, taskUsd: null, upkeepMonthlyUsd: 25, answersMonthlyUsd: 20 } }) }));
+  try {
+   const defaults = await screen.findByTestId("spend-defaults");
+   expect(defaults.textContent).toMatch(/Company, each month: Not saved yet, so AI work waits until one is set/u);
+   expect(defaults.textContent).toMatch(/Each person, each month: No limit/u);
+  } finally { f.close(); }
+ });
  it("shows the defaults read-only with the per-task default and a link to the project pages, and the two tables", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
