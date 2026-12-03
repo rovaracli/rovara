@@ -90,3 +90,35 @@ it("STOPPED-CHECK-1202 without a served failed check the notice is as before", a
  expect(screen.queryByTestId("task-ended-checks")).toBeNull();
  f.close();
 });
+
+// CRITIC-FOLD-1202: the plan check's reasoning and its file lookups are one plain line each, the raw text behind "Technical detail".
+const CRITIC_OP = { operationId: "op-c", kind: "task", step: "plan_critic", status: "RUNNING", createdAt: "2026-11-27T10:00:30.000Z" };
+const crit = (sequence: number, type: string, payload: unknown) => ({ operationId: "op-c", sequence, type, timestamp: `2026-11-27T10:0${String(sequence)}:30.000Z`, payload });
+const CRITIC = { operations: [CRITIC_OP], active: true, events: [
+ crit(1, "progress", { type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "Check 3 greps for a symbol that is not in the plan's file list; the claim looks unproven." }] } }),
+ crit(2, "tool_start", { type: "tool_execution_start", toolCallId: "c1", toolName: "read", args: { path: "docs/missing.md" } }),
+ crit(3, "tool_end", { type: "tool_execution_end", toolCallId: "c1", toolName: "read", isError: true, result: "Path not found: /mnt/workspace/repo/app/README.md" }),
+] };
+it("CRITIC-FOLD-1202 shows one plain line for the plan check's reasoning and its failed file lookup, and folds the raw text", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [], activity: CRITIC });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("The plan check reviewed the plan."));
+ expect(log.textContent).toContain("A file the agent looked for wasn't found.");
+ // The raw text is in the page only inside closed folds (Details / Technical detail), never in a visible line.
+ const outside = (needle: string) => [...log.querySelectorAll("li, p, span")].filter(node => node.children.length === 0 && node.textContent!.includes(needle) && node.closest("details") === null);
+ expect(outside("greps for a symbol")).toHaveLength(0);
+ expect(outside("/mnt/workspace")).toHaveLength(0);
+ expect(log.textContent).not.toContain("Read /mnt/workspace");
+ expect(within(log).getAllByText("Technical detail").length).toBeGreaterThanOrEqual(2);
+ const fold = within(log).getAllByText("Technical detail", { selector: "summary" })[0]!.closest("details")!;
+ expect(fold.open).toBe(false);
+ expect(fold.textContent).toContain("greps for a symbol");
+ f.close();
+});
+it("CRITIC-FOLD-1202 leaves a build step's own words as they were", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [], activity: { operations: [{ ...CRITIC_OP, step: "build" }], active: true, events: CRITIC.events } });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Check 3 greps for a symbol"));
+ expect(log.textContent).not.toContain("The plan check reviewed the plan.");
+ f.close();
+});

@@ -15,6 +15,7 @@ import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { changedFileRows, editedPaths, isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
+import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -122,14 +123,15 @@ export function RailPeople({ session }: { session: ReadSession }) {
 
 /** The agent's activity: each step, its words and tool calls as plain lines, with the raw arguments and results behind Details. */
 export function RailActivity({ activity }: { activity: ReturnType<typeof useSessionActivity> }) {
- const { state, items, ended, retry } = activity;
+ const { state, items, ended, retry } = activity, critics = criticOperations(items);
  if (state.load === "hidden" || state.load === "unavailable") return <Quiet>Live activity isn't available for this session.</Quiet>;
  if (state.load === "loading") return state.trouble === "stopped" ? <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} /> : <Loading label="Loading the agent's activity" />;
  return <Stack gap="xs">
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
    : <Stack gap={6} role="log" aria-label="Agent activity">{items.map(item => {
-    const key = item.operationId + ":" + String(item.sequence) + ":" + item.kind;
+    const key = item.operationId + ":" + String(item.sequence) + ":" + item.kind, folded = foldedText(item, critics.has(item.operationId));
+    if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
     switch (item.kind) {
      case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? null : <> · <StepStatusText label={item.label} status={item.status} /></>}</Text>;
      case "message": return item.role === "user"

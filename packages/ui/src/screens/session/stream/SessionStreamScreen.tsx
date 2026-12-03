@@ -37,6 +37,7 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
+import { criticOperations, INTERNAL_PATH, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
@@ -168,6 +169,12 @@ function TimelineLine({ event }: { event: StreamEvent }) {
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
  const parts = kind === "message" ? messageParts(clean) : undefined, { summary, details } = splitJsonTail(plainEventText(clean), kind, useContext(RepoNamesContext));
+ // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
+ if (kind !== "tool" && INTERNAL_PATH.test(clean)) return <li className="rv-stream-line" data-kind={kind}>
+  <span className="rv-stream-mark" aria-hidden="true" />
+  <p>A file the agent looked for wasn't found.{time}</p>
+  <DetailsToggle label={TECHNICAL_DETAIL}><Code block><VisibleText text={clean} /></Code></DetailsToggle>
+ </li>;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
@@ -180,10 +187,11 @@ function TimelineLine({ event }: { event: StreamEvent }) {
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
+ const critics = criticOperations(activity);
  const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  const lines = [
   ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} /> })),
-  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} /> })),
+  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} critic={critics.has(item.operationId)} /> })),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>

@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useMemo, useState, type ReactNode } f
 import { Box, Button, Code, Group, Stack, Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { VisibleText } from "../../../design/VisibleText.js";
+import { internalFailureWords, TECHNICAL_DETAIL } from "./critic-text.js";
 import { failureLine, NO_REPOS, repoNamesOf, toolSummary, type RepoNames } from "./rail-words.js";
 
 /** The repositories the session's task works in, so a path in a tool call reads relative to its repository. */
@@ -26,14 +27,15 @@ const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1
 export function ToolCallLine({ item }: { item: Extract<SessionActivityItem, { kind: "tool" }> }) {
  const repos = useContext(RepoNamesContext);
  const status = item.status === "failed" ? "Failed" : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
+ const internal = item.status === "failed" && item.result !== undefined ? internalFailureWords(item.result) : undefined;
  const hasDetails = item.args !== "" || (item.result !== undefined && item.result !== "");
  return <Stack gap={2}>
   <Group gap="xs" wrap="wrap" align="baseline">
    <Text size="sm" component="span"><VisibleText text={toolSummary(item.name, item.args, repos)} /></Text>
    {meta !== "" && <Text size="xs" c="dimmed" component="span">{meta}</Text>}
   </Group>
-  {item.status === "failed" && item.result !== undefined && item.result !== "" && <Text size="xs" c="red"><VisibleText text={failureLine(item.result)} /></Text>}
-  {hasDetails && <DetailsToggle>
+  {item.status === "failed" && item.result !== undefined && item.result !== "" && <Text size="xs" c="red"><VisibleText text={internal ?? failureLine(item.result)} /></Text>}
+  {hasDetails && <DetailsToggle label={internal === undefined ? "Details" : TECHNICAL_DETAIL}>
    {item.args !== "" && <><Text size="xs" c="dimmed">Arguments</Text><Code block><VisibleText text={item.args} /></Code></>}
    {item.result !== undefined && item.result !== "" && <><Text size="xs" c="dimmed">{item.status === "failed" ? "Error" : "Result"}</Text><Code block><VisibleText text={item.result} /></Code></>}
   </DetailsToggle>}
