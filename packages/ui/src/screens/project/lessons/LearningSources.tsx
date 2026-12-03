@@ -51,12 +51,16 @@ export function LearningSources({ project, onExample }: { project: string; onExa
   if (areasAbsent(read.error)) return null;
   return <div role="alert" className="rv-section-error"><p><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load where Rovara learns from."} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></div>;
  }
- return <section className="rv-sources" aria-labelledby="sources-title" data-testid="learning-sources">
-  <h3 id="sources-title">Where Rovara learns from</h3>
+ // Day one: nothing seen, suggested or kept by any source. The long list folds to one line; opening it shows every source.
+ const quiet = read.data.sources.every(row => row.seen === 0 && row.suggested === 0 && row.kept === 0 && !row.paused);
+ const list = <>
   <p className="rv-muted rv-learned-note">What each kind of source gave in the last 30 days. Pausing one stops Rovara reading it, and nothing from the paused time is kept. Lessons already made stay.</p>
   <ul className="rv-source-list">{read.data.sources.map(row => <SourceRow key={row.key} project={project} row={row} canPause={read.data.canPause} onExample={onExample} />)}</ul>
   {read.data.partial === true && <p className="rv-muted rv-learned-note">Rovara counted what it could in the time it had, so these numbers are at least this much.</p>}
   {!read.data.canPause && <p className="rv-muted rv-learned-note">Only an admin of this project, or an owner or admin of the company, can pause a source.</p>}
+ </>;
+ return <section className="rv-sources" aria-labelledby="sources-title" data-testid="learning-sources">
+  {quiet ? <details><summary><b id="sources-title">Where Rovara learns from</b> · Nothing yet in the last 30 days</summary>{list}</details> : <><h3 id="sources-title">Where Rovara learns from</h3>{list}</>}
  </section>;
 }
 export { plural as sourcePlural };

@@ -11,9 +11,9 @@ import "./rules-lessons-read.css";
 const hosts = new WeakMap<AppHost, number>();let nextHost = 0;
 const Context = createContext<{ scope: readonly unknown[]; api: ReturnType<typeof createRulesLessonsReads>; role: string; orgName: string; identityStale: boolean } | undefined>(undefined);
 export function useReadContext() { const value = useContext(Context);if (value === undefined) throw new Error("Missing rules read context");return value; }
-export function useAreaRead<T>(key: readonly unknown[], queryFn: () => Promise<T>) {
+export function useAreaRead<T>(key: readonly unknown[], queryFn: () => Promise<T>, enabled = true) {
  const { scope } = useReadContext();
- return useQuery({ queryKey: [...scope, ...key], queryFn, retry: false, refetchOnMount: "always" });
+ return useQuery({ queryKey: [...scope, ...key], queryFn, retry: false, refetchOnMount: "always", enabled });
 }
 export function ReadEntry({ children, admin = false, refName = "RULES", header }: { children: ReactNode; admin?: boolean; refName?: string; header?: { crumbs: readonly string[]; title: string } }) {
  const host = useAppHost();if (!hosts.has(host)) hosts.set(host, ++nextHost);

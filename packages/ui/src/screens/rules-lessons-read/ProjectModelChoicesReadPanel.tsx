@@ -14,7 +14,7 @@ function plain(modelId: string): string {
 export function ProjectModelChoicesReadPanel({ project }: { project: string }) {
  const { api } = useReadContext(), read = useAreaRead([project, "models"], () => api.models(project));
  return <Block id="g4-models" title="The model each stage uses" meta={<>In force now, for tasks of {project}. {readAt(read.dataUpdatedAt)}</>} className="g4-models"><ReadState read={read} scope="page" refName="PROJECT-MODELS">{data => {
-  if (data.stages.length === 0) return <Held>No stage choices were returned. We can&#8217;t tell yet which models apply.</Held>;
+  if (data.stages.length === 0) return <Held>No model choices to show for this project yet.</Held>;
   const order = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"], rank = (stage: string) => order.includes(stage) ? order.indexOf(stage) : order.length;
   const rows = [...data.stages].sort((a, b) => rank(a.stage) - rank(b.stage)).map(row => ({ row, effective: EffectiveStageModelSchema.safeParse(row.effective) }));
   const name = (entry: (typeof rows)[number]) => { if (!entry.effective.success) return ""; const model = entry.effective.data.model, found = entry.row.candidates.find(candidate => candidate.model.provider === model.provider && candidate.model.modelId === model.modelId); return found?.label ?? plain(model.modelId); };

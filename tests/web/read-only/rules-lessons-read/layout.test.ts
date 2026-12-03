@@ -48,13 +48,13 @@ describe("G4 layouts on the shared design system", () => {
   expect(within(table).getByText("No model for this step.")).toBeTruthy();
   expect(view.container.querySelectorAll("table button,table input,table form")).toHaveLength(0);
  });
- it("keeps unsupported process facts to one quiet line each", async () => {
+ it("leaves out the process facts this read does not report instead of saying 'can't tell yet'", async () => {
   const view = mount();
-  await screen.findByRole("heading", { name: "Instructions from the repo" });
-  const held = [...view.container.querySelectorAll(".g4-held")].map(node => node.textContent);
-  expect(held).toContain("We can’t tell yet which instruction files or skills were found in this repo.");
-  expect(held).toContain("We can’t tell yet. This read does not report the setting for new tasks.");
-  expect(view.container.querySelectorAll(".g4-held button,.g4-held a")).toHaveLength(0);
+  await screen.findByRole("heading", { name: "Design review" });
+  expect(screen.queryByRole("heading", { name: "Instructions from the repo" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Plan self-check" })).toBeNull();
+  expect(view.container.textContent).not.toMatch(/can.t tell yet/i);
+  expect(view.container.textContent).not.toContain("isn’t available on this install");
  });
  it("counts the recipes in the header meta and lists each recipe's served contents", async () => {
   const view = mount("/app/admin/how-we-work/recipes");
