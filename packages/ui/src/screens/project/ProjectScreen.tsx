@@ -7,12 +7,14 @@ import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { LIVE_REFETCH_DEBOUNCE_MS } from "../../constants.js";
 import { useParams, useSearchParams, useLocation, useNavigate, Link } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { AgentIdSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AgentIdSchema, AppMeResponseReaderSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
 import { useProject } from "../../api/projects.js";
 import { useWikiIndex, wikiOffered } from "../../api/wiki.js";
 import { skillsOffered, useSkills } from "../../api/skills.js";
 import { ApiError } from "../../api/errors.js";
+import { createApiClient } from "../../api/client.js";
+import { roleWords } from "./role-words.js";
 import { Money } from "../../design/Money.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -44,8 +46,7 @@ import "../live/live.css";
 import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
 const PROJECT_SLOW_MS = 12_000;
-const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Ask and follow work.", environment: "How Rovara installs and tests each repository.", wiki: "What Rovara understands about the code.", "how-we-work": "The rules Rovara follows here, and what it has learned.", sources: "Where Rovara's knowledge of this project comes from.", settings: "Rules for this project." };
-const ROLE_WORDS: Readonly<Record<string, string>> = { maintainer: "a maintainer", contributor: "a contributor", viewer: "a viewer" } as const;
+const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Ask and follow work.", environment: "How Rovara installs and tests each repository.", wiki: "What Rovara understands about the code.", "how-we-work": "What happens to a task here: the AI model, the rules and the checks of each step, and what Rovara has learned.", sources: "Where Rovara's knowledge of this project comes from.", settings: "Rules for this project." };
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
@@ -54,6 +55,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const host = useAppHost(), { name } = useParams(), [params] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
+ // The person's company role, so the header names the highest role that applies ("Company owner"), not only the project role. A read that fails leaves the project role.
+ const me = useQuery({ queryKey: ["project-frame", "identity"], queryFn: () => createApiClient(host).get("/v1/app/me", AppMeResponseReaderSchema, undefined, { retry: "never" }), enabled: ready, retry: false, staleTime: 60_000 });
  const [connection, setConnection] = useState("connecting");
  const heading = useRef<HTMLHeadingElement>(null), [slowFor, setSlowFor] = useState<string>(), [waitedFor, setWaitedFor] = useState<string>();
  // After a few seconds the loading page says what it is waiting for.
@@ -116,7 +119,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
     </span>)}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
-    {ROLE_WORDS[data.you.role] !== undefined && <Text span data-testid="project-role">You are {ROLE_WORDS[data.you.role]} here</Text>}
+    {roleWords(me.data?.developer.orgRole, data.you.role) !== undefined && <Text span data-testid="project-role">You: {roleWords(me.data?.developer.orgRole, data.you.role)}</Text>}
    </Group>
   </Stack>
   <Tabs value={selected} onChange={value => { if (value !== null) void navigate({ search: tabSearch(value as ProjectTabId) }, { replace: true }); }} keepMounted={false}>

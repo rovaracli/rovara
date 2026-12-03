@@ -335,7 +335,7 @@ it.each(["limit", "source"] as const)("clearing the company model keeps an unsav
  } finally { f.close(); }
 });
 
-it("takes a real member from the project's model link to the read-only company section", async () => {
+it("shows a real member each step's model on the project page, read-only, with no link to change it", async () => {
  const { projectFixture } = await import("./support/project-fixture.js");
  const { howWeWorkView } = await import("./support/how-we-work-view.js");
  const f = mount({ role: "member", path: "/app/projects/payments?tab=how-we-work", respond: r => {
@@ -344,10 +344,9 @@ it("takes a real member from the project's model link to the read-only company s
   return undefined;
  } });
  try {
-  fireEvent.click(await screen.findByRole("link", { name: "AI models for each step" }, { timeout: 5000 }));
-  await ready(); expect(f.router.state.location).toMatchObject({ pathname: "/app/admin/ai-spending", hash: "#ai-models" });
-  await waitFor(() => expect(document.activeElement).toBe(document.getElementById("ai-models")));
-  expect(screen.queryByRole("combobox")).toBeNull();
-  expect(f.request.mock.calls.filter(([r]) => r.path.startsWith("/v1/app/org/")).map(([r]) => r.path).sort()).toEqual(["/v1/app/org/agent-models", "/v1/app/org/engine-model", "/v1/app/org/learning-model"]);
+  expect(await screen.findByRole("heading", { name: "How a task runs here" }, { timeout: 5000 })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "AI models for each step" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Change in Administration/ })).toBeNull();
+  expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { f.close(); }
 });

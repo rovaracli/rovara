@@ -58,13 +58,13 @@ const findR = (role: Parameters<typeof screen.findByRole>[0], options?: Paramete
 const findT = (text: Parameters<typeof screen.findByText>[0], options?: Parameters<typeof screen.findByText>[1]) => screen.findByText(text, options, { timeout: 8000 });
 
 describe("the project's How we work tab on the real router", () => {
- it("mounts the rebuilt Rules view with the pills, the rules, the live Suggested rules and the company model links", async () => {
+ it("mounts the task pipeline, the live Suggested rules and the company model link, with no pills and no rules-file link", async () => {
   mount();
-  expect(await findR("heading", { name: "Rules for every task in this project" })).toBeTruthy();
+  expect(await findR("heading", { name: "How a task runs here" })).toBeTruthy();
   expect(await findR("heading", { name: /^Suggested rules/u })).toBeTruthy();
-  expect(screen.getAllByRole("link", { name: "AI models for each step" })[0]!.getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
-  expect(screen.getByRole("link", { name: "edit .rovara/playbook.yaml in your repo" }).getAttribute("href")).toMatch(/\/\.rovara\/playbook\.yaml$/u);
-  expect(screen.getByRole("navigation", { name: "How we work" })).toBeTruthy();
+  expect((await findR("link", { name: "AI models for each step" })).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+  expect(document.body.textContent).not.toMatch(/playbook\.yaml|\.rovara/u);
+  expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
   // The old stage cards, filters and stage navigation are not drawn (the board has none).
   expect(screen.queryByRole("list", { name: "Stages" })).toBeNull();
   expect(screen.queryByRole("radio", { name: "Locked" })).toBeNull();
@@ -77,7 +77,7 @@ describe("the project's How we work tab on the real router", () => {
  });
  it("shows no newer Rovara Code notice when the read has no update", async () => {
   mount();
-  await findR("heading", { name: "Rules for every task in this project" });
+  await findR("heading", { name: "How a task runs here" });
   expect(screen.queryByText(/newer Rovara Code/u)).toBeNull();
  });
  it("Accept as new version sends exactly one write, and nothing else is written on mount", async () => {
@@ -136,7 +136,7 @@ describe("the project's How we work tab on the real router", () => {
   expect(await findR("heading", { name: "This week" })).toBeTruthy();
   expect(await findT("New")).toBeTruthy();
  });
- it("Models by stage and History are views of the same tab", async () => {
+ it("History is a section of the same page", async () => {
   const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=history" });
   expect(await findR("heading", { name: "1 version" })).toBeTruthy();
   expect(f.sends()).toHaveLength(0);

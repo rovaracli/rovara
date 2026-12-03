@@ -35,7 +35,7 @@ export class LessonsPage {
   async openWork(): Promise<void> {
     await this.page.goto(ROUTES.work);
   }
-  /** Learned is its own view of the How we work tab (G4: Rules, Learned, Models by stage, History). */
+  /** Learned is a section of the one How we work page (`#learned`). The old `&view=learned` address is rewritten to it, so this goes through the old address on purpose. */
   async openHowWeWork(project: string): Promise<void> {
     await this.page.goto(`${ROUTES.project(project)}?tab=how-we-work&view=learned`);
   }

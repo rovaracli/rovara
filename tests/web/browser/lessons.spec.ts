@@ -42,11 +42,14 @@ test("How we work has a Learned section with the mode, the approved lessons and 
   await expect(lessons.learned).toContainText("Log request ids with every error");
   await expect(lessons.learned).toContainText("Loaded 14 times · 3 helpful · 1 not helpful · learned from 3 tasks");
   await expect(lessons.learned).not.toContainText(/used in \d+ tasks/u);
-  // The old Lessons tab is gone; its address is rewritten to How we work > Learned.
+  // The old Lessons tab is gone; its address is rewritten to the Learned section of the How we work page, and so is the old Learned view.
   await expect(page.getByRole("tab", { name: "Lessons", exact: true })).toHaveCount(0);
   await page.goto(`/app/projects/${PROJECT}?tab=lessons`);
   await expect(lessons.learned).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work&view=learned$/u);
+  await expect(page).toHaveURL(/\?tab=how-we-work#learned$/u);
+  await page.goto(`/app/projects/${PROJECT}?tab=how-we-work&view=learned`);
+  await expect(lessons.learned).toBeVisible();
+  await expect(page).toHaveURL(/\?tab=how-we-work#learned$/u);
 });
 
 test("the task page lists the lessons used, with why, the citation and the marks", async ({ page }) => {

@@ -336,11 +336,12 @@ function project(skillsAnswer: (request: ApiRequest) => ApiResponse, initial = "
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) })) }) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); } };
 }
-it("the project page offers a Skills tab when Code serves skills, and opens it from ?tab=skills", async () => {
+it("the project page shows Skills as a section of How we work when Code serves skills, and opens it from ?tab=skills", async () => {
   const f = project(() => ok({ project: "payments", canDecide: true, skills: [row("add-queue")] }));
-  // The rebuilt Skills page (G3) opens from the address and draws its own project frame (the Skills pill).
+  // The rebuilt Skills page (G3) opens from the address as the #skills section of the How we work page (there is no Skills pill).
   expect(await screen.findByRole("heading", { name: "Skills in payments" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Skills" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
+  expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
   f.close();
 });
 it("the project page shows no Skills tab, and ?tab=skills opens the overview, when Code does not serve skills (501) or lessons are off (404)", async () => {

@@ -704,10 +704,6 @@
       "rvClassNames": 3,
       "cssImports": 0
     },
-    "packages/ui/src/screens/rules-lessons-read/RuleHistoryReadPanel.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/ActivityPanel.tsx": {
       "rvClassNames": 34,
       "cssImports": 0

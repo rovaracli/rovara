@@ -21,6 +21,13 @@ export function howWeWorkHost(options: { view?: unknown; canEdit?: boolean; over
   if (url.pathname === "/v1/app/projects/payments/playbook") return { status: 200, body: { playbook: { revision: 1, defaultProcess: { kind: "builtin" } }, designReviewAllowed: false } };
   // The Suggested rules section reads this on the same tab: a project with nothing to decide.
   if (url.pathname === "/v1/app/projects/payments/learning") return { status: 200, body: LearningViewAnswerSchema.parse({ settings: { prComments: "off", locked: false }, suggestions: [], dismissed: [], rules: [], skippedUnlinked: 0, canDecide: options.canEdit !== false }) };
+  // The page is one page now: the Learned section reads the project's lessons on the same tab. A project with nothing learned yet.
+  if (url.pathname === "/v1/app/projects/payments/lessons/weekly") return { status: 200, body: { project: "payments", weekly: { needLook: [], picks: [] } } };
+  if (url.pathname === "/v1/app/projects/payments/lessons/repeats") return { status: 200, body: { project: "payments", month: "2026-11", repeated: 0, corrections: 0, enoughData: false, split: {}, truncated: false } };
+  if (url.pathname === "/v1/app/projects/payments/lessons/mode") return { status: 200, body: { project: "payments", mode: "suggest", effective: "suggest", lockedByCompany: false, canChange: true } };
+  if (url.pathname === "/v1/app/projects/payments/lessons/retire-requests") return { status: 200, body: { project: "payments", requests: [], more: false } };
+  if (url.pathname === "/v1/app/projects/payments/lessons/graduation") return { status: 200, body: { project: "payments", canDecide: options.canEdit !== false, drafts: [], rules: [] } };
+  if (url.pathname === "/v1/app/projects/payments/lessons") return { status: 200, body: { project: "payments", list: url.searchParams.get("list") ?? "approved", canDecide: options.canEdit !== false, lessons: [] } };
   if (url.pathname === "/v1/app/projects/payments/playbook/process") return { status: 200, body: { agentId: LAYER, draftRevision: state.revision, currentVersion: 2 } };
   if (url.pathname === `/v1/app/agents/${LAYER}/draft` && request.method === "GET") return { status: 200, body: draftBody(state.overlay, state.revision) };
   if (url.pathname === `/v1/app/agents/${LAYER}/draft` && request.method === "PUT") { const body = request.body as { overlay: Record<string, unknown> };state.overlay = body.overlay;state.revision += 1;return { status: 200, body: draftBody(state.overlay, state.revision) }; }

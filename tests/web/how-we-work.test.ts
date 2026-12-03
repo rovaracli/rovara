@@ -12,12 +12,12 @@ import { expectNoAxeViolations } from "./support/axe.js";
 import { h } from "./support/h.js";
 import { howWeWorkHost } from "./support/how-we-work-fixture.js";
 
-it("keeps hosted How we work read-only and links to the repository playbook file", async () => {
+it("keeps hosted How we work read-only and never sends the person to a file in their repo", async () => {
  const cell = howWeWorkHost(), query = createQueryClient();
  const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments?tab=how-we-work"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme: "light" });
  await screen.findByRole("heading", { name: "Build" });
- const link = screen.getByRole("link", { name: "edit .rovara/playbook.yaml in your repo" });
- expect(link.getAttribute("href")).toContain("github.com");expect(link.getAttribute("href")).toContain(".rovara/playbook.yaml");
+ expect(ui.container.textContent).not.toMatch(/playbook\.yaml|\.rovara/);
+ expect(ui.container.querySelector('a[href*="github.com"]')).toBeNull();
  expect(screen.queryByRole("button", { name: /save|publish|review changes|remove/i })).toBeNull();
  expect(screen.queryByRole("textbox", { name: /project rules|instructions/i })).toBeNull();
  expect(cell.calls()).toContain("GET /v1/app/projects/payments/how-we-work");

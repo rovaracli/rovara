@@ -16,7 +16,7 @@ export function SkillsReadScreen() {
  const read = useRead("skills", "skills", SkillsListReader), [open, setOpen] = useState<string>();
  const rows: readonly Skill[] = read.data?.skills ?? [];
  const live = rows.filter(skill => !skill.retired), waiting = live.filter(skill => skill.activeVersion !== skill.currentVersion), inUse = live.filter(skill => skill.activeVersion !== undefined), gone = rows.filter(skill => skill.retired);
- const meta = (data: typeof read.data) => data === undefined || data.partial ? undefined : String(inUse.length) + " in use · " + String(waiting.length) + " waiting · " + String(gone.length) + " retired";
+ const meta = (data: typeof read.data) => data === undefined || data.partial || rows.length === 0 ? undefined : [[inUse.length, "in use"], [waiting.length, "waiting"], [gone.length, "retired"]].filter(([count]) => count !== 0).map(([count, word]) => String(count) + " " + String(word)).join(" · ");
  const opened = open === undefined ? undefined : rows.find(skill => skill.name === open);
  return <ReadState read={read} staleLine={opened === undefined} label="the skills" code="WIKI-SKILLS-READ-FAILED" header={confirmed => opened !== undefined && confirmed ? null : <Header trail={["Skills"]} {...(confirmed && meta(read.data) !== undefined ? { meta: meta(read.data)! } : {})} />}>{read.data !== undefined && (opened !== undefined
  ? <SkillDetailReadPanel key={opened.name} skill={opened} canDecide={read.data.canDecide && !read.isError && read.failureCount === 0} onBack={() => { setOpen(undefined); }} />

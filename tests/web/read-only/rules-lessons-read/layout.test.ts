@@ -5,15 +5,14 @@ import { mount } from "./mount.js";
 import { bodies, responder } from "./fixtures.js";
 
 const pages = [["/app/admin/how-we-work", "Rules", ["Company"]], ["/app/admin/how-we-work/recipes", "Setup recipes", ["Company"]]] as const;
-const views = [["/app/projects/payments?tab=how-we-work", "Rules for every task in this project", "Rules"], ["/app/projects/payments?tab=lessons", "This week", "Learned"], ["/app/projects/payments?tab=how-we-work&view=models", "The model each stage uses", "Models by stage"], ["/app/projects/payments?tab=how-we-work&view=history", "1 version", "History"]] as const;
+const views = [["/app/projects/payments?tab=how-we-work", "How a task runs here"], ["/app/projects/payments?tab=lessons", "What Rovara has learned here"], ["/app/projects/payments?tab=how-we-work&view=models", "How a task runs here"], ["/app/projects/payments?tab=how-we-work&view=history", "History of these rules"]] as const;
 describe("G4 layouts on the shared design system", () => {
- for (const [path, heading, pill] of views) {
-  it("fills the host's How we work tab with the board's view and no page title of its own: " + path, async () => {
+ for (const [path, heading] of views) {
+  it("fills the host's How we work tab with one page and no page title or pills of its own: " + path, async () => {
    const view = mount(path);
    expect(await screen.findByRole("heading", { level: 2, name: heading })).toBeTruthy();
    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
-   expect(screen.getByRole("link", { name: pill }).getAttribute("aria-current")).toBe("page");
-   expect(view.container.querySelectorAll(".g4-pills [aria-current=page]")).toHaveLength(1);
+   expect(view.container.querySelector(".g4-pills")).toBeNull();
   });
  }
  for (const [path, title, crumbs] of pages) {
@@ -26,27 +25,28 @@ describe("G4 layouts on the shared design system", () => {
    expect(view.container.querySelector(".rv-page-breadcrumbs [aria-current=page]")?.textContent).toBe(crumbs[crumbs.length - 1]);
   });
  }
- it("puts the served rule versions in a rail next to the rules, newest first, with no compare or roll back", async () => {
+ it("lists the served rule versions as the page's History section, newest first, with no compare or roll back", async () => {
   const data = bodies();
   data.history.versions.push({ version: 1, publishedBy: "Ana", publishedAt: "2026-10-21T14:05:00Z", note: "First rules" });
   const view = mount(undefined, responder(data));
-  const rail = await screen.findByRole("region", { name: "What changed, and when" });
-  expect(rail.classList.contains("g4-rail")).toBe(true);
-  expect((await within(rail).findAllByRole("heading", { level: 3 })).map(h => h.textContent)).toEqual(["Version 2 · live", "Version 1"]);
-  expect(within(rail).getByText(/Priya · Keep changes small/)).toBeTruthy();
-  expect(view.container.querySelectorAll(".g4-rail button")).toHaveLength(0);
-  expect([...view.container.querySelectorAll(".g4-rail a")].map(a => a.textContent)).toEqual(["See all 2 versions"]);
+  const section = (await screen.findByRole("heading", { level: 2, name: "History of these rules" })).closest("section")!;
+  expect(section.id).toBe("history");
+  const list = await within(section).findByRole("list", { name: "Rule versions" });
+  expect(within(list).getAllByRole("listitem").map(item => item.textContent?.slice(0, 2))).toEqual(["v2", "v1"]);
+  expect(within(section).getByText(/Keep changes small/)).toBeTruthy();
+  expect(section.querySelectorAll("button")).toHaveLength(0);
   expect(view.container.textContent).not.toMatch(/Compare|Roll back|Edit rules/);
  });
- it("shows the stage models in the shared table with where each model comes from", async () => {
-  const view = mount("/app/projects/payments?tab=how-we-work&view=models");
-  const table = await screen.findByRole("table", { name: "Stage models" });
-  expect(within(table).getAllByText("Opus 5.5").length).toBeGreaterThan(0);
+ it("shows each step's model on its card and in the open step, read-only, with where it comes from", async () => {
+  const view = mount("/app/projects/payments?tab=how-we-work&step=plan");
+  const rail = await screen.findByRole("navigation", { name: "Steps of a task" });
+  expect((await within(rail).findAllByText("Opus 5.5")).length).toBeGreaterThan(0);
   expect(view.container.textContent).not.toContain("anthropic/");
-  expect(within(table).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["Stage", "Model in force", "Comes from"]);
-  expect(within(table).getAllByText("Rovara default").length).toBeGreaterThan(0);
-  expect(within(table).getByText("No model for this step.")).toBeTruthy();
-  expect(view.container.querySelectorAll("table button,table input,table form")).toHaveLength(0);
+  const panel = (await screen.findByRole("heading", { name: "2 · Plan" })).closest("section")!;
+  expect(await within(panel).findByText("Opus 5.5")).toBeTruthy();
+  expect(within(panel.querySelector<HTMLElement>(".hww-model")!).getByText("Rovara default")).toBeTruthy();
+  expect(within(rail).getByText("Your commands", { exact: true })).toBeTruthy();
+  expect(view.container.querySelectorAll(".hww-panel input,.hww-panel select,.hww-panel textarea,.hww-panel form")).toHaveLength(0);
  });
  it("leaves out the process facts this read does not report instead of saying 'can't tell yet'", async () => {
   const view = mount();

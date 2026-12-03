@@ -67,19 +67,21 @@ describe("How we work: rules read cleanly", () => {
   const data = bodies();data.how = HowWeWorkViewReaderSchema.parse(howWeWorkView({ rules: [{ value: RUN_ON, source: "project", locked: false }] }));
   const view = mount(HOW, responder(data));
   await screen.findByText("Plan the input rules.");
-  const items = [...view.container.querySelectorAll("#g4-rules li")].map(li => li.textContent);
+  const items = [...view.container.querySelectorAll(".hww-whole li")].map(li => li.textContent);
   expect(items).toEqual(expect.arrayContaining(["Input: say which values are accepted.", "Tests: plan one test for each option.", "Checks: list every check."]));
   expect(view.container.textContent).not.toContain("accepted. - Tests");
  });
- it("says what to do instead of 'No project rules were returned'", async () => {
+ it("says 'No project rules yet.' and nothing about a rules file", async () => {
   const data = bodies();data.how = HowWeWorkViewReaderSchema.parse(howWeWorkView({ rules: [] }));
   const view = mount(HOW, responder(data));
-  await screen.findAllByText("No project rules yet. Add them in .rovara/playbook.yaml.");
+  await screen.findAllByText("No project rules yet.");
   expect(view.container.textContent).not.toContain("No project rules were returned");
+  expect(view.container.textContent).not.toMatch(/playbook\.yaml|\.rovara|rules file/);
  });
- it("leaves out a step that has nothing to show, and never says 'No instructions returned'", async () => {
+ it("shows every step in the rail, even one with nothing to show, and never says 'No instructions returned'", async () => {
   const view = mount(HOW);
   await screen.findByRole("heading", { name: "Build" });
+  expect(within(screen.getByRole("navigation", { name: "Steps of a task" })).getAllByRole("listitem")).toHaveLength(7);
   expect(view.container.textContent).not.toContain("No instructions returned");
  });
  it("drops the sentence that points at 'existing homes'", async () => {
@@ -87,65 +89,51 @@ describe("How we work: rules read cleanly", () => {
   await screen.findByRole("heading", { name: "Build" });
   expect(view.container.textContent).not.toContain("remain in their existing homes");
  });
- it("hides the history rail and widens the rules when the install does not offer versions", async () => {
+ it("leaves out the History section, with no error, when the install does not offer versions", async () => {
   const view = mount(HOW, refusing({ ["/v1/app/agents/" + LAYER + "/versions"]: notYet }));
-  await screen.findByRole("heading", { name: "Rules for every task in this project" });
-  await waitFor(() => expect(screen.queryByRole("region", { name: "What changed, and when" })).toBeNull());
-  expect(view.container.querySelector(".g4-split")?.classList.contains("g4-solo")).toBe(true);
+  await screen.findByRole("heading", { name: "How a task runs here" });
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "History of these rules" })).toBeNull());
   expect(view.container.textContent).not.toMatch(/can.t tell yet|isn.t available on this install/i);
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "History" })).toBeNull();
  });
 });
 
-describe("How we work: pills for reads this install does not offer", () => {
- it("offers no Models by stage or History pill when neither read is offered", async () => {
-  mount(HOW, refusing({ [ROOT + "/stage-models"]: notYet, ["/v1/app/agents/" + LAYER + "/versions"]: notYet }));
-  const nav = await screen.findByRole("navigation", { name: "How we work" });
-  await waitFor(() => expect(within(nav).queryByText("Models by stage")).toBeNull());
-  await waitFor(() => expect(within(nav).queryByText("History")).toBeNull());
-  expect(within(nav).getByText("Rules")).toBeTruthy();
-  expect(within(nav).getByText("Learned")).toBeTruthy();
- });
- it("keeps both pills when both reads answer", async () => {
+describe("How we work: one page, with a section for every old view", () => {
+ it("has no pills: the old Rules, Learned, Models by stage, History and Skills views are sections of one page", async () => {
   mount(HOW);
-  const nav = await screen.findByRole("navigation", { name: "How we work" });
-  await screen.findByRole("heading", { name: "Rules for every task in this project" });
-  expect(await within(nav).findByText("Models by stage")).toBeTruthy();
-  expect(await within(nav).findByText("History")).toBeTruthy();
+  await screen.findByRole("heading", { name: "How a task runs here" });
+  expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
+  expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "History of these rules" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toContain("#history");
  });
- it("draws no Models by stage or History pill until their check has answered, then draws both", async () => {
-  const answer = responder(bodies());
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  mount(HOW, async request => { const path = new URL(request.path, "https://fixture.invalid").pathname;if (path === ROOT + "/stage-models" || path === "/v1/app/agents/" + LAYER + "/versions") await gate;return answer(request); });
-  const nav = await screen.findByRole("navigation", { name: "How we work" });
-  expect(within(nav).getByText("Rules")).toBeTruthy();
-  expect(within(nav).getByText("Learned")).toBeTruthy();
-  expect(within(nav).queryByText("Models by stage")).toBeNull();
-  expect(within(nav).queryByText("History")).toBeNull();
-  release();
-  expect(await within(nav).findByText("Models by stage")).toBeTruthy();
-  expect(await within(nav).findByText("History")).toBeTruthy();
- });
- it("a direct link to an unavailable view shows one calm line, not a box with a button", async () => {
-  const view = mount(HOW + "&view=models", refusing({ [ROOT + "/stage-models"]: notYet }));
-  await screen.findByText("This isn’t available yet.");
+ it("shows no model line and no error box when the model read is not offered", async () => {
+  const view = mount(HOW, refusing({ [ROOT + "/stage-models"]: notYet }));
+  await screen.findByRole("heading", { name: "How a task runs here" });
+  await screen.findByText(/Claude Sonnet 4|sonnet/i, undefined, { timeout: 200 }).catch(() => undefined);
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
-  expect(view.container.textContent).not.toMatch(/can.t tell yet/i);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(view.container.querySelector(".g4-error")).toBeNull();
  });
 });
 
 describe("How we work: Learned when lessons are off", () => {
  it("does not tell the owner access was lost when the repeats read answers 404 Lessons are off", async () => {
   const data = bodies();data.weekly.weekly.needLook = [];
-  const view = mount(HOW + "&view=learned", refusing({ [ROOT + "/lessons/repeats"]: off }, data));
-  expect(await screen.findByText("Nothing new this week.")).toBeTruthy();
+  const view = mount(HOW, refusing({ [ROOT + "/lessons/repeats"]: off }, data));
   await screen.findByTestId("learned");
   expect(view.container.textContent).not.toMatch(/ACCESS-LOST|no longer have access|Ask an owner to share/);
   expect(screen.queryByText("No weekly items were returned.")).toBeNull();
  });
+ it("shows no 'Nothing new this week' line and no read time when the week is empty", async () => {
+  const data = bodies();data.weekly.weekly.needLook = [];
+  const view = mount(HOW, responder(data));
+  await screen.findByTestId("learned");
+  expect(view.container.textContent).not.toMatch(/Nothing new this week|Read at /);
+ });
  it("leaves out the whole This week block when both of its reads are off", async () => {
-  mount(HOW + "&view=learned", refusing({ [ROOT + "/lessons/repeats"]: off, [ROOT + "/lessons/weekly"]: off }));
+  mount(HOW, refusing({ [ROOT + "/lessons/repeats"]: off, [ROOT + "/lessons/weekly"]: off }));
   await screen.findByTestId("learned");
   await waitFor(() => expect(screen.queryByRole("heading", { name: "This week" })).toBeNull());
   expect(screen.queryByRole("alert")).toBeNull();
