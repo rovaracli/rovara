@@ -16,6 +16,8 @@ export const CONNECTION_NOT_CONFIRMED = "Rovara still shows the same settings as
 export const CONNECTION_NOT_CONFIRMED_SHORT = "Not confirmed. The settings shown are current. If they look right, choose Continue with these settings.";
 /** Said when the answer to a key change never arrived: the change may or may not have been saved. */
 export const CONNECTION_NO_ANSWER = "Rovara didn't get an answer, so it can't tell whether the new key was saved.";
+/** The same, for a removal. */
+export const CONNECTION_NO_ANSWER_REMOVED = "Rovara didn't get an answer, so it can't tell whether the key was removed.";
 const NOT_OBSERVED = "The connection change hasn't been confirmed. Check the current settings.";
 const ACCESS_CHANGED = "Company access changed. Reload to check access.";
 // Cloud's connection routes map only these pre-write refusals (learning-ai-routes.ts,
@@ -99,7 +101,10 @@ export function useConnectionChange<T>({ path, readPath, reader, revision, revis
    if (isCsrfFailure(error) || isConnectionRefusal(error, path)) { host.storage.set(key, ""); setHeld(false); }
    // Past the point of sending, a lost or unreadable answer leaves the key's fate unknown: say that, not "try again" (the buttons are paused).
    const unknownOutcome = persisted && !(isCsrfFailure(error) || isConnectionRefusal(error, path)) && !(error instanceof Error && error.message === NOT_OBSERVED);
-   setNotice({ ok: false, text: unknownOutcome ? CONNECTION_NO_ANSWER : error instanceof Error ? error.message : "Couldn't save that. Check the connection." });
+   // Rovara DID answer with a reason of its own (a coded error): show it, never "didn't get an answer". The hold stays, since a failed answer may still follow a saved change.
+   const answered = unknownOutcome && error instanceof ApiError && error.status >= 400 && error.code !== "REQUEST_FAILED";
+   const none = method === "DELETE" ? CONNECTION_NO_ANSWER_REMOVED : CONNECTION_NO_ANSWER;
+   setNotice({ ok: false, text: answered ? `${error.message} Check the connection to see whether the key was ${method === "DELETE" ? "removed" : "saved"}.` : unknownOutcome ? none : error instanceof Error ? error.message : "Couldn't save that. Check the connection." });
    return false;
   } finally { running.current = false; setBusy(false); }
  }
