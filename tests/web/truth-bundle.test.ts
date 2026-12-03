@@ -58,6 +58,15 @@ it("the header shows the linked Slack channel from the existing route (name for 
  f.unmount();
 });
 
+it("an editor sees the name the read carries, and #<id> (never blank) when the list does not hold the channel", async () => {
+ const named = project({ slack: request => request.path.startsWith("/v1/app/slack/channels") ? ok({ channels: [] }) : ok({ connected: true, channels: [{ id: "C0123ABCD", name: "from-read" }] }) });
+ await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("Slack #from-read"));
+ named.unmount();
+ const missing = project({ slack: request => request.path.startsWith("/v1/app/slack/channels") ? ok({ channels: [{ id: "C0999ZZZZ", name: "other", isPrivate: false }] }) : ok({ connected: true, channels: [{ id: "C0123ABCD" }] }) });
+ await waitFor(() => expect(screen.getByTestId("project-slack-channel").textContent).toBe("Slack #C0123ABCD"));
+ missing.unmount();
+});
+
 it("a person who cannot edit sees that a channel is linked, never its raw id", async () => {
  const f = project({ overview: projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }), slack: () => ok({ connected: true, channels: [{ id: "C0123ABCD" }] }) });
  expect((await screen.findByTestId("project-slack-channel")).textContent).toBe("A linked Slack channel");

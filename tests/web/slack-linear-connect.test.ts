@@ -12,7 +12,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { AddToSlackStep, SlackConnectResult } from "../../packages/ui/src/screens/connect/SlackConnect.js";
 import { LinearConnectButton, LinearConnectResult } from "../../packages/ui/src/screens/connect/LinearConnect.js";
-import { SlackChannelRow } from "../../packages/ui/src/screens/connect/SlackChannelRow.js";
+import { SlackChannelRow, pastedChannelId } from "../../packages/ui/src/screens/connect/SlackChannelRow.js";
 import { LinearTeamRow } from "../../packages/ui/src/screens/connect/LinearTeamRow.js";
 import { isLinearAuthorizeUrl, isSlackAuthorizeUrl } from "../../packages/ui/src/text/links.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -27,7 +27,7 @@ const linearUrl = (redirect = `${APP}/api/connect/linear/callback`, actor = "app
 type Answer = { status: number; body: unknown };
 const err = (status: number, code: string, message: string): Answer => ({ status, body: { error: { code, message } } });
 
-function setup(node: ReactNode, answers: Record<string, Answer | ((request: ApiRequest) => Answer)>, path = "/app/onboard") {
+function setup(node: ReactNode, answers: Record<string, Answer | ((request: ApiRequest) => Answer | Promise<Answer>)>, path = "/app/onboard") {
  const f = fakeHost(async request => {
   const path = request.path.split("?", 1)[0]!;
   const found = answers[`${request.method} ${path}`] ?? answers[path];
@@ -195,6 +195,113 @@ it("links a private channel after /invite and Check, then changes and removes it
  expect((await screen.findByTestId("slack-channel-note")).textContent).toContain("Channel removed.");
  expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method === "PUT").map(r => r.body)).toEqual([{ channelId: "GSECRET01" }, { channelId: "CWEB00001" }]);
  f.close();
+});
+
+/** A channel list of `pages` pages, each holding `per` channels named `<prefix><n>`, with `extra` added to a page (by index); the cursor is "p<n>". */
+const pagedChannels = (pages: Array<Array<{ id: string; name: string; isPrivate?: boolean }>>) => (r: ApiRequest): Answer => {
+ const cursor = new URL(r.path, "https://x.example").searchParams.get("cursor"), index = cursor === null ? 0 : Number(cursor.slice(1));
+ return { status: 200, body: { channels: pages[index]!.map(c => ({ isPrivate: false, ...c })), ...(index + 1 < pages.length ? { nextCursor: `p${index + 1}` } : {}) } };
+};
+const pickerAnswers = (pages: Parameters<typeof pagedChannels>[0], linked: string[] = []) => ({
+ "/v1/app/projects/web/slack/channel": (r: ApiRequest): Answer => {
+  if (r.method === "GET") return { status: 200, body: { connected: true, channels: linked.map(id => ({ id })) } };
+  const id = (r.body as { channelId: string }).channelId, name = pages.flat().find(c => c.id === id)?.name ?? "pasted-room";
+  linked.length = 0;linked.push(id);return { status: 200, body: { status: "linked", channel: { id, name, isPrivate: false }, alreadyLinked: false, replaced: [] } };
+ },
+ "/v1/app/slack/channels": pagedChannels(pages),
+});
+const optionValues = (select: HTMLSelectElement) => [...select.options].map(o => o.value).filter(Boolean);
+
+it("More channels appends the next page to the list; it never replaces it", async () => {
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }, { id: "CAAA00002", name: "beta" }], [{ id: "CBBB00001", name: "gamma" }], [{ id: "CCCC00001", name: "delta" }]]));
+ const picker = await screen.findByTestId("slack-channel-picker"), select = picker.querySelector("select")!;
+ expect(optionValues(select)).toEqual(["CAAA00001", "CAAA00002"]);
+ fireEvent.click(screen.getByTestId("slack-channels-more"));
+ await waitFor(() => expect(optionValues(select)).toEqual(["CAAA00001", "CAAA00002", "CBBB00001"]));
+ fireEvent.click(screen.getByTestId("slack-channels-more"));
+ await waitFor(() => expect(optionValues(select)).toEqual(["CAAA00001", "CAAA00002", "CBBB00001", "CCCC00001"]));
+ expect(screen.queryByTestId("slack-channels-more")).toBeNull();
+ expect(f.calls("/v1/app/slack/channels").map(r => new URL(r.path, "https://x.example").searchParams.get("cursor"))).toEqual([null, "p1", "p2"]);
+ f.close();
+});
+
+it("the search box filters loaded channels and keeps loading pages until one matches", async () => {
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }], [{ id: "CBBB00001", name: "beta" }], [{ id: "GCCC00001", name: "payments-private", isPrivate: true }, { id: "CDDD00001", name: "payments-dev" }], [{ id: "CEEE00001", name: "late" }]]));
+ const picker = await screen.findByTestId("slack-channel-picker"), select = picker.querySelector("select")!;
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "PAYMENTS" } });
+ await waitFor(() => expect(optionValues(select)).toEqual(["GCCC00001", "CDDD00001"]));
+ // It stopped at the page that matched: the fourth page was not read.
+ expect(f.calls("/v1/app/slack/channels")).toHaveLength(3);
+ expect(screen.queryByTestId("slack-channels-loading")).toBeNull();
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "#late" } });
+ await waitFor(() => expect(optionValues(select)).toEqual(["CEEE00001"]));
+ expect(f.calls("/v1/app/slack/channels")).toHaveLength(4);
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "nothing-like-this" } });
+ expect((await screen.findByTestId("slack-channels-no-match")).textContent).toContain("No channel named nothing-like-this");
+ expect(optionValues(select)).toEqual([]);
+ expect(screen.queryByTestId("slack-channels-more")).toBeNull();
+ f.close();
+});
+
+it("shows 'Loading more…' while a search is reading pages", async () => {
+ let release: () => void = () => undefined;
+ const gate = new Promise<void>(resolve => { release = resolve; });
+ const answers = pickerAnswers([[{ id: "CAAA00001", name: "alpha" }], [{ id: "CBBB00001", name: "beta" }]]), list = answers["/v1/app/slack/channels"];
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), { ...answers, "/v1/app/slack/channels": async (r: ApiRequest) => { if (new URL(r.path, "https://x.example").searchParams.has("cursor")) await gate;return list(r); } });
+ const picker = await screen.findByTestId("slack-channel-picker");
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "beta" } });
+ expect((await screen.findByTestId("slack-channels-loading")).textContent).toBe("Loading more…");
+ release();
+ await waitFor(() => expect(optionValues(picker.querySelector("select")!)).toEqual(["CBBB00001"]));
+ expect(screen.queryByTestId("slack-channels-loading")).toBeNull();
+ f.close();
+});
+
+it("a pasted channel id or Slack link picks that channel, and the link answer names it", async () => {
+ const linked: string[] = [];
+ const f = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }]], linked));
+ await screen.findByTestId("slack-channel-picker");
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "https://team.slack.com/archives/C0PASTE99?thread_ts=1" } });
+ fireEvent.click(await screen.findByTestId("slack-channel-use-id"));
+ expect((screen.getByTestId("slack-channel-picker").querySelector("select") as HTMLSelectElement).value).toBe("C0PASTE99");
+ expect((screen.getByTestId("slack-channel-picker").querySelector("select") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("#C0PASTE99");
+ // Pasting is not a link: nothing is sent until "Link channel" is pressed.
+ expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method !== "GET")).toHaveLength(0);
+ fireEvent.click(screen.getByTestId("slack-channel-link"));
+ expect((await screen.findByTestId("slack-channel-linked")).textContent).toBe("Linked to #pasted-room.");
+ expect(f.calls("/v1/app/projects/web/slack/channel").filter(r => r.method === "PUT").map(r => r.body)).toEqual([{ channelId: "C0PASTE99" }]);
+ f.close();
+ const g = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }]]));
+ await screen.findByTestId("slack-channel-picker");
+ fireEvent.change(screen.getByTestId("slack-channel-search"), { target: { value: "CAAA00001" } });
+ expect((await screen.findByTestId("slack-channel-use-id")).textContent).toBe("Use #alpha");
+ g.close();
+});
+
+it("pastedChannelId reads a bare id or a Slack channel link, and nothing else", () => {
+ expect(pastedChannelId(" C0123ABCD ")).toBe("C0123ABCD");
+ expect(pastedChannelId("GPRIV0001")).toBe("GPRIV0001");
+ expect(pastedChannelId("https://team.slack.com/archives/C0123ABCD")).toBe("C0123ABCD");
+ expect(pastedChannelId("https://team.slack.com/archives/C0123ABCD/p1700000000000100")).toBe("C0123ABCD");
+ for (const no of ["general", "payments", "c0123abcd", "CX", "http://team.slack.com/archives/C0123ABCD", "see https://team.slack.com/archives/C0123ABCD", ""]) expect(pastedChannelId(no), no).toBeUndefined();
+});
+
+it("the linked channel's name: the read's name, then the list, and #<id> when neither has it (never blank)", async () => {
+ const named = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), { "/v1/app/projects/web/slack/channel": { status: 200, body: { connected: true, channels: [{ id: "CAAA00009", name: "from-read" }] } } });
+ expect((await screen.findByTestId("slack-channel-linked")).textContent).toBe("Linked to #from-read.");
+ expect(named.calls("/v1/app/slack/channels")).toHaveLength(0);
+ named.close();
+ const listed = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }], [{ id: "CAAA00009", name: "on-page-two" }]], ["CAAA00009"]));
+ await waitFor(() => expect(screen.getByTestId("slack-channel-linked").textContent).toBe("Linked to #on-page-two."));
+ listed.close();
+ const missing = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), pickerAnswers([[{ id: "CAAA00001", name: "alpha" }]], ["CAAA00009"]));
+ await waitFor(() => expect(missing.calls("/v1/app/slack/channels")).toHaveLength(1));
+ await waitFor(() => expect(screen.getByTestId("slack-channel-linked").textContent).toBe("Linked to #CAAA00009."));
+ expect(screen.getByTestId("slack-channel-linked").textContent).not.toMatch(/Linked to \.|\(\)/u);
+ missing.close();
+ const refused = setup(h(SlackChannelRow, { project: "web", mode: "settings", canEdit: true }), { "/v1/app/projects/web/slack/channel": { status: 200, body: { connected: true, channels: [{ id: "CAAA00009" }] } }, "/v1/app/slack/channels": err(403, "FORBIDDEN", "no") });
+ await waitFor(() => expect(screen.getByTestId("slack-channel-linked").textContent).toBe("Linked to #CAAA00009."));
+ refused.close();
 });
 
 // The date is shown in the viewer's own time zone, as every time in the app is.

@@ -47,6 +47,8 @@ function world() {
   const states = new Map<string, { token: string; spent: boolean; provider: string }>();
   // Per company: its workspace, its links (channel -> project), its Linear workspace and team picks.
   const slackOf = new Map<string, { teamId: string; teamName: string }>();
+  /** Names Code's project-channel read carries for a channel id (a Code that sends them). */
+  const readNames = new Map<string, unknown>();
   const links = new Map<string, Map<string, string>>([[A, new Map()], [B, new Map()]]);
   const linearOf = new Map<string, { id: string; name: string; urlKey: string }>();
   const picks = new Map<string, Map<string, string>>([[A, new Map()], [B, new Map()]]);
@@ -133,7 +135,7 @@ function world() {
       if (!projectOk(project)) return respond(404, { error: { code: "NOT_FOUND", message: "project not found" } });
       const linked = links.get(company)!;
       const ws = slackOf.get(company);
-      if (method === "GET") return respond(200, { workspace: ws === undefined ? null : { teamId: ws.teamId }, channels: [...linked].filter(([, proj]) => proj === project).map(([channelId]) => ({ channelId })) });
+      if (method === "GET") return respond(200, { workspace: ws === undefined ? null : { teamId: ws.teamId }, channels: [...linked].filter(([, proj]) => proj === project).map(([channelId]) => ({ channelId, ...(readNames.has(channelId) ? { name: readNames.get(channelId) } : {}) })) });
       if (!isAdmin) return forbidden(SLACK_WORDS.linkNotAllowed);
       if (ws === undefined) return notConnected();
       if (method === "DELETE") {
@@ -238,7 +240,7 @@ function world() {
     return { status: answer.status, location: answer.headers.location, setCookie: answer.headers["set-cookie"], body: answer.body };
   };
   const codeCalls = (path: string) => calls.filter((call) => call.path === path);
-  return { raw, api, signIn, start, callback, calls, codeCalls, logs, pendingWrites, put, overrides, slackOf, links, linearOf, picks, sessions, advance: (ms: number) => { clock += ms; } };
+  return { raw, api, signIn, start, callback, calls, codeCalls, logs, pendingWrites, put, overrides, slackOf, readNames, links, linearOf, picks, sessions, advance: (ms: number) => { clock += ms; } };
 }
 
 const SLACK_COMPLETE = "/v1/dev/company/slack/install/complete";
@@ -586,6 +588,19 @@ describe("the Slack channel picker and a project's channel", () => {
       expect((await w.api(nova, "GET", `/slack/channels${search}`)).status, search).toBeGreaterThanOrEqual(400);
     }
     expect(w.codeCalls("/v1/dev/company/slack/channels")).toEqual([]);
+  });
+
+  it("passes on a channel's name from Code's project-channel read when it is a valid one, and drops anything else", async () => {
+    const w = world();
+    w.slackOf.set(A, { teamId: "TNOVA1", teamName: "Acme" });
+    const nova = await w.signIn(NOVA);
+    await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CWEB00001" });
+    w.readNames.set("CWEB00001", "web-dev");
+    expect((await w.api(nova, "GET", "/projects/web/slack/channel")).body).toEqual({ connected: true, channels: [{ id: "CWEB00001", name: "web-dev" }] });
+    for (const bad of ["", "<b>x</b>", "x".repeat(81), 7, null]) {
+      w.readNames.set("CWEB00001", bad);
+      expect((await w.api(nova, "GET", "/projects/web/slack/channel")).body, JSON.stringify(bad)).toEqual({ connected: true, channels: [{ id: "CWEB00001" }] });
+    }
   });
 
   it("links (or asks for the /invite), checks, changes and unlinks a project's channel with fixed words", async () => {

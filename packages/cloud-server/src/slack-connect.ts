@@ -157,12 +157,14 @@ function channelView(value: unknown): { id: string; name: string; isPrivate: boo
 }
 
 /** A linked channel as the project's read keeps it: the id, and for a shared one who confirmed it (a display name) and when (a timestamp). A mark that does not read is dropped, never passed on. */
-function linkedChannelView(row: unknown): { id: string; shared?: true; confirmedAt?: string; confirmedByName?: string } | undefined {
+function linkedChannelView(row: unknown): { id: string; name?: string; shared?: true; confirmedAt?: string; confirmedByName?: string } | undefined {
   if (!isObject(row) || typeof row.channelId !== "string" || !SLACK_CHANNEL.test(row.channelId)) return undefined;
-  if (row.shared !== true) return { id: row.channelId };
+  // The channel's own name too, once Code's read sends it (the same words check as the channel list's); a name that does not read is dropped.
+  const channelName = typeof row.name === "string" && CHANNEL_NAME.test(row.name) ? { name: row.name } : {};
+  if (row.shared !== true) return { id: row.channelId, ...channelName };
   const name = displayName(row.confirmedByName, 100);
   const at = typeof row.confirmedAt === "string" && ISO_TIME.test(row.confirmedAt) && Number.isFinite(Date.parse(row.confirmedAt)) ? row.confirmedAt : undefined;
-  return { id: row.channelId, shared: true, ...(at === undefined ? {} : { confirmedAt: at }), ...(name === undefined ? {} : { confirmedByName: name }) };
+  return { id: row.channelId, ...channelName, shared: true, ...(at === undefined ? {} : { confirmedAt: at }), ...(name === undefined ? {} : { confirmedByName: name }) };
 }
 
 const unreadable = () => connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);
@@ -315,7 +317,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
       });
     },
 
-    /** GET /v1/app/projects/{p}/slack/channel: the project's channel ids, and whether the company has a workspace connected. */
+    /** GET /v1/app/projects/{p}/slack/channel: the project's channel ids (and names, when Code sends them), and whether the company has a workspace connected. */
     async projectChannel(session: CodeSession, project: string): Promise<ConnectAnswer> {
       if (!PROJECT_NAME.test(project)) return badProject();
       return ask(session, projectPath(project), {}, channelRefusal, (answer) => {
