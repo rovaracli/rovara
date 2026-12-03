@@ -69,6 +69,7 @@ import { csrfFailure, talkQuestion, talkQuestionRefused, talkScope, talkRead, ta
 import { TalkTimelineReadRecoveryView } from "./TalkTimelineReadRecoveryView.js";
 import { TalkPlanChangeHandoffView } from "./TalkPlanChangeHandoffView.js";
 import { TalkOutcomeView } from "./TalkOutcomeView.js";
+import { cutAtWord, TITLE_TAB_MAX } from "../../text/title-words.js";
 import "./session.css";
 import "./task-page.css";
 /** How often a task with no Cloud session reads its plan, proof and activity again. */
@@ -134,7 +135,7 @@ function TaskPageContents() {
  const planChange: PlanChangeFrameFacts | undefined = instruction === undefined || planRead.data === undefined ? undefined : { version: planRead.data.version, headline: planRead.data.headline, checks: planRead.data.checks, estimate: planRead.data.estimate, taskCount: planRead.data.tasks.length, instruction: { name: instruction.author.name, at: instruction.createdAt, text: instruction.text } };
  const shown = row !== undefined || session !== undefined;
  useEffect(() => { if (shown) root.current?.querySelector<HTMLElement>("h1")?.focus(); }, [shown]);
- useEffect(() => { if (title === undefined) return;host.setTitle?.(visibleText(title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, title]);
+ useEffect(() => { if (title === undefined) return;host.setTitle?.(visibleText(cutAtWord(title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, title]);
  useEffect(() => { if (!ready || sessionId === undefined) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(sessionId);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, sessionId, query, ready]);
  useEffect(() => {
  if (!visible || !ready || sessionId === undefined) return;let active = true, writing = false;

@@ -44,6 +44,7 @@ import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLi
 import { messageParts, plainEventText, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
+import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
 import "./session-stream.css";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
@@ -77,7 +78,7 @@ function SessionStream({ id }: { id: string }) {
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const wide = useMediaQuery("(min-width: 1180px)", false, { getInitialValueInEffect: false });
  const active = session !== undefined && ACTIVE.has(session.status);
- useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(session.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
+ useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(session.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
  // A live notice can be missed: while the agent works and the page is in view, new lines and the session are asked for again now and then.
  useEffect(() => {

@@ -1,5 +1,7 @@
 /** How many characters a task title shows in a list row before it is cut (the row's own ellipsis stays as a safety for a narrow screen). */
 export const TITLE_ROW_MAX = 80;
+/** How many characters the page header and the browser tab show of a task title before it is cut at a word. */
+export const TITLE_HEADER_MAX = 100, TITLE_TAB_MAX = 60;
 
 /**
  * A title cut for a list row at the end of a whole word, with an ellipsis: "Add the retry logic to the payment webhook handler" cut at 30 reads "Add the retry logic to the…".
