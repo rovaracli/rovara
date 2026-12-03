@@ -21,17 +21,18 @@ const synth = (environmentName: string, productAi?: boolean) => Template.fromSta
   // DEC 254zzz520: production with product AI names its kinds (the release pipeline passes "openai").
   ...(environmentName === "production" && productAi === true ? { aiSourceKinds: "openai" } : {}),
 })).toJSON() as { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }>; Parameters: Record<string, unknown>; Outputs: Record<string, unknown> };
+// 2026-12-03 (aws-cdk-lib 2.278.0): every pinned digest below was recomputed. The ONLY change in these templates is two library-owned asset keys: the AWS CLI layer zip (98f62bef... -> fa8e14e7...) and the BucketDeployment handler zip (35328da1... -> a12efc82...). With those two keys mapped back, the previous digests (06021826.../e82fdcba... METER_READ, ae8e407d.../67347f50... BEFORE, db67fcbb.../2520e7cd... BEFORE_CONDITION_CHECK) reproduce exactly.
 /** The Cloud web templates at cloud/next d7d1edbb8, before this change (same stand-in app and code): SHA-256 of their JSON. */
 // 2026-11-17 (role boundary): the one other change is the BucketDeployment function's own log group (AppFilesLogs, cloud-web.ts):
 // with that line removed these were f01b90f0... (production) and bfcde946... (staging), the hashes from d7d1edbb8.
-const BEFORE_CONDITION_CHECK = { production: "db67fcbbc888b0f1d83f7fa6f6fd9796c1dd0f0ab90452a75121897886898dbf", staging: "2520e7cd7500cad24785df29bfcb000c1a1839f9fbf9d75574dbab9b44cbed85" };
+const BEFORE_CONDITION_CHECK = { production: "6d9be016db625f843fc3f018b58caa193cdbae0e2370652f33250b77a33092bd", staging: "c63267aab97e35a06f3e59e934418c77211b59f9881b1170c53c66576e8170c3" };
 // DEC 254zzz27: only ConditionCheckItem was added to the Companies-table grant; the test below proves the old digests too.
-const BEFORE = { production: "ae8e407d00367b254cbb58aed6a81396aac3fcedced39c3c44749eb9a4caab55", staging: "67347f5063fa512907cdaac2a1f73d6598c269d10c479b3a249733b084e6ec03" };
+const BEFORE = { production: "d0fbbe7355edbab48fb83bfc9670c414b21ba4224b888772d0dc52a7a4bc6ff1", staging: "dd86165fbea9f22c0cfb46d23cdd2e7bf2d7d4c91f77c24b2b9687da39c3ed90" };
 // cp-iam + live switches: full merged templates, INCLUDING the boundary. Removing only the meter changes restores BEFORE.
 // GatewayMeterTableName optional (empty default, the env variable only when set) for an install with no gateway.
 // Owner 2026-12-01: plus the ProductMeter read (GatewayProductMeterTableName, its variable and the two GetItem grants); withoutMeterRead takes them out again, and the digest BEFORE below still holds. Before it: b43beba1... (production) and 0c49e4f9... (staging).
 // Owner 2026-11-19: plus Cloud's own name (withoutCustomDomain below takes it out again); before it, 9a1d27ac... (production) and 1ce02d6d... (staging).
-const METER_READ = { production: "06021826a342ec141f67cdf24292d0eddfcd34a7e484dcf95ac2e2c40bdac317", staging: "e82fdcbaed911fc213c6d1b4c41e658fb33fa498717ce0b4ec1b78083e4c43f7" };
+const METER_READ = { production: "84c2a126daf4e64395007bbe535a32d5821510557b9f15e2a17778b8cf6d8527", staging: "583cb215269d52a64ad66c242e5e8cc9b7ce07cb0357c2adbad9fa21e0cf24a7" };
 // Less the role boundary (2026-11-17), which every template now carries (tests/contract/cloud-role-boundary.test.ts).
 const sha = (value: Parameters<typeof withoutRoleBoundary>[0]) => createHash("sha256").update(JSON.stringify(withoutRoleBoundary(value))).digest("hex");
 function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof synth> {
