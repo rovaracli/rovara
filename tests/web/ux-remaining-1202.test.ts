@@ -54,3 +54,19 @@ it("TITLE-CUT-1202 cuts a long task title at a word in the page header and the t
  expect(title.charAt(tabTitle.length - 1)).toBe(" ");
  f.close();
 });
+
+// SETUP-REASON-1202: "Setup did not finish; work continues." says why: the failing step when Code serves it, else that no record of the step exists.
+const UNFINISHED = "Setup did not finish; work continues.";
+it("SETUP-REASON-1202 names the failing step beside the unfinished-setup line", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", setupRecheck: UNFINISHED, setupFailure: { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync" } }), { events: [] });
+ expect((await screen.findByTestId("task-setup-evidence")).textContent).toBe(UNFINISHED + " Setup step 9 exit 2.");
+ f.close();
+});
+it("SETUP-REASON-1202 says no step is on record when Code serves none, and adds nothing to the re-check line", async () => {
+ const none = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", setupRecheck: UNFINISHED }), { events: [] });
+ expect((await screen.findByTestId("task-setup-evidence")).textContent).toBe(UNFINISHED + " Rovara has no record of which step stopped it.");
+ none.close();
+ const again = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", setupRecheck: "Rovara checked the project's setup again." }), { events: [] });
+ expect((await screen.findByTestId("task-setup-evidence")).textContent).toBe("Rovara checked the project's setup again.");
+ again.close();
+});

@@ -296,7 +296,6 @@
 /* Rework B: plan decision. Outcome first, then the choices, then one action row; 4e choice rows instead of browser controls. */
 .rv-task-rebuild .rv-plan-handoff-note{max-width:var(--rv-reading-width);margin:0 0 var(--rv-space-4);display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2) var(--rv-space-3);color:var(--rv-text-muted)}
 .rv-task-rebuild .rv-plan-handoff-note strong{color:var(--rv-text)}
-.rv-task-rebuild .rv-plan-handoff-link{display:inline-flex;align-items:center;gap:var(--rv-space-2)}
 .rv-task-rebuild .rv-ds-plan-frame>.rv-decision-frame-body>*{order:5}
 .rv-task-rebuild .rv-ds-plan-frame .rv-decision-outcome{order:1}
 .rv-task-rebuild .rv-ds-plan-frame .rv-decision-summary{order:2}

@@ -47,3 +47,19 @@ export function SetupFailureNotice({ failure }: { failure: SetupFailure }) {
   {failure.outputTail !== undefined && <details><Text component="summary" size="sm" style={{ cursor: "pointer" }}>Show the end of the output</Text><Code block tabIndex={0} aria-label="End of the failed step's output" mt="xs" style={{ maxHeight: "20rem", overflow: "auto", whiteSpace: "pre-wrap" }}>{visibleText(failure.outputTail)}</Code></details>}
  </Alert>;
 }
+
+/** Code's fixed one-line notice when a task's own setup did not finish (contracts `SETUP_UNFINISHED_NOTICE`). */
+export const SETUP_UNFINISHED_LINE = "Setup did not finish; work continues.";
+
+/** Why the unfinished-setup line has no step to name: Code kept no readable record of the failing step. */
+export const SETUP_NO_STEP_WORDS = "Rovara has no record of which step stopped it.";
+
+/**
+ * The one line under the header about the project's setup (Code's `setupRecheck`). The unfinished-setup line alone says nothing about why, so it carries the reason: the failing step when Code served it
+ * (the notice above has the command and its output), else that no record of the step exists.
+ */
+export function SetupLine({ line, failure, testId = "task-setup-evidence" }: { line: string; failure: SetupFailure | undefined; testId?: string }) {
+ const unfinished = line === SETUP_UNFINISHED_LINE;
+ const reason = !unfinished ? undefined : failure === undefined ? SETUP_NO_STEP_WORDS : (failure.stage === "readiness" ? "Test command " : "Setup step ") + failure.step + " " + setupFailureEnding(failure) + ".";
+ return <Text size="sm" c="dimmed" mt={4} mb="sm" role="status" data-testid={testId}><VisibleText text={line} />{reason === undefined ? null : <> <VisibleText text={reason} /></>}</Text>;
+}
