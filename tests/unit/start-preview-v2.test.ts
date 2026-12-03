@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PreviewV2Schema, PreviewRequestV2Schema, TaskStopStartPreviewSchema } from "../../packages/contracts/src/task-stop-start-preview.js";
 import { describe, expect, it, vi } from "vitest";
+import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { START_PREVIEW_ROUTES } from "../../packages/cloud-server/src/start-preview-routes.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
 import { plannedQuoteFixture, quoteFixture } from "../support/start-preview-fixture.js";
@@ -87,7 +88,7 @@ it.each([true, false, null])("accepts and preserves an already restricted Code q
 
 it("pins the mirrored PreviewV2 contract and member boundary", () => {
  const bytes = readFileSync("packages/contracts/src/start-estimates.ts");
- expect(createHash("sha256").update(bytes).digest("hex")).toBe("b426600eeed7ab865ba75dcf658fc93f2a7a857296dc185d3ec72f29388b320c");
+ expect(createHash("sha256").update(bytes).digest("hex")).toBe("1557dfbd2cc3a9139b3282f77901eb0d65c3c115fa471763a2b2dc093fcf2cd1");
  expect(readFileSync("packages/cloud-server/src/start-estimates.ts")).toEqual(bytes);
 });
 
@@ -119,4 +120,43 @@ it("accepts Code's planning-only Full quote, gives an admin the whole quote, and
 it("leaves an older quote (every stage included) as the restricted copy always was", async () => {
  const member = await preview.answer(context({ quoteVersion: 2 }));
  expect((member.body as { options: Array<{ range: { state: string } }> }).options.map(o => o.range.state)).toEqual(["available", "available"]);
+});
+
+// The request word `scopeLabels` (Code PR 1832): the caller says it can read a Full path that prices planning alone. A Code from before it refuses the unknown word, and the same request goes again without it.
+it("reads the scopeLabels request word and the planning scope label", () => {
+ expect(PreviewRequestV2Schema.safeParse({ quoteVersion: 2, inputText: "x", scopeLabels: true }).success).toBe(true);
+ expect(PreviewRequestV2Schema.safeParse({ quoteVersion: 2, scopeLabels: false }).success).toBe(false);
+ const raw = plannedQuoteFixture() as { options: Array<{ scope: string }> };
+ raw.options[1]!.scope = "planning";
+ expect(parsePreviewV2(raw)).toBeDefined();
+ raw.options[1]!.scope = "everything";
+ expect(parsePreviewV2(raw)).toBeUndefined();
+});
+it("sends scopeLabels to Code, and sends the request again without it when an older Code refuses the word", async () => {
+ const raw = plannedQuoteFixture();
+ const c = context({ quoteVersion: 2, inputText: "x", scopeLabels: true }, raw, [{ name: "web" }], "admin");
+ c.jsonMock.mockRejectedValueOnce(new CodeError(400, { error: { code: "INVALID", message: "unknown key scopeLabels" } }));
+ const answer = await preview.answer(c);
+ expect(answer.status).toBe(200);
+ expect(c.jsonMock).toHaveBeenCalledTimes(2);
+ expect((c.jsonMock.mock.calls[0] as unknown[])[2]).toMatchObject({ body: { scopeLabels: true } });
+ expect(((c.jsonMock.mock.calls[1] as unknown[])[2] as { body: object }).body).not.toHaveProperty("scopeLabels");
+});
+it("does not send the request again when it never carried scopeLabels, or when the refusal is not a 400", async () => {
+ const plain = context({ quoteVersion: 2, inputText: "x" }, plannedQuoteFixture(), [{ name: "web" }], "admin");
+ plain.jsonMock.mockRejectedValueOnce(new CodeError(400, {}));
+ expect((await preview.answer(plain)).status).toBe(502);
+ expect(plain.jsonMock).toHaveBeenCalledTimes(1);
+ const asked = context({ quoteVersion: 2, inputText: "x", scopeLabels: true }, plannedQuoteFixture(), [{ name: "web" }], "admin");
+ asked.jsonMock.mockRejectedValueOnce(new CodeError(500, {}));
+ expect((await preview.answer(asked)).status).toBe(502);
+ expect(asked.jsonMock).toHaveBeenCalledTimes(1);
+});
+it("labels a member's planning-only Full path as planning, with no range", async () => {
+ const raw = plannedQuoteFixture() as { options: Array<{ scope: string }> };
+ raw.options[1]!.scope = "planning";
+ const member = await preview.answer(context({ quoteVersion: 2, scopeLabels: true }, raw));
+ const options = (member.body as { options: Array<{ scope: string; range: unknown }> }).options;
+ expect(options[1]).toMatchObject({ scope: "planning", range: { state: "unavailable", reason: "not_applicable" } });
+ expect(options[0]!.scope).toBe("whole_task");
 });

@@ -7,7 +7,7 @@ import { memberPreview } from "@agentx/contracts";
 import { parsePreviewRequestV2, parsePreviewV2, restrictPreviewV2 } from "./start-estimates.js";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
-import type { Route, RouteAnswer } from "./routes.js";
+import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 /** Cloud's own project name pattern (the start preview is answered from the person's project list). */
 const PROJECT_NAME = /^[a-z][a-z0-9-]{0,62}$/u;
@@ -31,6 +31,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const oneOf = (value: unknown, words: readonly string[]): boolean => typeof value === "string" && words.includes(value);
 const exactly = (value: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
 
+/**
+ * Asks Code for the quote. A request that carries `scopeLabels` (the caller reads a Full path that prices planning alone) goes as it is; a Code from before the label refuses the unknown word (400), and the same request then goes without
+ * it, so the quote still comes (its stages say what a Full path covers). Any other answer, or a refusal of a request that never carried the word, is not retried.
+ */
+async function askCodeForQuote(context: Pick<RouteContext, "client" | "session">, project: string, request: NonNullable<ReturnType<typeof parsePreviewRequestV2>>): Promise<unknown> {
+  const path = `/v1/dev/projects/${encodeURIComponent(project)}/start-estimates`;
+  try {
+    return await context.client.json<unknown>(context.session, path, { method: "POST", body: request });
+  } catch (error) {
+    if (request.scopeLabels === true && error instanceof CodeError && error.status === 400) {
+      const { scopeLabels: _label, ...older } = request;
+      void _label;
+      return await context.client.json<unknown>(context.session, path, { method: "POST", body: older });
+    }
+    throw error;
+  }
+}
+
 export const START_PREVIEW_ROUTES: Route[] = [
   {
     method: "POST", path: /^\/projects\/([^/]+)\/start-preview$/u,
@@ -46,7 +64,7 @@ export const START_PREVIEW_ROUTES: Route[] = [
       if (!who.access.projects.some((one) => one.name === project)) return A.projectNotFound;
       if (v2 !== undefined) {
         try {
-          const raw = await context.client.json<unknown>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/start-estimates`, { method: "POST", body: v2 });
+          const raw = await askCodeForQuote(context, project, v2);
           const quote = parsePreviewV2(raw);
           if (quote === undefined || quote.orgId !== who.companyId || quote.project !== project || Date.parse(quote.expiresAt) <= context.now().getTime() || Date.parse(quote.asOf) > context.now().getTime()) return answer(502, "RUNTIME_UNAVAILABLE", "The cost comparison could not be read just now.");
           return { status: 200, body: who.companyRole === "owner" || who.companyRole === "admin" ? quote : memberPreview(restrictPreviewV2(quote), quote) };

@@ -4,9 +4,8 @@ import type { ReadDecision } from "../../../api/decisions.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
-import { isPricedFromPlanText } from "@agentx/contracts/web";
 import { runLimitOf } from "../../../api/plan-pick.js";
-import { approvalCostLine, planPricedCostLines } from "./StreamCostLine.js";
+import { approvalCostLine, planPricedCostLines, pricedFromPlan } from "./StreamCostLine.js";
 
 /** How many claims an approval card lists before "and N more". */
 export const CLAIMS_SHOWN = 3;
@@ -28,10 +27,10 @@ export function ApprovalContext({ session, task, decision }: { session: ReadSess
  const plan = useTaskPlan(wantsClaims ? taskId : undefined);
  if (!APPROVALS.has(kind)) return null;
  const claims = wantsClaims && plan.data !== undefined ? claimLines(plan.data.requirements.map(requirement => requirement.title)) : [];
- // A plan priced from its own plan says so in its card's words ("This plan: ..."): Code's task view drops the flag, so the card is where it is read. Both shapes work: an older Code's card keeps the one "Estimate" line.
+ // A plan priced from its own plan is the task's `runEstimateFromPlan` (its card's words, "This plan: ...", say the same for a Code that does not serve the field yet). Both shapes work: an older Code's card keeps the one "Estimate" line.
  // The card's own choices already state the limit when it has one (`PlanChoices`), so this block adds it only when the card has none: one limit line, never two.
  // Room for the owner's two coming decisions (a plan above $25 says so plainly and only an owner or admin approves it; "Planning needs more than expected" is its own card kind): their words join `planLines` here once Code's shapes are final.
- const fromPlan = kind === "approve_plan" && isPricedFromPlanText(decision.card.next.text);
+ const fromPlan = kind === "approve_plan" && pricedFromPlan(task, decision.card.next.text);
  const planLines = fromPlan ? planPricedCostLines(task?.runEstimate, { highUsd: decision.card.next.costUsd, omitLimit: runLimitOf(decision.card) !== undefined }) : [];
  const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate);
  if (claims.length === 0 && cost === undefined && planLines.length === 0) return null;

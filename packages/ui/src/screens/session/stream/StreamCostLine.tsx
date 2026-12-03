@@ -1,5 +1,5 @@
 import { Text } from "@mantine/core";
-import { estimateWords, limitWords, microsOfUsd, planEstimateWords, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
 
 /** The task's own estimate, as the plan carried it (dollars). */
 export interface CostEstimate { lowUsd?: number | undefined; highUsd?: number | undefined; runLimitUsd?: number | undefined }
@@ -40,6 +40,12 @@ export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostE
  if (limit === undefined && range === undefined) return undefined;
  return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : "limit " + limit].filter(part => part !== undefined).join(" · ");
 }
+
+/**
+ * Whether a task's estimate is the plan's own price for the work still to do (Code PR 1832). The task's `runEstimateFromPlan` says so (it lives beside `runEstimate`, never inside it); the words of Code's own card or plan line
+ * ("This plan: ...") say the same for a Code that does not serve the field yet.
+ */
+export const pricedFromPlan = (task: { runEstimateFromPlan?: true | undefined } | undefined, words: unknown): boolean => task?.runEstimateFromPlan === true || isPricedFromPlanText(words);
 
 /** The limit line on a plan priced from its own plan: what is spent so far plus the up-to figure, which is the limit approving freezes. */
 export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";

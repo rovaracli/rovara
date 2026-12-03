@@ -210,7 +210,7 @@ it("opts in after typing and shows Quick/Full estimates with planning exposure a
   expect(screen.getByText(/Full: usually about \$4.00, up to \$10.00/)).toBeTruthy();
   expect(screen.getAllByText(/not model-priced/).length).toBeGreaterThan(0);
   expect(screen.getByText(/No money is reserved/)).toBeTruthy();
-  expect(previews(f)[0]?.body).toEqual({ quoteVersion: 2, inputText: "Fix it" });
+  expect(previews(f)[0]?.body).toEqual({ quoteVersion: 2, inputText: "Fix it", scopeLabels: true });
   expect(posts(f)).toHaveLength(0);
  } finally { f.close(); }
 });

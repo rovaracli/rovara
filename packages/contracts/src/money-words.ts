@@ -26,3 +26,20 @@ export const PLANNING_REST_LINE = "The rest is priced from the plan, before any 
 export const PLAN_PRICED_MARK = "This plan: ";
 /** Whether a piece of Code's card or plan text carries the plan's own price ("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request"). */
 export const isPricedFromPlanText = (text: unknown): boolean => typeof text === "string" && text.includes(PLAN_PRICED_MARK);
+
+/** A plan whose up-to figure is above this many dollars is approved only by a company owner or admin (Code `PLAN_CONFIRM_ABOVE_USD`, owner decision 2026-12-03). */
+export const PLAN_CONFIRM_ABOVE_USD = 25;
+/** What a plan card refuses a plain approver with (Code `PLAN_NEEDS_ADMIN_WORDS`, a FORBIDDEN answer): shown as it is. */
+export const PLAN_NEEDS_ADMIN_WORDS = "This plan can cost more than $" + String(PLAN_CONFIRM_ABOVE_USD) + ", so only a company owner or admin can approve it. Ask one of them to approve it, or send it back.";
+/** What the card says of such a plan, for a person who may see money (the figure) and for one who may not (the rule alone) (Code `planNeedsAdminWords`). */
+export const planNeedsAdminWords = (showMoney: boolean): string => (showMoney ? "This plan can cost more than $" + String(PLAN_CONFIRM_ABOVE_USD) + ". Only a company owner or admin can approve it." : "This plan is large. Only a company owner or admin can approve it.");
+/** The plan card's chip for it (Code `adminChips`): its label and value. */
+export const WHO_APPROVES_LABEL = "Who approves";
+export const WHO_APPROVES_ADMIN_VALUE = "A company owner or admin";
+
+/** The card a task waits on when its planning used what it was allowed before its plan was approved (Code `PLANNING_MORE_TITLE`, `planningMoreQuestion`). */
+export const PLANNING_MORE_TITLE = "Planning needs more than expected";
+export const planningMoreQuestion = (moreUsd?: number): string => PLANNING_MORE_TITLE + ": allow " + (moreUsd === undefined ? "more" : "up to $" + moreUsd.toFixed(2) + " more") + "?";
+/** The planning card's two buttons (Code `DECISION_LABELS.allowMore` and `closeTask`): Approve adds one planning allowance and goes on; the reject ends the task. */
+export const PLANNING_ALLOW_MORE_LABEL = "Allow more";
+export const PLANNING_CLOSE_TASK_LABEL = "Close task";

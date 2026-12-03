@@ -70,8 +70,8 @@ export { AdminBudgetMicrodollarsSchema, AdminMonthlyBaseLimitSchema, AdminBudget
 // Lane A G1: pure finite stop calculation and exact display; no runtime admission.
 export { calculateTaskStop, TaskStopAdmissionInputSchema, type TaskStopAdmissionInput, TaskStopCalculationInputSchema, TaskStopMicrousdSchema, type TaskStopCalculation, type TaskStopBindingScope } from "./task-stop.js";
 export { UNDER_A_CENT, estimateWords, formatUsdMicrodollars, limitWords, microsOfUsd, spentWords } from "./money-format.js";
-export { PLANNING_REST_LINE, PLAN_PRICED_MARK, isPricedFromPlanText, planEstimateWords, planningEstimateWords } from "./money-words.js";
-export { PLANNED_RANGE_REASON, memberPreview, plannedOnly } from "./plan-priced-quote.js";
+export { PLANNING_ALLOW_MORE_LABEL, PLANNING_CLOSE_TASK_LABEL, PLANNING_MORE_TITLE, PLANNING_REST_LINE, PLAN_CONFIRM_ABOVE_USD, PLAN_NEEDS_ADMIN_WORDS, PLAN_PRICED_MARK, WHO_APPROVES_ADMIN_VALUE, WHO_APPROVES_LABEL, isPricedFromPlanText, planEstimateWords, planNeedsAdminWords, planningEstimateWords, planningMoreQuestion } from "./money-words.js";
+export { memberPreview, plannedOnly } from "./plan-priced-quote.js";
 
 // Lane A G1: current company ceiling read alias; other policy scopes are not loaded.
 export { TaskStopCeilingReadSchema, type TaskStopCeilingRead } from "./task-stop-ceiling.js";

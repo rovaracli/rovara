@@ -4,8 +4,8 @@ import { useAppHost } from "../../host.js";
 import { IconButton } from "../../design/IconButton.js";
 import { Button } from "../../design/Button.js";
 import { Money } from "../../design/Money.js";
-import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, estimateWords, formatMinutes, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords } from "@agentx/contracts/web";
-import { LIMIT_IF_APPROVED_WORDS } from "./stream/StreamCostLine.js";
+import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, estimateWords, formatMinutes, limitWords, microsOfUsd, planEstimateWords } from "@agentx/contracts/web";
+import { LIMIT_IF_APPROVED_WORDS, pricedFromPlan } from "./stream/StreamCostLine.js";
 import type { MarkdownComment } from "../../design/SafeMarkdown.js";
 import { planParts } from "./plan-parts.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -43,9 +43,9 @@ export function PlanTab({ session, task, onComment }: { session: ReadSession; ta
  }
  const one = task.planOneScreen, full = <Suspense fallback={<Skeleton label="Loading the plan" />}><Markdown markdown={workflow.planContent} comments={comments} /></Suspense>;
  const awaiting = workflow.state === "WAITING" && (workflow.stage === "PLAN" || workflow.stage === "PLAN_REVIEW"), review = session.you.owner && awaiting;
- // The plan's own price (`RunEstimate.pricedFromPlan`) is dropped from the task view; the one-screen plan's cost words ("This plan: ...") are where it is read. Before the plan is approved the limit is what approving sets: spent so far plus up to.
+ // The plan's own price is the task's `runEstimateFromPlan` (the one-screen plan's cost words, "This plan: ...", say the same for a Code that does not serve the field yet). Before the plan is approved the limit is what approving sets: spent so far plus up to.
  // The plan above $25 notice (owner or admin approves) will sit beside these lines once Code's decision-item shape is final.
- const fromPlan = isPricedFromPlanText(one?.cost);
+ const fromPlan = pricedFromPlan(task, one?.cost);
  const costWords = estimate === undefined || estimate.highUsd === undefined || Number.isNaN(microsOfUsd(estimate.highUsd)) ? undefined : fromPlan ? planEstimateWords(estimate.lowUsd, estimate.highUsd) : undefined;
  const limitUsd = estimate?.runLimitUsd;
  // The session's own approval page for this plan (Cloud's /v1/app/approve/plan-<session>); Code's task page only when there is none.

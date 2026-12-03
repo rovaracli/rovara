@@ -154,3 +154,18 @@ it("the older quote (every stage included) is not planning only and reads as bef
  expect(quoteCostSummary(quote)).toBe("Quick: usually about $1.00, up to $3.00; Full: usually about $4.00, up to $10.00");
  expect(startUpTo(quote, "full")).toBe("$10.00");
 });
+
+// Code labels the path itself when Cloud asks with `scopeLabels` (Code PR 1832): `scope: "planning"` is read before the stage list is.
+it("the Start quote labelled scope 'planning' reads as planning only, and a labelled member copy keeps no figure", () => {
+ const labelled = plannedQuoteFixture() as { options: Array<{ scope: string; stages: Array<{ included: boolean }> }> };
+ labelled.options[1]!.scope = "planning";
+ const quote = parsePreviewV2(labelled)!;
+ expect(plannedOnly(quote.options[1])).toBe(true);
+ expect(plannedOnly(quote.options[0])).toBe(false);
+ // The label alone is enough: a copy with no stage list (the member's) still reads as planning only.
+ expect(plannedOnly({ ...quote.options[1], stages: [] })).toBe(true);
+ const member = memberPreview(restrictPreviewV2(quote), quote);
+ expect(member.options[1].scope).toBe("planning");
+ expect(member.options[1].range).toEqual({ state: "unavailable", reason: "not_applicable" });
+ expect(quoteCostSummary(member)).toBe("Quick: usually about $1.00, up to $3.00; Full: priced from the plan");
+});
