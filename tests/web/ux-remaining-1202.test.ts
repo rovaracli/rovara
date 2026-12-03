@@ -70,3 +70,23 @@ it("SETUP-REASON-1202 says no step is on record when Code serves none, and adds 
  expect((await screen.findByTestId("task-setup-evidence")).textContent).toBe("Rovara checked the project's setup again.");
  again.close();
 });
+
+// STOPPED-CHECK-1202: a task that stopped after a failed check names the check and its summary at the top, and offers only the page's own actions.
+const CHECK_STOP = { status: "INTERRUPTED", workflow: { ...workspaceWorkflow(), state: "BLOCKED", stage: "VERIFY", blockReason: "a required check failed" }, verificationReport: { reviewOnly: false, passed: [], failed: [{ label: "npm test", summary: "2 tests failed in refund.test.ts" }], notChecked: [], testsAdded: [] } };
+it("STOPPED-CHECK-1202 names the failed check and its summary above the reason, with only real next steps", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["steer", "retry", "close"] } }, CHECK_STOP), { events: [] });
+ const notice = await screen.findByTestId("task-ended-notice");
+ const checks = screen.getByTestId("task-ended-checks");
+ expect(checks.textContent).toContain("This check failed:");
+ expect(checks.textContent).toContain("npm test: 2 tests failed in refund.test.ts");
+ expect(notice.textContent).toContain("A required check failed.");
+ expect(notice.textContent).toContain("You can tell the agent what to change, try this step again, or close the task.");
+ expect(notice.textContent).not.toContain("approve");
+ f.close();
+});
+it("STOPPED-CHECK-1202 without a served failed check the notice is as before", async () => {
+ const f = mount(workspaceFixture({ status: "needs_person", you: { ...workspaceFixture().you, actions: ["retry", "close"] } }, { ...CHECK_STOP, verificationReport: undefined }), { events: [] });
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByTestId("task-ended-checks")).toBeNull();
+ f.close();
+});
