@@ -17,12 +17,15 @@ const problemOf = (error: unknown): string => error instanceof ApiError && error
 
 /** A run's draft for this repository, to review and save (the same parts as a scan: lines and checks with where each came from). */
 export type Proposal = ScanRepoView & { noAutomatedTests?: { looked: string[] } | undefined };
+type ProposedCheck = Proposal["checks"][number];
+/** A check that failed in the run starts unticked: a failing command is not saved unless the person ticks it. Passed and slow checks stay ticked. */
+const failedInRun = (check: ProposedCheck): boolean => (check as { result?: { status?: unknown } }).result?.status === "failed";
 export function InstallEditor({ project, repo, canEdit, disabled, proposal, onSaved, onChanged }: { project: string; repo: EnvironmentRepoView; canEdit: boolean; disabled: boolean; proposal?: Proposal | undefined; onSaved: (revision: number) => void; onChanged: () => void }) {
  const api = useEnvironmentApi(), save = useSaveEnvironment(project);
  // What the person opened: the revision the save is made over, and its checks, which are sent back unchanged.
  const [opened, setOpened] = useState(repo.current), [text, setText] = useState(proposal === undefined ? textOf(repo.current) : proposal.install.map(line => line.text).join("\n")), [phase, setPhase] = useState<Phase>({ kind: "editing" }), [note, setNote] = useState<string>(), [newer, setNewer] = useState<EnvironmentRevisionView | undefined>(proposal === undefined ? undefined : repo.current), [trouble, setTrouble] = useState<string>();
  // "Suggest from repo" (SCAN): what the repository's own files say. It fills the lines; the checks it found are saved with them unless the person leaves one out.
- const [scan, setScan] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "absent" } | { kind: "failed"; message: string } | { kind: "done"; view: Proposal }>(proposal === undefined ? { kind: "idle" } : { kind: "done", view: proposal }), [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+ const [scan, setScan] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "absent" } | { kind: "failed"; message: string } | { kind: "done"; view: Proposal }>(proposal === undefined ? { kind: "idle" } : { kind: "done", view: proposal }), [left, setLeft] = useState<ReadonlySet<string>>(() => new Set(proposal === undefined ? [] : proposal.checks.filter(failedInRun).map(check => check.id)));
  const suggestible = canEdit && proposal === undefined && repo.state === "not_set_up" && opened === undefined && scan.kind !== "absent";
  async function suggest() {
   setScan({ kind: "loading" });
@@ -79,7 +82,7 @@ export function InstallEditor({ project, repo, canEdit, disabled, proposal, onSa
    {proposed.install.map((line, index) => <Text key={`i${String(index)}`} size="sm" data-testid="found-line"><Code {...WRAP}><VisibleText text={line.text} /></Code> <Text span c="dimmed">{sourceWords(line.source)}</Text></Text>)}
    {proposed.checks.map(check => <Checkbox key={check.id} size="xs" checked={!left.has(check.id)} data-testid={`found-check-${check.id}`}
     onChange={event => { const next = new Set(left);if (event.currentTarget.checked) next.delete(check.id);else next.add(check.id);setLeft(next); }}
-    label={<span><VisibleText text={`${WORDS.checkWord} ${check.label}: `} /><Code {...WRAP}><VisibleText text={check.text} /></Code> <Text span c="dimmed">{sourceWords(check.source)}</Text></span>} />)}
+    label={<span><VisibleText text={`${WORDS.checkWord} ${check.label}: `} /><Code {...WRAP}><VisibleText text={check.text} /></Code> <Text span c="dimmed">{sourceWords(check.source)}</Text>{failedInRun(check) && <>{" "}<Text span c="red" fw={600} data-testid={`found-failed-${check.id}`}>{WORDS.failedInRun}</Text></>}</span>} />)}
    {proposed.notes.map((words, index) => <Text key={`n${String(index)}`} size="xs" c="dimmed"><VisibleText text={words} /></Text>)}
   </Stack>}
   {newer !== undefined && <Alert color="blue" data-testid="install-newer"><Stack gap="xs">

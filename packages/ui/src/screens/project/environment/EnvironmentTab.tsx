@@ -24,7 +24,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
  const read = useEnvironment(project), run = useEnvironmentRun(project), controls = useRunControls(project), query = useQueryClient();
  // The addresses a run asked for (the journal's hostAsks): each is shown in place with Allow / Don't allow, first on the tab, so the inbox card's "Open the setup" lands on it.
  const hostAsks = useHostAsks(project, run.data?.status === "running");
- const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
+ const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlyMap<string, number>>(new Map());
  const { data, staleSince } = servedReadState(read);
  // When a run ends, the repositories' read is fetched again: what a repository waits for (a package token) is derived from the run's rows.
  // A second press before the first answers is the same press (a mutation reads as pending only after a render).
@@ -81,7 +81,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}
-    onSaved={revision => { setSaved(WORDS.saved(repo.repo, revision));setReviewed(new Set([...reviewed, repo.repo]));setOpen(undefined); }} onChanged={reread} />}
+    onSaved={revision => { setSaved(WORDS.saved(repo.repo, revision));setReviewed(new Map([...reviewed, [repo.repo, revision]]));setOpen(undefined); }} onChanged={reread} />}
   </Drawer>
  </Stack>;
 }
