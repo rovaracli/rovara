@@ -25,7 +25,8 @@ const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|ca
  * A line of the task's own timeline in plain words: "Prepare · accepted" reads "Getting the project ready · waiting to start", "Task · succeeded" reads "Working on the task · done",
  * and "Step running." reads "This step is running." Any other line is returned as it was.
  */
-export function plainEventText(text: string): string {
+export function plainEventText(text: string, finished = false): string {
+ if (REVIEW_NOTE.test(text.trim())) return reviewNoteWords(text, finished);
  const named = STEP_STATUS.exec(text.trim());
  if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!);
  const alone = STEP_ALONE.exec(text.trim());
@@ -34,15 +35,51 @@ export function plainEventText(text: string): string {
  return status === "failed" ? "This step failed." : "This step is " + statusWords(status) + ".";
 }
 
+/** Rovara's own progress line for a review: "Rovara is running the code review on this candidate." (saved activity from before the rename says "AgentX"). */
+const REVIEW_NOTE = /^(?:Rovara|AgentX) is running the (code|security) review on this candidate\.$/u;
+const REVIEW_OPEN = new Set(["accepted", "queued", "starting", "pending", "running"]);
+/** A line Rovara wrote about its own work, with the old product name in it ("AgentX is running ...") read as Rovara. The agent's own words are never passed through this. */
+export const rovaraWords = (text: string): string => text.replace(/\bAgentX\b/gu, "Rovara");
+/**
+ * A review's progress line once the review is over: "is running" would read as live for the rest of the task, so it says the review ran. While it runs the line is kept as it was
+ * (with the product's name); any other line is returned as it was.
+ */
+export function reviewNoteWords(text: string, finished: boolean): string {
+ const review = REVIEW_NOTE.exec(text.trim());
+ return review === null ? text : finished ? `Rovara ran the ${review[1]!} review on this candidate.` : `Rovara is running the ${review[1]!} review on this candidate.`;
+}
+/**
+ * Which review progress lines in a run of lines are over: a line is over when the run is over (`over`), or when a later line says something else happened
+ * (`milestone`: a step, a note, a status or an error, never a tool call or a message), or when its own step ended (`stepEnded`). Returns the indexes.
+ */
+export function finishedReviewLines(lines: ReadonlyArray<{ text: string | undefined; milestone: boolean; stepEnded?: boolean }>, over: boolean): ReadonlySet<number> {
+ const done = new Set<number>();
+ let later = false;
+ for (let index = lines.length - 1; index >= 0; index -= 1) {
+  const line = lines[index]!;
+  if (line.text !== undefined && REVIEW_NOTE.test(line.text.trim()) && (over || later || line.stepEnded === true)) done.add(index);
+  if (line.milestone) later = true;
+ }
+ return done;
+}
+/** The activity items whose review progress line is over (keyed by operation, sequence and kind), given whether the session has ended. */
+export function finishedReviewItems(items: readonly SessionActivityItem[], over: boolean): ReadonlySet<string> {
+ const stepEnded = new Set(items.flatMap(item => (item.kind === "step" && item.status !== undefined && !REVIEW_OPEN.has(item.status.trim().toLowerCase()) ? [item.operationId] : [])));
+ const lines = items.map(item => ({ text: item.kind === "note" ? item.text : undefined, milestone: item.kind === "step" || item.kind === "note" || item.kind === "error" || item.kind === "retry", stepEnded: stepEnded.has(item.operationId) }));
+ return new Set([...finishedReviewLines(lines, over)].map(index => activityKey(items[index]!)));
+}
+/** One activity item's key: its operation, its sequence and its kind. */
+export const activityKey = (item: SessionActivityItem): string => item.operationId + ":" + String(item.sequence) + ":" + item.kind;
+
 /** A note Rovara wrote for its engineers (what it could or could not read of the repository), not for the person: it stays behind a "Technical note" fold. */
 export const isTechnicalNote = (text: string): boolean => /\bbase commit\b|\bcontext file\b|\brule files\b/iu.test(text);
 
 /**
  * A note as the person reads it. Rovara Code before the plain wording said "The plan could not be read; the agent is asked to answer again." with no reason; saved activity still has those lines.
  */
-export function plainNote(text: string): string {
+export function plainNote(text: string, finished = false): string {
  const read = /^The (plan check|plan|diagnosis|proposal|spec) could not be read; the agent is asked to answer again\.$/u.exec(text.trim());
- return read === null ? text : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
+ return read === null ? reviewNoteWords(rovaraWords(text), finished) : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
 }
 
 /** One part of an agent's message: prose to read, or a block (a plan as JSON, a long listing) that stays folded behind its label. */

@@ -37,12 +37,13 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
-import { criticOperations, INTERNAL_PATH, TECHNICAL_DETAIL } from "./critic-text.js";
+import { StreamCostLine } from "./StreamCostLine.js";
+import { criticOperations, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { messageParts, plainEventText, splitJsonTail } from "./rail-words.js";
+import { activityKey, finishedReviewItems, finishedReviewLines, messageParts, plainEventText, rovaraWords, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -108,6 +109,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} />
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
@@ -164,14 +166,14 @@ function useFollow(count: number) {
 }
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
-function TimelineLine({ event }: { event: StreamEvent }) {
+function TimelineLine({ event, reviewOver = false }: { event: StreamEvent; reviewOver?: boolean }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
  // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
  const parts = kind === "message" && !internal ? messageParts(clean) : undefined;
- const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(clean), kind, repos);
+ const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
@@ -186,9 +188,12 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
  const critics = criticOperations(activity);
  const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
+ // A review's "is running" line reads as a finished one once the review is over: the session is no longer working, or something later was recorded.
+ const over = !WORKING.has(session.status), retried = retriedFailures(activity), reviewed = finishedReviewItems(activity, over);
+ const timelineOver = finishedReviewLines(shown.map(event => ({ text: lineKind(event) === "progress" ? event.text : undefined, milestone: ["progress", "status", "error"].includes(lineKind(event)) })), over);
  const lines = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} /> })),
-  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} critic={critics.has(item.operationId)} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} /> })),
+  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + activityKey(item), node: <StreamActivityItem key={"a:" + activityKey(item)} item={item} critic={critics.has(item.operationId)} retried={retried.has(activityKey(item))} reviewOver={reviewed.has(activityKey(item))} /> })),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>

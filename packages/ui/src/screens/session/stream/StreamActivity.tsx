@@ -16,7 +16,7 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  * its thinking and what it was given stay folded, and a tool call is one plain line ("Edited README.md") whose arguments and result sit behind a Details toggle. Every text came from the model or the
  * repository and is shown as text (markdown without HTML, no images, safe links only). The time is on hover, not on every line.
  */
-export function StreamActivityItem({ item, critic = false }: { item: SessionActivityItem; critic?: boolean }) {
+export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean }) {
  const time = clock(item.at), title = time === "" ? undefined : time, folded = foldedText(item, critic);
  if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
  switch (item.kind) {
@@ -28,9 +28,9 @@ export function StreamActivityItem({ item, critic = false }: { item: SessionActi
     {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
      : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;
-  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} /></li>;
+  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} /></li>;
   default: return item.kind === "note" && isTechnicalNote(item.text)
    ? <li className={FOLD} data-kind="note" title={title}><details><summary>Technical note</summary><pre><VisibleText text={item.text} /></pre></details></li>
-   : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></li>;
+   : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.text} /></li>;
  }
 }
