@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { spentWords } from "@agentx/contracts/web";
 import { Dialog } from "./Dialog.js";
 import { Button } from "./Button.js";
 import { VisibleText } from "./VisibleText.js";
@@ -78,7 +79,7 @@ export function ConfirmationDialog(props: ConfirmationDialogProps) {
  </Dialog>;
 }
 function formatMoneyAmount(amountCents: number) {
- return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amountCents / 100);
+ return Number.isSafeInteger(amountCents * 10_000) && amountCents >= 0 ? spentWords(amountCents * 10_000) : "an amount that is not available";
 }
 function PreviewConsequence({ text, emphasis }: { text: string; emphasis: string | undefined }) {
  const start = emphasis ? text.indexOf(emphasis) : -1;

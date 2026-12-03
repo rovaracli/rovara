@@ -28,8 +28,8 @@ describe('plain words for numbers and models', () => {
   expect(durationHm(20_000)).toBe('under 1\u00a0min');
   expect(durationHm(60 * 60_000 * 50)).toBe('2\u00a0d\u00a02\u00a0h');
  });
- it('money is whole dollars when the cents are zero', () => {
-  expect(dollarsShort(6100)).toBe('$61');
+ it('money always shows its cents, in the one wording of every screen', () => {
+  expect(dollarsShort(6100)).toBe('$61.00');
   expect(dollarsShort(6123, true)).toBe('$61.23 or more');
  });
  it('a model id reads as its name; an unknown id stays as served', () => {

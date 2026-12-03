@@ -39,3 +39,6 @@ export function estimateWords(lowMicros: number, highMicros: number): string {
  const high = wholeCents(highMicros, "up"), low = lowMicros >= highMicros ? high : Math.min(wholeCents(lowMicros, "nearest"), high);
  return low === high ? "about " + dollarsOfCents(high) : "about " + dollarsOfCents(low) + " to " + dollarsOfCents(high);
 }
+
+/** A dollar amount held as a number (a typed limit, a budget in dollars) as whole micro-dollars for the three functions above; NaN when it is not a usable amount. */
+export const microsOfUsd = (usd: number): number => { const micros = Math.round(usd * 1_000_000); return Number.isSafeInteger(micros) && micros >= 0 ? micros : Number.NaN; };
