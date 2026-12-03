@@ -40,6 +40,8 @@ export const T = {
   RUNNING: "Building the wiki",
   STOP: "Stop",
   CONTINUE: "Continue",
+  /** A stopped build that came with no sentence (an end word this app does not know yet): never an empty result. */
+  STOPPED_GENERIC: "The wiki build stopped.",
   NOT_WRITTEN: (count: number): string => `${String(count)} ${count === 1 ? "page" : "pages"} could not be written. The report lists them; Refresh now tries them again.`,
   CONTINUE_NOTE: "Starts where it stopped.",
   PROGRESS: "Wiki build progress",

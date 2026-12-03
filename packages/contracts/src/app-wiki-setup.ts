@@ -83,13 +83,16 @@ export const WIKI_SETUP_CODE_WORDS = Object.freeze({
   nothingToRefreshNow: "No page is marked wrong, changed or missing, so there is nothing to refresh.",
   built: "Wiki built.",
   budget_used: "The wiki build reached its spending limit. It kept the pages it finished.",
+  page_too_large: "One page needed more than its share of the build budget. Nothing was charged past it. The pages it finished are kept.",
   pages_used: "The wiki build reached its page limit. It kept the pages it finished.",
   time_used: "The wiki build ran out of time. It kept the pages it finished.",
   stopped_by_person: "The wiki build was stopped. It kept the pages it finished.",
   needs_ai_key: "Connect an AI key to build the wiki. The pages already written are kept.",
   repo_unreadable: "Rovara could not read a repository at the commit it started from. It kept the pages it finished.",
   access_lost: "The person who started the wiki build can no longer build it. It kept the pages it finished.",
-  infrastructure: "The wiki build could not go on. Try again; finished pages are kept.",
+  infrastructure: "The wiki build could not go on: its AI calls failed, or Rovara had a fault. If the AI calls failed, check the model your company chose under AI and spending. Try again; finished pages are kept.",
+  /** The older Code wording of the same end, still sent by installs that have not taken Code #1839. */
+  infrastructureOlder: "The wiki build could not go on. Try again; finished pages are kept.",
   code_moved: "The code changed while the wiki build was starting, so Rovara could not read the commit it planned from. Nothing was lost. Start the build again and it will plan from the latest code.",
   upkeep_paused: "Nightly upkeep reached its spending limit, so the wiki refresh paused. It kept the pages it finished.",
   projectNotFound: "project not found",
@@ -118,8 +121,11 @@ export const WIKI_SETUP_WORDS = Object.freeze({
   upkeepNeedsConsent: "A company admin must allow nightly upkeep first.",
   upkeepConsentNotAllowed: "Only company owners and admins can allow nightly upkeep for the company.",
   systemRunsNotAllowed: "Only company owners and admins can see or change nightly upkeep for the company.",
+  buildStopped: "The wiki build stopped.",
 });
 export const WIKI_SETUP_SENTENCES: ReadonlySet<string> = new Set([...Object.values(WIKI_SETUP_CODE_WORDS), ...Object.values(WIKI_SETUP_WORDS)]);
+/** Code's sentence for a build that ended `page_too_large` names the page's share of the build budget in dollars ("$3", "$2.50": the build's own page limit), so it is read as this template, not as a member of the list above. */
+export const WIKI_PAGE_TOO_LARGE_SENTENCE = /^One page needed more than its share \(\$\d{1,3}(?:\.\d{2})?\) of the build budget\. Nothing was charged past it\. The pages it finished are kept\. Continue tries that page once more; if it is still too large, it is skipped and the build goes on\.$/u;
 
 // ---- The file map (W0) ---------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -168,7 +174,7 @@ export type WikiSetupMapView = z.infer<typeof WikiSetupMapViewSchema>;
 
 // ---- The build controls (W4) -----------------------------------------------------------------------------------------------------------------------------------------------
 
-export const WIKI_SETUP_END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused"] as const;
+export const WIKI_SETUP_END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused", "page_too_large"] as const;
 export const WIKI_SETUP_AI_KEY_STATES = ["connected", "missing", "unknown"] as const;
 const pages = z.number().int().min(0).max(10_000);
 
