@@ -7,6 +7,7 @@
 // Everything here is total over untrusted data: `validateCompanySettings` reads a request body or a stored row and either returns the
 // whole document or one fixed problem (never the input, never a partial document). `loosens` is conservative: a change counts as
 // loosening unless every part of it is the same or provably stricter.
+import { DEFAULT_ORG_MONTHLY_BUDGET_USD } from "@agentx/contracts";
 import { answerFor, type CompanyRules, type DecisionRule } from "./policy-hook.js";
 
 export const COMPANY_SETTINGS_LIMITS = Object.freeze({
@@ -60,6 +61,12 @@ export interface CompanySettings {
   locks: Record<string, LockValue>;
   budgets: CompanyBudgets;
 }
+
+/**
+ * The monthly company limit a new company starts with (owner decision 4, 2026-12-02: $500, the same figure the setup step suggests). The gateway refuses every call of a company
+ * with no saved limit, so it is stored when the company is created, whether or not the person ever opens the setup step.
+ */
+export const COMPANY_MONTHLY_DEFAULT_USD_MICROS = DEFAULT_ORG_MONTHLY_BUDGET_USD * 1_000_000;
 
 /** A company Cloud has no saved settings for. Loosening a setting needs a second admin (owner row 11.5). */
 export const DEFAULT_COMPANY_SETTINGS: Readonly<CompanySettings> = Object.freeze<CompanySettings>({

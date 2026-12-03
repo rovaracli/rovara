@@ -8,6 +8,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppNavSchema, AppMeResponseSchema } from "@agentx/contracts/web";
 import { DEFAULT_ORG_MONTHLY_BUDGET_USD } from "../../packages/contracts/src/org-budget.js";
+import { COMPANY_MONTHLY_DEFAULT_USD_MICROS } from "../../packages/cloud-server/src/company-settings.js";
 // LEGACY HARNESS (WIRING-1B): this pinned test drives the screen that used to be mounted at /app/admin/{money/report,ai-spending,product-ai}; see support/legacy-admin-routes.ts.
 import { appRoutes } from "./support/legacy-admin-routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
@@ -79,6 +80,8 @@ function company(state: { cap: number | null; source: string | null; model: stri
 
 describe("readers", () => {
  it("the prefilled company limit is the existing default company cap", () => { expect(COMPANY_MONTHLY_DEFAULT_USD).toBe(DEFAULT_ORG_MONTHLY_BUDGET_USD); });
+ // PRICING-CLOUD-A-1202 (owner decision 4): the setup step suggests the same $500 that is saved when a company is created.
+ it("suggests the amount a new company is created with ($500)", () => { expect(COMPANY_MONTHLY_DEFAULT_USD).toBe(500); expect(COMPANY_MONTHLY_DEFAULT_USD * 1_000_000).toBe(COMPANY_MONTHLY_DEFAULT_USD_MICROS); });
  it("read only the shapes they expect", () => {
   expect(readEngineModel(engine("claude-sonnet-4-5", "company"))).toEqual({ model: "claude-sonnet-4-5", source: "company", offered: OFFERED, preselect: "claude-sonnet-4-5", canChange: true });
   for (const bad of [{ ...engine(null, "install"), preselect: "other" }, { ...engine(null, "install"), offered: [] }, { ...engine(null, "install"), canChange: "yes" }, { ...engine(null, "install"), source: "x" }, null]) expect(() => readEngineModel(bad)).toThrow();
@@ -98,6 +101,22 @@ describe("the company step, AI and spending", () => {
    expect(screen.getByLabelText<HTMLInputElement>(/Company monthly limit/u).value).toBe("500");
    expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  } finally { f.close(); }
+ });
+
+ // PRICING-CLOUD-A-1202: "no limit" is not a choice (the gateway refuses AI work without one): an empty or zero limit is refused before anything is sent.
+ it("offers no way to save no limit: an empty or zero monthly limit is refused and nothing is written", async () => {
+  const c = company({ cap: 500_000_000, source: null, model: null });
+  const f = mountRoute("/app/admin/ai-spending", c.respond);
+  try {
+   const field = await screen.findByLabelText<HTMLInputElement>(/Company monthly limit/u);
+   for (const value of ["", "0"]) {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The monthly limit must be an amount in dollars above 0, like 500 or 1500.50, up to 1,000,000.")).toBeTruthy();
+   }
+   expect(screen.queryByRole("checkbox", { name: /no limit|unlimited/iu })).toBeNull();
+   expect(c.writes).toHaveLength(0);
   } finally { f.close(); }
  });
 

@@ -31,6 +31,8 @@ const WORDS: Record<SpendLimitScope, { one: string; noun: string; idLabel: strin
 const AMOUNT_HELP = "Use an amount from 0 to 1,000,000, with at most two decimals.";
 const problem = (when: boolean, text: string) => (when ? { error: text } : {});
 const usdOrNone = (value: number | null) => (value === null ? "No limit" : <Money usd={value} />);
+/** The company monthly limit is required for AI work: an unset one is said as what it does, never as "No limit". */
+const companyLimit = (value: number | null) => (value === null ? "Not saved yet, so AI work waits until one is set" : <Money usd={value} />);
 const shortId = (scope: SpendLimitScope, id: string) => (scope === "person" ? `${id.slice(0, 12)}…` : id);
 
 export function SpendLimitsScreen() {
@@ -66,7 +68,7 @@ function Limits({ limits, reload }: { limits: SpendLimitsRead; reload: () => voi
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
   <AdminSection title="Company defaults" note={<>Change the company monthly limit in <Link to="/app/admin/ai-spending">AI and spending</Link>. Other defaults apply unless overridden below.</>}>
    <ul data-testid="spend-defaults">
-    <li>Company, each month: {usdOrNone(d.companyMonthlyUsd)}</li>
+    <li>Company, each month: {companyLimit(d.companyMonthlyUsd)}</li>
     <li>Each person, each month: {usdOrNone(d.memberMonthlyUsd)}</li>
     <li>Each project, each month: {usdOrNone(d.projectMonthlyUsd)}</li>
     <li data-testid="spend-upkeep-default">Nightly upkeep, each project, each month: {usdOrNone(d.upkeepMonthlyUsd)}</li>

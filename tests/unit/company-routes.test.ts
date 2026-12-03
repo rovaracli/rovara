@@ -6,7 +6,7 @@
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, JOIN_PATH, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PREAPPROVALS_PATH, POLICY_HOOK_PATH, preapprovalEmailHash, StoreCompanyRules, StoreHookInstalls, createCloudHandler,
+  CodeClient, LIMIT_REQUIRED_WORDS, JOIN_PATH, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PREAPPROVALS_PATH, POLICY_HOOK_PATH, preapprovalEmailHash, StoreCompanyRules, StoreHookInstalls, createCloudHandler,
   createPolicyHookRoute, defaultCompanySettings, type CloudRequest, type CompanySettings, type CompanyStore,
 } from "../../packages/cloud-server/src/index.js";
 import { AdminBudgetSettingsSchema } from "../../packages/contracts/src/admin-budget.js";
@@ -388,7 +388,7 @@ describe("Cloud's audit records", () => {
     const inviteId = ReviewedInviteCreateResponseSchema.parse(made.body).receipt.inviteId;
     await w.call(ada, "POST", `/org/invites/${inviteId}/revoke`, { requestId: randomUUID(), expectedRevision: 0 });
     // A change waiting for a second admin is audited as a proposal, not as an applied rules change.
-    await w.call(ada, "PUT", "/org/settings", { expectedVersion: 2, settings: defaultCompanySettings() });
+    await w.call(ada, "PUT", "/org/settings", { expectedVersion: 2, settings: { ...defaultCompanySettings(), budgets: { companyMonthlyUsdMicros: 1, memberMonthlyUsdMicros: null, projectMonthlyUsdMicros: null, taskUsdMicros: null } } });
     const { rows } = await audit.read(A, { max: 50 });
     expect(rows.map((row) => row.action).sort()).toEqual(["company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rules.changed", "company.rules.proposed"]);
     expect(rows.every((row) => row.actor.developerId === PEOPLE.ada!.developerId && row.via === "web" && JSON.stringify(row).indexOf("a@example.com") === -1)).toBe(true);
@@ -465,11 +465,13 @@ describe("budgets and profile", () => {
   it("holds clearing or raising any budget cap for a second admin, under the rules in force", async () => {
     const w = world();
     const ada = await w.signIn("ada", 10);
-    const bea = await w.signIn("bea", 10);
+    await w.signIn("bea", 10);
     const capped = { companyMonthlyUsdMicros: 500_000_000, memberMonthlyUsdMicros: 50_000_000, projectMonthlyUsdMicros: 20_000_000, taskUsdMicros: 5_000_000 };
     expect((await w.call(ada, "PUT", "/org/settings", { expectedVersion: 0, settings: { ...defaultCompanySettings(), budgets: capped } })).status).toBe(200);
     for (const name of ["companyMonthlyUsdMicros", "memberMonthlyUsdMicros", "projectMonthlyUsdMicros", "taskUsdMicros"] as const) {
       for (const value of [null, capped[name] + 1]) {
+        // The company monthly limit can never be cleared (the gateway refuses AI work without one): that save is refused outright, not held.
+        if (name === "companyMonthlyUsdMicros" && value === null) continue;
         const answer = await w.call(ada, "PUT", "/org/settings", { expectedVersion: 1, settings: { ...defaultCompanySettings(), budgets: { ...capped, [name]: value } } });
         expect(answer.status, `${name} -> ${String(value)}`).toBe(202);
         expect(await w.call(ada, "POST", `/org/settings/pending/${answer.body.pending.changeId}/withdraw`, {})).toMatchObject({ status: 200 });
@@ -478,10 +480,29 @@ describe("budgets and profile", () => {
     expect((await w.store.settings(A))!.version).toBe(1);
     // Lowering a cap is tightening: straight away.
     expect((await w.call(ada, "PUT", "/org/settings", { expectedVersion: 1, settings: { ...defaultCompanySettings(), budgets: { ...capped, taskUsdMicros: 1 } } })).status).toBe(200);
-    // Clearing the company cap, once a second admin approves, leaves the gateway not ready.
+    // Clearing the company cap is refused whoever asks: no limit is not a choice.
     const clear = await w.call(ada, "PUT", "/org/settings", { expectedVersion: 2, settings: { ...defaultCompanySettings(), budgets: { ...capped, taskUsdMicros: 1, companyMonthlyUsdMicros: null } } });
-    expect((await w.call(bea, "POST", `/org/settings/pending/${clear.body.pending.changeId}/approve`, {})).status).toBe(200);
-    expect((await w.call(ada, "GET", "/org/settings")).body.modelGateway).toEqual({ ready: false, reason: "company_monthly_cap_unset", message: "Set a monthly cap to use the model gateway." });
+    expect(clear).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "A monthly limit is required for AI work. Set an amount; you can raise it any time." } } });
+    expect((await w.call(ada, "GET", "/org/settings")).body.modelGateway).toEqual({ ready: true });
+  });
+
+  // PRICING-CLOUD-A-1202: "no limit" can no longer be saved; a limit that is set can only be changed or raised.
+  it("refuses a save that removes the company's monthly limit, in plain words, for a sole admin and for two admins, and leaves the saved limit alone", async () => {
+    for (const second of [false, true]) {
+      const w = world();
+      const ada = await w.signIn("ada", 10);
+      if (second) await w.signIn("bea", 10);
+      const capped = { companyMonthlyUsdMicros: 500_000_000, memberMonthlyUsdMicros: null, projectMonthlyUsdMicros: null, taskUsdMicros: null };
+      expect((await w.call(ada, "PUT", "/org/settings", { expectedVersion: 0, settings: { ...defaultCompanySettings(), budgets: capped } })).status).toBe(200);
+      const refused = await w.call(ada, "PUT", "/org/settings", { expectedVersion: 1, settings: { ...defaultCompanySettings(), budgets: { ...capped, companyMonthlyUsdMicros: null } } });
+      expect(refused).toEqual({ status: 400, body: { error: { code: "CONFIG_INVALID", message: LIMIT_REQUIRED_WORDS } } });
+      const stored = await w.store.settings(A);
+      expect(stored?.version).toBe(1);
+      expect((stored?.settings as { budgets: { companyMonthlyUsdMicros: number | null } }).budgets.companyMonthlyUsdMicros).toBe(500_000_000);
+      expect(await w.store.pendingChange(A, Date.now())).toBeUndefined();
+      // Lowering it is still a plain save.
+      expect((await w.call(ada, "PUT", "/org/settings", { expectedVersion: 1, settings: { ...defaultCompanySettings(), budgets: { ...capped, companyMonthlyUsdMicros: 100_000_000 } } })).status).toBe(200);
+    }
   });
 
   it("keeps a learning cap of $20 by default; raising it needs a second admin, lowering it does not, and it never passes the company cap", async () => {

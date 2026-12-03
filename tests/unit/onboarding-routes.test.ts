@@ -5,7 +5,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, JOIN_PATH, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type InviteRecord,
+  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type CloudRequest, type InviteRecord,
 } from "../../packages/cloud-server/src/index.js";
 
 const CODE = "https://code.example.test";
@@ -85,6 +85,31 @@ describe("creating a company (DEC 254a)", () => {
     const made = await w.api(nova, "POST", "/companies", { name: "  Nova \t Co ", inviteCode: "inv_abcdefgh1234" });
     expect(made).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
     expect(w.calls.filter((call) => call.path === "/v1/dev/company")).toEqual([{ method: "POST", path: "/v1/dev/company", authorization: "Bearer nova-token", body: { name: "Nova Co", inviteCode: "inv_abcdefgh1234" } }]);
+  });
+
+  // PRICING-CLOUD-A-1202 (owner decision 4): a new company has its monthly limit ($500) saved at creation, even if nobody opens the setup step.
+  it("saves the company's $500 monthly limit when it is created, so its AI calls are served without the setup step", async () => {
+    const w = world();
+    const made = await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
+    expect(made.status).toBe(201);
+    const saved = await w.store.settings(B);
+    expect(saved?.version).toBe(1);
+    expect((saved?.settings as { budgets: { companyMonthlyUsdMicros: number | null } }).budgets.companyMonthlyUsdMicros).toBe(500_000_000);
+    expect(COMPANY_MONTHLY_DEFAULT_USD_MICROS).toBe(500_000_000);
+  });
+
+  it("never overwrites settings that already exist, and never fails the creation when the store cannot save", async () => {
+    const kept = world();
+    const settings = defaultCompanySettings();
+    settings.budgets = { ...settings.budgets, companyMonthlyUsdMicros: 20_000_000 };
+    await kept.store.putSettings(B, settings, 0, "someone", "2026-11-17T12:00:00.000Z");
+    expect((await kept.api(await kept.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(201);
+    expect(((await kept.store.settings(B))?.settings as { budgets: { companyMonthlyUsdMicros: number | null } }).budgets.companyMonthlyUsdMicros).toBe(20_000_000);
+    const failing = world();
+    vi.spyOn(failing.store, "putSettings").mockRejectedValue(new Error("private store failure"));
+    const made = await failing.api(await failing.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
+    expect(made).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+    expect(JSON.stringify(made)).not.toContain("private store failure");
   });
 
   it("refuses a body that doesn't read, or names a company, before asking Code", async () => {

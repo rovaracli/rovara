@@ -812,12 +812,33 @@ describe("company Spending read", () => {
   const rollover = world({ companyMonth: async () => { rollover.clock.at = Date.parse("2026-12-01T00:00:00Z"); return { spentMicros: 0, reservedMicros: 0, committed: 0 }; } }); await rollover.settings(A, {});
   expect((await rollover.call(await rollover.signIn("ada"), "GET", "/org/spend")).status).toBe(503);
  });
+ // PRICING-CLOUD-A-1202 Opus review: the admin Spending read backfills a company with NO saved settings row to $500 (micro-dollars), once, recorded
+ // as the system; a member's refused read writes nothing; a failed save still answers (no limit shown, nothing guessed).
+ it("backfills the $500 default for a company with no saved row on the admin read only, and a failed save still answers", async () => {
+  const w = world({ companyMonth: async () => ({ spentMicros: 1_000_000, reservedMicros: 0, committed: 1_000_000 }) });
+  expect((await w.call(await w.signIn("pam"), "GET", "/org/spend")).status).toBe(403);
+  expect(await w.companies.settings(A)).toBeUndefined();
+  const cookie = await w.signIn("ada");
+  expect((await w.call(cookie, "GET", "/org/spend")).body).toMatchObject({ limitUsd: 500, remainingUsd: 499 });
+  const saved = await w.companies.settings(A);
+  expect(saved?.version).toBe(1); expect(saved?.updatedBy).toBe("system:default-company-limit");
+  expect((saved?.settings as { budgets: { companyMonthlyUsdMicros: number } }).budgets.companyMonthlyUsdMicros).toBe(500_000_000);
+  expect((await w.call(cookie, "GET", "/org/spend")).body).toMatchObject({ limitUsd: 500 });
+  expect((await w.companies.settings(A))?.version).toBe(1);
+  expect(await w.companies.settings(B)).toBeUndefined();
+  const broken = world({ companyMonth: async () => ({ spentMicros: 0, reservedMicros: 0, committed: 0 }) });
+  broken.companies.putSettings = async () => { throw new Error("private failure"); };
+  const answer = await broken.call(await broken.signIn("ada"), "GET", "/org/spend");
+  expect(answer.status).toBe(200); expect(answer.body).not.toHaveProperty("limitUsd"); expect(answer.raw).not.toContain("private failure");
+ });
  it("distinguishes a zero limit and an absent limit, keeping provisional absence unknown", async () => {
   const w = world({ companyMonth: async () => ({ spentMicros: 1_000_000, reservedMicros: 2_000_000, committed: 3_000_000 }) });
   const cookie = await w.signIn("ada"); await w.settings(A, { company: 0 }, s => { s.budgets.learningMonthlyUsdMicros = 0; });
   expect((await w.call(cookie, "GET", "/org/spend")).body).toMatchObject({ limitUsd: 0, remainingUsd: -3 });
+  // An unset limit is filled with the $500 default when the admin page reads it (the gateway refuses a company with none); a saved 0 stays 0 (above).
   await w.settings(A, { company: null }); const result = await w.call(cookie, "GET", "/org/spend"); expect(result.status).toBe(200);
-  for (const field of ["limitUsd", "remainingUsd", "provisionalMicros"]) expect(result.body).not.toHaveProperty(field);
+  expect(result.body).toMatchObject({ limitUsd: 500, remainingUsd: 497 });
+  expect(result.body).not.toHaveProperty("provisionalMicros");
  });
 });
 

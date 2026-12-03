@@ -285,6 +285,14 @@ it("Overview: the Money row reads the spending read and links to it; People show
  expect(members.members).toHaveLength(3);
  app.close();
 });
+// PRICING-CLOUD-A-1202 (D8): no saved limit is said as what it does (AI work waits), never as "no limit is set".
+it("Overview: a company with no saved monthly limit says its AI work waits until one is set", async () => {
+ const app = await mount("/app/admin", r => r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, month: "2026-11" }) : reply(r));
+ const row = await screen.findByTestId("overview-spend");
+ expect(row.textContent).toContain("no company limit is saved yet, so AI work waits until one is set");
+ expect(row.textContent).not.toContain("no company limit is set");
+ app.close();
+});
 it("Overview: a refused member read hides the people count but not the company pages list or the Money row (the live page's money line has its own read)", async () => {
  const app = await mount("/app/admin", r => r.path === "/v1/app/org/members" ? err(403, "FORBIDDEN", "no") : r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, month: "2026-11" }) : reply(r));
  await screen.findByText("Rovara couldn't read this page");

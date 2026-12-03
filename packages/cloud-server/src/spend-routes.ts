@@ -1,7 +1,7 @@
 // Company Spending uses the gateway's enforced month, with the existing read-only meter permission.
 // The company and role come only from Code's fresh access check; browser selectors are refused.
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
-import { companySettings } from "./company-store.js";
+import { ensureCompanySettings } from "./company-store.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 const failure = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
 const unavailable = () => failure(503, "RUNTIME_UNAVAILABLE", "Company spending is unavailable right now. Try again.");
@@ -15,7 +15,7 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
  if (backend === undefined || meter?.companyMonth === undefined) return unavailable();
  const month = context.now().toISOString().slice(0, 7);
  try {
-  const settings = await companySettings(backend.store, who.companyId);
+  const settings = await ensureCompanySettings(backend.store, who.companyId);
   if (settings === undefined) return unavailable();
   const totals = await meter.companyMonth(who.companyId, month);
   if (context.now().toISOString().slice(0, 7) !== month) return unavailable();
