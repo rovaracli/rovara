@@ -30,9 +30,11 @@ export const checklistAbsent = (error: unknown) => error instanceof ApiError && 
  */
 export type ChecklistRow = "repos" | "aiAndSpend" | "invites" | "firstTask";
 const SHOWN_ROWS: readonly ChecklistRow[] = ["repos", "aiAndSpend", "invites", "firstTask"];
-/** The percent is Code's own reading (done and skipped rows); `next` is the first required row still open, and is undefined when only the optional Invite row is left. */
+/** The percent counts the rows the page shows (done and skipped ones); `next` is the first required row still open, and is undefined when only the optional Invite row is left. */
 export function checklistProgress(data: ProjectSetupChecklist): { done: number; total: number; percent: number; next: ChecklistRow | undefined } {
   const finished = (row: ChecklistRow) => data[row].state === "done" || data[row].state === "skipped";
- const done = SHOWN_ROWS.filter(finished).length;
- return { done, total: SHOWN_ROWS.length, percent: Math.round(done * 100 / SHOWN_ROWS.length), next: SHOWN_ROWS.find(row => !finished(row) && row !== "invites") };
+ // The AI row is drawn only while it needs something, so a finished one is not counted either: "2 of 4" over three rows read as a mistake.
+ const rows = data.aiAndSpend.state === "done" ? SHOWN_ROWS.filter(row => row !== "aiAndSpend") : SHOWN_ROWS;
+ const done = rows.filter(finished).length;
+ return { done, total: rows.length, percent: Math.round(done * 100 / rows.length), next: rows.find(row => !finished(row) && row !== "invites") };
 }

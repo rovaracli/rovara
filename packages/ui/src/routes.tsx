@@ -43,6 +43,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  // The unlinked preview addresses redirect to the real pages and keep the query and the fragment (a saved ?task= or ?item= link still opens the same item).
  { path: "previews/work", element: <PreviewRedirect to="/app/live" /> },
  { path: "previews/inbox", element: <PreviewRedirect to="/app/inbox" /> },
+ // There is no project list page: `/app/projects` goes to Home, where the projects are listed.
+ { path: "projects", element: <Navigate to="/app" replace /> },
  { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/project/ProjectScreen.js")).ProjectScreen }) },
  // An address ask's card ("Open the setup", from Code) opens `/app/projects/<p>/setup`: the project's Environment tab replaced the Setup tab it opened.
  { path: "projects/:name/setup", element: <ProjectSetupRedirect /> }, { path: "sessions/:id", lazy: async () => ({ Component: (await import("./screens/session/stream/SessionStreamScreen.js")).SessionStreamScreen }) },

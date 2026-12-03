@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { appRoutes } from "../../packages/ui/src/routes.js";
@@ -27,6 +27,7 @@ function mount(options: { role?: "owner" | "admin" | "member"; entry?: string; p
   if (request.path.endsWith("/me")) return { status: 200, body: structuredClone(me) };
   if (request.path.endsWith("/nav")) return { status: 200, body: nav };
   if (request.path.endsWith("/lifecycle")) return { status: 200, body: { status: "active", actions: [] } };
+  if (request.path.startsWith("/v1/app/projects?")) return { status: 200, body: { projects: [project] } };
   if (request.path === "/v1/app/projects/payments") return options.refuseProject ? refuse(404) : { status: 200, body: project };
   if (request.path === "/v1/app/projects/payments/overview") return options.refuseProject ? refuse(404) : { status: 200, body: { project: { ...project, channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
   if (request.path === "/v1/app/org/members") return options.refuseCandidates || role === "member" ? refuse(403) : { status: 200, body: { members: [{ developerId: otherDeveloper, name: "Maya", role: "member", email: "private@example.test" }] } };
@@ -86,9 +87,28 @@ it("lets a company member who administers this project remove, with no Add or co
  } finally { f.close(); }
 });
 
-it("keeps the existing owner/admin Admin entry working with the same picker", async () => {
+it("the Admin project page sends people to the project's own page instead of repeating its People form", async () => {
  const f = mount({ role: "admin", entry: "/app/admin/projects/payments" });
- try { await screen.findByRole("combobox", { name: "Company member" });expect(screen.getByRole("button", { name: "Remove access for Maya" })).toBeTruthy(); }
+ try {
+  const link = await screen.findByRole("link", { name: "the project's own page" });
+  expect(link.getAttribute("href")).toBe("/app/projects/payments?tab=settings");
+  expect(screen.queryByRole("combobox", { name: "Company member" })).toBeNull();
+ }
+ finally { f.close(); }
+});
+
+it("the Admin project list opens the project's own page (Settings), with the admin-only page one link away", async () => {
+ const f = mount({ role: "admin", entry: "/app/admin/projects" });
+ try {
+  const table = within(await screen.findByRole("table", { name: "Projects" }));
+  expect(table.getByRole("link", { name: "payments" }).getAttribute("href")).toBe("/app/projects/payments?tab=settings");
+  expect(table.getByRole("link", { name: "Working branches and archive" }).getAttribute("href")).toBe("/app/admin/projects/payments");
+ } finally { f.close(); }
+});
+
+it("there is no project list page, so /app/projects goes to Home", async () => {
+ const f = mount({ role: "admin", entry: "/app/projects" });
+ try { await waitFor(() => expect(f.router.state.location.pathname).toBe("/app")); }
  finally { f.close(); }
 });
 

@@ -59,14 +59,15 @@ const type = async (value: string) => { fireEvent.change(await box(), { target: 
 const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
 
 for (const entry of ENTRIES) {
- it(entry + ": the box is the one StartComposer, and it carries Quick/Full, the process line and the cost preview slot", async () => {
+ it(entry + ": the box is the one StartComposer, and it carries Quick/Full and the cost preview slot (no process line until the page can name the process)", async () => {
   const f = mount(entry);
   const composer = await screen.findByTestId("start-composer");
   expect(composer.getAttribute("data-variant")).toBe(entry);
   expect(screen.getAllByTestId("start-composer")).toHaveLength(1);
   expect(within(await screen.findByTestId("start-path")).getByText("How should Rovara run it?")).toBeTruthy();
   expect(radio(/^Quick/u).checked).toBe(true);
-  expect(await screen.findByText(/^Runs: /u)).toBeTruthy();
+  expect(screen.queryByText(/^Runs: /u)).toBeNull();
+  expect(screen.queryByText(/this project's process/u)).toBeNull();
   f.close();
  });
 

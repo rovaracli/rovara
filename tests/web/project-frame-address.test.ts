@@ -25,6 +25,8 @@ it("old addresses are rewritten to the new tab and pill", () => {
  expect(at("?tab=skills")).toBe("?tab=how-we-work&view=skills");
  expect(at("?tab=lessons")).toBe("?tab=how-we-work&view=learned");
  expect(at("?tab=people")).toBe("?tab=settings#people");
+ expect(at("?linear=result")).toBe("?tab=settings&linear=result");
+ expect(at("?slack=cancelled")).toBe("?tab=settings&slack=cancelled");
  expect(at("?view=models&tab=how-we-work")).toBe("?tab=how-we-work&view=models");
  expect(at("?tab=how-we-work&view=rules")).toBe("?tab=how-we-work");
 });
@@ -47,8 +49,8 @@ it("an unknown value, or a tab or pill this install does not offer, is dropped",
 });
 
 function Where() { const location = useLocation(); return h("output", { "data-testid": "where" }, location.pathname + location.search + location.hash); }
-function mount(path: string, tabs: Array<{ path: RegExp; status: number }> = [{ path: /\/wiki$|\/skills$/u, status: 404 }]) {
- const f = fakeHost(async request => request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : tabs.some(rule => rule.path.test(request.path.split("?")[0]!)) ? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } } : request.method === "GET" ? { status: 200, body: projectFixture() } : { status: 202, body: {} });
+function mount(path: string, tabs: Array<{ path: RegExp; status: number }> = [{ path: /\/wiki$|\/skills$/u, status: 404 }], overview = projectFixture()) {
+ const f = fakeHost(async request => request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : tabs.some(rule => rule.path.test(request.path.split("?")[0]!)) ? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } } : request.method === "GET" ? { status: 200, body: overview } : { status: 202, body: {} });
  const query = createQueryClient(), ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(Announcer, { children: h("div", {}, h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }), h(Where, {})) }) }) }) }), { theme: "light" });
  return { ...f, ...ui, close() { ui.unmount(); query.clear(); } };
 }
@@ -84,5 +86,18 @@ it("pressing a tab changes the address to its own address", async () => {
   await waitFor(() => expect(where()).toBe("/app/projects/payments?tab=environment"));
   screen.getByRole("tab", { name: "Tasks" }).click();
   await waitFor(() => expect(where()).toBe("/app/projects/payments"));
+ } finally { f.close(); }
+});
+
+it("a project with no agents shows no empty 'Agents on this project' card, and one with agents shows it", async () => {
+ const none = mount("/app/projects/payments", undefined, projectFixture({ agents: [] }));
+ try {
+  await screen.findByRole("heading", { level: 1, name: "payments" });
+  expect(screen.queryByRole("heading", { name: "Agents on this project" })).toBeNull();
+ } finally { none.close(); }
+ const f = mount("/app/projects/payments");
+ try {
+  await screen.findByRole("heading", { level: 1, name: "payments" });
+  expect(await screen.findByRole("heading", { name: "Agents on this project" })).toBeTruthy();
  } finally { f.close(); }
 });

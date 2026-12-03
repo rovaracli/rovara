@@ -14,7 +14,6 @@ const WORDS = {
   heading: "Also set up", optional: "Optional. Tasks run without any of these.", open: "Open",
   wiki: { title: "Project wiki", none: "Not built.", building: (written: number, planned: number) => planned > 0 ? `Building, ${String(written)} of ${String(planned)} pages.` : "Building.", pages: (n: number) => `${String(n)} ${n === 1 ? "page" : "pages"}.`, unknown: "Couldn't read it just now." },
   evalCheck: { title: "Eval check from your CI" },
-  aiEvals: { title: "Rovara runs your AI eval", line: "Not available yet." },
 } as const;
 
 function ExtraRow({ id, title, line, action, panel, note }: { id: string; title: string; line: ReactNode; action?: ReactNode; panel?: ReactNode; note?: ReactNode }) {
@@ -60,7 +59,6 @@ export function AlsoSetUp({ project, companyAdmin }: { project: string; companyA
       <Text c="dimmed">{WORDS.optional}</Text>
       <Stack component="ul" gap="md" m={0} p={0} style={{ listStyle: "none" }} aria-label={WORDS.heading}>
         <EvalCheckExtra project={project} />
-        <ExtraRow id="aievals" title={WORDS.aiEvals.title} line={WORDS.aiEvals.line} />
         <WikiExtra project={project} companyAdmin={companyAdmin} />
       </Stack>
     </Stack>

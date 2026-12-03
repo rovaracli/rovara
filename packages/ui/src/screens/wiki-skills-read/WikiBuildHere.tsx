@@ -11,6 +11,6 @@ export function WikiBuildHere() {
  const { project } = useScope(), identity = useIdentity();
  const role = servedReadState(identity.read).data?.developer.orgRole;
  return <section aria-label="Build the wiki" data-testid="wiki-build-here" className="rv-wsr-buildhere">
-  <WikiChecklistRow project={project} companyAdmin={role === "owner" || role === "admin"} alone startOpen />
+  <WikiChecklistRow project={project} companyAdmin={role === "owner" || role === "admin"} alone startOpen upkeep={false} />
  </section>;
 }

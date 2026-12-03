@@ -136,8 +136,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       </Paper>
      </Stack>
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>
-      <Suspense fallback={null}><ProjectChecklist project={project} /></Suspense>
-      <Paper withBorder component="section" p="lg" className="rv-project-panel">
+      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} /></Suspense>
+      {data.agents.length > 0 && <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Agents on this project</Title>
        <ul className="rv-project-agents">{data.agents.map((agent, index) => {
         const valid = AgentIdSchema.safeParse(agent.agentId).success;
@@ -147,7 +147,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
          <p className="rv-muted"><VisibleText text={agent.description} /></p>
         </li>;
        })}</ul>
-      </Paper>
+      </Paper>}
       {budget !== undefined && <Paper withBorder component="section" p="lg" className="rv-project-panel rv-project-budget">
        <Title order={2} title="UTC billing month">Budget, {month}</Title>
        <p><Money usd={budget.spentUsd} />{budget.limitUsd === undefined ? " spent" : <> of <Money usd={budget.limitUsd} /></>}</p>

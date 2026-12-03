@@ -23,6 +23,12 @@ function PageRow({ row, to }: { row: WikiIndexEntry; to: string }) {
 }
 /** The words for why a build stopped (Code serves a short word; the person never reads the word itself). */
 const STOP_WORDS: Readonly<Record<string, string>> = Object.freeze({ cap: "a limit was reached", failed: "it did not finish" });
+/** The one status line of the Wiki tab: how many pages, and how the last build went (the empty wiki says whether its first build is running). */
+function statusLine(index: { state: string; pages: readonly unknown[]; lastBuild?: { state: string; stopReason?: string | undefined } | undefined }): string {
+ if (index.state === "empty" && index.pages.length === 0) return index.lastBuild?.state === "running" ? "No wiki pages yet. The first build is running." : "No wiki pages yet.";
+ const pages = String(index.pages.length) + (index.pages.length === 1 ? " page" : " pages"), reason = STOP_WORDS[index.lastBuild?.stopReason ?? ""];
+ return "Wiki · " + pages + (index.lastBuild === undefined ? "" : " · Last build: " + (LAST_BUILD[index.lastBuild.state] ?? index.lastBuild.state) + (reason === undefined ? "" : " (" + reason + ")"));
+}
 export function WikiIndexReadScreen() {
  const { project } = useScope();
  const read = useRead("index", "wiki", WikiIndexResponseSchema), [params] = useSearchParams(), [search, setSearch] = useState("");
@@ -48,7 +54,7 @@ export function WikiIndexReadScreen() {
  const serverSearch = typed.length >= 2;
  const matches = index?.pages.filter(row => (row.title + " " + row.summary).toLowerCase().includes(search.toLowerCase())) ?? [];
  const back = { label: "Back to Wiki", href: href({ tab: "wiki" }) };
- return <ReadState read={read} label={view === "disputed" || view === "gaps" ? "the wiki corrections" : page !== null && view === null ? "this wiki page" : "this wiki"} code={view === "disputed" || view === "gaps" ? "WIKI-CORRECTIONS-READ-FAILED" : page !== null && view === null ? "WIKI-PAGE-READ-FAILED" : "WIKI-INDEX-READ-FAILED"} {...(selected ? { back } : {})} staleLine={!selected} header={confirmed => selected && confirmed ? null : <Header trail={view === "disputed" || view === "gaps" ? ["Wiki", "Corrections"] : view === "setup" ? ["Wiki", "Scope and build"] : view === "ask" ? ["Wiki", "Ask"] : page !== null ? ["Wiki", "Page"] : ["Wiki"]} {...(confirmed && !selected && index !== undefined ? { meta: "Wiki · " + String(index.pages.length) + (index.pages.length === 1 ? " page" : " pages") } : {})} />}>{index !== undefined && (
+ return <ReadState read={read} label={view === "disputed" || view === "gaps" ? "the wiki corrections" : page !== null && view === null ? "this wiki page" : "this wiki"} code={view === "disputed" || view === "gaps" ? "WIKI-CORRECTIONS-READ-FAILED" : page !== null && view === null ? "WIKI-PAGE-READ-FAILED" : "WIKI-INDEX-READ-FAILED"} {...(selected ? { back } : {})} staleLine={!selected} header={confirmed => selected && confirmed ? null : <Header trail={view === "disputed" || view === "gaps" ? ["Wiki", "Corrections"] : view === "setup" ? ["Wiki", "Scope and build"] : view === "ask" ? ["Wiki", "Ask"] : page !== null ? ["Wiki", "Page"] : ["Wiki"]} {...(confirmed && !selected && index !== undefined ? { meta: statusLine(index) } : {})} />}>{index !== undefined && (
  view === "disputed" || view === "gaps" ? (canOpen ? <WikiCorrectionsReadScreen view={view} canResolve={canResolve} /> : first === undefined ? <HeldLine back={back}>Can&apos;t tell yet.</HeldLine> : <ReadState read={{ ...permission, isFetching: permission.refetching }} back={back} header={() => <Header trail={["Wiki", "Corrections"]} />}><HeldLine back={back}>This list isn&apos;t available to you.</HeldLine></ReadState>)
  : view === "setup" ? <WikiSetupReadPanel />
  : view === "ask" ? <ProjectAnswerReadPanel />
@@ -56,14 +62,12 @@ export function WikiIndexReadScreen() {
  : <div className="rv-wsr-page">
  <HeadRow title={"What Rovara knows about " + project} text="Short pages Rovara wrote from the repo's code. Every page lists the files it was built from." actions={<>{index.state !== "empty" && <Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "setup" })}>Scope and build</Link>}<Link className="rv-button rv-button-secondary" to={href({ tab: "wiki", view: "ask" })}>Ask a question</Link></>} />
  {!index.agentsEnabled && <Notice>Tasks are not reading the wiki. A project admin can turn on Give the wiki to agents in this project&apos;s Settings, under Project wiki.</Notice>}
- {index.lastBuild !== undefined && <Notice>Last build: {LAST_BUILD[index.lastBuild.state] ?? index.lastBuild.state}{STOP_WORDS[index.lastBuild.stopReason ?? ""] === undefined ? "" : " · " + STOP_WORDS[index.lastBuild.stopReason ?? ""]}</Notice>}
  <label className="rv-wsr-search"><span>Search the wiki</span><input type="search" className="rv-input" placeholder="Search page titles, summaries and text" maxLength={80} value={search} onChange={event => { setSearch(event.target.value); }} /></label>
  {search !== "" && (() => { const hits = found.data?.query === wanted ? found.data.results : undefined, count = serverSearch ? hits?.length : matches.length, pending = serverSearch && hits === undefined && !found.isError; return <div className="rv-wsr-resultcard"><div className="rv-wsr-results" role="status"><span>{pending ? "Searching the wiki" : (count === 1 ? "1 result" : String(count ?? 0) + " results")} for “{search}”</span><Button variant="quiet" onClick={() => { setSearch(""); }}>Clear</Button></div>
   {serverSearch ? (found.isError ? <Notice role="alert">{fixedWikiWords(found.error, T.SEARCH_FAILED)}</Notice> : hits === undefined ? <Notice>Searching the wiki…</Notice> : hits.length > 0 ? <Rows label="Search results">{hits.map(hit => <Row key={hit.pageId} title={<Link to={href({ tab: "wiki", page: hit.pageId })}>{hit.title}</Link>} detail={hit.snippet} />)}</Rows> : <Notice>{T.NO_RESULTS}</Notice>)
    : matches.length > 0 ? <Rows label="Search results">{matches.map(row => <PageRow key={row.pageId} row={row} to={href({ tab: "wiki", page: row.pageId })} />)}</Rows> : <Notice>No pages match this search.</Notice>}</div>; })()}
  <Section title="All pages" label="All pages" aside={canSee ? <nav className="rv-wsr-links" aria-label="Wiki reviews"><Link to={href({ tab: "wiki", view: "disputed" })}>Disputed sections</Link><Link to={href({ tab: "wiki", view: "gaps" })}>Questions without an answer</Link></nav> : undefined}>
  {index.pages.length > 0 && <Rows label="All pages">{index.pages.map(row => <PageRow key={row.pageId} row={row} to={href({ tab: "wiki", page: row.pageId })} />)}</Rows>}
- {index.state === "empty" && <Notice>{index.lastBuild?.state === "running" ? "The first wiki build is running." : "No wiki pages yet."}</Notice>}
  {index.state === "empty" && index.pages.length === 0 && <WikiBuildHere />}
  <p className="rv-wsr-note">{WIKI_TRUST_LINE}</p>
  </Section>

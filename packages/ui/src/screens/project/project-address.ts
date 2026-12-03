@@ -3,7 +3,7 @@
 //   Environment   ?tab=environment
 //   Wiki          ?tab=wiki            &view=ask|setup|disputed|gaps   &page=<id>
 //   How we work   ?tab=how-we-work     &view=learned|models|history|skills   (Rules is the default, so it has no view)
-//   Settings      ?tab=settings        #people
+//   Settings      ?tab=settings        #people   (a Slack or Linear connect comes back as /app/projects/<p>?slack=<word> or ?linear=<word>, which opens Settings: that is where its outcome is shown)
 // Old addresses are rewritten (with `replace`) to the new ones, and an unknown value is dropped, so the address bar always says what the page shows.
 
 export type ProjectTabId = "tasks" | "environment" | "wiki" | "how-we-work" | "sources" | "settings";
@@ -18,7 +18,8 @@ export type ProjectAddress = { tab: ProjectTabId; view: HowWeWorkView | undefine
 export function resolveAddress(params: URLSearchParams, hash: string, offered: Offered): ProjectAddress {
  const raw = params.get("tab"), asked = params.get("view");
  let tab: ProjectTabId = "tasks", view: HowWeWorkView | undefined, nextHash = "";
- if (raw === "environment" || raw === "setup") tab = "environment";
+ if (raw === null && (params.has("slack") || params.has("linear"))) tab = "settings";
+ else if (raw === "environment" || raw === "setup") tab = "environment";
  else if (raw === "settings") tab = "settings";
  else if (raw === "people") { tab = "settings"; nextHash = "#people"; }
  else if (raw === "wiki") tab = offered.wiki ? "wiki" : "tasks";

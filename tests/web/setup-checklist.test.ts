@@ -40,7 +40,7 @@ function checklist(extra: Record<string, unknown> = {}) {
   };
 }
 
-interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown }
+interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request) => {
     if (request.path === "/v1/app/projects/web/setup-status") return options.status?.() ?? { status: 200, body: checklist() };
@@ -53,6 +53,7 @@ function mount(element: ReactElement, options: Options = {}) {
     if (request.path === "/v1/app/projects/web/slack/channel") return { status: 200, body: { connected: false, channels: [] } };
     if (request.path === "/v1/app/nav") { const nav = navFixture(); return { status: 200, body: { ...nav, me: { ...nav.me, orgRole: options.role ?? "owner" }, projects: (options.projects ?? ["web"]).map((name) => ({ name, agents: [] })) } }; }
     if (request.path === "/v1/app/me") { const me = meFixture(); me.developer.orgRole = options.role ?? "owner"; return { status: 200, body: me }; }
+    if (request.path === "/v1/app/projects/web/environment" && options.environment !== undefined) return { status: 200, body: options.environment };
     if (request.path === "/v1/app/projects/web/lifecycle") return { status: 200, body: { status: options.archived ? "archived" : "active", actions: options.role === "member" ? [] : [options.archived ? "restore" : "archive"] } };
     return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
@@ -66,7 +67,7 @@ describe("the project checklist", () => {
   it("shows the rows that are still here with their state, the progress over them, and only the next required row open", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }));
     await screen.findByTestId("project-checklist");
-    expect(screen.getByTestId("checklist-progress").textContent).toContain("50% done (2 of 4)");
+    expect(screen.getByTestId("checklist-progress").textContent).toContain("33% done (1 of 3)");
     const state = (row: string) => screen.getByTestId(`checklist-row-${row}`).getAttribute("data-state");
     // DEC 263: the done/default AI row has no Needs you step or connect action; all other Code states stay visible.
     expect(screen.queryByTestId("checklist-row-aiAndSpend")).toBeNull();
@@ -92,6 +93,28 @@ describe("the project checklist", () => {
     f.close();
   });
 
+  it("the progress counts only the rows shown, so a finished and hidden AI row is not counted (1 of 3 over three rows)", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web" }));
+    await screen.findByTestId("project-checklist");
+    expect(screen.getAllByTestId(/^checklist-row-/u)).toHaveLength(3);
+    expect(screen.getByTestId("checklist-progress").textContent).toContain("1 of 3");
+    f.close();
+  });
+  it("the first task can be started when the only step left above it is optional and the page says the person may start work", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }));
+    await screen.findByTestId("project-checklist");
+    expect(screen.getByTestId("checklist-start-task")).toBeTruthy();
+    expect(screen.getByTestId("checklist-row-firstTask").textContent).not.toContain("Finish the steps above first.");
+    f.close();
+  });
+  it("Repos says what the Environment tab says about the install setup, and never blocks on it", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web" }), { environment: { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] } });
+    const line = await screen.findByTestId("checklist-environment");
+    expect(line.textContent).toContain("Install setup: not saved yet. Tasks still run.");
+    expect(within(line).getByRole("link", { name: "Open Environment" }).getAttribute("href")).toBe("/app/projects/web?tab=environment");
+    expect(screen.getByTestId("checklist-row-repos").getAttribute("data-state")).toBe("done");
+    f.close();
+  });
   it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null }, aiAndSpend: { state: "needs_you", source: "default", companyModelSaved: false, modelBudgetUsd: null } }) }) });
     expect((await screen.findByTestId("checklist-progress")).textContent).toContain("25% done (1 of 4)");
@@ -167,6 +190,20 @@ describe("Project settings", () => {
     f.close();
   });
 
+  it("the sections come in the mock's order, with Archive last and the optional extras before it", async () => {
+    const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }));
+    await screen.findByRole("button", { name: "Review archive" });
+    const order = (heading: string) => screen.getByRole("heading", { name: heading });
+    const before = (a: string, b: string) => expect(order(a).compareDocumentPosition(order(b)) & Node.DOCUMENT_POSITION_FOLLOWING, a + " before " + b).toBeTruthy();
+    before("General", "Money");
+    before("Money", "Where tasks can start");
+    before("Where tasks can start", "People in this project");
+    before("People in this project", "Also set up");
+    before("Also set up", "Archive or restore");
+    expect(document.getElementById("people")?.textContent).toContain("People in this project");
+    f.close();
+  });
+
   it("explains an archived project's running tasks consistently and accessibly", async () => {
     const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }), { archived: true });
     try {
@@ -208,7 +245,7 @@ describe("Home", () => {
     const f = mount(h(FinishSetup, {}));
     const card = await screen.findByTestId("home-finish-setup");
     expect(card.textContent).toContain("Finish setting up web");
-    expect(card.textContent).toContain("50% done. Next: start your first task.");
+    expect(card.textContent).toContain("33% done. Next: start your first task.");
     f.close();
   });
 

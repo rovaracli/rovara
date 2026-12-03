@@ -95,7 +95,7 @@ test("empty and edge states: no wiki yet, a build running, a stopped build, and 
   expect(await violations(page)).toEqual([]);
   await setWiki(page, PROJECT, { state: "building" });
   await page.reload();
-  await expect(wiki.root).toContainText("The first wiki build is running.");
+  await expect(wiki.root).toContainText("No wiki pages yet. The first build is running.");
   await setWiki(page, PROJECT, { state: "stopped" });
   await page.reload();
   await expect(wiki.root).toContainText("Last build: stopped");

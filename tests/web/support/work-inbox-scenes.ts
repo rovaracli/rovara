@@ -26,7 +26,7 @@ export const unitScenes: readonly UnitScene[] = [
  { id: "inbox-needs", route: "/app/inbox", board: "2a", selector: "[data-testid=inbox-attention]", text: "Add a retry to the billing webhook" },
  { id: "inbox-preview", route: "/app/inbox?item=" + ID.plan, board: "2a/2e", selector: "[aria-label='Inbox preview']", text: CARDS[0]!.question },
  { id: "inbox-waiting", route: "/app/inbox?tab=waiting", board: "2a", selector: "[data-testid=inbox-attention]", text: "Document the router fallbacks" },
- { id: "inbox-setup", route: "/app/inbox?tab=setup", board: "6j/6n", selector: "[aria-label='Project setup']", text: "50% done · Next: start a task", replies: { "/v1/app/nav": ok(navFixture({ projects: [{ name: "web", agents: [] }] })) } },
+ { id: "inbox-setup", route: "/app/inbox?tab=setup", board: "6j/6n", selector: "[aria-label='Project setup']", text: "33% done · Next: start a task", replies: { "/v1/app/nav": ok(navFixture({ projects: [{ name: "web", agents: [] }] })) } },
  { id: "inbox-no-project", route: "/app/inbox?tab=setup", board: "2b/6j", selector: "[aria-label='Project setup']", text: "You're not in a project yet", replies: { "/v1/app/nav": ok(navFixture({ projects: [] })) } },
  { id: "inbox-empty-unknown", route: "/app/inbox", board: "2b", selector: "[data-testid=inbox-attention]", text: "Nothing shown needs you", replies: empty, forbidden: ["You're all caught up.", "Nothing needs you"] },
  { id: "inbox-first-day", route: "/app/inbox", board: "2b first day", selector: "[data-testid=inbox-attention]", text: "You're not in a project yet", replies: { ...empty, "/v1/app/nav": ok(navFixture({ projects: [] })) }, forbidden: ["You're all caught up.", "Nothing needs you"] },

@@ -60,7 +60,7 @@ function Forecast({ map, canManage, mayBuild, keyMissing, chipsOn, onChip, notes
   </>;
 }
 
-export function WikiChecklistRow({ project, companyAdmin, alone = false, startOpen = false, bare = false }: { project: string; companyAdmin: boolean; /** Only the body: the Setup tab's "Also for this project" row names it and opens it. */ bare?: boolean; /** On its own (a finished checklist leaves the project page): the row brings its own list. */ alone?: boolean; /** Open before any build (the Wiki tab's empty state shows the row to build from). */ startOpen?: boolean }) {
+export function WikiChecklistRow({ project, companyAdmin, alone = false, startOpen = false, bare = false, upkeep = true }: { project: string; companyAdmin: boolean; /** `false` leaves out the Nightly upkeep switch (the Wiki tab does: upkeep is a setting, so it lives in the project's Settings). */ upkeep?: boolean; /** Only the body: the Setup tab's "Also for this project" row names it and opens it. */ bare?: boolean; /** On its own (a finished checklist leaves the project page): the row brings its own list. */ alone?: boolean; /** Open before any build (the Wiki tab's empty state shows the row to build from). */ startOpen?: boolean }) {
   const api = useWikiSetupApi(), query = useQueryClient();
   const build = useQuery({ queryKey: wikiSetupKey(project, "build"), queryFn: () => api.build(project), retry: false, refetchInterval: (current) => (current.state.data?.status === "running" ? 4_000 : false) });
   const map = useQuery({ queryKey: wikiSetupKey(project, "map"), queryFn: () => api.map(project), retry: false, staleTime: 60_000 });
@@ -135,7 +135,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
   if (running) {
     const planned = view.summary?.pagesPlanned ?? 0, written = view.summary?.pagesWritten ?? 0;
     main = <section aria-label={T.RUNNING} data-testid="wiki-setup-running">
-      <div className="rv-wikis-line"><h3>{T.RUNNING}</h3>{canManage && <Button variant="danger" busy={busy === "stop"} data-testid="wiki-setup-stop" onClick={() => { post("stop", (id) => api.stop(project, id)); }}>{T.STOP}</Button>}</div>
+      <div className="rv-wikis-line"><h3>{T.RUNNING}</h3>{canManage && <Button variant="secondary" busy={busy === "stop"} data-testid="wiki-setup-stop" onClick={() => { post("stop", (id) => api.stop(project, id)); }}>{T.STOP}</Button>}</div>
       {planned > 0 ? <p className="rv-wikis-progress"><progress max={planned} value={Math.min(written, planned)} aria-label={T.PROGRESS} /> <span data-testid="wiki-setup-progress">{T.PAGES_OF(written, planned)}</span></p> : <p className="rv-muted">Mapping and planning the pages.</p>}
       <p className="rv-muted">Pages show in the wiki as soon as they are written. You can leave this page.</p>
     </section>;
@@ -198,6 +198,6 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
     {head}
     {main}
     {controls}
-    <NightlyUpkeep project={project} companyAdmin={companyAdmin} />
+    {upkeep && <NightlyUpkeep project={project} companyAdmin={companyAdmin} />}
   </>, view.status !== "none" || startOpen);
 }

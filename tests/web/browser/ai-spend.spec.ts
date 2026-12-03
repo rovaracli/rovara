@@ -210,7 +210,8 @@ for (const entry of ["setup", "admin"] as const) for (const form of ["key", "end
 
 test("a project's spend limit: Same as company first, then the project's own per-task limit", async ({ page }) => {
   const screen = new AiSpendPage(page);
-  await screen.open(`${ROUTES.admin.projects}/${PROJECT}`);
+  // The project's spend limit is on the project's own Settings tab (the Admin project page no longer repeats it).
+  await page.goto(`${ROUTES.project(PROJECT)}?tab=settings`);
   await expect(screen.projectLimits).toBeVisible();
   await expect(screen.projectSame).toBeChecked();
   await screen.projectOwn.check();

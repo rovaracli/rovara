@@ -107,7 +107,7 @@ it("routes every Rovara Code call of the runs API to the code route", async () =
  await expect(async () => api.startWork("rovara-code", { project: "payments", text: "   " })).rejects.toThrow();await expect(async () => api.startWork("rovara-code", { project: "../x", text: "Fix it" })).rejects.toThrow();expect(f.request).toHaveBeenCalledTimes(1);
 });
 it("says which process runs when How we work is already loaded, and does not ask for it otherwise", async () => {
- const bare = setup();await box();expect(screen.getByText("Runs: this project's process")).toBeTruthy();expect(bare.request.mock.calls.every(([request]) => !request.path.includes("how-we-work"))).toBe(true);bare.close();
+ const bare = setup();await box();expect(screen.queryByText(/^Runs: /u)).toBeNull();expect(bare.request.mock.calls.every(([request]) => !request.path.includes("how-we-work"))).toBe(true);bare.close();
  const layer = projectFixture();layer.agents.push({ agentId: LAYER, name: "Payments process", description: "How payments work", running: 0 });
  const named = setup(layer, { seed: howWeWorkView() });expect(await screen.findByText("Runs: Payments process (Rovara Code)")).toBeTruthy();named.close();
  const builtin = setup(undefined, { seed: howWeWorkView({ process: { kind: "builtin", agentId: "rovara-code" } }) });expect(await screen.findByText("Runs: the built-in process (Rovara Code)")).toBeTruthy();builtin.close();
