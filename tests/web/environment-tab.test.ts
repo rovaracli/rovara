@@ -1186,3 +1186,38 @@ describe("Environment tab: the latest task's setup beside what Get ready proved"
     none.close();
   });
 });
+
+describe("Environment tab: the review drawer after a run (ux-small-1203)", () => {
+  const check = (id: string, status: string) => ({ id, label: id, text: `npm run ${id}`, kind: "test", result: { status, seconds: 3 }, source: { kind: "scan", file: "package.json" } });
+  const mixed = () => runView("done", [runRepo("api", "ready", { draft: { install: [lineOf("npm ci")], checks: [check("unit", "passed"), check("lint", "failed"), check("slow", "slow")] } })]);
+  it("starts a check that failed in the run unticked with 'Failed in this run', keeps passed and slow ticked, and saves without the failed one", async () => {
+    const f = mount({ run: mixed() });
+    fireEvent.click(await screen.findByTestId("run-review-api"));
+    await screen.findByTestId("install-found");
+    const box = (id: string) => screen.getByTestId<HTMLInputElement>(`found-check-${id}`);
+    expect(box("lint").checked).toBe(false);
+    expect(box("unit").checked).toBe(true);
+    expect(box("slow").checked).toBe(true);
+    expect(screen.getByTestId("found-failed-lint").textContent).toBe("Failed in this run");
+    expect(screen.queryByTestId("found-failed-unit")).toBeNull();
+    expect(screen.queryByTestId("found-failed-slow")).toBeNull();
+    fireEvent.click(screen.getByTestId("install-save"));
+    await waitFor(() => expect(f.state.puts).toHaveLength(1));
+    expect((f.state.puts[0]!.body as { checks: { id: string }[] }).checks.map(one => one.id)).toEqual(["unit", "slow"]);
+    f.close();
+  });
+  it("after Save in the drawer the repository card says which revision was saved and that Edit install script changes it", async () => {
+    const f = mount({ run: draftFixture() });
+    fireEvent.click(await screen.findByTestId("run-review-api"));
+    await screen.findByTestId("install-editor");
+    typeLines("npm ci\nmy reviewed edit");
+    fireEvent.click(screen.getByTestId("install-save"));
+    expect((await screen.findByTestId("run-revision-api")).textContent).toBe("Saved as revision 4");
+    f.state.view = { repos: [{ repo: "api", state: "set_up", current: { ...rev("api", 4, ["npm ci", "my reviewed edit"]), savedAt: "2026-11-29T13:30:00.000Z" } }, twoRepos().repos[1]] };
+    await f.query.invalidateQueries({ queryKey: ["environment", "payments"] });
+    expect((await screen.findByTestId("run-reviewed-api")).textContent).toBe("Saved. Edit it any time with Edit install script.");
+    expect(screen.getByTestId("run-revision-api").textContent).toBe("Saved as revision 4");
+    expect(document.body.textContent).not.toContain("You reviewed this one");
+    f.close();
+  });
+});

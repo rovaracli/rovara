@@ -101,7 +101,7 @@ export const WORDS = {
  notConfirmed: "Not confirmed", notConfirmedBody: "Rovara didn't hear back, so this may or may not have been saved. Check before you try again.", check: "Check",
  checkSaved: "It was saved.", checkNotSaved: "It was not saved. Your lines are still here.",
  suggest: "Suggest from repo", suggestFailed: "Couldn't read the repository. Try again.", suggestPartial: "Only part of the repository could be read.", suggestUnavailable: "Rovara couldn't read this repository.",
- found: "What Rovara proposes, and where each line came from. Edit the lines above, then save.", foundNothing: "Nothing to install was found in this repository's files.", checkWord: "Check",
+ found: "What Rovara proposes, and where each line came from. Edit the lines above, then save.", foundNothing: "Nothing to install was found in this repository's files.", checkWord: "Check", failedInRun: "Failed in this run",
 } as const;
 
 /** The Get ready run: Cloud's labels. What Code says about a repository's readiness (its words and detail) is shown as Code wrote it; these are the run's own parts. */
@@ -119,7 +119,7 @@ export const RUN = {
  saved: "Saved", waitingAdmin: "Waiting for a project admin to save.",
  draftEmpty: "Rovara proposes no install lines for this repository.",
  savedSome: (done: number, total: number, unsure: number) => `Saved ${String(done)} of ${String(total)}${unsure > 0 ? `; ${String(unsure)} not confirmed` : ""}.`, reload: "Reload",
- savedSince: "Saved since this run started. Review the draft against it before you save.", reviewedHere: "You reviewed this one. It is not saved again from here.", newer: "A newer setup is saved. Press Review to read it before you save.",
+ savedSince: "Saved since this run started. Review the draft against it before you save.", reviewedHere: "Saved. Edit it any time with Edit install script.", savedAsRevision: (revision: number) => `Saved as revision ${String(revision)}`, newer: "A newer setup is saved. Press Review to read it before you save.",
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
  costLine: (run: number) => `Free unless a step needs fixing. Then at most ${limitWords(run * 10_000)}.`,

@@ -62,7 +62,7 @@ function Terminal({ project, running }: { project: string; running: boolean }) {
 
 /** What happened to a repository's save in this panel. `newer`: a refusal said a newer setup is saved, so nothing is saved here until the person has read it in Review. */
 type Result = { kind: "saved" } | { kind: "error"; message: string } | { kind: "unknown" } | { kind: "newer"; message: string };
-export function GetReady({ project, canEdit, askedHosts, view, env, disabled, reviewed, reconnectingAt, continuing, continuingRepo, continueError, tryAgainError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; /** Addresses the journal shows as asks (drawn above with Allow / Don't allow): the repository rows do not repeat them. */ askedHosts?: ReadonlySet<string> | undefined; view: RunView; env: EnvironmentView; disabled: boolean; reviewed: ReadonlySet<string>; reconnectingAt?: string | undefined; continuing: boolean; /** The one repository a press in flight (or the last press) was for (Try again), if any. */ continuingRepo?: string | undefined; continueError?: string | undefined; /** The refusal of the last Try again (for continuingRepo). */ tryAgainError?: string | undefined; onContinue: (more: StartMore) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
+export function GetReady({ project, canEdit, askedHosts, view, env, disabled, reviewed, reconnectingAt, continuing, continuingRepo, continueError, tryAgainError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; /** Addresses the journal shows as asks (drawn above with Allow / Don't allow): the repository rows do not repeat them. */ askedHosts?: ReadonlySet<string> | undefined; view: RunView; env: EnvironmentView; disabled: boolean; /** The repositories saved from the review drawer, with the revision the save made. */ reviewed: ReadonlyMap<string, number>; reconnectingAt?: string | undefined; continuing: boolean; /** The one repository a press in flight (or the last press) was for (Try again), if any. */ continuingRepo?: string | undefined; continueError?: string | undefined; /** The refusal of the last Try again (for continuingRepo). */ tryAgainError?: string | undefined; onContinue: (more: StartMore) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
  const controls = useRunControls(project), save = useSaveEnvironment(project);
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
  const running = view.status === "running", envOf = (name: string) => env.repos.find(one => one.repo === name);
@@ -106,7 +106,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
    </Stack>}
    <Stack gap="sm">{view.repos.map(repo => {
     const mine = envOf(repo.repo), result = results[repo.repo], proposal = proposalOf(repo), done = alreadySaved(repo, mine) || result?.kind === "saved";
-    const since = !done && savedSinceRun(mine, view.startedAt, baseOf(view, repo)), reviewedHere = reviewed.has(repo.repo) && !done;
+    const since = !done && savedSinceRun(mine, view.startedAt, baseOf(view, repo)), reviewedHere = reviewed.has(repo.repo) && !done, reviewedRevision = reviewed.get(repo.repo);
     const stillWorks = repo.change === "same_as_saved" && OK_KEYS.includes(repo.readiness.key);
     return <Paper key={repo.repo} withBorder p="sm" data-testid={`run-repo-${repo.repo}`}>
      <Stack gap="xs">
@@ -134,6 +134,7 @@ export function GetReady({ project, canEdit, askedHosts, view, env, disabled, re
       </Group>}
       {done && !stillWorks && <Text size="sm" role="status" data-testid={`run-saved-${repo.repo}`}>{RUN.saved}</Text>}
       {since && <Text size="sm" c="dimmed" data-testid={`run-since-${repo.repo}`}>{RUN.savedSince}</Text>}
+      {reviewedRevision !== undefined && <Text size="sm" role="status" data-testid={`run-revision-${repo.repo}`}>{RUN.savedAsRevision(reviewedRevision)}</Text>}
       {reviewedHere && <Text size="sm" c="dimmed" data-testid={`run-reviewed-${repo.repo}`}>{RUN.reviewedHere}</Text>}
       {result?.kind === "newer" && <Alert color="yellow" role="alert" data-testid={`run-newer-${repo.repo}`}><Text size="sm"><VisibleText text={result.message} /></Text><Text size="sm">{RUN.newer}</Text></Alert>}
       {result?.kind === "error" && <Alert color="red" role="alert" data-testid={`run-error-${repo.repo}`}><Text size="sm"><VisibleText text={result.message} /></Text></Alert>}

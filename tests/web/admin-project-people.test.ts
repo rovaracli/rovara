@@ -18,11 +18,12 @@ const project = { name: "payments", description: "Payment service", status: "act
 const person = { developerId: otherDeveloper, name: "Maya", role: "contributor", source: "grant" };
 const refuse = (status: number): ApiResponse => ({ status, body: { error: { code: status === 404 ? "NOT_FOUND" : "FORBIDDEN", message: "private upstream details" } } });
 
-function mount(options: { role?: "owner" | "admin" | "member"; entry?: string; projectAdmin?: boolean; refuseWrite?: number; refuseProject?: boolean; membersRead?: () => Promise<ApiResponse>; refuseCandidates?: boolean; removed?: boolean } = {}) {
+const ownerId = "c".repeat(64), adminId = "d".repeat(64);
+function mount(options: { extraMembers?: unknown[]; extraCandidates?: unknown[]; role?: "owner" | "admin" | "member"; entry?: string; projectAdmin?: boolean; refuseWrite?: number; refuseProject?: boolean; membersRead?: () => Promise<ApiResponse>; refuseCandidates?: boolean; removed?: boolean } = {}) {
  const role = options.role ?? "owner", me = meFixture(); me.developer.orgRole = role;
  // Deliberately overstate navigation/project edit authority. Only the members GET may authorize these controls.
  const nav = navFixture({ me: { developerId: FIXTURE_DEVELOPER, name: "Priya", orgRole: "owner" }, features: { admin: true, localAgents: false, usage: false, chains: false, describe: false, notices: false } });
- let members = [person];
+ let members: typeof person[] = [person, ...((options.extraMembers ?? []) as typeof person[])];
  const f = fakeHost(async (request: ApiRequest) => {
   if (request.path.endsWith("/me")) return { status: 200, body: structuredClone(me) };
   if (request.path.endsWith("/nav")) return { status: 200, body: nav };
@@ -30,7 +31,7 @@ function mount(options: { role?: "owner" | "admin" | "member"; entry?: string; p
   if (request.path.startsWith("/v1/app/projects?")) return { status: 200, body: { projects: [project] } };
   if (request.path === "/v1/app/projects/payments") return options.refuseProject ? refuse(404) : { status: 200, body: project };
   if (request.path === "/v1/app/projects/payments/overview") return options.refuseProject ? refuse(404) : { status: 200, body: { project: { ...project, channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
-  if (request.path === "/v1/app/org/members") return options.refuseCandidates || role === "member" ? refuse(403) : { status: 200, body: { members: [{ developerId: otherDeveloper, name: "Maya", role: "member", email: "private@example.test" }] } };
+  if (request.path === "/v1/app/org/members") return options.refuseCandidates || role === "member" ? refuse(403) : { status: 200, body: { members: [{ developerId: otherDeveloper, name: "Maya", role: "member", email: "private@example.test" }, ...(options.extraCandidates ?? [])] } };
   if (request.path === "/v1/app/projects/payments/members" && request.method === "GET") return options.membersRead?.() ?? (role === "member" && !options.projectAdmin ? refuse(403) : { status: 200, body: { members } });
   if (request.path.endsWith(`/members/${otherDeveloper}`) && ["PUT", "DELETE"].includes(request.method)) {
    if (options.refuseWrite !== undefined) return refuse(options.refuseWrite);
@@ -202,5 +203,29 @@ it("never announces removal when Code says it was not applied", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Remove access for Maya" }));
   await screen.findByText("Access was not removed. Refresh the project people list and try again.");
   expect(screen.queryByText("Access removed.")).toBeNull();expect(f.members()).toHaveLength(1);
+ } finally { f.close(); }
+});
+
+it("marks company owners and admins as having full access, offers them no grant, and calls an existing Contributor grant not needed", async () => {
+ const f = mount({
+  extraCandidates: [{ developerId: ownerId, name: "Olga", role: "owner" }, { developerId: adminId, name: "Adam", role: "admin" }],
+  extraMembers: [{ developerId: ownerId, name: "Olga", role: "contributor", source: "grant" }, { developerId: adminId, name: "Adam", role: "maintainer", source: "org_role" }],
+ });
+ try {
+  const picker = await screen.findByRole("combobox", { name: "Company member" });
+  const option = (name: string) => within(picker).getByRole<HTMLOptionElement>("option", { name });
+  expect(option("Olga (Company owner – full access to every project)").disabled).toBe(true);
+  expect(option("Adam (Company admin – full access to every project)").disabled).toBe(true);
+  expect(option("Maya").disabled).toBe(false);
+  fireEvent.change(picker, { target: { value: ownerId } });
+  fireEvent.click(screen.getByRole("button", { name: "Grant access" }));
+  expect(f.writes()).toEqual([]);
+  const table = within(screen.getByRole("table", { name: "Project people" }));
+  const row = (name: string) => within(table.getByText(name).closest("tr")!);
+  expect(row("Olga").getByText(/Company owner – full access to every project/)).toBeTruthy();
+  expect(row("Olga").getByText(/Contributor grant: not needed/)).toBeTruthy();
+  expect(row("Adam").getByText("Company admin – full access to every project")).toBeTruthy();
+  expect(row("Maya").getByText("Contributor")).toBeTruthy();
+  expect(row("Maya").queryByText(/full access/)).toBeNull();
  } finally { f.close(); }
 });
