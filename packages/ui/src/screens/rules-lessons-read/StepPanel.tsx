@@ -36,8 +36,8 @@ function ModelRow({ step, admin, state }: { step: Step; admin: boolean; state: M
 }
 const projectRules = (rules: readonly RuleEntry[]) => rules.filter(rule => rule.source === "project" || /file|playbook/iu.test(rule.source));
 function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefined; step: Step }) {
- const total = groups === undefined ? 0 : checkTotal(groups), repos = groups?.filter(group => group.checks.length > 0).length ?? 0;
- return <div className="hww-row"><h4>Checks<small>{groups === undefined ? "" : <>{total} required<br />in {repos} {repos === 1 ? "repo" : "repos"}</>}</small></h4><div>
+ const total = groups === undefined ? 0 : checkTotal(groups), repos = groups?.filter(group => group.checks.length > 0).length ?? 0, notReady = (groups?.length ?? 0) - repos;
+ return <div className="hww-row"><h4>Checks<small>{groups === undefined ? "" : <>{total} required<br />in {repos} {repos === 1 ? "repo" : "repos"}{notReady > 0 && <><br />{notReady} {notReady === 1 ? "repo" : "repos"} not set up</>}</>}</small></h4><div>
   {groups !== undefined && groups.length > 0 && <table className="hww-checks"><caption className="hww-sr">Required checks, by repo</caption><thead><tr><th scope="col">Repo</th><th scope="col">Required checks</th><th scope="col">Found in</th></tr></thead><tbody>
    {groups.map(group => <tr key={group.repo}><th scope="row"><VisibleText text={group.repo} /></th>
     <td>{group.state === "checks" ? group.checks.map(check => <span key={check.label} className="hww-tag"><VisibleText text={check.label} /></span>)

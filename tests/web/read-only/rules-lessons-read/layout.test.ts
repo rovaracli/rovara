@@ -45,7 +45,7 @@ describe("G4 layouts on the shared design system", () => {
   const panel = (await screen.findByRole("heading", { name: "2 · Plan" })).closest("section")!;
   expect(await within(panel).findByText("Opus 5.5")).toBeTruthy();
   expect(within(panel.querySelector<HTMLElement>(".hww-model")!).getByText("Rovara default")).toBeTruthy();
-  expect(within(rail).getByText("Your commands, no AI")).toBeTruthy();
+  expect(within(rail).getByText("Your commands", { exact: true })).toBeTruthy();
   expect(view.container.querySelectorAll(".hww-panel input,.hww-panel select,.hww-panel textarea,.hww-panel form")).toHaveLength(0);
  });
  it("leaves out the process facts this read does not report instead of saying 'can't tell yet'", async () => {

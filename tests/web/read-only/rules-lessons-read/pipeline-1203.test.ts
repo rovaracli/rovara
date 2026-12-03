@@ -149,10 +149,19 @@ describe("checks grouped by repo", () => {
   expect(within(check).getByText("3 required", { exact: false })).toBeTruthy();
   expect(view.container.textContent).not.toMatch(/Required: /);
  });
- it("counts the checks and repos on the Check card", async () => {
-  mount(HOW);
+ it("counts the checks and repos on the Check card, and the panel says the same, with the repo not set up listed apart", async () => {
+  mount(HOW + "&step=check");
   const rail = await screen.findByRole("navigation", { name: "Steps of a task" });
   expect(await within(rail).findByText("3 checks · 2 repos")).toBeTruthy();
+  const check = (await screen.findByRole("heading", { name: "5 · Check" })).closest("section")!;
+  const side = check.querySelector(".hww-row > h4 > small")!;
+  expect(side.textContent).toBe("3 requiredin 2 repos1 repo not set up");
+  // The card and the panel read the same numbers: checks and repos with checks.
+  const card = /^(\d+) checks · (\d+) repos$/.exec(within(rail).getByText(/checks · /).textContent ?? "")!;
+  expect(side.textContent).toContain(card[1] + " required");
+  expect(side.textContent).toContain("in " + card[2] + " repos");
+  expect(within(rail).getByText("Your commands", { exact: true })).toBeTruthy();
+  expect(within(rail).queryByText(/no AI/)).toBeNull();
  });
  it("labels what the rules say, without a repo, as 'From the project's rules', and names no repo for it", async () => {
   mount(HOW + "&step=check", refusing({ [ROOT + "/environment"]: { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "no" } } } }));

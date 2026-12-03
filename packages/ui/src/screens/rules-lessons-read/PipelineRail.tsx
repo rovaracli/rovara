@@ -19,7 +19,7 @@ function counts(step: Step, groups: readonly CheckGroup[] | undefined, reviews: 
 }
 /** The model line of a card: the one model, or "N models" when a step runs several that differ. */
 export function modelLine(step: Step): string | undefined {
- if (step.noModel) return "Your commands, no AI";
+ if (step.noModel) return "Your commands";
  if (step.models === undefined || step.models.length === 0) return undefined;
  const labels = [...new Set(step.models.map(model => model.label))];
  return labels.length === 1 ? labels[0] : `${labels.length} models`;
