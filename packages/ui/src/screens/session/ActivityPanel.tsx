@@ -9,6 +9,8 @@ import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
 import { isTechnicalNote, messageParts, plainNote, stepWords } from "./stream/rail-words.js";
+import { Stack, Text } from "@mantine/core";
+import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
 
 /** The most events the panel keeps; the oldest go first (a tool whose start went still shows how it ended). */
@@ -71,8 +73,9 @@ export function Long({ label, text, className, folded = false }: { label: string
  return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
 }
 
-function Item({ item }: { item: SessionActivityItem }) {
- const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>;
+function Item({ item, critic }: { item: SessionActivityItem; critic: boolean }) {
+ const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, folded = foldedText(item, critic);
+ if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded /></Stack>;
  switch (item.kind) {
   case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":
@@ -146,6 +149,7 @@ export function ActivityPanel({ id }: { id: string }) {
  useLayoutEffect(() => { if (items.length === 0) return;if (following.current) { const el = box.current;if (el !== null) el.scrollTop = el.scrollHeight; } else setBehind(true); }, [items]);
 
  if (state.load === "hidden") return null;
+ const critics = criticOperations(items);
  const summary = state.load === "unavailable" ? "Not on this Rovara Code yet" : ended ? "The session has ended" : state.load === "ready" ? "Live: steps, messages and tool calls" : "Steps, messages and tool calls";
  return <details className="rv-task-section rv-activity" open={open} onToggle={event => { setOpen(event.currentTarget.open); }} data-testid="activity">
   <summary><TaskMark kind="chevron" /><strong>What the agent is doing</strong><span className="rv-task-section-summary">{summary}</span></summary>
@@ -153,7 +157,7 @@ export function ActivityPanel({ id }: { id: string }) {
   {state.load === "unavailable" ? <p className="rv-muted">Live activity isn't on this Rovara Code yet.</p>
    : state.load === "loading" ? (state.trouble === "none" ? <p className="rv-muted">Loading the agent's activity.</p> : null)
    : items.length === 0 ? <p className="rv-muted" data-testid="activity-empty">{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</p>
-   : <div ref={box} className="rv-activity-log" role="log" aria-label="Agent activity" tabIndex={0} onScroll={onScroll} data-testid="activity-log">{items.map(item => <Item key={item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} />)}</div>}
+   : <div ref={box} className="rv-activity-log" role="log" aria-label="Agent activity" tabIndex={0} onScroll={onScroll} data-testid="activity-log">{items.map(item => <Item key={item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} critic={critics.has(item.operationId)} />)}</div>}
   {behind && <Button variant="quiet" onClick={toNewest}>Show newest</Button>}
   {state.trouble === "stopped" && <div role="alert" className="rv-activity-error"><p>Couldn't load what the agent is doing.</p><Button onClick={retryRead}>Try again</Button></div>}
   {state.load !== "unavailable" && <p className="rv-muted rv-activity-foot" data-testid="activity-state">{ended ? "The session has ended." : state.trouble === "retrying" ? "Couldn't reach Rovara for a moment. Trying again." : state.load === "ready" && state.trouble === "none" ? (page ? "Live. New steps appear within a few seconds." : "Paused while this tab is in the background.") : ""}</p>}

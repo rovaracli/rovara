@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box, Code, Flex, Group, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { Box, Code, Flex, Group, Paper, ScrollArea, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
@@ -37,13 +37,15 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { StreamActivityItem } from "./StreamActivity.js";
+import { criticOperations, INTERNAL_PATH, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
-import { SetupFailedContext, SetupFailureNotice } from "../SetupFailureNotice.js";
+import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
 import { messageParts, plainEventText, splitJsonTail } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
+import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
 import "./session-stream.css";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
@@ -77,7 +79,7 @@ function SessionStream({ id }: { id: string }) {
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const wide = useMediaQuery("(min-width: 1180px)", false, { getInitialValueInEffect: false });
  const active = session !== undefined && ACTIVE.has(session.status);
- useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(session.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
+ useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(session.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
  // A live notice can be missed: while the agent works and the page is in view, new lines and the session are asked for again now and then.
  useEffect(() => {
@@ -107,7 +109,7 @@ function SessionStream({ id }: { id: string }) {
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
-  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <Text size="sm" c="dimmed" mt={4} mb="sm" role="status" data-testid="task-setup-evidence"><VisibleText text={task.setupRecheck} /></Text>}
+  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
@@ -166,23 +168,27 @@ function TimelineLine({ event }: { event: StreamEvent }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
- const parts = kind === "message" ? messageParts(clean) : undefined, { summary, details } = splitJsonTail(plainEventText(clean), kind, useContext(RepoNamesContext));
+ // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
+ const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
+ const parts = kind === "message" && !internal ? messageParts(clean) : undefined;
+ const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: "A file the agent looked for wasn't found.", details: clean } : splitJsonTail(plainEventText(clean), kind, repos);
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
    : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time}</p>
     : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
-  {details !== undefined && <DetailsToggle><Code block><VisibleText text={details} /></Code></DetailsToggle>}
+  {details !== undefined && <DetailsToggle {...(internal ? { label: TECHNICAL_DETAIL } : {})}><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
+ const critics = criticOperations(activity);
  const shown = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  const lines = [
   ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} /> })),
-  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} /> })),
+  ...activity.map((item, index) => ({ at: Date.parse(item.at), order: index, key: "a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind, node: <StreamActivityItem key={"a:" + item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} critic={critics.has(item.operationId)} /> })),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>

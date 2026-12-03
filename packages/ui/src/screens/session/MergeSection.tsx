@@ -12,6 +12,8 @@ import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
 import { createApiClient } from "../../api/client.js";
 import { createSessionActions, type BranchLineView, type MergeReadiness } from "../../api/session-actions.js";
 import { ApiError } from "../../api/errors.js";
+import { Group, Loader, Text } from "@mantine/core";
+import { isStillReading, READING_POLL_MS, READING_SLOW_MS, READING_SLOW_WORDS, READING_WORDS } from "../../text/merge-reading.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
 import { HeldState } from "../../design/HeldState.js";
@@ -336,6 +338,18 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const setChip = useRegisterTaskChip();
  useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind]);
  const blockers = taskPage ? openRows.flatMap(row => (detailOf(row, true) ?? []).filter(fact => fact.tone === "bad").map(fact => ({ label: fact.label, words: fact.value, pull: row.label, url: row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url) }))) : [];
+ // A pull request Rovara has not finished reading from GitHub: no "try again" for the person; the page asks again by itself every few seconds, shows that it is reading, and says so when it takes long.
+ const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
+ const [slowReading, setSlowReading] = useState(false);
+ useEffect(() => {
+  if (!reading) return;
+  const started = Date.now();
+  const timer = setInterval(() => {
+   if (Date.now() - started >= READING_SLOW_MS) setSlowReading(true);
+   void Promise.all([readiness.refetch(), query.invalidateQueries({ queryKey: ["session", sessionId] })]);
+  }, READING_POLL_MS);
+  return () => { clearInterval(timer);setSlowReading(false); };
+ }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
  const headline = ({
   merged: receipt ? "#" + String(mergedRows[0]!.number) + " is merged" + mergedInto : "Merged",
   accepted: "Merge accepted" + (storedAccepted === undefined && memoryDone !== undefined ? " (this browser couldn't save it)" : ""),
@@ -368,9 +382,10 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  } as Record<string, string | undefined>)[kind];
  const rowReady = view?.mayMerge === true ? view.ready : merge?.ready;
  const readAt = readiness.dataUpdatedAt > 0 ? new Date(readiness.dataUpdatedAt).toISOString() : undefined;
- return <DecisionFrame as="section" title={headline ?? "Merge"} titleClassName="rv-merge-state" actions={null} aria-label="Merge" aria-labelledby={undefined} className="rv-merge rv-merge-frame" data-state={kind} aria-busy={readiness.isFetching || undefined}>
+ return <DecisionFrame as="section" title={reading ? "Reading this pull request" : headline ?? "Merge"} titleClassName="rv-merge-state" actions={null} aria-label="Merge" aria-labelledby={undefined} className="rv-merge rv-merge-frame" data-state={kind} aria-busy={readiness.isFetching || undefined}>
   <header className="rv-merge-head">{!taskPage && <MergeChip tone={tone}>{chipWords}</MergeChip>}
-   {lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
+   {reading ? <Group gap="xs" role="status" data-testid="merge-reading"><Loader size="xs" /><Text size="sm">{slowReading ? READING_SLOW_WORDS : READING_WORDS}</Text></Group>
+    : lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
    {/* MARK-READY round 2: Rovara asked before changing the branch ("This pull request conflicts with develop. Fix it?"): the answer is one button, the existing Retry. */}
    {kind === "not_ready" && <ConflictAsk sessionId={sessionId} workflow={task.workflow} onDone={() => { void readiness.refetch(); }} />}
    {/* Only when Code says the checks could not be read (`ci_unreadable`): say how a repository's checks are made readable, the one reason a person can fix without asking us. Never beside "No CI on this repository" or any other sentence. */}

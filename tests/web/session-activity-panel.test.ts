@@ -13,6 +13,7 @@ import { projectActivity } from "../../packages/cloud-server/src/session-activit
 import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
 interface Page { operations: ActivityOperation[]; events: ActivityEvent[]; cursor?: string; active: boolean }
@@ -34,7 +35,7 @@ function setup(answers: Array<Answer | ((after: string | null) => Answer)>) {
     const next = answers[Math.min(asked.length - 1, answers.length - 1)]!;
     return typeof next === "function" ? next(after) : next;
   });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(ActivityPanel, { id: SESSION_FIXTURE_ID }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
   return { f, ui, asked };
 }
 const ok = (page: Page): Answer => ({ status: 200, body: page });

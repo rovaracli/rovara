@@ -11,6 +11,9 @@
 .rv-decision-frame .rv-decision-high,.rv-decision-frame .rv-decision-next{color:var(--rv-text-muted)}
 .rv-decision-frame .rv-decision-summary,.rv-decision-frame .rv-decision-question{margin:0;font-size:var(--rv-font-lg)}
 .rv-decision-frame>.rv-decision-frame-body>.rv-decision-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--rv-space-2)}
+/* A locked Approve says why in plain sight: the reason sits on its own line under the button, in the body colour, not a muted aside (UX-REMAINING-1202). */
+.rv-decision-frame .rv-button-with-reason{flex-direction:column;align-items:flex-start;gap:var(--rv-space-1)}
+.rv-decision-frame .rv-button-locked-reason{color:var(--rv-text);font-size:var(--rv-font-sm)}
 .rv-task-timeline{display:grid;list-style:none;margin:0;padding:0;min-width:0;color:var(--rv-text);font:400 var(--rv-font-md)/1.55 var(--rv-font-ui)}
 .rv-task-timeline>li{position:relative;display:flex;gap:var(--rv-space-3);min-width:0;padding-bottom:var(--rv-space-5)}
 .rv-task-timeline>li:last-child{padding-bottom:0}

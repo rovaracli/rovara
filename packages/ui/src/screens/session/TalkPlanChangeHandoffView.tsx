@@ -32,7 +32,7 @@ export function TalkPlanChangeHandoffView({ session, instruction, decision, orig
   : undefined;
  if (target === undefined) return null;
  if (onPage && instruction === undefined) {
-  const note = <p className="rv-plan-handoff-note" role="status" data-testid="talk-plan-change-handoff"><strong>Plan awaiting review.</strong> <span>A reply in Talk or Slack does not approve a plan.</span> <span className="rv-plan-handoff-link">Linked instruction <HeldState /></span></p>;
+  const note = <p className="rv-plan-handoff-note" role="status" data-testid="talk-plan-change-handoff"><strong>Plan awaiting review.</strong> <span>A reply in Talk or Slack does not approve a plan.</span></p>;
   if (hideNote) return null;
   return noteSlot === null ? note : createPortal(note, noteSlot);
  }

@@ -5,6 +5,7 @@ import { viewerTime } from "../../../design/viewer-time.js";
 import { isTechnicalNote, messageParts, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
+import { foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
 
 /** Where the agent's long or technical text sits, folded, in the stream. */
 const FOLD = "rv-stream-fold";
@@ -15,8 +16,9 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  * its thinking and what it was given stay folded, and a tool call is one plain line ("Edited README.md") whose arguments and result sit behind a Details toggle. Every text came from the model or the
  * repository and is shown as text (markdown without HTML, no images, safe links only). The time is on hover, not on every line.
  */
-export function StreamActivityItem({ item }: { item: SessionActivityItem }) {
- const time = clock(item.at), title = time === "" ? undefined : time;
+export function StreamActivityItem({ item, critic = false }: { item: SessionActivityItem; critic?: boolean }) {
+ const time = clock(item.at), title = time === "" ? undefined : time, folded = foldedText(item, critic);
+ if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
  switch (item.kind) {
   case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}</li>;
   case "message":
