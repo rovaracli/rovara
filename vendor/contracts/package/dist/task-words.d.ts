@@ -62,6 +62,11 @@ export declare const REASON_WORDS: {
 };
 /** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
 export declare const STATUS_LINES: {
+    readonly queued: {
+        readonly reason: "starts when one of your tasks finishes";
+        readonly next: "Nothing to do: it starts by itself. You can cancel it any time.";
+        readonly nextOthers: "Waiting for a place to free up for the task owner.";
+    };
     readonly merged: {
         readonly next: "Nothing; this task is complete.";
     };
@@ -229,6 +234,10 @@ export declare const GROWTH_WORDS: {
     readonly nextDayLimit: "Wait for the company's daily limit to reset, or ask an owner to raise it, or close the task.";
     readonly nextNoReviewer: "Merge it on the code host after your own review, or close the task.";
 };
+/** "1st", "2nd", "3rd", "11th": a place in line, in words. */
+export declare function placeInLine(position: number): string;
+/** What a queued task says it waits for, with its place in line: "starts when one of your tasks finishes (2nd in line)". */
+export declare const queuedReasonWords: (position: number) => string;
 /** The one sentence a card refusal for the spend that could not be read says: the reason, then what happens next. Served by every surface that refuses on it (the decision card and, from F2-B, the task standing). */
 export declare const spendUnreadableWords: () => string;
 /** "<sentence> (round 2 of 3)". */
@@ -243,7 +252,7 @@ export declare const DISPATCH_GAVE_UP_WORDS: Readonly<Record<DispatchGaveUpCode,
 /** The action ids that make the pill "Needs you" for a person who is offered one. NOT `task.merge` (a pull request that waits is "In review"), `task.stop`, `task.close`, `task.continue`, `people.*` or `pull-request.keep`. */
 export declare const DECISION_MOVES: readonly string[];
 /** The states, in the order a task moves through them. `needs_you` and `failed` always carry a reason sentence. */
-export declare const TASK_STATUS_STATES: readonly ["understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run"];
+export declare const TASK_STATUS_STATES: readonly ["understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run", "queued"];
 export type TaskStatusState = (typeof TASK_STATUS_STATES)[number];
 /** The one human word of each legacy state. `needs_you` and `failed` are followed by ": <reason>" (`taskStatusText`). The `failed` word is legacy: the pill never says it. */
 export declare const TASK_STATUS_WORDS: Record<TaskStatusState, string>;

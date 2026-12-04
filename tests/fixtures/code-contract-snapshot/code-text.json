@@ -3,7 +3,7 @@
   "source": {
     "repository": "PrepLabsAI/Rovara",
     "ref": "working tree",
-    "sha": "e0ec008d529f6c20fcbb5fd329d33962a8236fe2"
+    "sha": "156070a8f707d22b847c0fcda52ca7a816e603fb"
   },
   "values": {
     "member-refusal-words/not-admin": "not found",

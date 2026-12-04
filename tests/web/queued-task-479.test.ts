@@ -9,7 +9,7 @@ import { AppHostProvider, type ApiRequest } from "../../packages/ui/src/host.js"
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { CANCEL_FAILED_WORDS, aheadWords } from "../../packages/ui/src/screens/session/QueuedTask.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { readTask, workRows } from "../../packages/ui/src/api/work.js";
+import { involvedRows, readTask, workRows } from "../../packages/ui/src/api/work.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID, sessionFixture } from "./support/session-fixture.js";
@@ -138,6 +138,8 @@ it("the task list says Queued with Code's own words and the place, in the runnin
  // A list row carries Code's own line.
  const listed = readTask({ ...task("bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb", "Waits too", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queueLine: "Queued: starts when one of your tasks finishes (2nd in line)" })!;
  expect(workRows([listed], [], NOW)[0]!.line).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+ // A task someone else owns (one the person is involved in) never says "your tasks": the line names no owner.
+ expect(involvedRows([listed], NOW)[0]).toMatchObject({ group: "involved", line: "Queued: starts when a place frees up (2nd in line)" });
  // A task that is not waiting never reads queued, whatever else it carries.
  const plain = readTask({ ...task("cccccccc-1111-4111-8111-cccccccccccc", "Starts", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined })!;
  expect(plain.queueLine).toBeUndefined();
