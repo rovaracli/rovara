@@ -1,5 +1,6 @@
 // The task pipeline of the project's How we work page, as plain data. The page reads three things (the project's process, the model each step uses, the environment each repository saved) and this file
 // puts them in the seven steps a task goes through. Nothing here invents a value: a step with no served answer says so, and the page labels what it could not place.
+import type { AgentModelsRead } from "../../api/agent-models.js";
 import { EffectiveStageModelSchema, type EnvironmentView, type HowWeWorkViewRead, type StageModelsResponseReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
 
@@ -73,12 +74,29 @@ function modelFacts(models: StageModelsResponse | undefined, ids: readonly strin
  }
  return facts;
 }
-/** The seven steps of a task, from the served process and model reads. Either read may be missing (`undefined`). */
-export function buildSteps(how: HowWeWorkViewRead, models: StageModelsResponse | undefined): Step[] {
+/**
+ * The company's own step models (Cloud's `GET /org/agent-models`, which Code answers with the model each step runs on NOW, with or without a company choice):
+ * the project page's source when Code serves no per-project model read. A step the company set shows "Company"; every other step runs Rovara's default for the company's AI source.
+ */
+function companyFacts(company: AgentModelsRead | undefined, ids: readonly string[]): ModelFact[] {
+ const facts: ModelFact[] = [];
+ for (const id of ids) {
+  // The pull request step runs no model of the five this page names (its model answers pull request feedback); its card stays quiet, as in the approved mock.
+  const step = id === "pull_request" ? undefined : company?.steps.find(one => one.stage === id);
+  if (step?.effective === undefined || step.effective === null) continue;
+  const model = step.effective.model;
+  facts.push({ stage: id, label: model.startsWith("claude-") ? plainModel(model) : model, thinking: null, by: step.setting === null ? "Rovara default" : "Company", locked: false });
+ }
+ return facts;
+}
+/** The seven steps of a task, from the served process, project model and company model reads. Any read may be missing (`undefined`). */
+export function buildSteps(how: HowWeWorkViewRead, models: StageModelsResponse | undefined, company?: AgentModelsRead): Step[] {
  return STEP_IDS.map((id, index) => {
   const meta = STEPS[id], stage = how.stages.find(one => meta.viewIds.includes(one.id)), served = modelFacts(models, meta.modelStages);
   const fromProcess = stage?.who.model.value ?? null;
-  const facts = served !== undefined && served.length > 0 ? served : fromProcess !== null && meta.modelStages.length > 0 ? [{ stage: id, label: plainModel(fromProcess.slice(fromProcess.lastIndexOf("/") + 1)), thinking: stage?.who.thinking.value ?? null, by: sourceTag(stage!.who.model).text, locked: stage!.who.model.locked }] : served;
+  const own = fromProcess !== null && meta.modelStages.length > 0 ? [{ stage: id, label: plainModel(fromProcess.slice(fromProcess.lastIndexOf("/") + 1)), thinking: stage?.who.thinking.value ?? null, by: sourceTag(stage!.who.model).text, locked: stage!.who.model.locked }] : undefined;
+  const fromCompany = companyFacts(company, meta.modelStages);
+  const facts = served !== undefined && served.length > 0 ? served : own ?? (fromCompany.length > 0 ? fromCompany : served);
   return {
    id, number: index + 1, name: meta.name, line: meta.line,
    rules: [...(stage?.knows.instructions ?? [])].sort((a, b) => rank(a) - rank(b)).map(entry => ({ text: entry.value, tag: sourceTag(entry), source: entry.source })),
