@@ -1,4 +1,5 @@
 import type { SessionActivityItem } from "@agentx/contracts/web";
+import { rovaraWords } from "../../../text/rovara-words.js";
 
 // Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
 
@@ -84,7 +85,7 @@ export function supersededStepLines(lines: readonly string[]): ReadonlySet<numbe
 const REVIEW_NOTE = /^(?:Rovara|AgentX) is running the (code|security) review on this candidate\.$/u;
 const REVIEW_OPEN = new Set(["accepted", "queued", "starting", "pending", "running"]);
 /** A line Rovara wrote about its own work, with the old product name in it ("AgentX is running ...") read as Rovara. The agent's own words are never passed through this. */
-export const rovaraWords = (text: string): string => text.replace(/\bAgentX\b/gu, "Rovara");
+export { rovaraWords };
 /**
  * A review's progress line once the review is over: "is running" would read as live for the rest of the task, so it says the review ran. While it runs the line is kept as it was
  * (with the product's name); any other line is returned as it was.

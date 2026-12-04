@@ -4,12 +4,15 @@
  * a thread keeps Code's words exactly. Only these phrases are changed, each by its own rule; any other sentence is shown as Code wrote it. `tests/web/task-words.test.ts` reads every
  * one of Code's block reasons through this, so a new reason that names Slack or a thread cannot reach a task without one.
  */
+import { rovaraWords } from "./rovara-words.js";
 const RULES: ReadonlyArray<readonly [RegExp, string]> = [
  [/ \(in the task's Slack thread or on the task page\)/gu, " (on the task page)"],
  [/ in the thread\./gu, " on the task page."],
 ];
 export function taskWords(text: string, hasThread: boolean): string {
- return hasThread ? text : RULES.reduce((words, [pattern, replacement]) => words.replace(pattern, replacement), text);
+ // Code keeps some block reasons in its old "AgentX" wording; the app says Rovara, thread or not.
+ const said = rovaraWords(text);
+ return hasThread ? said : RULES.reduce((words, [pattern, replacement]) => words.replace(pattern, replacement), said);
 }
 
 /**

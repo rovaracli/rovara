@@ -15,6 +15,7 @@ import { quietRetryDelay, quietRetry, sessionWriteHost } from "./session-safety.
 import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 import { endedWords } from "./ended-words.js";
+import { rovaraWords } from "../text/rovara-words.js";
 export { taskMerged };
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
@@ -334,7 +335,7 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const own = (entry: (typeof entries)[number]): boolean => entry.stages.includes(stage ?? "") && (entry.phase === undefined || stage !== "PLAN" || (phaseAt >= 0 ? entry.phase === phaseAt : entry.phase === 2));
  const rows: TaskStepRow[] = [{ id: "request", name: "Request", state: started ? "done" : "todo" }];
  // A failed task stopped at its current step: that step needs attention (a failed task whose only trouble was an advisory plan check keeps following its open workflow).
- const failedHere = task.status === "FAILED" && task.advisoryPlanFailure === undefined, blocked = workflow?.blockReason?.trim().split(/\r?\n/u)[0], reason = blocked === undefined || blocked === "" ? undefined : blocked.length > 160 ? blocked.slice(0, 157) + "..." : blocked;
+ const failedHere = task.status === "FAILED" && task.advisoryPlanFailure === undefined, blocked = workflow?.blockReason === undefined ? undefined : rovaraWords(workflow.blockReason.trim().split(/\r?\n/u)[0] ?? ""), reason = blocked === undefined || blocked === "" ? undefined : blocked.length > 160 ? blocked.slice(0, 157) + "..." : blocked;
  for (const entry of entries) {
   const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
   let state: SectionState;
