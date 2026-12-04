@@ -41,11 +41,11 @@ test("Members shows who can do what and only the role buttons the viewer may use
   await expect(who).toContainText("make or change owners and disconnect GitHub, Slack or Linear");
   await expect(who).toContainText("make people members or admins");
   await expect(who).toContainText("Work in the projects they're in.");
-  await expect(page.getByRole("button", { name: "Make Maya an admin" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Make Maya an owner" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Make Olu a member" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change Maya to admin" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change Maya to owner" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change Olu to member" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Make Priya/u })).toHaveCount(0);
-  await page.getByRole("button", { name: "Make Maya an admin" }).click();
+  await page.getByRole("button", { name: "Change Maya to admin" }).click();
   await expect(admin.freshSignIn).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Confirm role change" })).toBeVisible();
   expect(puts).toHaveLength(0);
@@ -55,7 +55,7 @@ test("Make admin sends the role and verifies it against the list", async ({ page
   const { puts } = await serveMembers(page, () => ({ status: 200, body: { developerId: MAYA, role: "admin" } }));
   const admin = new AdminPage(page);
   await openPeople(admin);
-  await page.getByRole("button", { name: "Make Maya an admin" }).click();
+  await page.getByRole("button", { name: "Change Maya to admin" }).click();
   await expect(page.getByText("New role: Admin")).toBeVisible();
   await page.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByText("Company role verified: Admin.", { exact: true })).toBeVisible();
@@ -70,7 +70,7 @@ test("refusals are fixed sentences: the last owner", async ({ page }) => {
   await serveMembers(page, () => answer);
   const admin = new AdminPage(page);
   await openPeople(admin);
-  await page.getByRole("button", { name: "Make Maya an admin" }).click();
+  await page.getByRole("button", { name: "Change Maya to admin" }).click();
   await page.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByText("You're the only owner; add another owner first")).toBeVisible();
   await expect(page.getByText("server words never shown")).toHaveCount(0);
@@ -81,7 +81,7 @@ test("an open role dialog and its refusal survive a narrow window, a focus and a
   await serveMembers(page, () => ({ status: 409, body: { error: { code: "LAST_OWNER", message: "server words never shown" } } }));
   const admin = new AdminPage(page);
   await openPeople(admin);
-  await page.getByRole("button", { name: "Make Maya an admin" }).click();
+  await page.getByRole("button", { name: "Change Maya to admin" }).click();
   await expect(page.getByText("New role: Admin")).toBeVisible();
   await page.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByText("You're the only owner; add another owner first")).toBeVisible();

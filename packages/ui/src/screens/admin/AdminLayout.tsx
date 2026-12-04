@@ -11,6 +11,8 @@ import { PageHeader } from "../../design/PageHeader.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { paths } from "../../paths.js";
+import { AGENT_DIRECTORY_OFFERED } from "../../shell/agent-directory-gate.js";
 import { activeAdminTab, visibleAdminSections } from "./admin-nav.js";
 import "./admin.css";
 import { useAdminContext as scopedAdminContext, type AdminContext } from "./admin-context.js";
@@ -34,6 +36,7 @@ function AdminView() {
  // Remembered once the page has been shown on a large screen: from then on a narrow window only hides it (see the return below); a phone that never had a large screen never mounts it, so reads that are not made on phones are still not made.
  const [wasLarge, setWasLarge] = useState(largeScreen);
  if (largeScreen && !wasLarge) setWasLarge(true);
+ const agentDirectoryOffered = AGENT_DIRECTORY_OFFERED;
  const location = useLocation(), navigate = useNavigate();
  const modelOnly = /^\/app\/admin\/(?:ai-spending|models(?:\/[^/]+)?|agent-ai|learning-ai|second-review)\/?$/u.test(location.pathname);
  const supported = host.kind === "web" && (host.features.admin || modelOnly);
@@ -73,6 +76,7 @@ function AdminView() {
       <Stack gap={2}>
        {sections.map(section => <MantineNavLink key={section.id} component={Link} to={section.tabs[0]!.to} label={section.label} active={here?.section.id === section.id} aria-current={here?.section.id === section.id ? "page" : undefined} />)}
       </Stack>
+      {agentDirectoryOffered && companyAdmin && <MantineNavLink component={Link} to={paths.directory} label="Agents" />}
       <Text size="xs" c="dimmed" px={8} pt="sm">Each setting lives in one place. Other pages show it as &quot;Company policy&quot;.</Text>
      </Stack>
     </ScrollArea>
