@@ -158,6 +158,32 @@ export function plainNote(text: string, finished = false): string {
  return read === null ? reviewNoteWords(rovaraWords(text), finished) : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
 }
 
+/**
+ * An agent's own words with the engine's names taken out: the agent repeats what it was told ("ending with the agentx-plan block"), and a person reads "the plan". The name of a plan block or any other
+ * `agentx-` block, with its word "block" or "fence", reads as the plain word; "AgentX" reads "Rovara". Display only: the raw text stays under Technical detail.
+ */
+export function plainAgentWords(text: string): string {
+ return rovaraWords(text).replace(/`{0,3}agentx-([a-z]+)`{0,3}(?:\s+(?:fenced\s+|code\s+)?(?:block|fence))?/giu, (_all, name: string) => name.toLowerCase());
+}
+
+/** The lines the plan step says when its answer was not in the shape Rovara needs, in the present words and the older ones (`plainNote` maps those). */
+const PLAN_RETRY_NOTE = /^The plan (?:still )?(?:could not be used|wasn't in the shape Rovara needs|could not be read)\b/u;
+/**
+ * The activity with each plan-retry line once. The same step says "The plan could not be used: ..." for every attempt it makes (the plan, then the plan after its check), and a person reads one plain line
+ * per kind of trouble, not the same sentence again in every step. A line that differs (another reason, "still could not be used") stays.
+ */
+export function withoutRepeatedPlanNotes<T extends SessionActivityItem>(items: readonly T[]): T[] {
+ const seen = new Set<string>();
+ return items.filter(item => {
+  if (item.kind !== "note") return true;
+  const words = plainNote(item.text);
+  if (!PLAN_RETRY_NOTE.test(words)) return true;
+  if (seen.has(words)) return false;
+  seen.add(words);
+  return true;
+ });
+}
+
 /** One part of an agent's message: prose to read, or a block (a plan as JSON, a long listing) that stays folded behind its label. */
 export type MessagePart = { kind: "prose"; text: string } | { kind: "folded"; label: string; text: string };
 const FENCE = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/gu;
@@ -181,12 +207,12 @@ export function messageParts(text: string): MessagePart[] {
   const body = match[2] ?? "";
   if (!body.trim().includes("\n")) continue;
   const before = text.slice(last, match.index).trim();
-  if (before !== "") parts.push({ kind: "prose", text: before });
+  if (before !== "") parts.push({ kind: "prose", text: plainAgentWords(before) });
   parts.push({ kind: "folded", label: foldLabel(match[1] ?? ""), text: body.trimEnd() });
   last = match.index + match[0].length;
  }
  const rest = text.slice(last).trim();
- if (rest !== "" || parts.length === 0) parts.push({ kind: "prose", text: last === 0 ? text : rest });
+ if (rest !== "" || parts.length === 0) parts.push({ kind: "prose", text: plainAgentWords(last === 0 ? text : rest) });
  return parts;
 }
 

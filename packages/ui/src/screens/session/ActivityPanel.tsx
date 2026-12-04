@@ -8,7 +8,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
-import { isTechnicalNote, messageParts, plainNote, promptWords, stepWords } from "./stream/rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, promptWords, stepWords, withoutRepeatedPlanNotes } from "./stream/rail-words.js";
 import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
@@ -132,7 +132,7 @@ export function useSessionActivity(id: string, visible: boolean) {
  }, [api, id, visible, ended, stopped, retry]);
 
  // A step's own status ("Step running.") is on its heading already; the line itself says nothing a person needs.
- const items = useMemo(() => withEveryStep(sessionActivityView(state.events, state.operations).filter(item => item.kind !== "status"), state.operations), [state.events, state.operations]);
+ const items = useMemo(() => withoutRepeatedPlanNotes(withEveryStep(sessionActivityView(state.events, state.operations).filter(item => item.kind !== "status"), state.operations)), [state.events, state.operations]);
  const again = useCallback(() => { setState(old => ({ ...old, trouble: "none" }));setRetry(n => n + 1); }, []);
  return { state, items, ended, retry: again };
 }
