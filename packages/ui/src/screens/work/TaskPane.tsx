@@ -290,8 +290,8 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   const hasDecision = decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan);
   const planVersion = currentPlan?.version, guard = (body: ReactNode) => <fieldset className="rv-task-content-guard" disabled={pageLocked}>{body}</fieldset>;
   // The pull request waits on someone else's approval: the tracker says that, not "your merge decision" (the merge card and the header say the same, G1204-64).
-  const approvalWait = taskChip === "waiting_for_approval" && row.step === "pull_request";
-  const waitWords = approvalWait ? APPROVAL_WAIT_WORDS.teammate : row.step === "pull_request" ? "Waiting for your merge decision" : decision?.card.kind === "approve_plan" && planVersion !== undefined ? "Waiting for your decision on v" + String(planVersion) : "Waiting for your decision";
+  const approvalWait = (taskChip === "waiting_for_approval" || taskChip === "waiting_for_merger") && row.step === "pull_request";
+  const waitWords = approvalWait ? APPROVAL_WAIT_WORDS[taskChip === "waiting_for_merger" ? "merger" : "teammate"] : row.step === "pull_request" ? "Waiting for your merge decision" : decision?.card.kind === "approve_plan" && planVersion !== undefined ? "Waiting for your decision on v" + String(planVersion) : "Waiting for your decision";
   const failed = failedSections(row.task, proof.data?.items);
   // Every step the task went through, in the project's How we work words, each as its own row: the finished ones ticked, the current one marked, the rest still ahead. Only served facts decide (api/work.ts `taskStepRows`).
   const stepRows = taskStepRows(row.task, failed, planVersion);

@@ -171,7 +171,8 @@ describe("the checklist read", () => {
     const nobody = await w.send("GET", "/v1/web/projects/payments/setup-status", await w.as("nob-token"));
     expect(nobody.status).toBe(403);
     expect(words(nobody).code).toBe("NO_COMPANY");
-    expect(w.codeCalls()).toHaveLength(1);
+    // Only the other company's project reached Code's project routes, and Code refused it. Its checklist and Get ready's Environment are asked together (G1204-75), so the Environment read is made too and its refusal is dropped.
+    expect(w.codeCalls().map((call) => call.path).sort()).toEqual(["/v1/dev/client/projects/ledger/setup-status", "/v1/dev/projects/ledger/environment"]);
   });
 
   it("an answer for another project, or with a field off, is not shown at all", async () => {

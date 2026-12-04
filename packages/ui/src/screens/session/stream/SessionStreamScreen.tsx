@@ -153,7 +153,7 @@ function SessionStream({ id }: { id: string }) {
 /** The page header. It reads the page's chip itself, so a chip a card registers (a pull request waiting on someone else's approval) redraws only the header, never the whole stream and its dock. */
 function StreamHeader({ session, controls }: { session: ReadSession; controls: ReactNode }) {
  const chip = useTaskChip();
- return <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(chip === "waiting_for_approval" ? { chipState: "waiting_for_approval" as const } : {})} />;
+ return <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(chip === "waiting_for_approval" || chip === "waiting_for_merger" ? { chipState: chip } : {})} />;
 }
 
 /** The repositories the task names (its pull requests and its changed files). */

@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { softenSetupRepairWords } from "@agentx/contracts/web";
 import { CodeError } from "./code-client.js";
+import { cachedTaskList } from "./task-list-cache.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const INBOX_NOT_AVAILABLE = "Your inbox isn't available on this install yet.";
@@ -25,6 +26,14 @@ const READ_IDS_MAX = 50;
 /** How many of the person's own sessions are looked at to place a row, and how many Code session reads run at once. */
 const OWN_SESSIONS_LOOKED_AT = 200;
 const READS_AT_ONCE = 5;
+/**
+ * The nav badge's read: the first page of ONE row (the UI's `useInboxBadge`; Code answers the unread count with the first page). Code checks up to 100 rows one after another to count them, so this is the slow inbox read
+ * (beta 2026-12-04: 6.4 s), asked by every page's sidebar and again every 30 seconds. Only this shape is shared per login for a few seconds (task-list-cache.ts: company, person and login in the key, any write through
+ * the Code client, a read mark included, clears it); the inbox screen's own pages (other sizes, any cursor) are always read fresh, so a row marked read never comes back unread there.
+ */
+const BADGE_LIMIT = 1;
+/** An answer that is not a 200: handed to its caller but never kept for the next one. */
+class NotKept extends Error { constructor(readonly answer: RouteAnswer) { super("not kept"); } }
 /** A session of Code never changes its task, so a placed row is remembered (per company, person and session; bounded) and the next poll does not read the session again. */
 const TASKS_KEPT_MAX = 2000;
 const taskOfSessionKept = new Map<string, string>();
@@ -137,6 +146,36 @@ function projectNotice(value: unknown): { id: string; kind: string; project: str
 /** The most project notices one read holds (Code checks at most 50 rows). */
 const NOTICES_MAX = 50;
 
+/** One page of the person's inbox as Code answers it, projected to what the app draws, each row with where it opens. */
+async function inboxPage(context: RouteContext, asked: { limit: number; cursor?: string }): Promise<RouteAnswer> {
+  const forward = new URLSearchParams({ limit: String(asked.limit), ...(asked.cursor === undefined ? {} : { cursor: asked.cursor }) });
+  let raw: unknown;
+  try {
+    raw = await context.client.json<unknown>(context.session, `/v1/app/inbox?${forward.toString()}`);
+  } catch (error) {
+    // Code has no inbox on this install (a route it does not serve): one fixed answer. Any other refusal is Code's own and passes through.
+    if (error instanceof CodeError && (error.status === 404 || error.status === 501)) return notAvailable;
+    throw error;
+  }
+  if (!isObj(raw) || !Array.isArray(raw["items"]) || raw["items"].length > PAGE_MAX) return unreadable;
+  const rows: Row[] = [];
+  for (const item of raw["items"] as unknown[]) {
+    const row = projectRow(item);
+    if (row === undefined) return unreadable;
+    rows.push(row);
+  }
+  const cursor = raw["nextCursor"];
+  if (cursor !== undefined && (typeof cursor !== "string" || !CURSOR.test(cursor))) return unreadable;
+  const unread = raw["unread"];
+  if (unread !== undefined && (typeof unread !== "number" || !Number.isInteger(unread) || unread < 0 || unread > 1000)) return unreadable;
+  const places = await placeSessions(context, [...new Set(rows.map((row) => row.sessionId))]);
+  const items = rows.flatMap((row) => {
+    const open = places.get(row.sessionId);
+    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open }];
+  });
+  return { status: 200, body: { items, ...(cursor === undefined ? {} : { nextCursor: cursor }), ...(unread === undefined ? {} : { unread }) } };
+}
+
 export const INBOX_ROUTES: Route[] = [
   {
     // GET /v1/app/inbox/project-notices: the notices about a project that Code keeps in the person's own inbox (an admin told by neither chat nor email still finds them here). Code shows one only while the person still
@@ -167,32 +206,18 @@ export const INBOX_ROUTES: Route[] = [
     answer: async (context) => {
       const asked = readQuery(context.query);
       if (asked === undefined) return badRequest;
-      const forward = new URLSearchParams({ limit: String(asked.limit), ...(asked.cursor === undefined ? {} : { cursor: asked.cursor }) });
-      let raw: unknown;
+      const read = () => inboxPage(context, asked);
+      if (asked.limit !== BADGE_LIMIT || asked.cursor !== undefined) return read();
       try {
-        raw = await context.client.json<unknown>(context.session, `/v1/app/inbox?${forward.toString()}`);
+        return await cachedTaskList(context.client, context.session, `cloud:inbox?limit=${String(BADGE_LIMIT)}`, async () => {
+          const answered = await read();
+          if (answered.status !== 200) throw new NotKept(answered);
+          return answered;
+        });
       } catch (error) {
-        // Code has no inbox on this install (a route it does not serve): one fixed answer. Any other refusal is Code's own and passes through.
-        if (error instanceof CodeError && (error.status === 404 || error.status === 501)) return notAvailable;
+        if (error instanceof NotKept) return error.answer;
         throw error;
       }
-      if (!isObj(raw) || !Array.isArray(raw["items"]) || raw["items"].length > PAGE_MAX) return unreadable;
-      const rows: Row[] = [];
-      for (const item of raw["items"] as unknown[]) {
-        const row = projectRow(item);
-        if (row === undefined) return unreadable;
-        rows.push(row);
-      }
-      const cursor = raw["nextCursor"];
-      if (cursor !== undefined && (typeof cursor !== "string" || !CURSOR.test(cursor))) return unreadable;
-      const unread = raw["unread"];
-      if (unread !== undefined && (typeof unread !== "number" || !Number.isInteger(unread) || unread < 0 || unread > 1000)) return unreadable;
-      const places = await placeSessions(context, [...new Set(rows.map((row) => row.sessionId))]);
-      const items = rows.flatMap((row) => {
-        const open = places.get(row.sessionId);
-        return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open }];
-      });
-      return { status: 200, body: { items, ...(cursor === undefined ? {} : { nextCursor: cursor }), ...(unread === undefined ? {} : { unread }) } };
     },
   },
   {

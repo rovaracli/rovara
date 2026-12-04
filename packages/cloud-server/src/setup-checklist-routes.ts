@@ -305,13 +305,18 @@ const statusRoute: Route = {
   answer: async (context) => {
     const at = await scope(context);
     if ("refusal" in at) return at.refusal;
-    const got = await fromCode(context, "checklist", statusPath(at.project));
+    // Beta 2026-12-04: Home asks for the checklist of every sidebar project at once, and each answer took 2.5 to 3.7 s because Cloud made its three reads one after another (Code's checklist, the AI fact, Get ready's
+    // saved Environment). They do not depend on each other, so they are asked together (the answer is the same). The company is Code's live access check's, never the browser's. The two extra reads
+    // never fail the page: one that throws is "cannot tell" (null), which changes nothing (an ended sign-in still reaches the handler).
+    const [got, connected, ready] = await Promise.all([
+      fromCode(context, "checklist", statusPath(at.project)),
+      agentAiConnected(context, at.companyId).catch(() => null),
+      readEnvironmentReady(context, at.project),
+    ]);
     if ("refusal" in got) return got.refusal;
     let rebuilt: Plain;
     try { rebuilt = checklistAnswer(got.value, at.project); } catch (error) { if (error instanceof Unreadable) return A.unavailable; throw error; }
-    // The company is Code's live access check's, never the browser's. A read that throws is "cannot tell" (null), which changes nothing.
-    const connected = await agentAiConnected(context, at.companyId).catch(() => null);
-    return { status: 200, body: withModelCallFact(withEnvironmentFact(rebuilt, await readEnvironmentReady(context, at.project)), connected) };
+    return { status: 200, body: withModelCallFact(withEnvironmentFact(rebuilt, ready), connected) };
   },
 };
 
