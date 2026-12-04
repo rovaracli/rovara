@@ -381,3 +381,14 @@ it("greys out Plan, Changes and Checks with 'none' when a stopped task made noth
  expect(within(within(railMade).getByRole("button", { name: /^Checks/u })).queryByTestId("rail-none")).toBeNull();
  made.close();
 });
+it("says 'Nothing was spent' when a limit stopped the task before anything was spent, never 'about $0.00'", async () => {
+ const f = mount(limitStopped(false, { money: ownerMoney(0, 10_000) }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. Nothing was spent, before making any changes.");
+ expect(screen.getByTestId("task-ended-notice").textContent).not.toContain("$0.00");
+ f.close();
+ const made = mount(limitStopped(true, { money: ownerMoney(0, 10_000) }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. Nothing was spent.");
+ made.close();
+});

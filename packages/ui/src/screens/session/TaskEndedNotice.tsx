@@ -60,11 +60,19 @@ export function limitStopOf(session: { stoppedBy?: "limit" | "unknown" | undefin
  if (session.stoppedBy !== "limit") return undefined;
  const spent = session.money === undefined ? undefined : taskMoneyValue(session.money.spentMicros), limit = session.money === undefined ? undefined : taskMoneyValue(session.money.stop.taskMaximumMicros);
  const project = session.project === undefined || session.project === "" ? undefined : session.project;
- return { spent: spent === undefined ? undefined : (/^under/u.test(spentWords(spent)) ? "" : "about ") + spentWords(spent), limit: limit === undefined ? undefined : limitWords(limit), made, project };
+ return { spent: spent === undefined ? undefined : spent === 0 ? NOTHING_SPENT : (/^under/u.test(spentWords(spent)) ? "" : "about ") + spentWords(spent), limit: limit === undefined ? undefined : limitWords(limit), made, project };
 }
-/** "Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit, before making any changes." The last clause is left out once the task changed anything. */
-export const limitStopWords = (stop: LimitStop): string =>
- "Stopped at this task's spending limit." + (stop.spent === undefined ? "" : " It spent " + stop.spent + (stop.limit === undefined ? "" : " of its " + stop.limit + " limit")) + (stop.made ? "" : stop.spent === undefined ? " It stopped before making any changes" : ", before making any changes") + ".";
+/** A limit stop with no spend at all: the notice says "Nothing was spent", never "about $0.00". */
+export const NOTHING_SPENT = "nothing";
+/**
+ * "Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit, before making any changes." The last clause is left out once the task changed anything. With no spend at all: "Stopped at this task's
+ * spending limit. Nothing was spent, before making any changes."
+ */
+export const limitStopWords = (stop: LimitStop): string => {
+ const lead = "Stopped at this task's spending limit.", nothing = stop.spent === NOTHING_SPENT;
+ const spent = stop.spent === undefined ? "" : nothing ? " Nothing was spent" : " It spent " + stop.spent + (stop.limit === undefined ? "" : " of its " + stop.limit + " limit");
+ return lead + spent + (stop.made ? "" : stop.spent === undefined ? " It stopped before making any changes" : ", before making any changes") + ".";
+};
 export const RAISE_LIMIT_WORDS = "A project admin, or a company owner or admin, can raise the limit in ";
 
 function LimitStopNotice({ stop }: { stop: LimitStop }) {
