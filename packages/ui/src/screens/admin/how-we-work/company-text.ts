@@ -49,5 +49,5 @@ export const SUGGESTIONS = {
 /** The fixed company explanation for known-failing marks. */
 export const KF_POLICY = {
  HEADING: "Marking tests as already failing",
- EXPLANATION: "One currently authorized project maintainer may mark eligible tests as already failing. Each mark is tied to the exact test and check.",
+ EXPLANATION: "A project maintainer can mark a test as already failing. Each mark covers one test and one check.",
 } as const;

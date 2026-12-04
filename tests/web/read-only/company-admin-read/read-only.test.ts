@@ -10,9 +10,9 @@ import { mount } from "./mount.js";
 it.each([["/app/admin", "Acme"], ["/app/admin/settings", "Company settings"], ["/app/admin/audit", "Audit"]])("sends only GET on mount and when read again at %s", async (path, title) => {
  const app = await mount(path);
  await screen.findByRole("heading", { level: 1, name: title });
- const retry = await screen.findByRole("button", { name: /^Read .* again$/ });
+ const retry = await screen.findByRole("button", { name: /^(Read .* again|Refresh)$/ });
  fireEvent.click(retry);
- await screen.findByRole("button", { name: /^Read .* again$/ });
+ await screen.findByRole("button", { name: /^(Read .* again|Refresh)$/ });
  expect(app.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  app.close();
 });

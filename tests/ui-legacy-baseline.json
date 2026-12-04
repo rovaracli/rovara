@@ -209,7 +209,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/MembersScreen.tsx": {
-      "rvClassNames": 10,
+      "rvClassNames": 8,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/PendingHandOvers.tsx": {
@@ -393,7 +393,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/company-admin-read/CompanyOverviewReadScreen.tsx": {
-      "rvClassNames": 4,
+      "rvClassNames": 3,
       "cssImports": 0
     },
     "packages/ui/src/screens/company-admin-read/CompanySettingsReadScreen.tsx": {

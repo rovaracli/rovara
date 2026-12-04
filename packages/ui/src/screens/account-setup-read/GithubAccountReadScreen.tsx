@@ -80,7 +80,7 @@ export function GithubAccountReadScreen() {
      <Rows label="GitHub link">
       {data.linked
        ? <li className="g5-row" aria-label="Your GitHub account"><RowBody level={2} title={<>GitHub · <b data-testid="github-login"><VisibleText text={data.login} /></b></>} detail={<>{data.linkedAt !== undefined && <>Linked <Stamp iso={data.linkedAt} /> · </>}<ReadFrom at={at} /></>} chip={<Pill tone="ok">Linked</Pill>} />{writable && <div className="g5-row-aside"><Button aria-label="Disconnect your GitHub account" onClick={() => { setProblem(undefined); setNotice(undefined); setUnlinking(true); }}>Unlink</Button></div>}</li>
-       : <li className="g5-row" aria-label="Your GitHub account"><RowBody level={2} title="GitHub" detail={<>No GitHub account connected. <ReadFrom at={at} /></>} />{writable && <div className="g5-row-aside"><Button variant="primary" onClick={open}>Connect your GitHub</Button></div>}</li>}
+       : <li className="g5-row" aria-label="Your GitHub account"><RowBody level={2} title="GitHub" detail={<>No GitHub account connected for matching your commits and reviews. Signing in with GitHub does not link it. <ReadFrom at={at} /></>} />{writable && <div className="g5-row-aside"><Button variant="primary" onClick={open}>Connect your GitHub</Button></div>}</li>}
      </Rows>
      <p className="g5-foot">This does not sign you in with GitHub. It only lets Rovara match your commits and reviews to you. Only you can connect or remove your own account.</p>
      {data.linked && <>

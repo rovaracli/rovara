@@ -35,3 +35,8 @@
 .rv-name-form .rv-field{margin-bottom:0}
 .rv-name-form .rv-account-actions{margin-bottom:0}
 .rv-signin-choices{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+/* The account menu opens over the sidebar: a solid raised panel, so the items behind it never show through. */
+.rv-account-menu{background:var(--rv-bg-raised);color:var(--rv-text);border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);box-shadow:var(--rv-shadow-2);z-index:400;opacity:1}
+.rv-account-menu .mantine-Menu-item{color:var(--rv-text);background:transparent}
+.rv-account-menu .mantine-Menu-item:hover,.rv-account-menu .mantine-Menu-item[data-hovered]{background:var(--rv-bg-sunken)}
+.rv-account-menu .mantine-Menu-divider{border-top:1px solid var(--rv-border)}

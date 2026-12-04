@@ -13,7 +13,7 @@ it("account is one page: title, grouped sections of rows, and links to the GitHu
  expect(document.querySelectorAll("ul.g5-rows")).toHaveLength(5);
  expect(screen.getByText("Linked").closest(".g5-pill")).not.toBeNull();
  expect(screen.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["/app/account/github"]);
- expect(screen.getByText("Other companies")).toBeTruthy();
+ expect(screen.queryByText("Other companies")).toBeNull();
  f.close();
 });
 it("a failed identity read shows the 4e error block under the page title with one retry and a copyable reference", async () => {

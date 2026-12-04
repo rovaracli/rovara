@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Admin shell (setup redesign, mock "Admin"): eight sections in one side menu, tabs inside a section, and a member who sees only the waiting queue.
+// The Admin shell (setup redesign, mock "Admin"): nine sections in one side menu, tabs inside a section, and a member who sees only the waiting queue.
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -24,14 +24,14 @@ function mount(path: string, role: "owner" | "admin" | "member", respond: (r: Ap
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...f, router, close: () => { view.unmount(); router.dispose(); query.clear(); } };
 }
-const SECTIONS = ["Overview", "Spending", "People and access", "Rules", "Connections", "AI for this app", "Audit log", "Data and privacy"];
+const SECTIONS = ["Overview", "Spending", "People and access", "Rules", "Company settings", "Connections", "AI for this app", "Audit log", "Data and privacy"];
 
 describe("Admin shell", () => {
- it("an owner sees the eight sections in order, and each opens its pages as tabs", async () => {
+ it("an owner sees the nine sections in order, and each opens its pages as tabs", async () => {
   const f = mount("/app/admin/money/budgets", "owner");
   try {
    const nav = await screen.findByRole("navigation", { name: "Administration" });
-   expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(SECTIONS);
+   expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual([...SECTIONS, "Agents"]);
    expect(within(nav).getByRole("link", { name: "Spending" }).getAttribute("aria-current")).toBe("page");
    const tabs = await screen.findByRole("tablist", { name: "Spending" });
    expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Overview", "Limits", "People and limits", "Requests", "Reports", "Alerts"]);
@@ -63,7 +63,7 @@ describe("Admin shell", () => {
   const f = mount("/app/admin", "admin");
   try {
    const nav = await screen.findByRole("navigation", { name: "Administration" });
-   expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(SECTIONS);
+   expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual([...SECTIONS, "Agents"]);
   } finally { f.close(); }
  });
  it("a member sees only the waiting queue, under Spending, and is refused every other section", async () => {

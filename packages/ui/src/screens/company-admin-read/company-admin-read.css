@@ -176,3 +176,9 @@
  .rv-car-table .rv-table-v2 td:nth-child(4){order:2;flex-basis:100%}
  .rv-car-table .rv-table-v2 td:first-child{font-size:var(--rv-font-sm)}
 }
+.rv-car-what details{margin-top:var(--rv-space-1);font-size:var(--rv-font-md)}
+.rv-car-what details summary{color:var(--rv-text-muted);cursor:pointer}
+.rv-car-what details dl{display:grid;gap:2px;margin:var(--rv-space-1) 0 0}
+.rv-car-what details dl>div{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:var(--rv-space-2)}
+.rv-car-what details dt{color:var(--rv-text-muted)}
+.rv-car-what details dd{margin:0;overflow-wrap:anywhere;font-family:var(--rv-font-mono)}

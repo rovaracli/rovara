@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { auditResultWords } from "./audit-words.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { Button } from "../../design/Button.js";
 import { viewerTime } from "../../design/viewer-time.js";
@@ -58,11 +59,11 @@ export function eventClock(iso: string): string | undefined {
 
 /** A result mark in the shared chip look: green with a tick when done, grey with a question mark when the outcome is not confirmed. */
 export function ResultChip({ outcome }: { outcome: string }) {
- const text = outcome.trim().toLowerCase();
- const done = text === "recorded", unconfirmed = text === "not confirmed";
+ const words = auditResultWords(outcome);
+ const done = words === "Done", unconfirmed = words === "Not confirmed";
  return <span className="rv-status-chip rv-car-result" data-hue={done ? "ok" : "idle"} data-state={done ? "done" : "result"}>
   <svg className="rv-status-chip-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{done ? <path d="m3 8 3 3 7-7" /> : unconfirmed ? <><circle cx="8" cy="8" r="6" /><path d="M6 6a2 2 0 1 1 3 1.7C8 8.2 8 8.5 8 9M8 11v.2" /></> : <path d="M5 8h6" />}</svg>
-  <VisibleText text={done ? "Done" : unconfirmed ? "Not confirmed" : outcome} />
+  <VisibleText text={words} />
  </span>;
 }
 

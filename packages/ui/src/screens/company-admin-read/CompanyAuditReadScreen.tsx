@@ -6,6 +6,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { checkedTime } from "../admin/models/read.js";
 import { useCompanyReadScope } from "./ReadEntry.js";
 import { ReadState } from "./ReadState.js";
+import { auditEventWords, auditSubjectWords } from "./audit-words.js";
 import { ResultChip, RowStamp, eventClock } from "./parts.js";
 import { auditReader, useCompanyRead } from "./read-model.js";
 import type { z } from "zod";
@@ -16,10 +17,24 @@ export const AUDIT_PAGE_SIZE = 50;
 const sourceLabel = (source: Row["source"]) => source === "cloud" ? "Rovara web" : "Rovara’s task engine";
 const events = (count: number) => `${count} ${count === 1 ? "event" : "events"}`;
 
+/** The event in words; the raw event name, what it was about and the record id are behind "Details", for someone who needs to quote them. */
+function AuditWhat({ row }: { row: Row }) {
+ const words = auditEventWords(row.action), about = auditSubjectWords(row.subject);
+ const raw: Array<[string, string]> = [];
+ if (words !== row.action) raw.push(["Event", row.action]);
+ if (row.subject.trim() !== "" && row.subject.trim() !== about) raw.push(["About", row.subject]);
+ if (row.via !== undefined) raw.push(["Through", row.via]);
+ if (row.detail !== undefined) raw.push(["Note", row.detail]);
+ raw.push(["Record", row.id]);
+ return <span className="rv-car-what"><VisibleText text={words} />
+  {(about !== undefined || row.project !== undefined) && <span className="rv-car-sub">{about !== undefined && <VisibleText text={about} />}{row.project !== undefined && <>{about !== undefined && " "}(<VisibleText text={row.project} />)</>}</span>}
+  <details><summary>Details</summary><dl>{raw.map(([name, value]) => <div key={name}><dt>{name}</dt><dd><VisibleText text={value} /></dd></div>)}</dl></details>
+ </span>;
+}
 const columns: readonly Column<Row>[] = [
  { key: "when", title: "When", render: row => <RowStamp iso={row.at} /> },
  { key: "who", title: "Who", render: row => <VisibleText text={row.actor.name} /> },
- { key: "what", title: "What", render: row => <span className="rv-car-what"><VisibleText text={row.action} /><span className="rv-car-sub"><VisibleText text={row.subject} />{row.project !== undefined && <> (<VisibleText text={row.project} />)</>}</span></span> },
+ { key: "what", title: "What", render: row => <AuditWhat row={row} /> },
  { key: "result", title: "Result", render: row => <ResultChip outcome={row.outcome} /> },
  { key: "source", title: "Recorded by", render: row => sourceLabel(row.source) },
 ];

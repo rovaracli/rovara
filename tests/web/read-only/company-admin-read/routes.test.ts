@@ -19,17 +19,17 @@ it.each([
 });
 
 // The rebuilt layouts follow the owner-approved v2 boards; the structure that must hold is asserted directly.
-it("keeps the company directory in the approved order, every row a link to the page that owns it", async () => {
+it("keeps the overview short: two facts, each a link to the page that owns it (the rest is in the side menu)", async () => {
  await mount("/app/admin");
  await screen.findByText(/Owners: Ana/);
  const directory = await screen.findByRole("list", { name: "Company destinations" });
- expect(within(here()).getAllByRole("heading", { level: 2 }).map(node => node.textContent)).toEqual(["Needs an owner or admin", "Company pages"]);
+ expect(within(here()).getAllByRole("heading", { level: 2 }).map(node => node.textContent)).toEqual(["At a glance"]);
  const entries = within(directory).getAllByRole("listitem");
- expect(entries.map(entry => within(entry).getByRole("heading", { level: 3 }).textContent)).toEqual(["People and access", "Spending", "Connections", "Rules", "Audit log", "Company settings", "Agents"]);
+ expect(entries.map(entry => within(entry).getByRole("heading", { level: 3 }).textContent)).toEqual(["People and access", "Spending"]);
  expect(within(here()).getByRole("heading", { level: 1 }).textContent).toBe("Acme");
  expect(entries[0]!.textContent).toMatch(/3 people · 2 owners and admins/);
  expect(screen.getByText(/Owners: Ana · 3 people/)).toBeTruthy();
- expect(entries.map(entry => within(entry).getByRole("link").getAttribute("href"))).toEqual(["/app/admin/people", "/app/admin/money/budgets", "/app/admin/connections", "/app/admin/how-we-work", "/app/admin/audit", "/app/admin/settings", "/app/agents"]);
+ expect(entries.map(entry => within(entry).getByRole("link").getAttribute("href"))).toEqual(["/app/admin/people", "/app/admin/money/budgets"]);
 });
 
 it("keeps the settings blocks, with every 'edited elsewhere' row a link", async () => {

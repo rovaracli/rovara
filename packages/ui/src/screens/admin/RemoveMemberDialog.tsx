@@ -77,7 +77,7 @@ export function RemoveMemberDialog({ company, member, self, people, checking, st
   preview.duties.maintainerProjects > 0 && `Was a maintainer of ${plural(preview.duties.maintainerProjects, "project")}.`,
   preview.duties.invitesCreated > 0 && `${preview.duties.invitesCreatedAtLeast === true ? "At least " : ""}${plural(preview.duties.invitesCreated, "open invite")} they created ${preview.duties.invitesCreated === 1 && preview.duties.invitesCreatedAtLeast !== true ? "is" : "are"} kept.`,
  ].filter((line): line is string => line !== false);
- return <Dialog title="Remove from company" description="Review who takes over and what ends before confirming." open={open} onOpenChange={changeOpen} trigger={<Button aria-disabled={checking || staleData} aria-describedby={checking || staleData ? checkingReasonId : undefined} aria-label={`Remove ${member.name} from company`}>Remove from company</Button>}>
+ return <Dialog title="Remove from company" description="Review who takes over and what ends before confirming." open={open} onOpenChange={changeOpen} trigger={<Button style={{ color: "var(--rv-danger)", borderColor: "var(--rv-danger)" }} aria-disabled={checking || staleData} aria-describedby={checking || staleData ? checkingReasonId : undefined} aria-label={`Remove ${member.name} from company`}>Remove from company</Button>}>
   <div className="rv-admin-role-review" aria-busy={busy || loading}>
    {(checking || staleData) && <p id={reasonId} role={staleData ? "alert" : "status"}>{staleData ? "Member list is stale. Retry the member list before making a change." : "Checking company access..."}</p>}
    <p>Company: <VisibleText text={company} /></p><p><VisibleText text={member.name} /> ({roleLabels[member.role]})</p>

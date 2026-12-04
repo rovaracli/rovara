@@ -27,7 +27,7 @@ it("shows only known-failing policy and leaves model defaults in the consolidate
  expect(screen.queryByRole("region", { name: "Plan check" })).toBeNull();
  // The known-failing explanation is fixed text now (one maintainer, no configurable approval count; owner DEC 254zzz133).
  const kf = await screen.findByRole("region", { name: "Known failing tests" });
- expect(kf.textContent).toContain("One currently authorized project maintainer");
+ expect(kf.textContent).toContain("A project maintainer can mark a test as already failing");
  expect(kf.textContent).not.toMatch(/two people|signed in within/iu);
  expect(kf.querySelector("button")).toBeNull();
  expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
