@@ -14,11 +14,12 @@ async function open(page: Page, theme: "light" | "dark") {
 
 test("Linear sharing: the four options are cards of one width, and Post comments sits under them", async ({ page }) => {
   await open(page, "light");
-  const cards = page.getByTestId("ticket-updates-settings").locator(".rv-ticket-level");
+  const section = page.getByTestId("ticket-updates-settings");
+  const cards = section.locator(".mantine-Paper-root").filter({ has: page.getByRole("radio") });
   await expect(cards).toHaveCount(4);
   const boxes = await cards.evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { width: Math.round(box.width), bottom: box.bottom }; }));
   expect(new Set(boxes.map(box => box.width)).size).toBe(1);
-  const comments = await page.getByTestId("ticket-updates-settings").locator(".rv-ticket-comments").boundingBox();
+  const comments = await section.locator(".mantine-Checkbox-root").boundingBox();
   expect(comments!.y).toBeGreaterThan(Math.max(...boxes.map(box => box.bottom)) - 1);
 });
 
