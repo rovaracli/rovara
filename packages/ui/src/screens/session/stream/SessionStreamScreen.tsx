@@ -88,6 +88,9 @@ function SessionStream({ id }: { id: string }) {
  const read = useSession(id, true, scope, IDENTITY_STALE_MS), session = read.isError ? undefined : read.data;
  // The last good read stays on screen, for display only, while a refresh of the task or of who you are fails: the full error block is for a page that was never read. `session` (what every control goes by) is empty meanwhile.
  const who = identity.data === undefined ? undefined : identity.data.companyId + "/" + identity.data.personId, [lastGood, setLastGood] = useState<{ who: string | undefined; session: ReadSession }>();
+ const gone = (error: unknown) => error instanceof ApiError && [401, 403, 404].includes(error.status);
+ // A refusal (or a task that is gone) leaves nothing earlier on the page, not even when the next ask fails some other way (the query cache is already emptied by the same signal).
+ if ((gone(read.error) || gone(identity.error)) && lastGood !== undefined) setLastGood(undefined);
  if (session !== undefined && lastGood?.session !== session) setLastGood({ who, session });
  const kept = session !== undefined ? undefined : read.retained ?? (who === undefined || lastGood?.who === who ? lastGood?.session : undefined), view = session ?? kept, ready = view !== undefined;
  const drop = useDropDecisionFocus(), focusedCard = useFocusedDecisionId();
@@ -106,8 +109,10 @@ function SessionStream({ id }: { id: string }) {
   // A read already in flight is not cancelled by these asks (that restarted a slow read each time): the new ask joins it.
   const again = { cancelRefetch: false };
   const lines = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id, "events"] }, again); }, online ? STREAM_LIVE_POLL_MS : STREAM_POLL_MS);
-  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true }, again);void query.invalidateQueries({ queryKey: ["decisions"] }, again); }, online ? SESSION_LIVE_POLL_MS : SESSION_POLL_MS);
-  return () => { clearInterval(lines);clearInterval(whole); };
+  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true }, again); }, online ? SESSION_LIVE_POLL_MS : SESSION_POLL_MS);
+  // What waits on a person is asked for as often as before even while the live connection is up: a connection that dropped without saying so (it is only noticed when its keep-alive is missed) must not hide a new card for long.
+  const waiting = setInterval(() => { void query.invalidateQueries({ queryKey: ["decisions"] }, again); }, SESSION_POLL_MS);
+  return () => { clearInterval(lines);clearInterval(whole);clearInterval(waiting); };
  }, [visible, active, online, id, query]);
  // `?decision=<card>` names a card to look at; once that card is no longer waiting (decided, or gone), the address stops naming it.
  useEffect(() => { if (focusedCard === undefined || !decisions.isSuccess || decisions.isFetching) return;if (!decisions.data.some(entry => entry.card.id === focusedCard && entry.card.status === "pending")) drop(); }, [focusedCard, decisions.isSuccess, decisions.isFetching, decisions.data, drop]);

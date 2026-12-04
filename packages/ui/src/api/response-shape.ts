@@ -1,8 +1,8 @@
-import { SessionResponseSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, SessionEventPageReaderSchema, SessionMessagePageReaderSchema, SessionResponseSchema } from "@agentx/contracts/web";
 /** Only static schema field names may reach diagnostics; record keys and values never do. */
 const FIELDS = new Set(["project", "name", "repositories", "defaultBranch", "latestRevision", "setup", "status", "running", "agents", "you", "budget", "learning", "knownFailing", "orgId", "sessionId", "costUsd", "money", "session"]);
 /**
- * Schema keys that may appear below a root field in a path: every key of the session schemas (read from the schemas, never from a response), and not the keys of a record, which can hold a customer's name.
+ * Schema keys that may appear below a root field in a path: every key of the session, identity and timeline schemas (read from the schemas, never from a response), and not the keys of a record, which can hold a customer's name.
  * A key that is not known is written as "*", and so is every array index.
  */
 let known: Set<string> | undefined;
@@ -17,7 +17,7 @@ function collect(schema: unknown, into: Set<string>, seen: Set<unknown>): void {
  if (def.type === "lazy" && typeof def.getter === "function") collect(def.getter(), into, seen);
 }
 function knownKeys(): Set<string> {
- if (known === undefined) { known = new Set(FIELDS);collect(SessionResponseSchema, known, new Set()); }
+ if (known === undefined) { known = new Set(FIELDS);for (const schema of [SessionResponseSchema, AppMeResponseReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema]) collect(schema, known, new Set()); }
  return known;
 }
 const issuesOf = (error: unknown): Array<{ path?: unknown; code?: unknown }> => typeof error === "object" && error !== null && "issues" in error && Array.isArray(error.issues) ? error.issues as Array<{ path?: unknown; code?: unknown }> : [];

@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { SessionResponseReaderSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, SessionEventPageReaderSchema, SessionMessagePageReaderSchema, SessionResponseReaderSchema } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -13,7 +13,7 @@ import { createTaskSessionApi } from "../../packages/ui/src/api/sessions.js";
 import { tolerantReader } from "../../packages/ui/src/api/tolerant-reader.js";
 import { logResponseShapeFailure } from "../../packages/ui/src/api/response-shape.js";
 import { meFixture } from "./support/fixtures.js";
-import { sessionFixture, SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { messageFixture, sessionFixture, SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -88,4 +88,49 @@ it("the live stream loads (it does not say TASK-READ-FAILED) when a field of it 
   expect(await screen.findByTestId("session-stream", {}, { timeout: 8000 })).toBeTruthy();
   expect(screen.queryByText(/TASK-READ-FAILED/u)).toBeNull();
  } finally { ui.unmount();router.dispose();query.clear(); }
+});
+
+// Item 6 must never turn "unknown" into "nothing" or "allowed": a field whose absence would read as something else is refused with the whole answer, never left out.
+const cloneOf = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const setAt = (root: unknown, path: readonly string[], value: unknown) => { let at = root as Record<string, unknown>;for (const part of path.slice(0, -1)) at = at[part] as Record<string, unknown>;at[path.at(-1)!] = value;return root; };
+const throwsOnRead = (reader: ReturnType<typeof tolerantReader>, input: unknown) => { try { reader.parse(input);return false; } catch { return true; } };
+
+it("refuses the whole session read when a limit, spend, stop or end field is unreadable, instead of reading it as no limit, nothing spent or still running", () => {
+ vi.spyOn(console, "warn").mockImplementation(() => undefined);
+ const reader = tolerantReader(SessionResponseReaderSchema), base = { session: sessionFixture({ title: "Fix duplicate refunds" }) };
+ const cases: Array<[string[], unknown]> = [
+  [["session", "stoppedBy"], "budget"], [["session", "endedAt"], 5], [["session", "cost", "spentUsd"], "x"], [["session", "cost", "runLimitUsd"], -1], [["session", "cost", "stopAtUsd"], "x"],
+  [["session", "cost", "paused"], "yes"], [["session", "you", "ownerLeft"], 5],
+ ];
+ for (const [path, bad] of cases) expect(throwsOnRead(reader, setAt(cloneOf(base), path, bad)), path.join(".")).toBe(true);
+ // The same answer with those fields good is read.
+ expect(reader.parse(cloneOf(base)).session.title).toBe("Fix duplicate refunds");
+});
+
+it("refuses a page of comments or of lines when a deletion, delivery, pinned-part state, line kind or cursor is unreadable", () => {
+ vi.spyOn(console, "warn").mockImplementation(() => undefined);
+ const messages = tolerantReader(SessionMessagePageReaderSchema), events = tolerantReader(SessionEventPageReaderSchema);
+ const message = messageFixture(), page = { messages: [message] };
+ expect(messages.parse(cloneOf(page)).messages).toHaveLength(1);
+ for (const [field, bad] of [["deletedAt", 5], ["delivery", "yes"], ["anchorState", 5]] as const) expect(throwsOnRead(messages, setAt(cloneOf(page), ["messages", "0", field], bad)), field).toBe(true);
+ expect(throwsOnRead(messages, { ...cloneOf(page), next: "" })).toBe(true);
+ const line = { eventId: "evt_aaaaaaaaaaaaaaaaaaaaaaaa", at: "2026-10-23T12:00:00.000Z", type: "message", text: "x" };
+ expect(events.parse({ events: [line] }).events).toHaveLength(1);
+ expect(throwsOnRead(events, { events: [{ ...line, codeKind: 5 }] })).toBe(true);
+ expect(throwsOnRead(events, { events: [line], next: "" })).toBe(true);
+ // A label that only describes is still left out (and the rest of the page is read).
+ const read = messages.parse(setAt(cloneOf(page), ["messages", "0", "editedAt"], "not a time"));
+ expect(read.messages[0]!.editedAt).toBeUndefined();
+});
+
+it("keeps who you are and which company strict: an unreadable identity, role, plan or trial refuses the answer", () => {
+ vi.spyOn(console, "warn").mockImplementation(() => undefined);
+ const reader = tolerantReader(AppMeResponseReaderSchema), me = cloneOf(meFixture());
+ for (const path of [["developer", "id"], ["developer", "orgRole"], ["org", "orgId"], ["org", "plan"], ["identities"]]) expect(throwsOnRead(reader, setAt(cloneOf(me), path, 5)), path.join(".")).toBe(true);
+ expect(throwsOnRead(reader, setAt(cloneOf(me), ["org", "trial"], "yes"))).toBe(true);
+ // A field that is not the identity (the person's own email) is left out, and the log names the path only.
+ const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+ const read = reader.parse(setAt(cloneOf(me), ["developer", "email"], 5));
+ expect(read.developer.email).toBeUndefined();
+ expect(warn).toHaveBeenCalledWith("cloud.response_shape_degraded", { paths: ["developer.email"] });
 });

@@ -55,6 +55,8 @@ it("asks for new lines every 4 s and the task every 15 s without a live connecti
   f.sockets[0]!.socket.open();f.sockets[0]!.socket.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });
   await vi.waitFor(() => expect(delays).toContain(SESSION_LIVE_POLL_MS));
   expect(delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length).toBe(tens + 1);
+  // What waits on a person is still asked for every 15 s with the connection up (it can drop without saying so), so a new card is never more than that late.
+  expect(delays.slice(delays.lastIndexOf(SESSION_LIVE_POLL_MS))).toContain(SESSION_POLL_MS);
  } finally { f.close(); }
 });
 

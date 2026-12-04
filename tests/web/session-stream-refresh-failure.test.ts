@@ -16,11 +16,11 @@ import { h } from "./support/h.js";
 
 const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } };
 /** `sessionFails(n)` / `meFails(n)`: whether the n-th read of the task / of who you are fails (n counts from 1). */
-function mount(options: { sessionFails?: (n: number) => boolean; meFails?: (n: number) => boolean; decision?: string }) {
+function mount(options: { sessionFails?: (n: number) => boolean; sessionRefused?: (n: number) => boolean; meFails?: (n: number) => boolean; decision?: string }) {
  const counts = { me: 0, session: 0 }, session = sessionFixture({ title: "Fix duplicate refunds" });
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") { counts.me++;return options.meFails?.(counts.me) === true ? down : { status: 200, body: meFixture() }; }
-  if (r.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID) { counts.session++;return options.sessionFails?.(counts.session) === true ? down : { status: 200, body: { session } }; }
+  if (r.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID) { counts.session++;if (options.sessionRefused?.(counts.session) === true) return { status: 403, body: { error: { code: "FORBIDDEN", message: "No" } } };return options.sessionFails?.(counts.session) === true ? down : { status: 200, body: { session } }; }
   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
   if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
@@ -101,3 +101,21 @@ it("a refusal still replaces the page at once", async () => {
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  try { expect(await screen.findByRole("heading", { name: "You no longer have access to this task" })).toBeTruthy(); } finally { ui.unmount();router.dispose();query.clear(); }
 });
+
+it("after a refusal the earlier page never comes back, not even when the next ask fails some other way", async () => {
+ // Read 1 is good; read 2 is refused (access removed); every later read fails with a server error. The kept page must not return behind the refusal.
+ const ui = mount({ sessionRefused: n => n === 2, sessionFails: n => n >= 3 });
+ try {
+  await screen.findByTestId("session-stream", {}, { timeout: 8000 });
+  refresh(ui);
+  expect(await screen.findByRole("heading", { name: "You no longer have access to this task" }, { timeout: 8000 })).toBeTruthy();
+  expect(screen.queryByTestId("session-stream")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Check access again" }));
+  await waitFor(() => expect(ui.counts.session).toBeGreaterThanOrEqual(3), { timeout: 8000 });
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "You no longer have access to this task" })).toBeNull(), { timeout: 12_000 });
+  // The server error is the first read of a page with nothing earlier to keep: the error block, never the old task.
+  expect(await screen.findByText(/TASK-READ-FAILED/u, {}, { timeout: 12_000 })).toBeTruthy();
+  expect(screen.queryByTestId("session-stream")).toBeNull();
+  expect(screen.queryByTestId("session-title")).toBeNull();
+ } finally { ui.close(); }
+}, 40_000);
