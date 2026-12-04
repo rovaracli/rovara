@@ -501,7 +501,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
-      "rvClassNames": 13,
+      "rvClassNames": 12,
       "cssImports": 2
     },
     "packages/ui/src/screens/live/SessionTile.tsx": {
@@ -1141,7 +1141,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/work/WorkPreviewScreen.tsx": {
-      "rvClassNames": 10,
+      "rvClassNames": 9,
       "cssImports": 2
     },
     "packages/ui/src/screens/work/queue-preview.tsx": {
