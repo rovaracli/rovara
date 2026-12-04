@@ -3,7 +3,7 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { viewerTime } from "../../../design/viewer-time.js";
-import { isTechnicalNote, plainNote, promptWords, shownParts, stepWords } from "./rail-words.js";
+import { isTechnicalNote, plainAgentWords, plainNote, promptWords, shownParts, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 import { foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
@@ -30,7 +30,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
    // A message that is only the plan's JSON (the draft the Plan panel shows) has nothing left to say here.
    if (shownParts(item.text).length === 0 && (item.thinking === undefined || item.thinking === "")) return null;
    return <li className="rv-stream-say" data-kind="message" title={title}>
-    {item.thinking !== undefined && item.thinking !== "" && <details className={FOLD}><summary>Thought</summary><pre><VisibleText text={item.thinking} /></pre></details>}
+    {item.thinking !== undefined && item.thinking !== "" && <details className={FOLD}><summary>Thought</summary><pre><VisibleText text={plainAgentWords(item.thinking)} /></pre></details>}
     {item.text !== "" && shownParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
      : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;
@@ -44,6 +44,6 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
 /** A stage's instructions and technical notes under one quiet header, so the same labels are not repeated between its steps. */
 export function StreamMetaGroup({ items }: { items: readonly MetaItem[] }) {
  return <li className={FOLD} data-kind="meta"><details><summary>{metaHeader(items.length)}</summary>
-  {items.map((item, index) => <div key={item.sequence + ":" + item.kind}>{items.findIndex(other => metaLabel(other) === metaLabel(item)) === index && <Text size="xs" c="dimmed">{metaLabel(item)}</Text>}<pre><VisibleText text={item.text} /></pre></div>)}
+  {items.map((item, index) => <div key={item.sequence + ":" + item.kind}>{items.findIndex(other => metaLabel(other) === metaLabel(item)) === index && <Text size="xs" c="dimmed">{metaLabel(item)}</Text>}<pre><VisibleText text={item.kind === "message" ? plainAgentWords(item.text) : item.text} /></pre></div>)}
  </details></li>;
 }

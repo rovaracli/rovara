@@ -13,7 +13,7 @@ import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
-import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainNote, stepWords } from "./rail-words.js";
+import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
@@ -153,7 +153,7 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
    : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(items, critics, steers).map(entry => {
-    if (entry.kind === "meta") return <Stack key={"m:" + entry.operationId} gap={2}><Text size="sm" c="dimmed">{metaHeader(entry.items.length)}</Text><DetailsToggle label="Show">{entry.items.map(meta => <Stack key={meta.sequence + ":" + meta.kind} gap={2}><Text size="xs" c="dimmed">{metaLabel(meta)}</Text><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={meta.text} /></Text></Stack>)}</DetailsToggle></Stack>;
+    if (entry.kind === "meta") return <Stack key={"m:" + entry.operationId} gap={2}><Text size="sm" c="dimmed">{metaHeader(entry.items.length)}</Text><DetailsToggle label="Show">{entry.items.map(meta => <Stack key={meta.sequence + ":" + meta.kind} gap={2}><Text size="xs" c="dimmed">{metaLabel(meta)}</Text><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={meta.kind === "message" ? plainAgentWords(meta.text) : meta.text} /></Text></Stack>)}</DetailsToggle></Stack>;
     const item = entry.item, key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
     if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
     switch (item.kind) {
@@ -161,7 +161,7 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
      case "message": { const steer = item.role === "user" ? steers?.(item.text) : undefined; return steer !== undefined
       ? <Text key={key} size="sm"><strong><VisibleText text={steerLead(steer)} /></strong> <VisibleText text={steer.text} /></Text>
       : item.role === "user"
-      ? <Stack key={key} gap={2}><Text size="sm">Instructions given to the agent</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>
+      ? <Stack key={key} gap={2}><Text size="sm">Instructions given to the agent</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={plainAgentWords(item.text)} /></Text></DetailsToggle></Stack>
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
        ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>; }
