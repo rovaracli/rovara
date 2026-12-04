@@ -1,11 +1,10 @@
-import { AppMeResponseReaderSchema, SessionEventPageReaderSchema, SessionMessagePageReaderSchema, SessionResponseSchema } from "@agentx/contracts/web";
 /** Only static schema field names may reach diagnostics; record keys and values never do. */
 const FIELDS = new Set(["project", "name", "repositories", "defaultBranch", "latestRevision", "setup", "status", "running", "agents", "you", "budget", "learning", "knownFailing", "orgId", "sessionId", "costUsd", "money", "session"]);
 /**
- * Schema keys that may appear below a root field in a path: every key of the session, identity and timeline schemas (read from the schemas, never from a response), and not the keys of a record, which can hold a customer's name.
+ * Schema keys that may appear below a root field in a path: every key of the schemas a reader registers with `allowPathKeys` (read from the schemas, never from a response; registered by the module that parses with them, so this one stays out of the first load), and not the keys of a record, which can hold a customer's name.
  * A key that is not known is written as "*", and so is every array index.
  */
-let known: Set<string> | undefined;
+const known = new Set<string>(FIELDS);
 type Def = { type?: string; shape?: Record<string, unknown>; element?: unknown; innerType?: unknown; options?: unknown[]; in?: unknown; out?: unknown; getter?: () => unknown };
 const defOf = (schema: unknown): Def | undefined => (schema as { _zod?: { def?: Def } } | undefined)?._zod?.def;
 function collect(schema: unknown, into: Set<string>, seen: Set<unknown>): void {
@@ -16,13 +15,11 @@ function collect(schema: unknown, into: Set<string>, seen: Set<unknown>): void {
  for (const next of [def.element, def.innerType, def.in, def.out, ...(def.options ?? [])]) collect(next, into, seen);
  if (def.type === "lazy" && typeof def.getter === "function") collect(def.getter(), into, seen);
 }
-function knownKeys(): Set<string> {
- if (known === undefined) { known = new Set(FIELDS);for (const schema of [SessionResponseSchema, AppMeResponseReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema]) collect(schema, known, new Set()); }
- return known;
-}
+/** Lets the key names of these schemas appear in logged paths (record keys are never collected). */
+export function allowPathKeys(...schemas: unknown[]): void { for (const schema of schemas) collect(schema, known, new Set()); }
 const issuesOf = (error: unknown): Array<{ path?: unknown; code?: unknown }> => typeof error === "object" && error !== null && "issues" in error && Array.isArray(error.issues) ? error.issues as Array<{ path?: unknown; code?: unknown }> : [];
 /** A path as it may be logged: known schema keys by name, everything else as "*". */
-export const loggablePath = (path: unknown): string => Array.isArray(path) ? path.slice(0, 8).map((part: unknown) => typeof part === "string" && knownKeys().has(part) ? part : "*").join(".") : "";
+export const loggablePath = (path: unknown): string => Array.isArray(path) ? path.slice(0, 8).map((part: unknown) => typeof part === "string" && known.has(part) ? part : "*").join(".") : "";
 export function logResponseShapeFailure(error: unknown): void {
  const issues = issuesOf(error);
  const fields = [...new Set(issues.flatMap((issue): string[] => {

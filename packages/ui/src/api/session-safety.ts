@@ -4,6 +4,7 @@ import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
 import type { AppHost } from "../host.js";
 import { createApiClient, type SendResult } from "./client.js";
 import { tolerantReader } from "./tolerant-reader.js";
+import { allowPathKeys } from "./response-shape.js";
 import { ApiError } from "./errors.js";
 import { isCsrfFailure } from "../safe-action.js";
 import { useTaskActionVersion } from "./task-action.js";
@@ -24,6 +25,7 @@ function put(host: AppHost, key: string, value: unknown, required: boolean) {
  catch { if (required) throw new ApiError(0, "PERSISTENCE_UNAVAILABLE", "This action can't be made safely in this browser. Browser storage is unavailable."); }
  notify(host);
 }
+allowPathKeys(AppMeResponseReaderSchema);
 const TolerantMe = tolerantReader(AppMeResponseReaderSchema);
 const identityReads = new WeakMap<AppHost, Promise<SessionIdentity>>();
 export function readSessionIdentity(host: AppHost): Promise<SessionIdentity> {
@@ -105,10 +107,10 @@ export function quietRetry(failureCount: number, error: Error): boolean {
  if (error.status === 0) return true;
  return error.status >= 500 && error.status !== 501 || error.status === 408 || error.status === 429;
 }
-/** Who you are changes rarely, and a change shows as a refusal on the reads: a page that only watches (the live stream) asks again only after this long. Components that open a composer still read it fresh on every mount. */
+/** Who you are changes rarely, and a change shows as a refusal on the reads: a page that only watches (the live stream) asks again only after this long, and only while this tab holds the identity it read (without it, it reads again on mount). Components that open a composer still read it fresh on every mount. */
 export const IDENTITY_STALE_MS = 30_000;
 export function useSessionIdentity(host: AppHost, enabled = true, staleMs = 0) {
- const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: staleMs, refetchOnMount: staleMs > 0 ? true : "always" });
+ const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: staleMs, refetchOnMount: staleMs > 0 && store(host).identity !== undefined ? true : "always" });
  const snapshot = () => store(host).identity === undefined ? "" : identityKey(store(host).identity!);
  const value = useSyncExternalStore(listener => { store(host).listeners.add(listener);return () => { store(host).listeners.delete(listener); }; }, snapshot, snapshot);
  return { ...read, data: read.isError || value === "" ? undefined : store(host).identity };

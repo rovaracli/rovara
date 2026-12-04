@@ -155,7 +155,7 @@ function SessionStream({ id }: { id: string }) {
     </ScrollArea.Autosize>
    </Box>
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
-    {session === undefined && <p className="rv-muted rv-stream-connection" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch(); }}>Check again</Button></p>}
+    {session === undefined && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch(); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
     <StreamLog session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     <div className="rv-stream-dock" data-testid="session-dock">

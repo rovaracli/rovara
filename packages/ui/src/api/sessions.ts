@@ -9,9 +9,11 @@ import { ApiError } from "./errors.js";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { tolerantReader } from "./tolerant-reader.js";
+import { allowPathKeys } from "./response-shape.js";
 import type { ReadSession } from "../screens/session/SessionHeader.js";
 export type ReadMessage = ReturnType<typeof SessionMessageReaderSchema.parse>;
 type Principal = ReturnType<typeof AgentPrincipalSchema.parse>;
+allowPathKeys(SessionResponseReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema);
 const TASK_ID = z.string().uuid(), TolerantSessionResponse = tolerantReader(SessionResponseReaderSchema), TolerantMessagePage = tolerantReader(SessionMessagePageReaderSchema), TolerantEventPage = tolerantReader(SessionEventPageReaderSchema), OpenedTaskSchema = z.object({ sessionId: SessionIdSchema, sessionUrl: z.string() });
 const sessionPath = (id: string) => "/v1/app/sessions/" + encodeURIComponent(SessionIdSchema.parse(id));
 export function acceptSessionRead(previous: ReadSession | undefined, next: ReadSession): ReadSession {
