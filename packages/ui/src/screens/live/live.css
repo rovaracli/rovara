@@ -8,6 +8,7 @@
 .rv-live-context,.rv-live-facts{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-live-progress{margin-bottom:var(--rv-space-3)}
 .rv-live-peek{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rv-live-lowered{margin:0;font-size:var(--rv-font-sm);color:var(--rv-text-muted);overflow-wrap:anywhere}
 .rv-live-facts{margin:var(--rv-space-4) 0}
 .rv-live-participants{justify-content:space-between;margin:var(--rv-space-4) 0}
 .rv-session-controls>p{margin:var(--rv-space-3) 0 0}
