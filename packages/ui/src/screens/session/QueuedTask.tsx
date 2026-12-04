@@ -99,3 +99,8 @@ export function QueuedStartedNotice({ mine }: { mine: boolean }) {
  return <Text component="p" size="sm" c="dimmed" role="status" data-testid="task-queued-started">{mine ? "Your queued task started." : "This queued task started."} It waited in line for a free place.</Text>;
 }
 
+
+/** A queued task that started under a limit lowered while it waited: Code's own sentence, shown as sent ("The limit changed to $X while it waited; it runs under $X."). */
+export function LimitLoweredNotice({ words }: { words: string }) {
+ return <Text component="p" size="sm" role="status" data-testid="task-limit-lowered"><VisibleText text={words} /></Text>;
+}

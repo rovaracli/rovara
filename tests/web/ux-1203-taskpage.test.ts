@@ -89,11 +89,11 @@ it("GAP-4 tells spent so far, the limit and the estimate on one line, and only w
 
 it("LIMIT-001 a task a limit stopped tells its spend as 'about', at cent precision, beside the limit", () => {
  const ended = (spent: number, limit: number) => ({ ...(money(spent, limit) as unknown as object), terminal: true, finality: "final" }) as never;
- expect(costLine(ended(22_765, 10_000), undefined, true, true)).toBe("Cost: about $0.02 · limit $0.01");
- expect(costLine(ended(22_765, 10_000), undefined, true, false)).toBe("Cost: $0.02 · limit $0.01");
- expect(costLine(money(22_765, 10_000), undefined, true, true)).toBe("Cost: About $0.02 so far · limit $0.01");
- expect(costLine(ended(7_000, 10_000), undefined, true, true)).toBe("Cost: under $0.01 · limit $0.01");
- expect(costLine(undefined, undefined, true, true)).toBeUndefined();
+ expect(costLine(ended(22_765, 10_000), undefined, true, false, true)).toBe("Cost: about $0.02 · limit $0.01");
+ expect(costLine(ended(22_765, 10_000), undefined, true, false, false)).toBe("Cost: $0.02 · limit $0.01");
+ expect(costLine(money(22_765, 10_000), undefined, true, false, true)).toBe("Cost: About $0.02 so far · limit $0.01");
+ expect(costLine(ended(7_000, 10_000), undefined, true, false, true)).toBe("Cost: under $0.01 · limit $0.01");
+ expect(costLine(undefined, undefined, true, false, true)).toBeUndefined();
 });
 
 // Wired into the session page: the cost line sits under the title, and a finished review's "is running" line reads as past in the stream.

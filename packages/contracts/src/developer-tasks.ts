@@ -117,6 +117,8 @@ export const DeveloperTaskViewSchema = z.object({
   queuedStart: z.object({ queuedAt: z.string().max(40) }).strict().optional(),
   /** A queued task that was stopped instead of started: the reason in plain words (a limit or a setting changed while it waited). */
   queueStopped: z.string().max(400).optional(),
+  /** The task started from the queue under a per-task limit that was lowered while it waited (Code): when it started, the limit it runs under (micro-dollars), and Code's own two sentences, one for the task page and one short line for its card. Absent on every other task. */
+  limitLoweredWhileQueued: z.object({ at: z.string().max(40), limitMicros: z.number().int().nonnegative(), words: z.string().max(400).optional(), cardWords: z.string().max(200).optional() }).strict().optional(),
   workflow: WorkflowSnapshotViewSchema.extend({
     planContent: z.string().max(WORKFLOW_PLAN_MAX_BYTES).optional(),
     workBreakdownDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),

@@ -2,7 +2,7 @@
 // Cloud must pass the person's OWN token, put the project only into Code's path, forward only the checked body, rebuild the answer, say Code's refusal in fixed words (a Code 403 reaches the app as a 403), never
 // replay a write whose outcome is unknown, and add no rule of its own. (b): the project's overview, detail and list say what Code's real checklist says about the setup, so "Setup needs attention" can clear.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_HOST_WORDS, SETUP_CHECKLIST_WORDS, createCloudHandler, hostDecideBody, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_HOST_CODE_WORDS, SETUP_HOST_WORDS, SETUP_CHECKLIST_WORDS, createCloudHandler, hostDecideBody, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
 import { SetupHostDecideReplySchema, SetupJournalReplySchema } from "../../packages/contracts/src/setup-agent-web.js";
 
 const CODE = "https://code.example.test";
@@ -126,6 +126,21 @@ describe("allowing or refusing a website a setup run asked for", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ project: "payments", host: HOST, decision: "approved", replayed: false });
     expect(w.codeCalls()).toEqual([expect.objectContaining({ method: "POST", path: "/v1/app/projects/payments/setup-agent/host-decide", authorization: "Bearer pia-token" })]);
+  });
+
+  it("Code's newest refusal sentence (it names the project's administrator) is on Cloud's list: a 403 and a stale 409 carrying it are said in Cloud's copy of it, and a near miss is not", async () => {
+    const codeSaid = "An address for a setup run changes what the project's code can reach, so only a company owner or admin, or the project's administrator, can allow or refuse it.";
+    expect(SETUP_HOST_CODE_WORDS).toContain(codeSaid);
+    for (const [status, code] of [[403, "FORBIDDEN"], [409, "CHANGE_STALE"]] as const) {
+      const w = setUp({ override: (path) => (path.endsWith("/host-decide") ? err(status, code, codeSaid) : undefined) });
+      const res = await w.send("POST", DECIDE, await w.as("ada-token"), body());
+      expect(res.status).toBe(status);
+      expect(errorOf(res)).toEqual({ code, message: SETUP_HOST_WORDS.cannotDecide });
+    }
+    const near = setUp({ override: (path) => (path.endsWith("/host-decide") ? err(409, "CHANGE_STALE", `${codeSaid} ${LEAK}`) : undefined) });
+    const res = await near.send("POST", DECIDE, await near.as("ada-token"), body());
+    expect(errorOf(res)).toEqual({ code: "CHANGE_STALE", message: SETUP_HOST_WORDS.notWaiting });
+    expect(res.text).not.toContain(LEAK);
   });
 
   it("Code's 403 for a person who may not decide reaches the app as a 403 in Cloud's fixed words (which name the project's administrator too); Code's older sentence is said in them; any other 403 text is not passed on", async () => {

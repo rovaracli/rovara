@@ -5,8 +5,12 @@ import { WORKFLOW_BLOCK_REASONS, isRunLimitBlockReason, workflowMergeWaitRetryOf
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
 // task is shared with (a reader in Code, spec 067) reads it at `view` and may only watch. Cost starts empty.
 import { createHash } from "node:crypto";
+import { engineText } from "./engine-text.js";
 import { z } from "zod";
 import type { WorkSession } from "./work-sessions.js";
+
+/** Code's short card line for a task that started from the line under a limit lowered while it waited, shown as Code sent it (plain text, capped); nothing when Code sent none. */
+const loweredCardWords = (task: CodeTask): string | undefined => engineText(task.limitLoweredWhileQueued?.cardWords, 200);
 
 /** The parts of Code's task view (DeveloperTaskView) the session reads; the whole task is passed through as the body. */
 export interface CodeTask {
@@ -18,6 +22,8 @@ export interface CodeTask {
   queue?: { position: number; aheadOf: string[] };
   /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
   queueStopped?: string;
+  /** Code: the task started from the line under a limit lowered while it waited (when, the limit in micro-dollars, and Code's page and card sentences). */
+  limitLoweredWhileQueued?: { at?: string; limitMicros?: number; words?: string; cardWords?: string };
   workflow?: {
     designReview?: unknown;
     /** "QUICK" or "STANDARD" (Code's workflow path): a Quick task has no spec. */
@@ -69,6 +75,7 @@ function advisoryFailureOnly(task: CodeTask): boolean {
 
 /** Whether the task waits in its person's queue (Code 1.21): its view carries `queue` and it has not been closed or cancelled since. */
 const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
+
 /**
  * Whether a spending limit stopped this task for good: Code cancelled it (`CANCELLED`) and its workflow's typed stop names a limit (not `other`, a stop no customer-set limit explains). The word is read from the
  * typed stop, never from the stop's sentence. A task a limit paused for a person's decision (an open workflow) is not stopped: it waits for them.
@@ -233,6 +240,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     status: view.status,
     statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
     ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
+    ...((words) => (words === undefined ? {} : { limitLoweredWords: words }))(loweredCardWords(task)),
     ...(step === undefined ? {} : { step }),
     ...(view.status === "failed" ? { lastRunFailed: true as const } : {}),
     ...(view.money === undefined ? {} : { money: view.money }),
