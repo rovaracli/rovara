@@ -20,7 +20,7 @@ type Entry = { key: string; row: WorkRow; batch?: undefined } | { key: string; b
 export function rowDetail(row: WorkRow, showProject = true): string {
  const line = row.group === "stopped" ? "Stopped" : row.line;
  const outcome = row.task.outcome === undefined ? undefined : OUTCOME_WORDS[row.task.outcome];
- const parts = [row.need, line, showProject ? row.project : undefined, outcome].filter((part): part is string => part !== undefined && part !== "");
+ const parts = [row.need, line, row.task.limitLoweredWords, showProject ? row.project : undefined, outcome].filter((part): part is string => part !== undefined && part !== "");
  return [...new Set(parts)].join(" · ") + (row.stale ? " · waiting" : "");
 }
 

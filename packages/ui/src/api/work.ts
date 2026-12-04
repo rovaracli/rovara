@@ -53,6 +53,8 @@ export interface ReadTask {
  queueLine?: string | undefined;
  /** Its place in line (1 starts next), for ordering the waiting tasks. */
  queuePosition?: number | undefined;
+ /** The task started from the line under a limit lowered while it waited: Code's short line, as the project card shows it ("Limit lowered to $2.50 while it waited"; without the amount for a reader who may not see money). Absent on every other task. */
+ limitLoweredWords?: string | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
  failedChecks?: true | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
@@ -155,6 +157,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("advisoryPlanFailure", advisoryPlanFailure(raw, workflow?.["state"])),
   startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
   ...opt("queueLine", queueLineOf(raw)),
+ ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   ...(raw["failedChecks"] === true || records(raw["mergeTracking"]).some(trackedCheckFailing) ? { failedChecks: true as const } : {}),
   ...(run === undefined ? {} : { run }),
