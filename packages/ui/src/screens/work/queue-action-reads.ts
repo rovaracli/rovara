@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema, DecisionEvidenceOpenedAnswerSchema, DecisionOutcomeReaderSchema, InboxPageReaderSchema, InboxReadResponseReaderSchema, PendingConfirmationReaderSchema } from "@agentx/contracts/web";
 import { createReadClient } from "../../api/read-client.js";
 import { readDecisions, type ReadDecision } from "../../api/decisions-read.js";
@@ -25,9 +25,13 @@ export function queueActionReads(host: AppHost, query: QueryClient, input: ApiRe
    answer: response => !route.startsWith("/v1/app/decisions/") || (route.endsWith("/evidence-opened") ? DecisionEvidenceOpenedAnswerSchema : DecisionOutcomeReaderSchema).safeParse(response.body).success && (!route.startsWith("/v1/app/decisions/") || object(response.body)["cardId"] === decision?.card.id) }];
  }
  if (route.endsWith("/answers")) {
-  const key = ["work", "tasks"], shown = query.getQueryData<ReadTask[]>(key), id = route.split("/")[4];
-  const task = shown?.find(item => item.taskId === id || item.sessionId === id);
-  const reads: QueueActionRead[] = [{ subject: "task:" + task?.taskId, key, shown, basis: value => (value as ReadTask[] | undefined)?.filter(item => item.taskId === task?.taskId).map(item => ({ taskId: item.taskId, project: item.project, sessionId: item.sessionId, workflow: item.workflow, round: item.round, detailUnread: item.detailUnread })), read: () => api.get("/v1/app/sessions", { parse: readTaskList }, undefined, { retry: "never" }), observed: value => { const current = (value as ReadTask[]).find(item => item.taskId === id || item.sessionId === id);return current !== undefined && current.detailUnread !== true && current.workflow !== undefined && (current.workflow.state !== "WAITING" || current.workflow.revision !== body["revision"] || (current.round?.round ?? current.workflow.round) !== body["round"]); }, permitted: () => task !== undefined && task.detailUnread !== true && task.workflow?.state === "WAITING" && body["revision"] === task.workflow.revision && body["round"] === (task.round?.round ?? task.workflow.round) }];
+  const id = route.split("/")[4], here = (item: ReadTask) => item.taskId === id || item.sessionId === id;
+  // The task is on the first page (["work", "tasks"]) or on a page Work's "Show more" loaded: the action checks and re-reads the page the person saw it on.
+  const first = query.getQueryData<ReadTask[]>(["work", "tasks"]);
+  const more = first?.some(here) === true ? undefined : query.getQueriesData<ReadTask[]>({ queryKey: ["work", "tasks-page"] }).find(([, page]) => page?.some(here) === true);
+  const key: QueryKey = more?.[0] ?? ["work", "tasks"], shown = more?.[1] ?? first, cursor = more === undefined ? undefined : String(more[0][2]);
+  const task = shown?.find(here);
+  const reads: QueueActionRead[] = [{ subject: "task:" + task?.taskId, key, shown, basis: value => (value as ReadTask[] | undefined)?.filter(item => item.taskId === task?.taskId).map(item => ({ taskId: item.taskId, project: item.project, sessionId: item.sessionId, workflow: item.workflow, round: item.round, detailUnread: item.detailUnread })), read: () => api.get(cursor === undefined ? "/v1/app/sessions" : "/v1/app/sessions?cursor=" + encodeURIComponent(cursor), { parse: readTaskList }, undefined, { retry: "never" }), observed: value => { const current = (value as ReadTask[]).find(item => item.taskId === id || item.sessionId === id);return current !== undefined && current.detailUnread !== true && current.workflow !== undefined && (current.workflow.state !== "WAITING" || current.workflow.revision !== body["revision"] || (current.round?.round ?? current.workflow.round) !== body["round"]); }, permitted: () => task !== undefined && task.detailUnread !== true && task.workflow?.state === "WAITING" && body["revision"] === task.workflow.revision && body["round"] === (task.round?.round ?? task.workflow.round) }];
   if (route.startsWith("/v1/app/sessions/") && task !== undefined) { const planKey = ["work", "plan", task.taskId];reads.push({ key: planKey, shown: query.getQueryData(planKey), read: () => api.get("/v1/app/tasks/" + task.taskId + "/documents/plan", { parse: readPlan }, undefined, { retry: "never" }), permitted: () => true }); }
   return reads;
  }

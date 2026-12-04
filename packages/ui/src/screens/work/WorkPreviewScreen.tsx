@@ -9,7 +9,7 @@ import { useWorkAdvance } from "./useWorkAdvance.js";
 import { useNavigate, useSearchParams } from "react-router";
 import { useDecisions } from "../../api/decisions-read.js";
 import { ApiError, NOT_AVAILABLE_YET } from "../../api/errors.js";
-import { involvedRows, useInvolvedTasks, useOrgSpend, useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
+import { involvedRows, useInvolvedTasks, useOrgSpend, useWorkMoreTasks, useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { BudgetBanner } from "../../design/BudgetBanner.js";
@@ -47,9 +47,11 @@ function WorkPreviewContent() {
  const narrow = useMediaQuery("(max-width: 639px)", false, { getInitialValueInEffect: false });
  // The ages and the "waiting over a day" rule are worked out against the clock each time the list or the cards are read again.
  const tasksFresh = tasks.isSuccess && tasks.failureCount === 0, decisionsFresh = decisions.isSuccess && decisions.failureCount === 0;
- const own = useMemo(() => (keptTasks.data === undefined || decisions.isPending ? [] : workRows(keptTasks.data, keptDecisions.data ?? [], new Date())), [keptTasks.data, keptDecisions.data, decisions.isPending]);
+ // "Show more": the first page plus the pages asked for. While Code has more than is loaded, no count claims to be the total.
+ const more = useWorkMoreTasks(keptTasks.data), loadedTasks = more.tasks, hasMore = more.hasMore && tasksFresh;
+ const own = useMemo(() => (loadedTasks === undefined || decisions.isPending ? [] : workRows(loadedTasks, keptDecisions.data ?? [], new Date())), [loadedTasks, keptDecisions.data, decisions.isPending]);
  // The tasks the person was added to (web task channel K4): they never wait the page, and a task already in the person's own list is not shown twice.
- const added = useMemo(() => { const mine = new Set((tasks.data ?? []).map(task => task.taskId));return keptInvolved.data === undefined || keptTasks.data === undefined ? [] : involvedRows(keptInvolved.data.filter(task => !mine.has(task.taskId)), new Date()); }, [keptInvolved.data, keptTasks.data, tasks.data]);
+ const added = useMemo(() => { const mine = new Set((loadedTasks ?? []).map(task => task.taskId));return keptInvolved.data === undefined || keptTasks.data === undefined ? [] : involvedRows(keptInvolved.data.filter(task => !mine.has(task.taskId)), new Date()); }, [keptInvolved.data, keptTasks.data, loadedTasks]);
  const rows = useMemo(() => [...own, ...added], [own, added]);
  // The lesson batches (DEC 231b): one row per project. Lessons that are off, or a Code without the lessons API, add no row; any other failure says so quietly.
  const batches = useMemo(() => (keptLessons.data?.state === "on" ? keptLessons.data.batches : []), [keptLessons.data]);
@@ -75,10 +77,10 @@ function WorkPreviewContent() {
  const routeUnavailable = error instanceof ApiError && error.status === 501 && error.code === "NOT_ON_CODE_YET" && error.message === NOT_AVAILABLE_YET;
  // A count is shown only from a current read; a failed or loading list has none.
  const counted = tasksFresh && decisionsFresh && inbox.isSuccess && inbox.failureCount === 0;
- const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? String(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0)) : undefined }));
+ const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? String(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0)) + (hasMore ? "+" : "") : undefined }));
  const updated = tasksFresh && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const shown = visible.length + visibleBatches.length, all = rows.length + batches.length;
- const summary = [counted ? (shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
+ const summary = [counted ? (hasMore ? (shown === all ? `Showing ${String(all)} ${all === 1 ? "task" : "tasks"}, more available` : `${String(shown)} of ${String(all)} loaded tasks shown, more available`) : shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
  const listBody = tasks.isPending || (decisions.isPending && !tasks.isError) ? <Skeleton label="Loading your work" />
   : error !== undefined && keptTasks.data === undefined ? <ErrorBlock live="alert" testId="load-error" title={error instanceof ApiError && error.status === 501 ? "Work isn't available yet." : "Rovara couldn't load your tasks."} onRetry={() => { void tasks.refetch(); }} refCode="WORK-LIST-UNREAD" todo={readFailureTodo(error)}><VisibleText text={routeUnavailable ? "The Work page is not available on this installation. This does not stop existing tasks. Contact your Rovara administrator." : readFailureWords(error, "The work list could not be refreshed. This read failure does not stop the tasks.")} /></ErrorBlock>
   : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">Start a task from a project and it shows up here.</QueueEmpty>
@@ -112,6 +114,8 @@ function WorkPreviewContent() {
    <AgentsRow />
    <StaleReads reads={[keptTasks, keptDecisions, keptInvolved, keptLessons, keptSpend]} />
    {listBody}
+   {hasMore && <Box mt="sm" data-testid="work-more"><Button busy={more.loading} onClick={() => { void more.loadMore(); }}>Show more</Button></Box>}
+   {more.failed && <QuietNote testId="work-more-unavailable" actionLabel="Try again" onAction={() => { void more.loadMore(); }}>More tasks couldn't be loaded. The list shows only what has loaded so far.</QuietNote>}
    {tasksFresh && visible.length > 0 && <p className="rv-qp-hint"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> / <kbd>O</kbd> open</p>}
   </section>
  </QueueLayout>;

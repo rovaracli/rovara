@@ -356,3 +356,11 @@ it.each(["/app/live", "/app/inbox"])("%s access lost wipes every earlier row and
   expect(document.querySelector("[data-state=unknown]")).toBeNull(); // no Unknown chip stands in for the error, in the header or the block
  } finally { f.close(); }
 });
+
+it("Inbox lists the decisions whose task is beyond the loaded task list, so the Needs you count matches what is listed (PR #494)", async () => {
+ const f = mount("/app/inbox", { "/v1/app/sessions": { status: 200, body: { tasks: [], next: "cur-2" } } });
+ try {
+  const item = await waitFor(() => { const found = document.querySelector<HTMLElement>("button[data-attention-id=home-decisions]"); if (found === null) throw new Error("no item"); return found; });
+  expect(item.textContent).toMatch(/\d+ decisions? waiting/u);
+ } finally { f.close(); }
+});

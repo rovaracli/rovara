@@ -22,7 +22,12 @@ export interface NeedsYou {
  hidden: number;
  /** Projects with lessons waiting for review. */
  batches: LessonInboxBatch[];
- /** The number every screen says: rows, cards, hidden cards and batches. */
+ /**
+  * Pending decision cards no row carries: about a task beyond the task list's first page (Work reads one page; Code's slow list, 2026-12-04), or about no task. Home draws every pending card,
+  * so each one is counted once, never dropped from the number because its task was not on the page.
+  */
+ decisions: ReadDecision[];
+ /** The number every screen says: rows, cards, hidden cards, decisions no row carries and batches. */
  count: number;
 }
 const covered = (rows: readonly WorkRow[], sessionId: string | undefined): boolean => sessionId !== undefined && rows.some(row => row.task.sessionId === sessionId);
@@ -32,7 +37,9 @@ export function needsYouOf({ tasks, decisions, homeCards, homeTotal, batches, no
  const cards = homeCards.filter(card => !covered(rows, card.sessionId));
  // Cards beyond the ones Code sent can't be matched to a task: they are counted as sent. A task's row and its card are one item, so only the unsent remainder is added.
  const hidden = Math.max(0, homeTotal - homeCards.length);
- return { rows, cards, hidden, batches: [...batches], count: rows.length + cards.length + hidden + batches.length };
+ const carried = new Set(rows.flatMap(row => row.decision === undefined ? [] : [row.decision.card.id]));
+ const unpaired = decisions.filter(decision => decision.card.status === "pending" && !carried.has(decision.card.id));
+ return { rows, cards, hidden, batches: [...batches], decisions: unpaired, count: rows.length + cards.length + hidden + unpaired.length + batches.length };
 }
 
 /** The Home cards that still show as Home's own cards: a task that has a decision card or an open question is shown by that card, so its Home card is not drawn a second time. */

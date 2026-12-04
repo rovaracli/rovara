@@ -174,23 +174,28 @@ describe("the Work list and Home rows (audit item 7)", () => {
   const plainCoreRow = (taskId: string) => renamed((L.plain.body["tasks"] as Obj[])[0]!, [[L.taskId, taskId]]);
   const workflowlessRow = (taskId: string) => renamed((L.workflowDetailed.body["tasks"] as Obj[])[0]!, [[L.workflowTaskId, taskId]]);
 
-  it("one detailed list read per page, with a task read only for a running row missing its run; each row carries Code's stage, pull requests, cost and limit", async () => {
-    const page1 = [coreRow(id(1)), ...Array.from({ length: 49 }, (_, n) => taskListRow(id(n + 2), { status: "CLOSED" }))];
-    const page2 = [workflowlessRow(id(51))];
+  it("one detailed list read per request (no cursor-following), with a task read only for a running row missing its run; each row carries Code's stage, pull requests, cost and limit", async () => {
+    const page1 = [coreRow(id(1)), ...Array.from({ length: 48 }, (_, n) => taskListRow(id(n + 2), { status: "CLOSED" })), workflowlessRow(id(50))];
+    const page2 = [taskListRow(id(51), { status: "CLOSED" })];
     const w = setUp((call) => call.path === "/v1/dev/tasks" ? json(200, devAnswer(new URLSearchParams(call.search).get("cursor") === null ? { tasks: page1, nextCursor: "c2" } : { tasks: page2 })) : undefined);
     const answer = await w.send("GET", "/v1/web/sessions");
     expect(answer.status).toBe(200);
     const tasks = answer.body["tasks"] as Array<Record<string, unknown>>;
-    expect(tasks).toHaveLength(51);
-    expect(w.calls.filter((call) => call.path === "/v1/dev/tasks").map((call) => [new URLSearchParams(call.search).get("detail"), new URLSearchParams(call.search).get("limit")])).toEqual([["1", "50"], ["1", "50"]]);
+    expect(tasks).toHaveLength(50);
+    expect(answer.body["next"]).toBe("c2");
+    expect(w.calls.filter((call) => call.path === "/v1/dev/tasks").map((call) => [new URLSearchParams(call.search).get("detail"), new URLSearchParams(call.search).get("limit"), new URLSearchParams(call.search).get("cursor")])).toEqual([["1", "50", null]]);
     expect(w.calls.filter((call) => /^\/v1\/dev\/tasks\/[0-9a-f-]{36}/u.test(call.path))).toEqual([
       { method: "GET", path: `/v1/dev/tasks/${id(1)}`, search: "?events=0", body: undefined },
     ]);
+    // "Show more": the app sends Code's cursor back and gets the next page, with no `next` once Code has no more.
+    const more = await w.send("GET", "/v1/web/sessions?cursor=c2");
+    expect((more.body["tasks"] as unknown[]).length).toBe(1);
+    expect(more.body).not.toHaveProperty("next");
     // Code's upper-case pull request state is the task view's lower-case word, which the app reads.
     expect(tasks[0]).toMatchObject({ workflow: { stage: "PLAN", state: "RUNNING", revision: 1, path: "QUICK" }, pullRequests: [{ repository: "demo", number: 42, url: "https://github.com/example/demo/pull/42", state: "open" }], spent: { usd: 1.25 }, runLimit: { limitUsd: 7.5 } });
     expect(tasks[0]).not.toHaveProperty("detail");
-    expect(tasks[50]).toMatchObject({ status: "STARTING", spent: { usd: 0.42 } });
-    expect(tasks[50]).not.toHaveProperty("runLimit");
+    expect(tasks[49]).toMatchObject({ status: "STARTING", spent: { usd: 0.42 } });
+    expect(tasks[49]).not.toHaveProperty("runLimit");
     const rows = readTaskList(answer.body);
     expect(rows[0]).toMatchObject({ spentUsd: 1.25, runLimitUsd: 7.5 });
     expect(workRow(rows[0]!, undefined, new Date(START))).toMatchObject({ group: "run" });

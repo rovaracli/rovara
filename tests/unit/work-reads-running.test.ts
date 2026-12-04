@@ -17,6 +17,7 @@ const answerFor = async (taskRead: unknown, sessionBacked = false, refused = fal
       return taskRead;
     } },
     session: { access: { developerId: "d".repeat(64) } },
+    query: new URLSearchParams(),
     work: { startedBy: async () => sessionBacked ? [{ taskId: ID, sessionId: SESSION }] : [] },
   } as unknown as RouteContext);
   return { answer, paths };

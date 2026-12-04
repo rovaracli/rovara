@@ -112,3 +112,19 @@ it("Code's sentences keep their meaning: verbs agree with Rovara, a sign-in sess
  expect(plainEngineText("Your GitHub session expired. Open session")).toBe("Your GitHub session expired. Open task");
  expect(plainEngineText("The sign-in session ended")).toBe("The sign-in session ended");
 });
+
+it("Needs you counts every pending decision once, also one whose task is beyond the loaded task list or about no task (PR #494)", async () => {
+ const { readDecisions } = await import("../../packages/ui/src/api/decisions-read.js");
+ const { DecisionCardsViewReaderSchema } = await import("@agentx/contracts/web");
+ const { CARDS, decisionsView } = await import("./support/work-fixture.js");
+ const decisions = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView(CARDS)));
+ const listed = task(decisions[0]!.card.taskId!, { status: "RUNNING", workflow: { stage: "PLAN", state: "WAITING" } });
+ const withListed = needsYouOf({ tasks: [listed], decisions, homeCards: [], homeTotal: 0, batches: [], now });
+ const carried = withListed.rows.flatMap(row => row.decision === undefined ? [] : [row.decision.card.id]);
+ expect(withListed.decisions.map(item => item.card.id).sort()).toEqual(decisions.filter(item => item.card.status === "pending" && !carried.includes(item.card.id)).map(item => item.card.id).sort());
+ expect(withListed.count).toBe(withListed.rows.length + withListed.decisions.length);
+ // No task loaded at all: every pending card still counts.
+ const none = needsYouOf({ tasks: [], decisions, homeCards: [], homeTotal: 0, batches: [], now });
+ expect(none.count).toBe(decisions.filter(item => item.card.status === "pending").length);
+ expect(none.count).toBeGreaterThan(0);
+});

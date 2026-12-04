@@ -16,6 +16,7 @@ import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
 import type { CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
+import { TASK_READ_CONCURRENCY, mapLimit } from "./task-list-cache.js";
 import { ONBOARDING_ROUTES } from "./onboarding-routes.js";
 import { MEMBER_ROUTES } from "./member-routes.js";
 import { PROJECT_LIFECYCLE_ROUTES } from "./project-lifecycle-routes.js";
@@ -289,21 +290,21 @@ interface HomeCard {
 async function projectTasksOf(context: RouteContext, project: string): Promise<Array<{ record: WorkSession; task: CodeTask }>> {
   const me = context.session.access.developerId;
   const records = (await context.work.startedBy(me)).filter((record) => record.project === project).slice(0, HOME_SESSIONS_READ);
-  const read = await Promise.all(records.map(async (record) => {
+  const read = await mapLimit(records, TASK_READ_CONCURRENCY, async (record) => {
     try {
       return { record, task: await readTask(context, record.taskId) };
     } catch (error) {
       if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
       throw error;
     }
-  }));
+  });
   return read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined);
 }
 
 /** The project page's running sessions: those of `tasks` that are still going, newest first. */
 async function runningOf(context: RouteContext, tasks: ReadonlyArray<{ record: WorkSession; task: CodeTask }>) {
   const running = tasks.filter((entry) => sessionRunning(entry.task));
-  return (await Promise.all(running.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)))))
+  return (await mapLimit(running, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task))))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -354,16 +355,18 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   const origin = context.origin.replace(/\/+$/u, "");
   // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it.
   const listed = sessions.length === 0 ? undefined : await listedTasks(context);
-  const read = await Promise.all(sessions.map(async (record) => {
+  // At most TASK_READ_CONCURRENCY task reads at once (20 together tripped API Gateway's throttle on beta). A read Code answered "busy" twice keeps the list's row when there is one, else leaves that card out: never an error for the whole page.
+  const read = await mapLimit(sessions, TASK_READ_CONCURRENCY, async (record) => {
     const row = listed?.get(record.taskId.toLowerCase());
     if (row !== undefined && !needsWholeTask(row, record.owner.developerId === me)) return { record, task: row };
     try {
       return { record, task: await readTask(context, record.taskId) };
     } catch (error) {
       if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
+      if (error instanceof CodeError && error.status === 429) return row === undefined ? undefined : { record, task: row };
       throw error;
     }
-  }));
+  });
   const cards: HomeCard[] = [];
   for (const entry of read) {
     if (entry === undefined) continue;
@@ -406,18 +409,19 @@ async function liveWall(context: RouteContext, filter: string, project: string |
   if (filter === "team") return { tiles: [] };
   const sessions = (await context.work.startedBy(context.session.access.developerId)).filter((record) => project === undefined || record.project === project).slice(0, LIVE_SESSIONS_READ);
   const listed = sessions.length === 0 ? undefined : await listedTasks(context);
-  const read = await Promise.all(sessions.map(async (record) => {
+  const read = await mapLimit(sessions, TASK_READ_CONCURRENCY, async (record) => {
     const row = listed?.get(record.taskId.toLowerCase());
     try {
       return { record, task: row !== undefined && !needsWholeTask(row, record.owner.developerId === context.session.access.developerId) ? row : await readTask(context, record.taskId) };
     } catch (error) {
       if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
+      if (error instanceof CodeError && error.status === 429) return row === undefined ? undefined : { record, task: row };
       throw error;
     }
-  }));
+  });
   const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
     .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
-  const tiles = await Promise.all(open.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task))));
+  const tiles = await mapLimit(open, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)));
   return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
 }
 
