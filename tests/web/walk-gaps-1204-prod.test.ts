@@ -327,7 +327,7 @@ describe("G1204-73 the Activity summary does not pose as the number of stream li
 describe("G1204-64 the Work list row for a merge card says what is true either way", () => {
  const decisions = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView(CARDS)));
  it("says the pull request is open, not 'Merge' (the list does not read whether it waits on a teammate's approval)", () => {
-  for (const rows of [workRows(readTaskList({ tasks: TASKS }), decisions, NOW), readOnlyRows(readTaskList({ tasks: TASKS }) as never, decisions, NOW)]) {
+  for (const rows of [workRows(readTaskList({ tasks: TASKS }), decisions, NOW), readOnlyRows(readTaskList({ tasks: TASKS }), decisions, NOW)]) {
    const merge = rows.find(row => row.id === ID.merge)!;
    expect(merge).toMatchObject({ group: "you", need: "Pull request open", step: "pull_request" });
    expect(merge.need).not.toBe("Merge");
