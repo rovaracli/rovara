@@ -458,11 +458,36 @@ it("shows a Full task's planning price and says the rest is priced from the plan
   expect(region.textContent).toContain("for the whole run.");
   expect(region.textContent).not.toMatch(/Initial hold|Planning allowance|\$0\.01/);
   expect(region.textContent).toContain("Building: priced from the plan");
-  // Full has no whole-task up-to figure for the button; Quick keeps its own.
+  // Full has no whole-task up-to figure, so its button names what it does commit to, the planning (G1204-83); Quick keeps its own.
   fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
-  expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start, planning up to $0.60" })).toBeTruthy();
   fireEvent.click(screen.getByRole("radio", { name: /Quick/ }));
   expect(screen.getByRole("button", { name: "Start, up to $3.00" })).toBeTruthy();
+ } finally { f.close(); }
+});
+it("G1204-84: the starting limit is on the page beside the estimate, with why it is more than the up-to figure", async () => {
+ const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
+ const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Fix the typo" } });
+  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  const lines = screen.getAllByTestId("start-limit").map(line => line.textContent ?? "");
+  expect(lines.some(line => /^Quick: the task starts with a limit of \$[\d.]+ for the whole run\. That is about twice the highest estimate above/u.test(line))).toBe(true);
+  expect(lines.some(line => line.startsWith("Full: the task starts with a limit of $1.20 for planning."))).toBe(true);
+ } finally { f.close(); }
+});
+it("G1204-83: the form keeps Full after a start that waits in line, instead of going back to Quick", async () => {
+ const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
+ const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? queuedStart(1, []) : { status: 404, body: {} });
+ const f = setup(undefined, { send, preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }) });
+ try {
+  fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
+  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Start, planning up to/ }));
+  await screen.findByTestId("start-queued-line");
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Full/ }).checked).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Quick/ }).checked).toBe(false);
  } finally { f.close(); }
 });
 it("tells a member the Full price is set from the plan, with no planning dollars, and keeps their Quick figure", async () => {

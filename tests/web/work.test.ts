@@ -53,12 +53,19 @@ it("puts a finished task with no pull request under Finished, not under Rovara i
   expect(rows.find(row => row.id === ID.stale)).toMatchObject({ group: "done", line: "Finished" });
   expect(rows.find(row => row.id === ID.running)).toMatchObject({ group: "run" });
 });
-it("orders Needs you with anything waiting over a day first, then the quickest decision", () => {
+it("orders Needs you by urgency, then the newest first: an old stuck task never sits above today's (G1204-97, G1204-107)", () => {
   const old = { ...CARDS[3]!, createdAt: new Date(NOW.getTime() - 30 * 36e5).toISOString() };
   const order = rowsOf(TASKS, [CARDS[0]!, CARDS[1]!, CARDS[2]!, old]).filter(row => row.group === "you").map(row => row.id);
-  // the stale one first; then 1 minute (merge), 5 minutes (plan), and the one with no estimate last
-  expect(order).toEqual([ID.checks, ID.merge, ID.plan, ID.question]);
+  // work held until the person acts, newest first (the plan asked 2 minutes ago, the question 5, the stopped check 30 hours ago); the open pull request, which a teammate may merge, after them
+  expect(order).toEqual([ID.plan, ID.question, ID.checks, ID.merge]);
   expect(sortRows(rowsOf()).map(row => row.group)).toEqual(["you", "you", "you", "you", "run", "others", "done"]);
+});
+it("puts today's decision above a days-old one, whichever order the server sent them", () => {
+  const days = (n: number) => new Date(NOW.getTime() - n * 864e5).toISOString();
+  const tasks = [task(ID.running, "Old test task", { workflow: { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, path: "QUICK" }, updatedAt: days(3) }, "PLAN_REVIEW", "WAITING"), task(ID.plan, "Today's task", { workflow: { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, path: "QUICK" } }, "PLAN_REVIEW", "WAITING", 2)];
+  const cards = [{ ...CARDS[0]!, id: `approve_plan:${ID.running}`, taskId: ID.running, createdAt: days(3) }, CARDS[0]!];
+  expect(rowsOf(tasks, cards).map(row => row.title)).toEqual(["Today's task", "Old test task"]);
+  expect(rowsOf(tasks, [...cards].reverse()).map(row => row.title)).toEqual(["Today's task", "Old test task"]);
 });
 it("shows finished work only from the last week", () => {
   const rows = rowsOf([...TASKS, task(ID.stale, "Old merge", { status: "SUCCEEDED", workflow: { stage: "MERGED", state: "COMPLETE", revision: 1 } }, "MERGED", "COMPLETE", 60 * 24 * 9)]);

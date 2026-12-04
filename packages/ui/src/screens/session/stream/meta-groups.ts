@@ -28,7 +28,7 @@ export function groupActivity(items: readonly SessionActivityItem[], critics: Re
  const metaOf = new Map<string, MetaItem[]>();
  for (const item of items) if (isMetaItem(item, critics.has(item.operationId), steers)) metaOf.set(item.operationId, [...(metaOf.get(item.operationId) ?? []), item]);
  const entries: ActivityEntry[] = [], placed = new Set<string>(), stale = staleStepItems(items);
- let lastStep: string | undefined;
+ let lastStep: string | undefined, firstPrepare: string | undefined;
  for (const item of items) {
   if (stale.has(item)) continue;
   if (isMetaItem(item, critics.has(item.operationId), steers)) {
@@ -38,13 +38,26 @@ export function groupActivity(items: readonly SessionActivityItem[], critics: Re
    continue;
   }
   if (item.kind === "step") {
-   const words = stepWords(item.label) + (item.status === undefined ? "" : " · " + statusWords(item.status));
+   const shown = laterPrepare(item, firstPrepare);
+   firstPrepare ??= shown.first;
+   const words = stepWords(shown.item.label) + (shown.item.status === undefined ? "" : " · " + statusWords(shown.item.status));
    if (words === lastStep) continue;
    lastStep = words;
+   entries.push({ kind: "item", item: shown.item });
+   continue;
   }
   entries.push({ kind: "item", item });
  }
  return entries;
+}
+
+/**
+ * The step line a person reads: Rovara prepares the project twice, before planning and again after the plan is approved (to build). The second run is a different operation with the same name, so it read as setup repeated
+ * ("Getting the project ready · done" twice, G1204-92); it is called what it is, installing the dependencies for the build. `first` is the operation of the first prepare step seen, for the next call.
+ */
+function laterPrepare(item: Extract<SessionActivityItem, { kind: "step" }>, firstPrepare: string | undefined): { item: Extract<SessionActivityItem, { kind: "step" }>; first: string | undefined } {
+ if (item.label.trim().toLowerCase() !== "prepare") return { item, first: undefined };
+ return firstPrepare === undefined || firstPrepare === item.operationId ? { item, first: item.operationId } : { item: { ...item, label: "prepare_build" }, first: undefined };
 }
 
 const OPEN_STATUS = new Set(["accepted", "queued", "running", "pending", "starting"]);

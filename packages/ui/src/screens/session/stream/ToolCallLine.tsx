@@ -28,7 +28,7 @@ export function ToolCallLine({ item, retried = false, stepFailed = false, times 
  const repos = useContext(RepoNamesContext);
  // An exploration miss (nothing there), a failed try the agent later repeated successfully, or a misused tool (a name that does not exist here, arguments the tool did not accept) is not a task error: it reads grey and says what it was, with its text still there.
  // A misused tool in a step that itself failed stays as a failure.
- const miss = item.status === "failed" && item.result !== undefined && isNotFoundMiss(item.name, item.result);
+ const miss = item.status === "failed" && item.result !== undefined && isNotFoundMiss(item.name, item.result, item.args);
  const misuse = item.status === "failed" && item.result !== undefined && !stepFailed ? toolMisuse(item.result) : undefined, muted = miss || misuse !== undefined || (item.status === "failed" && retried);
  const status = item.status === "failed" ? (miss ? "Not found" : misuse !== undefined ? "Not used" : retried ? "Failed, then retried" : "Failed") : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
  const slip = item.status === "failed" && item.result !== undefined ? internalFailureWords(item.result) ?? (misuse === undefined ? undefined : TOOL_MISUSE_WORDS[misuse]) : undefined, internal = slip !== undefined && misuse !== undefined && times > 1 ? slip + " (" + String(times) + " times)" : slip;

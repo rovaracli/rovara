@@ -24,7 +24,7 @@ import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
 import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
-import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startUpTo } from "../project/StartEstimateComparison.js";
+import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startUpTo } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
@@ -36,7 +36,7 @@ const isLineFull = (message: string): boolean => /tasks waiting to start/u.test(
 const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
 type Path = "quick" | "full";
 const PATH_WORDS: Record<Path, { name: string; what: string }> = {
- quick: { name: "Quick", what: "Rovara works straight from your request. Best for small, clear changes." },
+ quick: { name: "Quick", what: "Rovara goes from your request to a short plan, with no separate spec, and waits for your approval before it builds. Best for small, clear changes." },
  full: { name: "Full", what: "Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work." },
 };
 
@@ -175,7 +175,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    const value = result.value as { sessionId?: unknown; task: { sessionId?: unknown }; queued?: { position: number; aheadOf: string[] } };
    const session = SessionIdSchema.safeParse(value.sessionId ?? value.task.sessionId);
    // Waiting in line: the box says where, with Cancel. The page does not open (nothing runs yet); the task is on the list and its page is one press away.
-   if (value.queued !== undefined) { setQueued({ sessionId: session.success ? session.data : undefined, position: value.queued.position, aheadOf: value.queued.aheadOf });setAccepted(false);setText("");intent.current = undefined;forget();void Promise.all([cache.invalidateQueries({ queryKey: ["project"] }), cache.invalidateQueries({ queryKey: ["live"] }), cache.invalidateQueries({ queryKey: ["work"] })]);return; }
+   if (value.queued !== undefined) { setQueued({ sessionId: session.success ? session.data : undefined, position: value.queued.position, aheadOf: value.queued.aheadOf });setAccepted(false);setText("");intent.current = undefined;forget();
+    // The form keeps the way the person chose (Full stays Full), so a second task does not start as Quick by surprise (G1204-83).
+    if (path !== undefined || reviewPath !== undefined || chosen !== undefined) setChosen(path ?? reviewPath ?? chosen);
+    void Promise.all([cache.invalidateQueries({ queryKey: ["project"] }), cache.invalidateQueries({ queryKey: ["live"] }), cache.invalidateQueries({ queryKey: ["work"] })]);return; }
    // The session opens here, in this tab: the box stays locked (the same text is never sent twice) until the page changes.
    if (session.success) { setOpening(true);openStartedSession(host, session.data); }
   } catch (failure) {
@@ -242,7 +245,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const upTo = shownQuote === undefined ? undefined : startUpTo(shownQuote, reviewPath ?? shownPath);
  // A project limit below the estimate: Start says so first and becomes a deliberate choice ("Start anyway", the secondary button), never the one obvious step.
  const limitBelow = shownQuote === undefined ? undefined : limitBelowEstimate(shownQuote, reviewPath ?? shownPath);
- const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo === undefined ? "Start" : "Start, up to " + upTo;
+ // A Full quote prices only planning, so its button says that ("Start, planning up to $0.60"): both paths name a cost (G1204-83).
+ const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
+ const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, up to " + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
  const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "New session" : "Start work"} data-testid="start-composer" data-variant={variant}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <h1 tabIndex={-1} className="rv-visually-hidden">New session</h1>}
@@ -277,7 +282,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
      <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
-     {page && upTo === undefined && limitBelow === undefined
+     {page && upTo === undefined && planningUpTo === undefined && limitBelow === undefined
       ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
        aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
       // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.

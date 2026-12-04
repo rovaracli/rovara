@@ -42,6 +42,8 @@ export function needsYouOf({ tasks, decisions, homeCards, homeTotal, batches, no
  return { rows, cards, hidden, batches: [...batches], decisions: unpaired, count: rows.length + cards.length + hidden + unpaired.length + batches.length };
 }
 
+/** The decision cards waiting on the person, the one that started waiting most recently first (an old test task never sits above today's, G1204-107). Equal times keep the order Code sent. */
+export const newestDecisionsFirst = (decisions: readonly ReadDecision[]): ReadDecision[] => [...decisions].sort((a, b) => Date.parse(b.card.createdAt) - Date.parse(a.card.createdAt) || 0);
 /** The Home cards that still show as Home's own cards: a task that has a decision card or an open question is shown by that card, so its Home card is not drawn a second time. */
 export function homeCardsToDraw(cards: readonly ReadHomeCard[], rows: readonly WorkRow[]): ReadHomeCard[] {
  return cards.filter(card => !rows.some(row => row.task.sessionId !== undefined && row.task.sessionId === card.sessionId && (row.decision !== undefined || row.need === "Answer questions")));
@@ -55,16 +57,24 @@ export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly Re
 /** A task list that failed for a reason other than "this install does not serve it" (404, or Cloud's 501 NOT_ON_CODE_YET): that one is not an error the person can act on, any other is. */
 export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 
-/** The count and the lists, once the reads behind them have settled (a read that failed counts as empty, and its screen says so). `ready` is false until then, so a badge never flashes a partial number. */
+/**
+ * The count and the lists, once the reads behind them have settled (a read that failed counts as empty, and its screen says so). `ready` is false until then, so a badge never flashes a partial number.
+ * After that the list is steady (G1204-78): it changes only when none of the three reads is in flight, so a read that has landed before the others (a new Home total beside an old task list) never shows as
+ * a number of its own, and a read that fails keeps the answer it last had instead of counting as empty.
+ */
 export function useNeedsYou(enabled = true) {
  const tasks = useWorkTasks(enabled), decisions = useDecisions(enabled), home = useHome(enabled), lessons = useLessonInbox(enabled);
  // Lessons do not hold the number back: they are a slow read of their own, and the projects' batches join the count as soon as they arrive.
  // Once the three reads have settled once the list stays: a read that is tried again (after an error it reads as pending again) must not make the screens that draw it come and go.
- const [settled, setSettled] = useState(false);
+ const [settled, setSettled] = useState(false), [steady, setSteady] = useState<NeedsYou | undefined>(undefined);
  if (!settled && enabled && !tasks.isPending && !decisions.isPending && !home.isPending) setSettled(true);
- const needs = useMemo<NeedsYou | undefined>(() => settled ? needsYouOf({
-  tasks: tasks.data ?? [], decisions: decisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0,
+ // A failed read keeps the data it last had (react-query holds it), so it still counts: only a read that never answered counts as empty.
+ const candidate = useMemo<NeedsYou | undefined>(() => settled ? needsYouOf({
+  tasks: tasks.data ?? [], decisions: decisions.data ?? [], homeCards: home.data?.cards ?? [], homeTotal: home.data?.total ?? 0,
   batches: lessons.data?.state === "on" ? lessons.data.batches : [], now: new Date(),
- }) : undefined, [settled, tasks.data, decisions.data, home.data, home.isError, lessons.data]);
+ }) : undefined, [settled, tasks.data, decisions.data, home.data, lessons.data]);
+ const inFlight = tasks.isFetching || decisions.isFetching || home.isFetching;
+ let needs = steady;
+ if (candidate !== undefined && candidate !== steady && (steady === undefined || !inFlight)) { needs = candidate;setSteady(candidate); }
  return { needs, ready: needs !== undefined, tasks, decisions, home, lessons };
 }

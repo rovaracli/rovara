@@ -4,7 +4,7 @@ import { rovaraWords } from "../../../text/rovara-words.js";
 // Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
 
 /** The steps Rovara runs for every task, in the words a person uses. Any other step reads as its own name with the underscores gone. */
-const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", task: "Working on the task", plan_critic: "Checking the plan" };
+const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", prepare_build: "Installing dependencies for the build", task: "Working on the task", plan_critic: "Checking the plan" };
 /** A step's worker name as words: `plan_critic` reads "Checking the plan", an unlisted `deploy_check` reads "Deploy check". */
 export function stepWords(label: string): string { return STEP_NAMES[label.trim().toLowerCase()] ?? spaced(label); }
 /** A worker or tool name with its underscores gone and a capital first letter. */
@@ -13,7 +13,7 @@ function spaced(name: string): string {
  return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const STATUS_NAMES: Readonly<Record<string, string>> = { accepted: "waiting to start", queued: "waiting to start", running: "running", succeeded: "done", failed: "failed", cancelled: "stopped", canceled: "stopped" };
+const STATUS_NAMES: Readonly<Record<string, string>> = { accepted: "waiting to start", queued: "waiting to start", running: "running", dispatching: "starting", starting: "starting", succeeded: "done", failed: "failed", cancelled: "stopped", canceled: "stopped" };
 /** A step's status as a person says it: `ACCEPTED` reads "waiting to start", `SUCCEEDED` reads "done". */
 export function statusWords(status: string): string {
  const lower = status.trim().toLowerCase();

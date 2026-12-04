@@ -63,6 +63,21 @@ it("opens on a nav with no Home count, then shows how many things wait from Home
  // Code's Home counts 2 cards; two of the person's tasks (a stopped one and a plan to review) ask for them too, so Home, Inbox and this badge all say 4.
  expect(await within(sidebar()).findByRole("link", { name: "Home, 4 waiting" })).toBeTruthy();f.close();
 });
+it("G1204-77, G1204-78: Inbox stays in the menu while its count is read, and each badge says what it counts", async () => {
+ const bare: AppNav = { ...nav };delete bare.homeCount;
+ let release!: (answer: ApiResponse) => void;
+ const pending = new Promise<ApiResponse>(resolve => { release = resolve; });
+ const f = shell({ seed: bare, respond: r => r.path.startsWith("/v1/app/inbox") ? pending as unknown as ApiResponse : r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 2 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : { status: 200, body: { tasks: TASKS } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ // The link is there before the inbox answers (no badge yet), so the menu does not change under the person's hand.
+ const inbox = await within(sidebar()).findByRole("link", { name: "Inbox" });
+ expect(inbox.getAttribute("href")).toBe("/app/inbox");expect(screen.getByTestId("inbox-badge").textContent).toBe("");
+ const home = await within(sidebar()).findByRole("link", { name: "Home, 4 waiting" });
+ expect(home.getAttribute("title")).toBe("4 things are waiting for you");
+ release({ status: 200, body: { items: [], unread: 6 } });
+ const counted = await within(sidebar()).findByRole("link", { name: "Inbox, 6 unread" });
+ expect(counted.getAttribute("title")).toBe("6 unread updates");expect(screen.getByTestId("inbox-badge").textContent).toBe("6");f.close();
+});
 it("shows a neutral marker, not a blank, when the reads behind the Home badge fail", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;
  const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : { status: 200, body: { tasks: [] } } });
