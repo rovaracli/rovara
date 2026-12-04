@@ -3,7 +3,7 @@ import { ActionIcon, NavLink, Paper, Text } from "@mantine/core";
 import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, Pencil, Users, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { VisibleText } from "../../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../../design/VisibleText.js";
 import type { ReadSession } from "../SessionHeader.js";
 import { SESSION_TABS } from "../Workspace.js";
 import { DesignTab } from "../DesignTab.js";
@@ -64,11 +64,11 @@ export function SessionRail({ session, task, activity, detailsHref, open, onOpen
  const where = session.project === undefined || session.project === "" ? undefined : "On " + session.project;
  const current = panels.find(panel => panel.id === open);
  return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-open={current?.id}>
-  {where !== undefined && <p className="rv-rail-where"><VisibleText text={where} /></p>}
+  {where !== undefined && <p className="rv-rail-where" title={visibleText(where)}><VisibleText text={where} /></p>}
   <ul className="rv-rail-list">
    {panels.map(panel => {
     const Icon = icons[panel.id], active = current?.id === panel.id;
-    return <li key={panel.id}><NavLink component="button" type="button" data-rail-item={panel.id} active={active}
+    return <li key={panel.id}><NavLink component="button" type="button" data-rail-item={panel.id} active={active} title={panel.label + (panel.served(view) ? "" : ", none")}
      aria-expanded={active} aria-controls={active ? "rv-rail-panel" : undefined}
      className={panel.served(view) ? "" : "rv-rail-unserved"} label={panel.label} leftSection={<Icon {...iconProps} />} {...(panel.served(view) ? {} : { rightSection: <Text size="xs" c="dimmed" data-testid="rail-none">none</Text> })}
      onClick={() => onOpen(active ? undefined : panel.id)} /></li>;

@@ -166,7 +166,7 @@ describe("model gateway readiness", () => {
   const body = settingsBody(); const budgets = { ...body.settings.budgets, companyMonthlyUsdMicros: 500_000_000, learningMonthlyUsdMicros: 20_000_000 };
   const f = mount("/app/admin/settings", r => r.method === "PUT" ? ok({ settings: {}, version: 5 }) : r.path === "/v1/app/org/settings" ? ok({ ...body, settings: { ...body.settings, budgets } }) : ok({}));
   try {
-   const section = await screen.findByRole("region", { name: "Monthly limit" }); const link = within(section).getByRole("link", { name: "AI and spending" }); expect(link.getAttribute("href")).toBe("/app/admin/ai-spending");
+   const section = await screen.findByRole("region", { name: "Monthly limit" }); const link = within(section).getByRole("link", { name: "Connections › AI and spending" }); expect(link.getAttribute("href")).toBe("/app/admin/ai-spending");
    expect(screen.getByText(/monthly limit is/)).toBeTruthy();
    fireEvent.click(screen.getByRole("button", { name: "Change rules" }));
    expect(screen.queryByLabelText(/Company monthly/)).toBeNull();

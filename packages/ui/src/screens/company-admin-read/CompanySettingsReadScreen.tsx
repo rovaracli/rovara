@@ -191,7 +191,7 @@ export function CompanySettingsReadScreen() {
    </section>
    <section className="rv-car-card" id="monthly-cap" aria-label="Monthly limit"><h2>Monthly limit</h2>
     {limit === undefined ? <p><HeldState /></p> : limit === null ? <p>No monthly limit is saved yet, so AI work waits until one is set.</p> : <p>The company&apos;s monthly limit is <b><Money usd={limit} /></b>. It applies to all AI use.</p>}
-    <p className="rv-car-lede">Change the monthly limit in <Link to="/app/admin/ai-spending">AI and spending</Link>.</p>
+    <p className="rv-car-lede">Change the monthly limit in <Link to="/app/admin/ai-spending">Connections › AI and spending</Link>.</p>
    </section>
    <section className="rv-car-card" aria-labelledby="company-settings-summary"><h2 id="company-settings-summary">Company</h2><p className="rv-car-lede">Shown in the nav, in invites and in Slack messages.</p>
     <Facts>

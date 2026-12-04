@@ -27,8 +27,8 @@ function TestingSection({ testing }: { testing: Testing }) {
  const known = testing.result !== "unknown" && testing.rows.every(row => row.status !== "unknown");
  return <section aria-label="Test result">{known && <p>{testingSummary(testing as Parameters<typeof testingSummary>[0])}</p>}
   {testing.rows.length > 0 && <DataTable caption="Checks and their results" rowKey={row => row.label + ":" + row.command} rows={testing.rows} columns={[
-   { key: "check", title: "Check", render: row => <VisibleText text={row.label} /> },
-   { key: "command", title: "Command", render: row => <VisibleText text={row.command} /> },
+   // The check's label first and, when Rovara wrote the command itself, what it does; the raw command stays one click away.
+   { key: "check", title: "Check", render: row => <><VisibleText text={row.label} />{row.what !== undefined && <span style={{ display: "block", color: "var(--rv-text-muted)" }} data-testid="check-what"><VisibleText text={row.what} /></span>}<details><summary>Command</summary><code style={{ overflowWrap: "anywhere" }}><VisibleText text={row.command} /></code></details></> },
    { key: "result", title: "Result", render: row => resultOf(row) },
   ]} />}</section>;
 }

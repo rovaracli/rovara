@@ -141,6 +141,11 @@ it("does not claim signed out when refresh fails for another reason", async () =
   expect(b.assign).not.toHaveBeenCalled();
  }
 });
+it("opens a task or session page with the one decision card to focus, and nothing else in the address (beta check 2026-12-04)",()=>{
+ const b=browser(async()=>json(empty)),host=createBrowserHost(b.win),task="51029e81-605a-4529-a40b-e7095acbe280";
+ for(const ok of ["/s/ses_xwj4argw4aa0wom36yl8?decision=approve_plan%3A"+task,"/t/"+task+"?decision=approve_plan%3A"+task,"/s/ses_xwj4argw4aa0wom36yl8","/t/"+task]){host.navigate(ok);expect(b.assign).toHaveBeenLastCalledWith(ok);}
+ for(const bad of ["/s/ses_xwj4argw4aa0wom36yl8?decision=approve_plan:"+task,"/s/ses_xwj4argw4aa0wom36yl8?decision=nope","/s/ses_xwj4argw4aa0wom36yl8?decision=approve_plan%3A"+task+"&next=https://evil.example","/s/ses_xwj4argw4aa0wom36yl8?next=x","/t/"+task+"?decision=%E0%A4%A","/t/"+task+"?decision=approve_plan%3A"+task+"&decision=approve_plan%3A"+task,"/t/"+task+"?decision=approve_plan%3a"+task,"/t/"+task+"?decision=","/t/"+task+"?","/t/"+task+"/x?decision=approve_plan%3A"+task,"/s/ses_xwj4argw4aa0wom36yl8?decision=approve_plan%253A"+task,"/s/ses_xwj4argw4aa0wom36yl8?decision=..%2F"+task])expect(()=>host.navigate(bad)).toThrow("Invalid app destination.");
+});
 it("navigates only app paths or the validated GitHub installation handoff",()=>{
  const b=browser(async()=>json(empty)),host=createBrowserHost(b.win),url="https://github.com/apps/rovara/installations/new?state="+"a".repeat(43);
  host.navigate(url);expect(b.assign).toHaveBeenCalledWith(url);

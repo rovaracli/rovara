@@ -98,7 +98,7 @@ function SessionStream({ id }: { id: string }) {
   return () => { clearInterval(lines);clearInterval(whole); };
  }, [visible, active, id, query]);
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
- const setup = useTaskSetup({ status: read.data?.status, createdAt: read.data?.createdAt, readFailed: read.isError, visible, refresh: refreshSetup });
+ const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -127,7 +127,7 @@ function SessionStream({ id }: { id: string }) {
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} limit={limitStopOf(session, madeChangesProofOrPullRequest(task))} />}
-  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
+  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>

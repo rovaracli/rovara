@@ -1,4 +1,5 @@
 import { stageLineWords } from "../session/stream/rail-words.js";
+import { failedTaskWords } from "./work-read-cards.js";
 import { Box, Flex } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { openQuestionsOf } from "../session/UnderstandQuestions.js";
@@ -119,8 +120,9 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  const { Panel } = useDesktopControls();
  const page = useTaskPagePolicy() !== undefined;
  let title: string, body: ReactNode;
- const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined;
- if (row.group === "you") {
+ const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined, failedWords = failedTaskWords(row);
+ if (failedWords !== undefined && row.group === "you") { title = failedWords.title; body = <>{failedWords.reason !== undefined && <><VisibleText text={failedWords.reason} /> </>}{failedWords.next}</>; }
+ else if (row.group === "you") {
   title = row.need ?? "Needs you";
   // Understand's questions (Code #1057's round on the row) are answered under the row in the list, or on the task's page: no decision card is coming for them.
   if (row.need === "Answer questions") body = <>Rovara has questions before it plans this. Answer them under this task in the list, or on the task's page.</>;
@@ -131,7 +133,7 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  else if (row.group === "stopped") { title = row.line; body = failedRow ? <>Rovara could not finish this task. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or start a new task, from the actions above." : "Open the full page to close it, or start a new task."}</> : <>Rovara stopped before it finished and nobody has picked it up since. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or continue it in your tool, from the actions above." : "Open the full page to close it, or continue it in your tool."}</>; }
  else if (row.task.status === "STARTING") { title = row.line; body = <>Nothing needed from you.</>; }
  else { title = "Nothing needed from you"; body = <>Last recorded status: working. Rovara hasn't confirmed current activity. You get a card here when a decision is needed.</>; }
- if (retryOffered && row.task.workflow?.state === "BLOCKED" && row.task.workflow.stage !== "REVIEW") {
+ if (retryOffered && row.task.workflow?.state === "BLOCKED" && row.task.workflow.stage !== "REVIEW" && !(failedWords !== undefined && row.group === "you")) {
   const stages: Record<string, string> = { UNDERSTAND: "understanding the request", PLAN: "planning", PLAN_CRITIQUE: "checking the plan", IMPLEMENT: "coding", VERIFY: "checking the code", PULL_REQUEST: "opening the pull request", WAIT_FOR_MERGE: "updating the pull request" };
   const workflow = row.task.workflow, planWritten = workflow.stage === "PLAN" && isPlanUnreadable(workflow.blockReason);
   // Planning FINISHED when its plan could not be read (Code's fixed reason, matched exactly): say that, never "stopped while planning". Any other reason is shown as a proper sentence.

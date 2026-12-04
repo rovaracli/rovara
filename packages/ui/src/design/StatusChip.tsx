@@ -44,6 +44,9 @@ const ICONS: Record<(typeof COPY)[StatusChipState]["icon"], ReactNode> = {
  question: <><circle cx="8" cy="8" r="6" /><path d="M6 6a2 2 0 1 1 3 1.7C8 8.2 8 8.5 8 9M8 11v.2" /></>,
 };
 
+/** The chip's own label for a state (what it says and what a screen reader hears), for a caller that would otherwise say the same word beside it. */
+export const statusChipLabel = (state: Exclude<StatusChipState, "waiting_for">): string => Object.hasOwn(COPY, state) ? COPY[state].label : COPY.unknown.label;
+
 /** Presentation only: unknown inputs never imply a successful or ready state. */
 export function StatusChip(props: StatusChipProps) {
  const id = useId();

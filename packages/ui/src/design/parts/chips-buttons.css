@@ -22,3 +22,7 @@
 .rv-status-chip[data-hue=attention] .rv-status-chip-icon{color:var(--rv-status-needs-you)}
 .rv-status-chip[data-hue=ok] .rv-status-chip-icon{color:var(--rv-status-done)}
 .rv-status-chip[data-hue=bad] .rv-status-chip-icon{color:var(--rv-status-failed)}
+
+[data-rv-spinner]{display:inline-block;width:1em;height:1em;margin-inline-end:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:rv-button-spin .8s linear infinite}
+@keyframes rv-button-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){[data-rv-spinner]{animation-duration:2.4s}}
