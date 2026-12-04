@@ -28,7 +28,7 @@ export const LIFECYCLE_WORDS = Object.freeze({
   notAllowed: "Only company owners and admins, or this project's admins, can archive or restore it.",
   invalid: "the request is not valid",
   stale: "The project changed. Review it again before you archive or restore it.",
-  notOnEngine: "Archiving isn't available for this company yet: its tasks don't run on the engine that stops work on an archived project.",
+  notOnEngine: "This project isn't set up on Rovara yet.",
   notYet: "Archiving isn't available yet.",
   unavailable: "The project's state couldn't be checked just now. Try again.",
 });
@@ -113,10 +113,10 @@ export function lifecycleRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? LIFECYCLE_ANSWERS.notYet : LIFECYCLE_ANSWERS.notFound;
-  // A stale 409 keeps Cloud's words and code (the page rereads on it). "Archiving isn't available for this company" is told apart by Code's sentence only because Code sends no code for it: the one place Cloud still matches
-  // a Code sentence, because the code it picks (ARCHIVE_NOT_AVAILABLE) tells the page that nothing was recorded. A Code follow-up: send a code for it.
+  // A stale 409 keeps Cloud's words and code (the page rereads on it). Code's closed code PROJECT_NOT_ON_ENGINE (503: the project is not set up on the engine, so an archive is refused) is told by its CODE, never by Code's sentence:
+  // Cloud answers its own words ("This project isn't set up on Rovara yet.") under ARCHIVE_NOT_AVAILABLE, the code that tells the page nothing was recorded.
   if (error.status === 409) return LIFECYCLE_ANSWERS.stale;
-  if (error.status === 503 && body?.["message"] === W.notOnEngine) return LIFECYCLE_ANSWERS.notOnEngine;
+  if (error.status === 503 && body?.["code"] === "PROJECT_NOT_ON_ENGINE") return LIFECYCLE_ANSWERS.notOnEngine;
   // Code's own sentence for its other 400/403/503 refusals is shown as sent, with Code's status and code; a 403 stays a 403.
   const shown = engineRefusal(error);
   if (shown !== undefined) return shown;
