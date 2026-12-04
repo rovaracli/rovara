@@ -139,6 +139,7 @@ export declare const SecondOpinionSchema: z.ZodObject<{
             file: z.ZodOptional<z.ZodString>;
             line: z.ZodOptional<z.ZodNumber>;
             advisory: z.ZodOptional<z.ZodBoolean>;
+            blocking: z.ZodOptional<z.ZodBoolean>;
             scale: z.ZodOptional<z.ZodEnum<{
                 must_fix: "must_fix";
                 should_fix: "should_fix";
@@ -153,6 +154,14 @@ export declare const SecondOpinionSchema: z.ZodObject<{
             medium: "medium";
             high: "high";
         }>>;
+        earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            n: z.ZodNumber;
+            status: z.ZodEnum<{
+                fixed: "fixed";
+                not_fixed: "not_fixed";
+            }>;
+            evidence: z.ZodString;
+        }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     unavailableReason: z.ZodOptional<z.ZodEnum<{
@@ -465,6 +474,7 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
             file: z.ZodOptional<z.ZodString>;
             line: z.ZodOptional<z.ZodNumber>;
             advisory: z.ZodOptional<z.ZodBoolean>;
+            blocking: z.ZodOptional<z.ZodBoolean>;
             scale: z.ZodOptional<z.ZodEnum<{
                 must_fix: "must_fix";
                 should_fix: "should_fix";
@@ -479,6 +489,14 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
             medium: "medium";
             high: "high";
         }>>;
+        earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            n: z.ZodNumber;
+            status: z.ZodEnum<{
+                fixed: "fixed";
+                not_fixed: "not_fixed";
+            }>;
+            evidence: z.ZodString;
+        }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     tries: z.ZodNumber;

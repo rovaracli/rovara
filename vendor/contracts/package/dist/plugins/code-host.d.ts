@@ -348,9 +348,9 @@ export declare const MergeableStateSchema: z.ZodEnum<{
     unknown: "unknown";
     draft: "draft";
     blocked: "blocked";
+    unstable: "unstable";
     behind: "behind";
     conflicted: "conflicted";
-    unstable: "unstable";
     clean: "clean";
 }>;
 export type MergeableState = z.infer<typeof MergeableStateSchema>;
@@ -393,9 +393,9 @@ export declare const ChangeRequestStatusSchema: z.ZodObject<{
         unknown: "unknown";
         draft: "draft";
         blocked: "blocked";
+        unstable: "unstable";
         behind: "behind";
         conflicted: "conflicted";
-        unstable: "unstable";
         clean: "clean";
     }>;
     mergeable: z.ZodOptional<z.ZodBoolean>;

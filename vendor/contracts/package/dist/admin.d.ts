@@ -172,6 +172,7 @@ export declare const AdminProjectSchema: z.ZodObject<{
                 env?: Record<string, string> | undefined;
                 secretNames?: string[] | undefined;
             };
+            repo?: string | undefined;
         }[] | undefined;
         e2eBaselineRound?: boolean | undefined;
     }, unknown, z.core.$ZodTypeInternals<{
@@ -193,6 +194,7 @@ export declare const AdminProjectSchema: z.ZodObject<{
                 env?: Record<string, string> | undefined;
                 secretNames?: string[] | undefined;
             };
+            repo?: string | undefined;
         }[] | undefined;
         e2eBaselineRound?: boolean | undefined;
     }, unknown>>;
@@ -230,6 +232,7 @@ export declare const AdminProjectsResponseSchema: z.ZodObject<{
                     env?: Record<string, string> | undefined;
                     secretNames?: string[] | undefined;
                 };
+                repo?: string | undefined;
             }[] | undefined;
             e2eBaselineRound?: boolean | undefined;
         }, unknown, z.core.$ZodTypeInternals<{
@@ -251,6 +254,7 @@ export declare const AdminProjectsResponseSchema: z.ZodObject<{
                     env?: Record<string, string> | undefined;
                     secretNames?: string[] | undefined;
                 };
+                repo?: string | undefined;
             }[] | undefined;
             e2eBaselineRound?: boolean | undefined;
         }, unknown>>;

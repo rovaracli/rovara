@@ -1291,8 +1291,8 @@ export declare const E2ECaseStatusSchema: z.ZodEnum<{
     failed: "failed";
     passed: "passed";
     cancelled: "cancelled";
-    stale: "stale";
     unstable: "unstable";
+    stale: "stale";
 }>;
 export type E2ECaseStatus = z.infer<typeof E2ECaseStatusSchema>;
 export declare const E2EArtifactRefSchema: z.ZodObject<{
@@ -1322,8 +1322,8 @@ export declare const E2EAssertionReceiptSchema: z.ZodObject<{
         failed: "failed";
         passed: "passed";
         cancelled: "cancelled";
-        stale: "stale";
         unstable: "unstable";
+        stale: "stale";
     }>;
     reason: z.ZodString;
 }, z.core.$strict>;
@@ -1339,8 +1339,8 @@ export declare const E2ECaseResultSchema: z.ZodObject<{
         failed: "failed";
         passed: "passed";
         cancelled: "cancelled";
-        stale: "stale";
         unstable: "unstable";
+        stale: "stale";
     }>;
     reason: z.ZodString;
     attemptCount: z.ZodNumber;
@@ -1354,8 +1354,8 @@ export declare const E2ECaseResultSchema: z.ZodObject<{
             failed: "failed";
             passed: "passed";
             cancelled: "cancelled";
-            stale: "stale";
             unstable: "unstable";
+            stale: "stale";
         }>;
         reason: z.ZodString;
     }, z.core.$strict>>;
@@ -1461,8 +1461,8 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
         failed: "failed";
         passed: "passed";
         cancelled: "cancelled";
-        stale: "stale";
         unstable: "unstable";
+        stale: "stale";
     }>;
     qualification: z.ZodEnum<{
         trusted: "trusted";
@@ -1485,8 +1485,8 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
             failed: "failed";
             passed: "passed";
             cancelled: "cancelled";
-            stale: "stale";
             unstable: "unstable";
+            stale: "stale";
         }>;
         reason: z.ZodString;
         attemptCount: z.ZodNumber;
@@ -1500,8 +1500,8 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
                 failed: "failed";
                 passed: "passed";
                 cancelled: "cancelled";
-                stale: "stale";
                 unstable: "unstable";
+                stale: "stale";
             }>;
             reason: z.ZodString;
         }, z.core.$strict>>;

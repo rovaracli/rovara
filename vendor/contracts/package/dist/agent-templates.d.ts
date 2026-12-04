@@ -17,13 +17,6 @@ export interface BuiltinAgent {
     needsLaterConnectors?: string;
     versions: readonly BuiltinVersion[];
 }
-/**
- * Rovara Code version 2: what the planner and the builder are told about input rules, tests and checks. General guidance for any change, found wanting in three graded rehearsals: input accepted
- * through a loose conversion, a new option never tested with the existing ones or above the item count, and a Checks section without the repository's CI checks. The plan check's matching checklist
- * is in the plan check's own prompt (`PLAN_CRITIC_QUALITY_CHECKLIST`). Version 1 never had either.
- */
-export declare const ROVARA_CODE_PLAN_GUIDANCE: string;
-export declare const ROVARA_CODE_BUILD_GUIDANCE: string;
 export declare const BUILTIN_AGENTS: Record<BuiltinAgentId, BuiltinAgent>;
 /** The newest released version of a built-in agent. */
 export declare function currentBuiltinVersion(id: BuiltinAgentId): number;

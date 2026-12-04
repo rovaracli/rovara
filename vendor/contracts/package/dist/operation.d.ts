@@ -281,12 +281,12 @@ export declare const OperationSchema: z.ZodObject<{
     }, z.core.$strict>>>;
     discardUnpublished: z.ZodOptional<z.ZodBoolean>;
     workflowMode: z.ZodOptional<z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         FEEDBACK_REVIEW: "FEEDBACK_REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
         CHECKS: "CHECKS";
         SETUP_DRAFT: "SETUP_DRAFT";
         SETUP_AGENT: "SETUP_AGENT";

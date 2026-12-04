@@ -77,6 +77,8 @@ export interface PrVerdictInput {
     reviewOnly?: {
         why?: string | undefined;
     } | undefined;
+    /** Review only, but Rovara reran the tests the builder found and ran: the sentence that says what the rerun showed (its commands are the check rows). The Proven line starts with it. */
+    rerun?: string | undefined;
     /** Absent: the task has no approved plan with requirements. */
     requirements?: readonly VerdictRequirement[] | undefined;
     /** The task has an approved plan, but its requirements are not linked to checks (no requirement table): the Proven line then says that, never "no requirements". */
@@ -156,7 +158,7 @@ export declare const VERDICT_RESULT_WORDS: {
     readonly checks_could_not_run: "Checks could not run";
     readonly checks_incomplete: "Some checks did not run";
     readonly no_checks: "No checks recorded";
-    readonly review_only: "Not verified by automated checks (review only)";
+    readonly review_only: "Not verified: no tests ran";
 };
 export type VerdictResultKind = TestingResult | keyof typeof VERDICT_RESULT_WORDS;
 export interface PrVerdict {

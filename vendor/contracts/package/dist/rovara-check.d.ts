@@ -65,6 +65,10 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
     firstSeenAtMs: z.ZodNumber;
     nowMs: z.ZodNumber;
     stopped: z.ZodOptional<z.ZodBoolean>;
+    agentRerun: z.ZodOptional<z.ZodEnum<{
+        failed: "failed";
+        partly: "partly";
+    }>>;
     verdict: z.ZodOptional<z.ZodUnknown>;
 }, z.core.$strict>;
 /** The verdict as the Check takes it, checked on its own: one that does not fit is left out (the Check is then what it was), never a reason to refuse the whole input or to change a conclusion. */

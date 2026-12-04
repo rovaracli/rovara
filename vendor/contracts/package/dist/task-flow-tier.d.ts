@@ -100,6 +100,7 @@ export declare const FlowCatchCounterSchema: z.ZodObject<{
     findings: z.ZodNumber;
     mustFix: z.ZodNumber;
     changedCode: z.ZodNumber;
+    rounds: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strict>;
 export type FlowCatchCounter = z.infer<typeof FlowCatchCounterSchema>;
 /** The bytes of JSON a `flow` record takes against `FLOW_MAX_BYTES`. One definition, so a writer can measure a record before adding it. */
@@ -206,6 +207,7 @@ export declare const WorkflowFlowSchema: z.ZodObject<{
         findings: z.ZodNumber;
         mustFix: z.ZodNumber;
         changedCode: z.ZodNumber;
+        rounds: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
 }, z.core.$strict>;
 export type WorkflowFlow = z.infer<typeof WorkflowFlowSchema>;

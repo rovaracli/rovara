@@ -91,11 +91,11 @@ export declare const KnowledgeMoreAreaSchema: z.ZodObject<{
 export declare const KnowledgeContextSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     facts: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -169,11 +169,11 @@ export type KnowledgeContext = z.infer<typeof KnowledgeContextSchema>;
 export declare const KnowledgeDeliveryRecordSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     taskId: z.ZodString;
     project: z.ZodString;
@@ -186,11 +186,11 @@ export declare const KNOWLEDGE_GIVEN_HOW: readonly ["push", "pull", "auto", "ski
 export declare const KnowledgeUseReportSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     units: z.ZodArray<z.ZodObject<{
         id: z.ZodString;

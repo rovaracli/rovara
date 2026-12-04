@@ -811,6 +811,11 @@ export declare const CodeSettingsSchema: z.ZodObject<{
         path: z.ZodString;
         command: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>>;
+    mutationCheck: z.ZodOptional<z.ZodEnum<{
+        off: "off";
+        auto: "auto";
+        always: "always";
+    }>>;
     revision: z.ZodNumber;
 }, z.core.$strict>;
 export type CodeSettings = z.infer<typeof CodeSettingsSchema>;
@@ -837,6 +842,11 @@ export declare const CodeSettingsBodySchema: z.ZodObject<{
         path: z.ZodString;
         command: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>>;
+    mutationCheck: z.ZodOptional<z.ZodEnum<{
+        off: "off";
+        auto: "auto";
+        always: "always";
+    }>>;
 }, z.core.$strict>;
 export type CodeSettingsBody = z.infer<typeof CodeSettingsBodySchema>;
 /** `GET` and an applied `PUT` of a project's code settings. */
@@ -857,6 +867,11 @@ export declare const CodeSettingsResponseSchema: z.ZodObject<{
             path: z.ZodString;
             command: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>>;
+        mutationCheck: z.ZodOptional<z.ZodEnum<{
+            off: "off";
+            auto: "auto";
+            always: "always";
+        }>>;
         revision: z.ZodNumber;
     }, z.core.$strict>;
 }, z.core.$strict>;
@@ -879,6 +894,7 @@ export declare const CodeSettingsResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         })[] | undefined;
+        mutationCheck?: "unknown" | "off" | "auto" | "always" | undefined;
     } & {
         [other: string]: unknown;
     };
@@ -898,6 +914,7 @@ export declare const CodeSettingsResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         })[] | undefined;
+        mutationCheck?: "unknown" | "off" | "auto" | "always" | undefined;
     } & {
         [other: string]: unknown;
     };

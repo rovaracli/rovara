@@ -112,11 +112,11 @@ export declare const LessonViewSchema: z.ZodObject<{
         review_check: "review_check";
     }>;
     stages: z.ZodArray<z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>>;
     title: z.ZodString;
     description: z.ZodString;
@@ -301,11 +301,11 @@ export declare const LessonsViewSchema: z.ZodObject<{
             review_check: "review_check";
         }>;
         stages: z.ZodArray<z.ZodEnum<{
+            IMPLEMENT: "IMPLEMENT";
             REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
-            IMPLEMENT: "IMPLEMENT";
         }>>;
         title: z.ZodString;
         description: z.ZodString;
@@ -429,11 +429,11 @@ export declare const LessonsViewSchema: z.ZodObject<{
             review_check: "review_check";
         }>;
         stages: z.ZodArray<z.ZodEnum<{
+            IMPLEMENT: "IMPLEMENT";
             REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
-            IMPLEMENT: "IMPLEMENT";
         }>>;
         title: z.ZodString;
         description: z.ZodString;
@@ -557,11 +557,11 @@ export declare const LessonsViewSchema: z.ZodObject<{
             review_check: "review_check";
         }>;
         stages: z.ZodArray<z.ZodEnum<{
+            IMPLEMENT: "IMPLEMENT";
             REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
-            IMPLEMENT: "IMPLEMENT";
         }>>;
         title: z.ZodString;
         description: z.ZodString;
@@ -730,7 +730,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;
@@ -841,7 +841,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;
@@ -952,7 +952,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;
@@ -1117,7 +1117,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;
@@ -1228,7 +1228,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;
@@ -1339,7 +1339,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         id: string;
         version: number;
         type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
-        stages: ("unknown" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "IMPLEMENT")[];
+        stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
         body: string;

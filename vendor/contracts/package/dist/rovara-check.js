@@ -56,6 +56,8 @@ const RovaraCheckInputSchema = z.object({
     nowMs: CLOCK,
     /** Rovara stopped following this pull request's task (closed, released, gone). */
     stopped: z.boolean().optional(),
+    /** Never quietly unverified: Rovara reran the tests the builder found and ran, and not all of them passed (`failed`: none did; `partly`: some did). Absent: no rerun, or every test passed. Such a head is never "Ready". */
+    agentRerun: z.enum(["failed", "partly"]).optional(),
     /** L4-C B4: the verdict of the pull request's code, rendered (inert, one markdown line each). Absent: the Check is what it was. */
     verdict: z.unknown().optional(),
 }).strict();
@@ -88,6 +90,21 @@ const FULL_SUITE_WORDS = Object.freeze({
     failed: "The full suite failed.",
     not_run: "The full suite did not run.",
 });
+/** What the Check says of a rerun of the builder's own tests that did not all pass: a warning (neutral), never "Ready", whatever the customer's CI said. */
+const AGENT_RERUN_CHECK_WORDS = Object.freeze({
+    failed: "Rovara's test run failed",
+    partly: "Rovara's test run partly failed",
+});
+const agentRerunLines = (rerun) => (rerun === undefined ? [] : [AGENT_RERUN_CHECK_WORDS[rerun]]);
+/**
+ * The result for a head whose proof proceeds. A rerun of the builder's own tests that failed is never a green "Ready", even where the customer's CI passed (a warning: neutral; the customer's branch rule decides what blocks).
+ * A proof is claimed only where one was judged and proved something; a head that is ready with nothing judged says only "Ready".
+ */
+function proceedResult(proof, rerun) {
+    if (rerun !== undefined)
+        return { conclusion: "neutral", title: `${AGENT_RERUN_CHECK_WORDS[rerun]} (it does not block the merge)`, ready: false };
+    return { conclusion: "success", title: proof.warns ? "Ready, with a warning about the change proof" : proof.provenCount > 0 ? "Ready: the change proof holds" : "Ready", ready: !proof.warns };
+}
 const refusal = () => finish({ status: "completed", conclusion: "neutral", title: COULD_NOT_FINISH, lines: ["Rovara could not work out a result for this head, so it does not block the merge."] });
 function titled(text) {
     const points = Array.from(text);
@@ -126,6 +143,7 @@ export function rovaraCheckOf(raw) {
         { heading: "Change proof", lines: proofLines(input.proof) },
         { heading: "Your CI", lines: input.ciMode === "sandbox_only" ? ["This project is checked in Rovara's sandbox only, by its own choice."] : [CI_WORDS[input.ci]] },
         { heading: "Full suite", lines: input.fullSuite === "not_needed" ? [] : [FULL_SUITE_WORDS[input.fullSuite]] },
+        { heading: "Rovara's test run", lines: agentRerunLines(input.agentRerun) },
     ];
     const checkedVerdict = VerdictSchema.safeParse(input.verdict);
     const verdict = input.verdict === undefined || !checkedVerdict.success ? undefined : checkedVerdict.data;
@@ -164,9 +182,10 @@ export function rovaraCheckOf(raw) {
         return running("Draft checked; full suite running");
     if (input.fullSuite === "not_run")
         return done("neutral", "Full suite not run (it does not block the merge)");
-    // A proof is claimed only where one was judged and proved something; a head that is ready with nothing judged says only "Ready".
-    if (input.proof.kind === "proceed")
-        return done("success", input.proof.warns ? "Ready, with a warning about the change proof" : input.proof.provenCount > 0 ? "Ready: the change proof holds" : "Ready", !input.proof.warns);
+    if (input.proof.kind === "proceed") {
+        const result = proceedResult(input.proof, input.agentRerun);
+        return done(result.conclusion, result.title, result.ready);
+    }
     return running("Rovara is checking this change");
 }
 /**

@@ -1,5 +1,6 @@
 import { SECOND_REVIEW_BLOCK_REASON } from "./second-review.js";
 import { DigestSchema } from "./workflow-dependencies.js";
+import { testStrengthKept } from "./mutation-auto.js";
 import { ANSWER_EVERY_QUESTION_MESSAGE, INTENT_ANSWER_MAX_CHARS, INTENT_ANSWER_SOURCES, INTENT_QUESTIONS_MAX, INTENT_RESTATEMENT_MAX, IntentAnswerSchema, IntentAssessmentSchema, UNDERSTAND_ROUNDS_MAX, UNDERSTAND_TIMED_OUT_MESSAGE, CI_FIX_PROBLEMS_MAX, CI_FIX_ROUNDS_MAX, CONFLICT_ROUNDS_MAX, FEEDBACK_AUTO_ROUNDS_MAX, ciFixUnrelatedMessage, isCiFixBlockReason, isBranchSyncBlockReason, isBranchConflictAskReason, isCiFixRetryReason, CONFLICT_PATHS_MAX, SYNC_FAILURES_MAX, SYNC_BACKOFF_MINUTES, isBranchSyncGiveUpReason, intentAssessmentDuplicateIds, intentAssumptionLine, plainAnswerText, PLAN_CRITIC_REVISIONS_MAX, PlanCritiqueSchema, FEEDBACK_AUTONOMY_ACTOR_ID, FEEDBACK_CI_CHECKS_MAX, WorkflowFeedbackAutonomySchema, } from "./rovara-code.js";
 import { INTENT_NOT_WAITING_MESSAGE } from "./errors.js";
 import { stopRecordOf } from "./stop-record.js";
@@ -13,6 +14,7 @@ import { z } from "zod";
 import { WorkflowProposedCheckInputSchema, feedbackReplacementCheckProblem, WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS } from "./workflow-check-input.js";
 import { E2EQualifiedRoundSchema } from "./e2e.js";
 import { isNoCodeChangedReason } from "./no-change-findings.js";
+import { unplannedTestChangeProblems } from "./test-changes.js";
 export function workflowOwnerAuthorized(legacyOwnerId, actorId, authority) {
     if (!ActorIdSchema.safeParse(actorId).success)
         return false;
@@ -702,6 +704,28 @@ function validatedCandidate(input) {
         throw new WorkflowTransitionError("candidate manifest digest is invalid");
     return recomputed;
 }
+/** The blocking findings (not accepted by the owner) of the reviews of the code the workflow holds, as the next review round is shown them; undefined when there are none. */
+export function earlierReviewOf(workflow) {
+    const digest = workflow.candidate?.digest;
+    if (digest === undefined)
+        return undefined;
+    const findings = (workflow.reviews ?? []).filter((review) => review.candidateDigest === digest).flatMap((review) => blockingFindings(review, workflow.acceptedFindings)
+        .map((finding) => ({ role: review.role, text: finding.text, ...(finding.file === undefined ? {} : { file: finding.file }), ...(finding.line === undefined ? {} : { line: finding.line }) })));
+    return findings.length === 0 ? undefined : { findings: findings.slice(0, 20) };
+}
+/** What the snapshot keeps as `earlierReview` after a verification: the earlier code's open blocking findings when new code replaced it, what it had when the code is the same, as the member to spread (nothing when there are none). */
+function earlierReviewAfter(current, candidateChanged) {
+    // Per review role: a role that finished a review of the replaced code hands on that review's open blocking findings; a role whose review of it never finished (its checks failed and it went back to
+    // coding, or the review had no answer) never answered its earlier findings, so they are carried to the next code instead of being dropped.
+    let earlier = current.earlierReview;
+    if (candidateChanged) {
+        const digest = current.candidate?.digest;
+        const answered = new Set((current.reviews ?? []).filter((review) => review.candidateDigest === digest && review.failureReason === undefined && (review.status === "PASS" || review.status === "FINDINGS")).map((review) => review.role));
+        const findings = [...(earlierReviewOf(current)?.findings ?? []).filter((finding) => answered.has(finding.role)), ...(current.earlierReview?.findings ?? []).filter((finding) => !answered.has(finding.role))].slice(0, 20);
+        earlier = findings.length === 0 ? undefined : { findings };
+    }
+    return earlier === undefined ? {} : { earlierReview: earlier };
+}
 export function recordWorkflowVerification(currentInput, input) {
     const current = validSnapshot(currentInput);
     if (current.stage !== "VERIFY" || (current.state !== "BLOCKED" && current.state !== "WAITING")) {
@@ -735,10 +759,14 @@ export function recordWorkflowVerification(currentInput, input) {
     // Every failed check could not run: coding again would not help, so the owner is told that, not "checks failed".
     const allBroken = failedResults.length > 0 && failedResults.every(workflowCheckResultBroken);
     const candidateChanged = current.candidate?.digest !== candidate.digest;
-    const { blockReason: _priorBlockReason, regressedChecks: _priorRegressions, flakyOnChange: _priorFlaky, ...withoutBlockReason } = current;
+    const { blockReason: _priorBlockReason, regressedChecks: _priorRegressions, flakyOnChange: _priorFlaky, earlierReview: _priorEarlier, testStrength: _priorStrength, ...withoutBlockReason } = current;
     void _priorBlockReason;
     void _priorRegressions;
     void _priorFlaky;
+    void _priorEarlier;
+    void _priorStrength;
+    // New code after a review round with open blocking findings: the next review checks those findings, one by one, instead of starting over. The same code again keeps what it had.
+    const earlierReview = earlierReviewAfter(current, candidateChanged);
     const { qualifiedRound: _priorQualifiedRound, ...unqualifiedE2E } = current.e2e ?? {};
     void _priorQualifiedRound;
     // A program places the workflow: on its check step (or the build's own step) while the checks stand, and past that
@@ -761,9 +789,12 @@ export function recordWorkflowVerification(currentInput, input) {
         verification: checks.data,
         // TE-C6: the fact only goes with a verification that passed (it is why a check counted as passed), and it names the code it is for.
         ...(!passed || input.flakyOnChange === undefined || input.flakyOnChange.count < 1 ? {} : { flakyOnChange: { candidateDigest: candidate.digest, count: input.flakyOnChange.count, ids: [...input.flakyOnChange.ids] } }),
+        // "Test strength" is a fact about one code: a rerun of the checks on the same code keeps it, other code drops it.
+        ...testStrengthKept(current.testStrength, candidateChanged),
         ...(current.e2e === undefined ? {} : { e2e: { ...unqualifiedE2E, ...(e2eRequired && passed && e2eQualified && e2eQualification !== undefined ? { qualifiedRound: e2eQualification } : {}) } }),
         // A new candidate invalidates every prior review report.
         reviews: candidateChanged ? [] : current.reviews ?? [],
+        ...earlierReview,
         updatedAt: input.now,
         ...placed,
     });
@@ -2151,7 +2182,8 @@ export function workflowSendBackOffered(workflow) {
     }
     if (workflow.stage === "VERIFY") {
         // Review only: a rerun of the agent's own tests regressed, and no result was recorded for it.
-        if (workflow.blockReason === WORKFLOW_BLOCK_REASONS.regressionFound)
+        // Plan-checked test changes: the change touched existing tests the plan did not name; sending it back to coding is the way on.
+        if ([WORKFLOW_BLOCK_REASONS.regressionFound, WORKFLOW_BLOCK_REASONS.unplannedTestChanges].includes(workflow.blockReason))
             return true;
         // The base branch was merged into the pull request and the merged code needs its checks again: a coding run on the workspace that holds the merge may leave the code as it is, and exports it so the checks (a
         // required E2E round included) can run on it. It is the way on where Retry checks cannot.
@@ -2456,9 +2488,11 @@ export function ownerPlanInstructions(workflow) {
  */
 export function sendBackProblems(workflow, describeApplicationCode) {
     const regressed = (workflow.regressedChecks ?? []).map((test) => ({ source: "check", text: `${test} passed before this change and fails now`, regressed: true }));
+    // Plan-checked test changes: the extra turn is told each existing test the plan did not name, in fixed words with the test's own name.
+    const unplanned = unplannedTestChangeProblems(workflow.testChanges);
     const current = workflow.candidate?.digest;
     if (current === undefined)
-        return regressed;
+        return [...regressed, ...unplanned];
     const findings = (workflow.reviews ?? []).filter((review) => review.candidateDigest === current).flatMap((review) => blockingFindings(review, workflow.acceptedFindings)
         .map((finding) => workflowFindingProblem(review.role, finding)));
     // SR-1: the second review's blocking findings the owner has not accepted, as code review problems marked as the second review's.
@@ -2484,7 +2518,7 @@ export function sendBackProblems(workflow, describeApplicationCode) {
         const sentence = describeApplicationCode?.(code);
         return { source: "check", text: `the browser and API checks could not run on this change (${code})${sentence === undefined ? "" : `: ${sentence}`}` };
     });
-    return [...findings, ...secondFindings, ...failed, ...failedE2E, ...refusedRound, ...appFailures, ...regressed];
+    return [...findings, ...secondFindings, ...failed, ...failedE2E, ...refusedRound, ...appFailures, ...regressed, ...unplanned];
 }
 /** The problems as plain lines, "- [code review] text (file:line)" and "- check <label> failed", for people to read. */
 export function sendBackInstructions(workflow) {
@@ -2797,4 +2831,4 @@ export function decideWorkflow(currentInput, requestInput, actor, options) {
     });
 }
 export { workflowCheckCommandText } from "./workflow-check-input.js";
-export { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, findingBlocks, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, findingAccepted, blockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, workflowSelectedChecks, workflowIsReviewOnly, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
+export { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, findingBlocks, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, findingAccepted, blockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";

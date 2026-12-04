@@ -745,6 +745,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     }>>;
     revision: z.ZodNumber;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         MERGED: "MERGED";
         CLOSED: "CLOSED";
         REVIEW: "REVIEW";
@@ -752,7 +753,6 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
         PLAN_REVIEW: "PLAN_REVIEW";
-        IMPLEMENT: "IMPLEMENT";
         VERIFY: "VERIFY";
         PULL_REQUEST: "PULL_REQUEST";
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
@@ -772,10 +772,82 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         limitMicros: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>>;
     regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    testChanges: z.ZodOptional<z.ZodObject<{
+        turnGiven: z.ZodBoolean;
+        turn: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            change: z.ZodEnum<{
+                remove: "remove";
+                update: "update";
+                skip: "skip";
+            }>;
+            stated: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        candidateDigest: z.ZodOptional<z.ZodString>;
+        basis: z.ZodOptional<z.ZodEnum<{
+            plan: "plan";
+            request: "request";
+        }>>;
+        planned: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            change: z.ZodEnum<{
+                remove: "remove";
+                update: "update";
+                skip: "skip";
+            }>;
+            reason: z.ZodString;
+        }, z.core.$strict>>>;
+        asked: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            change: z.ZodEnum<{
+                remove: "remove";
+                update: "update";
+                skip: "skip";
+            }>;
+            stated: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        unacceptable: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            change: z.ZodEnum<{
+                remove: "remove";
+                update: "update";
+                skip: "skip";
+            }>;
+            stated: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        accepted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            change: z.ZodEnum<{
+                remove: "remove";
+                update: "update";
+                skip: "skip";
+            }>;
+            why: z.ZodString;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
     flakyOnChange: z.ZodOptional<z.ZodObject<{
         candidateDigest: z.ZodString;
         count: z.ZodNumber;
         ids: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    testStrength: z.ZodOptional<z.ZodObject<{
+        candidateDigest: z.ZodString;
+        status: z.ZodEnum<{
+            skipped: "skipped";
+            not_run: "not_run";
+            ran: "ran";
+        }>;
+        sentence: z.ZodString;
+        triggers: z.ZodArray<z.ZodEnum<{
+            always: "always";
+            risky_area: "risky_area";
+            rated_high_risk: "rated_high_risk";
+            new_logic_few_tests: "new_logic_few_tests";
+        }>>;
+        caught: z.ZodNumber;
+        counted: z.ZodNumber;
+        survivors: z.ZodArray<z.ZodString>;
+        extraTurn: z.ZodBoolean;
     }, z.core.$strict>>;
     noChangeFindings: z.ZodOptional<z.ZodObject<{
         commands: z.ZodArray<z.ZodObject<{
@@ -849,9 +921,9 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         }>>;
         auto: z.ZodOptional<z.ZodObject<{
             stage: z.ZodEnum<{
+                IMPLEMENT: "IMPLEMENT";
                 REVIEW: "REVIEW";
                 PLAN: "PLAN";
-                IMPLEMENT: "IMPLEMENT";
                 VERIFY: "VERIFY";
             }>;
             candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1081,6 +1153,14 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
+        agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            command: z.ZodString;
+            status: z.ZodEnum<{
+                FAILED: "FAILED";
+                UNKNOWN: "UNKNOWN";
+                PASS: "PASS";
+            }>;
+        }, z.core.$strict>>>;
     }, z.core.$strict>>;
     reviews: z.ZodOptional<z.ZodArray<z.ZodObject<{
         operationId: z.ZodString;
@@ -1125,6 +1205,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             file: z.ZodOptional<z.ZodString>;
             line: z.ZodOptional<z.ZodNumber>;
             advisory: z.ZodOptional<z.ZodBoolean>;
+            blocking: z.ZodOptional<z.ZodBoolean>;
             scale: z.ZodOptional<z.ZodEnum<{
                 must_fix: "must_fix";
                 should_fix: "should_fix";
@@ -1139,6 +1220,14 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             medium: "medium";
             high: "high";
         }>>;
+        earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            n: z.ZodNumber;
+            status: z.ZodEnum<{
+                fixed: "fixed";
+                not_fixed: "not_fixed";
+            }>;
+            evidence: z.ZodString;
+        }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>>;
     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -1501,6 +1590,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     canvasLineage: z.ZodOptional<z.ZodArray<z.ZodObject<{
         key: z.ZodString;
         stage: z.ZodEnum<{
+            IMPLEMENT: "IMPLEMENT";
             MERGED: "MERGED";
             CLOSED: "CLOSED";
             REVIEW: "REVIEW";
@@ -1508,7 +1598,6 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
             PLAN_REVIEW: "PLAN_REVIEW";
-            IMPLEMENT: "IMPLEMENT";
             VERIFY: "VERIFY";
             PULL_REQUEST: "PULL_REQUEST";
             WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
@@ -1635,6 +1724,17 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     }, z.core.$strict>>;
     programStepId: z.ZodOptional<z.ZodString>;
     programRounds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+    earlierReview: z.ZodOptional<z.ZodObject<{
+        findings: z.ZodArray<z.ZodObject<{
+            role: z.ZodEnum<{
+                CRITIC: "CRITIC";
+                SECURITY: "SECURITY";
+            }>;
+            text: z.ZodString;
+            file: z.ZodOptional<z.ZodString>;
+            line: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     intent: z.ZodOptional<z.ZodObject<{
         rounds: z.ZodNumber;
         pathFrom: z.ZodEnum<{
@@ -2315,6 +2415,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             findings: z.ZodNumber;
             mustFix: z.ZodNumber;
             changedCode: z.ZodNumber;
+            rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>;
     fixRounds: z.ZodOptional<z.ZodObject<{
@@ -2395,6 +2496,8 @@ export type WorkflowDecisionRequest = z.infer<typeof WorkflowDecisionRequestSche
 export declare class WorkflowTransitionError extends Error {
     constructor(message: string);
 }
+/** The blocking findings (not accepted by the owner) of the reviews of the code the workflow holds, as the next review round is shown them; undefined when there are none. */
+export declare function earlierReviewOf(workflow: Pick<WorkflowSnapshot, "candidate" | "reviews" | "acceptedFindings">): WorkflowSnapshot["earlierReview"];
 export declare function recordWorkflowVerification(currentInput: unknown, input: {
     candidate: CandidateManifest;
     checks: WorkflowVerificationResults;
@@ -2877,6 +2980,8 @@ export declare function workflowSendBackOffered(workflow: {
             line?: number | undefined;
             origin?: string;
             advisory?: boolean | undefined;
+            blocking?: boolean | undefined;
+            severity?: string | undefined;
         } | string> | undefined;
     }> | undefined;
     acceptedFindings?: ReadonlyArray<{
@@ -3131,4 +3236,4 @@ export declare function decideWorkflow(currentInput: unknown, requestInput: unkn
     };
 }): WorkflowSnapshot;
 export { workflowCheckCommandText } from "./workflow-check-input.js";
-export { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, workflowSelectedChecks, workflowIsReviewOnly, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
+export { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome, type AgentRerunVerification, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
