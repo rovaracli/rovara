@@ -26,7 +26,7 @@ describe("the Check step's coverage", () => {
   expect(within(within(panel).getByTestId("check-unread")).getAllByRole("listitem").map(item => item.textContent)).toEqual([UNREAD, GITLAB]);
  });
  it("offers a Set up checks link to the Environment page only to a person who may edit the project", async () => {
-  mount(CHECK, responder(withCoverage({ runnable: false, unread: [] })), undefined, true);
+  mount(CHECK, responder(withCoverage({ runnable: false, unread: [] })), undefined, { canEdit: true });
   const link = within(await screen.findByTestId("check-no-checks")).getByRole("link", { name: "Set up checks" });
   expect(link.getAttribute("href")).toContain("tab=environment");
  });

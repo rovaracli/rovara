@@ -21,7 +21,7 @@ import type { Route, RouteAnswer } from "./routes.js";
 /** Code's project name pattern on this route (dev-routes.ts PLAYBOOK). */
 const PROJECT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 /** The top-level fields of HowWeWorkViewSchema. */
-export const HOW_WE_WORK_FIELDS = Object.freeze(["project", "playbookRevision", "process", "stages", "rules", "modelsEditable"] as const);
+export const HOW_WE_WORK_FIELDS = Object.freeze(["project", "playbookRevision", "process", "stages", "rules", "modelsEditable", "overlaps"] as const);
 /** Code's 404 messages that mean "this Code does not serve the route yet". */
 const CODE_NOT_YET: ReadonlySet<string> = new Set(["route not found", "That is not on the core engine on this install yet."]);
 

@@ -433,3 +433,18 @@
 @media(max-width:1279px){.hww-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hww-board{grid-template-columns:minmax(0,1fr)}.hww-learned{padding:var(--rv-space-3)}.hww-hist-row{grid-template-columns:minmax(0,1fr);gap:var(--rv-space-1)}}
 @media(max-width:900px){.hww-mode .hww-hint-line{white-space:normal}}
+
+/* Project rules by where they are from (the repository's file, or kept in Rovara), their repo, overlaps, and the editor for the rules kept in Rovara. */
+.hww-tag-file{background:transparent;border:1px solid var(--rv-border);color:var(--rv-text-muted);white-space:nowrap}
+.hww-rule-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;font-size:var(--rv-font-sm)}
+.hww-repo{display:inline-flex;align-items:center;padding:0 6px;border-radius:4px;background:var(--rv-bg-sunken);color:var(--rv-text);font-size:var(--rv-font-xs);line-height:18px}
+.hww-overlap{color:var(--rv-text)}
+.hww-overlap a{color:var(--rv-accent-text)}
+.hww-overlap-note{margin:6px 0 0}
+.hww-edit{background:none;border:0;padding:0;color:var(--rv-accent-text);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.hww-edit-row{margin:8px 0 0}
+.hww-editor{margin:12px 0;padding:12px 16px;border:1px solid var(--rv-border);border-radius:8px;background:var(--rv-bg-raised,var(--rv-bg))}
+.hww-editor h4{margin:0 0 4px}
+.hww-editor-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:12px}
+.hww-editor-where{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;margin-top:6px}
+.hww-editor-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

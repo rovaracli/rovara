@@ -25,10 +25,16 @@ export const STEPS: Readonly<Record<StepId, Described>> = {
 };
 export const stepName = (id: StepId) => STEPS[id].name;
 
-export type Tag = { text: string; tone: "company" | "project" | "default" };
-type Marked = { value: string; source: string; locked: boolean; lockedBy?: string | undefined };
-/** Who set a rule, as the tag on its row. A company rule is locked: a project cannot loosen it. A source this page does not know that names a file reads "Project rule"; anything else it does not know says so. */
-export function sourceTag(entry: Pick<Marked, "source" | "locked" | "lockedBy">): Tag {
+export type Tag = { text: string; tone: "company" | "project" | "default" | "file"; title?: string };
+type Marked = { value: string; source: string; locked: boolean; lockedBy?: string | undefined; repo?: string | undefined; id?: string | undefined; from?: string | undefined };
+/** The words of a project rule's two homes: the repository's own file, and the rules kept in Rovara (never written to the repository). */
+export const FROM_REPO_FILE = "Repo file", REPO_FILE_PATH = "From the repo file (.rovara/playbook.yaml)", KEPT_IN_ROVARA = "Kept in Rovara";
+/** Who set a rule, as the tag on its row. A company rule is locked: a project cannot loosen it. A project rule on a hosted project says where it is from: the repository's file or Rovara. A source this page does not know that names a file reads "Project rule"; anything else it does not know says so. */
+export function sourceTag(entry: Pick<Marked, "source" | "locked" | "lockedBy"> & { from?: string | undefined }): Tag {
+ if (entry.source === "project" || /file|playbook/iu.test(entry.source)) {
+  if (entry.from === "repo") return { text: FROM_REPO_FILE, tone: "file", title: REPO_FILE_PATH };
+  if (entry.from === "app") return { text: KEPT_IN_ROVARA, tone: "project" };
+ }
  if (entry.source === "company") return { text: entry.locked ? "Company · locked" : "Company", tone: "company" };
  if (entry.source === "project") return { text: "Project", tone: "project" };
  if (entry.source === "rovara") return { text: "Rovara default", tone: "default" };
@@ -38,7 +44,9 @@ export function sourceTag(entry: Pick<Marked, "source" | "locked" | "lockedBy">)
 const ORDER: Record<string, number> = { company: 0, project: 1, "project rule": 1, rovara: 2 };
 const rank = (entry: Marked) => ORDER[entry.source] ?? 3;
 
-export type RuleEntry = { text: string; tag: Tag; source: string };
+/** `key`: the rule's own place on the page (its row's address). `overlap`: this rule shares its place with a rule from the other home; `to` is that rule's key. */
+export type RuleEntry = { text: string; tag: Tag; source: string; key: string; from?: "repo" | "app" | undefined; repo?: string | undefined; id?: string | undefined; overlap?: { text: string; to: string; link: string } | undefined };
+export type CheckedLine = { text: string; repo?: string | undefined };
 export type ModelFact = { label: string; thinking: string | null; by: string; locked: boolean; stage: string };
 export type CheckGroup = { repo: string; state: "checks" | "none" | "not_set_up"; checks: { label: string; file: string | undefined }[]; words: string | undefined };
 export type Step = {
@@ -49,9 +57,10 @@ export type Step = {
  models: ModelFact[] | undefined; noModel: boolean;
  /** The served note about what the project's rules do not reach. */
  reachNote: boolean;
- evidence: string[]; approves: string[]; checked: string[];
- /** The Check step only: whether Rovara can run any test or check for the project (`false`: it cannot; `undefined`: it could not tell), and the CI steps it could not read. Absent when the served process says nothing. */
+  evidence: string[]; approves: string[]; checked: CheckedLine[];
  coverage?: { runnable: boolean | undefined; unread: string[] };
+ /** The served note for a place where the repository's file and Rovara both give instructions (Code's own words), when this step is one. */
+ overlapNote?: string | undefined;
 };
 
 const decided: Record<string, string> = { rovara: "Rovara default", company: "Company default", project: "This project’s rule", person: "A person’s choice" };
@@ -61,7 +70,26 @@ export function plainModel(modelId: string): string {
  const name = words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
  return numbers.length === 0 ? name : name + " " + numbers.join(".");
 }
+const knownFrom = (value: string | undefined): "repo" | "app" | undefined => (value === "repo" || value === "app" ? value : undefined);
+/** One rule as a row. `key` places it on the page; `from`, `repo` and `id` are the served ones (absent: the rule is not a hosted project rule). */
+export function ruleEntry(entry: Marked, key: string): RuleEntry {
+ const from = knownFrom(entry.from);
+ return { text: entry.value, tag: sourceTag(entry), source: entry.source, key, ...(from === undefined ? {} : { from }), ...(entry.repo === undefined ? {} : { repo: entry.repo }), ...(entry.id === undefined ? {} : { id: entry.id }) };
+}
+export const SEE_REPO_RULE = "See the repo-file rule", SEE_ROVARA_RULE = "See the Rovara rule";
+const OVERLAP_WITH_REPO = "Overlaps with a rule from the repo file", OVERLAP_WITH_APP = "Overlaps with a rule kept in Rovara";
+/** Where the repository's file and Rovara both give instructions (the view's `overlaps` names the place), each rule of one home points at the first rule of the other. Nothing is dropped. */
+export function withOverlaps(rules: readonly RuleEntry[], overlapped: boolean): RuleEntry[] {
+ if (!overlapped) return [...rules];
+ const repo = rules.find(rule => rule.from === "repo"), app = rules.find(rule => rule.from === "app");
+ if (repo === undefined || app === undefined) return [...rules];
+ return rules.map(rule => rule.from === "app" ? { ...rule, overlap: { text: OVERLAP_WITH_REPO, to: repo.key, link: SEE_REPO_RULE } } : rule.from === "repo" ? { ...rule, overlap: { text: OVERLAP_WITH_APP, to: app.key, link: SEE_ROVARA_RULE } } : rule);
+}
+/** The overlap the view served for one place ("project" for the whole project, else a stage id), or undefined. */
+export const overlapAt = (how: Pick<HowWeWorkViewRead, "overlaps">, scope: string | readonly string[]) => (how.overlaps ?? []).find(one => typeof scope === "string" ? one.scope === scope : scope.includes(one.scope));
 const dedupeLines = (lines: readonly string[]) => { const seen = new Set<string>();return lines.filter(line => { const key = line.trim().toLowerCase().replace(/\s+/gu, " ");if (key === "" || seen.has(key)) return false;seen.add(key);return true; }); };
+/** A check named once for each repository it is for (the same words for two repositories are two lines). */
+const dedupeChecked = (items: readonly CheckedLine[]) => { const seen = new Set<string>();return items.filter(item => { const key = (item.repo ?? "") + "\u0000" + item.text.trim().toLowerCase().replace(/\s+/gu, " ");if (item.text.trim() === "" || seen.has(key)) return false;seen.add(key);return true; }); };
 
 function modelFacts(models: StageModelsResponse | undefined, ids: readonly string[]): ModelFact[] | undefined {
  if (models === undefined) return undefined;
@@ -101,10 +129,14 @@ export function buildSteps(how: HowWeWorkViewRead, models: StageModelsResponse |
   const facts = served !== undefined && served.length > 0 ? served : own ?? (fromCompany.length > 0 ? fromCompany : served);
   return {
    id, number: index + 1, name: meta.name, line: meta.line,
-   rules: [...(stage?.knows.instructions ?? [])].sort((a, b) => rank(a) - rank(b)).map(entry => ({ text: entry.value, tag: sourceTag(entry), source: entry.source })),
+   rules: (() => {
+    const entries = (stage?.knows.instructions ?? []).map((entry, at) => ({ entry, at })), overlap = stage === undefined ? undefined : overlapAt(how, stage.id);
+    return withOverlaps(entries.sort((a, b) => rank(a.entry) - rank(b.entry)).map(({ entry, at }) => ruleEntry(entry, id + "-" + String(at))), overlap !== undefined);
+   })(),
+   ...(stage === undefined || overlapAt(how, stage.id) === undefined ? {} : { overlapNote: overlapAt(how, stage.id)!.note }),
    models: meta.modelStages.length === 0 ? undefined : facts, noModel: meta.modelStages.length === 0,
    reachNote: stage?.knows.note !== undefined,
-   evidence: dedupeLines(stage?.evidence.items.map(item => item.value) ?? []), approves: dedupeLines(stage?.approves.items.map(item => item.value) ?? []), checked: dedupeLines(stage?.checked.items.map(item => item.value) ?? []),
+   evidence: dedupeLines(stage?.evidence.items.map(item => item.value) ?? []), approves: dedupeLines(stage?.approves.items.map(item => item.value) ?? []), checked: dedupeChecked(stage?.checked.items.map(item => ({ text: item.value, repo: item.repo })) ?? []),
    ...(id === "check" && stage?.checkCoverage !== undefined ? { coverage: { runnable: stage.checkCoverage.runnable, unread: dedupeLines(stage.checkCoverage.unread) } } : {}),
   };
  });
