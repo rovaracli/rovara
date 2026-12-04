@@ -106,7 +106,7 @@ describe("the fixed words and limits", () => {
   it("are the same in Cloud's server and in the app's contracts", () => {
     expect({ ...WIKI_CORRECTION_WORDS }).toEqual({ ...APP_WORDS });
     // Only Cloud's own words are kept: no copy of Code's sentences (Cloud shows whatever Code sends).
-    expect(Object.keys(APP_WORDS).sort()).toEqual(["actionFailed", "badRequest", "notYet", "unavailable"]);
+    expect(Object.keys(APP_WORDS).sort()).toEqual(["actionFailed", "badRequest", "notYet", "noteGone", "unavailable"]);
     expect(WIKI_CORRECTION_LIMITS).toMatchObject({ noteChars: 2_000, reasonChars: 500, notesPerPage: 50, disputed: 100 });
   });
 });
@@ -228,13 +228,23 @@ describe("Code decides who may; its refusals reach the app in fixed words", () =
     expect(error(disputed).message).toBe(CODE_CORRECTION_SENTENCES.needsMaintainer);
   });
 
-  it("no role, another project of the company, another company: the project's 404, with nothing of Code's detail", async () => {
+  it("no role, another project of the company, another company: one fixed 404 per route (the page's on a page route, the note's on a note route), with nothing of Code's detail", async () => {
     const w = setUp();
     for (const [token, path] of [["pam-token", "/v1/web/projects/billing/wiki/pages/overview/notes"], ["bob-token", PAGE + "/notes"], ["pam-token", "/v1/web/projects/ledger/wiki/pages/overview/notes"]] as const) {
       const res = await w.send("POST", path, await w.as(token), { text: "hi" });
-      expect({ status: res.status, error: error(res) }, `${token} ${path}`).toEqual({ status: 404, error: { code: "NOT_FOUND", message: WIKI_WORDS.notFound } });
+      expect({ status: res.status, error: error(res) }, `${token} ${path}`).toEqual({ status: 404, error: { code: "NOT_FOUND", message: WIKI_WORDS.noPage } });
       expect(res.text).not.toContain(LEAK);
     }
+    // A note route: another company's project, a project off the person's roles and a missing note all read exactly the same.
+    const missingNote = setUp((call) => (call.path.includes("/notes/") ? err(404, "NOT_FOUND", `That note is not there. ${LEAK}`) : undefined));
+    const answers = [];
+    for (const [setup, token, path] of [[w, "pam-token", "/v1/web/projects/billing/wiki/pages/overview/notes/note0001/approve"], [w, "bob-token", `${NOTE}/approve`], [missingNote, "ada-token", `${NOTE}/approve`]] as const) {
+      const res = await setup.send("POST", path, await setup.as(token), {});
+      expect(res.text).not.toContain(LEAK);
+      answers.push({ status: res.status, error: error(res) });
+    }
+    expect(answers).toEqual(Array(3).fill({ status: 404, error: { code: "NOT_FOUND", message: APP_WORDS.noteGone } }));
+    expect(APP_WORDS.noteGone).toBe("That note is not there.");
   });
 
   it("an owner of the company is a maintainer of every project of it; the pretend Code's role answer is Code's own, never Cloud's guess", async () => {

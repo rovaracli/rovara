@@ -71,6 +71,8 @@ export type AnswerGapsResponse = z.infer<typeof AnswerGapsResponseSchema>;
 
 /** Cloud's own words for the corrections: what the server says when Code said nothing readable, or for Cloud's own refusals. A refusal that carries Code's sentence is shown as Code sent it (no copy of Code's sentences is kept here). */
 export const WIKI_CORRECTION_WORDS = Object.freeze({
+  /** Cloud's one 404 sentence on a note route (a missing note, page or project, or another company's, all read the same). */
+  noteGone: "That note is not there.",
   badRequest: "That request is not valid.",
   actionFailed: "That could not be saved. Try again.",
   notYet: "Corrections aren't available on this Rovara yet.",

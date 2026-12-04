@@ -55,10 +55,12 @@ function NotRight({ project, answerId }: { project: string; answerId: string }) 
  * One answer, the same words as everywhere else (answer first, proof one click away, no machinery): 2 to 5 sentences with small numbered source marks, one honesty line, up to four sources and one wiki page link,
  * a fold with all of them, and at most one fixed button. "Not set up" says so (Code's words as sent) and offers nothing to press. No cost, no confidence, no model name. The text is plain text, never markup.
  */
-export function AnswerView({ project, answer, repositories, onStart, starting }: {
+export function AnswerView({ project, answer, repositories, onStart, starting, noAnswerChip = false }: {
   project: string; answer: AnswerResponse; repositories: ReadonlyArray<{ name?: string | undefined; fullName: string }>;
   /** Present only when this person may start work: the one "Start a Quick task" button. Absent: no button at all (never a dead one). */
   onStart?: (() => void) | undefined; starting?: boolean;
+  /** A retained answer that Code kept as "no answer" (see AnswerBox: an entry with no sources): the same chip a fresh not_found answer gets. */
+  noAnswerChip?: boolean;
 }) {
   const sourcePrefix = useId() + "-answer-source-";
   const said = headline(answer), sources = answer.sources, shown = sources.slice(0, 4), page = answer.wikiPages[0];
@@ -71,7 +73,7 @@ export function AnswerView({ project, answer, repositories, onStart, starting }:
   const hasMore = sources.length > shown.length || answer.wikiPages.length > 1 || answer.unconfirmed.length > 0;
   return (
     <div className="rv-answer" data-testid="answer" data-outcome={answer.outcome} role="status">
-      {answer.outcome === "not_found" && <NoAnswerChip />}
+      {(answer.outcome === "not_found" || noAnswerChip) && <NoAnswerChip />}
       {said !== undefined ? <p className="rv-answer-text"><VisibleText text={said} /></p> : <p className="rv-answer-text" data-testid="answer-text">{text}</p>}
       {answer.honesty !== undefined && said === undefined && <p className="rv-muted" data-testid="answer-honesty"><VisibleText text={answer.honesty} /></p>}
       {(shown.length > 0 || page !== undefined) && <p className="rv-answer-sources" data-testid="answer-sources"><span className="rv-muted">{A.SOURCES}: </span>

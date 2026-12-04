@@ -75,5 +75,11 @@ export function headline(answer: AnswerResponse): string | undefined {
   return undefined;
 }
 
+/**
+ * A retained history entry that Code kept as "no answer" (the history carries no outcome field). Told by SHAPE, never by Code's sentence: Code keeps a not_found answer with no sources (its honesty line only),
+ * while an answered or partly answer always cites at least one source (a sentence with no source is dropped, and none kept is not_found). Code follow-up: send the outcome in the history.
+ */
+export const isNoAnswerEntry = (entry: { answer: string; sources: readonly unknown[] }): boolean => entry.sources.length === 0 && entry.answer.trim() !== "";
+
 /** A source's place split after each separator, so a long path wraps at a / . - _ or : and never inside a word. */
 export function breakAfterSeparators(text: string): string[] { return text.split(/(?<=[/.\-_:])/u); }

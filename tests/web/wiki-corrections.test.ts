@@ -194,7 +194,9 @@ describe("Add a note", () => {
     const form2 = within(screen.getByTestId("wiki-note-form"));
     fireEvent.change(form2.getByLabelText(/Your note/u), { target: { value: "hello" } });
     fireEvent.click(form2.getByRole("button", { name: "Pin note" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(`a cause ${LEAK}`);
+    // A 500 is never a refusal's sentence (the server never words one; a proxy or fault may): the page's own words, never its text.
+    expect((await screen.findByRole("alert")).textContent).toBe("That could not be done just now. Try again.");
+    expect(document.body.textContent).not.toContain(LEAK);
     g.close();
   });
 });

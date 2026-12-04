@@ -134,7 +134,8 @@ describe("the project checklist", () => {
     g.close();
     const h2 = mount(h(ProjectChecklist, { project: "web" }), { post: () => ({ status: 500, body: { error: { code: "X", message: LEAK } } }) });
     fireEvent.click(await screen.findByTestId("checklist-skip-invites"));
-    expect((await screen.findByTestId("checklist-error")).textContent).toBe(LEAK);
+    // A 500 is never a refusal's sentence (Cloud never words one): the page's own words, never its text.
+    expect((await screen.findByTestId("checklist-error")).textContent).toBe("That couldn't be saved just now. Try again.");
     h2.close();
   });
 
