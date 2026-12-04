@@ -2,8 +2,8 @@
   "format": 1,
   "source": {
     "repository": "PrepLabsAI/Rovara",
-    "ref": "origin/mainline",
-    "sha": "201a52fff2b8ea32b1805689ca2c0e33338f5e5c"
+    "ref": "working tree",
+    "sha": "e0ec008d529f6c20fcbb5fd329d33962a8236fe2"
   },
   "values": {
     "wiki-build-words/words.busy": "Rovara is already building this project's wiki.",
