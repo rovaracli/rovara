@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { APPROVAL_FORM_SCRIPT } from "../../packages/cloud-server/src/approve.js";
 import { CODE_TASK_PAGE, CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, createCloudHandler, type SessionStore, type WorkSessionStore, returnPath, sessionStatus, type CloudRequest, type CodeTask } from "../../packages/cloud-server/src/index.js";
 import {
-  HomeResponseReaderSchema, SessionResponseReaderSchema, SessionCloseResponseReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema,
+  HomeResponseReaderSchema, LiveResponseReaderSchema, SessionResponseReaderSchema, SessionCloseResponseReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema,
   SessionShareDeleteResponseReaderSchema, SessionSharePutResponseReaderSchema, SessionSharesResponseReaderSchema, SessionEventPageSchema,
 } from "../../packages/contracts/src/web.js";
 import { SessionMessageSchema } from "../../packages/contracts/src/agent-sessions.js";
@@ -874,6 +874,26 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     })]);
     code.setTask({ status: "CLOSED" });
     expect((await overview("payments")).running).toEqual([]);
+  });
+
+  it("serves the Live wall: every open task of the person with a Close button, finished ones too, and none once closed (G1203-49)", async () => {
+    const { call, auth, code, sessionId } = await begin();
+    const live = async (query = "") => {
+      const answer = await call("GET", `/v1/web/live${query}`, { cookie: auth.cookie });
+      expect(answer!.status).toBe(200);
+      return LiveResponseReaderSchema.parse(JSON.parse(answer!.body)).tiles;
+    };
+    // Finished work (the task's last run succeeded and nothing more waits) still holds its place until it is closed, so it is listed, with Close.
+    code.setTask({ status: "SUCCEEDED" });
+    expect(await live("?filter=mine")).toEqual([expect.objectContaining({ sessionId, title: "Fix the README typo", actions: expect.arrayContaining(["close"]) as unknown })]);
+    code.setTask({ workflow: { ...PLAN_WAITING.workflow, stage: "IMPLEMENT", state: "RUNNING" } });
+    expect(await live()).toEqual([expect.objectContaining({ sessionId, status: "running", actions: ["watch", "comment", "stop", "close"] })]);
+    expect(await live("?filter=needs_me")).toEqual([]);
+    expect(await live("?filter=team")).toEqual([]);
+    expect(await live("?project=other")).toEqual([]);
+    code.setTask({ status: "CLOSED" });
+    expect(await live("?filter=mine")).toEqual([]);
+    expect((await call("GET", "/v1/web/live?filter=nonsense", { cookie: auth.cookie }))!.status).toBe(400);
   });
 
   it("shows a review that couldn't finish to its owner with Code's reason, and retries the reviews from Home or the session (Rovara-cloud#15)", async () => {

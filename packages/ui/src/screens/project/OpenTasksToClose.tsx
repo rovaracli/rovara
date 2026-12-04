@@ -21,7 +21,7 @@ export function OpenTasksToClose({ onClosed }: { onClosed: () => void }) {
  const tiles = live.data === undefined ? [] : mergeLiveTiles(live.data.pages).filter(tile => tile.actions.includes("close"));
  const closed = async () => { await query.invalidateQueries({ queryKey: ["live"] });onClosed(); };
  if (live.isPending) return <Skeleton label="Loading your open tasks" />;
- if (live.isError) return <p role="alert">Couldn't load your open tasks. Open Live to close one.</p>;
+ if (live.isError) return <p role="alert">Couldn't load your open tasks. <Link to="/app/live">Open Live</Link> to close one.</p>;
  if (tiles.length === 0) return <p className="rv-muted">No task of yours can be closed from here. Ask an admin to free a place.</p>;
  return <ul aria-label="Your open tasks">{tiles.map(tile => <OpenTask key={tile.sessionId} id={SessionIdSchema.parse(tile.sessionId)} title={tile.title} project={tile.project} onClosed={closed} />)}</ul>;
 }

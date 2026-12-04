@@ -1,4 +1,4 @@
-import { ProjectOverviewReaderSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
+import { LIVE_FILTERS, ProjectOverviewReaderSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
 import { WorkflowFeedbackFindingsDecisionRequestSchema, WorkflowFeedbackReviewRetryRequestSchema } from "@agentx/contracts";
 import { parseTaskMoneyV1 } from "./task-money.js";
 // The web app's API routes (/v1/app/*, which the browser calls as /v1/web/*) that Cloud answers from Rovara Code, as
@@ -391,6 +391,33 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   return { cards: cards.slice(0, HOME_CARDS_MAX), total: cards.length };
 }
 
+/** How many of the person's newest sessions the Live wall reads (LIVE_PAGE_MAX of the contract). */
+const LIVE_SESSIONS_READ = 100;
+
+/**
+ * The Live wall (`GET /v1/app/live`): the tasks the person started that are still open, newest first, each as a tile with what they may do (the Close button reads `close`). Only their own
+ * sessions are listed (Cloud indexes sessions by who started them), so the "team" filter is empty. One list read from Code gives the tasks; a task the list lacks is read on its own, and
+ * a task Code no longer lets them see is left out. A task that is closed (Code's CLOSED status) is not on the wall.
+ */
+async function liveWall(context: RouteContext, filter: string, project: string | undefined): Promise<{ tiles: ReturnType<typeof liveTile>[] }> {
+  if (filter === "team") return { tiles: [] };
+  const sessions = (await context.work.startedBy(context.session.access.developerId)).filter((record) => project === undefined || record.project === project).slice(0, LIVE_SESSIONS_READ);
+  const listed = sessions.length === 0 ? undefined : await listedTasks(context);
+  const read = await Promise.all(sessions.map(async (record) => {
+    const row = listed?.get(record.taskId.toLowerCase());
+    try {
+      return { record, task: row !== undefined && !needsWholeTask(row, record.owner.developerId === context.session.access.developerId) ? row : await readTask(context, record.taskId) };
+    } catch (error) {
+      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
+      throw error;
+    }
+  }));
+  const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
+    .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
+  const tiles = await Promise.all(open.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task))));
+  return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+}
+
 export const ROUTES: Route[] = [
   {
     // Project machine size: member reads; SET is a stored choice; Code decides who may make it.
@@ -534,6 +561,15 @@ export const ROUTES: Route[] = [
     // every 30 seconds, where any other answer would keep it reconnecting.
     method: "POST", path: /^\/realtime\/token$/u,
     answer: () => Promise.resolve({ status: 404, body: { error: { code: "NOT_FOUND", message: "Live updates aren't on Rovara Code yet." } } }),
+  },
+  {
+    // GET /v1/app/live (LiveResponseSchema): the person's open tasks, for the start box's "close one" list and the agent page's current work.
+    method: "GET", path: /^\/live$/u,
+    answer: async (context) => {
+      const filter = context.query.get("filter") ?? "all", project = context.query.get("project") ?? undefined;
+      if (!(LIVE_FILTERS as readonly string[]).includes(filter)) return badRequest("Choose one of the listed filters.");
+      return ok(await liveWall(context, filter, project));
+    },
   },
   {
     // GET /v1/app/decisions (DecisionCardsViewReaderSchema): Code's decision cards, passed through as Code built them: each card carries the digest Code

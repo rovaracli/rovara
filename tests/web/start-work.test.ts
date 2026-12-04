@@ -149,6 +149,14 @@ it("answers a full workspace limit with the person's open tasks as links with a 
  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
+it("G1203-49 when the open-task list cannot be read it says so with a link to Live, and asks for the person's own tasks", async () => {
+ const seen: string[] = [];
+ const f = setup(undefined, { send: async () => LIMIT, get: request => { if (request.path.startsWith("/v1/app/live")) { seen.push(request.path);return { status: 500, body: {} }; } return undefined; } });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ const failed = await screen.findByText(/Couldn't load your open tasks\./u);
+ expect(within(failed.closest("p")!).getByRole("link", { name: "Open Live" }).getAttribute("href")).toBe("/app/live");
+ expect(seen.length).toBeGreaterThan(0);expect(seen[0]).toContain("filter=mine");f.close();
+});
 it("a start refused because no model the company's AI sources offer can run it shows Code's words and a link to Change a model", async () => {
  const words = "This company's model isn't offered by its AI sources now. Choose another model.";
  const f = setup(undefined, { send: async () => ({ status: 403, body: { error: { code: "MODEL_NOT_ALLOWED", message: words } } }) });
@@ -362,7 +370,11 @@ it("shows a Full task's planning price and says the rest is priced from the plan
   expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
   expect(region.textContent).not.toMatch(/Full: usually about|Full: about/);
   // The starting limit is shown where the box shows limits (the details), not as a whole-task figure.
-  expect(region.textContent).toContain("Planning allowance: $1.20 (the limit this task starts with)");
+  expect(region.textContent).toContain("Full: the task starts with a limit of $1.20 for planning. Once you approve the plan, its limit is set from the plan.");
+  // One explanation per path, from the quote's own numbers; the old "initial hold" figure is never told, and "Planning allowance" is not a second name for the limit.
+  expect(region.textContent).toContain("Quick: the task starts with a limit of $");
+  expect(region.textContent).toContain("for the whole run.");
+  expect(region.textContent).not.toMatch(/Initial hold|Planning allowance|\$0\.01/);
   expect(region.textContent).toContain("Building: priced from the plan");
   // Full has no whole-task up-to figure for the button; Quick keeps its own.
   fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
@@ -391,7 +403,7 @@ it("keeps the old shape working: a quote with every stage included reads as befo
   const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
   expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
   expect(region.textContent).not.toMatch(/Planning: up to|priced from the plan/);
-  expect(region.textContent).toContain("Planning allowance: $6.00.");
+  expect(region.textContent).toContain("Full: the task starts with a limit of $6.00 for planning.");
  } finally { f.close(); }
 });
 it("refreshes the quote when the request text changes (debounced), and does not call that a cost change to review", async () => {

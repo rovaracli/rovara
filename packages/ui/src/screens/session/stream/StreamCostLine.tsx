@@ -24,12 +24,23 @@ export function estimateRange(estimate: CostEstimate | undefined): string | unde
  * The one cost line on the task page: what the task has spent so far (the words every task screen uses), its limit, and the estimate Rovara gave when the plan was approved.
  * Only facts Rovara served are told; a part that was not served is left out. Undefined when nothing was served.
  */
-export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true): string | undefined {
+export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true, planning = false): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (money === undefined && limit === undefined && range === undefined) return undefined;
- const parts = [taskMoneyWords(money), ...(limit === undefined ? [] : [planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS])];
+ // While a Full task is still planning, the number Rovara holds is not the limit the task will work under, so the line says when the limit is set and never shows that number.
+ const limitPart = planning ? LIMIT_AFTER_PLANNING_WORDS : limit === undefined ? undefined : planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS;
+ const parts = [spentWords_(money), ...(limitPart === undefined ? [] : [limitPart])];
  return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
+/** What the line says before any spend is recorded: nothing has been spent yet, so it says so rather than "Cost unavailable" (a spend that could not be read stays "Cost unavailable"). */
+export const NOTHING_SPENT_WORDS = "$0.00 so far";
+const spentWords_ = (money: TaskMoneyV1 | undefined): string => money?.state === "unavailable" && money.spentMicros.state === "unavailable" && money.spentMicros.reason === "not_measured" ? NOTHING_SPENT_WORDS : taskMoneyWords(money);
+/** Said for a Full task's limit until its planning is done. */
+export const LIMIT_AFTER_PLANNING_WORDS = "Limit set after planning";
+const PLANNING_STAGES: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE"]);
+/** Whether the task is a Full one that is still planning (before its plan is ready for review; once a plan card waits, the line says the limit is set when the plan is approved): a Quick task has no plan to approve, and a task with no workflow has none. */
+export const stillPlanning = (workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined } | undefined): boolean =>
+ workflow?.stage !== undefined && PLANNING_STAGES.has(workflow.stage) && workflow.state !== "COMPLETE" && workflow.path !== "QUICK";
 /** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
 export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
@@ -65,7 +76,7 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean }) {
- const line = costLine(money, estimate, planApproved);
+export function StreamCostLine({ money, estimate, planApproved = true, planning = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean }) {
+ const line = costLine(money, estimate, planApproved, planning);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;
 }

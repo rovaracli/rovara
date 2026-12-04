@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+// Start box and task header (web, 1203): the task header never shows the money held at the start as the limit, says "$0.00 so far" before anything is spent,
+// and a Full task still planning says its limit is set after planning.
+import { expect, it } from "vitest";
+import { costLine, LIMIT_AFTER_PLANNING_WORDS, NOTHING_SPENT_WORDS, stillPlanning } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
+
+const unmeasured = { version: 1, taskId: "t", currency: "USD", revision: 0, asOf: "2026-12-03T10:00:00.000Z", state: "unavailable", finality: "unavailable", terminal: false,
+ spentMicros: { state: "unavailable", reason: "not_measured" }, stop: { taskMaximumMicros: { state: "available", value: 10_000 } }, unpricedCalls: { state: "unavailable", reason: "not_measured" }, coverage: { awaitingUsageCalls: 0 } } as never;
+const unreadable = { ...(unmeasured as object), spentMicros: { state: "unavailable", reason: "unreadable" } } as never;
+
+it("G1203-47 says $0.00 so far while nothing has been spent, and keeps 'Cost unavailable' for a spend that could not be read", () => {
+ expect(costLine(unmeasured, undefined)).toBe("Cost: " + NOTHING_SPENT_WORDS + " · limit $0.01");
+ expect(NOTHING_SPENT_WORDS).toBe("$0.00 so far");
+ expect(costLine(unreadable, undefined)).toBe("Cost: Cost unavailable · limit $0.01");
+});
+
+it("G1203-47 never shows a number as the limit while a Full task is still planning", () => {
+ const line = costLine(unmeasured, undefined, true, true);
+ expect(line).toBe("Cost: $0.00 so far · " + LIMIT_AFTER_PLANNING_WORDS);
+ expect(line).not.toContain("$0.01");
+ expect(costLine(unmeasured, { lowUsd: 0.5, highUsd: 0.72, runLimitUsd: 0.01 }, true, true)).not.toMatch(/limit \$|\$0\.01/);
+ // Once planning is over the server's own limit is shown, exactly.
+ expect(costLine(unmeasured, undefined, true, false)).toContain("limit $0.01");
+});
+
+it("G1203-47 a task is still planning only while a Full workflow is before its plan is ready", () => {
+ expect(stillPlanning({ stage: "UNDERSTAND", state: "RUNNING" })).toBe(true);
+ expect(stillPlanning({ stage: "PLAN", state: "RUNNING", path: "FULL" })).toBe(true);
+ expect(stillPlanning({ stage: "PLAN_CRITIQUE", state: "RUNNING", path: "FULL" })).toBe(true);
+ expect(stillPlanning({ stage: "PLAN", state: "RUNNING", path: "QUICK" })).toBe(false);
+ expect(stillPlanning({ stage: "PLAN_REVIEW", state: "WAITING", path: "FULL" })).toBe(false);
+ expect(stillPlanning({ stage: "IMPLEMENT", state: "RUNNING", path: "FULL" })).toBe(false);
+ expect(stillPlanning(undefined)).toBe(false);
+});

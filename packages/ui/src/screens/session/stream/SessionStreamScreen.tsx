@@ -40,7 +40,7 @@ import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { ApprovalContext } from "./ApprovalContext.js";
 import { StreamActivityItem, StreamMetaGroup } from "./StreamActivity.js";
 import { groupActivity } from "./meta-groups.js";
-import { StreamCostLine } from "./StreamCostLine.js";
+import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
 import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
@@ -114,7 +114,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} />
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
