@@ -52,6 +52,8 @@ export const SessionViewSchema = z
     step: SessionSummarySchema.shape.step,
     peek: SessionSummarySchema.shape.peek,
     lastRunFailed: SessionSummarySchema.shape.lastRunFailed,
+    /** Set (`limit`) only on a task Code cancelled because a spending limit stopped it; the header then says "Stopped: spending limit" instead of "Cancelled". */
+    stoppedBy: z.literal("limit").optional(),
     /** Live interaction F1: what "Fix with agent" is about for this session (the task's error, when it shows one). Fixed codes and ids only. */
     errorRef: ErrorRefSchema.optional(),
     money: TaskMoneyV1Schema.optional(),

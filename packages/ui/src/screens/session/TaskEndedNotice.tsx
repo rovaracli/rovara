@@ -1,9 +1,12 @@
 // A task that stopped or failed says so at the top of its page ("This task stopped" / "This task failed"), with the reason in plain words and what to do next,
 // so a person does not have to scroll to the bottom to find out. Drawn on both views (the live stream and the full task page) from the same facts.
 import { Alert, Code, Group, Stack, Text } from "@mantine/core";
+import { Link, useNavigate } from "react-router";
+import { limitWords, spentWords, taskMoneyValue, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { paths } from "../../paths.js";
 import { plainFailure } from "../../text/failure-words.js";
 import { Button } from "../../design/Button.js";
-import { useTaskRetryEntry } from "./task-slots.js";
+import { useTaskCloseEntry, useTaskRetryEntry } from "./task-slots.js";
 import { taskWords } from "../../text/task-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
@@ -46,7 +49,63 @@ function nextWords(actions: readonly string[] | undefined, tryAgain: boolean, ch
  return "Start a new task if you still need this done.";
 }
 
-export function TaskEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
+/** What a spending limit stop says: the spend and the limit as served, whether the task made anything, and the project (for "Start again" and "Settings"). */
+export interface LimitStop { spent: string | undefined; limit: string | undefined; made: boolean; project: string | undefined }
+
+/** What the stop's spend says before it can be said: usage for the task's last calls may still be arriving. */
+export const CHECKING_SPENT = "checking";
+/** A limit stop with no spend at all: the notice says "Nothing was spent", never "about $0.00". */
+export const NOTHING_SPENT = "nothing";
+/**
+ * Spend of 0 is only "nothing" once the stop has settled: the task is over, Code counts every call it knows of as final, and none is held or still waiting for its usage. Until then a 0 may be a call still being booked.
+ */
+function settledNothing(money: TaskMoneyV1): boolean {
+ const none = (field: TaskMoneyV1["heldMicros"]): boolean => taskMoneyValue(field) === 0;
+ return money.terminal && money.state === "current" && none(money.heldMicros) && none(money.unpricedCalls) && none(money.awaitingUsageCalls) && money.coverage.estimatedCalls === 0 && money.coverage.awaitingUsageCalls === 0;
+}
+
+/**
+ * The limit stop of a session, when its spending limit stopped it (`stoppedBy: "limit"`, read from Code's typed stop, never from its sentence). The spend reads "about $0.02" (a stopped task passes its limit by what its last call
+ * cost, booked a moment later) and the limit "$0.01", each to the cent as served; a figure that was not served is left out. A spend of 0 reads "nothing" once the stop has settled, and "checking" before that.
+ */
+export function limitStopOf(session: { stoppedBy?: "limit" | "unknown" | undefined; money?: TaskMoneyV1 | undefined; project?: string | undefined }, made: boolean): LimitStop | undefined {
+ if (session.stoppedBy !== "limit") return undefined;
+ const spent = session.money === undefined ? undefined : taskMoneyValue(session.money.spentMicros), limit = session.money === undefined ? undefined : taskMoneyValue(session.money.stop.taskMaximumMicros);
+ const project = session.project === undefined || session.project === "" ? undefined : session.project;
+ const nothing = spent === 0 && session.money !== undefined && settledNothing(session.money) ? NOTHING_SPENT : CHECKING_SPENT;
+ return { spent: spent === undefined ? undefined : spent === 0 ? nothing : (/^under/u.test(spentWords(spent)) ? "" : "about ") + spentWords(spent), limit: limit === undefined ? undefined : limitWords(limit), made, project };
+}
+/**
+ * The reason sentence of a stop, in whole sentences. "Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit and stopped before making any changes." The last clause is left out once the task changed anything.
+ * Nothing spent, settled: "It stopped before making any changes, and nothing was spent." Spend not settled yet: "Checking what was spent…".
+ */
+export const limitStopWords = (stop: LimitStop): string => {
+ const lead = "Stopped at this task's spending limit.", before = "It stopped before making any changes";
+ if (stop.spent === undefined) return stop.made ? lead : `${lead} ${before}.`;
+ if (stop.spent === NOTHING_SPENT) return stop.made ? `${lead} Nothing was spent.` : `${lead} ${before}, and nothing was spent.`;
+ if (stop.spent === CHECKING_SPENT) return stop.made ? `${lead} Checking what was spent…` : `${lead} ${before}. Checking what was spent…`;
+ const spent = "It spent " + stop.spent + (stop.limit === undefined ? "" : " of its " + stop.limit + " limit");
+ return `${lead} ${spent}${stop.made ? "" : " and stopped before making any changes"}.`;
+};
+export const RAISE_LIMIT_WORDS = "A project admin, or a company owner or admin, can raise the limit in ";
+
+function LimitStopNotice({ stop }: { stop: LimitStop }) {
+ const close = useTaskCloseEntry(), navigate = useNavigate();
+ return <Alert color="orange" role="status" title="This task stopped" data-testid="task-ended-notice" my="xs">
+  <Text size="sm" data-testid="task-limit-reason">{limitStopWords(stop)}</Text>
+  <Text size="sm" mt={4}>{RAISE_LIMIT_WORDS}{stop.project === undefined ? "Settings" : <Link to={paths.project(stop.project) + "?tab=settings"}>Settings</Link>}.</Text>
+  <Group mt="xs" gap="xs">
+   <Button variant="primary" onClick={() => { void navigate(paths.newSession(stop.project === undefined ? {} : { project: stop.project })); }}>Start again</Button>
+   {close !== undefined && <Button variant="secondary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
+  </Group>
+ </Alert>;
+}
+
+export function TaskEndedNotice({ ending, hasThread, actions, limit }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined }) {
+ return limit !== undefined && ending.kind === "stopped" ? <LimitStopNotice stop={limit} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
+}
+
+function PlainEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
  const failed = ending.kind === "failed", retry = useTaskRetryEntry(), tryAgain = retry !== undefined && actions?.includes("retry") === true;
  const why = ending.reason === undefined ? undefined : plainFailure(taskWords(ending.reason, hasThread));
  return <Alert color={failed ? "red" : "orange"} role="status" title={failed ? "This task failed" : "This task stopped"} data-testid="task-ended-notice" my="xs">

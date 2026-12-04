@@ -45,9 +45,10 @@ import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
 import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
-import { TaskEndedNotice, taskEnding } from "../TaskEndedNotice.js";
+import { TaskEndedNotice, limitStopOf, taskEnding } from "../TaskEndedNotice.js";
+import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
+import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, isNowAtStage, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -61,6 +62,7 @@ export const SESSION_POLL_MS = 15_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 const WORKING = new Set(["starting", "running"]);
+export { madeChangesProofOrPullRequest };
 const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
 export const WORKING_WORDS = "Rovara is working on it.";
 
@@ -117,12 +119,12 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={session.stoppedBy === "limit"} />
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} limit={limitStopOf(session, madeChangesProofOrPullRequest(task))} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
@@ -183,7 +185,7 @@ function useFollow(count: number) {
 }
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
-function TimelineLine({ event, reviewOver = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
+function TimelineLine({ event, reviewOver = false, stoppedHere = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; /** The task stopped at this stage line: it reads "Stopped while ...". */ stoppedHere?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
@@ -191,7 +193,7 @@ function TimelineLine({ event, reviewOver = false, approvals = [] }: { event: St
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
  const parts = kind === "message" && !internal ? shownParts(clean) : undefined;
  const bare = kind !== "tool" && kind !== "message" && isBareApproval(clean);
- const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver), kind, repos);
+ const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver, stoppedHere), kind, repos);
  if (parts !== undefined && parts.length === 0) return null;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
@@ -215,8 +217,10 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  // A review's "is running" line reads as a finished one once the review is over: the session is no longer working, or something later was recorded.
  const over = !WORKING.has(session.status), retried = retriedFailures(activity), failedOps = failedSteps(activity), reviewed = finishedReviewItems(activity, over);
  const timelineOver = finishedReviewLines(shown.map(event => ({ text: lineKind(event) === "progress" ? event.text : undefined, milestone: ["progress", "status", "error"].includes(lineKind(event)) })), over);
+ // A task that stopped says where: the last "Now at <stage>" line reads "Stopped while understanding the request".
+ const stoppedAt = session.status === "stopped" || session.status === "cancelled" ? shown.findLastIndex(event => isNowAtStage(event.text)) : -1;
  const lines = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} approvals={approvals} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} approvals={approvals} /> })),
   ...groupActivity(activity, critics).map((entry, index) => entry.kind === "meta"
    ? { at: Date.parse(entry.items[0]!.at), order: index, key: "m:" + entry.operationId, node: <StreamMetaGroup key={"m:" + entry.operationId} items={entry.items} /> }
    : { at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} /> }),
@@ -256,10 +260,13 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
  if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><ApprovalContext session={session} task={task} decision={card} /><DecisionCard key={card.card.id} decision={card} actions={actions} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
- const ended = ENDED_WORDS[session.status];
+ // A stopped task already says so in the notice at the top of the page: the dock does not say it a second time (it keeps the link to what the task made, when it made anything).
+ const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
+ const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
+ if (ended === "" && !made) return null;
  return <div className="rv-stream-status" data-prompt="status" role="status">
   {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
-   : ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
+   : ended !== undefined ? <p>{ended !== "" && <VisibleText text={ended} />}{made && <>{ended !== "" && " "}<Link to={detailsHref}>See the changes, proof and pull request</Link></>}</p>
    : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
    : WORKING.has(session.status) ? <p>{session.status === "starting" ? "Setting up the workspace. " : ""}Nothing needs you right now.</p>
    : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
