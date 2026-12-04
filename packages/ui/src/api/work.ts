@@ -295,7 +295,7 @@ export function sectionState(task: ReadTask | undefined, step: Step, failed?: Re
  * One step of "Where this task is", in the names of the project's How we work page (Understand, Plan, Plan check, Build, Check, Review, Pull request) plus the ones a task adds
  * (Request; Requirements and Design when a Full task made and asked about them; Plan approval). Only steps the served workflow shows happened or is at are listed; nothing is guessed.
  */
-export interface TaskStepRow { id: string; name: string; state: SectionState; /** "Approved" on a step the person approved. */ approved?: true }
+export interface TaskStepRow { id: string; name: string; state: SectionState; /** "Approved" on a step the person approved. */ approved?: true; /** Why a step needs attention, in the words the workflow served (a failed task's blocked reason), one line. */ reason?: string }
 const PLAN_PHASES = ["REQUIREMENTS", "DESIGN", "IMPLEMENTATION_PLAN"] as const;
 export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<Step>, planVersion?: number): TaskStepRow[] {
  if (task === undefined) return [];
@@ -309,7 +309,8 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const hadRequirements = types.includes("requirements") || phase === "REQUIREMENTS", hadDesign = types.includes("design") || phase === "DESIGN";
  // A plan version Code served proves the planning steps ran, even on a row from the list (which omits the definition): the task read the request, wrote the plan and, from the plan review on, had it checked.
   const planServed = planVersion !== undefined && order >= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW");
-  const v2 = workflow?.definitionVersion === "1.1.0" || stage === "UNDERSTAND" || stage === "PLAN_CRITIQUE" || (planServed && workflow?.definitionVersion === undefined);
+  // Understand and Plan check exist only in the newer definition: listed when the row proves it (its version, or sitting at one of those stages). A row from the list does not name its definition, so it shows only the steps it can prove.
+  const v2 = workflow?.definitionVersion === "1.1.0" || stage === "UNDERSTAND" || stage === "PLAN_CRITIQUE";
  const entries: Array<{ id: string; name: string; stages: readonly string[]; phase?: number }> = [
   ...(v2 ? [{ id: "understand", name: "Understand", stages: ["UNDERSTAND"] }] : []),
   ...(hadRequirements ? [{ id: "requirements", name: "Requirements", stages: ["PLAN"], phase: 0 }] : []),
@@ -331,14 +332,16 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const nowAt = order < 0 ? -1 : stage === "PLAN" && phaseAt >= 0 ? order + phaseAt / 10 : stage === "PLAN" ? order + 0.2 : order;
  const own = (entry: (typeof entries)[number]): boolean => entry.stages.includes(stage ?? "") && (entry.phase === undefined || stage !== "PLAN" || (phaseAt >= 0 ? entry.phase === phaseAt : entry.phase === 2));
  const rows: TaskStepRow[] = [{ id: "request", name: "Request", state: started ? "done" : "todo" }];
+ // A failed task stopped at its current step: that step needs attention (a failed task whose only trouble was an advisory plan check keeps following its open workflow).
+ const failedHere = task.status === "FAILED" && task.advisoryPlanFailure === undefined, blocked = workflow?.blockReason?.trim().split(/\r?\n/u)[0], reason = blocked === undefined || blocked === "" ? undefined : blocked.length > 160 ? blocked.slice(0, 157) + "..." : blocked;
  for (const entry of entries) {
   const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
   let state: SectionState;
   if (done) state = entry.id === "check" && failed?.has("proof") === true ? "attention" : "done";
   // A closed or cancelled task is at no step, whatever workflow state it kept (a blocked step of a task someone closed is not waiting on anyone).
-  else if (own(entry)) state = task.status === "CLOSED" || task.status === "CANCELLED" ? "todo" : sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");
+  else if (own(entry)) state = task.status === "CLOSED" || task.status === "CANCELLED" ? "todo" : failedHere ? "attention" : sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");
   else state = "todo";
-  rows.push({ id: entry.id, name: entry.name, state, ...(state === "done" && ["requirements", "design", "plan_approval"].includes(entry.id) ? { approved: true as const } : {}) });
+  rows.push({ id: entry.id, name: entry.name, state, ...(state === "done" && ["requirements", "design", "plan_approval"].includes(entry.id) ? { approved: true as const } : {}), ...(state === "attention" && failedHere && own(entry) && reason !== undefined ? { reason } : {}) });
  }
  return rows;
 }

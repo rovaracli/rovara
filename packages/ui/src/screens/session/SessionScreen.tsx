@@ -6,6 +6,7 @@ import { TalkRefFooter } from "./TalkParts.js";
 import { useTaskAction } from "../../api/task-action.js";
 import { createApiClient } from "../../api/client.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
+import { steerLookup } from "./stream/steer-lines.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -131,7 +132,10 @@ function TaskPageContents() {
  const { task: designTask, key: designKey, design } = useTaskDesign(session, row?.id);
  const planPending = pendingCard?.card.kind === "approve_plan", planRead = useTaskPlan(row?.id);
  // A delivered instruction beside a pending plan is the one thing the server tells us about a plan change; what changed from the earlier plan is not served (held).
- const timeline = useSessionTimeline(sessionId ?? "", (open || planPending) && ready && (selected === undefined || currentPart !== undefined), anchorKey, scope);
+ // The Activity feed reads a person's steer messages from the same timeline, but only once it holds a message to the agent.
+ const [activityHasMessage, setActivityHasMessage] = useState(false), wantSteers = () => { setActivityHasMessage(true); };
+ const timeline = useSessionTimeline(sessionId ?? "", (open || planPending || activityHasMessage) && ready && (selected === undefined || currentPart !== undefined), anchorKey, scope);
+ const steers = useMemo(() => steerLookup(timeline.messages, identity.data?.personId), [timeline.messages, identity.data]);
  const instruction = planPending && !timeline.error ? [...timeline.messages].reverse().find(message => message.kind === "steer" && message.delivery?.state === "delivered" && message.deletedAt === undefined) : undefined;
  const planChange: PlanChangeFrameFacts | undefined = instruction === undefined || planRead.data === undefined ? undefined : { version: planRead.data.version, headline: planRead.data.headline, checks: planRead.data.checks, estimate: planRead.data.estimate, taskCount: planRead.data.tasks.length, instruction: { name: instruction.author.name, at: instruction.createdAt, text: instruction.text } };
  const shown = row !== undefined || session !== undefined;
@@ -278,7 +282,7 @@ function TaskPageContents() {
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}
   {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : reviewAtTop && session !== undefined && fullTask !== undefined ? <ReviewChoices onPage session={session} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} planChange={planChange} steer={steer} onComment={comment} design={design} />}
   {(row === undefined || hasAnswer) && <>{sessionHeld}{session !== undefined && <SessionFacts session={session} />}</>}
-  {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} />}
+  {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} steers={steers} onUserMessage={wantSteers} />}
   <details className="rv-task-section" open={shareRequest > 0 || undefined}><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
    <div className="rv-task-section-body">
    {session !== undefined && sessionId !== undefined && <PeoplePanel key={sessionId} id={sessionId} shareRequest={shareRequest} />}

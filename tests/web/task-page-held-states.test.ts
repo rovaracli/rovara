@@ -14,7 +14,8 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 afterEach(cleanup);
-const states = { session: true, running: true, talk: true, plan: true, proof: true } as const;
+// The wide task page no longer draws the plan's "Unknown / Check" notice (beta walk 2026-12-04: the plan comparison and receipt are held, and saying so on every plan only confuses); the narrow Plan history still does.
+const states = { session: true, running: true, talk: true, proof: true } as const;
 for (const page of Object.keys(states) as (keyof typeof states)[]) it(`R4: real ${page} view groups unserved observations in one Unknown chip and Check only reads`, async () => {
  const session = workspaceFixture({}, { workflow: { ...workspaceWorkflow(), stage: page === "running" ? "IMPLEMENT" : "PLAN_REVIEW", state: page === "running" ? "RUNNING" : "WAITING" } });
  const f = fakeHost(async r => {

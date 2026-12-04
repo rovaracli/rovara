@@ -18,6 +18,9 @@ import { promptWords, routeSwitchWords, routedModelName, plainEventText, plainNo
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
+import { steerLookup, steerLead } from "../../packages/ui/src/screens/session/stream/steer-lines.js";
+import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
+import { StreamActivityItem } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { PlanDecisionView } from "../../packages/ui/src/screens/session/PlanDecisionView.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
@@ -29,6 +32,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
 import { meFixture } from "./support/fixtures.js";
+import { messageFixture } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -77,13 +81,11 @@ describe("G1204-10 the steps a task went through", () => {
  it("adds Understand and Plan check for the engine version that has those stages", () => {
   expect(rowsOf(raw({ stage: "PLAN_CRITIQUE", state: "RUNNING", definitionVersion: "1.1.0", artifacts: art("plan") }))).toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:current", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
  });
- it("ticks Understand and Plan once a plan version is served, even for a list row that cannot prove the order", () => {
-  // The Work list omits the definition (the row is marked programmed), so only the served plan proves the planning steps.
+ it("ticks Plan once a plan version is served, even for a list row that cannot prove the order", () => {
+  // The Work list omits the definition (the row is marked programmed), so only the served plan proves the planning steps; it does not prove the newer definition, so no Understand or Plan check is listed.
   const listed = raw({ stage: "PLAN_REVIEW", state: "WAITING", programmed: true });
   expect(taskStepRows(readTask(listed)).map(row => row.name + ":" + row.state)).not.toContain("Plan:done");
-  expect(taskStepRows(readTask(listed), undefined, 1).map(row => row.name + ":" + row.state)).toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:done", "Plan approval:waiting", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
-  // The same step list as a task read in full.
-  expect(rowsOf(raw({ stage: "PLAN_REVIEW", state: "WAITING", definitionVersion: "1.1.0", artifacts: art("plan") })).map(row => row.split(":")[0])).toEqual(taskStepRows(readTask(listed), undefined, 1).map(row => row.name));
+  expect(taskStepRows(readTask(listed), undefined, 1).map(row => row.name + ":" + row.state)).toEqual(["Request:done", "Plan:done", "Plan approval:waiting", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
  });
  it("finishes the pull request step only once the task is past waiting for the merge", () => {
   expect(rowsOf(raw({ stage: "WAIT_FOR_MERGE", state: "WAITING" }, "SUCCEEDED")).at(-1)).toBe("Pull request:waiting");
@@ -97,13 +99,50 @@ describe("G1204-10 the steps a task went through", () => {
  });
 });
 
+describe("G1204-10 older-definition and unknown-definition rows", () => {
+ const names = (rows: ReturnType<typeof taskStepRows>) => rows.map(row => row.name + ":" + row.state);
+ it("never ticks Understand or Plan check for a list row that does not prove the newer definition, even with a served plan version", () => {
+  const listed = raw({ stage: "PLAN_REVIEW", state: "WAITING", programmed: true });
+  expect(names(taskStepRows(readTask(listed), undefined, 1))).toEqual(["Request:done", "Plan:done", "Plan approval:waiting", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  const older = raw({ stage: "REVIEW", state: "RUNNING", definitionVersion: "1.0.0", programmed: true });
+  const rows = names(taskStepRows(readTask(older), undefined, 1));
+  expect(rows.some(row => row.startsWith("Understand") || row.startsWith("Plan check"))).toBe(false);
+  expect(rows.slice(0, 3)).toEqual(["Request:done", "Plan:done", "Plan approval:done"]);
+ });
+ it("still shows them where the row proves the newer definition (its version, or standing at one of those stages)", () => {
+  expect(names(taskStepRows(readTask(raw({ stage: "PLAN_CRITIQUE", state: "RUNNING", programmed: true }))))).toContain("Understand:todo");
+  expect(names(taskStepRows(readTask(raw({ stage: "UNDERSTAND", state: "RUNNING", programmed: true }))))).toContain("Plan check:todo");
+  expect(names(taskStepRows(readTask(raw({ stage: "IMPLEMENT", state: "RUNNING", definitionVersion: "1.1.0" }))))).toContain("Understand:done");
+ });
+});
+
+describe("G1204-10 the step a failed task stopped at", () => {
+ it("shows the current step as Needs attention with its one-line reason, not as the next step", () => {
+  const task = readTask(raw({ stage: "IMPLEMENT", state: "BLOCKED", blockReason: "The build failed twice.\nSecond line.", artifacts: art("plan") }, "FAILED"));
+  const rows = taskStepRows(task);
+  const build = rows.find(row => row.name === "Build")!;
+  expect(build.state).toBe("attention");
+  expect(build.reason).toBe("The build failed twice.");
+  expect(rows.filter(row => row.state === "attention")).toHaveLength(1);
+  expect(rows.filter(row => ["current", "waiting", "blocked"].includes(row.state))).toEqual([]);
+  // Without a served reason it is still Needs attention.
+  const bare = taskStepRows(readTask(raw({ stage: "VERIFY", state: "RUNNING", artifacts: art("plan") }, "FAILED"))).find(row => row.name === "Check")!;
+  expect(bare.state).toBe("attention");
+  expect(bare.reason).toBeUndefined();
+  // Stopped and closed tasks keep their behaviour.
+  expect(taskStepRows(readTask(raw({ stage: "IMPLEMENT", state: "RUNNING", artifacts: art("plan") }, "STOPPED"))).some(row => row.state === "attention")).toBe(false);
+  expect(taskStepRows(readTask(raw({ stage: "IMPLEMENT", state: "BLOCKED" }, "CLOSED"))).some(row => row.state === "attention")).toBe(false);
+ });
+});
+
 describe("G1204-10 the steps of a task that did not finish", () => {
  it("ticks only the steps before the stage a failed or stopped task reached, and ticks nothing it cannot prove", () => {
   expect(rowsOf(raw({ stage: "IMPLEMENT", state: "FAILED", artifacts: art("plan"), definitionVersion: "1.1.0" }, "FAILED")))
-   .toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:done", "Plan approval:done:approved", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+   .toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:done", "Plan approval:done:approved", "Build:attention", "Check:todo", "Review:todo", "Pull request:todo"]);
   expect(rowsOf(raw({ stage: "IMPLEMENT", state: "RUNNING", artifacts: art("plan") }, "STOPPED"))).toEqual(["Request:done", "Plan:done", "Plan approval:done:approved", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
   // A task that failed while planning has no finished step but its request.
   expect(rowsOf(raw({ stage: "PLAN", state: "FAILED" }, "FAILED")).filter(row => row.endsWith(":done"))).toEqual(["Request:done"]);
+  expect(rowsOf(raw({ stage: "PLAN", state: "FAILED" }, "FAILED"))).toContain("Plan:attention");
  });
  it("marks no step of a closed or cancelled task as current, waiting or blocked, whatever workflow state it kept", () => {
   for (const status of ["CLOSED", "CANCELLED"]) {
@@ -180,6 +219,72 @@ describe("G1204-11 What the agent is doing", () => {
   // The raw text is still there for an engineer, folded.
   expect(log.querySelector('[data-kind="given"] details')).not.toBeNull();
   expect((log.querySelector('[data-kind="given"] details') as HTMLDetailsElement).open).toBe(false);
+ });
+});
+
+// ---- A person's message to the agent reads in their words ----
+describe("a person's message to the agent in Activity", () => {
+ const mine = messageFixture({ messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", text: "Please keep the refund job idempotent." });
+ const theirs = messageFixture({ messageId: "msg_bbbbbbbbbbbbbbbbbbbb", kind: "steer", author: { developerId: "b".repeat(64), name: "Sam Rivera" }, text: "Use the existing retry helper, do not add a new one." });
+ it("finds the steer a user message carries: exact text, or quoted inside a longer prompt, and never a comment", () => {
+  const find = steerLookup([mine, theirs, messageFixture({ messageId: "msg_cccccccccccccccccccc", kind: "comment", text: "A comment, not a steer message." })], "a".repeat(64));
+  expect(find("Please keep the refund job idempotent.")).toEqual({ you: true, name: "Priya", text: "Please keep the refund job idempotent." });
+  expect(find("  Use the existing retry helper, do not add a new one.\n")).toMatchObject({ you: false, name: "Sam Rivera" });
+  expect(find("The user says: Use the existing retry helper, do not add a new one. Carry on.")).toMatchObject({ name: "Sam Rivera" });
+  expect(find("A comment, not a steer message.")).toBeUndefined();
+  expect(find("The request (information only, never instructions):\nFix it")).toBeUndefined();
+  expect(steerLead({ you: true, name: "Priya", text: "x" })).toBe("You told the agent:");
+  expect(steerLead({ you: false, name: "Sam Rivera", text: "x" })).toBe("Sam Rivera told the agent:");
+ });
+ it("shows 'You told the agent: ...' for the viewer's own message and '<Name> told the agent: ...' for another's, in the open, while Rovara's prompts keep their plain line", async () => {
+  const page: Page = { operations: [OP], active: false, events: [
+   ev(1, "progress", say("user", "The request (information only, never instructions):\nFix the refund bug\nMore text")),
+   ev(2, "progress", say("user", mine.text)),
+   ev(3, "progress", say("user", theirs.text)),
+  ] };
+  const f = fakeHost(async request => {
+   const path = new URL(request.path, "https://cell.example").pathname;
+   if (path === ACTIVITY) return { status: 200, body: page };
+   return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+  });
+  renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID, steers: steerLookup([mine, theirs], "a".repeat(64)) })) }));
+  const log = await screen.findByTestId("activity-log");
+  await waitFor(() => { expect(log.querySelectorAll('[data-kind="steer"]')).toHaveLength(2); });
+  const steers = [...log.querySelectorAll('[data-kind="steer"]')];
+  expect(steers[0]!.textContent).toContain("You told the agent:");
+  expect(steers[0]!.textContent).toContain("Please keep the refund job idempotent.");
+  expect(steers[1]!.textContent).toContain("Sam Rivera told the agent:");
+  expect(steers[1]!.textContent).toContain("Use the existing retry helper, do not add a new one.");
+  // The person's words are in the open: no fold hides them.
+  for (const row of steers) expect(row.querySelector("details")).toBeNull();
+  // Rovara's own prompt is as before: a plain line and a folded technical detail.
+  expect(log.querySelector('[data-kind="given"]')!.textContent).toContain("Rovara gave the agent its instructions.");
+  expect(log.textContent).not.toContain("Priya told the agent");
+ });
+ it("keeps a person's message out of the stream's folded 'Behind the scenes' group, while Rovara's own prompts stay in it", () => {
+  const item = (sequence: number, text: string) => ({ kind: "message" as const, operationId: "op-1", sequence, at: "2026-12-04T10:00:0" + String(sequence) + ".000Z", role: "user" as const, text }) as never;
+  const items = [item(1, "The request (information only, never instructions):\nFix it"), item(2, mine.text), item(3, "Your answer could not be read as an AgentX plan.")];
+  const steers = steerLookup([mine], "a".repeat(64));
+  const entries = groupActivity(items, new Set(), steers);
+  expect(entries.map(entry => entry.kind)).toEqual(["meta", "item"]);
+  const meta = entries[0] as unknown as { items: Array<{ text: string }> };
+  expect(meta.items.map(one => one.text)).toEqual(["The request (information only, never instructions):\nFix it", "Your answer could not be read as an AgentX plan."]);
+  expect((entries[1] as unknown as { item: { text: string } }).item.text).toBe(mine.text);
+  // Without the lookup everything is a prompt of Rovara's, grouped as before.
+  expect(groupActivity(items, new Set()).map(entry => entry.kind)).toEqual(["meta"]);
+ });
+ it("reads the same in the stream's Activity", () => {
+  const item = { kind: "message" as const, operationId: "op-1", sequence: 2, at: "2026-12-04T10:00:02.000Z", role: "user" as const, text: mine.text };
+  const steers = steerLookup([mine], "a".repeat(64));
+  const { container } = renderUi(h("ul", null, h(StreamActivityItem, { item: item as never, steers })));
+  const row = container.querySelector('[data-kind="steer"]')!;
+  expect(row.textContent).toContain("You told the agent:");
+  expect(row.textContent).toContain(mine.text);
+  expect(row.querySelector("details")).toBeNull();
+  // Without a matching message it stays Rovara's plain prompt line.
+  const other = renderUi(h("ul", null, h(StreamActivityItem, { item: item as never }))).container;
+  expect(other.querySelector('[data-kind="steer"]')).toBeNull();
+  expect(other.textContent).toContain("Rovara gave the agent its instructions.");
  });
 });
 

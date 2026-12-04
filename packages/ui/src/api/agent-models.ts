@@ -9,6 +9,8 @@ export const STEP_GROUPS = [
  { stage: "code_review", label: "Review (code and security)" },
  { stage: "pull_request", label: "Pull request feedback" },
 ] as const;
+/** The other step that shares a step's model (Code's edit groups): a choice for one is the choice for both. */
+export const ALSO_USED_FOR: Readonly<Record<string, string>> = { understand: "Plan", plan: "Understand", code_review: "Security review", security_review: "Code review" };
 export type StepStage = "understand" | "plan" | "plan_check" | "build" | "code_review" | "security_review" | "pull_request";
 const STAGES: readonly string[] = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
 const MODEL = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62}(?::[a-z0-9][a-z0-9._-]{0,31})?)$/u;

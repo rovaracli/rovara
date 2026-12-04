@@ -36,7 +36,7 @@ function cloud(canChange: boolean, refuse?: ApiResponse) {
    writes.push(r);
    if (refuse !== undefined) return refuse;
    const body = r.body as { action: string; stage: string; model?: string };
-   const group = body.stage === "plan" ? ["understand", "plan"] : body.stage === "code_review" ? ["code_review", "security_review"] : [body.stage];
+   const group = ["understand", "plan"].includes(body.stage) ? ["understand", "plan"] : ["code_review", "security_review"].includes(body.stage) ? ["code_review", "security_review"] : [body.stage];
    for (const stage of group) { if (body.action === "clear") delete state.steps[stage]; else state.steps[stage] = body.model!; }
    state.revision += 1;
    return { status: 200, body: { ok: true, revision: state.revision } };
@@ -65,6 +65,25 @@ describe("the step models card", () => {
   fireEvent.change(screen.getByLabelText("Build"), { target: { value: "@company" } });
   await waitFor(() => expect(c.writes).toHaveLength(2));
   expect(c.writes[1]!.body).toEqual({ action: "clear", stage: "build", expectedRevision: 1 });
+  m.close();
+ });
+
+ it("says which steps share a model (Code's edit groups): each picker of a group names the other, and a save moves both", async () => {
+  const c = cloud(true);
+  const m = mount("owner", c.respond);
+  await screen.findByLabelText("Plan");
+  const note = (stage: string) => screen.getByTestId(`step-model-also-${stage}`).textContent;
+  expect(note("plan")).toBe("Also used for Understand");
+  expect(note("understand")).toBe("Also used for Plan");
+  expect(note("code_review")).toBe("Also used for Security review");
+  expect(note("security_review")).toBe("Also used for Code review");
+  expect(screen.queryByTestId("step-model-also-build")).toBeNull();
+  // Both pickers of a group show even when both run on the same model, and a save through either moves both.
+  fireEvent.change(screen.getByLabelText("Understand"), { target: { value: "zai.glm-5" } });
+  await waitFor(() => expect(c.writes).toHaveLength(1));
+  expect(c.writes[0]!.body).toEqual({ action: "set", stage: "understand", model: "zai.glm-5", expectedRevision: 0 });
+  await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("Plan").value).toBe("zai.glm-5"));
+  expect(screen.getByLabelText<HTMLSelectElement>("Understand").value).toBe("zai.glm-5");
   m.close();
  });
 
@@ -105,7 +124,7 @@ describe("steps that no offered model can run (after switching who pays)", () =>
  it("every step, Understand and Security review included, says Unavailable and has its own picker named like How we work", async () => {
   const c = refusedAll(true);
   const m = mount("owner", c.respond);
-  for (const name of ["Understand and plan", "Plan check", "Build", "Review (code and security)", "Pull request feedback", "Understand", "Security review"]) expect(await screen.findByLabelText(name)).toBeTruthy();
+  for (const name of ["Plan", "Plan check", "Build", "Code review", "Pull request feedback", "Understand", "Security review"]) expect(await screen.findByLabelText(name)).toBeTruthy();
   for (const stage of ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"]) expect(screen.getByTestId(`step-model-${stage}`).textContent).toContain("Unavailable: no model your AI source offers can run this step now. Pick another model for it.");
   m.close();
  });

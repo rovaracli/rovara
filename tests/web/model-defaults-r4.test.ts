@@ -82,7 +82,7 @@ for (const group of STEP_GROUPS) it(`${group.label}: follows the actual effectiv
   expect(row.textContent).toContain(`Rovara's default (currently ${A})`);
   fireEvent.click(companySave()); await screen.findByTestId("ai-spend-saved");
   expect(writes(f)).toEqual([]);
-  fireEvent.change(within(row).getByRole("combobox"), { target: { value: B } });
+  fireEvent.change(within(row).getAllByRole("combobox")[0]!, { target: { value: B } });
   await waitFor(() => expect(row.textContent).toContain(`Your choice: ${B}`));
   fireEvent.click(within(row).getByRole("button", { name: back }));
   await waitFor(() => expect(row.textContent).toContain(`Rovara's default (currently ${A})`));

@@ -4,7 +4,7 @@ import { servedReadState } from '../../api/served-read.js';
 import { useLocation } from 'react-router';
 import { PageHeader } from '../../design/PageHeader.js';
 import { DataTable } from '../../design/DataTable.js';
-import { STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
+import { ALSO_USED_FOR, STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
 import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
 import { FactChip, HeldLine, Row, RowList, Section, TitleCell, Unknown, modelName, readTime } from './Parts.js';
@@ -96,7 +96,7 @@ export function AiSourcesReadScreen() {
     {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows, beside "Change a model". */}
     {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}
     {data.steps.length > 0 && <DataTable caption="Effective step models" rows={data.steps} rowKey={step => step.stage} columns={[
-     { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} summary={`${step.refused ? UNAVAILABLE : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
+     { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} {...(ALSO_USED_FOR[step.stage] === undefined ? {} : { sub: `Also used for ${ALSO_USED_FOR[step.stage]}` })} summary={`${step.refused ? UNAVAILABLE : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
      { key: 'model', title: 'Model in effect', render: step => step.refused ? <>{UNAVAILABLE}{!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) && <> <ChangeModel label="Choose a model" {...{ orgId, developerId, role, company }} /></>}</> : step.effective === null ? <Unknown /> : <>{modelName(step.effective.model)}{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },
      { key: 'chosen', title: 'Chosen in', render: step => step.setting === null ? 'Company default' : 'Set for this step' },
     ]} />}

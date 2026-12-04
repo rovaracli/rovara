@@ -292,7 +292,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
    if (index === firstOpen && railOverride !== undefined) return { id: item.id, title: item.name, state: railOverride.state, detail: railOverride.detail };
    return { id: item.id, title: item.name,
     state: item.state === "current" ? "running" : item.state === "attention" ? "attention" : item.state === "blocked" || item.state === "waiting" ? "needs_you" : item.state === "done" ? "done" : "next",
-    detail: item.state === "attention" ? "Needs attention" : item.state === "current" ? "Current step" : item.state === "blocked" ? "Blocked" : item.state === "waiting" ? waitWords : item.state === "done" ? (item.id === "request" ? "Submitted" : item.approved === true ? "Approved" : undefined) : undefined,
+    detail: item.state === "attention" ? (item.reason === undefined ? "Needs attention" : "Needs attention: " + item.reason) : item.state === "current" ? "Current step" : item.state === "blocked" ? "Blocked" : item.state === "waiting" ? waitWords : item.state === "done" ? (item.id === "request" ? "Submitted" : item.approved === true ? "Approved" : undefined) : undefined,
    };
   });
   const headline = currentPlan?.headline;

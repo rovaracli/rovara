@@ -19,7 +19,7 @@ const settingsReader = { parse: readCompanySettings };
 function ChangeSpending(who: Who) {
  // A save closes the dialog: the page behind it re-reads who pays and the limit, so the change shows without a reload.
  const [open, setOpen] = useState(false);
- return <Dialog className="rv-spend-dialog" open={open} onOpenChange={setOpen} title="Change spending" description="Choose who pays for the AI and the most the company spends on it in a month, then save. A running task keeps its source until its next AI call." trigger={<Button>Change spending</Button>}>
+ return <Dialog open={open} onOpenChange={setOpen} title="Change spending" description="Choose who pays for the AI and the most the company spends on it in a month, then save. A running task keeps its source until its next AI call." trigger={<Button>Change spending</Button>}>
   <AiSpendStep spending {...who} onSaved={() => { setOpen(false); }} />
  </Dialog>;
 }

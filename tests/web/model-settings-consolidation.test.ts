@@ -62,7 +62,7 @@ for (const path of ["/app/admin/ai-spending", "/app/onboard?step=ai"]) it(`uses 
  try {
   const card = await ready();
   expect(screen.getAllByRole("region", { name: "AI models for each step" })).toHaveLength(1);
-  for (const label of ["Company model", "Understand and plan", "Plan check", "Build", "Review (code and security)", "Pull request feedback", "Learning model"]) expect(within(card).getByRole("combobox", { name: label })).toBeTruthy();
+  for (const label of ["Company model", "Plan", "Plan check", "Build", "Code review", "Pull request feedback", "Learning model"]) expect(within(card).getByRole("combobox", { name: label })).toBeTruthy();
   // The model card holds every model choice; the one "AI provider" picker of the Coding AI sources list is the connections', not a model choice.
   expect(screen.getAllByRole("combobox", { name: /^(?!AI provider$)/u }).every(input => card.contains(input))).toBe(true);
   expect(within(card).getByRole("button", { name: "Save learning model" })).toBeTruthy();

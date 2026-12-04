@@ -185,9 +185,11 @@ it.each([
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   // A step with no served progress says nothing under its name (its "next" state is the claim), rather than repeating "Progress not confirmed" on every row.
   const buildRow = within(timeline).getByText("Build").closest("li")?.textContent ?? "";
-  if (mark === "●" || state === "BLOCKED" || state === "WAITING") expect(buildRow).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : "Waiting for your decision");
+  // A failed task stopped at its current step: the row says Needs attention (warning style), not a neutral "next" and not "Blocked".
+  if (status === "FAILED") expect(buildRow).toContain("Needs attention");
+  else if (mark === "●" || state === "BLOCKED" || state === "WAITING") expect(buildRow).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : "Waiting for your decision");
   else expect(buildRow).not.toMatch(/Progress|Current step|Blocked|Waiting/u);
-  const buildState = mark === "●" ? "running" : state === "BLOCKED" || state === "WAITING" ? "needs_you" : "next";
+  const buildState = status === "FAILED" ? "attention" : mark === "●" ? "running" : state === "BLOCKED" || state === "WAITING" ? "needs_you" : "next";
   const rows = stepRows(timeline), at = rows.findIndex(row => row.title === "Build");
   expect(rows[0]!.title).toBe("Request");
   expect(rows.slice(0, at).every(row => row.state === (ticks === 2 ? "done" : "next"))).toBe(true);

@@ -327,7 +327,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    {tabs === undefined && <DecisionProblems details={details} tab={undefined} skipReasons points={pointsOnCard} />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
    {/* The line keeps its place when the lock lifts (it says the evidence was read), so the Approve button below it does not move up while the person is reaching for it. */}
-   {taskPlan && tabs === undefined && (approvalLockReason(undefined) !== undefined ? <p className="rv-ds-meta rv-ds-plan-lock" data-testid="approve-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p> : needsEvidence && isOpened(undefined) ? <p className="rv-ds-meta rv-ds-plan-lock" data-testid="approve-lock"><TaskMark kind="done" />Evidence opened for this version.</p> : null)}
+   {taskPlan && tabs === undefined && (approvalLockReason(undefined) !== undefined || (needsEvidence && isOpened(undefined))) && <p className="rv-ds-meta rv-ds-plan-lock" data-testid="approve-lock"><TaskMark kind={approvalLockReason(undefined) !== undefined ? "lock" : "done"} />{approvalLockReason(undefined) ?? "Evidence opened for this version."}</p>}
    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
    {taskPlan && <div className="rv-decision-actions-above" ref={setActionRow}>
    <div className="rv-decision-actions">

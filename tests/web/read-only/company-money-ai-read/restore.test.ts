@@ -45,6 +45,18 @@ describe('Unavailable steps on the AI and spending page', () => {
   for (const name of ['Understand', 'Plan', 'Security review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
   expect(within(table).getAllByRole('button', { name: 'Choose a model' }).length).toBe(3);
  });
+ it('says in each row of a group of steps which step shares its model (Understand with Plan, Code review with Security review)', async () => {
+  const served = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'plan_check', 'code_review', 'security_review'].map(stage => ({ stage, setting: null, refused: false, effective: { model: 'fixture-model', companyDefault: true } })) } };
+  spendingPage({ agentModels: served });
+  const table = await screen.findByRole('table', { name: 'Effective step models' });
+  await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(4));
+  const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '').find(text => text.includes('Also used for')) ?? '';
+  expect(rowOf('Understand')).toContain('Also used for Plan');
+  expect(rowOf('Plan')).toContain('Also used for Understand');
+  expect(rowOf('Code review')).toContain('Also used for Security review');
+  expect(rowOf('Security review')).toContain('Also used for Code review');
+  expect(within(table).queryAllByText(/Plan check.*Also used for/u)).toEqual([]);
+ });
 });
 describe('Change spending (the monthly limit and who pays)', () => {
  it('shows Loading while the dialog reads its settings', async () => {
@@ -90,8 +102,8 @@ describe('Change spending (the monthly limit and who pays)', () => {
   spendingPage();
   const { dialog, limit } = await openSpending();
   const save = within(dialog).getByRole('button', { name: 'Save' });
-  const footer = save.closest('.rv-spend-footer')!;
-  const body = dialog.querySelector('.rv-spend-body')!;
+  const footer = save.closest('[data-spend="footer"]')!;
+  const body = dialog.querySelector('[data-spend="body"]')!;
   expect(footer).not.toBeNull(); expect(body.contains(footer)).toBe(false);
   expect(body.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const own = within(dialog).getByTestId('ai-spend-own-choices');
@@ -103,7 +115,7 @@ describe('Change spending (the monthly limit and who pays)', () => {
   fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);
   expect(within(dialog).queryByTestId('ai-spend-own-choices')).toBeNull();
   expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
-  expect(save.closest('.rv-spend-footer')).toBe(footer);
+  expect(save.closest('[data-spend="footer"]')).toBe(footer);
   fireEvent.click(within(dialog).getByTestId('ai-spend-own').querySelector('input')!);
   expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
   expect(body.contains(within(dialog).getByTestId('ai-spend-own-choices'))).toBe(true);

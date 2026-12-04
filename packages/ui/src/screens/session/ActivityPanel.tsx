@@ -12,6 +12,7 @@ import { isTechnicalNote, messageParts, plainNote, promptWords, stepWords } from
 import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
+import { steerLead, type SteerLookup } from "./stream/steer-lines.js";
 
 /** The most events the panel keeps; the oldest go first (a tool whose start went still shows how it ended). */
 export const ACTIVITY_EVENTS_KEPT = 5_000;
@@ -73,13 +74,14 @@ export function Long({ label, text, className, folded = false, preview = true }:
  return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span>{preview && <> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></>}</summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
 }
 
-function Item({ item, critic }: { item: SessionActivityItem; critic: boolean }) {
- const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, folded = foldedText(item, critic);
+function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boolean; steers?: SteerLookup | undefined }) {
+ const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, steer = item.kind === "message" && item.role === "user" ? steers?.(item.text) : undefined, folded = steer === undefined ? foldedText(item, critic) : undefined;
  if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded preview={false} /></Stack>;
  switch (item.kind) {
   case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":
-   if (item.role === "user") return <div className="rv-activity-row" data-kind="given">{at}<Stack gap={2}><Text size="sm"><VisibleText text={promptWords(item.text)} /></Text><Long label={TECHNICAL_DETAIL} text={item.text} folded preview={false} /></Stack></div>;
+   // A person's own message to the agent is shown in their words, in the open; Rovara's own prompt is a plain line with its text folded.
+   if (item.role === "user") return <div className="rv-activity-row" data-kind={steer === undefined ? "given" : "steer"}>{at}<Stack gap={2}>{steer === undefined ? <><Text size="sm"><VisibleText text={promptWords(item.text)} /></Text><Long label={TECHNICAL_DETAIL} text={item.text} folded preview={false} /></> : <Text size="sm"><strong><VisibleText text={steerLead(steer)} /></strong> <span><VisibleText text={steer.text} /></span></Text>}</Stack></div>;
    return <div className="rv-activity-row" data-kind="message">{at}<div className="rv-activity-body">
     {item.thinking !== undefined && <details className="rv-activity-more rv-activity-thinking"><summary><span className="rv-muted">Thinking</span></summary><pre className="rv-activity-pre"><VisibleText text={item.thinking} /></pre></details>}
     {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <p key={index} className="rv-activity-text"><VisibleText text={part.text} /></p> : <Long key={index} label={part.label} text={part.text} folded preview={false} />)}
@@ -140,12 +142,14 @@ export function useSessionActivity(id: string, visible: boolean) {
  * after the cursor it was given (soon after new events, less often while quiet, at once while pages come back full), follows the newest unless the person has scrolled up, stops when the session has ended,
  * and catches up from the last cursor when the person comes back to the tab. Every text came from the model or the repository and is shown as text only.
  */
-export function ActivityPanel({ id }: { id: string }) {
+export function ActivityPanel({ id, steers, onUserMessage }: { id: string; /** Called once the feed holds a message to the agent (a person's steer is one of them): the page then reads the session's messages to tell whose it is. */ onUserMessage?: (() => void) | undefined; /** Finds a person's own message to the agent among the user messages (from the session's messages the page already holds): the feed reads it in their words, with who sent it. */ steers?: SteerLookup | undefined }) {
  const [open, setOpen] = useState(true), page = usePageVisible();
  const { state, items, ended, retry: retryRead } = useSessionActivity(id, page && open);
  const box = useRef<HTMLDivElement>(null), following = useRef(true), [behind, setBehind] = useState(false);
  const onScroll = useCallback(() => { const el = box.current;if (el === null) return;following.current = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK;if (following.current) setBehind(false); }, []);
  const toNewest = useCallback(() => { const el = box.current;if (el === null) return;el.scrollTop = el.scrollHeight;following.current = true;setBehind(false); }, []);
+ const hasUserMessage = items.some(item => item.kind === "message" && item.role === "user");
+ useEffect(() => { if (hasUserMessage) onUserMessage?.(); }, [hasUserMessage, onUserMessage]);
  useLayoutEffect(() => { if (items.length === 0) return;if (following.current) { const el = box.current;if (el !== null) el.scrollTop = el.scrollHeight; } else setBehind(true); }, [items]);
 
  if (state.load === "hidden") return null;
@@ -157,7 +161,7 @@ export function ActivityPanel({ id }: { id: string }) {
   {state.load === "unavailable" ? <p className="rv-muted">Live activity isn't on this Rovara Code yet.</p>
    : state.load === "loading" ? (state.trouble === "none" ? <p className="rv-muted">Loading the agent's activity.</p> : null)
    : items.length === 0 ? <p className="rv-muted" data-testid="activity-empty">{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</p>
-   : <div ref={box} className="rv-activity-log" role="log" aria-label="Agent activity" tabIndex={0} onScroll={onScroll} data-testid="activity-log">{items.map(item => <Item key={item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} critic={critics.has(item.operationId)} />)}</div>}
+   : <div ref={box} className="rv-activity-log" role="log" aria-label="Agent activity" tabIndex={0} onScroll={onScroll} data-testid="activity-log">{items.map(item => <Item key={item.operationId + ":" + String(item.sequence) + ":" + item.kind} item={item} steers={steers} critic={critics.has(item.operationId)} />)}</div>}
   {behind && <Button variant="quiet" onClick={toNewest}>Show newest</Button>}
   {state.trouble === "stopped" && <div role="alert" className="rv-activity-error"><p>Couldn't load what the agent is doing.</p><Button onClick={retryRead}>Try again</Button></div>}
   {state.load !== "unavailable" && <p className="rv-muted rv-activity-foot" data-testid="activity-state">{ended ? "The session has ended." : state.trouble === "retrying" ? "Couldn't reach Rovara for a moment. Trying again." : state.load === "ready" && state.trouble === "none" ? (page ? "Live. New steps appear within a few seconds." : "Paused while this tab is in the background.") : ""}</p>}

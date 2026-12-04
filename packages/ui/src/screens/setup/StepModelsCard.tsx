@@ -4,7 +4,7 @@
 // Every refusal shown is the server's own fixed sentence.
 import { Fragment, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AGENT_MODELS_PATH, STEP_GROUPS, priceText, readAgentModels, type AgentModelsRead } from "../../api/agent-models.js";
+import { AGENT_MODELS_PATH, ALSO_USED_FOR, STEP_GROUPS, priceText, readAgentModels, type AgentModelsRead } from "../../api/agent-models.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { Select } from "../../design/Select.js";
@@ -32,6 +32,9 @@ const W = STEP_MODELS_WORDS;
 const SAME = "@company";
 /** The two steps that sit under another step's picker: the same names as the project's How we work page. */
 const COMPANION_LABEL: Record<string, string> = { understand: "Understand", security_review: "Security review" };
+/** Code applies a model choice to a whole edit group (Understand with Plan, Code review with Security review): each picker of a group says so, and a save moves both. */
+const GROUP_PICKER_LABEL: Record<string, string> = { plan: "Plan", code_review: "Code review" };
+const alsoUsed = (stage: string): ReactNode => ALSO_USED_FOR[stage] === undefined ? null : <p style={{ margin: 0, color: "var(--rv-text-muted)", fontSize: "var(--rv-font-sm)" }} data-testid={`step-model-also-${stage}`}>Also used for {ALSO_USED_FOR[stage]}</p>;
 
 /** `compact` (G2's "Change a model" dialog): only the choices, no intro, no read-only notes for answers or design review. Every handler is the same. */
 export function StepModelsCard({ developerId, role, companyModel, orgId = "", compact = false }: { developerId: string; role: "owner" | "admin" | "member"; companyModel?: ReactNode; orgId?: string; compact?: boolean }) {
@@ -88,19 +91,21 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
    const stale = step.setting !== null && !data.offered.includes(step.setting) ? [{ value: step.setting, label: `${names(step.setting)} (no longer offered)`, disabled: true }] : [];
    return <Fragment key={group.stage}><li data-testid={`step-model-${group.stage}`}>
     {data.canChange
-     ? <Select label={group.label} value={step.setting ?? SAME} disabled={busy} onValueChange={value => { void change(group.stage, value); }}
+     ? <Select label={GROUP_PICKER_LABEL[group.stage] ?? group.label} value={step.setting ?? SAME} disabled={busy} onValueChange={value => { void change(group.stage, value); }}
         options={[{ value: SAME, label: defaultModelText(step.setting === null && !step.refused && runs?.model !== undefined ? names(runs.model) : null) }, ...data.offered.map(id => ({ value: id, label: names(id) })), ...stale]} />
-     : <p><b>{group.label}</b></p>}
+     : <p><b>{GROUP_PICKER_LABEL[group.stage] ?? group.label}</b></p>}
+    {alsoUsed(group.stage)}
     {!compact && <p><VisibleText text={current} /></p>}
     {data.canChange && step.setting !== null && <Button disabled={busy} onClick={() => { void change(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
     {(!compact || step.refused || runs === null || facts !== undefined) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
      : <>Runs on <VisibleText text={names(runs.model)} />{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
-    {results.filter(result => result.stage !== group.stage && (result.refused || result.effective?.model !== runs?.model)).map(result => <div key={result.stage} data-testid={`step-model-${result.stage}`}>
+    {results.filter(result => result.stage !== group.stage).map(result => <div key={result.stage} data-testid={`step-model-${result.stage}`}>
      {data.canChange
       ? <Select label={COMPANION_LABEL[result.stage] ?? result.stage} value={result.setting ?? SAME} disabled={busy} onValueChange={value => { void change(result.stage, value); }}
          options={[{ value: SAME, label: defaultModelText(result.setting === null && !result.refused && result.effective !== null ? names(result.effective.model) : null) }, ...data.offered.map(id => ({ value: id, label: names(id) })), ...(result.setting !== null && !data.offered.includes(result.setting) ? [{ value: result.setting, label: `${names(result.setting)} (no longer offered)`, disabled: true }] : [])]} />
       : <p><b>{COMPANION_LABEL[result.stage] ?? result.stage}</b></p>}
-     <p className="rv-muted">{result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <>Runs on <VisibleText text={names(result.effective.model)} />. {data.facts?.[result.effective.model]?.priceKnown === false ? W.priceUnknown : priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>
+     {alsoUsed(result.stage)}
+     {(!compact || result.refused || result.effective === null || data.facts?.[result.effective.model] !== undefined) && <p style={{ margin: 0, color: "var(--rv-text-muted)", fontSize: "var(--rv-font-sm)" }}>{result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <>Runs on <VisibleText text={names(result.effective.model)} />. {data.facts?.[result.effective.model]?.priceKnown === false ? W.priceUnknown : priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>}
     </div>)}
     {!compact && <p className="rv-muted">Serving source is checked when the task runs. Changes apply at the next model selection, not during a call.</p>}
    </li>{automatic}</Fragment>;

@@ -254,7 +254,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   </div>;
  return <>
   {!compact && !spending && <CompanyAiConnections>{payer}</CompanyAiConnections>}
-  {spending && <div className="rv-spend-body">{payer}{limit}</div>}
+  {spending && <div data-spend="body">{payer}{limit}</div>}
   {!spending && <StepModelsCard orgId={orgId} developerId={developerId} role={role} compact={compact} companyModel={<>
   {!compact && <p><VisibleText text={model.source === "install" ? defaultModelText(model.model) : `Your choice: ${model.model ?? "unavailable"}`} /></p>}
   {model.model !== null && !model.offered.includes(model.model) && <p role="status">{names(model.model)} is no longer offered for this work. Choose another model.</p>}
@@ -269,6 +269,6 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   </p> : model.source === "company" && model.canChange && <Button disabled={busy} onClick={() => { void save(true); }}>{BACK_TO_DEFAULT}</Button>}
   </>} />}
   {!spending && limit}
-  {spending ? <div className="rv-spend-footer">{actions}</div> : actions}
+  {spending ? <div data-spend="footer">{actions}</div> : actions}
  </>;
 }

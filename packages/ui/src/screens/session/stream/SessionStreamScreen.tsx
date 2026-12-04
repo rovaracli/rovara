@@ -11,6 +11,7 @@ import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
 import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
 import { useSessionIdentity } from "../../../api/session-safety.js";
+import { steerLookup, type SteerLookup } from "./steer-lines.js";
 import { hasPrFeedback } from "../../../api/pr-feedback.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
 import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
@@ -81,6 +82,7 @@ function SessionStream({ id }: { id: string }) {
  const scope = identity.data === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, id);
  const read = useSession(id, true, scope), session = read.isError ? undefined : read.data, ready = session !== undefined;
  const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
+ const steers = useMemo(() => steerLookup(timeline.messages, identity.data?.personId), [timeline.messages, identity.data]);
  const [connection, setConnection] = useState("connecting"), [decided, setDecided] = useState<DecidedWhile>();
  const activity = useSessionActivity(id, visible && ready), [panel, setPanel] = useRailPanel();
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
@@ -130,12 +132,12 @@ function SessionStream({ id }: { id: string }) {
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
     <ScrollArea.Autosize mah={wide ? "calc(100dvh - 48px)" : undefined} scrollbars="y" type="auto">
-     <SessionRail session={session} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
+     <SessionRail steers={steers} session={session} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
     </ScrollArea.Autosize>
    </Box>
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-    <StreamLog session={session} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    <StreamLog session={session} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     <div className="rv-stream-dock" data-testid="session-dock">
      {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
      <h2 className="rv-visually-hidden">What needs you</h2>
@@ -208,7 +210,7 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, approval
 }
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
-function StreamLog({ session, events, activity, loading, failed, onReload, decided }: { session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
+function StreamLog({ session, events, activity, loading, failed, onReload, decided, steers }: { steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
  const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
  // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
@@ -224,9 +226,9 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  const stoppedAt = session.status === "stopped" || session.status === "cancelled" ? shown.findLastIndex(event => isNowAtStage(event.text)) : -1;
  const lines = [
   ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} approvals={approvals} /> })),
-  ...groupActivity(activity, critics).map((entry, index) => entry.kind === "meta"
+  ...groupActivity(activity, critics, steers).map((entry, index) => entry.kind === "meta"
    ? { at: Date.parse(entry.items[0]!.at), order: index, key: "m:" + entry.operationId, node: <StreamMetaGroup key={"m:" + entry.operationId} items={entry.items} /> }
-   : { at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} /> }),
+   : { at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} /> }),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>
