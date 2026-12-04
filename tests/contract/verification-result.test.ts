@@ -4,6 +4,7 @@ import {
   TESTING_BLOCKED_REASONS, TESTING_CODE_REASONS, TESTING_COMMAND_MAX, TESTING_PARTIAL_REASONS, TESTING_REASONS, TESTING_REASON_TEXT, TESTING_RESULTS, TESTING_RESULT_LABELS, TESTING_ROWS_MAX,
   TestingRowSchema, TestingViewSchema, testingSummary,
 } from "@agentx/contracts";
+import { TESTING_WHAT_MAX } from "../../packages/contracts/src/verification-result.js";
 import { BROWSER_RUNNER_WORDS } from "../../packages/contracts/src/browser-runner-words.js";
 
 const row = (over: Record<string, unknown> = {}) => ({ label: "unit", command: "pytest -q", status: "passed", ...over });
@@ -45,6 +46,15 @@ describe("browser_runner_missing (BROWSER-SKIP-HONESTY, Code 256abf700): browser
 });
 
 describe("TestingRowSchema", () => {
+  it("reads a row's optional plain-words `what`: a row without it (Code before it sent one) is still read, and it stays a bounded single line", () => {
+    expect(TestingRowSchema.safeParse(row()).success).toBe(true);
+    expect(TestingRowSchema.safeParse(row({ what: "Looks for the text Beta check in README.md" })).success).toBe(true);
+    expect(TestingViewSchema.safeParse(view({ rows: [row({ what: "Looks for the text x in README.md" }), row({ label: "other" })] })).success).toBe(true);
+    expect(TestingRowSchema.safeParse(row({ what: "x".repeat(TESTING_WHAT_MAX) })).success).toBe(true);
+    expect(TestingRowSchema.safeParse(row({ what: "x".repeat(TESTING_WHAT_MAX + 1) })).success).toBe(false);
+    expect(TestingRowSchema.safeParse(row({ what: "one\ntwo" })).success).toBe(false);
+    expect(TestingRowSchema.safeParse(row({ what: 7 })).success).toBe(false);
+  });
   it("accepts a row per status with its own kind of reason", () => {
     expect(TestingRowSchema.safeParse(row({ passedTests: 37 })).success).toBe(true);
     expect(TestingRowSchema.safeParse(row({ status: "failed" })).success).toBe(true);

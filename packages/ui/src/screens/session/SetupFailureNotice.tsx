@@ -1,4 +1,4 @@
-// The step that stopped the task's own setup, near the top of the task page: "Project setup failed at step 9: `uv sync`, exit 2", and the scrubbed end of the step's output in an expandable block. Everything shown is
+// The step that stopped the task's own setup, near the top of the task page: "Project setup failed at step 9: `uv sync` (exit code 2)", and the scrubbed end of the step's output in an expandable block. Everything shown is
 // Code's own (redacted there); here it is drawn as text only, with control characters made visible.
 import { createContext, useContext, type MouseEvent } from "react";
 import { Alert, Code, Text } from "@mantine/core";

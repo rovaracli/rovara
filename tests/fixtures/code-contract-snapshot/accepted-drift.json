@@ -125,7 +125,6 @@
       "decision-cards.ts#DecisionCardIdSchema (root) pattern: Cloud's pattern is \"^(?:approve_plan|approve_requirements|approve_design|merge|answer_question|choose_checks|approve_dependency|approve_e2e_plan|review_feedback|autofix_ask|approve_setting|approve_spend|approve_test_env|confirm_env_change|spec_choice|fix_setup|setup_host|second_review_notice|approve_fixture_set|approve_request):[A-Za-z0-9_-]{1,150}$\"; Code's is \"^[a-z][a-z0-9_]{0,39}:[A-Za-z0-9_-]{1,150}$\"",
       "developer-tasks.ts#DeveloperTaskViewSchema mergeTracking[].syncs.count limit: Code allows up to 10; Cloud allows 4",
       "developer-tasks.ts#DeveloperTaskViewSchema runEstimate.updatedAfterPlanning unknown-field: Code sends \"updatedAfterPlanning\"; Cloud's object is strict and does not list it",
-      "developer-tasks.ts#DeveloperTaskViewSchema testing.rows[].what unknown-field: Code sends \"what\"; Cloud's object is strict and does not list it",
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.checkPolicy.required[].command.secretNames unknown-field: Code sends \"secretNames\"; Cloud's object is strict and does not list it",
       "setup-agent-web.ts#SetupJournalReplySchema entries[].repo unknown-field: Code sends \"repo\"; Cloud's object is strict and does not list it"
     ]

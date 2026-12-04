@@ -98,7 +98,7 @@ function SessionStream({ id }: { id: string }) {
   return () => { clearInterval(lines);clearInterval(whole); };
  }, [visible, active, id, query]);
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
- const setup = useTaskSetup({ status: read.data?.status, createdAt: read.data?.createdAt, readFailed: read.isError, visible, refresh: refreshSetup });
+ const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
