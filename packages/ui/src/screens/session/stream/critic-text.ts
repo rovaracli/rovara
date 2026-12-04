@@ -52,9 +52,23 @@ const lookingCommand = (tool: string, args: string): boolean => {
   if (command === undefined || command === "" || SHELL_SYNTAX.test(command) || ACTING_OPTION.test(command)) return false;
   return LOOKING_PROGRAMS.has(command.split(/\s+/u)[0]!);
 };
+/** The words for a look-up that matched nothing. */
+export const NOTHING_FOUND_WORDS = "Nothing found";
+/** How the shell tool ends a result that exited non-zero: its output (or "(no output)"), then "Command exited with code N" as the last line. */
+const EXIT_LINE = /(?:^|\n)[ \t]*(?:Command exited with code|Exit code|exit code|exit status)[ \t:]+(\d+)[ \t]*$/u;
+/**
+ * A search that matched nothing (G1204-115): `grep`, `rg`, `find` and the like exit 1 with no output when they find nothing, which is an answer and not a failure. Only when the command is the strict
+ * one-plain-read-only-command check above, the exit code is exactly 1, and there is no output at all (any error text, even a warning, or any other code stays a failure).
+ */
+export const isNothingFound = (tool: string, result: string, args = ""): boolean => {
+  const exit = EXIT_LINE.exec(result);
+  if (exit === null || exit[1] !== "1") return false;
+  const output = result.slice(0, exit.index).trim();
+  return (output === "" || output === "(no output)") && lookingCommand(tool, args);
+};
 /** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
 export const isNotFoundMiss = (tool: string, result: string, args = ""): boolean =>
-  INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result)) || (MISSING.test(result) && !PROGRAM_MISSING.test(result) && lookingCommand(tool, args));
+  isNothingFound(tool, result, args) || INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result)) || (MISSING.test(result) && !PROGRAM_MISSING.test(result) && lookingCommand(tool, args));
 const UNKNOWN_TOOL = /^\s*(?:Error:\s*)?Tool\s+\S+\s+not found\b/iu;
 const BAD_ARGUMENTS = /\bvalidation failed\b|\bvalidation error\b|\binvalid (?:arguments|parameters|input)\b/iu;
 /**

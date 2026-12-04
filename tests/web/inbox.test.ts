@@ -152,6 +152,12 @@ it("shows an Inbox link with the unread count in the nav when Code has an inbox"
  expect(f.inboxCalls().map(call => call.path)).toContain("/v1/app/inbox?limit=1");f.close();
 });
 
+it("G1204-114: the Inbox number has its words as a visible chip on the page, the same words the badge carries as its name", async () => {
+ const f = mount({ path: "/app/inbox", inbox: () => ({ status: 200, body: { items: [item(1)], unread: 3 } }) });
+ const chip = await screen.findByTestId("inbox-count-label");expect(chip.textContent).toBe("3 unread updates");
+ expect(screen.getByTestId("inbox-badge").getAttribute("aria-label")).toBe(chip.textContent);expect(screen.getByTestId("inbox-badge").getAttribute("role")).toBe("img");f.close();
+});
+
 it("shows the link with no number when nothing is unread", async () => {
  const f = mount({ path: "/app", inbox: () => ({ status: 200, body: { items: [], unread: 0 } }) });
  await screen.findByRole("link", { name: "Inbox, 0 unread" });expect(screen.getByTestId("inbox-badge").textContent).toBe("");f.close();
