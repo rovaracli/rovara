@@ -1,5 +1,5 @@
 import { logResponseShapeFailure } from "../../ui/src/api/response-shape.js";
-import { AppMeResponseReaderSchema, INVITE_LINK_TOKEN, RealtimeTokenResponseReaderSchema, SessionIdSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, DECISION_FOCUS_PARAM, DecisionCardIdSchema, INVITE_LINK_TOKEN, RealtimeTokenResponseReaderSchema, SessionIdSchema } from "@agentx/contracts/web";
 import type { ApiRequest, ApiResponse, AppHost, RealtimeSocket } from "@agentx/ui";
 import { ApiError, createApiClient, SIGN_IN_REPEAT_GUARD_MS } from "@agentx/ui";
 import { safeExternalUrl, isGithubAuthorizeUrl, isGithubInstallationUrl, isLinearAuthorizeUrl, isLinearLinkUrl, isSlackAuthorizeUrl } from "../../ui/src/text/links.js";
@@ -21,10 +21,20 @@ function apiPath(path: string): string {
  if (!pathname.startsWith("/v1/app/") || /[\p{Cc}\p{Cf}\\#]/u.test(path) || /%2e|%2f|%5c/i.test(pathname) || pathname.includes("//") || pathname.split("/").some(part => part === "." || part === "..")) throw new Error("Invalid app request path.");
  return "/v1/web/" + path.slice("/v1/app/".length);
 }
+/** A task or session page may carry one decision card to focus (`?decision=<card>`, as OpenTaskScreen and decision links write it), and nothing else. */
+function focusQueryOk(query: string): boolean {
+ if (query === "") return true;
+ const prefix = "?" + DECISION_FOCUS_PARAM + "=";
+ if (!query.startsWith(prefix)) return false;
+ let card: string;
+ try { card = decodeURIComponent(query.slice(prefix.length)); } catch { return false; }
+ return DecisionCardIdSchema.safeParse(card).success && prefix + encodeURIComponent(card) === query;
+}
 function returnPath(value: string): string {
  const path = value.split("#", 1)[0]!;
- if (path.startsWith("/s/") && SessionIdSchema.safeParse(path.slice(3)).success) return path;
- if (path.startsWith("/t/") && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(path.slice(3))) return path;
+ const pathname = path.split("?", 1)[0]!, query = path.slice(pathname.length);
+ if (pathname.startsWith("/s/") && SessionIdSchema.safeParse(pathname.slice(3)).success && focusQueryOk(query)) return path;
+ if (pathname.startsWith("/t/") && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(pathname.slice(3)) && focusQueryOk(query)) return path;
  return /^\/app(?:\/[A-Za-z0-9._~%/-]*)?(?:\?[A-Za-z0-9._~%=&-]*)?$/.test(path) && !path.includes("..") && !path.includes("//") && !/%2e|%2f|%5c/i.test(path) && !path.split("?", 1)[0]!.split("/").includes(".") ? path : "/app";
 }
 /**
