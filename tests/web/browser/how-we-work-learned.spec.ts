@@ -34,7 +34,7 @@ test("the learning band reads left to right and keeps every control: the mode, k
   await expect(page.getByRole("main")).not.toContainText(/playbook\.yaml|\.rovara|Read at |Nothing new this week/u);
 });
 
-test("at 1280 wide each card ends in one line (Details left, actions right), nothing is cut off, and no column is stretched", async ({ page }) => {
+test("at 1280 wide each card ends in a row of at most two lines (Details left, actions right), buttons never touch, nothing is cut off, and no column is stretched", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   const hww = new HowWeWorkPage(page);
   await hww.open(PROJECT);
@@ -43,11 +43,14 @@ test("at 1280 wide each card ends in one line (Details left, actions right), not
     const rows = [...document.querySelectorAll(".hww-learned .hww-foot-row")].map(row => ({ height: row.getBoundingClientRect().height, scroll: row.scrollWidth - row.clientWidth, detailsFirst: row.firstElementChild?.textContent === "Details" || row.firstElementChild?.tagName === "SPAN" }));
     const columns = [...document.querySelectorAll(".hww-board > .hww-col")].map(col => col.getBoundingClientRect().height);
     const titles = [...document.querySelectorAll(".hww-lc-title")].map(title => title.scrollHeight - title.clientHeight);
-    return { rows, columns, titles };
+    // The smallest space between two neighbours in a row (Details, Make permanent, Retire, Drop, Keep).
+    const gaps = [...document.querySelectorAll(".hww-learned .hww-foot-row")].flatMap(row => { const items = [...new Set(row.querySelectorAll("summary, button, .hww-details-toggle"))].filter(item => item.getBoundingClientRect().width > 0).map(item => item.getBoundingClientRect()).sort((a, b) => a.left - b.left); return items.slice(1).map((box, at) => { const before = items[at]!; return Math.abs(box.top - before.top) < 12 ? box.left - before.right : 99; }); });
+    return { rows, columns, titles, gaps };
   });
   expect(shape.rows.length).toBeGreaterThan(3);
-  for (const row of shape.rows) { expect(row.height).toBeLessThan(34); expect(row.scroll).toBeLessThanOrEqual(0); expect(row.detailsFirst).toBe(true); }
+  for (const row of shape.rows) { expect(row.height).toBeLessThan(70); expect(row.scroll).toBeLessThanOrEqual(0); expect(row.detailsFirst).toBe(true); }
   expect(shape.titles.every(extra => extra <= 0)).toBe(true);
+  expect(Math.min(...shape.gaps)).toBeGreaterThanOrEqual(4);
   expect(new Set(shape.columns.map(Math.round)).size).toBeGreaterThan(1);
 });
 

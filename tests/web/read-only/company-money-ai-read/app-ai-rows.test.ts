@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// AI-STORES V3-5: "AI for this app" rows and editor on the live page: the project's other providers are listed and removable by name, and a company limit that is reached
+// AI-STORES V3-5: "AI your app uses (for testing)" rows and editor on the live page: the project's other providers are listed and removable by name, and a company limit that is reached
 // is said on the row and in the editor. Reads only (the page draws what Cloud answers).
 import { beforeEach, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';

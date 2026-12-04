@@ -122,7 +122,7 @@ export const LOOK_DENSITY = {
   compact: { rowY: 10, rowYDense: 5, card: 16, gap: 20, controlH: 36, font: { lg: 16, xl: 20, xxl: 24, title: 20 } },
 } as const;
 export type Density = keyof typeof LOOK_DENSITY;
-export const LOOK_SHAPE = { radius: { sm: 6, md: 8, lg: 10 }, fontXs: 12, fontSm: 12, fontMd: 14, fontTitle: 'Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', motionFastMs: 150, touchMinPx: 48 } as const;
+export const LOOK_SHAPE = { radius: { sm: 6, md: 8, lg: 10 }, fontXs: 13, fontSm: 13, fontMd: 14, fontTitle: 'Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', motionFastMs: 150, touchMinPx: 48 } as const;
 const kebab = (key: string): string => key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 function colors(theme: "light" | "dark"): string {
  const effects = LOOK_EFFECTS[theme];
@@ -135,7 +135,7 @@ function density(name: Density): string {
 const ROOT = ':root[data-look="v2"]';
 /** The v2 sheet. Append it AFTER tokensCss(); it changes nothing until `data-look="v2"` is on the root. */
 export function lookV2Css(): string {
- const shape = `--rv-radius-sm:${String(LOOK_SHAPE.radius.sm)}px;--rv-radius-md:${String(LOOK_SHAPE.radius.md)}px;--rv-radius-lg:${String(LOOK_SHAPE.radius.lg)}px;--rv-radius-card:var(--rv-radius-md);--rv-motion-fast:${String(LOOK_SHAPE.motionFastMs)}ms;--rv-font-xs:${String(LOOK_SHAPE.fontXs)}px;--rv-font-title:${LOOK_SHAPE.fontTitle};--rv-font-ui:${LOOK_SHAPE.fontTitle};--rv-font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;--rv-font-sm:12px;--rv-font-md:14px;--rv-reading-width:760px;--rv-table-width:1200px;--rv-table-row-h:48px;${[4, 8, 12, 16, 24, 32, 48].map((value, index) => `--rv-space-${String(index + 1)}:${String(value)}px;`).join("")}--rv-touch-min:0px;--rv-control-size:max(var(--rv-control-h),var(--rv-touch-min));--rv-focus-offset:2px;`;
+ const shape = `--rv-radius-sm:${String(LOOK_SHAPE.radius.sm)}px;--rv-radius-md:${String(LOOK_SHAPE.radius.md)}px;--rv-radius-lg:${String(LOOK_SHAPE.radius.lg)}px;--rv-radius-card:var(--rv-radius-md);--rv-motion-fast:${String(LOOK_SHAPE.motionFastMs)}ms;--rv-font-xs:${String(LOOK_SHAPE.fontXs)}px;--rv-font-title:${LOOK_SHAPE.fontTitle};--rv-font-ui:${LOOK_SHAPE.fontTitle};--rv-font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;--rv-font-sm:13px;--rv-font-md:14px;--rv-reading-width:760px;--rv-table-width:1200px;--rv-table-row-h:48px;${[4, 8, 12, 16, 24, 32, 48].map((value, index) => `--rv-space-${String(index + 1)}:${String(value)}px;`).join("")}--rv-touch-min:0px;--rv-control-size:max(var(--rv-control-h),var(--rv-touch-min));--rv-focus-offset:2px;`;
  return `${ROOT}{${colors("light")}${shape}${density("comfortable")}}`
   + `@media (prefers-color-scheme: dark){${ROOT}:not([data-theme="light"]){${colors("dark")}}}`
   + `${ROOT}[data-theme="dark"]{${colors("dark")}}`

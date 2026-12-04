@@ -21,7 +21,7 @@
 .rv-qp .rv-table-v2 td:nth-child(3){width:1%;min-width:72px;padding-left:0;text-align:right;color:var(--rv-text-muted);font-size:var(--rv-font-md)}
 .rv-qp .rv-table-v2 tbody tr:last-child td{border-bottom:0}
 .rv-qp-row{display:block;width:100%;min-width:0;min-height:var(--rv-control-size,36px);padding:0;border:0;background:none;color:var(--rv-text);font:inherit;text-align:left;cursor:pointer}
-.rv-qp-row strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--rv-font-md);font-weight:400;line-height:1.4}
+.rv-qp-row strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:break-word;word-break:normal;font-size:var(--rv-font-md);font-weight:400;line-height:1.4}
 .rv-qp-row small{display:flex;min-width:0;font-size:var(--rv-font-md);font-weight:400;line-height:1.4;color:var(--rv-text-muted)}
 .rv-qp-proj{display:none}
 .rv-qp-detail{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

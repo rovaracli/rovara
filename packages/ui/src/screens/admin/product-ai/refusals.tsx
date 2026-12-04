@@ -1,4 +1,4 @@
-// "AI for this app": the five refusals, each with its own plain message (AI-SETTINGS-BUILD-1202). Cloud answers a fixed machine word beside its sentence
+// "AI your app uses (for testing)": the five refusals, each with its own plain message (AI-SETTINGS-BUILD-1202). Cloud answers a fixed machine word beside its sentence
 // (`error.reason`); this page turns each into: what happened, numbered steps, who can fix it, "Nothing was saved", and one button for the next step.
 import { Alert, Anchor, Button, Group, List, Stack, Text } from "@mantine/core";
 import type { ProviderId } from "./providers.js";

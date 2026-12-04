@@ -11,13 +11,13 @@ import { accessEndedCode, servedReadState } from "../../api/served-read.js";
 import { StaleReads } from "../work/StaleReads.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
-import { HeldState } from "../../design/HeldState.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { VisuallyHidden } from "../../design/VisuallyHidden.js";
 import { QueueLayout, ErrorBlock, QuietNote, readFailureTodo, readFailureWords, shortAge, updatedWords } from "../work/queue-preview.js";
 import { InboxAttentionSection, InboxPeek, useInboxAttention } from "./InboxAttention.js";
+import { withoutKindWord } from "../../text/engine-words.js";
 import "./inbox-preview.css";
 import "../work/work-preview.css";
 
@@ -51,10 +51,9 @@ function InboxPreviewContent() {
  const noticesFailed = notices.isError;
  const { needsCount, tasks, now, selected, attention } = state;
  const updated = tasks.isSuccess && tasks.failureCount === 0 && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
- const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item" : "items"} shown that ${needsCount === 1 ? "needs" : "need"} you` : "", noticesFailed ? "" : updated, fresh && unread > 0 ? `${String(unread)} unread` : ""].filter(part => part !== "").join(" · ");
+ const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item needs" : "items need"} you` : "", noticesFailed ? "" : updated, fresh && unread > 0 ? `${String(unread)} unread ${unread === 1 ? "update" : "updates"}` : ""].filter(part => part !== "").join(" · ");
  const heading = <div className="rv-qp-heading">
    <PageHeader title="Inbox" actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
-   {attention.length > 0 && !tasks.isError && !state.decisions.isError && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is everything that needs you.</span></p>}
  </div>;
  return <QueueLayout page="inbox" heading={heading} detailOpen={selected !== undefined}
   preview={selected === undefined ? null : <InboxPeek state={state} />}>
@@ -77,7 +76,7 @@ function InboxPreviewContent() {
    {keptInbox.data !== undefined && items.length > 0 && <section className="rv-qp-updates"><h2>Updates</h2><Paper component="ol" withBorder className="rv-qp-update-list" aria-label="Inbox">{items.map(item => <li key={item.id} className="rv-qp-update" data-read={item.read ? "true" : "false"} data-testid="inbox-row">
     <Link to={item.open} onClick={() => { if (!item.read) markOne(item.id); }}>
      <span className="rv-qp-update-dot" aria-hidden="true" />
-     <span className="rv-qp-update-main"><b><VisibleText text={item.title} /></b><small>{kindWords(item.kind)} · <VisibleText text={item.status} /></small></span>
+     <span className="rv-qp-update-main"><b><VisibleText text={item.title} /></b><small>{kindWords(item.kind)} · <VisibleText text={withoutKindWord(kindWords(item.kind), item.status)} /></small></span>
      <time dateTime={item.at}>{!item.read && <VisuallyHidden>Unread. </VisuallyHidden>}{shortAge(item.at, now)}</time>
     </Link>
    </li>)}</Paper></section>}

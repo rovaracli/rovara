@@ -106,7 +106,7 @@ function OpenProject({ onOpen }: { onOpen: (project: string) => void }) {
 
 const Legend = () => <Group gap="lg" aria-label="Legend" mt="xs"><Group gap={4}><Status state={{ connected: true }} withWord /></Group><Group gap={4}><Status state={{ connected: true, refusedAt: 0 }} withWord /><Text size="sm" c="dimmed">(needs a new key)</Text></Group><Group gap={4}><Status state={{ connected: false }} withWord /></Group><Text size="sm" c="dimmed">One project can use several providers at once.</Text></Group>;
 
-/** AI for this app: one row per project in your side menu, with all seven providers at a glance; projects the report knows but your menu does not are listed apart, with the reason. */
+/** AI your app uses (for testing): one row per project in your side menu, with all seven providers at a glance; projects the report knows but your menu does not are listed apart, with the reason. */
 export function ProductAiKeysReadScreen() {
  const [params] = useSearchParams();
  const given = params.get('project')?.trim() ?? '';
@@ -136,7 +136,7 @@ export function ProductAiKeysReadScreen() {
  const shown = open !== undefined && (menu.includes(open.name) || others.includes(open.name));
  const description = freshFacts(list) === undefined || nav === undefined ? undefined : [`${String(menu.length)} ${menu.length === 1 ? 'project' : 'projects'}`, ...(allRead ? [`${String(withProvider)} with a provider`, ...(attention > 0 ? [`${String(attention)} needs attention`] : [])] : []), ...(stale ? [] : [`Read from Rovara ${readTime(list.dataUpdatedAt)}`])].join(' · ');
  return <>
-  <PageHeader title="AI for this app" breadcrumbs={[{ label: 'Company', href: '/app/admin' }]} {...(description === undefined ? {} : { description })} focusOnMount />
+  <PageHeader title="AI your app uses (for testing)" breadcrumbs={[{ label: 'Company', href: '/app/admin' }]} {...(description === undefined ? {} : { description })} focusOnMount />
   <ReadSurface reads={[list, ...reads, ...otherReads]}>
   <ReadState read={list} label="Product keys">{() => <Stack gap="md">
    <Text size="sm" c="dimmed">Your app uses this when it calls AI while Rovara runs or tests it. Each project connects its own provider. Rovara's coding keys are never used here. Keys are write-only: Rovara uses them but never shows them. The AI Rovara uses to write and review code is under <Link to="/app/admin/ai-spending">AI</Link>.</Text>

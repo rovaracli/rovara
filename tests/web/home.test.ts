@@ -19,9 +19,9 @@ const cards = [
  { cardId: "plan:first", kind: "plan", reason: "The plan waits for your review.", title: "Review the duplicate-refund fix", sessionId, at: "2026-10-23T12:00:00.000Z", buttons: [{ label: "Dismiss", action: "dismiss" }, { label: "Start", action: "start" }] },
  { cardId: "failure:second", kind: "failure", reason: "Verification failed.", buttons: [], title: "<img src=x onerror=alert(1)>", at: "2026-10-23T13:00:00.000Z" },
 ];
-function setup(body: unknown = HomeResponseSchema.parse({ cards, total: cards.length }), theme: "light" | "dark" = "light", initialStatus = 200, send?: (request: ApiRequest) => Promise<ApiResponse>) {
+function setup(body: unknown = HomeResponseSchema.parse({ cards, total: cards.length }), theme: "light" | "dark" = "light", initialStatus = 200, send?: (request: ApiRequest) => Promise<ApiResponse>, sessionsStatus = 200) {
  let value = body, status = initialStatus;
- const f = fakeHost(async request => request.path === "/v1/app/home" ? { status, body: value } : request.path === "/v1/app/decisions" ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : send && request.method !== "GET" ? send(request) : { status: 200, body: { notices: [], next: "settled" } });
+ const f = fakeHost(async request => request.path === "/v1/app/home" ? { status, body: value } : request.path === "/v1/app/sessions" ? { status: sessionsStatus, body: sessionsStatus === 200 ? { tasks: [] } : { error: { code: "FORBIDDEN", message: "Read refused." } } } : request.path === "/v1/app/decisions" ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : send && request.method !== "GET" ? send(request) : { status: 200, body: { notices: [], next: "settled" } });
  const query = createQueryClient();
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(Announcer, { children: h(HomeScreen, {}) }) }) }) }), { theme });
  return { ...f, ...ui, query, answer(next: unknown, code = 200) { value = next;status = code; }, close() { ui.unmount();query.clear(); } };
@@ -29,7 +29,7 @@ function setup(body: unknown = HomeResponseSchema.parse({ cards, total: cards.le
 it("keeps server ranking, renders safe titles and uses the actual session identity", async () => {
  const f = setup();await screen.findByText("2 things need you");
  expect(screen.getAllByRole("heading", { level: 2 }).map(el => el.textContent)).toEqual(["Review the duplicate-refund fix", "<img src=x onerror=alert(1)>"]);
- expect(f.container.querySelector("img")).toBeNull();expect(screen.getByRole("link", { name: "Open session: Review the duplicate-refund fix" }).getAttribute("href")).toBe("/s/" + sessionId);expect(f.container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-23T12:00:00.000Z");f.close();
+ expect(f.container.querySelector("img")).toBeNull();expect(screen.getByRole("link", { name: "Open task: Review the duplicate-refund fix" }).getAttribute("href")).toBe("/s/" + sessionId);expect(f.container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-23T12:00:00.000Z");f.close();
 });
 it("hides unsupported writes rather than guessing destinations or permissions", async () => {
  const f = setup();await screen.findByText("2 things need you");expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
@@ -129,5 +129,19 @@ it("shows a suggested-rules card with its title and reason, and Review is an int
  const href = "https://cell.example/app/projects/payments?tab=how-we-work";
  const f = setup({ cards: [{ cardId: "rule_suggestion:abc123", kind: "rule_suggestion", title: "Suggested rules for \u201cpayments\u201d", reason: "2 suggested rules to review in \u201cpayments\u201d", at: "2026-10-29T12:00:00.000Z", buttons: [{ action: "open", label: "Review", method: "GET", href }] }], total: 1 });
  expect(await screen.findByRole("heading", { level: 2, name: "Suggested rules for \u201cpayments\u201d" })).toBeTruthy();expect(screen.getByText("2 suggested rules to review in \u201cpayments\u201d")).toBeTruthy();
- const review = screen.getByRole("link", { name: "Review" });expect(review.getAttribute("href")).toBe("/app/projects/payments?tab=how-we-work");expect(screen.queryByRole("link", { name: /Open session/u })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
+ const review = screen.getByRole("link", { name: "Review" });expect(review.getAttribute("href")).toBe("/app/projects/payments?tab=how-we-work");expect(screen.queryByRole("link", { name: /Open task/u })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
+});
+
+it("a task list that cannot be read is said, and Home does not claim that nothing needs you", async () => {
+ const f = setup({ cards: [], total: 0 });await screen.findByRole("heading", { name: "Nothing needs you right now" });f.close();
+ const g = setup({ cards: [], total: 0 }, "light", 200, undefined, 403);
+ expect(await screen.findByTestId("tasks-load-error")).toBeTruthy();
+ expect(screen.queryByRole("heading", { name: "Nothing needs you right now" })).toBeNull();
+ expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();g.close();
+});
+
+it("says when the lessons read failed, with a way to reload, and does not call it an all-clear", async () => {
+ const f = setup({ cards: [], total: 0 });
+ expect(await screen.findByTestId("lessons-load-note")).toBeTruthy();
+ expect(screen.getByRole("button", { name: "Reload lessons" })).toBeTruthy();f.close();
 });

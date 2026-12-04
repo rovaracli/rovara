@@ -89,7 +89,7 @@ export const WORDS = {
  repo: "Repository", status: "Status", detail: "Detail", action: "Install script",
  notSetUp: (canEdit: boolean) => canEdit ? "No saved setup yet. Use Add install script to save one." : "No saved setup yet. A project admin can add one.",
  view: "View install script", edit: "Edit install script", add: "Add install script",
- detailSaved: (revision: number, lines: number, checks: number) => `Revision ${String(revision)}. ${plural(lines, "install line", "install lines")}, ${plural(checks, "check", "checks")}.`,
+ detailSaved: (revision: number, lines: number, checks: number) => `Revision ${String(revision)}. ${plural(lines, "install line", "install lines")} and ${plural(checks, "check", "checks")} saved with this script.${checks === 0 ? " The checks tasks run are listed in How we work." : ""}`,
  drawerTitle: (repo: string) => `Install script: ${repo}`,
  label: "One command per line, run in this order", noLines: "No install lines are saved.",
  memberNote: "A project admin can change this.",

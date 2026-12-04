@@ -9,9 +9,13 @@ import { lessonsOff, notServed, useLessonInbox } from "../../api/learned-read.js
 import { setupChecklistKey, useSetupChecklistReads } from "../../api/setup-checklist-read.js";
 import { checklistProgress } from "../../api/setup-checklist.js";
 import { useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
+import { useHome, type ReadHomeCard } from "../../api/home.js";
+import { needsYouOf } from "../../api/needs-you.js";
+import { plainEngineText } from "../../text/engine-words.js";
 import { servedReadState } from "../../api/served-read.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
+import { safeAppPath } from "../../text/links.js";
 import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
@@ -24,9 +28,15 @@ type Tab = "needs" | "waiting" | "setup";
 export interface AttentionItem { detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string }
 const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
 
+/** A Home card that is not about one of the person's listed tasks, as an item of the list: its words, the project of the task it names when the task list has it, and where its Open button goes. */
+function cardItem(card: ReadHomeCard, tasks: readonly { sessionId: string | undefined; project: string }[]): AttentionItem {
+ const open = card.buttons.find(button => button.action === "open" && button.href !== undefined), target = open?.href === undefined ? undefined : new URL(open.href).pathname;
+ const project = tasks.find(task => task.sessionId !== undefined && task.sessionId === card.sessionId)?.project ?? "";
+ return { detail: plainEngineText(card.reason), next: undefined, id: "card:" + card.cardId, title: card.title, project, status: "Needs you", summary: plainEngineText(card.reason), at: card.at, work: undefined, href: target !== undefined && safeAppPath(target) ? target : card.sessionId !== undefined ? paths.session(card.sessionId) : paths.home };
+}
 /** Attention is a bounded projection of current personal reads, never a company-wide queue or an all-clear. The preview only navigates. */
 export function useInboxAttention(noticesFailed: boolean) {
- const tasks = useWorkTasks(), decisions = useDecisions(), lessons = useLessonInbox(), host = useAppHost(), now = useNow();
+ const tasks = useWorkTasks(), decisions = useDecisions(), lessons = useLessonInbox(), home = useHome(), host = useAppHost(), now = useNow();
  const api = useMemo(() => createReadClient(host), [host]), setup = useSetupChecklistReads();
  const nav = useQuery({ queryKey: ["nav"], retry: false, queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema) });
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptLessons = servedReadState(lessons), keptNav = servedReadState(nav);
@@ -39,18 +49,22 @@ export function useInboxAttention(noticesFailed: boolean) {
  const rows = useMemo(() => keptTasks.data !== undefined ? workRows(keptTasks.data, keptDecisions.data ?? [], new Date()) : [], [keptTasks.data, keptDecisions.data]);
  const needs = keptDecisions.data !== undefined ? rows.filter(row => row.group === "you") : [];
  const waiting = keptDecisions.data !== undefined ? rows.filter(row => row.group === "others") : [];
- const batches = keptLessons.data?.state === "on" ? keptLessons.data.batches : [];
+ const batches = useMemo(() => (keptLessons.data?.state === "on" ? keptLessons.data.batches : []), [keptLessons.data]);
+ // The same list Home and the sidebar badge count (api/needs-you.ts): Code's own Home cards about something that is not one of these tasks, and the cards Code's Home counted but did not send, are part of "Needs you" too.
+ const unified = useMemo(() => needsYouOf({ tasks: keptTasks.data ?? [], decisions: keptDecisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0, batches, now: new Date() }), [keptTasks.data, keptDecisions.data, home.data, home.isError, batches]);
  const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 && checklistProgress(servedReadState(read).data!).next !== undefined ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
- const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: row.decision?.card.question ?? row.task.workflow?.blockReason ?? row.line, at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
+ const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? row.task.workflow?.blockReason ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
 
  const many = new Set(rows.map(row => row.project)).size > 1;
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : needs).map(toItem);
- if (tab === "needs") for (const batch of batches) attention.push({ detail: `${String(batch.lessons.length)} lessons shown · Read the proposed lessons in Work`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${String(batch.lessons.length)} lessons shown`, summary: "Read the proposed lessons in Work.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
+ if (tab === "needs") for (const card of unified.cards) attention.push(cardItem(card, keptTasks.data ?? []));
+ if (tab === "needs" && unified.hidden > 0) attention.push({ detail: `${String(unified.hidden)} more waiting for you, shown in Home`, next: undefined, id: "home-more", title: `${String(unified.hidden)} more ${unified.hidden === 1 ? "item" : "items"} waiting`, project: "", status: "Needs you", summary: "Home lists what Rovara could not show here.", at: "", work: undefined, href: paths.home });
+ if (tab === "needs") for (const batch of batches) attention.push({ detail: `${lessonCount(batch.lessons.length)} proposed · Open them in Work to keep or drop each one`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${lessonCount(batch.lessons.length)} proposed`, summary: "Open them in Work to keep or drop each one.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
  const selected = attention.find(row => row.id === selectedId);
- const pending = tasks.isPending || decisions.isPending || lessons.isPending;
+ const pending = tasks.isPending || decisions.isPending || lessons.isPending || home.isPending;
  // A count is shown only when the reads behind it are current; otherwise the tab says it was not fully checked, never "0".
- const checked = currentTasks && currentDecisions && lessons.isSuccess && lessons.failureCount === 0 && !noticesFailed;
- const needsCount = checked ? needs.length + batches.length : undefined, waitingCount = currentTasks && currentDecisions ? waiting.length : undefined;
+ const checked = currentTasks && currentDecisions && lessons.isSuccess && lessons.failureCount === 0 && home.isSuccess && home.failureCount === 0 && !noticesFailed;
+ const needsCount = checked ? unified.count : undefined, waitingCount = currentTasks && currentDecisions ? waiting.length : undefined;
  const setupCount = navFresh && projects.length > 0 && checks.every(read => read.isSuccess && read.failureCount === 0) ? unfinished.length : undefined;
  const tabs: QueueTab[] = [
   { key: "needs", label: "Needs you", count: needsCount !== undefined ? String(needsCount) : pending || tasks.isError || decisions.isError ? undefined : "not fully checked" },
@@ -59,13 +73,13 @@ export function useInboxAttention(noticesFailed: boolean) {
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, unfinished, update, now, needsCount, params, setParams };
+ return { retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, unfinished, update, now, needsCount, params, setParams };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
 export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
- const { tasks, decisions, lessons, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, unfinished, update, now } = state;
+ const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, unfinished, update, now } = state;
  const navigate = useNavigate(), restore = useRef<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
  // Back (phone) puts focus on the row that was open.
@@ -84,11 +98,12 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   {tab !== "setup" && <>
    {tasks.isError && <ErrorBlock title="Rovara couldn't load your tasks." onRetry={() => { void tasks.refetch(); }} refCode="INBOX-TASKS-UNREAD" todo={readFailureTodo(tasks.error)} live="alert">The task list could not be read. {readFailureWords(tasks.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
    {decisions.isError && <ErrorBlock title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="INBOX-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}>Decisions could not be loaded, so this is not a confirmed empty queue. {readFailureWords(decisions.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
+   {home.isError && <QuietNote actionLabel="Reload" onAction={() => { void home.refetch(); }}>Rovara's own cards could not be loaded. This does not mean nothing else needs you.</QuietNote>}
    {lessons.isError && !lessonsOff(lessons.error) && !notServed(lessons.error) && <QuietNote actionLabel="Reload lessons" onAction={() => { void lessons.refetch(); }}>Lessons needing your review could not be loaded. This does not mean there are none.</QuietNote>}
    {lessons.isSuccess && lessons.data.unavailable.length > 0 && <QuietNote>Some projects' lessons could not be read. Rovara can't tell yet whether more lessons need review.</QuietNote>}
    {pending && <p className="rv-qp-note" role="status">Reading your attention items…</p>}
    {tab === "needs" && noticesFailed && !pending && attention.length === 0 && !tasks.isError && !decisions.isError && <ErrorBlock title="No task decisions shown. Couldn't check project notices." retryLabel="Check project notices again" onRetry={retryNotices} refCode="INBOX-NOTICES-UNREAD" testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete, so this is not an all-clear. Rovara can't tell yet whether anything else needs you.</ErrorBlock>}
-   {empty && !tasks.isError && !decisions.isError && <QueueEmpty title={navFresh && projects.length === 0 ? "You're not in a project yet" : tab === "waiting" ? "No waiting tasks shown" : "Nothing shown needs you"} link={{ to: paths.live, label: "See Work" }}>{navFresh && projects.length === 0 ? "Work and decisions come from projects. Until an admin adds you to one, nothing can reach this page. " : ""}Rovara can't tell yet whether anything else needs you.</QueueEmpty>}
+   {empty && !tasks.isError && !decisions.isError && <QueueEmpty title={navFresh && projects.length === 0 ? "You're not in a project yet" : tab === "waiting" ? "No waiting tasks shown" : "Nothing shown needs you"} link={{ to: paths.live, label: "See Work" }}>{navFresh && projects.length === 0 ? "Work and decisions come from projects. Until an admin adds you to one, nothing can reach this page. " : ""}When a task needs a decision or an answer, it appears here.</QueueEmpty>}
    {attention.length > 0 && <section aria-label="Attention list" className="rv-qp-table"><DataTable caption="Attention items" columns={columns} rows={attention} rowKey={row => row.id} selection={{ ...(selected === undefined ? {} : { selectedKey: selected.id }), onSelect: id => update("item", id), onOpen: id => { const row = attention.find(item => item.id === id);if (row) void navigate(row.href); } }} /></section>}
    {attention.length > 0 && <p className="rv-qp-hint"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open</p>}
    {state.selectedId !== null && selected === undefined && !pending && <QuietNote>Rovara can't tell yet which item this link refers to. Choose an item from the current list.</QuietNote>}
@@ -104,6 +119,9 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   </section>}
  </section>;
 }
+
+/** "1 lesson", "3 lessons". */
+const lessonCount = (count: number) => `${String(count)} ${count === 1 ? "lesson" : "lessons"}`;
 
 /** The short peek of board 2a, and the full-width view with Back of board 2e on a phone. */
 export function InboxPeek({ state }: { state: InboxAttentionState }) {

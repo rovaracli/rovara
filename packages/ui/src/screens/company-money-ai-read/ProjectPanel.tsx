@@ -1,4 +1,4 @@
-// "AI for this app": one project's panel, attached under its row. Mode "add" (nothing connected yet) opens the provider chooser with nothing chosen; mode "manage" lists the
+// "AI your app uses (for testing)": one project's panel, attached under its row. Mode "add" (nothing connected yet) opens the provider chooser with nothing chosen; mode "manage" lists the
 // connected providers with when each was last tested, and offers Replace, Remove and Add a provider. Both show the five refusals as cards above the form, and the spending limit in words.
 // Every change goes through the one product-key send (useProductAiSend): same paths, bodies, revision and refusal words as before. A typed key is sent once and never shown again.
 import { useEffect, useRef, useState } from "react";

@@ -6,6 +6,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { checkedTime } from "../admin/models/read.js";
 import { useCompanyReadScope } from "./ReadEntry.js";
 import { ReadState } from "./ReadState.js";
+import { auditEventWords, auditSubjectWords } from "./audit-words.js";
 import { ResultChip, RowStamp, eventClock } from "./parts.js";
 import { auditReader, useCompanyRead } from "./read-model.js";
 import type { z } from "zod";
@@ -16,10 +17,23 @@ export const AUDIT_PAGE_SIZE = 50;
 const sourceLabel = (source: Row["source"]) => source === "cloud" ? "Rovara web" : "Rovara’s task engine";
 const events = (count: number) => `${count} ${count === 1 ? "event" : "events"}`;
 
+/** The event in words; the raw event name, what it was about and the record id are behind "Details", for someone who needs to quote them. */
+function AuditWhat({ row }: { row: Row }) {
+ const words = auditEventWords(row.action), about = auditSubjectWords(row.subject);
+ const raw: Array<[string, string]> = [];
+ if (words !== row.action) raw.push(["Event", row.action]);
+ if (row.subject.trim() !== "" && row.subject.trim() !== about) raw.push(["About", row.subject]);
+ if (row.via !== undefined) raw.push(["Through", row.via]);
+ raw.push(["Record", row.id]);
+ return <span className="rv-car-what"><VisibleText text={words} />
+  {(about !== undefined || row.project !== undefined) && <span className="rv-car-sub">{about !== undefined && <VisibleText text={about} />}{row.project !== undefined && <>{about !== undefined && " "}(<VisibleText text={row.project} />)</>}</span>}
+  <details><summary>Details</summary><dl>{raw.map(([name, value]) => <div key={name}><dt>{name}</dt><dd><VisibleText text={value} /></dd></div>)}</dl></details>
+ </span>;
+}
 const columns: readonly Column<Row>[] = [
  { key: "when", title: "When", render: row => <RowStamp iso={row.at} /> },
  { key: "who", title: "Who", render: row => <VisibleText text={row.actor.name} /> },
- { key: "what", title: "What", render: row => <span className="rv-car-what"><VisibleText text={row.action} /><span className="rv-car-sub"><VisibleText text={row.subject} />{row.project !== undefined && <> (<VisibleText text={row.project} />)</>}</span></span> },
+ { key: "what", title: "What", render: row => <AuditWhat row={row} /> },
  { key: "result", title: "Result", render: row => <ResultChip outcome={row.outcome} /> },
  { key: "source", title: "Recorded by", render: row => sourceLabel(row.source) },
 ];
@@ -67,7 +81,7 @@ export function CompanyAuditReadScreen() {
   {validation && <p id="audit-range-error" className="rv-car-field-error" role="alert">{validation}</p>}
   <p className="rv-car-note">Applied range: {range.from === undefined ? "the earliest record" : checkedTime(range.from)} through {range.to === undefined ? "now" : checkedTime(range.to)}.</p>
  </section>;
- return <ReadState read={read} label="Audit" code="COMPANY-AUDIT-READ-FAILED" wide
+ return <ReadState read={read} label="Audit" code="COMPANY-AUDIT-READ-FAILED" wide refreshLabel="Refresh" refreshVariant="secondary"
   header={(data, readAt) => {
    const meta = data === undefined ? undefined : [`Changes to ${scope.company}’s people, money, connections, rules and projects`, `${events(data.records.length)} on this page`, readAt === undefined ? undefined : `Read\u00a0from\u00a0Rovara\u00a0${readAt}`].filter(Boolean).join(" · ");
    return <PageHeader focusOnMount title="Audit" breadcrumbs={[{ label: "Company", href: "/app/admin" }, { label: "Audit" }]} {...(meta === undefined ? {} : { meta })} />;
@@ -87,7 +101,7 @@ export function CompanyAuditReadScreen() {
     <div className="rv-car-more">
      <Button disabled={page === 0 || busy} onClick={() => setPage(previous => Math.max(0, previous - 1))}>Previous page</Button>
      <Button disabled={busy || read.isError || data.next === undefined} onClick={() => { if (data.next !== undefined && !read.isFetching && !read.isError && read.failureCount === 0) { setCursors(previous => [...previous.slice(0, page + 1), data.next!]); setPage(previous => previous + 1); } }}>Next page</Button>
-     <p>{data.next === undefined ? "End of this range. Rovara can't tell if older history exists." : "Older events may follow. Next page reads them."}</p>
+     <p>{data.next === undefined ? "End of this range." : "Older events may follow. Next page reads them."}</p>
     </div>
     <p className="rv-car-note">Result is what was recorded for the change itself. Not confirmed means the request was recorded and its outcome was not. Events can&apos;t be edited or removed here.</p>
    </div>
@@ -102,7 +116,7 @@ export function CompanyAuditReadScreen() {
         <p>{source === "engine" && !engineOk ? engineWords : <>{events(count)} on this page{lastAt === undefined ? "" : ` · last event ${lastAt}`}</>}</p></div></li>;
       })}
      </ul>
-     <p className="rv-car-note">Rovara can&apos;t tell yet whether this is the complete history. Missing events are not proof that no action happened.</p>
+     <p className="rv-car-note">Rovara can&apos;t tell yet whether this is the complete history.</p>
     </section>
    </aside>
   </div>;

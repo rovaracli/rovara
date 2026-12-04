@@ -30,8 +30,9 @@ it("a refused read (access lost) wipes the details and shows the 4e error block 
 it("a member with no records still sees the directory, with a zero count in the header", async () => {
  await mount("/app/admin", r => r.path === "/v1/app/org/members" ? { status: 200, body: { members: [] } } : reply(r));
  expect((await screen.findAllByText(/0 people/)).length).toBeGreaterThan(0);
- expect(within(screen.getByRole("list", { name: "Needs an owner or admin" })).getAllByRole("img", { name: "Unknown" })).toHaveLength(1);
- expect(within(screen.getByRole("list", { name: "Company destinations" })).getAllByRole("listitem")).toHaveLength(7);
+ expect(screen.queryByRole("list", { name: "Needs an owner or admin" })).toBeNull();
+ expect(screen.queryAllByRole("img", { name: "Unknown" })).toHaveLength(0);
+ expect(within(screen.getByRole("list", { name: "Company destinations" })).getAllByRole("listitem")).toHaveLength(2);
 });
 it("shows the current rules once in Company policy when no change is pending, with Change rules offered and no pending card", async () => {
  await mount("/app/admin/settings", r => r.path === "/v1/app/org/settings" ? { status: 200, body: settings } : reply(r));
@@ -70,7 +71,8 @@ it("draws the audit as a table with one row per record and a held coverage note"
  expect(within(table).getAllByRole("row")).toHaveLength(2);
  expect(screen.getByRole("complementary", { name: "Coverage" }).textContent).toMatch(/can't tell yet whether this is the complete history/);
  expect(screen.getByText(/Partly read/)).toBeTruthy();
- expect(screen.getByText(/End of this range\. Rovara can't tell if older history exists/)).toBeTruthy();
+ expect(screen.getByText("End of this range.")).toBeTruthy();
+ expect(screen.queryByText(/older history exists/)).toBeNull();
  // G1 SHIP: "Load older events" is the live page's Previous page / Next page again; with no cursor, Next is disabled and Previous (page 1) is disabled.
  expect(screen.getByRole("button", { name: "Next page" }).hasAttribute("disabled")).toBe(true);
  expect(screen.getByRole("button", { name: "Previous page" }).hasAttribute("disabled")).toBe(true);

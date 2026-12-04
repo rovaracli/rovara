@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// AI-STORES V3-5a/c: "AI for this app", the project's own store, on the pinned legacy page: seven providers, one form each. The key is write-only; an OpenAI-compatible address is a
+// AI-STORES V3-5a/c: "AI your app uses (for testing)", the project's own store, on the pinned legacy page: seven providers, one form each. The key is write-only; an OpenAI-compatible address is a
 // company admin's alone; this project's stop is said in words. The live page (company-money-ai-read) draws the same ProjectProviders.
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
@@ -58,7 +58,7 @@ describe("the readers", () => {
  });
 });
 
-describe("AI for this app: the project's own providers", () => {
+describe("AI your app uses (for testing): the project's own providers", () => {
  it("offers the seven providers and asks which one: nothing is chosen for the person", async () => {
   const f = mount("/app/admin/product-ai", () => ({ status: 200, body: base() }));
   try {
@@ -114,7 +114,7 @@ describe("AI for this app: the project's own providers", () => {
  });
 });
 
-describe("AI for this app: the OpenAI-compatible address", () => {
+describe("AI your app uses (for testing): the OpenAI-compatible address", () => {
  it("a company admin connects it with a typed price and a catalog model; the address and key go once and are never shown", async () => {
   const sent: ApiRequest[] = [];
   let connected = false;
@@ -166,7 +166,7 @@ describe("AI for this app: the OpenAI-compatible address", () => {
  });
 });
 
-describe("AI for this app: Bedrock and the stop words", () => {
+describe("AI your app uses (for testing): Bedrock and the stop words", () => {
  it("makes the setup command for the project's own role, then tests and saves the role", async () => {
   const sent: ApiRequest[] = [];
   const f = mount("/app/admin/product-ai", (r) => {
@@ -200,7 +200,7 @@ describe("AI for this app: Bedrock and the stop words", () => {
  });
 });
 
-describe("AI for this app: the limit words", () => {
+describe("AI your app uses (for testing): the limit words", () => {
  it("reads the two limit lines only as words of a bounded length", () => {
   expect(readProductAi(base({ projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { message: "Company limit for app AI: none set.", reached: false } }))).toMatchObject({ projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { reached: false } });
   expect(readProductAi(base({ companyLimit: { message: "x", reached: "yes" } })).companyLimit).toEqual({ message: "x", reached: null });

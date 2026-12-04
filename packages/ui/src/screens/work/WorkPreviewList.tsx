@@ -1,7 +1,7 @@
 import { InlineQuestions } from "./InlineQuestions.js";
 import type { LessonInboxBatch } from "@agentx/contracts/code-contract-v0";
 import { batchTitle, soonCount } from "../../api/learned-read.js";
-import { OUTCOME_WORDS, type WorkRow } from "../../api/work-read.js";
+import { OUTCOME_WORDS, endedWords, type WorkRow } from "../../api/work-read.js";
 import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -16,12 +16,16 @@ export const batchId = (project: string) => "lessons:" + project;
 
 type Entry = { key: string; row: WorkRow; batch?: undefined } | { key: string; batch: LessonInboxBatch; row?: undefined };
 
-/** What the row says under its title: what is asked of the person (or what Rovara is doing), the project, and the outcome when the workflow ended. */
+/**
+ * What the row says under its title: ONE plain status (what is asked of the person, or what Rovara is doing), then the project. The workflow's outcome word is added only for a task that is not asking for
+ * the person: "Stopped · Passed" read as a contradiction. How long it has waited is the row's time, not another word here.
+ */
 export function rowDetail(row: WorkRow, showProject = true): string {
- const line = row.group === "stopped" ? "Stopped" : row.line;
- const outcome = row.task.outcome === undefined ? undefined : OUTCOME_WORDS[row.task.outcome];
+ const asking = row.group === "you" || row.group === "stopped";
+ const line = row.group === "stopped" ? endedWords(row.task).word : row.line;
+ const outcome = asking || row.task.outcome === undefined ? undefined : OUTCOME_WORDS[row.task.outcome];
  const parts = [row.need, line, row.task.limitLoweredWords, showProject ? row.project : undefined, outcome].filter((part): part is string => part !== undefined && part !== "");
- return [...new Set(parts)].join(" · ") + (row.stale ? " · waiting" : "");
+ return [...new Set(parts)].join(" · ");
 }
 
 /**

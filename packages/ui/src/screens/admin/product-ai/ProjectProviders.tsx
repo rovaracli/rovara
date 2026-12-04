@@ -1,4 +1,4 @@
-// AI for this app (AI-STORES V3-5a): the project's OWN store. One choice of provider, one form each: AWS Bedrock, Anthropic, OpenAI, OpenRouter, Google AI Studio,
+// AI your app uses (for testing) (AI-STORES V3-5a): the project's OWN store. One choice of provider, one form each: AWS Bedrock, Anthropic, OpenAI, OpenRouter, Google AI Studio,
 // Google Vertex AI, and another OpenAI-compatible address (LiteLLM and others). Coding AI's keys are never used here, and a project never borrows a company key.
 // Every change goes through the one product-key send (useProductAiSend), so the refusal words and the refresh are the same on every page that draws this.
 import { useMemo, useState } from "react";

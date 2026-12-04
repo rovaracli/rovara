@@ -17,7 +17,7 @@ const WORDS = {
 } as const;
 
 function ExtraRow({ id, title, line, action, panel, note }: { id: string; title: string; line: ReactNode; action?: ReactNode; panel?: ReactNode; note?: ReactNode }) {
-  return <li data-testid={`also-${id}`}>
+  return <li id={`also-${id}`} data-testid={`also-${id}`}>
     <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
       <Stack gap={2} miw={0}>
         <Text fw={600}>{title}</Text>

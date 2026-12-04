@@ -17,7 +17,7 @@ import { SlackLearningSwitch } from "../account/SlackLearningSwitch.js";
 import { NameReadRow } from "./NameReadRow.js";
 import { GithubLinkReadPanel } from "./GithubLinkReadPanel.js";
 import { LinearLinkRow } from "./LinearLinkRow.js";
-import { Foot, GuardedSubmit, Pill, Row, Rows, Section, Unknown, VisibleText } from "./parts.js";
+import { Foot, GuardedSubmit, Pill, Row, Rows, Section, VisibleText } from "./parts.js";
 import { ReconnectingLine } from "./reconnecting.js";
 import { COULDNT_REFRESH, rereadFailed, useNoteWrite, useReadIdentity, useWritable } from "./read-model.js";
 
@@ -61,16 +61,15 @@ function Appearance() {
 function AccountBody() {
  const { Table } = useDesktopControls();
  const me = useReadIdentity();
- const role = me.developer.orgRole, email = me.developer.email;
+ // The email comes from the account read, else from a linked sign-in that carries one.
+ const role = me.developer.orgRole, email = me.developer.email ?? me.identities.find(identity => identity.email !== undefined && identity.email !== "")?.email;
  return <>
   <PageHeader title="Account" description={`${email === undefined ? "" : `${email} · `}${role} of ${me.org.name} · everything here is yours alone`} />
   <ReconnectingLine />
   <Stack component="section" gap="lg" miw={0} className="rv-account" aria-label="Your account">
    <Section title="You"><Rows>
     <NameReadRow action={<ChangeName />} />
-    {email === undefined
-     ? <Row title="Email" chip={<Unknown />} />
-     : <Row title={<VisibleText text={email} />} detail="Comes from your sign-in. It can't be edited here." />}
+    {email !== undefined && <Row title={<VisibleText text={email} />} detail="Comes from your sign-in. It can't be edited here." />}
     <Appearance />
    </Rows></Section>
    <Section title="Signing in and identities">
@@ -82,7 +81,6 @@ function AccountBody() {
    <Section title="Your companies">
     <Rows>
      <Row title={<VisibleText text={me.org.name} />} detail={ROLE[role] ?? role} chip={<Pill tone="info">Current</Pill>} />
-     <Row title="Other companies" chip={<Unknown />} />
     </Rows>
     <Foot>Each company has its own Inbox, Work, Projects and Company. A person in one company sees no list here.</Foot>
    </Section>
@@ -94,7 +92,6 @@ function AccountBody() {
       <td data-muted>Always</td>
      </tr>)}</tbody>
     </Table></div></div>
-    <p className="g5-unknown-line">Slack copy of each message <Unknown /></p>
     <Foot>Inbox always has everything; only the Slack copy can be turned off. Rovara sends no email.</Foot>
    </Section>
    <Section title="Learning"><Rows>

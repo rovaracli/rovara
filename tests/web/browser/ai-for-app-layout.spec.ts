@@ -1,4 +1,4 @@
-// Layout of "AI for this app": rows with 0, 1, 3 and 7 connected providers, and the Coding AI dialog, light and dark. Not committed.
+// Layout of "AI your app uses (for testing)": rows with 0, 1, 3 and 7 connected providers, and the Coding AI dialog, light and dark. Not committed.
 import { expect, test, type Page } from "@playwright/test";
 const OUT = process.env.SHOTS_OUT ?? "/tmp/shots";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -25,7 +25,7 @@ for (const theme of ["light", "dark"] as const) {
     test(`project rows with ${String(n)} connected (${theme})`, async ({ page }) => {
       await setup(page, theme, { "/projects/web/product-ai": product(n, n === 3 ? { paused: { source: "openrouter", scope: "project", message: "AI is paused for this project. One call cost more than expected on OpenRouter. Other projects are not affected." } } : {}) });
       await page.goto("/app/admin/product-ai");
-      await expect(page.getByRole("heading", { name: "AI for this app" }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
       const row = page.getByTestId("row-web");
       await expect(row).toBeVisible();
       await expect(row.getByTestId("summary-web")).toHaveText(n === 0 ? "No provider yet" : `${String(n)} connected`);

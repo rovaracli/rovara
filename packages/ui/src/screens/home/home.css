@@ -44,5 +44,13 @@
 .rv-home-attention .rv-decision-frame>.rv-decision-frame-header{display:flex;justify-content:space-between;gap:var(--rv-space-2);margin-bottom:var(--rv-space-2)}
 .rv-home-attention .rv-decision-frame-body{gap:var(--rv-space-2)}
 .rv-home-attention .rv-decision-evidence,.rv-home-attention .rv-decision-panel{margin:0}
-.rv-home-attention .rv-decision-actions{margin-top:var(--rv-space-1)}
+.rv-home-attention .rv-decision-actions,.rv-home-attention .rv-decision-frame>.rv-decision-frame-body>.rv-decision-actions{margin-top:var(--rv-space-1);align-items:flex-start;gap:var(--rv-space-3)}
+/* A locked Approve explains itself on a line of its own under the row, so Approve and Not now stay side by side. */
+.rv-home-attention .rv-decision-actions .rv-button-with-reason{display:contents}
+.rv-home-attention .rv-decision-actions .rv-button-locked-reason{order:5;flex:1 1 100%}
+.rv-home-attention .rv-decision-reject{margin:0}
+.rv-home-attention .rv-decision-reject>summary{min-height:36px;display:flex;align-items:center}
+/* "Open the evidence" reads as the link it is. */
+.rv-home-attention .rv-decision-panel>summary{color:var(--rv-accent-text);text-decoration:underline;font-weight:600}
 .rv-home-attention .rv-decision-actions:empty{display:none}
+

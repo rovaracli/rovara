@@ -11,6 +11,7 @@ import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
 import { ApiError } from "../api/errors.js";
+import { tasksUnread, useNeedsYou } from "../api/needs-you.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
@@ -25,13 +26,15 @@ export function Sidebar(props: SidebarProps) {
 
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
- const homeCount = home.data?.total ?? nav.homeCount ?? 0;
+ // The same count Home and Inbox say (api/needs-you.ts); until its reads settle, Code's own total.
+ const { needs, tasks: needTasks, decisions: needDecisions, home: needHome } = useNeedsYou(host.kind === "web"), homeCount = needs?.count ?? home.data?.total ?? nav.homeCount ?? 0;
+ const unchecked = tasksUnread(needTasks) || needDecisions.isError || needHome.isError;
  const unread = inbox.data?.unread ?? 0;
  // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
  const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
-  { name: "Home", label: `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
+  { name: "Home", label: unchecked && homeCount === 0 ? "Home, couldn't check what needs you" : `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
   // A read that failed for a passing reason (a slow or busy Code, as on a task page) keeps the link: Code saying it has no inbox, or refusing this person, removes it.
  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", to: paths.inbox, icon: Inbox, count: unread }] : []),
@@ -46,7 +49,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
+      rightSection={item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
      {inbox.isLoading && <Box mih={34} aria-hidden="true" />}
     </Stack>

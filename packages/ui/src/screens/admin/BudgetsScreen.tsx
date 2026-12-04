@@ -11,7 +11,7 @@ export function BudgetsScreen() {
 function Spending() {
  const { checking } = useAdminContext(), read = useOrgSpendRead(), locked = checking || read.isFetching;
  return <section aria-busy={locked}>
-  <PageHeader focusOnMount title="Spending" description="Spent this month, what is left, and amounts not yet confirmed." actions={<Button aria-disabled={locked} onClick={() => { if (!locked) void read.refetch(); }}>Refresh spending</Button>} />
+  <PageHeader focusOnMount title="Spending" description="Spent this month, held for running work, and what is left." actions={<Button aria-disabled={locked} onClick={() => { if (!locked) void read.refetch(); }}>Refresh spending</Button>} />
   <SpendingSummary read={read} />
   <p>Set the company monthly limit in <Link to="/app/admin/ai-spending">AI and spending</Link>. Set project and person monthly limits on <Link to="/app/admin/money/limits">Spending limits</Link>. Each project's task limit is on its project page.</p>
  </section>;

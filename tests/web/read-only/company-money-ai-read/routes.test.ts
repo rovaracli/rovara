@@ -9,7 +9,7 @@ describe('G2 canonical read leaves', () => {
   [`/app/admin/money/report/features/${FEATURE}?range=all`, 'Manage features', 'Handle duplicate refunds'],
   ['/app/admin/ai-spending', 'AI and spending', 'fixture-model'],
   ['/app/admin/ai-spending/order', 'Order of AI sources', 'Your Anthropic key'],
-  ['/app/admin/product-ai', 'AI for this app', '1 connected'],
+  ['/app/admin/product-ai', 'AI your app uses (for testing)', '1 connected'],
  ])('mounts %s through its own admin-relative module', async (path, heading, fact) => {
   mount(path); expect(await screen.findByRole('heading', { name: heading, level: 1 })).toBeTruthy(); expect((await screen.findAllByText(fact, { exact: true })).length).toBeGreaterThan(0);
  });

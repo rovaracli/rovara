@@ -20,6 +20,6 @@ describe("G4 canonical read entries", () => {
  });
  it("preserves the lessons query alias: the legacy lessons tab shows Learned on the page", async () => { mount("/app/projects/payments?tab=lessons");expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();expect((await screen.findAllByText("Retry only idempotent calls")).length).toBeGreaterThan(0); });
  it("does not claim the Settings slot: the host owns tab=settings, so this entry shows the pipeline", async () => { mount("/app/projects/payments?tab=settings");expect(await screen.findByRole("heading", { name: "How a task runs here" })).toBeTruthy(); });
- it("mounts company rules at its admin-relative route", async () => { mount("/app/admin/how-we-work");expect(await screen.findByText(/One currently authorized project maintainer/)).toBeTruthy(); });
+ it("mounts company rules at its admin-relative route", async () => { mount("/app/admin/how-we-work");expect(await screen.findByText(/A project maintainer can mark a test as already failing/)).toBeTruthy(); });
  it("mounts recipe metadata and command text", async () => { mount("/app/admin/how-we-work/recipes");expect(await screen.findByText("Node service")).toBeTruthy();expect(screen.getByText("npm ci")).toBeTruthy(); });
 });

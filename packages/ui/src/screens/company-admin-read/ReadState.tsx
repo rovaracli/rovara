@@ -32,12 +32,12 @@ function Reconnecting({ since }: { since: number }) {
  * `afterWrite`: a change was SAVED and the read that follows it has not answered: the facts on hand predate that change, so none are drawn, and the page
  * never says "Nothing was changed".
  */
-export function ReadState<T>({ read, label, code, wide = false, afterWrite = false, changeSaid = "Your change was saved.", header, before, after, children }: { read: UseQueryResult<T, Error>; label: string; code: string; wide?: boolean; afterWrite?: boolean; /** What the page says about that change; a change sent for approval is not "saved". */ changeSaid?: string; header: (data: T | undefined, readAt: string | undefined) => ReactNode; /** Always drawn under the header (an action's answer survives the re-read it causes). */ before?: ReactNode; /** Always drawn after the read (sections with their own reads, and links). */ after?: ReactNode; children: (data: T, stale: boolean) => ReactNode }) {
+export function ReadState<T>({ read, label, code, wide = false, refreshLabel, refreshVariant = "quiet", afterWrite = false, changeSaid = "Your change was saved.", header, before, after, children }: { read: UseQueryResult<T, Error>; label: string; code: string; wide?: boolean; /** The words of the read-again button when "Read <label> again" reads oddly (the company overview). */ refreshLabel?: string; refreshVariant?: "quiet" | "secondary"; afterWrite?: boolean; /** What the page says about that change; a change sent for approval is not "saved". */ changeSaid?: string; header: (data: T | undefined, readAt: string | undefined) => ReactNode; /** Always drawn under the header (an action's answer survives the re-read it causes). */ before?: ReactNode; /** Always drawn after the read (sections with their own reads, and links). */ after?: ReactNode; children: (data: T, stale: boolean) => ReactNode }) {
  const shown = shownFacts(read), data = afterWrite ? undefined : shown.data;
  // Cloud's fixed 501 NOT_ON_CODE_YET: this install does not serve the read at all. A calm status, not an error block.
  const notHere = read.isError && read.error instanceof ApiError && read.error.status === 501 && read.error.code === "NOT_ON_CODE_YET";
  const ended = read.isError && isAccessEnded(read.error);
- const again = <div className="rv-car-refresh"><Button variant="quiet" disabled={read.isFetching} onClick={() => { void read.refetch(); }}>Read {label.toLowerCase()} again</Button></div>;
+ const again = <div className="rv-car-refresh"><Button variant={refreshVariant} disabled={read.isFetching} onClick={() => { void read.refetch(); }}>{refreshLabel ?? `Read ${label.toLowerCase()} again`}</Button></div>;
  const retry = () => { void read.refetch(); };
  return <div className={wide ? "rv-car-state rv-car-wide" : "rv-car-state"}>
   {header(data, data === undefined ? undefined : readClock(read.dataUpdatedAt))}

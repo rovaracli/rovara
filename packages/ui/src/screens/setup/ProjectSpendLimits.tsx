@@ -8,7 +8,9 @@ import { createApiClient } from "../../api/client.js";
 import { createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
+import { Fieldset, Flex, Paper, Radio, Text } from "@mantine/core";
 import { Button } from "../../design/Button.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { TextField } from "../../design/TextField.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -46,7 +48,9 @@ export function limitBelowFloor(limitUsd: number | undefined, floorMicros: numbe
 const W = PROJECT_SPEND_WORDS;
 const money = (usd: number) => { const micros = microsOfUsd(usd); return Number.isNaN(micros) ? "an amount that is not available" : limitWords(micros); };
 
-export function ProjectSpendLimits({ project, developerId }: { project: string; developerId: string }) {
+/** Mantine controls need the provider; the project page has it, and a section mounted alone (a test, the setup step) gets its own. */
+export function ProjectSpendLimits(props: { project: string; developerId: string }) { return <MantineAppearance><ProjectSpendLimitsView {...props} /></MantineAppearance>; }
+function ProjectSpendLimitsView({ project, developerId }: { project: string; developerId: string }) {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);
  const read = useQuery({ queryKey: ["spend-limits", developerId, project], queryFn: () => api.get(spendLimitsPath(project), { parse: readSpendLimits }), gcTime: 0, refetchOnWindowFocus: false });
  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
@@ -77,16 +81,21 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
   } finally { setBusy(false); }
  }
  if (!limits.canChange) {
-  return <div data-testid="project-spend-read-only"><p>Per-task limit: <b>{limits.perTask.sameAsCompany ? W.same : limits.perTask.usd === null ? "No limit of its own" : money(limits.perTask.usd)}</b></p>{applied !== undefined && <p className="rv-muted">{applied}</p>}<p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p><p>{W.readOnly}</p></div>;
+  return <div data-testid="project-spend-read-only"><p>Per-task limit: <b>{limits.perTask.sameAsCompany ? W.same : limits.perTask.usd === null ? "No limit of its own" : money(limits.perTask.usd)}</b></p>{applied !== undefined && <Text component="p" c="dimmed">{applied}</Text>}<p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p><p>{W.readOnly}</p></div>;
  }
  return <>
-  <fieldset disabled={busy} aria-label="Per-task limit"><legend>Per-task limit</legend>
-   <p><label data-testid="project-spend-same"><input type="radio" name="project-spend" checked={same} onChange={() => setSame(true)} /> <b>{W.same}</b>: {W.sameText}</label></p>
-   <p><label data-testid="project-spend-own"><input type="radio" name="project-spend" checked={!same} onChange={() => setSame(false)} /> <b>{W.own}</b></label></p>
-  </fieldset>
+  <Fieldset legend="Per-task limit" variant="unstyled" p={0} disabled={busy} aria-label="Per-task limit" styles={{ legend: { fontWeight: 600, paddingInline: 0, marginBottom: "var(--mantine-spacing-sm)" } }}>
+   <Radio.Group name="project-spend" value={same ? "same" : "own"} onChange={value => setSame(value === "same")}>
+    {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks. */}
+    <Flex wrap="wrap" gap="sm">
+     <Paper withBorder p="sm" radius="md" flex="1 1 calc(50% - var(--mantine-spacing-sm) / 2)" miw="14rem" data-testid="project-spend-same" {...(same ? { bg: "var(--rv-accent-soft)" } : {})}><Radio value="same" label={<><b>{W.same}</b>: {W.sameText}</>} /></Paper>
+     <Paper withBorder p="sm" radius="md" flex="1 1 calc(50% - var(--mantine-spacing-sm) / 2)" miw="14rem" data-testid="project-spend-own" {...(same ? {} : { bg: "var(--rv-accent-soft)" })}><Radio value="own" label={<b>{W.own}</b>} /></Paper>
+    </Flex>
+   </Radio.Group>
+  </Fieldset>
   {!same && <TextField label={W.perTask} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} {...(usd === undefined && amount !== "" ? { error: W.badAmount } : {})} />}
   {tooLow && <p role="status" data-testid="project-spend-low">{W.tooLow}</p>}
-  {applied !== undefined && <p className="rv-muted" data-testid="project-spend-applied">{applied}</p>}
+  {applied !== undefined && <Text component="p" c="dimmed" data-testid="project-spend-applied">{applied}</Text>}
   <p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p>
   <p><Button variant="primary" busy={busy} disabled={!same && usd === undefined} onClick={() => { void save(); }}>Save</Button></p>
  </>;
