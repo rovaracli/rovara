@@ -126,11 +126,11 @@ export declare const LessonSchema: z.ZodObject<{
         review_check: "review_check";
     }>;
     stages: z.ZodArray<z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>>;
     title: z.ZodString;
     description: z.ZodString;
@@ -227,11 +227,11 @@ export declare const LessonCandidateSchema: z.ZodObject<{
         languages: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>;
     stages: z.ZodArray<z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>>;
     citations: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
         kind: z.ZodLiteral<"code">;
@@ -270,11 +270,11 @@ export declare const ReflectorOutputSchema: z.ZodObject<{
             languages: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>;
         stages: z.ZodArray<z.ZodEnum<{
+            IMPLEMENT: "IMPLEMENT";
             REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
-            IMPLEMENT: "IMPLEMENT";
         }>>;
         citations: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
             kind: z.ZodLiteral<"code">;
@@ -347,11 +347,11 @@ export declare const LoadManifestSchema: z.ZodObject<{
     project: z.ZodString;
     taskId: z.ZodString;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     round: z.ZodNumber;
     lessonSetVersion: z.ZodNumber;

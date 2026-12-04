@@ -36,7 +36,7 @@ it.each([
 });
 it("F2 reaches no-checks, earlier-head and absent-current states without claiming verification", () => {
  for (const [overrides, title] of [
-  [{ testing: { schemaVersion: 1, result: "partially_verified", reasons: ["no_checks_ran"], rows: [] } }, "No checks ran"],
+  [{ testing: { schemaVersion: 1, result: "partially_verified", reasons: ["no_checks_ran"], rows: [] } }, "Not verified"],
   [{ testing: undefined, workflow: { ...workspaceTask(pageProofFixture())!.workflow!, verification: { ...workspaceTask(pageProofFixture())!.workflow!.verification!, candidateDigest: "f".repeat(64) } } }, "Earlier check results"],
   [{ testing: undefined, workflow: { ...workspaceTask(pageProofFixture())!.workflow!, candidate: undefined } }, "Check results unavailable"],
  ] as const) {

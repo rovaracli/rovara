@@ -138,10 +138,10 @@ export declare const TestEnvDependencyCandidateSchema: z.ZodObject<{
                 rule: "rule";
                 secret: "secret";
                 queue: "queue";
-                topic: "topic";
-                parameter: "parameter";
                 table: "table";
                 bucket: "bucket";
+                topic: "topic";
+                parameter: "parameter";
                 bus: "bus";
             }>;
             name: z.ZodString;
@@ -775,10 +775,10 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
                     rule: "rule";
                     secret: "secret";
                     queue: "queue";
-                    topic: "topic";
-                    parameter: "parameter";
                     table: "table";
                     bucket: "bucket";
+                    topic: "topic";
+                    parameter: "parameter";
                     bus: "bus";
                 }>;
                 name: z.ZodString;

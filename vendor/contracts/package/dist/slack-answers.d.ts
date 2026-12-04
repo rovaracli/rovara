@@ -28,8 +28,8 @@ export declare const SlackAnswerResultSchema: z.ZodDiscriminatedUnion<[z.ZodObje
         outcome: z.ZodEnum<{
             not_found: "not_found";
             answered: "answered";
-            not_set_up: "not_set_up";
             partly: "partly";
+            not_set_up: "not_set_up";
         }>;
         text: z.ZodString;
         honesty: z.ZodOptional<z.ZodString>;

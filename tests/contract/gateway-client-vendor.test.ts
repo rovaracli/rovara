@@ -181,7 +181,7 @@ describe("the vendored gateway client", () => {
   // The "pass" contract the gateway and Cloud both read lives once, in the package (Code moved it there with 0.2.0): Cloud pins its bytes, so a changed contract is a deliberate upgrade.
   it("carries the model gateway token contract, byte for byte what Cloud pins", () => {
     const file = join(root, "node_modules", PACKAGE_NAME, "contracts", "model-gateway-token.v1.json");
-    expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe("3543671eb6c61e7a621b98320e43dd730e1ae5a58cceb4c3bc710e294cde3d97");
+    expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe("149f09b6dac2e06e78279f67749d174300bb26ca32e318ffe99c6db09246b8e7");
     expect(Object.keys(readVendored(root).files)).toContain("contracts/model-gateway-token.v1.json");
     expect(existsSync(join(root, "contracts", "shared", "model-gateway-token.v1.json"))).toBe(false);
   });

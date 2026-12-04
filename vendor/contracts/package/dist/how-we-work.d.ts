@@ -21,10 +21,22 @@ export declare const HOW_WE_WORK_STAGES_MAX = 12;
 export declare const HOW_WE_WORK_LAYERS_MAX = 16;
 export declare const HOW_WE_WORK_ITEMS_MAX = 80;
 export declare const HOW_WE_WORK_NOTE_MAX = 200;
+/** The most unread CI steps the check stage lists. */
+export declare const HOW_WE_WORK_UNREAD_MAX = 20;
+/** What the start box and the check stage say when no check is set up for a project: results are not verified automatically, and during the task Rovara looks for the repo's tests, runs them, and adds tests for the change if there are none. */
+export declare const HOW_WE_WORK_NO_CHECKS_WORDS = "No checks are set up for this project, so Rovara can't verify results automatically. During the task it will look for the repo's tests and run them, and add tests for the change if there are none.";
 /** What a reviewing stage (plan check, code and security review) says about the project's rules, word for word. */
 export declare const HOW_WE_WORK_REVIEWER_NOTE = "Project rules apply to Understand, Plan and Build. Reviewers only follow rules written for them.";
 /** What the pull request stage says about rules written for it (nothing reads them yet); also the words a process layer's write of them is refused with. */
 export declare const HOW_WE_WORK_UNUSED_STAGE_NOTE = "Rules for this stage aren't used yet.";
+/** Where a project rule is from on a hosted project: the repository's own file ("repo") or a rule saved in the app ("app"). Absent where the project's rules are only the file's (as before). */
+export declare const HowWeWorkRuleOriginSchema: z.ZodEnum<{
+    repo: "repo";
+    app: "app";
+}>;
+export type HowWeWorkRuleOrigin = z.infer<typeof HowWeWorkRuleOriginSchema>;
+/** What the page says where the repository's file and the app both give instructions in the same place: both are told to the agent, so a person should check they agree. */
+export declare const HOW_WE_WORK_OVERLAP_NOTE = "The repository's file and Rovara both give instructions here. The agent is told both; check they agree.";
 export declare const HowWeWorkStageSchema: z.ZodObject<{
     id: z.ZodString;
     name: z.ZodString;
@@ -109,6 +121,12 @@ export declare const HowWeWorkStageSchema: z.ZodObject<{
                 rovara: "rovara";
                 company: "company";
             }>>;
+            repo: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            from: z.ZodOptional<z.ZodEnum<{
+                repo: "repo";
+                app: "app";
+            }>>;
         }, z.core.$strict>>;
         note: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
@@ -140,6 +158,12 @@ export declare const HowWeWorkStageSchema: z.ZodObject<{
             lockedBy: z.ZodOptional<z.ZodEnum<{
                 rovara: "rovara";
                 company: "company";
+            }>>;
+            repo: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            from: z.ZodOptional<z.ZodEnum<{
+                repo: "repo";
+                app: "app";
             }>>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -184,6 +208,10 @@ export declare const HowWeWorkStageSchema: z.ZodObject<{
         capped: boolean;
         enough: boolean;
     }[], unknown>>>;
+    checkCoverage: z.ZodOptional<z.ZodObject<{
+        runnable: z.ZodOptional<z.ZodBoolean>;
+        unread: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type HowWeWorkStage = z.infer<typeof HowWeWorkStageSchema>;
 export declare const HowWeWorkViewSchema: z.ZodObject<{
@@ -291,6 +319,12 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
                     rovara: "rovara";
                     company: "company";
                 }>>;
+                repo: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                from: z.ZodOptional<z.ZodEnum<{
+                    repo: "repo";
+                    app: "app";
+                }>>;
             }, z.core.$strict>>;
             note: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
@@ -322,6 +356,12 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
                 lockedBy: z.ZodOptional<z.ZodEnum<{
                     rovara: "rovara";
                     company: "company";
+                }>>;
+                repo: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                from: z.ZodOptional<z.ZodEnum<{
+                    repo: "repo";
+                    app: "app";
                 }>>;
             }, z.core.$strict>>;
         }, z.core.$strict>;
@@ -366,6 +406,10 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
             capped: boolean;
             enough: boolean;
         }[], unknown>>>;
+        checkCoverage: z.ZodOptional<z.ZodObject<{
+            runnable: z.ZodOptional<z.ZodBoolean>;
+            unread: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     rules: z.ZodArray<z.ZodObject<{
         value: z.ZodString;
@@ -379,8 +423,18 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
             rovara: "rovara";
             company: "company";
         }>>;
+        repo: z.ZodOptional<z.ZodString>;
+        id: z.ZodOptional<z.ZodString>;
+        from: z.ZodOptional<z.ZodEnum<{
+            repo: "repo";
+            app: "app";
+        }>>;
     }, z.core.$strict>>;
     modelsEditable: z.ZodLiteral<false>;
+    overlaps: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        scope: z.ZodString;
+        note: z.ZodString;
+    }, z.core.$strict>>>;
 }, z.core.$strict>;
 export type HowWeWorkView = z.infer<typeof HowWeWorkViewSchema>;
 /** A value of the view with its source: what a row shows. */
@@ -389,6 +443,9 @@ export type Marked<T> = {
     source: HowWeWorkSource;
     locked: boolean;
     lockedBy?: "company" | "rovara";
+    repo?: string;
+    id?: string;
+    from?: HowWeWorkRuleOrigin;
 };
 /** How a client reads that answer: the gateway's `requestId` beside the fields is kept, not refused (as `ProjectPlaybookResponseReaderSchema`). */
 export declare const HowWeWorkViewReaderSchema: z.ZodType<{
@@ -461,6 +518,9 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 source: "unknown" | "rovara" | "project" | "company";
                 locked: boolean;
                 lockedBy?: "unknown" | "rovara" | "company" | undefined;
+                repo?: string | undefined;
+                id?: string | undefined;
+                from?: "unknown" | "repo" | "app" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -487,6 +547,9 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 source: "unknown" | "rovara" | "project" | "company";
                 locked: boolean;
                 lockedBy?: "unknown" | "rovara" | "company" | undefined;
+                repo?: string | undefined;
+                id?: string | undefined;
+                from?: "unknown" | "repo" | "app" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -530,6 +593,12 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         })[] | undefined;
+        checkCoverage?: ({
+            unread: string[];
+            runnable?: boolean | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
     } & {
         [other: string]: unknown;
     })[];
@@ -538,10 +607,19 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         source: "unknown" | "rovara" | "project" | "company";
         locked: boolean;
         lockedBy?: "unknown" | "rovara" | "company" | undefined;
+        repo?: string | undefined;
+        id?: string | undefined;
+        from?: "unknown" | "repo" | "app" | undefined;
     } & {
         [other: string]: unknown;
     })[];
     modelsEditable: false;
+    overlaps?: ({
+        scope: string;
+        note: string;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
 } & {
     [other: string]: unknown;
 }, unknown, z.core.$ZodTypeInternals<{
@@ -614,6 +692,9 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 source: "unknown" | "rovara" | "project" | "company";
                 locked: boolean;
                 lockedBy?: "unknown" | "rovara" | "company" | undefined;
+                repo?: string | undefined;
+                id?: string | undefined;
+                from?: "unknown" | "repo" | "app" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -640,6 +721,9 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 source: "unknown" | "rovara" | "project" | "company";
                 locked: boolean;
                 lockedBy?: "unknown" | "rovara" | "company" | undefined;
+                repo?: string | undefined;
+                id?: string | undefined;
+                from?: "unknown" | "repo" | "app" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -683,6 +767,12 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         })[] | undefined;
+        checkCoverage?: ({
+            unread: string[];
+            runnable?: boolean | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
     } & {
         [other: string]: unknown;
     })[];
@@ -691,10 +781,19 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         source: "unknown" | "rovara" | "project" | "company";
         locked: boolean;
         lockedBy?: "unknown" | "rovara" | "company" | undefined;
+        repo?: string | undefined;
+        id?: string | undefined;
+        from?: "unknown" | "repo" | "app" | undefined;
     } & {
         [other: string]: unknown;
     })[];
     modelsEditable: false;
+    overlaps?: ({
+        scope: string;
+        note: string;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
 } & {
     [other: string]: unknown;
 }, unknown>>;

@@ -6,6 +6,7 @@
 // a bearer token on every /v1/dev call), and it answers a task the person may not read with 404. Everything resets when it stops.
 // Its handler table is typed against the contract, so a route added to CODE_ROUTES that the fake does not answer fails to compile.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -500,6 +501,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   // Walkthrough 2026-11-17 item 4: Code's How we work read on its own /v1/app path (core host, read only), per project (set by the specs through /__fake/how-we-work).
   // `off` is an older Code's unknown-route 404, `core-off` the core host's "not on the core engine" 404, `broken` an answer for another project.
   const howWeWorkModes = new Map<string, HowWeWorkMode>();
+  // Never quietly unverified: what the pretend Code says of the Check stage's coverage, per project (set by the specs through /__fake/how-we-work `coverage`); none: the stage list is empty, as before.
+  const howWeWorkCoverage = new Map<string, { runnable?: boolean; unread: string[] }>();
+  const checkStageOf = (coverage: { runnable?: boolean; unread: string[] }) => {
+    const rovara = { source: "rovara", locked: false };
+    return { id: "check", name: "Check", kind: "check", who: { model: { value: null, ...rovara }, thinking: { value: null, ...rovara }, differentCompanyFrom: { value: [], ...rovara } },
+      knows: { instructions: [] }, may: { tools: { value: null, ...rovara }, readOnly: false }, checked: { items: [] }, evidence: { items: [] }, approves: { items: [] }, checkCoverage: coverage };
+  };
   const howWeWorkAnswer = (method: string, path: string, person: Person): { status: number; body: unknown } | undefined => {
     const match = /^\/v1\/app\/projects\/([^/]+)\/how-we-work$/u.exec(path);
     if (match === null || method !== "GET") return undefined;
@@ -512,7 +520,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (mode === "501") return { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "not served" } } };
     if (mode === "403") return { status: 403, body: { error: { code: "FORBIDDEN", message: "This sign-in can't read projects." } } };
     if (mode === "broken") return { status: 200, body: { project: "elsewhere", playbookRevision: 1, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false } };
-    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false, requestId: "req-fake" } };
+    const coverage = howWeWorkCoverage.get(name);
+    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: coverage === undefined ? [] : [checkStageOf(coverage)], rules: [], modelsEditable: false, requestId: "req-fake" } };
   };
   // Lead 4 J3 (Code J1 and its start-suggest route): the pretend answer service, per project (set by the specs through /__fake/answers). Default is a Code with no model set up: every answer is the fixed
   // "not set up" outcome and the suggestion says the classifier is unavailable. `off` makes Code answer its unknown-route 404. Who may ask is Code's rule for the wiki (a role on the project in its own company).
@@ -930,6 +939,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     task: { taskId, status: "RUNNING", startingRevision: 1, client: "Rovara Cloud", shared: false, events: [], changedFiles: [], artifacts: [], pullRequests: [], createdAt: "2026-11-14T10:00:00.000Z", updatedAt: "2026-11-14T10:05:00.000Z", ...patch },
   });
   const blockedCandidate = candidateOf();
+  const unverifiedOriginals = new Map<string, NonNullable<TaskWorkflow["verification"]>>();
   const tasks = new Map<string, { owner: Person; task: TaskView }>([
     [TASK_IDS.planReview, base(TASK_IDS.planReview, PRIYA, { title: "Add a retry to the billing webhook", project: "web", workflow: workflowOf(TASK_IDS.planReview, PRIYA, { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, artifacts: [planArtifact(TASK_IDS.planReview)] }) })],
     [TASK_IDS.running, base(TASK_IDS.running, PRIYA, { title: "Speed up the search index", project: "api", workflow: workflowOf(TASK_IDS.running, PRIYA, { stage: "IMPLEMENT", state: "RUNNING", revision: 7, artifacts: [planArtifact(TASK_IDS.running)] }) })],
@@ -981,6 +991,26 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const involvedMade = new Set<string>();
   let involvedMode: "on" | "old" | "400" | "404" | "501" | "500" = "on";
   const startedByRequest = new Map<string, string>();
+  // Code 1.21 (queue): a start whose text begins "[queue]" is made while every open-task place is taken, so it waits in line: no workspace, nothing spent, its place in line and the titles ahead
+  // of it on the task (`queue`) and in the start answer. "[queue-full]" is a start made with five already waiting (Code refuses it with WORKSPACE_LIMIT). A cancel or close takes a task out of the line.
+  const waitingLine: string[] = [];
+  /** The tasks the pretend Code starts with: `/__fake/clear-started-tasks` takes away every other, so a spec that reads a project with no open task of its own can start from there. */
+  const seededTaskIds = new Set(tasks.keys());
+  const queueOf = (task: TaskView): { position: number; aheadOf: string[] } | undefined => (task as unknown as { queue?: { position: number; aheadOf: string[] } }).queue;
+  const placeWords = (position: number): string => `${String(position)}${position % 100 >= 11 && position % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][position % 10] ?? "th")}`;
+  const refreshLine = (): void => {
+    waitingLine.forEach((taskId, index) => {
+      const entry = tasks.get(taskId);
+      if (entry !== undefined) (entry.task as unknown as { queue?: unknown }).queue = { position: index + 1, aheadOf: waitingLine.slice(0, index).map((earlier) => tasks.get(earlier)?.task.title ?? "") };
+    });
+  };
+  const leaveLine = (taskId: string): void => {
+    const at = waitingLine.indexOf(taskId);
+    if (at === -1) return;
+    waitingLine.splice(at, 1);
+    delete (tasks.get(taskId)?.task as unknown as { queue?: unknown } | undefined)?.queue;
+    refreshLine();
+  };
   const messages = new Map<string, TaskMessage[]>();
   const comments = new Map<string, PlanComment[]>();
   const playbooks = new Map<string, PlaybookView>();
@@ -1037,6 +1067,9 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     return { plan: { ...answer.plan, sha256: PLAN_DIGEST, approved: task.workflow?.stage !== "PLAN_REVIEW" } };
   };
 
+  /** A valid money record (Code's `TaskMoneyV1`, the shared contract's own example) for one task: a detailed row carries it only where Code allows the caller to see the task's money. */
+  const moneyOf = (taskId: string): Record<string, unknown> => ({ ...(JSON.parse(readFileSync(new URL("../../contracts/shared/task-money.v1.json", import.meta.url), "utf8")) as { examples: Array<Record<string, unknown>> }).examples[0]!, taskId });
+
   /** One task as Code's detailed list row says it (aws/developer-tasks.ts listRowDetail): the workflow's own upper-case pull request states, the cost and limit as numbers. */
   const detailedRowOf = (task: TaskView): Record<string, unknown> => {
     const workflow = task.workflow as (TaskWorkflow & { path?: string; blockReason?: string }) | undefined;
@@ -1047,6 +1080,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       ...(workflow === undefined ? {} : { workflow: { stage: workflow.stage, state: workflow.state, revision: workflow.revision, path: workflow.path ?? "FULL", ...(workflow.blockReason === undefined ? {} : { blockReason: workflow.blockReason }) } }),
       ...(pulls.length === 0 ? {} : { pullRequests: pulls.map((pull) => ({ repository: pull.repository, number: pull.number, url: pull.url, state: (pull.state ?? "unknown").toUpperCase() })) }),
       ...(spent === undefined ? {} : { costUsd: spent }), ...(limit === undefined ? {} : { runLimitUsd: limit }),
+      // A task that started from the line under a limit lowered while it waited: its row carries the lowered-limit line, with the amount (and the row's `money`) for the owner, as Code's list does.
+      ...((task as unknown as { limitLoweredWhileQueued?: unknown }).limitLoweredWhileQueued === undefined ? {} : { limitLoweredWhileQueued: (task as unknown as { limitLoweredWhileQueued: unknown }).limitLoweredWhileQueued, money: moneyOf(task.taskId) }),
+      // Code's list rows carry the task's status line (M1 STATUS): a task that waits in line says Queued, with its place, in Code's own words.
+      ...(queueOf(task) === undefined ? {} : { statusView: { state: "queued", reason: `starts when one of your tasks finishes (${placeWords(queueOf(task)!.position)} in line)` } }),
     };
   };
 
@@ -1386,8 +1423,35 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if (roleIn(person, body.project) === undefined) return notFound("project");
       const earlier = startedByRequest.get(body.requestId);
       if (earlier !== undefined) return { status: 200, body: { task: tasks.get(earlier)?.task as TaskView } };
+      // The line holds at most QUEUE_PER_PERSON_MAX tasks per person, as Code's does; a sixth start is refused in Code's words.
+      if (body.instructions.trim().startsWith("[queue]") && waitingLine.length >= 5) return failure(409, "WORKSPACE_LIMIT", "you already have 5 tasks waiting to start; cancel one, or wait for a task to finish");
+      // "[queue-stopped]": a task that waited and was stopped at the re-check (Code closed it, said why, spent nothing).
+      if (body.instructions.trim().startsWith("[queue-stopped]")) {
+        const stoppedId = randomUUID();
+        const stopped = base(stoppedId, person, { title: body.instructions.trim().replace(/^\[queue-stopped\]\s*/u, "").slice(0, 80), project: body.project, status: "CLOSED", createdAt: iso(), updatedAt: iso() });
+        (stopped.task as unknown as { queueStopped?: string }).queueStopped = "the project's limit is now $0.50 per task, below the $0.72 estimate you queued with";
+        tasks.set(stoppedId, stopped);
+        startedByRequest.set(body.requestId, stoppedId);
+        return { status: 201, body: { task: stopped.task } };
+      }
+      if (body.instructions.trim().startsWith("[queue]")) {
+        const waitingId = randomUUID();
+        const waiting = base(waitingId, person, { title: body.instructions.trim().replace(/^\[queue\]\s*/u, "").slice(0, 80), project: body.project, status: "STARTING", createdAt: iso(), updatedAt: iso() });
+        tasks.set(waitingId, waiting);
+        startedByRequest.set(body.requestId, waitingId);
+        const aheadOf = waitingLine.map((earlier) => tasks.get(earlier)?.task.title ?? "");
+        waitingLine.push(waitingId);
+        refreshLine();
+        return { status: 201, body: { task: waiting.task, queued: true, position: waitingLine.length, aheadOf } as never };
+      }
       const taskId = randomUUID();
-      const entry = base(taskId, person, { title: body.instructions.trim().slice(0, 80), project: body.project, status: "RUNNING", createdAt: iso(), updatedAt: iso(), workflow: workflowOf(taskId, person, { stage: "UNDERSTAND", state: "RUNNING", revision: 1 }, { createdAt: iso(), updatedAt: iso() }) });
+      const entry = base(taskId, person, { title: body.instructions.trim().replace(/^\[lowered\]\s*/u, "").slice(0, 80), project: body.project, status: "RUNNING", createdAt: iso(), updatedAt: iso(), workflow: workflowOf(taskId, person, { stage: "UNDERSTAND", state: "RUNNING", revision: 1 }, { createdAt: iso(), updatedAt: iso() }) });
+      // "[lowered]": a task that waited in line and started under a per-task limit lowered while it waited (Code's `limitLoweredWhileQueued`, with its two sentences).
+      if (body.instructions.trim().startsWith("[lowered]")) {
+        const extra = entry.task as unknown as { queuedStart?: unknown; limitLoweredWhileQueued?: unknown };
+        extra.queuedStart = { queuedAt: iso() };
+        extra.limitLoweredWhileQueued = { at: iso(), limitMicros: 2_500_000, words: "The limit changed to $2.50 while it waited; it runs under $2.50.", cardWords: "Limit lowered to $2.50 while it waited" };
+      }
       tasks.set(taskId, entry);
       startedByRequest.set(body.requestId, taskId);
       return { status: 201, body: { task: entry.task } };
@@ -1405,10 +1469,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     },
     "tasks.get": (context) => taskOr404(context, ({ task }) => ({ body: { task } })),
     // Code's own bound (packages/broker/src/aws/developer-tasks.ts taskEvents): the task is read first (its 404), then a limit outside 1..DEVELOPER_EVENTS_MAX is a 400.
-    "tasks.events": (context) => taskOr404(context, ({ task }) => eventsLimitRefused(context.query) ?? ({ body: { events: [{ seq: 1, at: task.createdAt, kind: "status", text: "Task started" }, { seq: 2, at: task.updatedAt, kind: "progress", text: `Now at ${task.workflow?.stage ?? "start"}`, taskItemId: "T2", attempt: 1 }] } })),
+    "tasks.events": (context) => taskOr404(context, ({ task }) => eventsLimitRefused(context.query) ?? ({ body: { events: queueOf(task) !== undefined || (task as unknown as { queueStopped?: string }).queueStopped !== undefined ? [] : [{ seq: 1, at: task.createdAt, kind: "status", text: "Task started" }, { seq: 2, at: task.updatedAt, kind: "progress", text: `Now at ${task.workflow?.stage ?? "start"}`, taskItemId: "T2", attempt: 1 }] } })),
     "tasks.plan": (context) => taskOr404(context, ({ task }) => ({ body: planOf(task) })),
-    "tasks.cancel": (context) => ownerTask(context, ({ task }) => { touch(task, { status: "CANCELLED" }); return { body: { task } }; }),
-    "tasks.close": (context) => ownerTask(context, ({ task }) => { touch(task, { status: "CLOSED" }); return { body: { task, closed: true } }; }),
+    "tasks.cancel": (context) => ownerTask(context, ({ task }) => { const waiting = waitingLine.includes(task.taskId);leaveLine(task.taskId);touch(task, { status: waiting ? "CLOSED" : "CANCELLED" }); return { body: { task } }; }),
+    "tasks.close": (context) => ownerTask(context, ({ task }) => { leaveLine(task.taskId);touch(task, { status: "CLOSED" }); return { body: { task, closed: true } }; }),
     "tasks.continue": (context) => ownerTask(context, ({ task }) => ({ body: { task } })),
     "tasks.pullRequests.open": (context) => ownerTask(context, ({ task }) => { touch(task, { pullRequests: [{ repository: "example/web", number: 43, url: "https://github.com/example/web/pull/43", state: "open" }] }); return { body: { task } }; }),
     "tasks.share": (context) => ownerTask(context, ({ task }) => ({ body: { task } })),
@@ -2157,6 +2221,12 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           }
           return send(200, { off: inboxOff });
         }
+        // The tasks earlier specs started (running, queued or finished) are taken away; the ones the pretend Code starts with stay.
+        if (method === "POST" && url.pathname === "/__fake/clear-started-tasks") {
+          for (const taskId of [...tasks.keys()]) if (!seededTaskIds.has(taskId)) tasks.delete(taskId);
+          waitingLine.length = 0;
+          return send(200, { tasks: tasks.size });
+        }
         // Guided onboarding PR 10: forget the projects a spec made through the picker (the two the pretend Code starts with stay), so later specs see the people and projects they expect.
         if (method === "POST" && url.pathname === "/__fake/reset-created-projects") {
           const keep = new Set(["web", "api", "secret-ledger"]);
@@ -2260,10 +2330,23 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (given["setupCheckOff"] === true) one.setupCheckOff = true;
           return send(200, { project: given["project"] });
         }
+        // Never quietly unverified: a task whose change was not checked (no check selected, no test rerun), or back to its checked self (`on: false`). The spec sets it and takes it away again.
+        if (method === "POST" && url.pathname === "/__fake/task-unverified") {
+          const given = JSON.parse(await readBody(request)) as { taskId?: unknown; on?: unknown };
+          const entry = typeof given.taskId === "string" ? tasks.get(given.taskId) : undefined;
+          const workflow = entry?.task.workflow;
+          if (entry === undefined || workflow?.verification === undefined) return send(404, { error: { code: "NOT_FOUND", message: "no such checked task" } });
+          const saved = unverifiedOriginals.get(entry.task.taskId);
+          if (given.on === true && saved === undefined) { unverifiedOriginals.set(entry.task.taskId, workflow.verification); workflow.verification = { ...workflow.verification, reviewOnly: true, results: [] }; }
+          if (given.on !== true && saved !== undefined) { workflow.verification = saved; unverifiedOriginals.delete(entry.task.taskId); }
+          return send(200, { on: given.on === true });
+        }
         if (method === "POST" && url.pathname === "/__fake/how-we-work") {
-          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown };
+          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown; coverage?: unknown };
           if (typeof given.project !== "string" || !["on", "off", "core-off", "broken", "501", "403"].includes(given.mode as string)) return send(400, { error: { code: "CONFIG_INVALID", message: "project and mode" } });
           howWeWorkModes.set(given.project, given.mode as HowWeWorkMode);
+          if (given.coverage === null) howWeWorkCoverage.delete(given.project);
+          else if (typeof given.coverage === "object") howWeWorkCoverage.set(given.project, given.coverage as { runnable?: boolean; unread: string[] });
           return send(200, { mode: given.mode });
         }
         if (method === "POST" && url.pathname === "/__fake/answers") {

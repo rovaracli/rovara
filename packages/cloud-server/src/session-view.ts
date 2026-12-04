@@ -1,12 +1,16 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { WORKFLOW_BLOCK_REASONS, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
+import { WORKFLOW_BLOCK_REASONS, findingBlocks, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
 // task is shared with (a reader in Code, spec 067) reads it at `view` and may only watch. Cost starts empty.
 import { createHash } from "node:crypto";
+import { engineText } from "./engine-text.js";
 import { z } from "zod";
 import type { WorkSession } from "./work-sessions.js";
+
+/** Code's short card line for a task that started from the line under a limit lowered while it waited, shown as Code sent it (plain text, capped); nothing when Code sent none. */
+const loweredCardWords = (task: CodeTask): string | undefined => engineText(task.limitLoweredWhileQueued?.cardWords, 200);
 
 /** The parts of Code's task view (DeveloperTaskView) the session reads; the whole task is passed through as the body. */
 export interface CodeTask {
@@ -14,15 +18,24 @@ export interface CodeTask {
   title: string;
   project: string;
   status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
+  /** Code 1.21: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
+  queue?: { position: number; aheadOf: string[] };
+  /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
+  queueStopped?: string;
+  /** Code: the task started from the line under a limit lowered while it waited (when, the limit in micro-dollars, and Code's page and card sentences). */
+  limitLoweredWhileQueued?: { at?: string; limitMicros?: number; words?: string; cardWords?: string };
   workflow?: {
     designReview?: unknown;
     /** "QUICK" or "STANDARD" (Code's workflow path): a Quick task has no spec. */
     path?: string;
-    stage?: string; state?: string; revision?: number; blockReason?: string; artifacts?: Array<{ type?: string; version?: number; sha256?: string }>;
+    stage?: string; state?: string; revision?: number; blockReason?: string;
+    /** The limit a spending stop blocked the workflow at (Code's typed `workflow.stop`, only while the step is blocked with that stop's own words): the limit's name, never read from the words. */
+    stop?: { limit?: string };
+    artifacts?: Array<{ type?: string; version?: number; sha256?: string }>;
     /** The code the reviews look at, and the checks that ran on it (Code's workflow snapshot). */
     candidate?: { digest?: string };
     verification?: { candidateDigest?: string; reviewOnly?: boolean; results?: Array<{ status?: string }> };
-    reviews?: Array<{ role?: string; status?: string; failureReason?: string; candidateDigest?: string; findings?: Array<{ advisory?: boolean; origin?: string; text?: string; file?: string; line?: number; severity?: string } | string> }>;
+    reviews?: Array<{ role?: string; status?: string; failureReason?: string; candidateDigest?: string; findings?: Array<{ advisory?: boolean; blocking?: boolean; origin?: string; text?: string; file?: string; line?: number; severity?: string } | string> }>;
     /** Findings the owner accepted, per candidate (Code's acceptedFindings): they no longer block that code. */
     acceptedFindings?: Array<{ candidateDigest?: string; role?: string; fingerprint?: string }>;
   };
@@ -40,7 +53,7 @@ export interface CodeTask {
  * T2 (DECOUPLE plan 9.10): "unknown" is the status of a task whose Code status this Cloud does not know (a newer Code adds one). The session still reads, with its data and no new action:
  * it is not running (no Stop, not on the Live board), offers no Retry and no Close, not waiting (no card), not ended (no end time); the page shows "Status unavailable". It is never read as failed, so nothing is retried or alarmed on a guess.
  */
-type SessionStatus = "starting" | "running" | "needs_person" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
+type SessionStatus = "starting" | "running" | "needs_person" | "waiting" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
 
 /**
  * Whether the task's workflow is still going. Code's task `status` is its worker's LAST RUN (deriveTaskStatus), so between steps (a plan
@@ -60,8 +73,20 @@ function advisoryFailureOnly(task: CodeTask): boolean {
   return failures.length > 0 && failures.every(operation => operation.kind === "task" && operation.workflowMode === "PLAN_CRITIQUE");
 }
 
+/** Whether the task waits in its person's queue (Code 1.21): its view carries `queue` and it has not been closed or cancelled since. */
+const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
+
+/**
+ * Whether a spending limit stopped this task for good: Code cancelled it (`CANCELLED`) and its workflow's typed stop names a limit (not `other`, a stop no customer-set limit explains). The word is read from the
+ * typed stop, never from the stop's sentence. A task a limit paused for a person's decision (an open workflow) is not stopped: it waits for them.
+ */
+export const limitStopped = (task: CodeTask): boolean =>
+  task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
+
 /** Code's task status in Cloud's words: a workflow waiting on a person, or blocked, needs a person; one between its own steps is still running. */
 export function sessionStatus(task: CodeTask): SessionStatus {
+  // A task that waits in its person's queue has no workspace and no step: it is waiting, never "starting" (the page must not say it is setting up a workspace).
+  if (waitingInQueue(task)) return "waiting";
   // An advisory plan check is not the task failing. Require served evidence and an open,
   // known workflow state; preserve failures from older servers and terminal tasks.
   if (task.status === "FAILED" && ["READY", "RUNNING", "WAITING", "BLOCKED"].includes(task.workflow?.state ?? "") && advisoryFailureOnly(task)) {
@@ -70,6 +95,8 @@ export function sessionStatus(task: CodeTask): SessionStatus {
   // A workflow state this build does not know (a newer Code adds one) is not "running": the task reads as unknown (no Stop, no Close, no Retry, off the Live board), never as Running or Done on a guess.
   if (workflowOpen(task) && typeof task.workflow!.state === "string" && !KNOWN_WORKFLOW_STATES.has(task.workflow!.state)) return "unknown";
   if (workflowOpen(task)) return task.workflow!.state === "WAITING" || task.workflow!.state === "BLOCKED" ? "needs_person" : "running";
+  // A limit stop is "stopped" with its reason (the session says `stoppedBy`), not "cancelled": nobody pressed Cancel.
+  if (limitStopped(task)) return "stopped";
   const statuses: Record<CodeTask["status"], SessionStatus> = {
     STARTING: "starting", RUNNING: "running", SUCCEEDED: "succeeded", FAILED: "failed", INTERRUPTED: "failed", CANCELLED: "cancelled", CLOSED: "stopped",
   };
@@ -144,7 +171,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   // Code lets a task's readers read it and nothing else (take-over works only for tasks shared in Slack).
   // Anyone who can read the session can comment on it (Cloud keeps the comments, Rovara-cloud#24).
   // A session can remain open between steps; Stop only cancels work that is running now.
-  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...(owner && status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" ? ["close"] : [])];
+  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...(owner && ((status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING")) || status === "waiting") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" && status !== "waiting" ? ["close"] : [])];
   const follow = people ?? { ...followState(session, viewer.developerId), viewingNow: [] };
   return {
     contractVersion: 1,
@@ -159,6 +186,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
     where: { kind: "cloud" },
     status,
     ...(status === "failed" ? { lastRunFailed: true } : {}),
+    ...(limitStopped(task) ? { stoppedBy: "limit" as const } : {}),
     // Only figures Code actually sent for this viewer; missing spend is unknown.
     cost: { ...(spent === undefined ? {} : { spentUsd: spent }), ...(limit === undefined ? {} : { runLimitUsd: limit }), payer: { kind: "member", name: freshPerson(session.startedBy, viewer).name } },
     // Only the task's owner decides a plan in Code, so only the owner is shown it.
@@ -178,8 +206,10 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   };
 }
 
+/** The words of a task a spending limit stopped (the header, the Live tile). */
+export const LIMIT_STOPPED_WORDS = "Stopped: spending limit";
 const STATUS_WORDS: Record<SessionStatus, string> = {
-  starting: "Starting", running: "Running", needs_person: "Waiting for you", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
+  starting: "Starting", running: "Running", needs_person: "Waiting for you", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
 };
 const STEP_WORDS: Record<string, string> = {
   PLAN: "Planning", PLAN_REVIEW: "Plan review", IMPLEMENT: "Coding", VERIFY: "Checking", REVIEW: "Reviewing", PULL_REQUEST: "Pull request",
@@ -208,7 +238,9 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     owner: view.owner,
     where: view.where,
     status: view.status,
-    statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : STATUS_WORDS[view.status],
+    statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
+    ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
+    ...((words) => (words === undefined ? {} : { limitLoweredWords: words }))(loweredCardWords(task)),
     ...(step === undefined ? {} : { step }),
     ...(view.status === "failed" ? { lastRunFailed: true as const } : {}),
     ...(view.money === undefined ? {} : { money: view.money }),
@@ -256,7 +288,7 @@ export function blockedReview(task: CodeTask): { reason: string; unfinished: boo
   const digest = workflow.candidate?.digest;
   const reviews = (workflow.reviews ?? []).filter((review) => digest !== undefined && review.candidateDigest === digest);
   const unfinished = reviews.filter((review) => review.status === "UNKNOWN" || review.status === "FAILED" || review.status === "INTERRUPTED");
-  const issues = reviews.reduce((total, review) => total + (review.findings ?? []).filter((finding) => typeof finding !== "string" && finding.advisory !== true && finding.origin === "INTRODUCED").length, 0);
+  const issues = reviews.reduce((total, review) => total + (review.findings ?? []).filter((finding) => typeof finding !== "string" && finding.origin === "INTRODUCED" && findingBlocks(finding, review.role)).length, 0);
   const reason = unfinished.length > 0
     ? `A review couldn't finish (${unfinished.map((review) => `${review.role === "SECURITY" ? "security" : "code"} review: ${(review.failureReason === undefined ? undefined : REVIEW_FAILURES[review.failureReason]) ?? "it gave no usable answer"}`).join("; ")}). Nothing was sent to GitHub.`
     : issues > 0 ? `Reviews found ${String(issues)} ${issues === 1 ? "issue" : "issues"} in this change. Nothing was sent to GitHub.` : "The reviews couldn't finish. Nothing was sent to GitHub.";
@@ -277,7 +309,7 @@ export const RESOLVE_FINDINGS_MAX = 20;
 
 /**
  * The current code's blocking review findings, by Code's rules (openReviewFindings): from the reviews of the current candidate, a finding the change
- * introduced that is not advisory (a security finding always blocks), not already accepted for this code, each once, with the ID Code matches it by.
+ * introduced that is not advisory or a note (`findingBlocks`: a security finding and a HIGH finding always block), not already accepted for this code, each once, with the ID Code matches it by.
  */
 export function openFindings(task: CodeTask): OpenFinding[] {
   const workflow = task.workflow;
@@ -289,7 +321,7 @@ export function openFindings(task: CodeTask): OpenFinding[] {
     for (const review of (workflow?.reviews ?? []).filter((entry) => entry.role === role && entry.candidateDigest === digest)) {
       for (const raw of review.findings ?? []) {
         const finding = typeof raw === "string" ? { text: raw } : raw;
-        if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && (raw.advisory !== true || role === "SECURITY"))) continue;
+        if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && findingBlocks(raw, role))) continue;
         const text = finding.text ?? "";
         const findingId = createHash("sha256").update(JSON.stringify([role, text, finding.file ?? "", finding.line ?? 0])).digest("hex");
         if (accepted.some((entry) => entry.candidateDigest === digest && entry.role === role && entry.fingerprint === findingId) || open.has(findingId)) continue;

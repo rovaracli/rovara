@@ -128,13 +128,12 @@ describe("Project AI: the project's own OpenAI-compatible address (a company adm
     expect(huge.status).toBe(413);
   });
 
-  it("refuses an address that is not public https on 443, a model with no price or two, a Bedrock or OpenRouter catalog model, more than 20 models, and a bad price", async () => {
+  it("refuses an address that is not public https on 443, a model with a catalog pointer and a price both, more than 20 models, and a bad price", async () => {
     const w = world();
     const ada = await w.signIn("ada");
     const bad: Array<Record<string, unknown>> = [
       endpoint({ baseUrl: "http://litellm.example.com/v1" }), endpoint({ baseUrl: "https://litellm.example.com:4000/v1" }), endpoint({ baseUrl: "https://169.254.169.254/v1" }),
       endpoint({ models: [{ name: "m" }] }), endpoint({ models: [{ name: "m", catalog: { provider: "openai", modelId: "gpt-5-mini" }, price: { inputMicrosPerMTok: 1, outputMicrosPerMTok: 1 } }] }),
-      endpoint({ models: [{ name: "m", catalog: { provider: "openrouter", modelId: "x/y" } }] }), endpoint({ models: [{ name: "m", catalog: { provider: "bedrock", modelId: "x" } }] }),
       endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: -1, outputMicrosPerMTok: 1 } }] }), endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: 1.5, outputMicrosPerMTok: 1 } }] }),
       endpoint({ models: Array.from({ length: 21 }, (_, i) => ({ name: `m${String(i)}`, catalog: { provider: "openai", modelId: "gpt-5-mini" } })) }), endpoint({ models: [] }), endpoint({ key: "short" }),
     ];
@@ -145,6 +144,40 @@ describe("Project AI: the project's own OpenAI-compatible address (a company adm
       expect(put.raw).not.toContain("169.254");
     }
     expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ revision: 0, providers: { endpoint: { connected: false } } });
+  });
+});
+
+// gateway-client 0.5: a model's catalog pointer is only a PRICE LOOKUP (the call always goes to the saved address and the receipt says "endpoint"; Code's endpoint-prices tests cover the call-time rule). So the pointer's provider
+// is never refused at connect, the dearest matching catalog row prices the call, and a pointer nothing knows is priced at the cautious rate and never refused. Only a pointer of the wrong SHAPE is refused, here, in the page's sentence.
+describe("Project AI: a model's catalog pointer is a price lookup, not a route", () => {
+  const pointed = (provider: string, modelId: string) => endpoint({ models: [{ name: "m", catalog: { provider, modelId } }] });
+
+  it.each([["bedrock", "anthropic.claude-sonnet-4-5-20250929-v1:0"], ["openrouter", "anthropic/claude-sonnet-4.5"], ["openai", "gpt-5-mini"]])("connects with a %s catalog pointer and keeps it with the model", async (provider, modelId) => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const put = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, pointed(provider, modelId)));
+    expect(put.status, put.raw).toBe(200);
+    expect(put.body.providers).toMatchObject({ endpoint: { connected: true } });
+    expect(put.raw).not.toContain("litellm.example.com");
+  });
+
+  it("a pointer to a provider Rovara has no price rows for is accepted too: it is priced at the cautious rate at call time (Code's ladder), never refused", async () => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const put = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, pointed("acme-cloud", "acme-large")));
+    expect(put.status, put.raw).toBe(200);
+  });
+
+  it("refuses a pointer of the wrong shape, in the page's sentence: an invalid provider name, an empty or odd model id, an extra key, a non-object", async () => {
+    const w = world();
+    const ada = await w.signIn("ada");
+    const bad = [pointed("Open AI", "gpt-5-mini"), pointed("openai", ""), pointed("openai", "gpt 5 mini"), pointed("", "gpt-5-mini"),
+      endpoint({ models: [{ name: "m", catalog: { provider: "openai", modelId: "gpt-5-mini", region: "us" } }] }), endpoint({ models: [{ name: "m", catalog: "openai/gpt-5-mini" }] })];
+    for (const body of bad) {
+      const put = await w.call(ada, "PUT", `${PATH}/endpoint`, write(0, body));
+      expect(put.status, JSON.stringify(body).slice(60, 300)).toBe(400);
+      expect(put.body.error?.message).toContain("This address can't be used");
+    }
   });
 });
 

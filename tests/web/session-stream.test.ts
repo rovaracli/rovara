@@ -16,6 +16,7 @@ import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture
 import { understandSession } from "./support/understand-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { ownerMoney } from "./support/pr-feedback-fixture.js";
 
 type Session = ReturnType<typeof workspaceFixture>;
 const evt = (n: number) => "evt_" + n.toString(16).padStart(24, "0");
@@ -306,4 +307,113 @@ it("FEED-WORDS-1202 leaves a plan's raw JSON and its label out of the feed and k
  expect(log.textContent).not.toContain("schemaVersion");
  expect(log.textContent).not.toContain("Show the plan as data");
  f.close();
+});
+
+// LIMIT-001: a task a spending limit stopped is "Stopped: spending limit", never "Cancelled"; the dock offers the changes only when the task made some.
+it("says 'Stopped: spending limit' in the header when a limit stopped the task, and not 'Cancelled'", async () => {
+ const f = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED" }));
+ const header = await screen.findByTestId("session-header");
+ expect(header.textContent).toContain("Stopped: spending limit");
+ expect(header.textContent).not.toContain("Cancelled");
+ f.close();
+});
+it("still says 'Cancelled' for a task a person cancelled", async () => {
+ const f = mount(workspaceFixture({ status: "cancelled" }, { status: "CANCELLED" }));
+ const header = await screen.findByTestId("session-header");
+ expect(header.textContent).toContain("Cancelled");
+ expect(header.textContent).not.toContain("spending limit");
+ f.close();
+});
+it("offers the way to the changes, proof and pull request only when the task made some", async () => {
+ const none = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED", changedFiles: [], pullRequests: [] }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.queryByRole("link", { name: "See the changes, proof and pull request" })).toBeNull();
+ none.close();
+ const pull = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED", changedFiles: [] }));
+ expect(await within(await screen.findByTestId("session-dock")).findByRole("link", { name: "See the changes, proof and pull request" })).toBeTruthy();
+ pull.close();
+});
+
+// LIMIT-001 rework: the limit stop says why at the top, once, with the real figures and what to do; the timeline and the side list say what happened in words.
+const limitStopped = (made: boolean, extra: Record<string, unknown> = {}) => workspaceFixture({ status: "stopped", stoppedBy: "limit", money: ownerMoney(20_000, 10_000) as never, you: { level: "edit", owner: true, following: false, actions: ["watch", "close"] }, ...extra },
+ { status: "CANCELLED", ...(made ? {} : { changedFiles: [], pullRequests: [], workflow: { ...workspaceWorkflow(), planContent: undefined } }) });
+it("says why a limit stopped the task, with its figures, who can raise the limit, and Start again and Close task", async () => {
+ const f = mount(limitStopped(false));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit and stopped before making any changes.");
+ expect(notice.textContent).toContain("A project admin, or a company owner or admin, can raise the limit in Settings.");
+ expect(notice.textContent).not.toContain("didn't say why");
+ expect(within(notice).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/app/projects/payments?tab=settings");
+ expect(within(notice).getByRole("button", { name: "Start again" })).toBeTruthy();
+ expect(await within(notice).findByRole("button", { name: "Close task" })).toBeTruthy();
+ f.close();
+});
+it("leaves 'before making any changes' out when the task changed something, and does not repeat that it was stopped under Activity", async () => {
+ const f = mount(limitStopped(true));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit.");
+ expect(screen.queryByText("This task was stopped.")).toBeNull();
+ expect(screen.getByRole("link", { name: "See the changes, proof and pull request" })).toBeTruthy();
+ f.close();
+});
+it("says where a stopped task stopped, in words, and not the raw stage name", async () => {
+ const f = mount(limitStopped(false), { events: [line(1, "status", "Task started"), line(2, "progress", "Now at UNDERSTAND")] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Stopped while understanding the request"));
+ expect(log.textContent).not.toContain("UNDERSTAND");
+ f.close();
+});
+it("says what a running task is at in words too", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "progress", "Now at PLAN_CRITIQUE")] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Now checking the plan"));
+ expect(log.textContent).not.toContain("PLAN_CRITIQUE");
+ f.close();
+});
+it("greys out Plan, Changes and Checks with 'none' when a stopped task made nothing, and keeps them when it made something", async () => {
+ const none = mount(limitStopped(false));
+ const rail = await screen.findByLabelText("About this session");
+ for (const name of ["Plan", "Changes", "Checks", "Pull request"]) expect(within(within(rail).getByRole("button", { name: new RegExp("^" + name) })).getByTestId("rail-none").textContent).toBe("none");
+ none.close();
+ const made = mount(limitStopped(true));
+ const railMade = await screen.findByLabelText("About this session");
+ expect(within(within(railMade).getByRole("button", { name: /^Changes/u })).queryByTestId("rail-none")).toBeNull();
+ expect(within(within(railMade).getByRole("button", { name: /^Checks/u })).queryByTestId("rail-none")).toBeNull();
+ made.close();
+});
+// A spend of 0 is only "nothing" once the stop has settled (the task is over, every call counted final, none held or awaiting usage); before that usage may still be arriving.
+const settledZero = (extra: Record<string, unknown> = {}) => ({ ...ownerMoney(0, 10_000), terminal: true, finality: "final", ...extra });
+it("says 'Nothing was spent' only once the stop has settled and spend is truly 0, never 'about $0.00'", async () => {
+ const f = mount(limitStopped(false, { money: settledZero() }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. It stopped before making any changes, and nothing was spent.");
+ expect(screen.getByTestId("task-ended-notice").textContent).not.toContain("$0.00");
+ expect(screen.getByTestId("task-ended-notice").textContent).not.toContain("Checking");
+ f.close();
+ const made = mount(limitStopped(true, { money: settledZero() }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. Nothing was spent.");
+ made.close();
+});
+it("says 'Checking what was spent…' while a 0 spend may still be arriving: the task not over, a call awaiting its usage, one held, or the count not complete", async () => {
+ const avail = (value: number) => ({ state: "available", value }), provisional = { finality: "provisional" };
+ const awaiting = { ...provisional, awaitingUsageCalls: avail(1), coverage: { expectedCalls: avail(7), finalCalls: 6, estimatedCalls: 1, awaitingUsageCalls: 1, incompatibleCurrencyCalls: 0 } };
+ const unsettled: Array<[string, Record<string, unknown>]> = [
+  ["provisional (the ordinary state of the money just after a stop)", ownerMoney(0, 10_000)],
+  ["a call awaiting usage", settledZero(awaiting)],
+  ["a call held", settledZero({ ...provisional, heldMicros: avail(5_000) })],
+  ["partial", settledZero({ ...provisional, state: "partial" })],
+ ];
+ for (const [name, money] of unsettled) {
+  const f = mount(limitStopped(false, { money }));
+  await screen.findByTestId("task-ended-notice");
+  const text = screen.getByTestId("task-limit-reason").textContent;
+  expect(text, name).toBe("Stopped at this task's spending limit. It stopped before making any changes. Checking what was spent…");
+  expect(screen.getByTestId("task-ended-notice").textContent, name).not.toContain("Nothing was spent");
+  f.close();
+ }
+ const made = mount(limitStopped(true, { money: ownerMoney(0, 10_000) }));
+ await screen.findByTestId("task-ended-notice");
+ expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. Checking what was spent…");
+ made.close();
 });

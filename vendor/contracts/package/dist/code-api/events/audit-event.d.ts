@@ -187,6 +187,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "policy_hook.no_answer": "policy_hook.no_answer";
         "project.archived": "project.archived";
         "project.restored": "project.restored";
+        "project.rules_set": "project.rules_set";
         "project.second_review_narrowed": "project.second_review_narrowed";
         "project.settings_changed": "project.settings_changed";
         "project.setup_skip_changed": "project.setup_skip_changed";
@@ -259,6 +260,9 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.planning_more_allowed": "task.planning_more_allowed";
         "task.pull_request": "task.pull_request";
         "task.questions_answered": "task.questions_answered";
+        "task.queue_cancelled": "task.queue_cancelled";
+        "task.queue_stopped": "task.queue_stopped";
+        "task.queued": "task.queued";
         "task.second_review_acknowledged": "task.second_review_acknowledged";
         "task.sent_back": "task.sent_back";
         "task.shared": "task.shared";

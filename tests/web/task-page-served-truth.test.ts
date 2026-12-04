@@ -148,7 +148,7 @@ it.each([
   expect(rail.textContent).not.toMatch(/[✓●]/u);
   expect(within(rail).getByRole("button", { name: /Request, submitted/u, hidden: true })).toBeTruthy();
   expect(within(screen.getByTestId("decision-quiet")).getByRole("heading", { name: words, hidden: true })).toBeTruthy();
-  expect(document.body.textContent).not.toMatch(/In the queue|Starts when a runner is free|Queued/u);
+  expect(document.body.textContent).not.toMatch(/In the queue|Starts when a runner is free|Starts by itself when one of your tasks finishes|Queued/u);
  } finally { ui.close(); }
 });
 

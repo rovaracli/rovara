@@ -2,10 +2,10 @@ import { useId, type ReactNode } from "react";
 import { VisibleText, visibleText } from "./VisibleText.js";
 import "./parts/chips-buttons.css";
 
-export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "merged" | "stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "not_confirmed" | "unknown";
+export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
 export type StatusChipProps = { state: Exclude<StatusChipState, "waiting_for"> } | { state: "waiting_for"; waitingFor: string };
 const COPY = {
- queued: { label: "Queued", hue: "idle", icon: "clock", description: "Accepted. Starts when a runner is free." },
+ queued: { label: "Queued", hue: "idle", icon: "clock", description: "Waiting in line. Starts by itself when a place frees up." },
  setting_up: { label: "Setting up", hue: "running", icon: "setup", description: "Preparing the workspace. No code changed yet." },
  needs_you: { label: "Needs you", hue: "attention", icon: "alert", description: "Waiting for your decision or answer." },
  waiting_for: { label: "Waiting for", hue: "idle", icon: "person", description: "Someone else has to act. Quiet grey: amber is only for work you can resolve." },
@@ -15,11 +15,13 @@ const COPY = {
  done: { label: "Done", hue: "ok", icon: "circle-tick", description: "Finished without a merge: an answer, or no change needed." },
  merged: { label: "Merged", hue: "ok", icon: "merge", description: "The change is in the base branch. Deploying is separate." },
  stopped: { label: "Stopped", hue: "idle", icon: "stop", description: "Stopped by a person." },
+ limit_stopped: { label: "Stopped: spending limit", hue: "idle", icon: "prohibited", description: "This task reached its spending limit and was stopped. A project admin, or a company owner or admin, can raise the limit." },
  failed: { label: "Failed", hue: "bad", icon: "cross", description: "The task's own work failed, for example a test." },
  blocked: { label: "Blocked", hue: "bad", icon: "prohibited", description: "Can't continue until something changes, such as a limit." },
  could_not_run: { label: "Could not run", hue: "idle", icon: "dash", description: "A check or step never ran. Not a pass and not a fail." },
  not_run: { label: "Not run", hue: "idle", icon: "dash", description: "A required review that hasn't happened. Says who can run it." },
  didnt_finish: { label: "Didn't finish", hue: "idle", icon: "dash", description: "A step started but stopped before it finished. It may have cost money. Not a pass and not a fail." },
+ didnt_start: { label: "Didn't start", hue: "idle", icon: "dash", description: "Waited in line, then was stopped before it started. Nothing was spent." },
  not_confirmed: { label: "Not confirmed", hue: "idle", icon: "question", description: "Rovara didn't hear back about a request. Check asks what was recorded; nothing is sent again." },
  unknown: { label: "Unknown", hue: "idle", icon: "question", description: "Rovara can't confirm the state yet. It is checking." },
 } as const;

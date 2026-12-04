@@ -32,6 +32,9 @@ export { AppOrgMembersResponseSchema, AppOrgMembersResponseReaderSchema, SetMyNa
 export { SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema } from "./session-views.js";
 export { SessionMessageIdSchema, SessionAnchorInputSchema, type SessionAnchorInput, type SessionAnchorRef } from "./agent-sessions.js";
 export { DeveloperTaskViewSchema } from "./developer-tasks.js";
+export { QUEUED_REASON, QUEUED_PLAIN, QUEUE_PER_PERSON_MAX, placeInLine, queuedLine, queuedConfirmation, queueFullWords } from "./queued-words.js";
+/** Never quietly unverified: how Rovara's rerun of the builder's own tests ended for a task with no selected check, and the sentence that says it (the same words as Rovara Code's pull request). */
+export { agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome } from "./task-workflow.js";
 
 export { TaskResponseSchema, TaskResponseReaderSchema } from "./task-response.js";
 
@@ -177,6 +180,8 @@ export * from "./app-design-review-company.js";
 export * from "./app-known-failing.js";
 export * from "./app-saved-env.js";
 export * from "./app-environment.js";
+export * from "./app-project-rules.js";
+export { findingBlocks, findingAccepted } from "./task-workflow.js";
 export * from "./app-second-review.js";
 
 export * from "./task-stop-enrollment.js";

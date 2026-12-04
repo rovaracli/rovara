@@ -1,4 +1,7 @@
+import { Alert, Text } from "@mantine/core";
+import { Link } from "react-router";
 import { PLANNING_REST_LINE, estimateWords, limitWords, planningEstimateWords, plannedOnly, type PathQuote, type PreviewV2, type QuoteField, type QuoteRange, type RestrictedPathQuote } from "@agentx/contracts/web";
+import { paths } from "../../paths.js";
 import { usuallyUpToWords } from "../session/stream/StreamCostLine.js";
 const amount = (f: QuoteField<number>) => f.state === "available" ? limitWords(f.value) : "unavailable";
 const range = (f: QuoteField<QuoteRange>) => f.state === "available" ? usuallyUpToWords(f.value.lowMicros, f.value.highMicros) : "whole-task estimate unavailable";
@@ -27,6 +30,50 @@ export function startHeldBack(quote: PreviewV2, path: "quick" | "full" | undefin
 /** What one path's estimate says: the whole-task range, or for a Full quote that prices only planning, "Planning: up to about $0.60" (the rest is priced from the plan; a member's copy has no figure, only "priced from the plan"). */
 const pathWords = (q: PathQuote | RestrictedPathQuote): string => !plannedOnly(q) ? range(q.range) : q.range.state === "available" ? planningEstimateWords(q.range.value.highMicros / 1_000_000) : "priced from the plan";
 export const quoteCostSummary = (quote: PreviewV2): string => quote.options.map(q => `${name(q.path)}: ${pathWords(q)}`).join("; ");
+/** The one sentence about the limit a task starts with, from the same quote as the estimate lines: a Quick task starts with a limit for the whole run, a Full task with one for planning (the rest is set from the plan). */
+export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": the task starts with a limit of " + amount(q.planningAllowanceMicros) + (q.path === "QUICK" ? " for the whole run." : " for planning. Once you approve the plan, its limit is set from the plan.");
+/** A task limit and the path's up-to estimate, when the limit is the smaller (and is not $0, which blocks Start outright and says so itself). */
+export interface LimitBelowEstimate { limitMicros: number; upToMicros: number }
+/**
+ * Whether the project's per-task limit is below this path's whole estimate. The quote only clamps the initial hold to the limit, so it can never say so itself: the limit is read beside the up-to figure here. A member's restricted
+ * quote carries the one per-task maximum; a full quote carries the project's own limit.
+ */
+export function limitBelowEstimate(quote: PreviewV2, path: "quick" | "full"): LimitBelowEstimate | undefined {
+ const option: PathQuote | RestrictedPathQuote = quote.options[path === "full" ? 1 : 0];
+ if (option.range.state !== "available") return undefined;
+ const field = "taskMaximumMicros" in option ? option.taskMaximumMicros : "limits" in option ? option.limits.find(l => l.scope === "project_task")?.maximumMicros : undefined;
+ if (field === undefined || field.state !== "available") return undefined;
+ const limitMicros = field.value, upToMicros = option.range.value.highMicros;
+ return limitMicros > 0 && limitMicros < upToMicros ? { limitMicros, upToMicros } : undefined;
+}
+/** The warning's pieces, so the box can show the limit and the estimate in bold: "This project's per-task limit is [limit], below this task's estimate (up to [up to]). The task will likely stop early. ... Settings." */
+const limitBelowPieces = (below: LimitBelowEstimate) => ({
+ limit: limitWords(below.limitMicros), upTo: estimateWords(below.upToMicros, below.upToMicros).replace(/^about /u, ""),
+ head: "This project's per-task limit is ", middle: ", below this task's estimate (up to ", tail: "). The task will likely stop early. A project admin, or a company owner or admin, can raise it in ",
+});
+/** The warning in the start box words, before Start: the limit, the estimate, what will probably happen, and who can change it. */
+export const limitBelowEstimateWords = (below: LimitBelowEstimate): string => {
+ const piece = limitBelowPieces(below);
+ return piece.head + piece.limit + piece.middle + piece.upTo + piece.tail + "Settings.";
+};
+export const START_ANYWAY_WORDS = "Start anyway";
+/**
+ * The warning, drawn inside the start box directly above Start as an amber notice, the limit and the estimate in bold. "Settings" is a link for a person who can edit the project's settings (anyone else reads the same
+ * words, without the link).
+ */
+export function LimitBelowEstimateNotice({ below, project, canEdit }: { below: LimitBelowEstimate; project: string; canEdit: boolean }) {
+ const piece = limitBelowPieces(below);
+ return <Alert color="yellow" variant="light" role="status" p="xs" data-testid="start-limit-warning">
+  <Text size="sm">{piece.head}<b>{piece.limit}</b>{piece.middle}<b>{piece.upTo}</b>{piece.tail}{canEdit ? <Link to={paths.project(project) + "?tab=settings"}>Settings</Link> : "Settings"}.</Text>
+ </Alert>;
+}
+/** What the quote says of the budget when no limit blocks Start: it fits only when the task's limit is not below its estimate (the quote's own `blocked: false` says only that the first hold fits). */
+const budgetWords = (q: PathQuote | RestrictedPathQuote): string => {
+ const first = q.firstBindingLimit.state === "available" ? q.firstBindingLimit.value : null;
+ if (first === null || first.blocked === null) return "We'll check the budget when the task runs";
+ const field = "taskMaximumMicros" in q ? q.taskMaximumMicros : "limits" in q ? q.limits.find(l => l.scope === "project_task")?.maximumMicros : undefined;
+ return field?.state === "available" && q.range.state === "available" && field.value > 0 && field.value < q.range.value.highMicros ? "The task limit is below the estimate, so the task may stop early" : "Fits the budget";
+};
 /** Advisory estimates; all supporting figures stay together in the explanation. */
 export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
  return <section aria-label="Quick and Full cost estimates" className="rv-muted">
@@ -38,11 +85,11 @@ export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
    <p>No money is reserved. Spending is checked when work starts. Estimates may change; Quick may need Full. Computer costs are excluded.</p>
    {quote.options.map(q => "taskMaximumMicros" in q ? <div key={q.path}>
     {q.taskMaximumMicros.state === "available" && <p>Task limit: {amount(q.taskMaximumMicros)}.</p>}
-    <p>{startBlock(q) ?? (q.firstBindingLimit.state !== "available" || q.firstBindingLimit.value.blocked === null ? "We'll check the budget when the task runs" : "Fits the budget")}</p>
+    <p>{startBlock(q) ?? budgetWords(q)}</p>
    </div> : <div key={q.path}>
     <p>{name(q.path)}: {q.basis.kind === "default" ? "Default estimate" : "Based on past tasks"}; {q.basis.samples} past tasks; {q.basis.modelPriced ? "uses model prices" : "not model-priced"}.</p>
-    <p>Planning allowance: {amount(q.planningAllowanceMicros)}{plannedOnly(q) ? " (the limit this task starts with)" : ""}.{q.initialHoldMicros.state === "unavailable" && q.initialHoldMicros.reason === "restricted" ? "" : ` Initial hold if started: ${amount(q.initialHoldMicros)}.`}</p>
-    <p>{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value?.scope === "RESTRICTED" ? (startBlock(q) ?? (q.firstBindingLimit.value.blocked === null ? "We'll check the budget when the task runs" : "Fits the budget")) : <>{q.limitCoverage === "partial" ? "Some limits can only be checked when the task runs. " : "Known limits have been checked. "}{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value !== null && q.firstBindingLimit.value.scope !== "RESTRICTED" ? `${scopes[q.firstBindingLimit.value.scope] ?? "Spending limit"}: ${limitWords(q.firstBindingLimit.value.availableMicros)} available; ${q.firstBindingLimit.value.appliesAt === "start" ? "checked when work starts" : q.firstBindingLimit.value.appliesAt === "task_total" ? "applies to the whole task" : "checked when the task runs"}${q.firstBindingLimit.value.blocked === true ? "; blocked" : q.firstBindingLimit.value.blocked === null ? "; amount needed is not known yet" : ""}.` : "The first limit that may stop work is unavailable."}</>}</p>
+    {q.planningAllowanceMicros.state === "available" && <p data-testid="start-limit">{startingLimitWords(q)}</p>}
+    <p>{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value?.scope === "RESTRICTED" ? (startBlock(q) ?? budgetWords(q)) : <>{q.limitCoverage === "partial" ? "Some limits can only be checked when the task runs. " : "Known limits have been checked. "}{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value !== null && q.firstBindingLimit.value.scope !== "RESTRICTED" ? `${scopes[q.firstBindingLimit.value.scope] ?? "Spending limit"}: ${limitWords(q.firstBindingLimit.value.availableMicros)} available; ${q.firstBindingLimit.value.appliesAt === "start" ? "checked when work starts" : q.firstBindingLimit.value.appliesAt === "task_total" ? "applies to the whole task" : "checked when the task runs"}${q.firstBindingLimit.value.blocked === true ? "; blocked" : q.firstBindingLimit.value.blocked === null ? "; amount needed is not known yet" : ""}.` : "The first limit that may stop work is unavailable."}</>}</p>
     <ul aria-label={`${name(q.path)} stages`}>{q.stages.map(s => <li key={s.stage}>{stages[s.stage] ?? "Work stage"}: {s.optional ? (s.included ? "optional, included" : "optional, excluded") : s.included ? "included" : "priced from the plan"}; {s.included || s.range.state === "available" ? range(s.range) : "priced once the plan exists"}. Model: {s.model.state === "available" ? s.model.value.modelId : "unavailable"}. Source: {s.source.state === "available" ? s.source.value.name : "unavailable"}. Price basis: {s.price.state === "available" ? s.price.value.version : "unavailable"}.</li>)}</ul>
    </div>)}
   </details>

@@ -1,3 +1,4 @@
+import { findingBlocks } from "@agentx/contracts/web";
 import { createTaskSessionApi } from "../../api/sessions.js";
 import { isFinalSessionRefusal } from "../../api/session-safety.js";
 import { useTaskAction } from "../../api/task-action.js";
@@ -20,9 +21,9 @@ import type { ReadTask } from "./workspace-types.js";
 
 type Finding = { role: "CRITIC" | "SECURITY"; text: string; file?: string | undefined; line?: number | undefined };
 
-/** The blocking findings of the current code, by Code's rule: introduced by this change and not advisory (a security finding always blocks). */
+/** The blocking findings of the current code, by Code's rule (`findingBlocks`): introduced by this change and not advisory or a note (a security finding and a HIGH finding always block). */
 export function blockingFindings(task: ReadTask): Finding[] {
- const workflow = task.workflow as unknown as { candidate?: { digest?: string }; reviews?: Array<{ role?: string; candidateDigest?: string; findings?: Array<{ origin?: string; advisory?: boolean; text?: string; file?: string; line?: number } | string> }> } | undefined;
+ const workflow = task.workflow as unknown as { candidate?: { digest?: string }; reviews?: Array<{ role?: string; candidateDigest?: string; findings?: Array<{ origin?: string; advisory?: boolean; blocking?: boolean; severity?: string; text?: string; file?: string; line?: number } | string> }> } | undefined;
  const digest = workflow?.candidate?.digest;
  if (digest === undefined) return [];
  const seen = new Set<string>(), out: Finding[] = [];
@@ -30,7 +31,7 @@ export function blockingFindings(task: ReadTask): Finding[] {
   if ((review.role !== "CRITIC" && review.role !== "SECURITY") || review.candidateDigest !== digest) continue;
   for (const raw of review.findings ?? []) {
    const finding = typeof raw === "string" ? { text: raw } : raw;
-   if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && (raw.advisory !== true || review.role === "SECURITY"))) continue;
+   if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && findingBlocks(raw, review.role))) continue;
    const key = JSON.stringify([review.role, finding.text ?? "", finding.file ?? "", finding.line ?? 0]);
    if (seen.has(key)) continue;
    seen.add(key);

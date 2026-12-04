@@ -75,6 +75,10 @@ export declare const TASK_TOKEN_CLAIMS: readonly [{
     readonly type: "RunPrice";
     readonly required: false;
 }, {
+    readonly name: "tlim";
+    readonly type: "integer";
+    readonly required: false;
+}, {
     readonly name: "reviewer";
     readonly type: "ReviewerGrant";
     readonly required: false;
@@ -155,6 +159,8 @@ export interface TaskClaims {
     mdl: string[];
     reviewer?: ReviewerGrant;
     runPrice?: RunPrice;
+    /** The task's own limit in whole micro-dollars; the gateway holds the task row to the lower of this and the company's per-task cap. */
+    tlim?: number;
 }
 export declare const record: (v: unknown) => Record<string, unknown> | undefined;
 export declare const whole: (v: unknown) => v is number;

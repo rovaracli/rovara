@@ -8,11 +8,11 @@ type TaskChip = "ready_to_merge" | "checking" | undefined;
 export type TaskContinueEntry = { disabled: boolean; onSelect: () => void; /** A short visible reason the entry is blocked (DEC 254zzz374: a plan waiting at plan review says "approve the plan first"). */ reason?: string };
 /** "Retry" is a task-level action SessionControls owns (its pins, saved request and lock). This only carries a handle to it, so a notice on the page can offer "Try again" with the same handler. */
 export type TaskRetryEntry = { disabled: boolean; onSelect: () => void };
-type Slots = { retryEntry: TaskRetryEntry | undefined; setRetryEntry: (entry: TaskRetryEntry | undefined) => void; continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
+type Slots = { closeEntry: TaskRetryEntry | undefined; setCloseEntry: (entry: TaskRetryEntry | undefined) => void; retryEntry: TaskRetryEntry | undefined; setRetryEntry: (entry: TaskRetryEntry | undefined) => void; continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
 const TaskSlots = createContext<Slots | undefined>(undefined);
 export function TaskSlotsProvider({ children }: { children: ReactNode }) {
- const [retryEntry, setRetryEntry] = useState<TaskRetryEntry>(), [continueEntry, setContinueEntry] = useState<TaskContinueEntry>(), [planNote, setPlanNote] = useState<HTMLElement | null>(null), [stop, setStop] = useState<HTMLElement | null>(null), [chip, setChip] = useState<TaskChip>(undefined), [feedbackRefused, setFeedbackRefused] = useState(false);
- return createElement(TaskSlots.Provider, { value: { retryEntry, setRetryEntry, continueEntry, setContinueEntry, planNote, setPlanNote, stop, setStop, chip, setChip, feedbackRefused, setFeedbackRefused } }, children);
+ const [closeEntry, setCloseEntry] = useState<TaskRetryEntry>(), [retryEntry, setRetryEntry] = useState<TaskRetryEntry>(), [continueEntry, setContinueEntry] = useState<TaskContinueEntry>(), [planNote, setPlanNote] = useState<HTMLElement | null>(null), [stop, setStop] = useState<HTMLElement | null>(null), [chip, setChip] = useState<TaskChip>(undefined), [feedbackRefused, setFeedbackRefused] = useState(false);
+ return createElement(TaskSlots.Provider, { value: { closeEntry, setCloseEntry, retryEntry, setRetryEntry, continueEntry, setContinueEntry, planNote, setPlanNote, stop, setStop, chip, setChip, feedbackRefused, setFeedbackRefused } }, children);
 }
 export const useTaskStopSlot = (): HTMLElement | null => useContext(TaskSlots)?.stop ?? null;
 export const useRegisterTaskStopSlot = (): ((element: HTMLElement | null) => void) | undefined => useContext(TaskSlots)?.setStop;
@@ -46,6 +46,19 @@ export const useTaskRetryEntry = (): TaskRetryEntry | undefined => useContext(Ta
 /** SessionControls registers its own retry handler; the handle always calls the latest handler and is withdrawn when Retry is not offered. */
 export function useRegisterTaskRetry(entry: TaskRetryEntry | undefined): void {
  const register = useContext(TaskSlots)?.setRetryEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect;
+ useEffect(() => { latest.current = onSelect; });
+ useEffect(() => {
+  if (register === undefined || !offered) return;
+  register({ disabled, onSelect: () => { latest.current?.(); } });
+  return () => { register(undefined); };
+ }, [register, offered, disabled]);
+}
+
+/** The page's close handle, when its controls offer Close task: a notice on the page can offer "Close task" with the same dialog the menu opens. */
+export const useTaskCloseEntry = (): TaskRetryEntry | undefined => useContext(TaskSlots)?.closeEntry;
+/** SessionControls registers its own close handler (it opens the close dialog); the handle always calls the latest handler and is withdrawn when Close is not offered. */
+export function useRegisterTaskClose(entry: TaskRetryEntry | undefined): void {
+ const register = useContext(TaskSlots)?.setCloseEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect;
  useEffect(() => { latest.current = onSelect; });
  useEffect(() => {
   if (register === undefined || !offered) return;

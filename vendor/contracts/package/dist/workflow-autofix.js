@@ -8,7 +8,7 @@ import { E2E_APPLICATION_SEND_BACK_CODES, WORKFLOW_APPLICATION_ACCOUNTS_CHANGED_
 export const AUTO_FIX_CODES = [
     // Code: a group the candidate broke (E2E_APPLICATION_SEND_BACK_CODES), and the rest of what new code fixes.
     "build-failed", "app-exited", "app-unhealthy", "seed-failed",
-    "e2e-assertion-failed", "check-failed", "new-failing-test", "review-findings", "regression-found", "round-refused",
+    "e2e-assertion-failed", "check-failed", "new-failing-test", "review-findings", "regression-found", "unplanned-test-change", "round-refused",
     // Transient: Rovara's side or the environment's, which a retry may fix.
     "deadline-exceeded", "executor-failed", "executor-result-mismatch", "mock-unavailable", "model-channel-unavailable", "cancelled", "evidence too large",
     "check-runner-failed", "check-not-started", "review-not-run", "review-run-failed", "provider-outage", "runner-busy",
@@ -86,6 +86,12 @@ function fixedPersonCode(reason) {
         return "setup-changed-files";
     return isCandidateCaptureBlockReason(reason) ? "snapshot-failed" : undefined;
 }
+/** The block reasons new code fixes: a regression the code made, and (plan-checked test changes) existing tests the plan did not name, whose one extra builder turn is this send-back, inside the same send-back, spend and day limits as any code fault. */
+function fixedCodeFault(reason) {
+    if (reason === WORKFLOW_BLOCK_REASONS.regressionFound)
+        return "regression-found";
+    return reason === WORKFLOW_BLOCK_REASONS.unplannedTestChanges ? "unplanned-test-change" : undefined;
+}
 function verifySignals(workflow, facts) {
     const signals = [];
     const reason = workflow.blockReason;
@@ -106,8 +112,8 @@ function verifySignals(workflow, facts) {
         signals.push(workflow.e2e?.required === true ? code("round-refused") : person("unreadable"));
     else if (fixedPersonCode(reason) !== undefined)
         signals.push(person(fixedPersonCode(reason)));
-    else if (reason === WORKFLOW_BLOCK_REASONS.regressionFound)
-        signals.push(code("regression-found"));
+    else if (fixedCodeFault(reason) !== undefined)
+        signals.push(code(fixedCodeFault(reason)));
     else if (reason === WORKFLOW_BLOCK_REASONS.checkRunnerFailed)
         signals.push(transient("check-runner-failed"));
     else if (reason?.startsWith(WORKFLOW_APPLICATION_EVIDENCE_INCOMPLETE_PREFIX) === true) {
@@ -197,7 +203,7 @@ export function classifyBlockedWorkflow(workflow, facts = {}) {
 }
 /** The class of every code (the signal constructors above are the source; a test drives each code through the real classifier and keeps this table equal to them). A new code is a compile error here until it is placed. */
 export const AUTO_FIX_CODE_CLASS = {
-    "build-failed": "code", "app-exited": "code", "app-unhealthy": "code", "seed-failed": "code", "e2e-assertion-failed": "code", "check-failed": "code", "new-failing-test": "code", "review-findings": "code", "regression-found": "code", "round-refused": "code",
+    "build-failed": "code", "app-exited": "code", "app-unhealthy": "code", "seed-failed": "code", "e2e-assertion-failed": "code", "check-failed": "code", "new-failing-test": "code", "review-findings": "code", "regression-found": "code", "unplanned-test-change": "code", "round-refused": "code",
     "deadline-exceeded": "transient", "executor-failed": "transient", "executor-result-mismatch": "transient", "mock-unavailable": "transient", "model-channel-unavailable": "transient", "cancelled": "transient",
     "evidence too large": "transient", "check-runner-failed": "transient", "check-not-started": "transient", "review-not-run": "transient", "review-run-failed": "transient", "provider-outage": "transient", "runner-busy": "transient",
     "setup-failed-in-task": "transient", "host-blocked": "transient", "build-host-offline": "transient", "runtime-renewed": "transient",

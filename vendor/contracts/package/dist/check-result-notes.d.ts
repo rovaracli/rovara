@@ -41,4 +41,11 @@ export declare function skippedResultOf(facts: {
     kind: "checks_passed" | "checks_not_tested";
     words: string;
 } | undefined;
+/** The words every surface uses for a change nothing verified (a pull request's first lines, the task page's banner, the checks tab's note). */
+export declare const NOT_VERIFIED_WORDS: {
+    readonly headline: "Not verified";
+    readonly detail: "Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.";
+    /** The task page's one line under the headline. */
+    readonly short: "No tests ran on this change. Rovara found none it could run, and the builder ran none.";
+};
 export {};

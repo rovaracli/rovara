@@ -6,6 +6,7 @@ import { type E2EApplicationPlanIntent } from "./e2e-application.js";
 import type { E2EFeaturePlanIntent } from "./e2e-node.js";
 import { type NoChangeNeeded } from "./rovara-code.js";
 import { type PlanSetupChanges } from "./plan-setup-changes.js";
+import { type ExpectedTestChange } from "./test-changes.js";
 /** The info string of the fenced block that holds a plan document. */
 export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export declare const PLAN_CLAIMS_MAX = 50;
@@ -119,6 +120,8 @@ export interface PlanDocument {
     setupChanges?: PlanSetupChanges | undefined;
     /** Coding plans only. What the request asked for that this plan does not do, each as "<what was asked>: <why not>". Shown on the plan card as "Not in this plan". Absent: the plan covers every ask. */
     notInPlan?: string[] | undefined;
+    /** Coding plans only. The existing tests this change must change, each as { test (a path or an id as the test report names it), change (update, remove or skip), reason }. Shown to the person in the plan and checked after Build (core/proof/test-change-check.ts). Absent: the plan expects no existing test to change (and a plan written before this member has none). */
+    expectedTestChanges?: ExpectedTestChange[] | undefined;
 }
 /** The most "Not in this plan" entries a plan lists (the one-screen plan shows all of them). */
 export declare const PLAN_NOT_IN_PLAN_MAX = 5;
@@ -294,6 +297,8 @@ export declare function planDocumentMarkdown(plan: PlanDocument, input: {
      */
     answers?: "recommended" | PlanOwnerAnswers;
 }): string;
+/** The plan's "Expected test changes" section (the existing tests this change must change, and why), or nothing when the plan expects none. */
+export declare const expectedTestChangeLines: (plan: PlanDocument) => string[];
 /** The text of the top-level claims in ranked order, one line each, for Slack cards and prompts. */
 export declare function planSummaryLines(plan: PlanDocument, max?: number): string[];
 /** What changed between two versions of a plan: claim and decision IDs, in document order. */

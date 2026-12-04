@@ -10,12 +10,22 @@ import { PullRequestTab } from "../PullRequestTab.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
 import { readTask } from "../../../api/work.js";
 import type { ReadTask } from "../workspace-types.js";
+import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { RailActivity, RailChanges, RailChecks, RailPeople, RailPlan } from "./RailPanels.js";
 
 type View = { session: ReadSession; task: ReadTask | undefined };
 type TabValue = (typeof SESSION_TABS)[number]["value"];
 const served = (value: TabValue, view: View) => SESSION_TABS.find(tab => tab.value === value)?.available(view) ?? false;
+/**
+ * A task that ended without making anything (a limit stopped it before it wrote a line): its Plan, Changes and Checks have nothing behind them, so they are greyed with "none", like Pull request, by the same test that
+ * decides whether the dock links to "the changes, proof and pull request".
+ */
+const ENDED_WITHOUT_ANSWER = new Set(["stopped", "cancelled", "failed"]);
+const madeNothing = (view: View): boolean => view.task !== undefined && ENDED_WITHOUT_ANSWER.has(view.session.status) && !madeChangesProofOrPullRequest(view.task);
 const icons = { plan: FileText, design: Pencil, changes: Files, checks: CircleCheck, "pull-request": GitPullRequest, activity: Activity, people: Users } as const;
+/** A task that waits in its person's line (Code 1.21), or was stopped before it started, has made nothing: no plan, changes or checks, like no pull request. */
+const waitingInLine = (view: View): boolean => (view.session.status === "waiting" && view.task?.queue !== undefined) || view.task?.queueStopped !== undefined;
+const NOTHING_YET_WHILE_WAITING = "None yet. This task has not started.";
 const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 /**
@@ -24,11 +34,11 @@ const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
  * task does not carry them); a part with nothing yet says so in its panel.
  */
 export const RAIL_PANELS = [
- { id: "plan", label: "Plan", served: () => true, empty: "" },
+ { id: "plan", label: "Plan", served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
  { id: "design", label: "Design", served: (view: View) => served("design", view), empty: "", hiddenUntilServed: true },
- { id: "changes", label: "Changes", served: () => true, empty: "" },
- { id: "checks", label: "Checks", served: () => true, empty: "" },
- { id: "pull-request", label: "Pull request", served: (view: View) => served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
+ { id: "changes", label: "Changes", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "checks", label: "Checks", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "pull-request", label: "Pull request", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
  { id: "activity", label: "Activity", served: () => true, empty: "" },
  { id: "people", label: "People", served: () => true, empty: "" },
 ] as const;
@@ -59,7 +69,7 @@ export function SessionRail({ session, task, activity, detailsHref, open, onOpen
     const Icon = icons[panel.id], active = current?.id === panel.id;
     return <li key={panel.id}><NavLink component="button" type="button" data-rail-item={panel.id} active={active}
      aria-expanded={active} aria-controls={active ? "rv-rail-panel" : undefined}
-     className={panel.served(view) ? "" : "rv-rail-unserved"} label={panel.label} leftSection={<Icon {...iconProps} />}
+     className={panel.served(view) ? "" : "rv-rail-unserved"} label={panel.label} leftSection={<Icon {...iconProps} />} {...(panel.served(view) ? {} : { rightSection: <Text size="xs" c="dimmed" data-testid="rail-none">none</Text> })}
      onClick={() => onOpen(active ? undefined : panel.id)} /></li>;
    })}
    <li><NavLink component={Link} to={detailsHref} data-testid="session-details-link" label="Full task page" leftSection={<ArrowUpRight {...iconProps} />} /></li>
@@ -69,7 +79,7 @@ export function SessionRail({ session, task, activity, detailsHref, open, onOpen
     <h2 id="rv-rail-panel-heading" ref={heading} tabIndex={-1}>{current.label}</h2>
     <ActionIcon type="button" size="sm" variant="subtle" aria-label={"Close " + current.label} onClick={() => onOpen(undefined)}><X {...iconProps} /></ActionIcon>
    </header>
-   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, current.served(view) ? undefined : current.empty)}</div>
+   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty)}</div>
   </section>}
  </Paper>;
 }

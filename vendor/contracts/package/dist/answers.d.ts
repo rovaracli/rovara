@@ -116,8 +116,8 @@ export declare const AnswerResponseSchema: z.ZodObject<{
     outcome: z.ZodEnum<{
         not_found: "not_found";
         answered: "answered";
-        not_set_up: "not_set_up";
         partly: "partly";
+        not_set_up: "not_set_up";
     }>;
     text: z.ZodString;
     honesty: z.ZodOptional<z.ZodString>;

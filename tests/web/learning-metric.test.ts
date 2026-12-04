@@ -114,7 +114,8 @@ describe("the Same correction given twice block", () => {
   const f = setup(undefined);
   await screen.findByRole("heading", { name: /^Budget, / });
   expect(screen.queryByText("Same correction given twice")).toBeNull();
-  expect(f.calls()).not.toContain("GET /v1/app/projects/payments/how-we-work");
+  // The learning block asks for nothing of its own; the start box reads How we work once for the Check step's coverage (the same read).
+  expect(f.calls().filter(call => call === "GET /v1/app/projects/payments/how-we-work").length).toBeLessThanOrEqual(1);
  });
 
  for (const theme of ["light", "dark"] as const) it("has no accessibility violations in " + theme, async () => {

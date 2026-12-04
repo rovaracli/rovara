@@ -12,6 +12,7 @@ export * from "./edition.js";
 export * from "./sso.js";
 export * from "./connectors-node.js";
 export * from "./developer-tasks-node.js";
+export * from "./queued-words.js";
 export * from "./task-workflow-node.js";
 export * from "./design-review-state.js";
 export * from "./no-change-findings.js";
@@ -191,6 +192,7 @@ export * from "./saved-env.js";
 export * from "./saved-env-image.js";
 export * from "./app-saved-env.js";
 export * from "./app-environment.js";
+export * from "./app-project-rules.js";
 export * from "./app-design-review-company.js";
 
 // Setup and test health: setup recipes and their fingerprint (SH4).

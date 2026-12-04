@@ -88,6 +88,18 @@ export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
         none: "none";
         failure: "failure";
     }>;
+    newTests: z.ZodOptional<z.ZodObject<{
+        outcome: z.ZodEnum<{
+            not_checked: "not_checked";
+            proved: "proved";
+            did_not_prove: "did_not_prove";
+        }>;
+        extraTurn: z.ZodEnum<{
+            not_needed: "not_needed";
+            given: "given";
+        }>;
+        unproven: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>, z.ZodObject<{
     status: z.ZodLiteral<"not_verified">;
     reason: z.ZodEnum<{
@@ -158,3 +170,5 @@ export declare function checksForSection(latest: LatestChecks): LatestChecks;
  * with a note.
  */
 export declare function checksSection(publishChecks: readonly CheckEntry[] | undefined, latestChecks: LatestChecks | undefined, maxLength?: number, standingFailures?: readonly StandingFailure[]): string;
+/** Fail before, pass after (Build): said plainly when the tests the builder added or changed still pass on the code as it was before, even after its one extra turn. Nothing for any other result. */
+export declare function newTestsNote(latest: LatestChecks | undefined): string | undefined;

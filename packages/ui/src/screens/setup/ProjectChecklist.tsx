@@ -45,14 +45,14 @@ function AdminNames() {
 }
 
 /** The project's setup checklist. `place` "project": shown on the project page, and nothing once every row is done or skipped. */
-export function ProjectChecklist({ project, place = "project", canStartWork }: { project: string; place?: "project" | "onboard"; /** The page's own say-so that this reader may start work (the project overview's `you.canStartWork`). With it, a first task is never held back by a step that is only optional. */ canStartWork?: boolean }) {
+export function ProjectChecklist({ project, place = "project", canStartWork, hasOpenTask }: { project: string; place?: "project" | "onboard"; /** The page's own say-so that this reader may start work (the project overview's `you.canStartWork`). With it, a first task is never held back by a step that is only optional. */ canStartWork?: boolean; /** The project page sees a task of this person's that is queued or running. Code's checklist counts only tasks it has started, so a task waiting in line would leave "Start your first task" asking for a task that already exists: any task marks the step Done. */ hasOpenTask?: boolean }) {
  const api = useSetupChecklistApi(), query = useQueryClient(), environment = useEnvironment(project);
  const status = useQuery({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false });
  const [busy, setBusy] = useState<SetupSkippableRow>(), [error, setError] = useState<string>();
  if (status.isError && checklistAbsent(status.error)) return null;
  if (status.isPending) return <Skeleton label="Loading the setup checklist" />;
  if (status.isError) return <section className="rv-checklist" aria-label="Finish setting up"><p role="status" data-testid="checklist-read-error"><VisibleText text={fixedSetupWords(status.error, "The project's setup couldn't be read just now. Try again.")} /></p><Button onClick={() => { void status.refetch(); }}>Try again</Button></section>;
- const data: ProjectSetupChecklist = status.data;
+ const data: ProjectSetupChecklist = hasOpenTask === true && status.data.firstTask.state !== "done" ? { ...status.data, firstTask: { ...status.data.firstTask, state: "done", hasTask: true } } : status.data;
  const canChange = data.viewer.canSkip, admin = data.viewer.companyRole === "owner" || data.viewer.companyRole === "admin";
  const progress = checklistProgress(data);
  // A finished checklist leaves the project page, and so does one with only the optional Invite row left (nothing is owed).

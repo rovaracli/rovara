@@ -19,7 +19,7 @@
 //   V8  "No flag" is never "no weakening": a "could not compare" line is an item. Nothing is printed as "none".
 //   V9  Free text a repository, a person or a model wrote goes through `inertEvidenceText` (redacted, one line, no tag, link, mention or issue key, `<` and `&` as entities). A line the caller says is already inert (`lines`)
 //       is still made structural-safe here: control characters out, no `<` (so nothing can close a drawer or open a comment), cut. Summary lines of drawers hold fixed words and counts only.
-import { TEST_RESULT_WORDS, skippedResultOf } from "./check-result-notes.js";
+import { NOT_VERIFIED_WORDS, TEST_RESULT_WORDS, skippedResultOf } from "./check-result-notes.js";
 import { inertEvidenceText } from "./evidence-inert.js";
 import { EVIDENCE_FALLBACK_REASON_WORDS, EVIDENCE_TIERS } from "./evidence.js";
 import { TESTING_REASON_CLASS, TESTING_REASON_TEXT, TESTING_RESULT_LABELS } from "./verification-result.js";
@@ -45,7 +45,7 @@ export const PR_EXCEPTION_KINDS = [
     "flaky_rerun", "browser_problem", "eval_worse", "eval_prompt_without_run", "eval_no_run", "files_incomplete", "files_not_read", "merge_order",
 ];
 export const VERDICT_RESULT_WORDS = {
-    checks_passed: "Checks passed", checks_not_tested: TEST_RESULT_WORDS.allSkipped, checks_failed: "Checks failed", checks_could_not_run: "Checks could not run", checks_incomplete: "Some checks did not run", no_checks: "No checks recorded", review_only: "Not verified by automated checks (review only)",
+    checks_passed: "Checks passed", checks_not_tested: TEST_RESULT_WORDS.allSkipped, checks_failed: "Checks failed", checks_could_not_run: "Checks could not run", checks_incomplete: "Some checks did not run", no_checks: "No checks recorded", review_only: "Not verified: no tests ran",
 };
 // ---- text
 const LINE_MAX = 300;
@@ -182,6 +182,10 @@ function serviceClass(dependency, asOf) {
 }
 // ---- the verdict
 const ROW_STATUSES = ["passed", "failed", "blocked", "not_run", "pending", "known_failing"];
+/** The rerun sentence as the first part of the Proven line, or nothing. */
+function rerunPart(rerun) {
+    return rerun === undefined ? [] : [raw(rerun, 600)];
+}
 export function prVerdictOf(rawInput) {
     // A row whose status this build does not know did not run: it is never a pass (fail closed).
     const input = { ...rawInput, checks: rawInput.checks.map((row) => (ROW_STATUSES.includes(row.status) ? row : { ...row, status: "not_run" })) };
@@ -190,7 +194,7 @@ export function prVerdictOf(rawInput) {
     const add = (kind, title, detail = "", lines = []) => { items.push({ kind, title, detail, lines: bounded(lines) }); };
     // Review only: no automated check applied.
     if (input.reviewOnly !== undefined)
-        add("review_only", "No automated check applied.", input.reviewOnly.why === undefined || input.reviewOnly.why === "" ? "This change was reviewed, not tested." : `Why: ${raw(input.reviewOnly.why, 200)}`);
+        add("review_only", "Not verified: no tests ran.", input.reviewOnly.why === undefined || input.reviewOnly.why === "" ? NOT_VERIFIED_WORDS.detail : `${NOT_VERIFIED_WORDS.detail} Why: ${raw(input.reviewOnly.why, 200)}`);
     // Checks
     const rowsOf = (...statuses) => input.checks.filter((row) => statuses.includes(row.status));
     const rowLine = (row) => `${raw(row.label, 80)}${row.reason === undefined ? "" : `: ${TESTING_REASON_TEXT[row.reason]}`}`;
@@ -351,6 +355,7 @@ export function prVerdictOf(rawInput) {
     // The six lines
     const proven = (() => {
         const parts = [];
+        parts.push(...rerunPart(input.rerun));
         if (input.requirementsPending === true)
             parts.push("Requirements are being checked against the latest change.");
         else if (requirements === undefined || counts === undefined)

@@ -374,6 +374,7 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
             merged: "merged";
+            queued: "queued";
             checking: "checking";
             planning: "planning";
             closed: "closed";
@@ -389,6 +390,12 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         next: z.ZodOptional<z.ZodString>;
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strict>>;
+    limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+        at: z.ZodString;
+        limitMicros: z.ZodOptional<z.ZodNumber>;
+        words: z.ZodString;
+        cardWords: z.ZodString;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type DeveloperTaskListDetail = z.infer<typeof DeveloperTaskListDetailSchema>;
@@ -484,6 +491,7 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
             merged: "merged";
+            queued: "queued";
             checking: "checking";
             planning: "planning";
             closed: "closed";
@@ -499,6 +507,12 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         next: z.ZodOptional<z.ZodString>;
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strict>>;
+    limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+        at: z.ZodString;
+        limitMicros: z.ZodOptional<z.ZodNumber>;
+        words: z.ZodString;
+        cardWords: z.ZodString;
     }, z.core.$strict>>;
 }, z.core.$strip>;
 export type DeveloperTaskDetailedListItem = z.infer<typeof DeveloperTaskDetailedListItemSchema>;
@@ -594,6 +608,7 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
                 merged: "merged";
+                queued: "queued";
                 checking: "checking";
                 planning: "planning";
                 closed: "closed";
@@ -609,6 +624,12 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             next: z.ZodOptional<z.ZodString>;
             nextOthers: z.ZodOptional<z.ZodString>;
             retryable: z.ZodOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>;
+        limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+            at: z.ZodString;
+            limitMicros: z.ZodOptional<z.ZodNumber>;
+            words: z.ZodString;
+            cardWords: z.ZodString;
         }, z.core.$strict>>;
     }, z.core.$strip>>;
     nextCursor: z.ZodOptional<z.ZodString>;

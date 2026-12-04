@@ -1,4 +1,4 @@
-import { ProjectOverviewReaderSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
+import { LIVE_FILTERS, ProjectOverviewReaderSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
 import { WorkflowFeedbackFindingsDecisionRequestSchema, WorkflowFeedbackReviewRetryRequestSchema } from "@agentx/contracts";
 import { parseTaskMoneyV1 } from "./task-money.js";
 // The web app's API routes (/v1/app/*, which the browser calls as /v1/web/*) that Cloud answers from Rovara Code, as
@@ -47,6 +47,7 @@ import { GRADUATION_ROUTES } from "./lessons-graduation-routes.js";
 import { SKILLS_ROUTES } from "./skills-routes.js";
 import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
+import { PROJECT_RULES_ROUTES } from "./project-rules-routes.js";
 import { INBOX_ROUTES } from "./inbox-routes.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
 import { REPORT_ROUTES } from "./report-routes.js";
@@ -342,8 +343,10 @@ async function listedTasks(context: RouteContext): Promise<Map<string, CodeTask>
 }
 
 /** Whether Home needs the task's whole view for this person's card: a plan waiting for its owner's review, or a review stop its owner moves on (the list row has neither's details). */
-const needsWholeTask = (task: CodeTask, owner: boolean): boolean => owner && sessionStatus(task) === "needs_person"
-  && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED"));
+/** A list row that says its task waits in its person's line (Code 1.21, `statusView` queued) but not its place: the task view carries the place, so the whole task is read. */
+const queuedWithoutPlace = (task: CodeTask): boolean => task.queue === undefined && (task as { statusView?: { state?: unknown } }).statusView?.state === "queued";
+const needsWholeTask = (task: CodeTask, owner: boolean): boolean => queuedWithoutPlace(task) || (owner && sessionStatus(task) === "needs_person"
+  && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED")));
 
 async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; total: number }> {
   const me = context.session.access.developerId;
@@ -389,6 +392,40 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   }
   cards.sort((a, b) => HOME_RANK[a.kind] - HOME_RANK[b.kind] || b.at.localeCompare(a.at));
   return { cards: cards.slice(0, HOME_CARDS_MAX), total: cards.length };
+}
+
+/** How many of the person's newest sessions the Live wall reads (LIVE_PAGE_MAX of the contract). */
+const LIVE_SESSIONS_READ = 100;
+
+/**
+ * The Live wall (`GET /v1/app/live`): the tasks the person started that are still open, newest first, each as a tile with what they may do (the Close button reads `close`). Only their own
+ * sessions are listed (Cloud indexes sessions by who started them), so the "team" filter is empty. One list read from Code gives the tasks; a task the list lacks is read on its own, and
+ * a task Code no longer lets them see is left out. A task that is closed (Code's CLOSED status) is not on the wall.
+ */
+async function liveWall(context: RouteContext, filter: string, project: string | undefined): Promise<{ tiles: ReturnType<typeof liveTile>[] }> {
+  if (filter === "team") return { tiles: [] };
+  const sessions = (await context.work.startedBy(context.session.access.developerId)).filter((record) => project === undefined || record.project === project).slice(0, LIVE_SESSIONS_READ);
+  const listed = sessions.length === 0 ? undefined : await listedTasks(context);
+  const read = await Promise.all(sessions.map(async (record) => {
+    const row = listed?.get(record.taskId.toLowerCase());
+    try {
+      return { record, task: row !== undefined && !needsWholeTask(row, record.owner.developerId === context.session.access.developerId) ? row : await readTask(context, record.taskId) };
+    } catch (error) {
+      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
+      throw error;
+    }
+  }));
+  const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
+    .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
+  const tiles = await Promise.all(open.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task))));
+  return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+}
+
+/** Code 1.21's start answer for a task that waits in line: `queued: true`, its place and the titles ahead of it. Anything Code did not send as exactly that is left out (the task started). */
+function queuedAnswerOf(started: { queued?: unknown; position?: unknown; aheadOf?: unknown }): { queued?: true; position?: number; aheadOf?: string[] } {
+  if (started.queued !== true || typeof started.position !== "number" || !Number.isInteger(started.position) || started.position < 1) return {};
+  const ahead = Array.isArray(started.aheadOf) ? started.aheadOf.filter((title): title is string => typeof title === "string").slice(0, 20).map((title) => title.slice(0, 320)) : [];
+  return { queued: true, position: started.position, aheadOf: ahead };
 }
 
 export const ROUTES: Route[] = [
@@ -534,6 +571,15 @@ export const ROUTES: Route[] = [
     // every 30 seconds, where any other answer would keep it reconnecting.
     method: "POST", path: /^\/realtime\/token$/u,
     answer: () => Promise.resolve({ status: 404, body: { error: { code: "NOT_FOUND", message: "Live updates aren't on Rovara Code yet." } } }),
+  },
+  {
+    // GET /v1/app/live (LiveResponseSchema): the person's open tasks, for the start box's "close one" list and the agent page's current work.
+    method: "GET", path: /^\/live$/u,
+    answer: async (context) => {
+      const filter = context.query.get("filter") ?? "all", project = context.query.get("project") ?? undefined;
+      if (!(LIVE_FILTERS as readonly string[]).includes(filter)) return badRequest("Choose one of the listed filters.");
+      return ok(await liveWall(context, filter, project));
+    },
   },
   {
     // GET /v1/app/decisions (DecisionCardsViewReaderSchema): Code's decision cards, passed through as Code built them: each card carries the digest Code
@@ -702,16 +748,19 @@ export const ROUTES: Route[] = [
       const project = context.params[0]!;
       if (earlier !== undefined) {
         const task = await readTask(context, earlier.taskId);
-        return { status: 201, body: { task, sessionId: earlier.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${earlier.sessionId}` } };
+        // A retry of a start that queued answers the task's place in line as it is now.
+        const waiting = task.queue === undefined ? {} : queuedAnswerOf({ queued: true, position: task.queue.position, aheadOf: task.queue.aheadOf });
+        return { status: 201, body: { task, ...waiting, sessionId: earlier.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${earlier.sessionId}` } };
       }
-      const started = await context.client.json<{ task: CodeTask }>(context.session, "/v1/dev/tasks", {
+      const started = await context.client.json<{ task: CodeTask; queued?: unknown; position?: unknown; aheadOf?: unknown }>(context.session, "/v1/dev/tasks", {
         method: "POST", headers: TASK_VIEW,
         body: { requestId: input.requestId, project, instructions: text, workflow: true, workflowPath: path === "full" ? "FULL" : "QUICK", client: "Rovara Cloud" },
       });
       const person = { developerId: context.session.access.developerId, name: context.session.access.displayName };
       const record: WorkSession = { sessionId: newSessionId(), taskId: started.task.taskId, project, startedBy: person, owner: person, createdAt: context.now().toISOString(), revision: 1 };
       await context.work.put(record, input.requestId);
-      return { status: 201, body: { task: started.task, sessionId: record.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${record.sessionId}` } };
+      // Code 1.21: every open-task place of the person was taken, so the task waits in line (it has a session, so its page and its Cancel work). Only Code's place in line is passed on.
+      return { status: 201, body: { task: started.task, ...queuedAnswerOf(started), sessionId: record.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${record.sessionId}` } };
     },
   },
   {
@@ -915,7 +964,15 @@ export const ROUTES: Route[] = [
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
       const { events } = await context.client.json<{ events: CodeTaskEvent[] }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/events?limit=50`);
-      return ok(timelinePage(timelineOf(events ?? []), context.query.get("after")));
+      // A task that waits in its person's line (Code 1.21) has no step and has not started: its first line says it was queued, in words that do not change with its place (the place is on the task page). One that waited and was
+      // stopped before it started says that last, with Code's reason; neither says "Task started".
+      const waited = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}`, { headers: TASK_VIEW }).then((body) => body?.task !== undefined && ((body.task.queue !== undefined && body.task.status !== "CLOSED" && body.task.status !== "CANCELLED") || body.task.queueStopped !== undefined) ? body.task : undefined, () => undefined);
+      const lines: CodeTaskEvent[] = waited === undefined ? (events ?? []) : [
+        { at: waited.createdAt, kind: "status", text: "Queued. Starts when a place frees up." },
+        ...(events ?? []).filter((event) => event.kind !== "status" || !/^Task started/u.test(String(event.text))),
+        ...(waited.queueStopped === undefined ? [] : [{ at: waited.updatedAt, kind: "status", text: `Didn't start: ${waited.queueStopped.replace(/[.\s]+$/u, "")}` }]),
+      ];
+      return ok(timelinePage(timelineOf(lines), context.query.get("after")));
     },
   },
   {
@@ -1178,6 +1235,7 @@ export const ROUTES: Route[] = [
   // Rovara skills (L4-JA): list, one skill with its text, edit, approve (two different people) and retire, as the person; Code decides.
   ...SKILLS_ROUTES,
   ...HOW_WE_WORK_ROUTES,
+  ...PROJECT_RULES_ROUTES,
   // Creating a company (DEC 254a), for a person with no company yet.
   ...ONBOARDING_ROUTES,
   ...MEMBER_ROUTES,

@@ -11,6 +11,7 @@ import { TaskGraphV1Schema, taskGraphOrder } from "./workflow-dependencies-node.
 import { E2EFeaturePlanIntentAnySchema } from "./e2e-application.js";
 import { NoChangeNeededSchema } from "./rovara-code.js";
 import { PlanSetupChangesSchema, SETUP_CHANGE_AGENT_WORDS, SETUP_CHANGE_CARD_WORDS, setupChangeLines } from "./plan-setup-changes.js";
+import { ExpectedTestChangeSchema, EXPECTED_TEST_CHANGES_MAX } from "./test-changes.js";
 /** The info string of the fenced block that holds a plan document. */
 export const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export const PLAN_CLAIMS_MAX = 50;
@@ -168,6 +169,7 @@ const planBodyShape = {
     scenarioProves: ScenarioProvesSchema.optional(),
     setupChanges: PlanSetupChangesSchema.optional(),
     notInPlan: z.array(text(200)).min(1).max(PLAN_NOT_IN_PLAN_MAX).optional(),
+    expectedTestChanges: z.array(ExpectedTestChangeSchema).min(1).max(EXPECTED_TEST_CHANGES_MAX).optional(),
 };
 /** The document as the planner writes it: everything but `checks`, which is read separately. */
 const PlanBodySchema = z.object(planBodyShape).strict();
@@ -860,11 +862,15 @@ export function planDocumentMarkdown(plan, input) {
         }
     }
     out.push("## Not changing", ...plan.notChanging.map((entry) => `- ${line(entry)}`));
+    out.push(...expectedTestChangeLines(plan));
     out.push(...notInPlanLines(plan));
     out.push("## Risks", ...plan.risks.map((entry) => `- ${line(entry)}`));
     out.push(...ownerCommentLines(owner?.comments ?? []));
     return `${out.join("\n")}\n`;
 }
+/** The plan's "Expected test changes" section (the existing tests this change must change, and why), or nothing when the plan expects none. */
+export const expectedTestChangeLines = (plan) => (plan.expectedTestChanges === undefined || plan.expectedTestChanges.length === 0 ? []
+    : ["## Expected test changes", ...plan.expectedTestChanges.map((entry) => `- ${entry.change} ${line(entry.test)}: ${line(entry.reason)}`)]);
 /** The plan's "Not in this plan" section, or nothing when the plan covers every ask. */
 const notInPlanLines = (plan) => (plan.notInPlan === undefined || plan.notInPlan.length === 0 ? [] : ["## Not in this plan", ...plan.notInPlan.map((entry) => `- ${line(entry)}`)]);
 /** The text of the top-level claims in ranked order, one line each, for Slack cards and prompts. */

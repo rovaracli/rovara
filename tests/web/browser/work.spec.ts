@@ -98,7 +98,8 @@ test("a click on a step shows that stage: build activity, then proof per criteri
   await task.selectStep("Build");
   const build = task.pane.getByRole("region", { name: "Build" });
   // Code's plan names no task list of its own, so the build activity shows the latest lines together.
-  await expect(build.getByRole("log")).toContainText("Now at");
+  await expect(build.getByRole("log")).toContainText(/Now (at start|[a-z]+ )/u);
+  await expect(build.getByRole("log")).not.toContainText(/Now at [A-Z]/u);
   await task.selectStep("Proof");
   const proof = task.pane.getByRole("region", { name: "Proof", exact: true });
   const rows = proof.getByRole("table").getByRole("row");

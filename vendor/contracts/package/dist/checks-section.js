@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { EVIDENCE_TRUST_CLASS_WORDS } from "./check-kinds.js";
 import { TEST_RESULT_WORDS, checkResultNote } from "./check-result-notes.js";
+import { redactText } from "./redaction.js";
 import { CheckReportSchema } from "./checks.js";
 /** GitHub's limit on a pull request description, in characters. */
 export const PULL_REQUEST_BODY_MAX_CHARS = 65_536;
@@ -172,6 +173,7 @@ export function checksSection(publishChecks, latestChecks, maxLength = PULL_REQU
                         : "No check that passed before this change fails now.";
     const groups = [];
     let latestNote;
+    const provenNote = newTestsNote(latestChecks);
     if (isMarker(latestChecks)) {
         latestNote = `After the last task: Not verified (${NOT_VERIFIED_TEXT[latestChecks.reason]}).`;
     }
@@ -200,7 +202,7 @@ export function checksSection(publishChecks, latestChecks, maxLength = PULL_REQU
         .filter((check) => check.after === "failed" || check.after === "timed_out")
         .map((check) => outputBlock(check, group.where)));
     const render = (lineLimit, outputLimit) => {
-        const blocks = ["## Checks", status, ...(latestNote === undefined ? [] : [latestNote])];
+        const blocks = ["## Checks", status, ...(latestNote === undefined ? [] : [latestNote]), ...(provenNote === undefined ? [] : [provenNote])];
         let shown = 0;
         for (const group of groups) {
             const room = Math.max(0, lineLimit - shown);
@@ -224,6 +226,14 @@ export function checksSection(publishChecks, latestChecks, maxLength = PULL_REQU
     while (section.length > maxLength && lineLimit > 0)
         section = render(--lineLimit, outputLimit);
     return section.length <= maxLength ? section : "";
+}
+/** Fail before, pass after (Build): said plainly when the tests the builder added or changed still pass on the code as it was before, even after its one extra turn. Nothing for any other result. */
+export function newTestsNote(latest) {
+    if (latest === undefined || isMarker(latest) || latest.newTests?.outcome !== "did_not_prove")
+        return undefined;
+    const names = latest.newTests.unproven.map((name) => inlineCode(redactText(name))).join(", ");
+    const turn = latest.newTests.extraTurn === "given" ? " Rovara asked the builder to fix this once, and it still holds." : "";
+    return `**New tests did not prove the change:** ${names === "" ? "the tests it added or changed" : names} also pass${latest.newTests.unproven.length === 1 ? "es" : ""} on the code as it was before the change.${turn}`;
 }
 function sourceText(source) {
     return source === "agent_commands" ? "the agent's own test commands" : "the project's checks";

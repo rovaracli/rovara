@@ -52,6 +52,8 @@ export const SessionViewSchema = z
     step: SessionSummarySchema.shape.step,
     peek: SessionSummarySchema.shape.peek,
     lastRunFailed: SessionSummarySchema.shape.lastRunFailed,
+    /** Set (`limit`) only on a task Code cancelled because a spending limit stopped it; the header then says "Stopped: spending limit" instead of "Cancelled". */
+    stoppedBy: z.literal("limit").optional(),
     /** Live interaction F1: what "Fix with agent" is about for this session (the task's error, when it shows one). Fixed codes and ids only. */
     errorRef: ErrorRefSchema.optional(),
     money: TaskMoneyV1Schema.optional(),
@@ -242,6 +244,10 @@ export const LiveTileSchema = z
     where: SessionWhereViewSchema,
     status: SessionSummarySchema.shape.status,
     statusWords: z.string().min(1),
+    /** Rovara Code 1.22: set while the task waits in its person's line (1 is next to start); the task holds no workspace and has spent nothing. */
+    queuePosition: z.number().int().min(1).max(1000).optional(),
+    /** Rovara Code: a task that started from the line under a limit lowered while it waited; Code's short line for its card ("Limit lowered to $X while it waited"). Absent on every other task. */
+    limitLoweredWords: z.string().min(1).max(200).optional(),
     step: SessionSummarySchema.shape.step,
     peek: SessionSummarySchema.shape.peek,
     lastRunFailed: SessionSummarySchema.shape.lastRunFailed,

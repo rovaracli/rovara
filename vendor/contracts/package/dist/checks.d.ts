@@ -86,6 +86,25 @@ export declare const CheckEntrySchema: z.ZodObject<{
     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>;
 export type CheckEntry = z.infer<typeof CheckEntrySchema>;
+/**
+ * Fail before, pass after (part of Build): what the worker found when it ran the tests the builder added or changed against the code as it was before the change.
+ * `proved`: at least one fails there and passes now, and none passes on both. `did_not_prove`: at least one passes on the old code too, so it proves nothing.
+ * `not_checked`: the run on the old code could not tell (it did not load, timed out or was stopped). `extraTurn` is `given` when the builder was told and had its one extra turn.
+ * `unproven` names at most 5 tests (or checks), redacted, one line each. Absent when nothing was compared (no new or changed tests, a documentation or configuration change, or no project test check).
+ */
+export declare const NewTestsProofSchema: z.ZodObject<{
+    outcome: z.ZodEnum<{
+        not_checked: "not_checked";
+        proved: "proved";
+        did_not_prove: "did_not_prove";
+    }>;
+    extraTurn: z.ZodEnum<{
+        not_needed: "not_needed";
+        given: "given";
+    }>;
+    unproven: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+export type NewTestsProof = z.infer<typeof NewTestsProofSchema>;
 export declare const CheckReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         verified: "verified";
@@ -157,6 +176,18 @@ export declare const CheckReportSchema: z.ZodObject<{
         none: "none";
         failure: "failure";
     }>;
+    newTests: z.ZodOptional<z.ZodObject<{
+        outcome: z.ZodEnum<{
+            not_checked: "not_checked";
+            proved: "proved";
+            did_not_prove: "did_not_prove";
+        }>;
+        extraTurn: z.ZodEnum<{
+            not_needed: "not_needed";
+            given: "given";
+        }>;
+        unproven: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type CheckReport = z.infer<typeof CheckReportSchema>;
 /** Whether `words` (an executable and its arguments) start like a known test runner command (npm test, pytest, vitest, go test, ...). */

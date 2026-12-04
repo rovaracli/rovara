@@ -4,11 +4,11 @@ export declare const LEARNED_CONTEXT_MAX_LESSONS = 12;
 export declare const LEARNED_CONTEXT_MAX_BYTES: number;
 export declare const LESSON_STAGES: readonly ["UNDERSTAND", "PLAN", "IMPLEMENT", "PLAN_CRITIQUE", "REVIEW"];
 export declare const LessonStageSchema: z.ZodEnum<{
+    IMPLEMENT: "IMPLEMENT";
     REVIEW: "REVIEW";
     UNDERSTAND: "UNDERSTAND";
     PLAN: "PLAN";
     PLAN_CRITIQUE: "PLAN_CRITIQUE";
-    IMPLEMENT: "IMPLEMENT";
 }>;
 export type LessonStage = z.infer<typeof LessonStageSchema>;
 export declare const LESSON_TYPES: readonly ["fact", "convention", "pitfall", "procedure", "preference", "review_check"];
@@ -61,11 +61,11 @@ export declare const LearnedContextSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     setVersion: z.ZodNumber;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     lessons: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -110,11 +110,11 @@ export declare const LESSON_CITATION_RESULTS: readonly ["valid", "moved", "stale
 export declare const LoadReportSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     lessons: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -150,11 +150,11 @@ export declare const LearnedRefsSchema: z.ZodObject<{
     project: z.ZodString;
     setVersion: z.ZodNumber;
     stage: z.ZodEnum<{
+        IMPLEMENT: "IMPLEMENT";
         REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
-        IMPLEMENT: "IMPLEMENT";
     }>;
     audience: z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"shared">;

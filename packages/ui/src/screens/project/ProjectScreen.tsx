@@ -1,3 +1,4 @@
+import { isQueuedTile } from "../session/QueuedTask.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -21,7 +22,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { PROJECT_WAITING_WORDS_MS, ProjectLoading } from "./ProjectLoading.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
-import { SessionTile } from "../live/SessionTile.js";
+import { CollapsibleTiles } from "./CollapsibleTiles.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
@@ -98,6 +99,10 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
  const data = read.data, selected = address.tab;
+ // Tasks that wait in the person's line (Code 1.21) are listed apart from the running ones, in the order they will start.
+ // "Your" only while every task listed is the viewer's own: a company or project admin who sees someone else's task reads "Tasks".
+ const yoursOnly = data.running.every(tile => tile.owner.developerId === me.data?.developer.id);
+ const going = data.running.filter(tile => !isQueuedTile(tile)), waiting = data.running.filter(isQueuedTile).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [
@@ -130,16 +135,18 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="tasks" keepMounted className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
-      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
+      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} initialText={(params.get("text") ?? "").slice(0, 300)} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
-       <Title order={2}>Your running tasks</Title>
+       <Title order={2}>{yoursOnly ? "Your tasks" : "Tasks"}</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
-       {data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p>
-        : <div className="rv-live-list">{data.running.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</div>}
+       {data.running.length === 0 ? <p className="rv-muted">{yoursOnly ? "None of your tasks in this project are running right now." : "No tasks in this project are running right now."}</p> : <>
+        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><CollapsibleTiles tiles={going} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
+        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><CollapsibleTiles tiles={waiting} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
+       </>}
       </Paper>
      </Stack>
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>
-      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} /></Suspense>
+      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} hasOpenTask={data.running.length > 0} /></Suspense>
       {data.agents.length > 0 && <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Agents on this project</Title>
        <ul className="rv-project-agents">{data.agents.map((agent, index) => {
@@ -169,7 +176,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
    </Suspense></Tabs.Panel>
    <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
-    <HowWeWorkViews project={project} repository={data.project.repositories[0]} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
+    <HowWeWorkViews project={project} repository={data.project.repositories[0]} canEdit={data.you.canEditSettings} repoCount={data.project.repositories.length} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
    </Suspense></Tabs.Panel>
    {sourcesTabOffered && <Tabs.Panel value="sources" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading sources" />}>
     <SourcesTab project={project} />
