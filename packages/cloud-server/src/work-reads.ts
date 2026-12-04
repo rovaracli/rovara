@@ -236,6 +236,26 @@ function requirementOf(claim: Record<string, unknown>): { requirement: Record<st
   return { requirement: { id, title, criteria }, under };
 }
 
+/** A short list of plain lines (a plan's files or risks), or nothing when there are none. */
+function lines(value: unknown, max: number, each: number): string[] | undefined {
+  const found = list(value, max).flatMap((item) => { const words = text(item, each)?.trim(); return words === undefined || words === "" ? [] : [words]; });
+  return found.length === 0 ? undefined : found;
+}
+const CITED_SHOWN = 30;
+/** The code the claims cite as "path:start-end", once each, depth first (the cited text itself is not sent: only where to look). */
+function citedCode(claims: unknown, found: string[] = []): string[] | undefined {
+  for (const claim of list(claims, PLAN_CLAIMS_SHOWN).filter(isRecord)) {
+    for (const item of list(claim["evidence"], 3).filter(isRecord)) {
+      const path = item["kind"] === "code" ? text(item["path"], 300) : undefined, start = num(item["startLine"]), end = num(item["endLine"]);
+      if (path === undefined || start === undefined) continue;
+      const place = path + ":" + String(start) + (end !== undefined && end !== start ? "-" + String(end) : "");
+      if (!found.includes(place) && found.length < CITED_SHOWN) found.push(place);
+    }
+    citedCode(claim["children"], found);
+  }
+  return found.length === 0 ? undefined : found;
+}
+
 /**
  * The plan as the spec screen draws it, from Code's answer to `GET /v1/dev/tasks/{t}/plan` (PLANFULLDOC, `aws/task-plan-document.ts`): `{ plan: { taskId, document, version, sha256, approved,
  * current, versions, content, summary } }`. The headline is the plan's title; the checks are the summary's check labels; the requirements are the plan's claims (sub-claims as criteria); the
@@ -257,6 +277,10 @@ export function workPlan(raw: unknown): Record<string, unknown> {
     requirements,
     // What the plan says it leaves alone ("Not changing"), one sentence each, so the plan panels can show it beside the claims.
     notChanging: ((items) => (items.length === 0 ? undefined : items))(content === undefined ? [] : list(content["notChanging"], 20).flatMap((item) => { const words = text(item, 300); return words === undefined ? [] : [words]; })),
+    // What a design or a plan says about the work, for the card and the plan panel (G1204-94): the files it changes, what could go wrong, and the code its claims point at.
+    files: content === undefined ? undefined : lines(content["filesChanged"], 50, 300),
+    risks: content === undefined ? undefined : lines(content["risks"], 10, 200),
+    cited: content === undefined ? undefined : citedCode(content["claims"]),
     questions: content === undefined ? undefined : list(content["decisions"], 20).filter(isRecord).flatMap((decision) => {
       const questionId = planId(decision["id"]), question = text(decision["question"], 300);
       if (questionId === undefined || question === undefined) return [];

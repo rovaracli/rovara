@@ -123,6 +123,7 @@ describe("the Plan/Spec tab reads Code's {plan:{...}} answer (audit item 5)", ()
     expect(answer.body).toEqual({
       taskId: TASK, document: "plan", version: 1, approved: false, current: true,
       notChanging: ["The refund flow stays as it is."],
+      risks: ["A slow gateway could keep a retry open for a long time."], cited: ["payments/src/charge.ts:10-24"],
       summary: { headline: "Retry failed payments", checks: ["Unit tests"] },
       requirements: [
         { id: "1", title: "Payments that fail with a timeout are retried.", criteria: [{ id: "1.1", when: "", then: "The retry waits longer each time.", taskIds: [] }] },
@@ -147,6 +148,19 @@ describe("the Plan/Spec tab reads Code's {plan:{...}} answer (audit item 5)", ()
     ] };
     const plan = workPlan({ plan: { ...base.plan, content } });
     expect((plan["questions"] as Array<{ criterionId?: string }>).map((question) => question.criterionId)).toEqual(["1.1", "1.1", "1.2", undefined]);
+  });
+
+  it("G1204-94 the files a design changes, what could go wrong and the code its claims cite are passed on, bounded, with nothing invented", () => {
+    const base = taskPlanAnswer(TASK);
+    const claims = [{ id: "1", text: "Parent.", evidence: [{ kind: "code", path: "a/b.ts", startLine: 3, endLine: 3 }, { kind: "sketch", language: "ts", code: "x" }], children: [{ id: "1.1", text: "Child.", evidence: [{ kind: "code", path: "a/c.ts", startLine: 5, endLine: 9 }, { kind: "code", path: "a/b.ts", startLine: 3, endLine: 3 }] }] }];
+    const served = workPlan({ plan: { ...base.plan, content: { ...base.plan.content, claims, filesChanged: ["a/b.ts", "  ", "a/c.ts", 7], risks: ["It could be slow."] } } });
+    expect(served["files"]).toEqual(["a/b.ts", "a/c.ts"]);
+    expect(served["risks"]).toEqual(["It could be slow."]);
+    expect(served["cited"]).toEqual(["a/b.ts:3", "a/c.ts:5-9"]);
+    const bare = workPlan({ plan: { ...base.plan, content: { schemaVersion: 1, title: "T", claims: [{ id: "1", text: "P." }], risks: [], filesChanged: [] } } });
+    expect(bare["files"]).toBeUndefined();
+    expect(bare["risks"]).toBeUndefined();
+    expect(bare["cited"]).toBeUndefined();
   });
 
   it("an answer that is not Code's plan shape (the old flat one) shows nothing, never a half-read plan", async () => {

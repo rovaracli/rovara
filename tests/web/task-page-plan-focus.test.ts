@@ -14,7 +14,7 @@ import { ID, TASKS, PLAN, PROOF } from "./support/work-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
-it("CAPTURE-FIX: Tab from the first Your decision button reaches the open-decision link on the real Plan route", async () => {
+it("CAPTURE-FIX: Tab from the first Your decision button reaches the open-details button on the real Plan route", async () => {
  const view = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8").replaceAll("approve_plan:plan2", `approve_plan:${ID.plan}`).replaceAll("approve_plan/plan2", `approve_plan/${ID.plan}`).replaceAll("11111111-1111-4111-8111-111111111111", ID.plan).replaceAll("plan2", ID.plan)) as { views: Record<string, unknown> };
  const f = fakeHost(async r => {
   if (r.method !== "GET") throw new Error("Focus navigation must send no writes");
@@ -38,8 +38,10 @@ it("CAPTURE-FIX: Tab from the first Your decision button reaches the open-decisi
   fireEvent.click(within(card).getByRole("checkbox", { name: /I agree Rovara may spend up to/ }));
   expect(first.disabled).toBe(false);first.focus();expect(document.activeElement).toBe(first);
   await userEvent.setup().tab();
-  expect(document.activeElement).toBe(card.querySelector("a.rv-decision-open"));
-  expect(within(card).getByRole("link", { name: "Open the details" }).getAttribute("href")).toContain(ID.plan);
+  // On the task page the card's own link named this very page (G1204-91), so it is a button that opens the details beside the card.
+  expect(document.activeElement).toBe(card.querySelector("button.rv-decision-open"));
+  expect(within(card).getByRole("button", { name: "Open the details" })).not.toBeNull();
+  expect(within(card).queryByRole("link", { name: "Open the details" })).toBeNull();
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { ui.unmount();router.dispose();query.clear(); }
 });

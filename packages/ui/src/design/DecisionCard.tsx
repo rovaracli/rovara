@@ -12,6 +12,7 @@ import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
 import { Button } from "./Button.js";
 import { DecisionFrame } from "./DecisionFrame.js";
+import { DecisionDetailsButton } from "./DecisionDetails.js";
 import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
@@ -116,7 +117,10 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const [actionRow, setActionRow] = useState<HTMLElement | null>(null);
  const rowBelowFold = useBelowTheFold(actionRow);
  const registerChip = useRegisterTaskChip();
- const [busy, setBusy] = useState(false), [pending, setPending] = useState<string>(), [error, setError] = useState<string>(), [approvalUnknown, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
+ const [busy, setBusy] = useState(false), [pending, setPending] = useState<string>(), [error, setError] = useState<string>(), [unconfirmed, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
+ // The press itself saves its request (the lock) while it is sent, and that save reads as "an earlier approval is unconfirmed". While THIS card is sending, that is the press in flight, not an unknown one:
+ // the card keeps its buttons and Approve says "Approving…" (G1204-105). The raw state still follows every save, so once the press ends the card is exactly what it was.
+ const approvalUnknown = unconfirmed && !(busy && pending === "approve");
  const [closeAsking, setCloseAsking] = useState(false), [recordingEvidence, setRecordingEvidence] = useState(false);
  const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState(""), [changesOpen, setChangesOpen] = useState(false);
  // What this person decided on this version of the card, kept here so the card settles at once, before Code's next read stops listing it, and cannot be decided twice. A changed card (new digest) is a new decision.
@@ -231,7 +235,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
    <Button busy={busy} pending={pending === "send-back"} pendingLabel="Sending back…" disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
  </div>;
- const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link> : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ // On the task page the card's own link names this very page (it only reloaded the card, G1204-91), so a card that is decided here opens its details beside it instead.
+ const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" /> : <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {

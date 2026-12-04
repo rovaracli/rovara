@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionScreen } from "../../packages/ui/src/screens/session/SessionScreen.js";
-import { SETUP_FAILED, SETUP_LATE, SETUP_STEP, SETUP_TITLE, SETUP_UNREAD } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
+import { SETUP_FAILED, SETUP_LATE, SETUP_STEP, SETUP_TITLE, SETUP_UNREAD, STOPPED_TITLE } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -82,9 +82,15 @@ it("turns into an error when setup fails, with a way back to the task and no Ret
  f.set(workspaceFixture({ status: "failed" }, { status: "FAILED" }));
  await f.reread();
  expect((await screen.findByTestId("blocking-progress-error")).textContent).toBe(SETUP_FAILED);
+ // G1204-90: setup finished and a later step failed in the walk; the panel never says "Stopped: Getting the repository...", it says the task stopped.
+ const panel = screen.getByRole("region", { name: STOPPED_TITLE });
+ expect(panel.textContent).toContain("The task stopped");
+ expect(panel.textContent).not.toContain(SETUP_STEP);
+ expect(panel.textContent).not.toContain(SETUP_TITLE);
+ expect(panel.textContent).not.toMatch(/Stopped:|workspace was ready/u);
  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
  fireEvent.click(screen.getByRole("button", { name: "Show the task" }));
- await waitFor(() => expect(screen.queryByRole("region", { name: SETUP_TITLE })).toBeNull());
+ await waitFor(() => expect(screen.queryByRole("region", { name: STOPPED_TITLE })).toBeNull());
  f.close();
 });
 
