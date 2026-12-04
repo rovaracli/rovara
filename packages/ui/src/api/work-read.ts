@@ -2,7 +2,7 @@ import { mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProofItem, TaskView } from "@agentx/contracts/code-contract-v0";
 import { useAppHost } from "../host.js";
@@ -137,6 +137,12 @@ function opt<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V 
 export function readTaskList(body: unknown): ReadTask[] {
  if (!isRecord(body) || !Array.isArray(body["tasks"])) throw new Error("not a task list");
  return body["tasks"].flatMap(raw => { const task = readTask(raw); return task === undefined ? [] : [task]; });
+}
+/** One page of the Work list: its tasks, and Cloud's opaque cursor (`next`) when Code has more. */
+export interface ReadTaskPage { tasks: ReadTask[]; next: string | undefined }
+export function readTaskPage(body: unknown): ReadTaskPage {
+ const tasks = readTaskList(body), next = isRecord(body) ? body["next"] : undefined;
+ return { tasks, next: typeof next === "string" && next !== "" && next.length <= 2_000 ? next : undefined };
 }
 
 export interface ReadCriterion { id: string; when: string; then: string; taskIds: string[] }
@@ -348,6 +354,8 @@ export function useWorkReads() {
   const taskPath = (id: string) => "/v1/app/tasks/" + encodeURIComponent(id);
   return {
    tasks: () => api.get("/v1/app/sessions", { parse: readTaskList }),
+   /** One page of the person's tasks: the first (no cursor) or the one after Cloud's `next`. */
+   tasksPage: (cursor?: string) => api.get(cursor === undefined ? "/v1/app/sessions" : "/v1/app/sessions?cursor=" + encodeURIComponent(cursor), { parse: readTaskPage }),
    /** The tasks the person was added to (Cloud asks Code; an older Code that does not serve it answers an empty list). */
    involved: async (): Promise<ReadTask[]> => {
     try { return await api.get("/v1/app/involved", { parse: readTaskList }); }
@@ -374,9 +382,39 @@ export function acceptWorkTasks(previous: readonly ReadTask[] | undefined, next:
  const old = new Map(previous?.map(task => [task.taskId, task]));
  return next.map(task => ({ ...task, money: mergeTaskMoney(old.get(task.taskId)?.money, task.money) }));
 }
+/** Where the first page's cursor is kept for `useWorkMoreTasks` (null: Code had no more). */
+const NEXT_KEY = ["work", "tasks-next"] as const;
 export function useWorkTasks(enabled = true) {
  const api = useWorkReads(), query = useQueryClient();
- return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, queryFn: async () => { const next = await api.tasks(); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), next); } });
+ return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
+}
+/**
+ * The Work list's "Show more": the first page (`useWorkTasks`) plus the pages the person asked for, each added after the ones before it and never twice (a task on two pages shows once).
+ * Pages asked for are dropped when the first page's tasks change (a new task moves every later page), so no task is skipped; the person asks again. `hasMore` says Code has more than is loaded, so the list never claims a total.
+ */
+export function useWorkMoreTasks(first: readonly ReadTask[] | undefined) {
+ const api = useWorkReads();
+ const pageNext = useQuery({ queryKey: NEXT_KEY, enabled: false, staleTime: Infinity, gcTime: Infinity, queryFn: () => null as string | null }).data ?? undefined;
+ const base = useMemo(() => (first ?? []).map(task => task.taskId).join(","), [first]);
+ const [loaded, setLoaded] = useState<{ base: string; rows: ReadTask[]; next: string | undefined } | undefined>(undefined);
+ const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+ const mine = loaded?.base === base ? loaded : undefined;
+ const cursor = mine === undefined ? pageNext : mine.next;
+ const tasks = useMemo(() => {
+  if (first === undefined) return undefined;
+  const seen = new Set(first.map(task => task.taskId));
+  return [...first, ...(mine?.rows ?? []).filter(task => !seen.has(task.taskId) && seen.add(task.taskId))];
+ }, [first, mine]);
+ const loadMore = useCallback(async () => {
+  if (cursor === undefined || state === "loading") return;
+  setState("loading");
+  try {
+   const page = await api.tasksPage(cursor);
+   setLoaded(previous => ({ base, rows: [...(previous?.base === base ? previous.rows : []), ...page.tasks], next: page.next }));
+   setState("idle");
+  } catch { setState("failed"); }
+ }, [api, base, cursor, state]);
+ return { tasks, hasMore: cursor !== undefined, loading: state === "loading", failed: state === "failed", loadMore };
 }
 /** The tasks the person is involved in. Its own read, so a failure here never takes the person's own list with it. */
 export function useInvolvedTasks(enabled = true) { const api = useWorkReads();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }
