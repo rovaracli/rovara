@@ -10,7 +10,9 @@ export const SETUP_NOTE = "Estimated from the usual setup time of 2 to 3 minutes
 /** Past the usual setup time the estimate has run out: the bar stops claiming a percentage and the panel says so. */
 export const SETUP_LATE = "Taking longer than usual";
 export const SETUP_LATE_NOTE = "Setup is still going. It can take a few more minutes. This closes by itself when the workspace is ready, and you can use the rest of the app meanwhile.";
-export const SETUP_FAILED = "The task stopped before its workspace was ready. Open the task to see what Rovara reported.";
+/** What the panel says when a task it showed setting up has failed. The page cannot tell setup from a later step that failed (the task may have gone on to planning between two reads), so it never names setup (G1204-90). */
+export const STOPPED_TITLE = "The task stopped";
+export const SETUP_FAILED = "Open the task to see which step Rovara reported as failed.";
 export const SETUP_UNREAD = "This page couldn't refresh, so the setup shown may be out of date. Nothing was changed.";
 export const SETUP_UNREAD_CHECK = "Check again";
 /** A failed read of a task being set up is tried once more on its own after this long, before the page says it couldn't refresh. */
@@ -89,10 +91,9 @@ export function TaskSetupOverlay({ state, onRetry, retrying }: { state: TaskSetu
    </Stack>
   </Paper>;
  }
- return <Paper component="section" withBorder p="md" radius="md" aria-label={SETUP_TITLE} data-testid="blocking-progress" data-state-kind="error">
+ return <Paper component="section" withBorder p="md" radius="md" aria-label={STOPPED_TITLE} data-testid="blocking-progress" data-state-kind="error">
   <Stack gap="xs">
-   <Text component="h2" fw={600} fz="lg"><VisibleText text={SETUP_TITLE} /></Text>
-   <Text size="sm" c="dimmed"><VisibleText text={"Stopped: " + SETUP_STEP} /></Text>
+   <Text component="h2" fw={600} fz="lg"><VisibleText text={STOPPED_TITLE} /></Text>
    <Text role="alert" size="sm" data-testid="blocking-progress-error"><VisibleText text={SETUP_FAILED} /></Text>
    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
     <Button size="xs" onClick={state.dismiss} data-testid="blocking-progress-escape">{SETUP_ESCAPE}</Button>

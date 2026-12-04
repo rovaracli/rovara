@@ -12,6 +12,7 @@ import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
 import { Button } from "./Button.js";
 import { DecisionFrame } from "./DecisionFrame.js";
+import { DecisionDetailsButton } from "./DecisionDetails.js";
 import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
@@ -97,6 +98,7 @@ export function chipWords(chip: ReadDecision["card"]["evidence"][number]): { lab
  return /^files named$/iu.test(chip.label.trim()) && /^0 files?$/iu.test(chip.value.trim()) ? { label: "Files", value: "No files named yet" } : { label: chip.label, value: chip.value };
 }
 function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
+ if (chips.length === 0) return null;
  return <dl className="rv-decision-evidence">{chips.map((chip, index) => { const words = chipWords(chip);return <div key={index} data-state={chip.state}><dt><VisibleText text={words.label} /></dt><dd><VisibleText text={words.value + (STATE_WORDS[chip.state] ?? "")} /></dd></div>; })}</dl>;
 }
 
@@ -108,7 +110,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
-export function DecisionCard({ decision, actions, pane }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined }) {
+export function DecisionCard({ decision, actions, pane, context }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode }) {
  const page = useTaskPagePolicy();
  const { card, tabs, details, digest } = decision, host = useAppHost(), actionsRef = useRef(actions);
  useEffect(() => { actionsRef.current = actions; }, [actions]);
@@ -116,7 +118,10 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const [actionRow, setActionRow] = useState<HTMLElement | null>(null);
  const rowBelowFold = useBelowTheFold(actionRow);
  const registerChip = useRegisterTaskChip();
- const [busy, setBusy] = useState(false), [pending, setPending] = useState<string>(), [error, setError] = useState<string>(), [approvalUnknown, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
+ const [busy, setBusy] = useState(false), [pending, setPending] = useState<string>(), [error, setError] = useState<string>(), [unconfirmed, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
+ // The press itself saves its request (the lock) while it is sent, and that save reads as "an earlier approval is unconfirmed". While THIS card is sending, that is the press in flight, not an unknown one:
+ // the card keeps its buttons and Approve says "Approving…" (G1204-105). The raw state still follows every save, so once the press ends the card is exactly what it was.
+ const approvalUnknown = unconfirmed && !(busy && pending === "approve");
  const [closeAsking, setCloseAsking] = useState(false), [recordingEvidence, setRecordingEvidence] = useState(false);
  const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState(""), [changesOpen, setChangesOpen] = useState(false);
  // What this person decided on this version of the card, kept here so the card settles at once, before Code's next read stops listing it, and cannot be decided twice. A changed card (new digest) is a new decision.
@@ -231,7 +236,9 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
    <Button busy={busy} pending={pending === "send-back"} pendingLabel="Sending back…" disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
  </div>;
- const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link> : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ // On the task page the card's own link names this very page (it only reloaded the card, G1204-91), so a card that is decided here opens its details beside it instead.
+ const openClass = "rv-decision-open";
+ const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {
@@ -354,8 +361,9 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
   <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>
+  {context}
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
-  {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+  {tabs === undefined ? <><Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}

@@ -5,7 +5,7 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { provenCount, proofRows, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem } from "../../../api/work.js";
+import { provenCount, proofRows, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
@@ -20,6 +20,8 @@ import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
 import { withoutRepeatedTools } from "./behind-scenes.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 import { stageWords } from "../../../api/learned.js";
+import { PlanSection, PlanSections } from "./PlanSections.js";
+import { sectionsOfDraft } from "./plan-sections.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -47,16 +49,19 @@ export function ownCriteria(requirement: ReadPlan["requirements"][number]): Read
  return requirement.criteria.filter(criterion => !same(criterion));
 }
 const ITEM_WORDS = { todo: "Not started", running: "Working", done: "Done", blocked: "Blocked" } as const;
-function PlanBody({ plan }: { plan: ReadPlan }) {
+function PlanBody({ plan, label = "Plan" }: { plan: ReadPlan; label?: string }) {
  return <Stack gap="sm">
-  <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? "Plan" : "Plan v" + String(plan.version)}</Text>
+  <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? label : label + " v" + String(plan.version)}</Text>
    {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
   {plan.requirements.map(requirement => { const lines = ownCriteria(requirement); return <Stack key={requirement.id} gap={2}>
    <Text size="sm" fw={500}><VisibleText text={requirement.title} /></Text>
    {lines.length > 0 && <List size="xs" spacing={2}>{lines.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
   </Stack>; })}
+  <PlanSection title="Files that change" items={plan.files ?? []} testId="plan-files" />
   {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
+  <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />
+  <PlanSection title="Code it points to" items={plan.cited ?? []} testId="plan-cited" />
   {plan.requirements.length === 0 && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
   {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Plan items</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
   {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
@@ -72,13 +77,23 @@ export function draftPlanOf(items: readonly SessionActivityItem[]): string | und
  }
  return undefined;
 }
-/** The plan, from the plan document the task page reads. With none saved yet it shows the agent's latest draft when there is one, or says which stage the task is at. */
+/**
+ * The plan, from the plan document the task page reads. With none saved yet it shows the design (the document a Full task has before its coding plan), else the agent's latest draft as readable sections
+ * (its data stays behind "Show the plan as data"), or says which stage the task is at.
+ */
 export function RailPlan({ taskId, stage, items = [] }: { taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[] }) {
- const read = useTaskPlan(taskId);
+ const read = useTaskPlan(taskId), missing = read.isError && notThere(read.error);
+ const design = useTaskDocument(missing ? taskId : undefined, "design");
  if (read.isPending) return <Loading label="Loading the plan" />;
- if (read.isError && notThere(read.error)) {
-  const draft = draftPlanOf(items);
-  if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet><DetailsToggle label={PLAN_AS_DATA}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={draft} /></Text></DetailsToggle></Stack>;
+ // The agent's draft of the coding plan is newer than a design that was already approved, so it wins there; a design still waiting for approval is what the person is deciding on.
+ const draft = missing ? draftPlanOf(items) : undefined, sections = draft === undefined ? undefined : sectionsOfDraft(draft);
+ const showDesign = missing && design.data !== undefined && !(design.data.approved === true && draft !== undefined);
+ if (missing && !showDesign && design.fetchStatus !== "idle" && design.isPending) return <Loading label="Loading the design" />;
+ if (showDesign && design.data !== undefined) return <Stack gap="xs"><Quiet>{design.data.approved === true ? "Rovara hasn't written the coding plan yet. This is the approved design." : "This is the design waiting for your approval. Rovara writes the coding plan from it."}</Quiet><PlanBody plan={design.data} label="Design" /></Stack>;
+ if (missing) {
+  if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet>
+   {sections !== undefined && <PlanSections data={sections} />}
+   <DetailsToggle label={PLAN_AS_DATA}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={draft} /></Text></DetailsToggle></Stack>;
   return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. The task is at " + stageWords(stage).toLowerCase() + ". It appears once Rovara writes one."}</Quiet>;
  }
  if (read.isError) return <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;

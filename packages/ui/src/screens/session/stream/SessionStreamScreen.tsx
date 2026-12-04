@@ -277,7 +277,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
   };
  }, [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><ApprovalContext session={session} task={task} decision={card} /><DecisionCard key={card.card.id} decision={card} actions={actions} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  // A stopped task already says so in the notice at the top of the page: the dock does not say it a second time (it keeps the link to what the task made, when it made anything).

@@ -5,7 +5,7 @@ import { VisibleText } from "./VisibleText.js";
 import { planCheckPointWords, planCheckSeverityWords, type PlanCheckPoint } from "./plan-check-points.js";
 
 /** Code's fixed line for a card with no particular reason to look at it: said on every plan card, so it is never drawn on the card's face. */
-const ALWAYS_LOOK = "It is a kind of decision that always gets a look first.";
+export const ALWAYS_LOOK = "It is a kind of decision that always gets a look first.";
 /**
  * The detail groups Code serves that name what is wrong (`detailsOfItem` in Code's decisions/project.ts): "Why this needs a look" is the card's risk reasons, which for a plan whose own checks left
  * problems standing include "3 problems were found by Rovara's own checks and left standing."; "Open blockers" is a design review's blockers, one line each. Code sends only the COUNT of a plan's

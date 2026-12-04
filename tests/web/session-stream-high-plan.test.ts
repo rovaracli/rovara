@@ -62,12 +62,17 @@ it(`a high ${kind.kind} is decided on the page: evidence first, then an enabled 
  await waitFor(() => expect(posts(f, f.EVIDENCE)).toHaveLength(1));
  expect(posts(f, f.EVIDENCE)[0]![0].body).toMatchObject({ shownDigest: expect.stringMatching(/^[0-9a-f]{64}$/u) as unknown });
  await waitFor(() => { const now = within(dock).getByRole("button", { name: "Approve" }); expect((now as HTMLButtonElement).disabled).toBe(false); });
+ // The settled card ("Approved by you") is on screen for a few milliseconds before Code's next read stops listing the card, so it is watched for rather than polled for.
+ let sawApproved = false;
+ const watch = new MutationObserver(() => { if (/Approved by you/u.test(dock.textContent ?? "")) sawApproved = true; });
+ watch.observe(dock, { subtree: true, childList: true, characterData: true });
  fireEvent.click(within(dock).getByRole("button", { name: "Approve" }));
  await waitFor(() => expect(posts(f, f.APPROVE)).toHaveLength(1));
  const sent = posts(f, f.APPROVE)[0]![0].body as { shownDigest: string; requestId: string };
  expect(sent.shownDigest).toMatch(/^[0-9a-f]{64}$/u);
  expect(sent.requestId).toMatch(/^[0-9a-f-]{36}$/u);
- await waitFor(() => expect(dock.textContent).toMatch(/Approved by you/u));
+ await waitFor(() => expect(sawApproved).toBe(true));
+ watch.disconnect();
  f.close();
 });
 

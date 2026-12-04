@@ -187,6 +187,10 @@ export interface ReadPlan {
  requirements: ReadRequirement[]; tasks: ReadSpecTask[]; questions: ReadQuestion[];
  /** What the plan says it leaves alone ("Not changing"), one sentence each; absent when Code's plan names none. */
  notChanging?: string[] | undefined;
+ /** The files the plan or design says it changes, what could go wrong, and the code its claims point at ("path:10-24"); each absent when Code's document names none. */
+ files?: string[] | undefined;
+ risks?: string[] | undefined;
+ cited?: string[] | undefined;
 }
 const TASK_STATES = ["todo", "running", "done", "blocked"] as const;
 export function readPlan(body: unknown): ReadPlan {
@@ -194,6 +198,9 @@ export function readPlan(body: unknown): ReadPlan {
  const summary = isRecord(body["summary"]) ? body["summary"] : {};
  return {
   notChanging: ((items) => (items.length === 0 ? undefined : items))(strings(body["notChanging"])),
+  files: ((items) => (items.length === 0 ? undefined : items))(strings(body["files"])),
+  risks: ((items) => (items.length === 0 ? undefined : items))(strings(body["risks"])),
+  cited: ((items) => (items.length === 0 ? undefined : items))(strings(body["cited"])),
   version: num(body["version"]), approved: bool(body["approved"]), headline: str(summary["headline"]), checks: strings(summary["checks"]), estimate: str(body["estimate"]), runLimitUsd: num(body["runLimitUsd"]),
   requirements: records(body["requirements"]).flatMap(requirement => {
    const id = str(requirement["id"]), title = str(requirement["title"]);
