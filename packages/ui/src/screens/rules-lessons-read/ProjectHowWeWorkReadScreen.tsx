@@ -45,7 +45,7 @@ function WholeProject({ data, project, admin }: { data: How; project: string; ad
 function Pipeline({ data, project }: { data: How; project: string }) {
  const { api, role } = useReadContext(), admin = isAdmin(role), [params] = useSearchParams();
  const models = useAreaRead([project, "models"], () => api.models(project)), environment = useAreaRead([project, "environment"], () => api.environment(project));
- const steps = buildSteps(data, models.data), groups = environment.data === undefined ? undefined : checkGroups(environment.data);
+ const company = useAreaRead(["company-models"], () => api.companyModels()), steps = buildSteps(data, models.data, company.data), groups = environment.data === undefined ? undefined : checkGroups(environment.data);
  const asked = params.get("step"), current = isStepId(asked) ? asked : DEFAULT_STEP, step = steps.find(one => one.id === current)!;
  const reviews = steps.find(one => one.id === "review")?.models?.length ?? 0;
  const approving = steps.filter(one => one.approves.length > 0).map(one => one.name);

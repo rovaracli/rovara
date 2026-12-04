@@ -89,10 +89,10 @@ describe("How we work: rules read cleanly", () => {
   await screen.findByRole("heading", { name: "Build" });
   expect(view.container.textContent).not.toContain("remain in their existing homes");
  });
- it("leaves out the History section, with no error, when the install does not offer versions", async () => {
+ it("leaves out the rule versions of History, with no error, when the install does not offer versions", async () => {
   const view = mount(HOW, refusing({ ["/v1/app/agents/" + LAYER + "/versions"]: notYet }));
   await screen.findByRole("heading", { name: "How a task runs here" });
-  await waitFor(() => expect(screen.queryByRole("heading", { name: "History of these rules" })).toBeNull());
+  await screen.findByRole("heading", { name: "History" });
   expect(view.container.textContent).not.toMatch(/can.t tell yet|isn.t available on this install/i);
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
   expect(screen.queryByRole("link", { name: "History" })).toBeNull();
@@ -105,7 +105,7 @@ describe("How we work: one page, with a section for every old view", () => {
   await screen.findByRole("heading", { name: "How a task runs here" });
   expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
   expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: "History of these rules" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "History" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toContain("#history");
  });
  it("shows no model line and no error box when the model read is not offered", async () => {
@@ -132,7 +132,7 @@ describe("How we work: Learned when lessons are off", () => {
   await screen.findByTestId("learned");
   expect(view.container.textContent).not.toMatch(/Nothing new this week|Read at /);
  });
- it("leaves out the whole This week block when both of its reads are off", async () => {
+ it("draws no weekly block and no error when both of the weekly reads are off", async () => {
   mount(HOW, refusing({ [ROOT + "/lessons/repeats"]: off, [ROOT + "/lessons/weekly"]: off }));
   await screen.findByTestId("learned");
   await waitFor(() => expect(screen.queryByRole("heading", { name: "This week" })).toBeNull());

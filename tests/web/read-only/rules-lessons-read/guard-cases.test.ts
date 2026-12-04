@@ -23,7 +23,7 @@ for (const [route, queryPart, fact] of [
 ] as const) {
  it("hides " + queryPart + " metadata immediately on a refusal during retry", async () => {
   const data = bodies();data.weekly.weekly.picks = [{ lessonId: data.page.lessons[0]!.id, title: "A new pick" }];
-  const view = mount(route, responder(data));await screen.findByText(fact);
+  const view = mount(route, responder(data));await screen.findAllByText(fact);
   const query = view.query.getQueryCache().getAll().find(query => query.queryKey.includes(queryPart))!;
   await act(async () => { query.setState({ fetchFailureCount: 1, fetchFailureReason: new ApiError(403, "FORBIDDEN", "Ended"), fetchStatus: "fetching" }); });
   await waitFor(() => expect(screen.queryByText(fact)).toBeNull());

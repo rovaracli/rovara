@@ -39,6 +39,18 @@ export class LessonsPage {
   async openHowWeWork(project: string): Promise<void> {
     await this.page.goto(`${ROUTES.project(project)}?tab=how-we-work&view=learned`);
   }
+  /** "Browse by code area" is a quiet fold under the In use list: open it, then the tree of repositories and folders is on the page. */
+  async openAreas(): Promise<Locator> {
+    const areas = this.learned.getByTestId("areas");
+    if (!(await areas.isVisible())) await this.learned.getByText("Browse by code area").click();
+    return areas;
+  }
+  /** "Where Rovara learns from" is a quiet fold under the learning band: open it, then its list is on the page. */
+  async openSources(): Promise<Locator> {
+    const sources = this.learned.getByTestId("learning-sources");
+    if (!(await sources.isVisible())) await this.learned.getByText(/^Where Rovara learns from/u).click();
+    return sources;
+  }
   async openTask(taskId: string): Promise<void> {
     await this.page.goto(ROUTES.session(taskId));
   }

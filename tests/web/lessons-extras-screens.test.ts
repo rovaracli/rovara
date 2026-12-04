@@ -10,7 +10,8 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
+import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
+import { Notifications } from "../../packages/ui/src/screens/project/ProjectSettingsTab.js";
 import { CompanyRepeatsLine, companyRepeatWords, repeatWords } from "../../packages/ui/src/screens/project/lessons/RepeatsLine.js";
 import { WeeklySummaryReaderSchema, CompanyLessonRepeatsReaderSchema, LessonTuningReaderSchema } from "@agentx/contracts/web";
 import { renderUi } from "./support/render.js";
@@ -27,6 +28,8 @@ const REVERT = { id: "les_rev00001", title: "Use the shared logger", cause: "rev
 interface Options {
   canDecide?: boolean; mode?: Record<string, unknown>; weekly?: ApiResponse; summary?: ApiResponse; measure?: ApiResponse; replay?: ApiResponse; tuning?: ApiResponse; repeats?: ApiResponse;
   send?: (request: ApiRequest) => ApiResponse;
+  /** "settings": the project settings' Notifications section, where the weekly summary now lives. */
+  view?: "band" | "settings";
 }
 const answers = (options: Options) => (request: ApiRequest): ApiResponse => {
   const path = new URL(request.path, "https://x.example").pathname;
@@ -47,9 +50,11 @@ const answers = (options: Options) => (request: ApiRequest): ApiResponse => {
 function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request));
   const query = createQueryClient(), path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(options.view === "settings" ? Notifications : LearningBand, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, calls: (method: string, suffix: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === method && new URL(request.path, "https://x.example").pathname.endsWith(suffix)) };
 }
+/** The weekly summary is in the project settings (Notifications), under its own heading. */
+const openSummary = async (f: { findByTestId: (id: string) => Promise<HTMLElement> }) => f.findByTestId("weekly-summary");
 const announced = () => document.querySelector(".rv-visually-hidden[aria-live]")?.textContent ?? "";
 afterEach(() => undefined);
 
@@ -126,7 +131,7 @@ it("draws nothing for a person who cannot decide, an empty list, a 403 or a Code
 
 it("shows the trial offer only when the mode read carries it, and says what happened after each answer", async () => {
   const none = mount();
-  await none.findByTestId("weekly-summary");
+  await none.findByTestId("learned");
   expect(none.queryByTestId("trial-offer")).toBeNull();
   none.close();
   const f = mount({ mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } } });
@@ -149,16 +154,16 @@ it("shows the trial offer only when the mode read carries it, and says what happ
 });
 
 it("words the weekly summary by source, is read-only for a person who cannot change it, and puts the switch back when the save fails", async () => {
-  const pilot = mount({ summary: ok({ project: "web", on: true, source: "pilot_default", canChange: false }) });
-  const row = await pilot.findByTestId("weekly-summary");
+  const pilot = mount({ view: "settings", summary: ok({ project: "web", on: true, source: "pilot_default", canChange: false }) });
+  const row = await openSummary(pilot);
   expect(within(row).getByRole("heading", { name: "Weekly summary in chat" })).toBeTruthy();
   expect(within(row).getByText("On by default for your company. Turn it off here for this project.")).toBeTruthy();
   expect(within(row).getByText("Each person gets it in the chat they chose in their own notice settings.")).toBeTruthy();
   expect(within(row).queryByRole("checkbox")).toBeNull();
   expect(within(row).getByText(/Only a project maintainer, or a company owner or admin, can change this/u)).toBeTruthy();
   pilot.close();
-  const off = mount({ summary: ok({ project: "web", on: false, source: "default", canChange: true }), mode: { mode: "off", effective: "off" }, send: () => refuse(503, "AUDIT_UNAVAILABLE", "x") });
-  const offRow = await off.findByTestId("weekly-summary");
+  const off = mount({ view: "settings", summary: ok({ project: "web", on: false, source: "default", canChange: true }), mode: { mode: "off", effective: "off" }, send: () => refuse(503, "AUDIT_UNAVAILABLE", "x") });
+  const offRow = await openSummary(off);
   expect(within(offRow).getByText("Off. Nobody gets a weekly message. Suggestions still wait here.")).toBeTruthy();
   expect(within(offRow).getByText("Off by default.")).toBeTruthy();
   const box = within(offRow).getByRole<HTMLInputElement>("checkbox");
@@ -172,8 +177,7 @@ it("words the weekly summary by source, is read-only for a person who cannot cha
 
 it("leaves the weekly summary row out when lessons are off, the route is not served or Code says no", async () => {
   for (const summary of [refuse(403), refuse(404, "NOT_FOUND", "route not found"), refuse(409, "LESSONS_SWITCHED_OFF", "off")]) {
-    const f = mount({ summary });
-    await f.findByTestId("learned");
+    const f = mount({ summary, view: "settings" });
     await waitFor(() => expect(f.calls("GET", "/lessons/weekly-summary")).toHaveLength(1));
     expect(f.queryByTestId("weekly-summary")).toBeNull();
     expect(f.queryByText("Couldn't load the weekly summary setting. Try again.")).toBeNull();
@@ -203,9 +207,9 @@ it("keeps the check block closed and absent unless Code answers the measure; rep
   denied.close();
   const f = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "IMPLEMENT", round: 1, actual: ["a"], replayed: ["a", "b", "c"], gained: ["b", "c"], lost: [], changed: true }, { taskId: "t2", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 1, lessonsGained: 2, lessonsLost: 0 } }), tuning: ok(TUNING) });
   const checks = await f.findByTestId("lesson-checks");
-  expect(within(checks).getByText("For project admins. Read-only.")).toBeTruthy();
+  expect(within(checks).getByText("(admins, read-only)")).toBeTruthy();
   expect(f.queryByRole("heading", { name: "Replay check" })).toBeNull();
-  fireEvent.click(within(checks).getByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(within(checks).getByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await f.findByRole("heading", { name: "Replay check" })).toBeTruthy();
   expect(f.calls("GET", "/lessons/replay")).toHaveLength(0);
   fireEvent.click(f.getByRole("button", { name: "Run check" }));
@@ -218,12 +222,12 @@ it("keeps the check block closed and absent unless Code answers the measure; rep
 
 it("says same lessons for all tasks, and says the check could not run when Code fails", { timeout: 20000 }, async () => {
   const same = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 0, lessonsGained: 0, lessonsLost: 0 } }), tuning: ok(TUNING) });
-  fireEvent.click(await same.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await same.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await same.findByRole("button", { name: "Run check" }));
   expect(await same.findByText("Same lessons for all 1 tasks checked.")).toBeTruthy();
   same.close();
   const down = mount({ replay: refuse(503, "RUNTIME_UNAVAILABLE", "x"), tuning: ok(TUNING) });
-  fireEvent.click(await down.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await down.findByRole("button", { name: "Run check" }));
   expect(await down.findByText("Rovara couldn't run the check right now. Try again, or check fewer tasks.", {}, { timeout: 8000 })).toBeTruthy();
   down.close();
@@ -231,7 +235,7 @@ it("says same lessons for all tasks, and says the check could not run when Code 
 
 it("draws suggested settings as a table of all four statuses, never an apply button, and survives a setting it does not know", async () => {
   const f = mount({ tuning: ok(TUNING) });
-  fireEvent.click(await f.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await f.findByRole("button", { name: /^Check how lessons are doing/ }));
   const table = await f.findByRole("table");
   const rows = within(table).getAllByRole("row").slice(1).map(row => [...row.querySelectorAll("th,td")].map(cell => cell.textContent));
   expect(rows).toEqual([
@@ -254,19 +258,20 @@ it("draws suggested settings as a table of all four statuses, never an apply but
 
 it("hides the suggestions table when there is not enough data and when the read fails", { timeout: 20000 }, async () => {
   const early = mount({ tuning: ok({ ...TUNING, ready: false, message: "x", evidence: { ...TUNING.evidence, loads: 7 }, suggestions: [] }) });
-  fireEvent.click(await early.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await early.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await early.findByText("Not enough data yet: 7 lesson loads so far. Come back after more tasks have run.")).toBeTruthy();
   expect(early.queryByRole("table")).toBeNull();
   early.close();
   const down = mount({ tuning: refuse(503, "RUNTIME_UNAVAILABLE", "x") });
-  fireEvent.click(await down.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await down.findByText("Suggested settings are unavailable right now. Try again.", {}, { timeout: 8000 })).toBeTruthy();
   down.close();
 });
 
 it("draws the repeated-corrections line in Learned only when Code answers it", async () => {
   const f = mount({ repeats: ok({ project: "web", month: "2026-11", repeated: 3, corrections: 21, enoughData: true, split: { lessonLoaded: 2, lessonNotLoaded: 0, noLesson: 1 }, unjudged: 0, truncated: false }) });
-  expect((await f.findByTestId("lesson-repeats")).textContent).toBe("Corrections you had to repeat: 3 of 21 this month.");
+  // The Noticed column: this month's corrections as a number and how many came back (the one-line words are `repeatWords`, tested below).
+  expect((await f.findByTestId("lesson-repeats")).textContent).toBe("21 corrections this month · 3 repeated");
   f.close();
   const none = mount();
   await none.findByTestId("learned");
