@@ -3,7 +3,7 @@
   "source": {
     "repository": "PrepLabsAI/Rovara",
     "ref": "origin/mainline",
-    "sha": "f4f423fcf3965ff13a165ded02e0f828fa9856b4"
+    "sha": "b63d4229bfe9e6c351df05063f62c26e38b93584"
   },
   "values": {
     "wiki-build-words/words.busy": "Rovara is already building this project's wiki.",
@@ -15,6 +15,7 @@
     "wiki-build-words/words.raiseCap": "This wiki build used its own spending limit, and that limit cannot be changed from this page yet. The pages it finished are kept and can be read. Refresh now writes the pages that are missing.",
     "wiki-build-words/words.built": "Wiki built.",
     "wiki-build-words/words.budget_used": "The wiki build reached its spending limit. It kept the pages it finished.",
+    "wiki-build-words/words.page_too_large": "One page needed more than its share of the build budget. Nothing was charged past it. The pages it finished are kept.",
     "wiki-build-words/words.pages_used": "The wiki build reached its page limit. It kept the pages it finished.",
     "wiki-build-words/words.time_used": "The wiki build ran out of time. It kept the pages it finished.",
     "wiki-build-words/words.stopped_by_person": "The wiki build was stopped. It kept the pages it finished.",

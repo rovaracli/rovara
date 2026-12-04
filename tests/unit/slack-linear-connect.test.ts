@@ -671,6 +671,10 @@ describe("the Slack channel picker and a project's channel", () => {
     expect((await read([{ channelId: "CSHARED01", shared: true, confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya Rivera" }])).body).toEqual({ connected: true, channels: [{ id: "CSHARED01", shared: true, confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya Rivera" }] });
     expect((await read([{ channelId: "CSHARED01", shared: true, confirmedAt: "yesterday", confirmedByName: "x\u0000y" }])).body).toEqual({ connected: true, channels: [{ id: "CSHARED01", shared: true }] });
     expect((await read([{ channelId: "CWEB00001", confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya" }])).body).toEqual({ connected: true, channels: [{ id: "CWEB00001" }] });
+    // A paused link keeps its pause fields (Code API 1.19) and its name (1.20); a reason or time that does not read is dropped, the pause stays; `paused: false` is no pause.
+    expect((await read([{ channelId: "CSHARED01", name: "partners", shared: true, confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya Rivera", paused: true, pausedReason: "became_shared", pausedAt: "2026-12-03T13:00:00.000Z" }])).body).toEqual({ connected: true, channels: [{ id: "CSHARED01", name: "partners", shared: true, confirmedAt: "2026-12-03T12:00:00.000Z", confirmedByName: "Maya Rivera", paused: true, pausedReason: "became_shared", pausedAt: "2026-12-03T13:00:00.000Z" }] });
+    expect((await read([{ channelId: "CWEB00001", paused: true, pausedReason: "x\u0000y", pausedAt: "soon" }])).body).toEqual({ connected: true, channels: [{ id: "CWEB00001", paused: true }] });
+    expect((await read([{ channelId: "CWEB00001", paused: false, pausedReason: "became_shared" }])).body).toEqual({ connected: true, channels: [{ id: "CWEB00001" }] });
   });
 });
 
