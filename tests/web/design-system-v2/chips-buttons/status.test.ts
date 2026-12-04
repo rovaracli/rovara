@@ -9,7 +9,7 @@ import { StatusDot, StatusPill, ToneDot } from "../../../../packages/ui/src/desi
 import type { StatusChipProps } from "../../../../packages/ui/src/design/StatusChip.js";
 afterEach(cleanup);
 const cases = [
- ["queued", "Queued", "idle", "clock", "Waiting in line. Starts by itself when one of your tasks finishes."],
+ ["queued", "Queued", "idle", "clock", "Waiting in line. Starts by itself when a place frees up."],
  ["setting_up", "Setting up", "running", "setup", "Preparing the workspace. No code changed yet."],
  ["needs_you", "Needs you", "attention", "alert", "Waiting for your decision or answer."],
  ["waiting_for", "Waiting for Ana", "idle", "person", "Someone else has to act. Quiet grey: amber is only for work you can resolve."],

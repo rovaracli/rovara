@@ -300,7 +300,7 @@ export function involvedRows(tasks: readonly ReadTask[], now: Date): WorkRow[] {
   const row = workRow(task, undefined, now), idle = now.getTime() - Date.parse(row.updatedAt);
   // A row whose step the list could not read (it may be finished) leaves after a week, like finished work.
   if (idle >= STOPPED_DROPPED_DAYS * DAY_MS || ((row.group === "done" || task.detailUnread === true) && idle >= 7 * DAY_MS)) return [];
-  return [{ ...row, group: "involved" as const, need: undefined, stale: false, line: row.group === "you" && row.tone === "bad" ? "Stopped" : row.line }];
+  return [{ ...row, group: "involved" as const, need: undefined, stale: false, line: row.group === "you" && row.tone === "bad" ? "Stopped" : row.task.queueLine !== undefined && row.line === row.task.queueLine ? row.line.replace("one of your tasks finishes", "a place frees up") : row.line }];
  }).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 /** The row to select after a decision: the next one that needs you after this one, else the first, else nothing. */
