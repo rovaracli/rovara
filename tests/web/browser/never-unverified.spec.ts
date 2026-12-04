@@ -84,8 +84,13 @@ test("after a task with no checks, the task page says Not verified in an amber n
   const note = page.getByTestId("task-not-verified");
   await note.scrollIntoViewIfNeeded();
   await expect(note).toBeVisible();
-  await expect(note).toContainText("Not verified.");
+  await expect(note).toContainText("Rovara found no tests or checks it could run for this change");
   await expect(page.getByRole("heading", { name: "Not verified" })).toBeVisible();
+  // The step state says what is known, not "Unknown", and the outcome has no second pill: the heading, the step state and the notice are the only places the words appear.
+  const evidence = page.getByRole("region", { name: "Test evidence" });
+  await expect(evidence.getByTestId("held-proof")).toContainText("Not verified");
+  await expect(evidence.getByTestId("held-proof")).not.toContainText("Unknown");
+  await expect(page.getByTestId("task-check-outcome").getByText("Not verified", { exact: true })).toHaveCount(1);
   const dir = process.env["NEVER_UNVERIFIED_SHOT"];
   if (dir !== undefined) { await page.setViewportSize({ width: 1200, height: 900 }); await page.getByRole("region", { name: "Test evidence" }).screenshot({ path: `${dir}/never-unverified-task-page.png` }); }
 });

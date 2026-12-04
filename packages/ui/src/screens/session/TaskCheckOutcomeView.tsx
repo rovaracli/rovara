@@ -9,6 +9,14 @@ const RESULT_TONE = { verified: "ok", code_failed: "bad", partially_verified: "w
 const RESULT_SUMMARY = { verified: "Every required check passed.", code_failed: "At least one check failed on this change.", partially_verified: "Some planned proof is still missing.", blocked_by_environment: "A required check could not give a result because of the test environment." } as const;
 const PROOF_RESULT = { proven: "Proven", passed: "Passed", failed: "Failed", partly_tested: "Partly tested", not_tested: "Not tested" } as const;
 
+/** Whether the task's change was not verified at all: no check was selected and Rovara reran no test (the one case that reads "Not verified"). */
+export function taskNotVerified(task: ReadTask): boolean {
+ const candidate = task.workflow?.candidate, verification = task.workflow?.verification, testing = task.testing;
+ const current = candidate !== undefined && verification !== undefined && verification.candidateDigest === candidate.digest;
+ const rerun = current ? agentRerunOutcome(verification) : "none";
+ return testing !== undefined ? testing.reasons.includes("no_checks_ran") && rerun === "none" : current && verification.reviewOnly === true && rerun === "none";
+}
+
 /** A read-only summary of the check outcome and proof facts already served for this task. */
 export function TaskCheckOutcomeView({ task, showProof = true, testingDetails }: { task: ReadTask; showProof?: boolean; testingDetails?: ReactNode }) {
  const workflow = task.workflow, candidate = workflow?.candidate, verification = workflow?.verification;
@@ -30,10 +38,10 @@ export function TaskCheckOutcomeView({ task, showProof = true, testingDetails }:
  return <article className="rv-card" aria-label="Check outcome" data-testid="task-check-outcome">
   <div className="rv-section-head">
    <h2>{title}</h2>
-   <StatusPill tone={tone} label={earlier ? "Earlier code" : noChecks ? "Not verified" : rerun === "partly" ? "Partly verified" : rerun === "failed" ? "Not verified" : result === undefined ? "Status unavailable" : result === "blocked_by_environment" ? "Could not run" : TESTING_RESULT_LABELS[result]} />
+   {!noChecks && <StatusPill tone={tone} label={earlier ? "Earlier code" : rerun === "partly" ? "Partly verified" : rerun === "failed" ? "Not verified" : result === undefined ? "Status unavailable" : result === "blocked_by_environment" ? "Could not run" : TESTING_RESULT_LABELS[result]} />}
   </div>
   {earlier ? <p className="rv-muted">These check results are for an earlier candidate and are not matched to the current code.</p>
-   : noChecks ? <AmberNotice testId="task-not-verified"><p style={{ margin: 0, fontSize: "var(--mantine-font-size-md, 1rem)" }}><b>Not verified.</b> Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.</p></AmberNotice>
+   : noChecks ? <AmberNotice testId="task-not-verified"><p style={{ margin: 0, fontSize: "var(--mantine-font-size-md, 1rem)" }}>Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.</p></AmberNotice>
    : rerunDone ? <p data-testid="task-rerun"><VisibleText text={rerunWords ?? ""} /></p>
    : result !== undefined ? <p>{RESULT_SUMMARY[result]}</p>
    : testing !== undefined ? <p>The check result is not available in a format this screen recognizes.</p>

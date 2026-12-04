@@ -66,6 +66,7 @@ it("says Not verified, prominently, when no check was selected and Rovara reran 
  const f = mount({ testing: testing("partially_verified", "none", "no_checks_ran"), workflow: { ...workspaceWorkflow(), candidate, verification: { ...verification(), reviewOnly: true, results: [] } } });
  expect(screen.getByRole("heading", { name: "Not verified" })).toBeTruthy();
  expect(screen.getByTestId("task-not-verified").textContent).toContain("Rovara found no tests or checks it could run for this change and the builder ran none");
+ expect(screen.getAllByText("Not verified", { exact: true })).toHaveLength(1);  // the heading only: no second pill, and the notice does not repeat it
  expect(screen.queryByRole("heading", { name: "Verified" })).toBeNull();
  expect(screen.queryByRole("heading", { name: "No checks ran" })).toBeNull();
  f.unmount();
