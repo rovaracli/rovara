@@ -500,6 +500,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   // Walkthrough 2026-11-17 item 4: Code's How we work read on its own /v1/app path (core host, read only), per project (set by the specs through /__fake/how-we-work).
   // `off` is an older Code's unknown-route 404, `core-off` the core host's "not on the core engine" 404, `broken` an answer for another project.
   const howWeWorkModes = new Map<string, HowWeWorkMode>();
+  // Never quietly unverified: what the pretend Code says of the Check stage's coverage, per project (set by the specs through /__fake/how-we-work `coverage`); none: the stage list is empty, as before.
+  const howWeWorkCoverage = new Map<string, { runnable?: boolean; unread: string[] }>();
+  const checkStageOf = (coverage: { runnable?: boolean; unread: string[] }) => {
+    const rovara = { source: "rovara", locked: false };
+    return { id: "check", name: "Check", kind: "check", who: { model: { value: null, ...rovara }, thinking: { value: null, ...rovara }, differentCompanyFrom: { value: [], ...rovara } },
+      knows: { instructions: [] }, may: { tools: { value: null, ...rovara }, readOnly: false }, checked: { items: [] }, evidence: { items: [] }, approves: { items: [] }, checkCoverage: coverage };
+  };
   const howWeWorkAnswer = (method: string, path: string, person: Person): { status: number; body: unknown } | undefined => {
     const match = /^\/v1\/app\/projects\/([^/]+)\/how-we-work$/u.exec(path);
     if (match === null || method !== "GET") return undefined;
@@ -512,7 +519,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (mode === "501") return { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "not served" } } };
     if (mode === "403") return { status: 403, body: { error: { code: "FORBIDDEN", message: "This sign-in can't read projects." } } };
     if (mode === "broken") return { status: 200, body: { project: "elsewhere", playbookRevision: 1, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false } };
-    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false, requestId: "req-fake" } };
+    const coverage = howWeWorkCoverage.get(name);
+    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: coverage === undefined ? [] : [checkStageOf(coverage)], rules: [], modelsEditable: false, requestId: "req-fake" } };
   };
   // Lead 4 J3 (Code J1 and its start-suggest route): the pretend answer service, per project (set by the specs through /__fake/answers). Default is a Code with no model set up: every answer is the fixed
   // "not set up" outcome and the suggestion says the classifier is unavailable. `off` makes Code answer its unknown-route 404. Who may ask is Code's rule for the wiki (a role on the project in its own company).
@@ -2261,9 +2269,11 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           return send(200, { project: given["project"] });
         }
         if (method === "POST" && url.pathname === "/__fake/how-we-work") {
-          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown };
+          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown; coverage?: unknown };
           if (typeof given.project !== "string" || !["on", "off", "core-off", "broken", "501", "403"].includes(given.mode as string)) return send(400, { error: { code: "CONFIG_INVALID", message: "project and mode" } });
           howWeWorkModes.set(given.project, given.mode as HowWeWorkMode);
+          if (given.coverage === null) howWeWorkCoverage.delete(given.project);
+          else if (typeof given.coverage === "object") howWeWorkCoverage.set(given.project, given.coverage as { runnable?: boolean; unread: string[] });
           return send(200, { mode: given.mode });
         }
         if (method === "POST" && url.pathname === "/__fake/answers") {

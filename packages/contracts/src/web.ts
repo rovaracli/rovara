@@ -32,6 +32,8 @@ export { AppOrgMembersResponseSchema, AppOrgMembersResponseReaderSchema, SetMyNa
 export { SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema } from "./session-views.js";
 export { SessionMessageIdSchema, SessionAnchorInputSchema, type SessionAnchorInput, type SessionAnchorRef } from "./agent-sessions.js";
 export { DeveloperTaskViewSchema } from "./developer-tasks.js";
+/** Never quietly unverified: how Rovara's rerun of the builder's own tests ended for a task with no selected check, and the sentence that says it (the same words as Rovara Code's pull request). */
+export { agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome } from "./task-workflow.js";
 
 export { TaskResponseSchema, TaskResponseReaderSchema } from "./task-response.js";
 

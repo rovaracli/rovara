@@ -62,11 +62,41 @@ it("does not call legacy checks current when the task has no current candidate",
  f.unmount();
 });
 
-it("says no checks ran when the served result names an empty check set", () => {
+it("says Not verified, prominently, when no check was selected and Rovara reran no test", () => {
  const f = mount({ testing: testing("partially_verified", "none", "no_checks_ran"), workflow: { ...workspaceWorkflow(), candidate, verification: { ...verification(), reviewOnly: true, results: [] } } });
- expect(screen.getByRole("heading", { name: "No checks ran" })).toBeTruthy();
+ expect(screen.getByRole("heading", { name: "Not verified" })).toBeTruthy();
+ expect(screen.getByTestId("task-not-verified").textContent).toContain("Rovara found no tests or checks it could run for this change and the builder ran none");
  expect(screen.queryByRole("heading", { name: "Verified" })).toBeNull();
+ expect(screen.queryByRole("heading", { name: "No checks ran" })).toBeNull();
  f.unmount();
+});
+
+const rerun = (...statuses: Array<"PASS" | "FAILED" | "UNKNOWN">) => ({ ...verification(), reviewOnly: true, results: [], agentRerun: statuses.map((status, index) => ({ command: `cmd${index}`, status })) });
+
+it("says what Rovara checked when it reran the tests the builder found and ran, with no selected check", () => {
+ const f = mount({ testing: undefined, workflow: { ...workspaceWorkflow(), candidate, verification: rerun("PASS", "PASS") } });
+ expect(screen.getByTestId("task-rerun").textContent).toBe("Checked by rerunning the tests Rovara found and ran: cmd0, cmd1.");
+ expect(screen.queryByTestId("task-not-verified")).toBeNull();
+ expect(screen.queryByRole("heading", { name: "Not verified" })).toBeNull();
+ f.unmount();
+});
+
+it("does not call a rerun that partly or wholly failed verified", () => {
+ const partly = mount({ testing: undefined, workflow: { ...workspaceWorkflow(), candidate, verification: rerun("PASS", "FAILED") } });
+ expect(screen.getByRole("heading", { name: "Partly verified" })).toBeTruthy();
+ expect(screen.getByTestId("task-rerun").textContent).toBe("Partly verified: Rovara reran the tests it found and ran. Passing: cmd0. Failing or not run: cmd1.");
+ partly.unmount();
+ const failed = mount({ testing: undefined, workflow: { ...workspaceWorkflow(), candidate, verification: rerun("FAILED") } });
+ expect(screen.getByRole("heading", { name: "Not verified" })).toBeTruthy();
+ expect(screen.getByTestId("task-rerun").textContent).toBe("Not verified: none of the tests Rovara found and ran passed on its rerun (cmd0).");
+ failed.unmount();
+});
+
+it("a rerun is only believed on the current candidate", () => {
+ const earlier = mount({ testing: undefined, workflow: { ...workspaceWorkflow(), candidate, verification: { ...rerun("PASS"), candidateDigest: "f".repeat(64) } } });
+ expect(screen.getByRole("heading", { name: "Earlier check results" })).toBeTruthy();
+ expect(screen.queryByTestId("task-rerun")).toBeNull();
+ earlier.unmount();
 });
 
 it("shows a verified result only for checks reported on the current candidate", () => {

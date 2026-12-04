@@ -106,11 +106,21 @@ it("routes every Rovara Code call of the runs API to the code route", async () =
  expect(f.request.mock.calls.map(([request]) => request.path)).toEqual([CODE]);expect(f.request.mock.calls[0]![0].body).toMatchObject({ input: { text: "Fix it" } });
  await expect(async () => api.startWork("rovara-code", { project: "payments", text: "   " })).rejects.toThrow();await expect(async () => api.startWork("rovara-code", { project: "../x", text: "Fix it" })).rejects.toThrow();expect(f.request).toHaveBeenCalledTimes(1);
 });
-it("says which process runs when How we work is already loaded, and does not ask for it otherwise", async () => {
- const bare = setup();await box();expect(screen.queryByText(/^Runs: /u)).toBeNull();expect(bare.request.mock.calls.every(([request]) => !request.path.includes("how-we-work"))).toBe(true);bare.close();
+it("says which process runs when How we work is loaded, and says nothing of it when the read gives nothing", async () => {
+ // Never quietly unverified: the box reads How we work once (the page's own read, shared) for the Check step's coverage; a read that gives nothing leaves no "Runs:" line.
+ const bare = setup();await box();expect(screen.queryByText(/^Runs: /u)).toBeNull();expect(bare.request.mock.calls.filter(([request]) => request.path.includes("how-we-work")).length).toBeLessThanOrEqual(1);bare.close();
  const layer = projectFixture();layer.agents.push({ agentId: LAYER, name: "Payments process", description: "How payments work", running: 0 });
  const named = setup(layer, { seed: howWeWorkView() });expect(await screen.findByText("Runs: Payments process (Rovara Code)")).toBeTruthy();named.close();
  const builtin = setup(undefined, { seed: howWeWorkView({ process: { kind: "builtin", agentId: "rovara-code" } }) });expect(await screen.findByText("Runs: the built-in process (Rovara Code)")).toBeTruthy();builtin.close();
+});
+it("warns before Start, in the owner's words, when the project has no tests or checks Rovara can run, and only then (never quietly unverified)", async () => {
+ const seeded = (coverage?: { runnable?: boolean; unread: string[] }) => { const view = howWeWorkView();return { ...view, stages: view.stages.map(stage => stage.id !== "check" ? stage : { ...stage, ...(coverage === undefined ? {} : { checkCoverage: coverage }) }) }; };
+ const none = setup(undefined, { seed: seeded({ runnable: false, unread: [] }) });
+ expect((await screen.findByTestId("start-no-checks")).textContent).toBe("This project has no tests or checks Rovara can run, so results won't be verified automatically. Rovara will try to find and run tests during the task.");
+ expect(screen.getByRole("button", { name: /^Start(,|$)/ })).toBeTruthy();none.close();
+ for (const coverage of [{ runnable: true, unread: [] }, { unread: [] }, undefined]) {
+  const quiet = setup(undefined, { seed: seeded(coverage) });await box();expect(screen.queryByTestId("start-no-checks")).toBeNull();quiet.close();
+ }
 });
 it("shows a process name safely and never as markup", async () => {
  const layer = projectFixture();layer.agents.push({ agentId: LAYER, name: "<b>Evil</b>‮", description: "x", running: 0 });

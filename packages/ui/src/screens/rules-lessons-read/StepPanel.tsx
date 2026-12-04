@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { HOW_WE_WORK_NO_CHECKS_WORDS } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
 import { RuleText } from "./RuleText.js";
 import { checkTotal, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
@@ -47,6 +48,8 @@ function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefin
   {step.checked.length > 0 && <div className="hww-from-rules"><h5>From the project’s rules</h5><p className="hww-quiet">The rules do not say which repo each of these belongs to.</p><ul>{step.checked.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
   {(groups === undefined || groups.length === 0) && step.checked.length === 0 && <p className="hww-quiet">No checks to show yet. <Link to={{ search: "?tab=environment" }}>Open Environment</Link></p>}
   {groups !== undefined && <p className="hww-quiet hww-hint">These are the checks saved for each repository on Environment. Known-failing checks are marked there.</p>}
+  {step.coverage?.runnable === false && <p className="hww-not-verified" role="note" data-testid="check-no-checks"><b>Not verified automatically.</b> <VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} /></p>}
+  {step.coverage !== undefined && step.coverage.unread.length > 0 && <div className="hww-from-rules" data-testid="check-unread"><h5>CI steps Rovara could not read</h5><p className="hww-quiet">Rovara does not run these, so no check comes from them.</p><ul>{step.coverage.unread.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
  </div></div>;
 }
 const lines = (label: string, items: readonly string[]) => items.length === 0 ? null : <div className="hww-row"><h4>{label}</h4><ul className="hww-plain">{items.map(item => <li key={item}><VisibleText text={item} /></li>)}</ul></div>;

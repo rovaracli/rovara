@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TESTING_REASON_TEXT, TESTING_RESULT_LABELS } from "@agentx/contracts/web";
+import { TESTING_REASON_TEXT, TESTING_RESULT_LABELS, agentRerunOutcome, agentRerunSentence } from "@agentx/contracts/web";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadTask } from "./workspace-types.js";
@@ -18,18 +18,22 @@ export function TaskCheckOutcomeView({ task, showProof = true, testingDetails }:
  const verificationUnavailable = verificationCurrent && verification.results.some(result => result.status === "UNKNOWN" || result.status === "FAILED" && (result.broken === true || result.programNotFound === true || result.neverStarted === true));
  const verificationResult = !verificationCurrent || verification.reviewOnly === true ? undefined : verificationFailed ? "code_failed" : verificationUnavailable ? "blocked_by_environment" : verification.results.length > 0 && verification.results.every(result => result.status === "PASS") ? "verified" : undefined;
  const result = testing === undefined ? verificationResult : testing.result === "unknown" ? undefined : testing.result;
- const noChecks = testing !== undefined ? testing.reasons.includes("no_checks_ran") : verificationCurrent && verification.reviewOnly === true;
- const title = earlier ? "Earlier check results" : noChecks ? "No checks ran" : result === undefined ? "Check results unavailable" : result === "blocked_by_environment" ? "Couldn't run" : TESTING_RESULT_LABELS[result];
- const tone = earlier || result === undefined ? "idle" : noChecks ? "wait" : RESULT_TONE[result];
+ // Never quietly unverified: no check was selected, but Rovara may have reran the tests the builder found and ran. Only when it reran none is the task "Not verified".
+ const rerun = verificationCurrent ? agentRerunOutcome(verification) : "none", rerunWords = verificationCurrent ? agentRerunSentence(verification) : undefined;
+ const noChecks = testing !== undefined ? testing.reasons.includes("no_checks_ran") && rerun === "none" : verificationCurrent && verification.reviewOnly === true && rerun === "none";
+ const rerunDone = !earlier && rerunWords !== undefined && (testing === undefined || testing.reasons.includes("no_checks_ran") || testing.result !== "verified");
+ const title = earlier ? "Earlier check results" : noChecks ? "Not verified" : rerun === "partly" ? "Partly verified" : rerun === "failed" ? "Not verified" : result === undefined ? "Check results unavailable" : result === "blocked_by_environment" ? "Couldn't run" : TESTING_RESULT_LABELS[result];
+ const tone = earlier ? "idle" : noChecks || rerun === "partly" || rerun === "failed" ? "wait" : result === undefined ? "idle" : RESULT_TONE[result];
  const currentHead = candidate?.repositories ?? [];
 
  return <article className="rv-card" aria-label="Check outcome" data-testid="task-check-outcome">
   <div className="rv-section-head">
    <h2>{title}</h2>
-   <StatusPill tone={tone} label={earlier ? "Earlier code" : noChecks ? "Not checked" : result === undefined ? "Status unavailable" : result === "blocked_by_environment" ? "Could not run" : TESTING_RESULT_LABELS[result]} />
+   <StatusPill tone={tone} label={earlier ? "Earlier code" : noChecks ? "Not verified" : rerun === "partly" ? "Partly verified" : rerun === "failed" ? "Not verified" : result === undefined ? "Status unavailable" : result === "blocked_by_environment" ? "Could not run" : TESTING_RESULT_LABELS[result]} />
   </div>
   {earlier ? <p className="rv-muted">These check results are for an earlier candidate and are not matched to the current code.</p>
-   : noChecks ? <p>No checks were selected for this candidate.</p>
+   : noChecks ? <p style={{ paddingLeft: "var(--rv-space-3)", borderLeft: "3px solid var(--rv-border-strong)" }} role="note" data-testid="task-not-verified"><b>Not verified.</b> Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.</p>
+   : rerunDone ? <p data-testid="task-rerun"><VisibleText text={rerunWords ?? ""} /></p>
    : result !== undefined ? <p>{RESULT_SUMMARY[result]}</p>
    : testing !== undefined ? <p>The check result is not available in a format this screen recognizes.</p>
    : <p>No check result is available for the current candidate.</p>}

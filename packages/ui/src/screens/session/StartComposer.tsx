@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
-import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
+import { ArrowUp, FolderGit2, TriangleAlert, Workflow } from "lucide-react";
 import { Link } from "react-router";
-import { START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
+import { HOW_WE_WORK_NO_CHECKS_WORDS, START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
 import { useAgents } from "../../api/agents.js";
 import { fixedAnswerWords, useAnswersApi, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
 import type { SendResult } from "../../api/client.js";
 import { CODE_TEXT_MAX, createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
-import { useHowWeWork } from "../../api/how-we-work.js";
+import { useHasNoRunnableChecks, useHowWeWork } from "../../api/how-we-work.js";
 import { useProject, useProjects } from "../../api/projects.js";
 import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
@@ -84,6 +84,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const workflow = workflows.find(option => option.value === agent);
  const isCode = agent === ROVARA_CODE_AGENT_ID;
  const runsLine = useRunsLine(project, overview.data?.agents ?? []);
+ // Never quietly unverified: when Rovara has no test or check it can run for the project, the box says so before Start (Rovara still tries to find and run tests during the task).
+ const noChecks = useHasNoRunnableChecks(project ?? "", isCode && projectAllowsStart);
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
@@ -268,6 +270,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    </Stack>
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
+  {!noProject && isCode && projectAllowsStart && noChecks && <Group gap={6} align="flex-start" wrap="nowrap" role="note" data-testid="start-no-checks"><TriangleAlert size={15} strokeWidth={1.7} aria-hidden="true" style={{ flex: "none", marginTop: 3 }} /><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} /></Text></Group>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
