@@ -20,7 +20,7 @@ function setup(options: Options = {}) {
  const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [options.path ?? "/app/projects/payments?tab=how-we-work"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme: options.theme ?? "light" });
  return { ...cell, ...ui, query };
 }
-const open = async (options: Options = {}) => { const world = setup(options);await screen.findByRole("heading", { name: /^Suggested rules/u });return world; };
+const open = async (options: Options = {}) => { const world = setup(options);await screen.findByRole("region", { name: "Suggested rules" });return world; };
 const ok = (body: unknown, status = 200) => ({ status, body });
 const refuse = (code: string, message: string, status = 409) => ({ status, body: { error: { code, message } } });
 const cards = () => screen.getAllByRole("region", { name: /^Suggested rule for/u });
@@ -116,8 +116,10 @@ describe("the Suggested rules section", () => {
 
  it("says so when there are no suggestions", async () => {
   await open({ view: learningView({ suggestions: [] }) });
-  expect(screen.getByRole("heading", { name: "Suggested rules (0)" })).toBeTruthy();
-  expect(screen.getByText("No suggested rules yet. Rovara suggests one when the same correction comes up twice.")).toBeTruthy();
+  // In its column of the page an empty list draws no heading with a zero and no sentence of its own: the column says "Nothing waits for a decision" once.
+  expect(screen.getByRole("region", { name: "Suggested rules" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: /^Suggested rules/u })).toBeNull();
+  expect(screen.queryByText("No suggested rules yet. Rovara suggests one when the same correction comes up twice.")).toBeNull();
  });
 
  it("shows nothing at all, and no alert, where the company has not opened the learning loop", async () => {
@@ -146,7 +148,7 @@ describe("accepting", () => {
   const f = await open({ learn: request => request.method === "POST" ? ok({ outcome: "published", version: 7 }) : undefined });
   fireEvent.change(screen.getByRole("textbox", { name: "Proposed wording" }), { target: { value: "  Always add a regression test.  " } });
   accept();
-  expect((await screen.findByRole("status")).textContent).toContain("Added in version 7");
+  expect(await screen.findByText(/Added in version 7/u)).toBeTruthy();
   const [write] = f.learningWrites();
   expect(write!.method + " " + write!.path).toBe("POST " + LEARNING_PATH + "/suggestions/sug_1/accept");
   expect(() => LearningAcceptBodySchema.parse(write!.body)).not.toThrow();
@@ -394,7 +396,7 @@ describe("the Added by suggestions list", () => {
   const f = await open({ view: learningView({ suggestions: [], rules: [rule()] }), learn: request => request.method === "POST" ? ok({ outcome: "published", version: 6 }) : undefined });
   fireEvent.click(screen.getByRole("button", { name: "Added by suggestions (1)" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove rule" }));
-  expect((await screen.findByRole("status")).textContent).toContain("Removed in version 6");
+  expect(await screen.findByText(/Removed in version 6/u)).toBeTruthy();
   const [write] = f.learningWrites();
   expect(write!.path).toBe(LEARNING_PATH + "/rules/rul_1/remove");
   expect(LearningRuleRemoveBodySchema.parse(write!.body).requestId).toMatch(/^[0-9a-f-]{36}$/u);
@@ -460,7 +462,7 @@ describe("opening How we work from the Home card's link", () => {
   expect(scrolled).toHaveBeenCalledWith(heading);
   expect(scrolled).toHaveBeenCalledTimes(1);
   // A later read does not take the focus back.
-  const other = screen.getByRole("button", { name: "Dismissed (0)" });other.focus();
+  const other = screen.getByRole("textbox", { name: "Proposed wording" });other.focus();
   await f.query.invalidateQueries({ queryKey: ["learning"] });
   await waitFor(() => expect(f.learningReads()).toBeGreaterThan(1));
   expect(document.activeElement).toBe(other);
@@ -550,7 +552,7 @@ describe("while the company's suggestions are off (Learning is collecting)", () 
  });
  it("behaves as today when suggestionsState is missing or on", async () => {
   await open({ view: learningView({ suggestions: [] }) });
-  expect(screen.getByText("No suggested rules yet. Rovara suggests one when the same correction comes up twice.")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: /^Suggested rules/u })).toBeNull();
   expect(screen.queryByText("Learning is collecting")).toBeNull();
   cleanup();
   await open({ view: learningView({ suggestions: [suggestion()], suggestionsState: { state: "on" } }) });

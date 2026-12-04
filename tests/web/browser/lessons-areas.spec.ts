@@ -22,14 +22,14 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const lessons = new LessonsPage(page);
     await lessons.openHowWeWork(PROJECT);
-    const areas = lessons.learned.getByTestId("areas");
+    const areas = await lessons.openAreas();
     await expect(areas.getByRole("navigation", { name: "Code areas" })).toBeVisible();
     await expect(areas.getByRole("button", { name: /^Whole project\s*1$/u })).toBeVisible();
     await areas.getByRole("button", { name: /^server\/\s*1$/u }).click();
     await expect(lessons.learned.getByTestId("area-title")).toContainText("web/src/server/");
     await expect(lessons.learned.getByRole("list", { name: "Lessons for web/src/server/" })).toContainText("Log request ids with every error");
-    const sources = lessons.learned.getByTestId("learning-sources");
-    await expect(sources.getByRole("heading", { name: "Where Rovara learns from" })).toBeVisible();
+    const sources = await lessons.openSources();
+    await expect(lessons.learned.getByText(/^Where Rovara learns from/u)).toBeVisible();
     await expect(sources.getByTestId("source-counts-pr_edits")).toHaveText("12 seen · 5 suggested · 3 kept (60% of suggestions)");
     await expect(sources.getByRole("link", { name: "Log request ids with every error" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
@@ -54,22 +54,24 @@ for (const scheme of ["light", "dark"] as const) {
 test("pausing a source stops it (the row says so and the switch stays on, after a reload too) and resuming puts it back", async ({ page }) => {
   const lessons = new LessonsPage(page);
   await lessons.openHowWeWork(PROJECT);
-  const sources = lessons.learned.getByTestId("learning-sources");
+  const sources = await lessons.openSources();
   const pause = sources.getByRole("switch", { name: "Pause Edits to Rovara's pull requests" });
   await pause.click();
   await expect(sources.getByRole("switch", { name: "Resume Edits to Rovara's pull requests" })).toBeChecked();
   await expect(sources.locator('[data-source="pr_edits"]')).toContainText("Paused. Rovara is not reading this source.");
   await page.reload();
-  await expect(lessons.learned.getByTestId("learning-sources").getByRole("switch", { name: "Resume Edits to Rovara's pull requests" })).toBeChecked();
-  await lessons.learned.getByTestId("learning-sources").getByRole("switch", { name: "Resume Edits to Rovara's pull requests" }).click();
-  await expect(lessons.learned.getByTestId("learning-sources").getByRole("switch", { name: "Pause Edits to Rovara's pull requests" })).not.toBeChecked();
+  const again = await lessons.openSources();
+  await expect(again.getByRole("switch", { name: "Resume Edits to Rovara's pull requests" })).toBeChecked();
+  await again.getByRole("switch", { name: "Resume Edits to Rovara's pull requests" }).click();
+  await expect(again.getByRole("switch", { name: "Pause Edits to Rovara's pull requests" })).not.toBeChecked();
 });
 
 test("on a phone the tree and the sources list do not scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   const lessons = new LessonsPage(page);
   await lessons.openHowWeWork(PROJECT);
-  await expect(lessons.learned.getByTestId("areas")).toBeVisible();
+  await lessons.openAreas();
+  await lessons.openSources();
   await expect(lessons.learned.getByTestId("learning-sources")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

@@ -109,7 +109,7 @@ describe("Suggested rules (own list AND identity)", () => {
   const f = mount({ me, learn: request => request.method === "POST" ? ok({}) : undefined });
   fireEvent.click(await findR("button", { name: "Dismiss…" }));
   // The dismissal reasons are the form's radios, not the start box's Quick / Full choice on the same page.
-  fireEvent.click((await screen.findAllByRole("radio", { name: /./u }, { timeout: 8000 })).filter(radio => radio.closest("[data-testid=\"start-path\"]") === null)[0]!);
+  fireEvent.click((await screen.findAllByRole("radio", { name: /./u }, { timeout: 8000 })).filter(radio => radio.getAttribute("name")?.startsWith("dismiss-") === true)[0]!);
   await waitFor(() => expect(screen.getByRole("button", { name: "Dismiss suggestion" })).toHaveProperty("disabled", false));
   await identityFreezes(f, meDown, () => findR("button", { name: "Dismiss suggestion" }));
  });
@@ -138,7 +138,7 @@ describe("Suggested rules (own list AND identity)", () => {
    const f = mount({ learn: (request, url) => request.method === "POST" ? (wrote = true, ok({ outcome: "applied", version: 6 })) : wrote && url.pathname.endsWith("/learning") ? refuse(status, code, "x") : undefined });
    fireEvent.click(await findR("button", { name: ACCEPT }));
    await waitFor(() => expect(f.sends()).toHaveLength(1));
-   if (access) { await findT(/Your change went through/u); } else { await findT(/Couldn.t refresh; reconnecting\./u); expect(document.body.textContent).toMatch(/Version 6|added/iu); }
+   if (access) { await findT(/Your change went through/u); } else { await findT(/Couldn.t refresh; reconnecting\./u); expect(document.body.textContent).toMatch(/Saved\.|Version 6/iu); }
    expect(document.body.textContent).not.toMatch(/Nothing was changed|only reads|changed by this read/iu);
    if (!access) expect(document.body.textContent).not.toMatch(/Your change went through/u);
    document.body.innerHTML = "";
@@ -153,17 +153,14 @@ describe("Suggested rules (own list AND identity)", () => {
 });
 
 describe("Learned and Work lesson controls: the identity read", () => {
- const tab = async (name: string) => fireEvent.click(await findR("tab", { name }));
  const reply = (request: ApiRequest) => request.method === "GET" ? undefined : request.path.endsWith("/approve") ? ok({ status: "active" }) : ok({});
  it("Keep (Proposed): disabled on a stale identity, an in-flight click sends nothing; fresh sends one [M1, M2]", async () => {
   const { meDown, me } = withMe();
   const f = mount({ me, path: learned, send: reply });
-  await tab("Proposed");
   await identityFreezes(f, meDown, () => findR("button", { name: /^Keep:/u }));
  });
  it("Keep (Proposed): fresh sends one approve", async () => {
   const f = mount({ path: learned, send: reply });
-  await tab("Proposed");
   fireEvent.click(await findR("button", { name: /^Keep:/u }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
  });

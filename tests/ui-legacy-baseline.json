@@ -557,7 +557,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/project/LearnedSection.tsx": {
-      "rvClassNames": 42,
+      "rvClassNames": 35,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/LearningCollecting.tsx": {
@@ -633,7 +633,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/project/lessons/LessonChecks.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 5,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/PlacePicker.tsx": {
@@ -669,7 +669,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/ThisWeek.tsx": {
-      "rvClassNames": 3,
+      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/TidyCardView.tsx": {

@@ -22,10 +22,20 @@ import { ProjectPeople } from "../admin/projects/ProjectPeople.js";
 import { LocalToolsSetting } from "./LocalToolsSetting.js";
 import { AlsoSetUp } from "./AlsoSetUp.js";
 import { AiForAppCard } from "./AiForAppCard.js";
+import { useWeeklySummary } from "../../api/lessons-extras.js";
+import { useLessonMode } from "../../api/learned.js";
+import { WeeklySummaryRow } from "./lessons/WeeklySummaryRow.js";
 
 /** One titled section of the Settings page. The heading names the region; `id` is its address inside the page (`#people`). */
 function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
  return <Stack component="section" gap="md" miw={0} aria-label={title} {...(id === undefined ? {} : { id })}><Title order={2} size="h3">{title}</Title>{children}</Stack>;
+}
+
+/** Notifications: the weekly summary of lessons in chat (it used to sit under What Rovara has learned). The same control and the same permissions; nothing is drawn where Code does not serve it. */
+export function Notifications({ project }: { project: string }) {
+ const summary = useWeeklySummary(project), mode = useLessonMode(project);
+ if (!summary.isSuccess) return null;
+ return <Section title="Notifications" id="notifications"><WeeklySummaryRow project={project} mode={mode.data?.effective ?? "off"} /></Section>;
 }
 
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
@@ -71,6 +81,7 @@ export function ProjectSettingsTab({ project, canEdit }: { project: string; canE
   <Section title="People in this project" id="people">
    <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
   </Section>
+  <Notifications project={project} />
   {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
   <Lifecycle project={project} scope={scope} />
  </Stack></ProjectScopeContext.Provider>;

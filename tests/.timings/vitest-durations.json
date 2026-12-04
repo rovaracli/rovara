@@ -518,6 +518,7 @@
     "tests/web/read-only/rules-lessons-read/fixes-a.test.ts": 0.351,
     "tests/web/read-only/rules-lessons-read/guard-cases.test.ts": 0.172,
     "tests/web/read-only/rules-lessons-read/hww-1203.test.ts": 0.762,
+    "tests/web/read-only/rules-lessons-read/lane2-1203.test.ts": 2.5,
     "tests/web/read-only/rules-lessons-read/layout.test.ts": 0.285,
     "tests/web/read-only/rules-lessons-read/pipeline-1203.test.ts": 0.981,
     "tests/web/read-only/rules-lessons-read/read-only.test.ts": 0.113,
