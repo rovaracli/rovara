@@ -246,7 +246,12 @@ export interface ProofItem {
 /** TE-A6 (DEC 254zt/254zzf): one failing test of a failed check, as Code words it (plain text): the check, the test, and "likely broken by a change ... to <files>" or "unknown (<why>)". */
 export interface ProofFailure { check: string; test: string; cause: string }
 /** `failures` (at most ten) and `failuresNotListed` (how many more) are optional: a Code without TE-A6, or a task with no failing test that has a cause, sends neither. */
-export interface ProofIndexResponse { taskId: TaskId; items: ProofItem[]; failures?: ProofFailure[]; failuresNotListed?: number }
+export interface ProofIndexResponse { taskId: TaskId; items: ProofItem[]; failures?: ProofFailure[]; failuresNotListed?: number; requirements?: ProofRequirements }
+/**
+ * Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table the pull request description's "Proven" line is written from. A client shows this count and never counts again.
+ * Optional: an older Code sends none. `results` is each requirement's result in the description's words (`proven`, `passed`, `failed`, `partly_tested`, `not_tested`); `basis: "file_content"` marks one proven by reading the file.
+ */
+export interface ProofRequirements { total: number; proven: number; results: Array<{ id: string; result: string; basis?: string }> }
 
 /** Cloud's own `GET /v1/app/org/spend` gains two optional numbers (no Code route behind it): what the company spent this month and what is left of its budget (absent when there is no budget). */
 export interface OrgSpendSummaryAddition { spentThisMonthUsd?: number; remainingUsd?: number }

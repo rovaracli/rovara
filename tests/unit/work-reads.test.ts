@@ -233,6 +233,23 @@ describe("the proof index's failing tests (TE-A6) and Code's own access rule", (
     expect(older.body).toEqual({ taskId: TASK_IDS.planReview, items: [] });
   });
 
+  it("passes on the requirements count as Code sent it (Code API 1.24): present, partial, and none from an older Code", async () => {
+    const items = [{ id: "evidence:0", title: "pytest -q", kind: "test_report", verdict: "pass", criterionIds: [] }];
+    // Code's own example (tests/fixtures/pr-body/green.md: "1 of 3 requirements proven"), and the shape of its evidence index test.
+    const sent = { total: 3, proven: 1, results: [{ id: "1", result: "proven", basis: "file_content" }, { id: "2", result: "passed" }, { id: "3", result: "passed" }] };
+    expect((await answerFrom({ taskId: TASK_IDS.planReview, items, requirements: sent })).body).toEqual({ taskId: TASK_IDS.planReview, items, requirements: sent });
+    // Partial: proven below total is the normal case, passed on untouched (never recounted from the results).
+    const partial = { total: 4, proven: 0, results: [{ id: "1", result: "partly_tested" }] };
+    expect((await answerFrom({ taskId: TASK_IDS.planReview, items, requirements: partial })).body).toMatchObject({ requirements: partial });
+    // Loose: unknown members and malformed result rows are dropped; the count itself stays Code's.
+    const loose = (await answerFrom({ taskId: TASK_IDS.planReview, items, requirements: { total: 2, proven: 2, future: true, results: [{ id: "1", result: "proven", extra: 1 }, { id: 5, result: "proven" }, "x", null] } })).body as { requirements: unknown };
+    expect(loose.requirements).toEqual({ total: 2, proven: 2, results: [{ id: "1", result: "proven" }] });
+    // An older Code, or a count that cannot be true: today's answer exactly.
+    for (const requirements of [undefined, null, "3", [], {}, { total: 2 }, { total: "2", proven: 1 }, { total: 2, proven: 3 }, { total: 2, proven: -1 }, { total: 1.5, proven: 1 }]) {
+      expect((await answerFrom({ taskId: TASK_IDS.planReview, items, requirements })).body).toEqual({ taskId: TASK_IDS.planReview, items });
+    }
+  });
+
   it("a person Code does not let read the task gets Code's own 404, and nothing of the task's proof", async () => {
     const sam = await signInAs(SAM);
     const refused = await sam<{ error?: { code: string }; items?: unknown }>(`/tasks/${TASK_IDS.planReview}/evidence`);

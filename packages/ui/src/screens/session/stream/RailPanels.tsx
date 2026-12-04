@@ -5,7 +5,7 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { provenCount, proofRows, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem } from "../../../api/work.js";
+import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
@@ -120,6 +120,20 @@ export function RailChanges({ session, task, activity }: { session: ReadSession;
  </Stack>;
 }
 
+const REQUIREMENT_COLOR = { ok: "green", idle: "gray", bad: "red", wait: "yellow" } as const;
+/** Every requirement Code counted, each with its plain result and why (a requirement that is not proven says so, and a passing check is never shown as its proof). */
+function RailRequirements({ requirements, plan, items }: { requirements: ReadProofRequirements; plan: readonly ReadRequirement[]; items: readonly ReadProofItem[] }) {
+ const rows = requirementRows(requirements, plan, items), missing = requirementsNotListed(requirements);
+ return <Stack gap={4}>
+  <List listStyleType="none" spacing={6} aria-label="Requirements">{rows.map(row => <List.Item key={row.id} data-requirement={row.id}>
+   <Group gap="xs" wrap="wrap"><Text size="sm" component="span"><Text size="sm" component="span" ff="monospace">{row.id}</Text> <VisibleText text={row.text} /></Text>
+    <Badge variant="light" color={REQUIREMENT_COLOR[row.words.tone]}>{row.words.label}</Badge></Group>
+   <Text size="xs" c="dimmed">{row.words.why}</Text>
+  </List.Item>)}</List>
+  {missing > 0 && <Quiet>{missing === 1 ? "1 more requirement is counted but not listed here." : String(missing) + " more requirements are counted but not listed here."}</Quiet>}
+ </Stack>;
+}
+
 const VERDICT = { pass: { label: "Passed", color: "green" }, fail: { label: "Failed", color: "red" }, unknown: { label: "Not decided", color: "gray" } } as const;
 function CheckRow({ item }: { item: ReadProofItem }) {
  const verdict = VERDICT[item.verdict];
@@ -135,12 +149,16 @@ export function RailChecks({ taskId }: { taskId: string }) {
  const proof = useTaskProof(taskId), plan = useTaskPlan(taskId);
  if (proof.isPending) return <Loading label="Loading the checks" />;
  if (proof.isError) return notThere(proof.error) ? <Quiet>No checks have run yet.</Quiet> : <ReadFailed words="Rovara couldn't read the checks." error={proof.error} retry={() => { void proof.refetch(); }} />;
- const { items, failures, failuresNotListed } = proof.data;
+ const { items, failures, failuresNotListed, requirements } = proof.data;
  if (items.length === 0) return <Quiet>No checks have run yet. Results appear here as they are recorded.</Quiet>;
- const [proven, total] = plan.data === undefined ? [0, 0] : provenCount(proofRows(plan.data.requirements, items, plan.data.tasks));
+ const rows = plan.data === undefined ? [] : proofRows(plan.data.requirements, items, plan.data.tasks), [proven, total] = provenCount(rows);
+ // Code's count of the requirements (the pull request description's) when it sends one; the page's own criteria count only for an older Code.
+ const counted = countedRequirements(requirements);
  return <Stack gap="sm">
   <Text size="sm" fw={600}>{items.length === 1 ? "1 recorded result" : String(items.length) + " recorded results"}</Text>
-  {total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
+  {counted !== undefined ? <Quiet>{requirementsWords(counted)}{checksStillRunning(rows) ? ". Still running" : ""}</Quiet> : total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
+  {counted !== undefined && <RailRequirements requirements={counted} plan={plan.data?.requirements ?? []} items={items} />}
+  {counted !== undefined && <Text size="xs" c="dimmed">Checks that ran</Text>}
   <List listStyleType="none" spacing={6}>{items.map(item => <CheckRow key={item.id} item={item} />)}</List>
   {(failures.length > 0 || failuresNotListed > 0) && <Stack gap={2}><Text size="xs" c="dimmed">Failing tests</Text>
    <List size="xs" spacing={2}>{failures.map((row, index) => <List.Item key={index}><VisibleText text={row.test + " (" + row.check + "): " + row.cause} /></List.Item>)}</List>
