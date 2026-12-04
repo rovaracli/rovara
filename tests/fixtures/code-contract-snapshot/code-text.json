@@ -3,7 +3,7 @@
   "source": {
     "repository": "PrepLabsAI/Rovara",
     "ref": "origin/mainline",
-    "sha": "b63d4229bfe9e6c351df05063f62c26e38b93584"
+    "sha": "201a52fff2b8ea32b1805689ca2c0e33338f5e5c"
   },
   "values": {
     "member-refusal-words/own-membership": "you cannot change your own role or remove yourself here",
