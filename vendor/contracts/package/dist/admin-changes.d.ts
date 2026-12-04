@@ -7,7 +7,7 @@ export declare const ADMIN_CHANGE_APPLYING_STALE_MS: number;
  * 25e re-review: the change routes' answer to an error AgentX did not expect. Fixed words, never the
  * error's own: the request may or may not have taken effect, so a client says to check first.
  */
-export declare const ADMIN_CHANGE_UNEXPECTED_MESSAGE = "AgentX met an unexpected error on this change request, so it may or may not have taken effect; check the change records before asking again";
+export declare const ADMIN_CHANGE_UNEXPECTED_MESSAGE = "Rovara met an unexpected error on this change request, so it may or may not have taken effect; check the change records before asking again";
 /** A change whose handler failed: it ended failed, so it is no longer pending. */
 export declare const adminChangeFailedMessage: (changeId: string, message: string) => string;
 export declare const ADMIN_CHANGE_FAILED_PATTERN: RegExp;

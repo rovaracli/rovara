@@ -127,6 +127,7 @@ export declare const AgentXErrorCodeSchema: z.ZodEnum<{
     TASK_PART_NOT_SHOWN: "TASK_PART_NOT_SHOWN";
     ENVIRONMENT_UNREADABLE: "ENVIRONMENT_UNREADABLE";
     SLACK_CHANNEL_SHARED_CONFIRM: "SLACK_CHANNEL_SHARED_CONFIRM";
+    PROJECT_NOT_ON_ENGINE: "PROJECT_NOT_ON_ENGINE";
 }>;
 /** A confirmed write whose current task view could not be read; never a pre-commit refusal. */
 export declare const COMMITTED_REFRESH_NEEDED_MESSAGE = "The change was applied. Refresh to read the current task before acting again.";

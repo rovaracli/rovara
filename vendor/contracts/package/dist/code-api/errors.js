@@ -153,6 +153,8 @@ export const AgentXErrorCodeSchema = z.enum([
     "ENVIRONMENT_UNREADABLE",
     // Shared Slack channel (409, the default status): the channel is shared with people outside the company, so linking it needs the explicit `confirmShared: true` of a company owner or admin. Appended: no code changes meaning.
     "SLACK_CHANNEL_SHARED_CONFIRM",
+    // Project lifecycle (503): the company's tasks do not run on the engine that honours an archive, so the project is not set up on the engine and an archive is refused (a restore is never refused for it). A client says it is not set up yet, instead of a generic runtime error. Appended: no code changes meaning.
+    "PROJECT_NOT_ON_ENGINE",
 ]);
 /** A confirmed write whose current task view could not be read; never a pre-commit refusal. */
 export const COMMITTED_REFRESH_NEEDED_MESSAGE = "The change was applied. Refresh to read the current task before acting again.";
@@ -251,7 +253,7 @@ const STATUS_GROUPS = [
     [400, ["CONFIG_INVALID", "PROCESS_UNAVAILABLE", "AUDIT_RANGE_INVALID", "AUDIT_REASON_REQUIRED", "AUDIT_FILTER_TOO_WIDE", "TASK_ACTION_NEEDS_INPUT"]],
     [429, ["TOO_MANY_REQUESTS"]],
     [410, ["TRASH_EXPIRED"]],
-    [503, ["RUNTIME_UNAVAILABLE", "SLACK_UNAVAILABLE", "MODEL_PROXY_UNAVAILABLE", "AUDIT_UNAVAILABLE"]],
+    [503, ["RUNTIME_UNAVAILABLE", "SLACK_UNAVAILABLE", "MODEL_PROXY_UNAVAILABLE", "AUDIT_UNAVAILABLE", "PROJECT_NOT_ON_ENGINE"]],
 ];
 const STATUS_OF = new Map(STATUS_GROUPS.flatMap(([status, codes]) => codes.map((code) => [code, status])));
 export function errorStatus(code) {

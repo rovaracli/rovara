@@ -4,7 +4,7 @@ import { type WorkflowCheckProposal } from "./task-workflow-node.js";
 import { type WorkflowCheckExpectOnBase } from "./workflow-check-input.js";
 export { WORKFLOW_BUILTIN_CHECK_KINDS, WORKFLOW_BUILTIN_CHECK_TEXT_MAX, WORKFLOW_FEEDBACK_CHECK_COMMAND_MAX, WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS, WorkflowBuiltinCheckInputSchema, WorkflowCheckExpectOnBaseSchema, WorkflowProposedCheckInputSchema, builtinFileCheckCommand, builtinFileCheckOf, feedbackReplacementCheckProblem, hasControlCharacter, proposedCheckExecutableAllowed, proposedCheckProblem, type WorkflowBuiltinCheckInput, type WorkflowBuiltinCheckKind, type WorkflowCheckExpectOnBase, type WorkflowProposedCheckInput, } from "./workflow-check-input.js";
 /** The note shown when a plan's `agentx-checks` block is malformed or over a limit. */
-export declare const WORKFLOW_PROPOSED_CHECKS_UNREADABLE = "AgentX could not read the proposed checks";
+export declare const WORKFLOW_PROPOSED_CHECKS_UNREADABLE = "Rovara could not read the proposed checks";
 /** A plan document's check: a command, or a built-in file check; either one says which claims it proves and may predict its result on the unchanged code. */
 export declare const PlanCheckExtras: {
     proves: z.ZodArray<z.ZodString>;

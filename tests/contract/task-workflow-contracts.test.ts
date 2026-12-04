@@ -964,8 +964,8 @@ describe("proposed checks and review-only verification", () => {
       { expectedRevision: changes.revision, artifact: plan2, now });
     expect(revised.checkPolicy).toEqual({ required: [], optional: [{ id: "lint", label: "Lint", command }], selectedOptionalIds: [], proposed: [] });
     const unreadable = submitWorkflowArtifact({ ...changes, stage: "PLAN", state: "RUNNING" },
-      { expectedRevision: changes.revision, artifact: plan2, now, proposal: { proposed: [], proposalNote: "AgentX could not read the proposed checks" } });
-    expect(unreadable.checkPolicy).toMatchObject({ proposed: [], proposalNote: "AgentX could not read the proposed checks" });
+      { expectedRevision: changes.revision, artifact: plan2, now, proposal: { proposed: [], proposalNote: "Rovara could not read the proposed checks" } });
+    expect(unreadable.checkPolicy).toMatchObject({ proposed: [], proposalNote: "Rovara could not read the proposed checks" });
     expect(unreadable.checkPolicy).not.toHaveProperty("noneReason");
   });
 

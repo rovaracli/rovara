@@ -6,7 +6,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -42,7 +42,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -65,7 +65,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -270,7 +270,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -326,7 +326,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly kind: "text";
     };
     readonly default: "[\"agentx-admin\"]";
-    readonly words: "JSON string array of claim values that grant AgentX administrator access";
+    readonly words: "JSON string array of claim values that grant Rovara administrator access";
     readonly class: "answer";
     readonly declaredIn: "both";
     readonly carriedBy: readonly ["answers"];
@@ -1524,7 +1524,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -1915,7 +1915,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];
@@ -2175,7 +2175,7 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
         readonly pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$";
     };
     readonly default: "";
-    readonly words: "Optional IAM boundary ARN; empty uses AgentX's default";
+    readonly words: "Optional IAM boundary ARN; empty uses Rovara's default";
     readonly class: "answer";
     readonly declaredIn: "named";
     readonly carriedBy: readonly ["answers"];

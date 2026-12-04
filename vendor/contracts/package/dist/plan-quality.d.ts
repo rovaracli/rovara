@@ -8,7 +8,7 @@ import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
 export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "plan-too-big"];
 export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
 /** The forms of command `check-command-lint` knows. */
-export declare const PLAN_QUALITY_LINTS: readonly ["grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "script-escaped-quote", "exit-ignores-match", "quoted-literal"];
+export declare const PLAN_QUALITY_LINTS: readonly ["grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "script-escaped-quote", "script-split-argument", "exit-ignores-match", "quoted-literal"];
 export type PlanQualityLint = (typeof PLAN_QUALITY_LINTS)[number];
 /** Why a target cannot run application scenarios, as the planning context names it (anything else reads as `runtime-unavailable`). */
 export declare const PLAN_QUALITY_TARGET_REASONS: readonly ["runtime-unavailable", "no-launch-recipe", "needs-project-contract", "runtime-not-ready", "no-source-identity", "no-account-definition", "not-offered", "no-browser-runner"];
@@ -47,6 +47,7 @@ export declare const PlanQualityFindingSchema: z.ZodObject<{
         "wc-line-count": "wc-line-count";
         "git-worktree-state": "git-worktree-state";
         "script-escaped-quote": "script-escaped-quote";
+        "script-split-argument": "script-split-argument";
         "exit-ignores-match": "exit-ignores-match";
         "quoted-literal": "quoted-literal";
     }>>;

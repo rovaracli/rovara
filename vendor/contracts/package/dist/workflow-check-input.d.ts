@@ -72,8 +72,8 @@ export declare function builtinFileCheckOf(command: {
  */
 export declare function proposedCheckProblem(value: unknown, repositoryPaths?: readonly string[]): string | undefined;
 /**
- * A check's command as the owner reads it before approving it: the program, then each argument (quoted when it holds
- * anything but plain characters). Past `max` characters only the arguments are cut, ending in "…": the program always shows.
+ * A check's command as the owner reads it before approving it: the program, then each argument (in single quotes when it holds
+ * anything but plain characters, as `shellCommandText` writes it, so the text is the line that runs). Past `max` characters only the arguments are cut, ending in "…": the program always shows.
  */
 export declare function workflowCheckCommandText(command: {
     executable: string;
