@@ -1933,6 +1933,12 @@ export declare const TaskResponseSchema: z.ZodObject<{
             queuedAt: z.ZodString;
         }, z.core.$strict>>;
         queueStopped: z.ZodOptional<z.ZodString>;
+        limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+            at: z.ZodString;
+            limitMicros: z.ZodNumber;
+            words: z.ZodString;
+            cardWords: z.ZodString;
+        }, z.core.$strict>>;
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
         events: z.ZodArray<z.ZodObject<{
@@ -4873,6 +4879,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         queueStopped?: string | undefined;
+        limitLoweredWhileQueued?: ({
+            at: string;
+            limitMicros: number;
+            words: string;
+            cardWords: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;
@@ -7536,6 +7550,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         queueStopped?: string | undefined;
+        limitLoweredWhileQueued?: ({
+            at: string;
+            limitMicros: number;
+            words: string;
+            cardWords: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;

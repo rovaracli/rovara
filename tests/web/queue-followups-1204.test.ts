@@ -24,8 +24,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const letters = (n: number): string => String.fromCharCode(97 + Math.floor(n / 26) % 26) + String.fromCharCode(97 + (n % 26));
 const sessionId = (n: number): string => "ses_bbbbbbbbbbbbbbbbbb" + letters(n);
-const running = (n: number) => liveFixture({ sessionId: sessionId(n) as never, title: `Running task ${String(n)}`, status: "running", statusWords: "Running", actions: ["watch", "stop"] });
-const waiting = (n: number) => liveFixture({ sessionId: sessionId(100 + n) as never, title: `Waiting task ${String(n)}`, status: "waiting", statusWords: "Queued", queuePosition: n, actions: ["watch", "stop"] });
+const running = (n: number) => liveFixture({ sessionId: sessionId(n), title: `Running task ${String(n)}`, status: "running", statusWords: "Running", actions: ["watch", "stop"] });
+const waiting = (n: number) => liveFixture({ sessionId: sessionId(100 + n), title: `Waiting task ${String(n)}`, status: "waiting", statusWords: "Queued", queuePosition: n, actions: ["watch", "stop"] });
 
 function mountProject(going: number, line: number) {
   const body = projectFixture({ running: [...Array.from({ length: going }, (_, i) => running(i + 1)), ...Array.from({ length: line }, (_, i) => waiting(i + 1))] });

@@ -20,26 +20,62 @@ const typedPriceOf = (value) => {
         return undefined;
     return { inputMicrosPerMTok: p.inputMicrosPerMTok, outputMicrosPerMTok: p.outputMicrosPerMTok };
 };
-/** Catalog providers whose receipts, meter slot and overrun stop belong to the project's own Bedrock or OpenRouter source (source-stop.ts receiptCustomerSource). */
-const CUSTOMER_SOURCE_CATALOGS = new Set(["bedrock", "openrouter"]);
-/** One registered model: its name and exactly one of a catalog model or (project only) a typed price. A project's catalog model is never Bedrock's or OpenRouter's. */
-function modelOf(each, project) {
-    const m = record(each);
-    if (m === undefined || Object.keys(m).length !== 2 || typeof m.name !== "string" || !OPENAI_AGENT_MODEL.test(m.name))
+const WHO = /^[\x21-\x7e]{1,128}$/u;
+const confirmationOf = (value) => {
+    const c = record(value);
+    if (c === undefined || Object.keys(c).length !== 2 || typeof c.by !== "string" || !WHO.test(c.by) || typeof c.at !== "number" || !Number.isSafeInteger(c.at) || c.at < 1)
         return undefined;
-    if (m.price !== undefined) {
-        const price = project ? typedPriceOf(m.price) : undefined;
-        return price === undefined || m.catalog !== undefined ? undefined : { name: m.name, price };
-    }
-    const catalog = record(m.catalog);
+    return { by: c.by, at: c.at };
+};
+/** A model's `confirm`: only `free` and/or `discount`, each exactly {by, at}. false: not that shape. */
+function confirmOf(value) {
+    if (value === undefined)
+        return undefined;
+    const c = record(value);
+    if (c === undefined || Object.keys(c).length < 1 || Object.keys(c).some((k) => k !== "free" && k !== "discount"))
+        return false;
+    const free = c.free === undefined ? undefined : confirmationOf(c.free);
+    const discount = c.discount === undefined ? undefined : confirmationOf(c.discount);
+    if ((c.free !== undefined && free === undefined) || (c.discount !== undefined && discount === undefined))
+        return false;
+    return { ...(free === undefined ? {} : { free }), ...(discount === undefined ? {} : { discount }) };
+}
+const KEPT_MODEL_KEYS = new Set(["name", "catalog", "price", "confirm"]);
+/** The catalog pointer of a model: exactly {provider, modelId}, each in its shape. */
+function catalogOf(value) {
+    const catalog = record(value);
     if (catalog === undefined || Object.keys(catalog).length !== 2)
         return undefined;
     if (typeof catalog.provider !== "string" || !CATALOG_PROVIDER.test(catalog.provider) || typeof catalog.modelId !== "string" || !CATALOG_MODEL.test(catalog.modelId))
         return undefined;
-    // A catalog provider that names a customer source (Bedrock, OpenRouter) would put the call on that source's receipts, in-flight slot and stop: a project types a price instead.
-    if (project && CUSTOMER_SOURCE_CATALOGS.has(catalog.provider))
+    return { provider: catalog.provider, modelId: catalog.modelId };
+}
+/** The shape a model must have before its price source is read: a known name, only known keys, and the Coding AI endpoint's exactly {name, catalog}. */
+function modelShapeOk(m, project) {
+    if (typeof m.name !== "string" || !OPENAI_AGENT_MODEL.test(m.name) || Object.keys(m).some((k) => !KEPT_MODEL_KEYS.has(k)) || (m.catalog !== undefined && m.price !== undefined))
+        return false;
+    return project || (m.catalog !== undefined && Object.keys(m).length === 2);
+}
+/**
+ * One registered model: its name and at most one of a catalog model or (project only) a typed price; a project model may also have neither, and (project only) a `confirm`.
+ * The Coding AI endpoint (project false) keeps exactly {name, catalog}.
+ */
+function modelOf(each, project) {
+    const m = record(each);
+    if (m === undefined || !modelShapeOk(m, project))
         return undefined;
-    return { name: m.name, catalog: { provider: catalog.provider, modelId: catalog.modelId } };
+    const confirm = confirmOf(m.confirm);
+    if (confirm === false)
+        return undefined;
+    const extra = confirm === undefined ? {} : { confirm };
+    if (m.price !== undefined) {
+        const price = typedPriceOf(m.price);
+        return price === undefined ? undefined : { name: m.name, price, ...extra };
+    }
+    if (m.catalog === undefined)
+        return { name: m.name, ...extra };
+    const catalog = catalogOf(m.catalog);
+    return catalog === undefined ? undefined : { name: m.name, catalog, ...extra };
 }
 export function parseEndpointConnect(text, options = { project: true }) {
     if (typeof text !== "string" || Buffer.byteLength(text, "utf8") > ENDPOINT_CONNECTION_MAX_BYTES)
@@ -68,5 +104,7 @@ export function parseEndpointConnect(text, options = { project: true }) {
     return { scheme: "openai_compatible", baseUrl: c.baseUrl, key: c.key, models };
 }
 export function serializeEndpointConnection(c) {
-    return JSON.stringify({ scheme: c.scheme, baseUrl: c.baseUrl, key: c.key, models: c.models.map((m) => m.price === undefined ? { name: m.name, catalog: { provider: m.catalog.provider, modelId: m.catalog.modelId } } : { name: m.name, price: { inputMicrosPerMTok: m.price.inputMicrosPerMTok, outputMicrosPerMTok: m.price.outputMicrosPerMTok } }) });
+    const confirmText = (m) => m.confirm === undefined ? {} : { confirm: { ...(m.confirm.free === undefined ? {} : { free: { by: m.confirm.free.by, at: m.confirm.free.at } }), ...(m.confirm.discount === undefined ? {} : { discount: { by: m.confirm.discount.by, at: m.confirm.discount.at } }) } };
+    const modelText = (m) => m.price !== undefined ? { name: m.name, price: { inputMicrosPerMTok: m.price.inputMicrosPerMTok, outputMicrosPerMTok: m.price.outputMicrosPerMTok } } : m.catalog !== undefined ? { name: m.name, catalog: { provider: m.catalog.provider, modelId: m.catalog.modelId } } : { name: m.name };
+    return JSON.stringify({ scheme: c.scheme, baseUrl: c.baseUrl, key: c.key, models: c.models.map((m) => ({ ...modelText(m), ...confirmText(m) })) });
 }

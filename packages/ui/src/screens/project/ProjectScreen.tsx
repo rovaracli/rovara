@@ -23,7 +23,6 @@ import { PROJECT_WAITING_WORDS_MS, ProjectLoading } from "./ProjectLoading.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
 import { CollapsibleTiles } from "./CollapsibleTiles.js";
-import type { ReadLiveTile } from "../../api/live.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";

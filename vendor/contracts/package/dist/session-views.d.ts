@@ -2180,6 +2180,12 @@ export declare const SessionViewSchema: z.ZodObject<{
                 queuedAt: z.ZodString;
             }, z.core.$strict>>;
             queueStopped: z.ZodOptional<z.ZodString>;
+            limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+                at: z.ZodString;
+                limitMicros: z.ZodNumber;
+                words: z.ZodString;
+                cardWords: z.ZodString;
+            }, z.core.$strict>>;
             createdAt: z.ZodString;
             updatedAt: z.ZodString;
             events: z.ZodArray<z.ZodObject<{
@@ -5403,6 +5409,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             queueStopped?: string | undefined;
+            limitLoweredWhileQueued?: ({
+                at: string;
+                limitMicros: number;
+                words: string;
+                cardWords: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             summary?: string | undefined;
             changedFiles?: ({
                 repository: string;
@@ -8399,6 +8413,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             queueStopped?: string | undefined;
+            limitLoweredWhileQueued?: ({
+                at: string;
+                limitMicros: number;
+                words: string;
+                cardWords: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             summary?: string | undefined;
             changedFiles?: ({
                 repository: string;
@@ -11520,6 +11542,12 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     queuedAt: z.ZodString;
                 }, z.core.$strict>>;
                 queueStopped: z.ZodOptional<z.ZodString>;
+                limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+                    at: z.ZodString;
+                    limitMicros: z.ZodNumber;
+                    words: z.ZodString;
+                    cardWords: z.ZodString;
+                }, z.core.$strict>>;
                 createdAt: z.ZodString;
                 updatedAt: z.ZodString;
                 events: z.ZodArray<z.ZodObject<{
@@ -14746,6 +14774,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 queueStopped?: string | undefined;
+                limitLoweredWhileQueued?: ({
+                    at: string;
+                    limitMicros: number;
+                    words: string;
+                    cardWords: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 summary?: string | undefined;
                 changedFiles?: ({
                     repository: string;
@@ -17748,6 +17784,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 queueStopped?: string | undefined;
+                limitLoweredWhileQueued?: ({
+                    at: string;
+                    limitMicros: number;
+                    words: string;
+                    cardWords: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 summary?: string | undefined;
                 changedFiles?: ({
                     repository: string;
@@ -20889,6 +20933,12 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     queuedAt: z.ZodString;
                 }, z.core.$strict>>;
                 queueStopped: z.ZodOptional<z.ZodString>;
+                limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+                    at: z.ZodString;
+                    limitMicros: z.ZodNumber;
+                    words: z.ZodString;
+                    cardWords: z.ZodString;
+                }, z.core.$strict>>;
                 createdAt: z.ZodString;
                 updatedAt: z.ZodString;
                 events: z.ZodArray<z.ZodObject<{
@@ -24120,6 +24170,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 queueStopped?: string | undefined;
+                limitLoweredWhileQueued?: ({
+                    at: string;
+                    limitMicros: number;
+                    words: string;
+                    cardWords: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 summary?: string | undefined;
                 changedFiles?: ({
                     repository: string;
@@ -27129,6 +27187,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 queueStopped?: string | undefined;
+                limitLoweredWhileQueued?: ({
+                    at: string;
+                    limitMicros: number;
+                    words: string;
+                    cardWords: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 summary?: string | undefined;
                 changedFiles?: ({
                     repository: string;
@@ -30042,6 +30108,12 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             queuedAt: z.ZodString;
         }, z.core.$strict>>;
         queueStopped: z.ZodOptional<z.ZodString>;
+        limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
+            at: z.ZodString;
+            limitMicros: z.ZodNumber;
+            words: z.ZodString;
+            cardWords: z.ZodString;
+        }, z.core.$strict>>;
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
         events: z.ZodArray<z.ZodObject<{
@@ -32982,6 +33054,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         queueStopped?: string | undefined;
+        limitLoweredWhileQueued?: ({
+            at: string;
+            limitMicros: number;
+            words: string;
+            cardWords: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;
@@ -35645,6 +35725,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         queueStopped?: string | undefined;
+        limitLoweredWhileQueued?: ({
+            at: string;
+            limitMicros: number;
+            words: string;
+            cardWords: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;
@@ -39434,6 +39522,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     queueStopped?: string | undefined;
+    limitLoweredWhileQueued?: ({
+        at: string;
+        limitMicros: number;
+        words: string;
+        cardWords: string;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     summary?: string | undefined;
     changedFiles?: ({
         repository: string;
@@ -42093,6 +42189,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     queueStopped?: string | undefined;
+    limitLoweredWhileQueued?: ({
+        at: string;
+        limitMicros: number;
+        words: string;
+        cardWords: string;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     summary?: string | undefined;
     changedFiles?: ({
         repository: string;

@@ -89,6 +89,7 @@ export const TASK_TOKEN_CLAIMS = [
         "required": true
     },
     { name: "runPrice", type: "RunPrice", required: false },
+    { name: "tlim", type: "integer", required: false },
     {
         "name": "reviewer",
         "type": "ReviewerGrant",
@@ -174,10 +175,12 @@ export function parseTaskClaims(value) {
         if (p === undefined || p.companyId !== c.cid || c.mdl.length !== 1 || p.model !== c.mdl[0])
             return undefined;
     }
-    if (c.reviewer !== undefined && !reviewerOk(c))
+    if (!optionalClaimsOk(c))
         return undefined;
     return c;
 }
+/** The optional claims: the task's own limit (`tlim`, absent or a whole number of micro-dollars of at least one) and the reviewer grant (absent or exactly as Code's schema says). */
+const optionalClaimsOk = (c) => (c.tlim === undefined || (whole(c.tlim) && c.tlim >= 1)) && (c.reviewer === undefined || reviewerOk(c));
 const REVIEWER_SLOT = /^[a-z][a-z0-9_-]{0,63}$/u;
 /** Code's TaskTokenClaimsSchema `reviewer` rules, exactly: strict members, one model, step = kind, the second review's own slot, the 120 second life. */
 function reviewerOk(c) {
