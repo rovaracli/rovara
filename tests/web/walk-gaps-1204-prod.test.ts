@@ -62,16 +62,18 @@ const APPROVAL = "This pull request needs an approval from someone other than An
 const HEAD = "a".repeat(40);
 const heads = [{ repositoryId: "acme/payments", number: 23, headSha: HEAD }];
 function Chip() { const chip = useTaskChip(); return h("span", { "data-testid": "chip" }, chip ?? "none"); }
+/** A task whose pull request is open and waiting at WAIT_FOR_MERGE. */
+const waitingForMergeSession = (id: string) => {
+ const candidate = createCandidateManifest([{ repositoryId: "payments", commitSha: "c".repeat(40), treeSha: "d".repeat(40), baseCommitSha: "e".repeat(40) }]);
+ const base = { ...workspaceWorkflow(), stage: "WAIT_FOR_MERGE", state: "WAITING", revision: 9, candidate, verification: { candidateDigest: candidate.digest, producer: "check-runner", environmentId: "fixture-worker", recordedAt: "2026-10-23T12:00:00.000Z", results: [{ checkId: "unit", status: "PASS" }] },
+  reviews: (["CRITIC", "SECURITY"] as const).map((role, index) => ({ operationId: `7777777${String(index)}-7777-4777-8777-777777777777`, candidateDigest: candidate.digest, role, provider: "fixture", version: "1", status: "PASS", findings: [], readOnly: true, recordedAt: "2026-10-23T12:00:00.000Z" })),
+  pullRequests: [{ repositoryId: "payments", number: 23, url: PR.url, headSha: HEAD, candidateDigest: candidate.digest, required: true, state: "OPEN" }], pullRequestUpdatedAt: "2026-10-23T12:00:00.000Z" };
+ return SessionViewReaderSchema.parse(workspaceFixture({ sessionId: id }, { status: "SUCCEEDED", workflow: base, pullRequests: [PR] }));
+};
 function mountMerge(readiness: unknown) {
  localStorage.clear();
  const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32);
- const session = () => {
-  const candidate = createCandidateManifest([{ repositoryId: "payments", commitSha: "c".repeat(40), treeSha: "d".repeat(40), baseCommitSha: "e".repeat(40) }]);
-  const base = { ...workspaceWorkflow(), stage: "WAIT_FOR_MERGE", state: "WAITING", revision: 9, candidate, verification: { candidateDigest: candidate.digest, producer: "check-runner", environmentId: "fixture-worker", recordedAt: "2026-10-23T12:00:00.000Z", results: [{ checkId: "unit", status: "PASS" }] },
-   reviews: (["CRITIC", "SECURITY"] as const).map((role, index) => ({ operationId: `7777777${String(index)}-7777-4777-8777-777777777777`, candidateDigest: candidate.digest, role, provider: "fixture", version: "1", status: "PASS", findings: [], readOnly: true, recordedAt: "2026-10-23T12:00:00.000Z" })),
-   pullRequests: [{ repositoryId: "payments", number: 23, url: PR.url, headSha: HEAD, candidateDigest: candidate.digest, required: true, state: "OPEN" }], pullRequestUpdatedAt: "2026-10-23T12:00:00.000Z" };
-  return SessionViewReaderSchema.parse(workspaceFixture({ sessionId: id }, { status: "SUCCEEDED", workflow: base, pullRequests: [PR] }));
- };
+ const session = () => waitingForMergeSession(id);
  const f = fakeHost(async request => {
   if (request.path === "/v1/app/me") return { status: 200, body: { developer: { id: person, name: "Ana", orgRole: "owner" }, org: { orgId: org, name: "Acme", plan: "team" }, identities: [] } };
   if (request.path.endsWith("/merge")) return { status: 200, body: readiness };
@@ -387,5 +389,43 @@ describe("the tracker's waiting step has its own marker colours", () => {
  it("styles data-state=waiting with theme tokens, not the faint 'next' circle colours", () => {
   const css = readFileSync("packages/ui/src/design/parts/decision-timeline.css", "utf8");
   expect(css).toMatch(/li\[data-state=waiting\]>\.rv-task-timeline-marker\{color:var\(--rv-text-muted\);background:var\(--rv-bg-sunken\)\}/u);
+ });
+});
+
+// ---- G1204-64 and G1204-76 on the stream page: its header reads the chip the merge card registers ----
+describe("G1204-64 and G1204-76 the stream page's header says who must act on the pull request", () => {
+ const view = (message: string) => ({ mayMerge: true, ready: false, message, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 23 }] });
+ async function streamHeader(readiness: unknown): Promise<string> {
+  const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32);
+  const f = fakeHost(async r => {
+   const path = r.path.split("?", 1)[0]!;
+   if (path === "/v1/app/me") return { status: 200, body: { developer: { id: person, name: "Ana", orgRole: "owner" }, org: { orgId: org, name: "Acme", plan: "team" }, identities: [] } };
+   if (path.endsWith("/merge")) return { status: 200, body: readiness };
+   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+   if (path.endsWith("/activity") || path.endsWith("/messages")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
+   if (path === "/v1/app/decisions") return { status: 404, body: {} };
+   return { status: 200, body: { session: waitingForMergeSession(id) } };
+  });
+  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + id] });
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+  try {
+   await screen.findByRole("region", { name: "Merge" });
+   await waitFor(() => expect(screen.getByTestId("session-status").textContent).toMatch(/Waiting for a teammate|Ready to merge|Needs you|Not ready/u));
+   await new Promise(resolve => setTimeout(resolve, 30));
+   return screen.getByTestId("session-status").textContent ?? "";
+  } finally { ui.unmount();router.dispose();query.clear(); }
+ }
+ it("G1204-64: a pull request waiting on a teammate's approval says so in the header, not Needs you", async () => {
+  const said = await streamHeader(view(APPROVAL));
+  expect(said).toContain("Waiting for a teammate's approval");
+  expect(said).not.toContain("Needs you");
+  expect(said).not.toContain("to merge");
+ });
+ it("G1204-76: a pull request the owner approved says a teammate must merge it, not approve it and not Needs you", async () => {
+  const said = await streamHeader(view(PRESSER_APPROVED));
+  expect(said).toContain("Waiting for a teammate to merge");
+  expect(said).not.toContain("approve");
+  expect(said).not.toContain("Needs you");
  });
 });

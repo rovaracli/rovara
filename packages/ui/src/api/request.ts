@@ -3,6 +3,7 @@ import type { ApiRequest, ApiResponse, AppHost } from "../host.js";
 import { RETRY_DELAYS_MS } from "../constants.js";
 import { ApiError, apiError } from "./errors.js";
 import { accessEndedCode } from "./served-read.js";
+import { noteInboxChanged } from "./inbox-changed.js";
 import type { Reader } from "./client.js";
 const idempotent = (body: unknown) => typeof body === "object" && body !== null && "requestId" in body && typeof body.requestId === "string" && body.requestId !== "";
 const retryDelay = (attempt: number) => RETRY_DELAYS_MS[attempt]! * (1 + Math.random() * 0.3);
@@ -35,6 +36,8 @@ export function createRequest(host: AppHost) {
     if ((error.code === "AUTH_REQUIRED" || response.status === 401) && !redirectedHosts.has(host)) { redirectedHosts.add(host);host.signIn(host.currentPath(), { automatic: true }); }
     throw error;
    }
+   // An accepted write may have changed the person's inbox: the nav badge reads again, fresh (inbox-changed.ts).
+   if (!readRequest) noteInboxChanged();
    return response;
   }
  };

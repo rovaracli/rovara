@@ -1,9 +1,10 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { INBOX_POLL_MS, InboxPageReaderSchema, ProjectNoticesReaderSchema } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
 import { ApiError } from "./errors.js";
+import { badgeFreshness, onInboxChanged } from "./inbox-changed.js";
 
 /**
  * The inbox's calls (web task channel K5). Rovara Code decides whose rows these are, and Cloud answers only the signed-in person's own: nothing here names a
@@ -28,22 +29,21 @@ export function createInboxReadApi(host: AppHost) {
 /** Cloud's fixed answer when Code has no inbox on this install: 501 (404 from an older Cloud). A missing session or task is not that. */
 export const inboxNotAvailable = (error: unknown) => error instanceof ApiError && (error.status === 501 || (error.status === 404 && error.code !== "SESSION_NOT_FOUND" && error.code !== "TASK_NOT_FOUND"));
 
-/** Set by the page right after the person changed their inbox (a row marked read): the badge's next read says so, so Cloud does not answer it from a shared answer older than that change. Used once. */
-let badgeAskedFresh = false;
-export const askInboxBadgeFresh = (): void => { badgeAskedFresh = true; };
-
 /**
  * The count for the nav badge: the first page of one row (Code answers the unread count with the first page), read again every 30 seconds while the page is
  * in view. Not available (or any failure) is no badge; a Code that has no inbox is not asked again until the page is reloaded.
  */
 export function useInboxBadge() {
- const host = useAppHost(), api = useMemo(() => createInboxReadApi(host), [host]);
+ const host = useAppHost(), api = useMemo(() => createInboxReadApi(host), [host]), client = useQueryClient(), web = host.kind === "web";
+ // Any accepted write from any screen (a decision answered, a row dismissed or assigned, a read mark): the badge reads again now, fresh.
+ useEffect(() => (web ? onInboxChanged(client, () => { void client.invalidateQueries({ queryKey: ["inbox", "badge"] }); }) : undefined), [client, web]);
  return useQuery({
   // Cloud's inbox is the web app's: a desktop host asks nothing.
   enabled: host.kind === "web", queryKey: ["inbox", "badge"], retry: false, refetchOnWindowFocus: false,
   queryFn: async (): Promise<{ available: boolean; unread: number }> => {
-   const fresh = badgeAskedFresh;badgeAskedFresh = false;
-   try { return { available: true, unread: (await api.page({ limit: 1, ...(fresh ? { fresh: true } : {}) })).unread ?? 0 }; }
+   // After any accepted write (inbox-changed.ts) the next read says fresh, so Cloud does not answer it from a shared answer older than that write; it stays fresh until one is answered.
+   const freshness = badgeFreshness();
+   try { const page = await api.page({ limit: 1, ...(freshness.fresh ? { fresh: true } : {}) });freshness.done();return { available: true, unread: page.unread ?? 0 }; }
    catch (error) { if (inboxNotAvailable(error)) return { available: false, unread: 0 };throw error; }
   },
   refetchInterval: query => (query.state.data?.available === false ? false : INBOX_POLL_MS),

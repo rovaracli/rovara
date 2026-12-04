@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Web task channel K5: the Inbox screen and the nav badge. The screen draws what Cloud answers from Rovara Code's inbox (the person's own rows), links each
 // row to the task, marks rows read, reads again every 30 seconds, and says one fixed sentence (and hides the badge) when Code has no inbox on this install.
-import { afterEach, expect, it, vi } from "vitest";
+import { Fragment } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -17,6 +18,8 @@ import { meFixture } from "./support/fixtures.js";
 import { decisionsView } from "./support/work-fixture.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
+import { createApiClient } from "../../packages/ui/src/api/client.js";
+import { useInboxBadge } from "../../packages/ui/src/api/inbox-read.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 
 afterEach(() => { localStorage.clear(); });
@@ -272,4 +275,59 @@ it("reads the notices again every 30 seconds", async () => {
 for (const theme of ["light", "dark"] as const) it("has an accessible inbox with project notices in " + theme, async () => {
  const f = mount({ theme, notices: () => ({ status: 200, body: { items: [NOTICE("payments"), NOTICE("payments", "upkeep_paused", { id: "upkeep_paused.1763380800000.payments" })] } }) });
  await screen.findAllByTestId("project-notice-row");await screen.findAllByTestId("inbox-row");await expectNoAxeViolations(f.container);f.close();
+});
+
+// Any accepted write from any screen (a decision answered, a row dismissed or assigned, a task stopped) may change the person's inbox, and another Cloud instance
+// may hold a shared badge answer older than it: the badge reads again at once with fresh=1. A refused write asks nothing; a fresh read that failed stays fresh.
+describe("the badge after a write from any screen", () => {
+ function mountBadge(serve: (request: ApiRequest) => ApiResponse) {
+  const f = fakeHost(async r => serve(r)), query = createQueryClient();
+  function Badge() { const badge = useInboxBadge(); return h("span", { "data-testid": "badge" }, String(badge.data?.unread ?? "-")); }
+  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Fragment, {}, h(Badge), h(Badge)) }) }));
+  const badgeCalls = () => f.request.mock.calls.map(([r]) => r).filter(r => r.path.startsWith("/v1/app/inbox?limit=1"));
+  return { ...f, query, badgeCalls, api: createApiClient(f.host), close: () => { view.unmount();query.clear(); } };
+ }
+ const passthrough = { parse: (value: unknown) => value };
+
+ it("a decision answered, a dismiss and an assign each make the badge read again at once, fresh, and once even with two badges mounted", async () => {
+  let unread = 3;
+  const f = mountBadge(r => r.method === "GET" ? { status: 200, body: { items: [], unread } } : { status: 200, body: { ok: true } });
+  await waitFor(() => expect(screen.getAllByTestId("badge")[0]!.textContent).toBe("3"));
+  expect(f.badgeCalls().map(call => call.path)).toEqual(["/v1/app/inbox?limit=1"]);
+  unread = 2;
+  await f.api.send("POST", "/v1/app/decisions/dec_1/answer", { requestId: "r1", answer: "approve" }, passthrough);
+  await waitFor(() => expect(screen.getAllByTestId("badge")[0]!.textContent).toBe("2"));
+  expect(f.badgeCalls().map(call => call.path)).toEqual(["/v1/app/inbox?limit=1", "/v1/app/inbox?limit=1&fresh=1"]);
+  for (const path of ["/v1/app/inbox/dismiss", "/v1/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa/assign"]) {
+   const before = f.badgeCalls().length;
+   await f.api.send("POST", path, { requestId: "r2" }, passthrough);
+   await waitFor(() => expect(f.badgeCalls()).toHaveLength(before + 1));
+   expect(f.badgeCalls().at(-1)!.path).toBe("/v1/app/inbox?limit=1&fresh=1");
+  }
+  // Reads are not writes: they ask nothing more of the badge.
+  const settled = f.badgeCalls().length;
+  await f.api.get("/v1/app/decisions", passthrough);await new Promise(resolve => setTimeout(resolve, 30));
+  expect(f.badgeCalls()).toHaveLength(settled);f.close();
+ });
+
+ it("a refused write asks nothing, and a fresh read that failed keeps the next one fresh", async () => {
+  let failBadge = false;
+  const f = mountBadge(r => r.method === "GET" ? (failBadge ? ERROR(500, "INTERNAL", "Something went wrong.") : { status: 200, body: { items: [], unread: 1 } }) : r.path.endsWith("/refused") ? ERROR(409, "CONFLICT", "Already answered.") : { status: 200, body: { ok: true } });
+  await waitFor(() => expect(f.badgeCalls()).toHaveLength(1));
+  await expect(f.api.send("POST", "/v1/app/decisions/dec_1/refused", { requestId: "r1" }, passthrough)).rejects.toBeInstanceOf(ApiError);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(f.badgeCalls()).toHaveLength(1);
+  failBadge = true;
+  await f.api.send("POST", "/v1/app/decisions/dec_1/answer", { requestId: "r2" }, passthrough);
+  await waitFor(() => expect(f.badgeCalls().length).toBeGreaterThan(1));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(f.badgeCalls().slice(1).every(call => call.path === "/v1/app/inbox?limit=1&fresh=1")).toBe(true);
+  // The poll after the failure still says fresh; once one is answered the next read is plain again.
+  failBadge = false;
+  await f.query.invalidateQueries({ queryKey: ["inbox", "badge"] });
+  await waitFor(() => expect(screen.getAllByTestId("badge")[0]!.textContent).toBe("1"));
+  expect(f.badgeCalls().at(-1)!.path).toBe("/v1/app/inbox?limit=1&fresh=1");
+  await f.query.invalidateQueries({ queryKey: ["inbox", "badge"] });
+  expect(f.badgeCalls().at(-1)!.path).toBe("/v1/app/inbox?limit=1");f.close();
+ });
 });
