@@ -1,3 +1,4 @@
+import { engineText } from "./engine-text.js";
 import { parseTaskMoneyV1 } from "./task-money.js";
 import { DeveloperTaskViewSchema, QUEUED_PLAIN, queuedLine } from "@agentx/contracts/web";
 // The Work page's reads (the split inbox, DEC 223): the person's tasks and, for the one task they select, its plan, proof index, events and plan comments.
@@ -132,6 +133,19 @@ function queueLineOf(raw: Record<string, unknown>): string | undefined {
   return reason === undefined || reason.trim() === "" ? QUEUED_PLAIN : "Queued: " + reason;
 }
 
+/** What the row says when the limit was lowered while the task waited, for a reader who may not see the task's money. */
+const LIMIT_LOWERED_PLAIN = "Limit lowered while it waited";
+/**
+ * Code's short card line for a task that started from the line under a limit lowered while it waited ("Limit lowered to $X while it waited"), shown as Code sent it (plain text, capped). Code sends it with the amount only to a reader who
+ * may see the task's money (the row's `money` is then present), and without one to everyone else; a line that still names an amount on a row with no `money` reads as the plain line, never the amount.
+ */
+function loweredWordsOf(raw: Record<string, unknown>, mayShowMoney: boolean): string | undefined {
+  const lowered = isRecord(raw["limitLoweredWhileQueued"]) ? raw["limitLoweredWhileQueued"] : undefined;
+  const words = lowered === undefined ? undefined : engineText(lowered["cardWords"], 200);
+  if (words === undefined) return undefined;
+  return !mayShowMoney && /[$\d]/u.test(words) ? LIMIT_LOWERED_PLAIN : words;
+}
+
 /** One task as the list draws it: the workflow's stage and state, the pull requests, what it has cost and its limit, and (Code #1057) Understand's current round and the workflow's outcome. */
 export function workTask(raw: unknown): Record<string, unknown> | undefined {
   if (!isRecord(raw) || typeof raw["taskId"] !== "string" || typeof raw["title"] !== "string" || typeof raw["project"] !== "string") return undefined;
@@ -152,6 +166,7 @@ export function workTask(raw: unknown): Record<string, unknown> | undefined {
     startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
     queueLine: queueLineOf(raw),
     queuePosition: queuePositionOf(raw),
+    limitLoweredWords: loweredWordsOf(raw, parseTaskMoneyV1(raw["money"])?.taskId === raw["taskId"]),
     // Served pull request tracking that says a check is failing on an open pull request: the page does not count Checks and review as finished.
     failedChecks: list(raw["mergeTracking"], 32).filter(isRecord).some((tracked) => tracked["state"] === "open" && (tracked["ci"] === "failing" || (Array.isArray(tracked["failingChecks"]) && tracked["failingChecks"].length > 0))) ? true : undefined,
     operations: raw["operations"],

@@ -44,7 +44,7 @@ describe("a task that waits in line", () => {
   it("says its place in line on its Live tile, and no other tile does", () => {
     const task = queued();
     expect(LiveTileReaderSchema.parse(liveTile(record(task.taskId), task, sessionPerson, "https://cell.example")).queuePosition).toBe(2);
-    const running = taskFixture({ status: "RUNNING" });
+    const running = taskFixture({ status: "RUNNING" }) as unknown as CodeTask;
     expect(liveTile(record(running.taskId), running, sessionPerson, "https://cell.example")).not.toHaveProperty("queuePosition");
     // A cancelled one has left the line.
     const left = queued({ status: "CANCELLED" });
