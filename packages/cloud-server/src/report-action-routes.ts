@@ -14,10 +14,11 @@
 //   - each body is checked at runtime against its exact shape (no other member is forwarded, so no company, person or tracker link goes through) and a bad one gets fixed words and never reaches Code;
 //   - a path id is checked against Code's own id shapes, so nothing else can be put in the path Cloud calls;
 //   - Code's answer is read strictly and only the fields the page draws are sent on (a feature's id, name and state; a task's id and feature);
-//   - Code's refusals are worded here, never echoed: the five sentences Code fixes (name taken, too many features, feature is done, cannot merge, changed while saving) and the maintainer rule
-//     each get Cloud's own fixed sentence; anything else Code says is one generic sentence. An ended sign-in is the handler's.
+//   - Code's own sentence for a 400/403/409/503 refusal is shown as sent (engine-text.ts: plain text, capped, no list of Code's sentences), with Code's status; Cloud's fixed words stand in for a 404 (it must not tell one
+//     company's feature from another's), a 5xx, a sentence that does not read, and a request that never reached Code. An ended sign-in is the handler's.
 // Every write is a non-GET under /v1/web, so the handler's CSRF check covers it already. Code writes the audit record of each change (who and when); Cloud keeps none of its own.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { FEATURE_ID, FEATURE_NAME_MAX, NAME_UNSAFE, REPORT_WORDS, TASK_ID, readFeature } from "./report-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -28,29 +29,14 @@ export const ACTION_WORDS = Object.freeze({
   notAdmin: word(403, "FORBIDDEN", "Only a company owner or admin can change features."),
   badBody: word(400, "CONFIG_INVALID", "That change isn't in the shape this page sends."),
   taskGone: word(404, "NOT_FOUND", "That task doesn't exist, or you can't move it."),
-  needsMaintainer: word(403, "FORBIDDEN", "Only a project maintainer, owner or admin can move a task that already has a feature."),
-  nameTaken: word(400, "CONFIG_INVALID", "A feature with that name already exists."),
-  limit: word(400, "CONFIG_INVALID", "The company has as many features as it can hold. Merge or reuse one."),
-  isDone: word(400, "CONFIG_INVALID", "That feature is done. Reopen it first."),
-  cannotMerge: word(400, "CONFIG_INVALID", "A feature can't be merged into itself or into one already merged away."),
-  conflict: word(409, "CONFIG_INVALID", "The feature changed while you were saving. Try again."),
   refused: word(400, "CONFIG_INVALID", "Rovara Code didn't accept that change."),
   notConnected: word(501, "NOT_ON_CODE_YET", "Changing features isn't connected to Rovara Code yet."),
   unavailable: word(503, "RUNTIME_UNAVAILABLE", "That change couldn't be made just now. Try again."),
   unreadable: word(502, "RUNTIME_UNAVAILABLE", "Rovara Code sent an answer Cloud couldn't read."),
 });
 
-/** Code's own sentences (cost-report.ts there), matched exactly: any other text from Code is not one of them. */
-const CODE_SENTENCES: ReadonlyArray<readonly [string, RouteAnswer]> = [
-  ["A feature with that name already exists.", ACTION_WORDS.nameTaken],
-  ["The company has as many features as it can hold. Merge or reuse one.", ACTION_WORDS.limit],
-  ["That feature is done. Reopen it first.", ACTION_WORDS.isDone],
-  ["A feature cannot be merged into itself or into one already merged away.", ACTION_WORDS.cannotMerge],
-  ["The feature changed while you were saving. Try again.", ACTION_WORDS.conflict],
-];
 const CODE_FEATURE_NOT_FOUND = "That feature does not exist.";
 const CODE_TASK_NOT_FOUND = "task not found";
-const CODE_NEEDS_MAINTAINER = "Only a project maintainer, owner or admin can move a task that already has a feature.";
 
 type Obj = Record<string, unknown>;
 const plain = (value: unknown): value is Obj => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
@@ -69,14 +55,18 @@ function messageOf(error: CodeError): string | undefined {
 function refusalOf(error: CodeError, task: boolean): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const message = messageOf(error);
-  if (error.status === 403) return task && message === CODE_NEEDS_MAINTAINER ? ACTION_WORDS.needsMaintainer : ACTION_WORDS.notAdmin;
+  // Code's own sentence for a refusal (a 403 such as "only a project maintainer ... can move a task", a 400 such as "a feature with that name already exists", a 409, a 503) is shown as sent, with Code's status; a 403 stays a 403.
+  // A 404 stays Cloud's fixed words (it must not tell one company's feature or task from another's).
+  const shown = engineRefusal(error);
+  if (error.status === 403 || error.status === 400 || error.status === 409 || error.status === 503) { if (shown !== undefined) return shown; }
+  if (error.status === 403) return ACTION_WORDS.notAdmin;
   if (error.status === 404) {
     if (message === CODE_FEATURE_NOT_FOUND) return REPORT_WORDS.notFound;
     if (task && message === CODE_TASK_NOT_FOUND) return ACTION_WORDS.taskGone;
     return ACTION_WORDS.notConnected;
   }
   if (error.status === 501) return ACTION_WORDS.notConnected;
-  if (error.status === 400 || error.status === 409) return CODE_SENTENCES.find(([sentence]) => sentence === message)?.[1] ?? ACTION_WORDS.refused;
+  if (error.status === 400 || error.status === 409) return ACTION_WORDS.refused;
   return ACTION_WORDS.unavailable;
 }
 

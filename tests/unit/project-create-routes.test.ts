@@ -4,7 +4,7 @@
 // the repositories and a name.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
-import { CODE_NOT_AVAILABLE, CODE_UNREACHABLE, PICKER_WORDS, REMEMBERED_BULK_MAX, REMEMBERED_CREATES_MAX, readCreateProjectsBody, readPickerQuery } from "../../packages/cloud-server/src/project-create-routes.js";
+import { PICKER_WORDS, REMEMBERED_BULK_MAX, REMEMBERED_CREATES_MAX, readCreateProjectsBody, readPickerQuery } from "../../packages/cloud-server/src/project-create-routes.js";
 import { SETUP_RUNS_AT_ONCE_PER_COMPANY, setupRunsToStart } from "../../packages/contracts/src/onboarding.js";
 import { OTHER_COMPANY_ID, PRIYA, SAM, ZED, startFakeCode, type FakeCode, type Person } from "../support/fake-code.js";
 
@@ -12,6 +12,9 @@ interface Answer<T = Record<string, unknown>> { status: number; body: T }
 interface Choice { installationId: number; accountLogin: string; fullName: string; githubRepositoryId: number; private: boolean; defaultBranch: string; projects: string[] }
 interface Page { repositories: Choice[]; next?: string; incomplete: boolean }
 const ID = (n: number) => `${n.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;
+// Code's own sentences, shown as Code sent them (no list of them is kept in Cloud).
+const CODE_NOT_AVAILABLE = "one or more of these repositories is not available through your company's GitHub connection; nothing was created";
+const CODE_UNREACHABLE = "GitHub could not be reached for these repositories just now; nothing was created, try again";
 const REFUSED = (text: string) => ({ error: { code: expect.any(String) as string, message: text } });
 
 let fake: FakeCode;
@@ -191,9 +194,9 @@ describe("creating projects", () => {
     expect(codeCalls.filter((call) => call.method === "POST" && call.path.startsWith("/v1/dev/client/projects")).length).toBe(calls);
   });
 
-  it("a person who is not a company owner or admin reads Code's 403 as one fixed sentence, in both forms", async () => {
+  it("a person who is not a company owner or admin reads Code's own 403 sentence, in both forms (Cloud's fixed sentence only when Code sent none)", async () => {
     const sam = await as(SAM);
-    const words = { status: 403, body: REFUSED("Only company owners and admins can create projects.") };
+    const words = { status: 403, body: REFUSED("only a Rovara administrator can create a project") };
     expect(await sam.send("POST", "/projects", { requestId: ID(17), repositories: ["example/reports"] })).toEqual(words);
     expect(await sam.send("POST", "/projects", { requestId: ID(18), repositories: ["example/reports", "example/auth"], separate: true })).toEqual(words);
   });
@@ -236,19 +239,25 @@ describe("answers Cloud does not trust", () => {
   }
   const create = { requestId: ID(30), repositories: ["a/one", "a/two"] };
 
-  it("Code's other words never reach the person: a 400 or 500 with anything else in it, or a stack, is one fixed sentence", async () => {
+  it("Code's own 400, 409 and 503 sentences are shown as sent; a 500 or 502 (it may carry a fault) and a refusal with no sentence are one fixed sentence", async () => {
     const leak = "Error at s3://secret-bucket/key arn:aws:iam::123456789012:role/x";
-    for (const [status, expected] of [[400, PICKER_WORDS.refused], [409, PICKER_WORDS.refused], [500, PICKER_WORDS.unavailable], [502, PICKER_WORDS.unavailable]] as const) {
+    for (const status of [400, 409]) {
+      const w = stub(() => json(status, { error: { code: "X", message: leak } }));
+      expect(await w.send("POST", "/projects", create), String(status)).toEqual({ status, body: { error: { code: "X", message: leak } } });
+      const bare = stub(() => json(status, { error: { code: "X" } }));
+      expect(await bare.send("POST", "/projects", create), `${String(status)} bare`).toEqual({ status: PICKER_WORDS.refused.status, body: PICKER_WORDS.refused.body });
+    }
+    for (const status of [500, 502]) {
       const w = stub(() => json(status, { error: { code: "X", message: leak } }));
       const answer = await w.send("POST", "/projects", create);
-      expect(answer, String(status)).toEqual({ status: expected.status, body: expected.body });
+      expect(answer, String(status)).toEqual({ status: PICKER_WORDS.unavailable.status, body: PICKER_WORDS.unavailable.body });
       expect(JSON.stringify(answer)).not.toContain("secret-bucket");
     }
     const w = stub(() => json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: CODE_UNREACHABLE } }));
     expect(await w.send("POST", "/projects", create)).toEqual({ status: 503, body: REFUSED(CODE_UNREACHABLE) });
-    // A "name taken" sentence is passed on only in exactly Code's shape.
-    const odd = stub(() => json(400, { error: { code: "CONFIG_INVALID", message: "a project named Bad Name! already exists; choose another name" } }));
-    expect((await odd.send("POST", "/projects", create)).body).toEqual(PICKER_WORDS.refused.body);
+    // Whatever the 400 sentence says, it is shown as plain text (markup stays inert text, newlines become spaces).
+    const odd = stub(() => json(400, { error: { code: "CONFIG_INVALID", message: "a project named <b>Bad Name!</b>\nalready exists" } }));
+    expect((await odd.send("POST", "/projects", create)).body).toEqual({ error: { code: "CONFIG_INVALID", message: "a project named <b>Bad Name!</b> already exists" } });
   });
 
   it("a bulk answer with a missing, repeated, reordered or unknown row is refused whole", async () => {

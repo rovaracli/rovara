@@ -3,12 +3,13 @@
 import { createContext, useContext, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
- AnswerGapsResponseSchema, ProjectOverviewProjectSchema, WIKI_CORRECTION_SENTENCES, WIKI_ID_PATTERN, WIKI_PAGE_ID_PATTERN, WIKI_SENTENCES, WikiAddNoteBodySchema, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiIndexResponseSchema,
+ AnswerGapsResponseSchema, ProjectOverviewProjectSchema, WIKI_ID_PATTERN, WIKI_PAGE_ID_PATTERN, WikiAddNoteBodySchema, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiIndexResponseSchema,
  WikiMarkWrongBodySchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema, WikiNoteAcknowledgedResponseSchema, WikiNoteApprovedResponseSchema, WikiNoteDeletedResponseSchema, WikiPageResponseSchema, WikiResolvedResponseSchema, WikiSearchResponseSchema, WikiSourcesResponseSchema, WikiSuggestedResponseSchema,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
+import { serverWords } from "./server-words.js";
 
 export type { AnswerGapsResponse, WikiAddNoteBody, WikiCorrectionsResponse, WikiDisputedResponse, WikiMarkWrongBody, WikiNoteState, WikiSuggestedResponse, WikiYouCan } from "@agentx/contracts/web";
 export type { WikiBlock, WikiIndexEntry, WikiIndexResponse, WikiLastBuild, WikiPageResponse, WikiSearchResponse, WikiShownClaim, WikiShownNote, WikiSourceState, WikiSourcesResponse } from "@agentx/contracts/web";
@@ -46,8 +47,8 @@ export const wikiKey = (project: string) => ["wiki", project] as const;
 
 /** Cloud says the wiki is not on this Rovara's Code yet: the project page shows no Wiki tab at all. */
 export const wikiAbsent = (error: unknown) => error instanceof ApiError && (error.code === "NOT_ON_CODE_YET" || error.status === 501);
-/** A refusal's words when they are one of Cloud's fixed wiki sentences, else the fallback (never the server's other text). */
-export function fixedWikiWords(error: unknown, fallback: string): string { return error instanceof ApiError && WIKI_SENTENCES.has(error.message) ? error.message : fallback; }
+/** A refusal's words as the server sent them (Code's own sentence, or Cloud's), as plain text; the fallback when there are none. */
+export function fixedWikiWords(error: unknown, fallback: string): string { return serverWords(error, fallback); }
 
 /** The page list. It is also how the project page learns whether to offer the tab, so it is read once and kept for a minute. */
 export function useWikiIndex(project: string, enabled = true) {
@@ -70,8 +71,8 @@ export function useWikiSources(project: string, id: string, enabled: boolean) {
 /** Whether the project page offers the Wiki tab: once the list has been read, or when it could not be read for a reason worth retrying. Not offered while Code has no wiki, or the person has no wiki to see (4xx). */
 export const wikiOffered = (query: { isSuccess: boolean; isError: boolean; error: unknown }): boolean => query.isSuccess || (query.isError && !wikiAbsent(query.error) && !(query.error instanceof ApiError && query.error.status >= 400 && query.error.status < 500));
 
-/** A refusal's words when they are one of the fixed sentences (Code's corrections words, Cloud's wiki words), else the fallback (never the server's other text). */
-export function fixedCorrectionWords(error: unknown, fallback: string): string { return error instanceof ApiError && (WIKI_CORRECTION_SENTENCES.has(error.message) || WIKI_SENTENCES.has(error.message)) ? error.message : fallback; }
+/** A correction refusal's words as the server sent them (Code's own sentence, or Cloud's), as plain text; the fallback when there are none. */
+export function fixedCorrectionWords(error: unknown, fallback: string): string { return serverWords(error, fallback); }
 /** What this person may do on a page, and which notes need a look. Read after the page; a read that fails shows the page with no controls at all (never a button that would be refused). */
 export function useWikiCorrections(project: string, id: string | undefined) {
  const api = useWikiApi();

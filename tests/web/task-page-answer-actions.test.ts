@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AnswerResponseSchema, ANSWER_WORDS, NOT_RIGHT_WORDS } from "@agentx/contracts/web";
+import { AnswerResponseSchema, NOT_RIGHT_WORDS } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { AnswerBox } from "../../packages/ui/src/screens/answers/AnswerBox.js";
 import { AnswerView } from "../../packages/ui/src/screens/answers/AnswerView.js";
@@ -25,7 +25,7 @@ for (const operation of ["question", "start", "feedback"] as const) for (const c
   const ask = screen.getByRole<HTMLButtonElement>("button", { name: "Ask" });await waitFor(() => expect(ask.disabled).toBe(false));
   if (operation === "start") { fireEvent.click(ask);await screen.findByText(answer.text); }
  }
- const label = operation === "question" ? "Ask" : operation === "start" ? ANSWER_WORDS.taskButton : NOT_RIGHT_WORDS.button;
+ const label = operation === "question" ? "Ask" : operation === "start" ? "Start a Quick task" : NOT_RIGHT_WORDS.button;
  const button = await screen.findByRole<HTMLButtonElement>("button", { name: label });await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);
  const posts = () => f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith(suffix));
  await waitFor(() => expect(posts()).toHaveLength(1));await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });

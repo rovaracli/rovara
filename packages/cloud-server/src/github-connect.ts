@@ -32,6 +32,7 @@ import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from ".
 import { companyOf } from "./company-caller.js";
 import { PROJECT_NAME, codeRefusal, companyOwnerOnly } from "./connect-flow.js";
 import { validGithubUserId, type CompanyStore } from "./company-store.js";
+import { engineRefusal } from "./engine-text.js";
 import { sessionKey, type CodeSession, type SessionStore } from "./sessions.js";
 
 export const GITHUB_CALLBACK_PATH = "/api/connect/github/callback";
@@ -453,7 +454,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
         if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
         if (!(error instanceof CodeError)) throw error;
         const { code, message } = codeRefusal(error.body);
-        if (error.status === 403) return refusal(403, "FORBIDDEN", GITHUB_WORDS.ownerOnly);
+        if (error.status === 403) return engineRefusal(error) ?? refusal(403, "FORBIDDEN", GITHUB_WORDS.ownerOnly);
         if (error.status === 409 && code === "GITHUB_IN_USE") {
           const named = typeof message === "string" ? IN_USE.exec(message)?.[1]?.split(", ") : undefined;
           const projects = named !== undefined && named.length <= 100 && named.every((name) => PROJECT_NAME.test(name)) ? named : undefined;
@@ -461,7 +462,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
         }
         if (error.status === 404 && code === "NOT_FOUND" && message !== "route not found") return refusal(404, "NOT_FOUND", GITHUB_WORDS.notConnected);
         if (error.status === 404 || error.status === 405 || error.status === 501) return refusal(501, "NOT_ON_CODE_YET", GITHUB_WORDS.notAvailable);
-        return refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.disconnectUnavailable);
+        return engineRefusal(error) ?? refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.disconnectUnavailable);
       }
       if (!isObject(answer) || answer.status !== "disconnected" || answer.installationId !== wanted || !login(answer.accountLogin)
         || (answer.uninstallUrl !== undefined && (typeof answer.uninstallUrl !== "string" || !UNINSTALL_URL.test(answer.uninstallUrl) || !answer.uninstallUrl.endsWith(`/${String(wanted)}`)))) {

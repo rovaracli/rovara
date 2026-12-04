@@ -191,9 +191,11 @@ describe("role change: Code's route as the person", () => {
     expect(words(await w.change(ada, "mia", "owner"))).toEqual(words(MEMBER_WORDS.ownerOnly));
     expect(words(await w.change(ada, "olga", "member", { expectedRole: "owner" }))).toEqual(words(MEMBER_WORDS.ownerOnly));
     expect(w.putCalls()).toEqual([]);
-    // Without the screen's expectedRole Code still refuses an admin's change of an owner, in Cloud's words.
+    // Without the screen's expectedRole Code still refuses an admin's change of an owner, in Code's own words (shown as sent).
     const stepped = await w.signIn("ada", 30);
-    expect(words(await w.change(stepped, "olga", "member"))).toEqual(words(MEMBER_WORDS.ownerOnly));
+    const refused = await w.change(stepped, "olga", "member");
+    expect(refused.status).toBe(403);
+    expect(words(refused)).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "only an owner can change or remove an owner" } } });
     expect(w.putCalls().length).toBe(1);
     expect(w.roleOf("olga")).toBe("owner");
   });
@@ -242,13 +244,17 @@ describe("role change: Code's route as the person", () => {
     }
   });
 
-  it("an unexpected 403 from Code (whatever its code) is the not-allowed sentence, never Code's words", async () => {
+  it("an unexpected 403 from Code stays a 403 and shows Code's own sentence as sent; a sign-in or step-up code is never passed on (Cloud's words answer)", async () => {
     const w = world();
     const ada = await w.signIn("ada");
-    w.setOverride({ status: 403, body: { error: { code: "REAUTH_REQUIRED", message: `${SECRET} this role change needs a fresh sign-in check` } } });
+    w.setOverride({ status: 403, body: { error: { code: "SOME_NEW_CODE", message: `${SECRET} this role change needs another look` } } });
     const answer = await w.change(ada, "mia", "admin");
-    expect(words(answer)).toEqual(words(MEMBER_WORDS.notAdmin));
-    expect(answer.raw).not.toContain(SECRET);
+    expect(words(answer)).toEqual({ status: 403, body: { error: { code: "SOME_NEW_CODE", message: `${SECRET} this role change needs another look` } } });
+    expect(answer.raw).toContain(SECRET);
+    w.setOverride({ status: 403, body: { error: { code: "REAUTH_REQUIRED", message: `${SECRET} this role change needs a fresh sign-in check` } } });
+    const stepUp = await w.change(ada, "mia", "admin");
+    expect(words(stepUp)).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a company owner or admin can change roles." } } });
+    expect(stepUp.raw).not.toContain(SECRET);
   });
 
   it("the last owner: Code refuses (inside its own transaction) and the app gets the one clear sentence, not Code's words", async () => {
@@ -285,17 +291,18 @@ describe("role change: Code's route as the person", () => {
     expect(w.putCalls()).toEqual([]);
   });
 
-  it("Code's other refusals become fixed sentences; nothing Code wrote or the request sent is echoed", async () => {
+  it("Code's other refusals show Code's own sentence (400/403/409/503) with its status; a 404 and a 5xx stay fixed Cloud sentences; nothing the request sent is echoed", async () => {
     const w = world();
     const olga = await w.signIn("olga", 30);
     const cases: Array<[{ status: number; body: unknown }, unknown]> = [
-      [{ status: 403, body: { error: { code: "FORBIDDEN", message: `${SECRET} something new` } } }, MEMBER_WORDS.notAdmin],
-      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "you cannot change your own role or remove yourself here" } } }, MEMBER_WORDS.self],
-      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "only an owner can change or remove an owner" } } }, MEMBER_WORDS.ownerOnly],
-      [{ status: 400, body: { error: { code: "CONFIG_INVALID", message: SECRET } } }, MEMBER_WORDS.badBody],
+      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "Code says something new." } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: "Code says something new." } } }],
+      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "you cannot change your own role or remove yourself here" } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: "you cannot change your own role or remove yourself here" } } }],
+      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "only an owner can change or remove an owner" } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: "only an owner can change or remove an owner" } } }],
+      [{ status: 403, body: { error: { code: "FORBIDDEN", message: "" } } }, MEMBER_WORDS.notAdmin],
+      [{ status: 400, body: { error: { code: "CONFIG_INVALID", message: "Code's words for a bad role." } } }, { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Code's words for a bad role." } } }],
       // A caller demoted between Cloud's access check and Code's answer: Code's plain "not found" is the not-admin answer, not "not in your company".
       [{ status: 404, body: { error: { code: "NOT_FOUND", message: "not found" } } }, MEMBER_WORDS.notAdmin],
-      [{ status: 409, body: { error: { code: "CONFLICT", message: SECRET } } }, MEMBER_WORDS.unavailable],
+      [{ status: 409, body: { error: { code: "CONFLICT", message: "Code's words for a conflict." } } }, { status: 409, body: { error: { code: "CONFLICT", message: "Code's words for a conflict." } } }],
       [{ status: 500, body: SECRET }, MEMBER_WORDS.unavailable],
       [{ status: 502, body: { error: SECRET } }, MEMBER_WORDS.unavailable],
     ];

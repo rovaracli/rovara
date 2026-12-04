@@ -121,7 +121,7 @@ export type ProjectSetupEvalNoneBody = z.infer<typeof ProjectSetupEvalNoneBodySc
 export const ProjectSetupEvalNoneResponseSchema = z.object({ project: z.string().min(1).max(128), noEvals: z.boolean(), taskId: z.string().min(1).max(160).nullable() }).passthrough();
 export type ProjectSetupEvalNoneResponse = z.infer<typeof ProjectSetupEvalNoneResponseSchema>;
 
-/** Cloud's fixed words for the checklist and the hosted setup run. The app shows one of these (or its own words), never Code's or the browser's text. */
+/** Cloud's own words for the checklist and the hosted setup run: what the server says when Code said nothing readable, or for Cloud's own refusals. A refusal that carries Code's sentence is shown as Code sent it. */
 export const SETUP_CHECKLIST_WORDS = Object.freeze({
   notFound: "project not found",
   skipNotAllowed: "Only company owners and admins, or this project's admins, can set a row aside.",
@@ -129,10 +129,7 @@ export const SETUP_CHECKLIST_WORDS = Object.freeze({
   invalid: "the request is not valid",
   stale: "The project changed. Look again, then try once more.",
   busy: "A setup run is already going for this project. Wait for it to finish, or stop it first.",
-  runUnavailable: "Setting a project up with Rovara isn't available for this company yet.",
   notYet: "The setup checklist isn't available on this Rovara yet.",
   runNotYet: "Setting up with Rovara isn't available on this Rovara yet.",
   unavailable: "The project's setup couldn't be read just now. Try again.",
 });
-/** Every sentence a checklist or setup-run refusal may carry. */
-export const SETUP_CHECKLIST_SENTENCES: ReadonlySet<string> = new Set(Object.values(SETUP_CHECKLIST_WORDS));

@@ -68,15 +68,18 @@ export function pieces(text: string, sources: number): Array<{ kind: "text"; tex
   return out;
 }
 
-/** The words an answer says first (fixed in code or from the answer's own text); `not_set_up` always says the fixed sentence. */
+/** The words an answer says first when it has no text of its own: Code's honesty line as sent, else Cloud's own generic words (`not_set_up`, `not_found`); undefined for any other outcome. */
 export function headline(answer: AnswerResponse): string | undefined {
-  if (answer.outcome === "not_set_up") return ANSWER_WORDS.notSetUp;
-  if (answer.outcome === "not_found") return ANSWER_WORDS.notFound;
+  if (answer.outcome === "not_set_up") return answer.honesty ?? ANSWER_WORDS.notSetUp;
+  if (answer.outcome === "not_found") return answer.honesty ?? ANSWER_WORDS.notFound;
   return undefined;
 }
 
-/** A retained answer that is Code's fixed "I don't know" sentence (the history carries no outcome field). */
-export const isDontKnow = (text: string): boolean => text.includes(ANSWER_WORDS.notFound);
+/**
+ * A retained history entry that Code kept as "no answer" (the history carries no outcome field). Told by SHAPE, never by Code's sentence: Code keeps a not_found answer with no sources (its honesty line only),
+ * while an answered or partly answer always cites at least one source (a sentence with no source is dropped, and none kept is not_found). Code follow-up: send the outcome in the history.
+ */
+export const isNoAnswerEntry = (entry: { answer: string; sources: readonly unknown[] }): boolean => entry.sources.length === 0 && entry.answer.trim() !== "";
 
 /** A source's place split after each separator, so a long path wraps at a / . - _ or : and never inside a word. */
 export function breakAfterSeparators(text: string): string[] { return text.split(/(?<=[/.\-_:])/u); }

@@ -135,11 +135,9 @@ describe("the company's per-step AI models", () => {
     expect(w.settings.has(B)).toBe(false);
     const bea = await w.as("bea");
     expect(((await w.send("GET", PATH, bea)).body["steps"] as Steps).every((step) => step.setting === null)).toBe(true);
-    // B's admin can't pick A's model: B's own list decides at Code, and Code's words never reach the app.
+    // B's admin can't pick A's model: B's own list decides at Code, and Code's own sentence is shown as sent.
     const other = await w.send("POST", PATH, bea, { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 });
-    expect(other).toMatchObject({ status: 400, body: { error: { code: "MODEL_NOT_OFFERED", message: AGENT_MODELS_WORDS.notOffered } } });
-    expect(other.text).not.toContain(LEAK);
-    expect(other.text).not.toContain("zai.glm-5");
+    expect(other).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: `zai.glm-5 is not offered ${LEAK}` } } });
   });
 
   it("clears a step (back to the company's model)", async () => {
@@ -174,22 +172,28 @@ describe("the company's per-step AI models", () => {
     expect(w.codeCalls("POST")).toEqual([]);
   });
 
-  it("Code's refusals and failures reach the app as Cloud's fixed words", async () => {
-    const cases: Array<[number, unknown, string]> = [
+  it("Code's 400/403/503 sentences are shown as sent with Code's status; a 404, a stale 409, a step-up and a 5xx stay Cloud's fixed words", async () => {
+    const SECOND = "This change needs a different person to confirm it, and this install has no second person. It was not made.";
+    const SAME = "A checking step must use a different model than the step it checks. Choose another model.";
+    const LIST = "The models Rovara's AI offers this company could not be read just now, so no model was chosen.";
+    const cases: Array<[number, unknown, unknown]> = [
       [404, { error: { code: "NOT_FOUND", message: LEAK } }, AGENT_MODELS_WORDS.notYet],
       [403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }, AGENT_MODELS_WORDS.stepUp],
-      [403, { error: { code: "FORBIDDEN", message: "This change needs a different person to confirm it, and this install has no second person. It was not made." } }, AGENT_MODELS_WORDS.secondPerson],
-      [400, { error: { code: "CONFIG_INVALID", message: "A checking step must use a different model than the step it checks. Choose another model." } }, AGENT_MODELS_WORDS.sameModel],
-      [503, { error: { code: "RUNTIME_UNAVAILABLE", message: "The models Rovara's AI offers this company could not be read just now, so no model was chosen." } }, AGENT_MODELS_WORDS.listUnreadable],
-      [503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }, AGENT_MODELS_WORDS.unavailable],
-      [500, { error: { code: "X", message: LEAK } }, AGENT_MODELS_WORDS.unavailable],
+      [409, { error: { code: "CHANGE_STALE", message: LEAK } }, AGENT_MODELS_WORDS.stale],
+      [403, { error: { code: "FORBIDDEN", message: SECOND } }, { code: "FORBIDDEN", message: SECOND }],
+      [400, { error: { code: "CONFIG_INVALID", message: SAME } }, { code: "CONFIG_INVALID", message: SAME }],
+      [503, { error: { code: "RUNTIME_UNAVAILABLE", message: LIST } }, { code: "RUNTIME_UNAVAILABLE", message: LIST }],
+      [503, { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } }, { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." }],
+      [403, { error: { code: "FORBIDDEN", message: "" } }, { code: "FORBIDDEN", message: AGENT_MODELS_WORDS.notAdmin }],
+      [500, { error: { code: "X", message: LEAK } }, { code: "RUNTIME_UNAVAILABLE", message: AGENT_MODELS_WORDS.unavailable }],
     ];
     for (const [status, body, words] of cases) {
       const w = setUp((call) => (call.path === "/v1/app/agent-models" ? json(status, body) : undefined));
       const ada = await w.as("ada");
       for (const r of [await w.send("GET", PATH, ada), await w.send("POST", PATH, ada, { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 })]) {
-        expect(r.body.error?.message).toBe(words);
-        expect(r.text).not.toContain(LEAK);
+        if (typeof words === "string") expect(r.body.error?.message).toBe(words);
+        else expect(r.body.error).toMatchObject(words as object);
+        if (status === 404 || status === 409 || status === 500 || (status === 403 && typeof words === "string")) expect(r.text).not.toContain(LEAK);
       }
     }
   });

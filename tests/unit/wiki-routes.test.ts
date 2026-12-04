@@ -391,14 +391,23 @@ describe("Code's failures", () => {
       expect(asRefusal(res), target).toEqual(refusal("notYet"));
       expect(res.status).toBe(501);
     }
+    // Code's own sentence for a 400/403/409/503 is shown as sent (below); with no sentence, or for a 500, it is Cloud's fixed words.
     const table: Array<[number, keyof typeof WIKI_ANSWERS]> = [[403, "forbidden"], [400, "invalid"], [409, "unavailable"], [500, "unavailable"], [503, "unavailable"]];
     for (const [status, key] of table) {
-      const w = setUp((call) => (call.path.includes("/wiki") ? json(status, { error: { code: "X", message: LEAK } }) : undefined));
+      const w = setUp((call) => (call.path.includes("/wiki") ? json(status, status === 500 ? { error: { code: "X", message: LEAK } } : { error: { code: "X" } }) : undefined));
       const headers = await w.as("ada-token");
       for (const target of [INDEX, PAGE, SOURCES]) {
         const res = await w.send("GET", target, headers);
         expect(asRefusal(res), `${String(status)} ${target}`).toEqual(refusal(key));
         expect(res.text).not.toContain(LEAK);
+      }
+    }
+    for (const status of [400, 403, 409, 503]) {
+      const w = setUp((call) => (call.path.includes("/wiki") ? json(status, { error: { code: "SOME_CODE", message: `Code says <b>${LEAK}</b>` } }) : undefined));
+      const headers = await w.as("ada-token");
+      for (const target of [INDEX, PAGE, SOURCES]) {
+        const res = await w.send("GET", target, headers);
+        expect({ status: res.status, error: (res.body as { error: unknown }).error }, `${String(status)} ${target}`).toEqual({ status, error: { code: "SOME_CODE", message: `Code says <b>${LEAK}</b>` } });
       }
     }
   });

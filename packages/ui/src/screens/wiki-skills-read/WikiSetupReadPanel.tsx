@@ -25,7 +25,7 @@ export function WikiSetupReadPanel() {
   <Card title="Build" level={3} chip={b.status === "running" ? <Chip tone="running">Running</Chip> : b.status === "built" ? <Chip tone="ok">Built</Chip> : b.status === "stopped" ? <Chip icon="stop">Stopped</Chip> : <Chip icon="dash" dashed>No build yet</Chip>}>
    <Facts>
     {b.summary !== undefined && <Fact label="Pages">{`${String(b.summary.pagesWritten)} of ${String(b.summary.pagesPlanned)} planned pages written`}</Fact>}
-    {(b.stop !== undefined || b.message !== undefined) && <Fact label="How it ended">{b.message ?? (b.stop === undefined ? "" : ENDED[b.stop] ?? b.stop)}</Fact>}
+    {(b.stop !== undefined || b.message !== undefined) && <Fact label="How it ended">{b.message ?? (b.stop === undefined ? "" : ENDED[b.stop] ?? "The wiki build stopped")}</Fact>}
     {b.startedAt !== undefined && <Fact label="Started">{when(b.startedAt)}</Fact>}
     <Fact label="Pages in the wiki">{String(b.wiki.pages)}</Fact>
     <Fact label="Tasks read the wiki">{b.agents.on ? "On" : "Off"}</Fact>

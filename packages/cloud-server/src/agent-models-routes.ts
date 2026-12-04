@@ -12,6 +12,7 @@
 //   - Code's answer is projected to what the card needs and checked (shape) before it reaches the app; anything else is "couldn't be read". Code's refusals reach the app as the
 //     fixed sentences below (AGENT_MODELS_WORDS), never Code's or the browser's text.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -33,11 +34,8 @@ export const AGENT_MODELS_WORDS = Object.freeze({
   notAdmin: "Only a company owner or admin can change the models the company's tasks use.",
   invalid: "Pick a step and a model from the list.",
   notOffered: "That model isn't offered to this company now, or this change isn't allowed. Reload and pick from the list.",
-  sameModel: "A checking step must use a different model than the step it checks. Choose another model.",
-  secondPerson: "This change needs another owner or admin to approve it, so it wasn't made.",
   stale: "The models changed since this page was opened. Reload and try again.",
   stepUp: "Confirm it's you again, then try once more.",
-  listUnreadable: "The AI models this company can use couldn't be read just now. Nothing was changed. Try again in a moment.",
   notYet: "Choosing a model for each step isn't available on this Rovara yet.",
   unavailable: "The step models couldn't be read or saved just now. Try again.",
   stepRefused: "No model this company is offered can run this step now. Pick another model for it.",
@@ -48,20 +46,14 @@ export const AGENT_MODELS_ANSWERS = Object.freeze({
   notAdmin: answer(403, "FORBIDDEN", W.notAdmin),
   invalid: answer(400, "CONFIG_INVALID", W.invalid),
   notOffered: answer(400, "MODEL_NOT_OFFERED", W.notOffered),
-  sameModel: answer(400, "SAME_MODEL", W.sameModel),
-  secondPerson: answer(403, "SECOND_PERSON_REQUIRED", W.secondPerson),
   stale: answer(409, "CHANGE_STALE", W.stale),
   stepUp: answer(403, "STEP_UP_REQUIRED", W.stepUp),
-  listUnreadable: answer(503, "RUNTIME_UNAVAILABLE", W.listUnreadable),
   notYet: answer(501, "NOT_ON_CODE_YET", W.notYet),
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
 });
 const A = AGENT_MODELS_ANSWERS;
 
 /** Code's own sentences this module recognises (Code service.ts, gateway-model-selection.ts). Matched exactly; never shown. */
-const CODE_SAME_MODEL = "A checking step must use a different model than the step it checks. Choose another model.";
-const CODE_SECOND_PERSON = "This change needs a different person to confirm it, and this install has no second person. It was not made.";
-const CODE_LIST_UNAVAILABLE = "The models Rovara's AI offers this company could not be read just now, so no model was chosen.";
 
 type Plain = Record<string, unknown>;
 const plain = (value: unknown): value is Plain => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
@@ -183,13 +175,15 @@ const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && p
 export function agentModelsRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const said = errorOf(error);
-  const code = said?.["code"], message = said?.["message"];
+  const code = said?.["code"];
   if (error.status === 404) return A.notYet;
   if (code === "REAUTH_REQUIRED" || code === "STEP_UP_REQUIRED") return A.stepUp;
   if (code === "CHANGE_STALE" || error.status === 409) return A.stale;
-  if (error.status === 403) return message === CODE_SECOND_PERSON ? A.secondPerson : A.notAdmin;
-  if (error.status === 400) return message === CODE_SAME_MODEL ? A.sameModel : A.notOffered;
-  if (error.status === 503 && message === CODE_LIST_UNAVAILABLE) return A.listUnreadable;
+  // Code's own sentence for its 400/403/503 refusals (a second person is needed, the same model twice, the model list could not be read) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  if (error.status === 403) return A.notAdmin;
+  if (error.status === 400) return A.notOffered;
   return A.unavailable;
 }
 

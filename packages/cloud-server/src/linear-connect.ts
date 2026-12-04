@@ -19,6 +19,7 @@ import {
   oneValue, companyOwnerOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import type { LinearLink } from "./linear-link.js";
+import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
 
 export const LINEAR_CALLBACK_PATH = connectCallbackPath("linear");
@@ -107,15 +108,16 @@ function completeOutcome(error: CodeError): Exclude<Outcome, "result" | "cancell
 /** Code's project-team refusals in Cloud's words. */
 function teamRefusal(error: CodeError): ConnectAnswer {
   const { code, message } = codeRefusal(error.body);
-  if (error.status === 403) return connectRefusal(403, "FORBIDDEN", LINEAR_WORDS.teamAdminOnly);
+  const shown = engineRefusal(error);
+  if (error.status === 403) return shown ?? connectRefusal(403, "FORBIDDEN", LINEAR_WORDS.teamAdminOnly);
   if (error.status === 404) {
     if (message === LINEAR_WORDS.teamNotFound) return connectRefusal(404, "NOT_FOUND", LINEAR_WORDS.teamNotFound);
     return connectRefusal(404, "NOT_FOUND", message === "project not found" ? LINEAR_WORDS.projectNotFound : LINEAR_WORDS.notAvailable);
   }
   if (notAvailable(error.status)) return connectRefusal(404, "NOT_FOUND", LINEAR_WORDS.notAvailable);
-  if (error.status === 409 && code === "LINEAR_NOT_CONNECTED") return connectRefusal(409, "LINEAR_NOT_CONNECTED", message === LINEAR_WORDS.needsReconnect ? LINEAR_WORDS.needsReconnect : LINEAR_WORDS.notConnected);
-  if (error.status === 400) return connectRefusal(400, "CONFIG_INVALID", LINEAR_WORDS.pickTeam);
-  return connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_WORDS.teamsUnavailable);
+  if (error.status === 409 && code === "LINEAR_NOT_CONNECTED") return shown ?? connectRefusal(409, "LINEAR_NOT_CONNECTED", LINEAR_WORDS.notConnected);
+  if (error.status === 400) return shown ?? connectRefusal(400, "CONFIG_INVALID", LINEAR_WORDS.pickTeam);
+  return shown ?? connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_WORDS.teamsUnavailable);
 }
 
 const teamsUnreadable = () => connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_WORDS.teamsUnavailable);
@@ -164,7 +166,7 @@ export function createLinearConnect(deps: LinearConnectDeps) {
         if (!(error instanceof CodeError)) throw error;
         if (error.status === 403) return connectRefusal(403, "FORBIDDEN", LINEAR_WORDS.adminOnly);
         if (notAvailable(error.status)) return connectRefusal(404, "NOT_FOUND", LINEAR_WORDS.notAvailable);
-        return connectRefusal(503, "RUNTIME_UNAVAILABLE", error.status === 503 && codeRefusal(error.body).message === LINEAR_WORDS.notSetUp ? LINEAR_WORDS.notSetUp : LINEAR_WORDS.unavailable);
+        return engineRefusal(error) ?? connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_WORDS.unavailable);
       }
       const checked = connectAnswer(answer, redirectUri);
       if (checked === undefined) {

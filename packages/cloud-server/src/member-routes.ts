@@ -24,6 +24,7 @@
 // Every answer is a fixed sentence; nothing the request carried and nothing Code worded is echoed. Code writes the company-log record of the change
 // (with the person, the old and the new role).
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { withdrawForMember } from "./product-ai-routes.js";
@@ -50,9 +51,6 @@ export const MEMBER_WORDS = Object.freeze({
   listTooLong: refusal(503, "RUNTIME_UNAVAILABLE", "Your company has too many members to show here."),
 });
 
-/** Code's own fixed words for its two FORBIDDEN refusals (company-member-routes.ts OWN_MEMBERSHIP, company-member-contract.ts MEMBER_ONLY_OWNER). */
-export const CODE_OWN_MEMBERSHIP = "you cannot change your own role or remove yourself here";
-export const CODE_OWNER_ONLY = "only an owner can change or remove an owner";
 /** Code's 404 for a caller who is not (or no longer) a company owner or admin, as opposed to its "member not found". */
 export const CODE_NOT_ADMIN = "not found";
 
@@ -84,8 +82,9 @@ export function roleRefusal(error: CodeError): RouteAnswer {
   if (error.status === 404) return MEMBER_WORDS.notFound;
   if (code === "LAST_OWNER") return MEMBER_WORDS.lastOwner;
   if (code === "MEMBER_ALREADY_REMOVED") return MEMBER_WORDS.removed;
-  if (error.status === 403 && message === CODE_OWN_MEMBERSHIP) return MEMBER_WORDS.self;
-  if (error.status === 403 && message === CODE_OWNER_ONLY) return MEMBER_WORDS.ownerOnly;
+  // Code's own sentence for its other refusals (a 403 such as "you cannot change your own role", a 400, a 503) is shown as sent; the status is Code's, and so is who may (a 403 stays a 403).
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return MEMBER_WORDS.notAdmin;
   if (error.status === 400) return MEMBER_WORDS.badBody;
   return MEMBER_WORDS.unavailable;
@@ -179,20 +178,15 @@ export const REMOVAL_WORDS = Object.freeze({
   reused: refusal(409, "IDEMPOTENCY_CONFLICT", "Use a new request id for a different removal."),
   lastOwner: refusal(409, "LAST_OWNER", "A company needs at least one owner. Make someone else an owner first."),
   removed: refusal(409, "MEMBER_ALREADY_REMOVED", "That person was already removed."),
-  tooMuch: refusal(409, "HANDOVER_TOO_BIG", "This person owns too much to hand over in one go. Hand some of it over first."),
   badBody: refusal(400, "CONFIG_INVALID", "Send a request id, the person's role and who takes over."),
   badQuery: refusal(400, "CONFIG_INVALID", "Pick who takes over from the list."),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The removal couldn't be finished just now. Try the removal again: nothing is handed over twice."),
   previewUnavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The removal couldn't be previewed just now. Try again."),
   noPending: refusal(404, "NOT_FOUND", "There's no hand-over waiting for this person."),
-  inProgress: refusal(409, "HANDOVER_IN_PROGRESS", "This removal is still being made. Try again in a few minutes."),
   finishBody: refusal(400, "CONFIG_INVALID", "Send a request id and who takes over."),
   finishUnavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The hand-over couldn't be finished just now. Try again: nothing is handed over twice."),
   pendingUnavailable: refusal(503, "RUNTIME_UNAVAILABLE", "Hand-overs waiting to be finished couldn't be read just now. Try again."),
 });
-/** Code's own fixed words for a removal that is too big to hand over (company-member-handover.ts HANDOVER_TOO_BIG, company-member-routes.ts TOO_MUCH_WORK). */
-const CODE_TOO_MUCH = new Set(["This person owns too much to hand over in one go. Hand some of it over first.", "This person has too much work to show in one preview. Hand some of it over first."]);
-const CODE_OWNER_ONLY_REMOVAL = CODE_OWNER_ONLY;
 
 /** Code's refusal of a removal or its preview, as one of the fixed answers above. */
 export function removalRefusal(error: CodeError, preview = false): RouteAnswer {
@@ -205,9 +199,9 @@ export function removalRefusal(error: CodeError, preview = false): RouteAnswer {
   if (code === "IDEMPOTENCY_CONFLICT") return REMOVAL_WORDS.reused;
   if (code === "LAST_OWNER") return REMOVAL_WORDS.lastOwner;
   if (code === "MEMBER_ALREADY_REMOVED") return REMOVAL_WORDS.removed;
-  if (message !== undefined && CODE_TOO_MUCH.has(message)) return REMOVAL_WORDS.tooMuch;
-  if (error.status === 403 && message === CODE_OWN_MEMBERSHIP) return REMOVAL_WORDS.self;
-  if (error.status === 403 && message === CODE_OWNER_ONLY_REMOVAL) return REMOVAL_WORDS.ownerOnly;
+  // Code's own sentence (too much to hand over, your own membership, an owner's removal, a 400, a 503) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return REMOVAL_WORDS.notAdmin;
   if (error.status === 400) return preview ? REMOVAL_WORDS.badQuery : REMOVAL_WORDS.badBody;
   return preview ? REMOVAL_WORDS.previewUnavailable : REMOVAL_WORDS.unavailable;
@@ -301,8 +295,6 @@ async function removeMember(context: RouteContext): Promise<RouteAnswer> {
 
 /** Code's fixed words for "nothing to finish" (company-member-routes.ts NO_PENDING_HANDOVER). */
 export const CODE_NO_PENDING = "this person has no hand-over waiting to be finished";
-/** Code's fixed words for a removal still being made by its remover (company-member-routes.ts HANDOVER_IN_PROGRESS). */
-export const CODE_IN_PROGRESS = "this removal is still being made; try again in a few minutes";
 
 /** `GET /org/members/handovers` (DEC 254zzz101): the removals whose hand-over is waiting, as the app's list, or a refusal of the whole list. */
 async function pendingHandOvers(context: RouteContext): Promise<RouteAnswer> {
@@ -345,7 +337,6 @@ async function finishHandOver(context: RouteContext): Promise<RouteAnswer> {
   } catch (error) {
     if (!(error instanceof CodeError)) throw error;
     if (error.status === 404 && codeRefusal(error).message === CODE_NO_PENDING) return REMOVAL_WORDS.noPending;
-    if (codeRefusal(error).message === CODE_IN_PROGRESS) return REMOVAL_WORDS.inProgress;
     const mapped = removalRefusal(error);
     return mapped === REMOVAL_WORDS.unavailable || mapped === REMOVAL_WORDS.badBody ? (mapped === REMOVAL_WORDS.badBody ? REMOVAL_WORDS.finishBody : REMOVAL_WORDS.finishUnavailable) : mapped;
   }

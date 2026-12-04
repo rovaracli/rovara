@@ -46,20 +46,16 @@ export type AnswerAskBody = z.infer<typeof AnswerAskBodySchema>;
 export const ANSWER_OUTCOMES = ["answered", "partly", "not_found", "not_set_up"] as const;
 export type AnswerOutcome = (typeof ANSWER_OUTCOMES)[number];
 
-/** Code's fixed answer words (ANSWER_WORDS), word for word. */
+/**
+ * Cloud's OWN words for the answer routes: what the website says when Code sent no readable sentence (a missing headline, a refusal with no words), and for Cloud's own refusals. No copy of Code's sentences is kept
+ * here: an answer's headline, honesty line, button label and a refusal's sentence are shown as Code sent them (as plain text).
+ */
 export const ANSWER_WORDS = {
-  notSetUp: "Answers are not set up here yet.",
-  notFound: "I don't know. The wiki and the code I can read do not cover this.",
-  partly: "I could not confirm all of this, so I left out what I could not find in the code.",
-  wikiOutdated: "I checked the code: the wiki was out of date here.",
-  ranOut: "I ran out of room before I could finish. A task can dig deeper.",
-  taskButton: "Start a Quick task",
+  notSetUp: "Answers aren't set up here yet.",
+  notFound: "I couldn't find this in the wiki or the code I can read.",
   projectNotFound: "project not found",
   rate: "You've asked a lot of questions lately. Try again a little later.",
   unavailable: "Couldn't answer that just now.",
-  limitReached: "This project has reached its spending limit for now.",
-  /** The company's monthly answers limit or budget has no room (Code's `ANSWER_WORDS.paused`). */
-  paused: "Answers are paused for this month.",
   badRequest: "An answer needs a request ID and a question of 1 to 1,000 characters.",
 } as const;
 
@@ -96,7 +92,7 @@ export type AnswerHistoryResponse = z.infer<typeof AnswerHistoryResponseSchema>;
 
 export const AnswerActionSchema = z.object({
   kind: z.literal("quick_task"),
-  label: z.literal(ANSWER_WORDS.taskButton),
+  label: z.string().min(1).max(60).regex(NO_CONTROL),
   title: z.string().min(1).max(120).regex(NO_CONTROL),
 }).strict();
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
@@ -144,7 +140,7 @@ export const START_SMALL_TALK_WORDS: Record<(typeof START_SMALL_TALK_KINDS)[numb
   ack: "Got it.",
 };
 
-/** Code's start-suggest words (START_SUGGEST_WORDS) and Cloud's own for the rest. The app shows these and nothing Code or the browser sent. */
+/** Cloud's own words for the start-box suggestion (shown when Code sent no readable sentence). */
 export const START_SUGGEST_WORDS = {
   projectNotFound: "project not found",
   rate: "You've asked for a lot of suggestions lately. Try again a little later.",
@@ -168,21 +164,17 @@ export const NOT_RIGHT_WORDS = {
   failed: "Couldn't save that just now. Try again.",
 } as const;
 
-/** Cloud's own words for the two routes. */
+/** Cloud's own words for the two routes (what the server says when Code said nothing readable; Code's own sentence is shown as sent). */
 export const ANSWERS_WORDS = Object.freeze({
   notFound: ANSWER_WORDS.projectNotFound,
   invalid: "the request is not valid",
   notYet: "Answers aren't available on this Rovara yet.",
-  notSetUp: ANSWER_WORDS.notSetUp,
   forbidden: "You can't ask about this project.",
   unavailable: ANSWER_WORDS.unavailable,
   unreadable: "The answer couldn't be read. Try asking again.",
   rate: ANSWER_WORDS.rate,
-  limitReached: ANSWER_WORDS.limitReached,
-  paused: ANSWER_WORDS.paused,
   suggestUnavailable: START_SUGGEST_WORDS.unavailable,
   suggestRate: START_SUGGEST_WORDS.rate,
   answerGone: "That answer is not there.",
   notRightFailed: NOT_RIGHT_WORDS.failed,
 });
-export const ANSWERS_SENTENCES: ReadonlySet<string> = new Set(Object.values(ANSWERS_WORDS));

@@ -12,11 +12,11 @@
 // R9 canEnableSystemRuns invented when Code omits it; R10 allowSystemRuns added to a plain switch; R11 the log says what the person chose, not just the action; R12 another company's project forwarded.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, WIKI_SETUP_CODE_WORDS, WIKI_SETUP_WORDS, buildAnswer, createCloudHandler, mapViewAnswer, wikiSetupRefusal, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, WIKI_SETUP_CODE_WORDS, WIKI_SETUP_WORDS, buildAnswer, createCloudHandler, mapViewAnswer, upkeepAnswer, wikiSetupRefusal, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import {
-  WIKI_SETUP_CODE_WORDS as APP_CODE_WORDS, WIKI_SETUP_SENTENCES, WIKI_SETUP_WORDS as APP_WORDS, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema,
+  WIKI_SETUP_CODE_WORDS as APP_CODE_WORDS, WIKI_SETUP_WORDS as APP_WORDS, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema,
 } from "../../packages/contracts/src/app-wiki-setup.js";
 
 const CODE = "https://code.example.test";
@@ -127,7 +127,6 @@ describe("the fixed words and limits", () => {
   it("are the same in Cloud's server and in the app's contracts", () => {
     expect({ ...WIKI_SETUP_CODE_WORDS }).toEqual({ ...APP_CODE_WORDS });
     expect({ ...WIKI_SETUP_WORDS }).toEqual({ ...APP_WORDS });
-    expect(WIKI_SETUP_SENTENCES.size).toBe(Object.keys(APP_CODE_WORDS).length + Object.keys(APP_WORDS).length);
   });
 });
 
@@ -188,7 +187,7 @@ describe("every route passes the person's own token, to Code's own path, with th
 });
 
 describe("who may: Code decides, Cloud passes its words (two projects, two companies)", () => {
-  it("a project administrator and the company owner manage; a reader reads and a reader's change is Code's 403 in its fixed words", async () => {
+  it("a project administrator and the company owner manage; a reader reads and a reader's change is Code's 403, in Code's own words", async () => {
     const w = setUp();
     const pam = await w.as("pam-token"), ada = await w.as("ada-token");
     expect((await w.send("GET", P("payments", "wiki-build"), pam)).body).toMatchObject({ canManage: false });
@@ -200,7 +199,8 @@ describe("who may: Code decides, Cloud passes its words (two projects, two compa
     const map = await w.send("POST", P("payments", "wiki-map"), pam, {});
     expect({ status: map.status, message: error(map).message }).toEqual({ status: 403, message: WIKI_SETUP_CODE_WORDS.mapNotAllowed });
     const up = await w.send("PUT", P("payments", "upkeep"), pam, { requestId: RID, on: true });
-    expect(asRefusal(up)).toEqual(refusal("upkeepNotAllowed"));
+    // Code's 403 sentence on the upkeep switch is shown as Code sent it (here the fake Code's wording of "not allowed").
+    expect({ status: up.status, code: error(up).code, message: error(up).message }).toEqual({ status: 403, code: "FORBIDDEN", message: WIKI_SETUP_CODE_WORDS.notAllowed });
   });
 
   it("a person with a role on payments only learns nothing about billing; another company's project reads the same fixed 404; a person in no company never reaches the wiki routes", async () => {
@@ -299,8 +299,8 @@ describe("no dollar figure, task id or commit reaches the app (M6, M7)", () => {
 
 describe("an answer that does not read is not shown at all, whatever else it says (M7 to M10)", () => {
   const bad: Array<[string, (view: Record<string, any>) => Record<string, any>]> = [
-    ["payer is a person", (v) => ({ ...v, payer: "person" })], ["no payer", (v) => { const { payer, ...rest } = v; void payer; return rest; }], ["unknown status", (v) => ({ ...v, status: "paused" })], ["an end word that is not a plain word", (v) => ({ ...v, stop: "Angry <b>" })],
-    ["a different connect-key sentence", (v) => ({ ...v, connectKey: "Send your key here" })], ["unknown ai key state", (v) => ({ ...v, aiKey: "maybe" })],
+    ["payer is a person", (v) => ({ ...v, payer: "person" })], ["no payer", (v) => { const { payer, ...rest } = v; void payer; return rest; }], ["unknown status", (v) => ({ ...v, status: "paused" })],
+    ["unknown ai key state", (v) => ({ ...v, aiKey: "maybe" })],
     ["limits off", (v) => ({ ...v, limits: { ...v["limits"], pages: 301 } })], ["page counts negative", (v) => ({ ...v, wiki: { pages: -1, refreshPages: 0 } })], ["summary not whole", (v) => ({ ...v, summary: { ...v["summary"], claimsKept: 1.5 } })],
     ["spend not a number", (v) => ({ ...v, summary: { ...v["summary"], spentCents: "free" } })], ["canManage missing", (v) => { const { canManage, ...rest } = v; void canManage; return rest; }], ["agents.on not boolean", (v) => ({ ...v, agents: { on: "yes" } })], ["startedAt not a time", (v) => ({ ...v, startedAt: "yesterday" })],
     ["stoppedBy time is not a time", (v) => ({ ...v, stoppedBy: { name: "Mia", at: "soon" } })],
@@ -334,13 +334,19 @@ describe("an answer that does not read is not shown at all, whatever else it say
     expect(asRefusal(await hidden.send("GET", P("payments", "wiki-map"), await hidden.as("ada-token")))).toEqual(refusal("unavailable"));
   });
 
-  it("drops fields Code did not promise, at every level, and the delete answer must say its fixed sentence", async () => {
+  it("drops fields Code did not promise, at every level, and the delete answer shows Code's own sentence as sent", async () => {
     const w = setUp((call) => (call.path.endsWith("/wiki-build") ? json(200, buildView(true, { sneaky: LEAK, summary: { pagesPlanned: 1, pagesWritten: 1, pagesKeptFromEarlier: 0, claimsKept: 1, claimsDropped: 0, spentCents: 5, sneaky: LEAK }, agents: { on: true, sneaky: LEAK } })) : undefined));
     const res = await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"));
     expect(res.text).not.toContain(LEAK);
     expect(WikiSetupBuildSchema.parse(res.body).agents.on).toBe(true);
-    const wrong = setUp((call) => (call.path.endsWith("/delete") ? json(200, { deleted: true, message: `Gone ${LEAK}`, view: buildView(true) }) : undefined));
-    expect(asRefusal(await wrong.send("POST", P("payments", "wiki-build/delete"), await wrong.as("mia-token"), { requestId: RID }))).toEqual(refusal("unavailable"));
+    const reworded = setUp((call) => (call.path.endsWith("/delete") ? json(200, { deleted: true, message: "The wiki is gone, in a newer Code's words.", view: buildView(true) }) : undefined));
+    const gone = await reworded.send("POST", P("payments", "wiki-build/delete"), await reworded.as("mia-token"), { requestId: RID });
+    expect(WikiSetupDeleteAnswerSchema.parse(gone.body)).toMatchObject({ deleted: true, message: "The wiki is gone, in a newer Code's words." });
+    // No readable sentence: Cloud's default wording of the same fact. `deleted: true` is still required.
+    const quiet = setUp((call) => (call.path.endsWith("/delete") ? json(200, { deleted: true, view: buildView(true) }) : undefined));
+    expect((await quiet.send("POST", P("payments", "wiki-build/delete"), await quiet.as("mia-token"), { requestId: RID })).body).toMatchObject({ deleted: true, message: WIKI_SETUP_CODE_WORDS.deleted });
+    const notDeleted = setUp((call) => (call.path.endsWith("/delete") ? json(200, { deleted: false, message: "Gone", view: buildView(true) }) : undefined));
+    expect(asRefusal(await notDeleted.send("POST", P("payments", "wiki-build/delete"), await notDeleted.as("mia-token"), { requestId: RID }))).toEqual(refusal("unavailable"));
   });
 
   it("the rebuild keeps a Code answer that reads, unchanged, for each status", () => {
@@ -365,29 +371,46 @@ describe("Code's failures (M11, M13, M14)", () => {
     }
   });
 
-  it("Code's fixed sentences pass with their status and code; any other text, code or status reads Cloud's words and never Code's text", async () => {
+  it("Code's sentence passes as sent with its status and code (whatever it says); only shape, status and safety are checked (M11, M13, M14)", async () => {
     for (const [status, code, key] of [[409, "WORKSPACE_BUSY", "busy"], [402, "BUDGET_EXCEEDED", "raiseCap"], [503, "MODEL_PROXY_UNAVAILABLE", "connectKey"], [400, "CONFIG_INVALID", "noMap"], [409, "WORKSPACE_BUSY", "deleteWhileRunning"], [503, "AUDIT_UNAVAILABLE", "auditUnavailable"], [400, "CONFIG_INVALID", "nothingToRefresh"]] as const) {
       const w = setUp((call) => (call.path.includes("/wiki-build") ? err(status, code, WIKI_SETUP_CODE_WORDS[key]) : undefined));
       const res = await w.send("POST", P("payments", "wiki-build"), await w.as("mia-token"), { requestId: RID });
       expect({ status: res.status, code: error(res).code, message: error(res).message }, key).toEqual({ status, code, message: WIKI_SETUP_CODE_WORDS[key] });
     }
-    const table: Array<[number, string, string, keyof typeof WIKI_SETUP_ANSWERS]> = [
-      [403, "FORBIDDEN", LEAK, "notAllowed"], [400, "CONFIG_INVALID", LEAK, "invalid"], [404, "NOT_FOUND", LEAK, "notFound"], [409, "WORKSPACE_BUSY", LEAK, "unavailable"], [500, "X", LEAK, "unavailable"], [503, "RUNTIME_UNAVAILABLE", LEAK, "unavailable"],
-      // A known sentence with a code or status Cloud does not pass is not passed either.
-      [500, "FORBIDDEN", WIKI_SETUP_CODE_WORDS.busy, "unavailable"], [403, "SECRET_CODE", WIKI_SETUP_CODE_WORDS.busy, "notAllowed"],
+    // A sentence nobody has pinned, or a code nobody has listed, is shown as Code sent it.
+    const reworded = "A newer Code's own words for this refusal.";
+    for (const [status, code] of [[403, "FORBIDDEN"], [400, "CONFIG_INVALID"], [409, "WORKSPACE_BUSY"], [503, "RUNTIME_UNAVAILABLE"], [402, "ORG_BUDGET_EXCEEDED"], [403, "SOME_NEW_CODE"], [409, "BRAND_NEW_REFUSAL"]] as const) {
+      const w = setUp((call) => (call.path.includes("/wiki-build") ? err(status, code, reworded) : undefined));
+      const res = await w.send("POST", P("payments", "wiki-build"), await w.as("mia-token"), { requestId: RID });
+      expect({ status: res.status, code: error(res).code, message: error(res).message }, `${String(status)} ${code}`).toEqual({ status, code, message: reworded });
+    }
+    // What stays Cloud's own words: a 404 (it must read the same for a project in another company), a 5xx (it may carry a fault), a code that is not a plain code, and no readable sentence.
+    const table: Array<[number, string, unknown, keyof typeof WIKI_SETUP_ANSWERS]> = [
+      [404, "NOT_FOUND", `project not found ${LEAK}`, "notFound"], [500, "X", LEAK, "unavailable"], [500, "FORBIDDEN", WIKI_SETUP_CODE_WORDS.busy, "unavailable"], [502, "RUNTIME_UNAVAILABLE", LEAK, "unavailable"],
+      [403, "secret code", LEAK, "notAllowed"], [403, "FORBIDDEN", "", "notAllowed"], [403, "FORBIDDEN", "\u0007\u200b", "notAllowed"], [403, "FORBIDDEN", 5, "notAllowed"], [400, "CONFIG_INVALID", null, "invalid"],
     ];
     for (const [status, code, message, key] of table) {
-      const w = setUp((call) => (call.path.includes("/wiki-build") ? err(status, code, message) : undefined));
+      const w = setUp((call) => (call.path.includes("/wiki-build") ? json(status, { error: { code, message } }) : undefined));
       const res = await w.send("POST", P("payments", "wiki-build"), await w.as("mia-token"), { requestId: RID });
       expect(asRefusal(res), `${String(status)} ${code}`).toEqual(refusal(key));
       expect(res.text).not.toContain(LEAK);
     }
-    const mapRefused = setUp((call) => (call.path.endsWith("/wiki-map") ? err(403, "FORBIDDEN", LEAK) : undefined));
+    const mapRefused = setUp((call) => (call.path.endsWith("/wiki-map") ? err(403, "FORBIDDEN", "Mapping is for admins only, says a newer Code.") : undefined));
     const refusedMap = await mapRefused.send("POST", P("payments", "wiki-map"), await mapRefused.as("mia-token"), {});
-    expect({ status: refusedMap.status, message: error(refusedMap).message }).toEqual({ status: 403, message: WIKI_SETUP_CODE_WORDS.mapNotAllowed });
-    expect(refusedMap.text).not.toContain(LEAK);
+    expect({ status: refusedMap.status, message: error(refusedMap).message }).toEqual({ status: 403, message: "Mapping is for admins only, says a newer Code." });
     const noStarter = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "POST" ? err(404, "NOT_FOUND", "building the wiki is not set up in this deployment") : undefined));
     expect(asRefusal(await noStarter.send("POST", P("payments", "wiki-build"), await noStarter.as("mia-token"), { requestId: RID }))).toEqual(refusal("notSetUp"));
+  });
+
+  it("Code's refusal text is plain text: HTML stays inert text, control characters go, a long sentence is cut, and none of it refuses the refusal", async () => {
+    const html = '<img src=x onerror="alert(1)"> Not allowed.';
+    const w = setUp((call) => (call.path.includes("/wiki-build") ? err(403, "FORBIDDEN", html + "\u0007\nsecond line") : undefined));
+    const res = await w.send("POST", P("payments", "wiki-build"), await w.as("mia-token"), { requestId: RID });
+    expect(error(res).message).toBe(html + " second line");
+    const long = setUp((call) => (call.path.includes("/wiki-build") ? err(409, "WORKSPACE_BUSY", "z".repeat(3_000)) : undefined));
+    const cut = await long.send("POST", P("payments", "wiki-build"), await long.as("mia-token"), { requestId: RID });
+    expect([...error(cut).message]).toHaveLength(400);
+    expect(error(cut).message.endsWith("\u2026")).toBe(true);
   });
 
   it("the upkeep answer passes Code's `available` through when it is sent, and leaves it out when it is not (DEC 254zzl P0)", async () => {
@@ -399,8 +422,13 @@ describe("Code's failures (M11, M13, M14)", () => {
     expect((await absent.send("GET", P("payments", "upkeep"), await absent.as("ada-token"))).body).toEqual({ enabled: false, canManage: true });
   });
 
-  it("the upkeep seam answers Cloud's own words for Code's refusals, never Code's text", async () => {
-    for (const [status, key] of [[403, "upkeepNotAllowed"], [404, "notFound"], [400, "invalid"], [500, "upkeepUnavailable"], [409, "upkeepUnavailable"]] as const) {
+  it("the upkeep seam shows Code's own sentence for its 4xx/503 refusals, and Cloud's words for a 404 and a 5xx", async () => {
+    for (const status of [403, 400, 409, 503] as const) {
+      const w = setUp((call) => (call.path.endsWith("/upkeep") ? err(status, "X_CODE", "Code's sentence for this upkeep refusal.") : undefined));
+      const res = await w.send("PUT", P("payments", "upkeep"), await w.as("mia-token"), { requestId: RID, on: true });
+      expect({ status: res.status, message: error(res).message }, String(status)).toEqual({ status, message: "Code's sentence for this upkeep refusal." });
+    }
+    for (const [status, key] of [[404, "notFound"], [500, "upkeepUnavailable"]] as const) {
       const w = setUp((call) => (call.path.endsWith("/upkeep") ? err(status, "X", LEAK) : undefined));
       const res = await w.send("PUT", P("payments", "upkeep"), await w.as("mia-token"), { requestId: RID, on: true });
       expect(asRefusal(res), String(status)).toEqual(refusal(key));
@@ -432,12 +460,13 @@ describe("Code's failures (M11, M13, M14)", () => {
     expect(wikiSetupRefusal("build", new CodeError(409, { error: { code: "WORKSPACE_LIMIT", message: LEAK } }))).toEqual(WIKI_SETUP_ANSWERS.workspaceLimit);
   });
 
-  it("Code's MODEL_NOT_ALLOWED on a wiki build reaches the person in Code's words, not as 'only owners and admins'", () => {
+  it("Code's MODEL_NOT_ALLOWED on a wiki build reaches the person in Code's words, as does any other 403 sentence", () => {
     const words = "This company's model isn't offered by its AI sources now. Choose another model.";
     expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: words } }))).toEqual({ status: 403, body: { error: { code: "MODEL_NOT_ALLOWED", message: words } } });
-    // A plain 403, or a model refusal with no usable sentence, stays the fixed refusal.
-    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "FORBIDDEN", message: words } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
-    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: "x".repeat(400) } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
+    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "FORBIDDEN", message: words } }))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: words } } });
+    // No readable sentence stays the fixed refusal; an overlong one is cut, not refused.
+    expect(wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: "\u0007" } })).body).toEqual(WIKI_SETUP_ANSWERS.notAllowed.body);
+    expect(((wikiSetupRefusal("build", new CodeError(403, { error: { code: "MODEL_NOT_ALLOWED", message: "x".repeat(900) } })).body as { error: { message: string } }).error.message).length).toBe(400);
   });
 
   it.each([
@@ -446,9 +475,9 @@ describe("Code's failures (M11, M13, M14)", () => {
     ["PROJECT_BUDGET_EXCEEDED", "This task has reached its project's per-task spending limit. A project admin, or a company owner or admin, can raise it in the project's settings."],
   ])("a spent limit (%s, 402) on a wiki build reaches the person in Code's words, not as 'unavailable'", (code, words) => {
     expect(wikiSetupRefusal("build", new CodeError(402, { error: { code, message: words } }))).toEqual({ status: 402, body: { error: { code, message: words } } });
-    // No usable sentence, or another status, stays Cloud's own fixed answer.
-    expect(wikiSetupRefusal("build", new CodeError(402, { error: { code, message: "x".repeat(400) } })).body).toEqual(WIKI_SETUP_ANSWERS.unavailable.body);
-    expect(wikiSetupRefusal("build", new CodeError(503, { error: { code, message: words } })).body).toEqual(WIKI_SETUP_ANSWERS.unavailable.body);
+    // A long sentence is cut (never refused); a 5xx stays Cloud's own fixed answer.
+    expect(((wikiSetupRefusal("build", new CodeError(402, { error: { code, message: "x".repeat(400) } })).body as { error: { message: string } }).error.message).length).toBe(400);
+    expect(wikiSetupRefusal("build", new CodeError(500, { error: { code, message: words } })).body).toEqual(WIKI_SETUP_ANSWERS.unavailable.body);
   });
 
   it("a Code body that is not JSON is 'couldn't be read', not a crash", async () => {
@@ -489,16 +518,16 @@ const putCalls = (w: ReturnType<typeof setUp>) => w.codeCalls().filter((call) =>
 
 describe("the setup choice needs no step-up (L4-P3; owner DEC 254zzz73)", () => {
   const SIGN_IN = "Rovara's automatic runs are allowed right after you confirm it's you on the sign-in page: a tool that holds an API token cannot allow them. Confirm it's you, then try again within a few minutes.";
-  // MUTANT T2: Code's sentence is passed on instead of Cloud's own.
-  it("any 403 from Code on the setup PUT (whatever its code) is Cloud's 'not allowed' sentence, and nothing of Code's text", async () => {
-    for (const code of ["REAUTH_REQUIRED", "FORBIDDEN"]) {
-      for (const words of [SIGN_IN, LEAK]) {
-        const w = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, code, words) : undefined));
-        const res = await w.send("PUT", P("payments", "upkeep"), await w.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
-        expect(res.body.error).toEqual({ code: "FORBIDDEN", message: APP_WORDS.upkeepNotAllowed });
-        expect(res.text).not.toContain("API token");
-        expect(res.text).not.toContain(LEAK);
-      }
+  it("a 403 from Code on the setup PUT shows Code's own sentence as sent; a step-up code is never passed on (Cloud's words answer)", async () => {
+    for (const words of [SIGN_IN, "Code's other 403 sentence."]) {
+      const w = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, "FORBIDDEN", words) : undefined));
+      const res = await w.send("PUT", P("payments", "upkeep"), await w.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
+      expect(res.body.error).toEqual({ code: "FORBIDDEN", message: words });
+      const stepUp = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, "REAUTH_REQUIRED", words) : undefined));
+      const refused = await stepUp.send("PUT", P("payments", "upkeep"), await stepUp.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
+      expect(refused.status).toBe(403);
+      expect(refused.body.error?.code).toBe("FORBIDDEN");
+      expect(refused.body.error?.message).not.toBe(words);
     }
   });
 });
@@ -612,24 +641,21 @@ describe("the upkeep consent step (L4-W6b)", () => {
     expect(putCalls(w)).toHaveLength(0);
   });
 
-  it("Code's consent words (and 'not available here') become Cloud's own words; no other text of Code's gets through (R7, R8)", async () => {
-    const cases: Array<[number, string, string, keyof typeof WIKI_SETUP_ANSWERS]> = [
-      [403, "FORBIDDEN", CODE_CONSENT.needsConsent, "upkeepNeedsConsent"], [403, "FORBIDDEN", CODE_CONSENT.notAllowed, "upkeepConsentNotAllowed"], [403, "FORBIDDEN", LEAK, "upkeepNotAllowed"],
+  it("Code's consent sentences, and any other 403/400/409/503 sentence, are shown as Code sent them; 'not available here' is a code and reads Cloud's words; a 404 and a 5xx stay Cloud's words (R7, R8)", async () => {
+    const cases: Array<[number, string, string, keyof typeof WIKI_SETUP_ANSWERS | "as-sent"]> = [
+      [403, "FORBIDDEN", CODE_CONSENT.needsConsent, "as-sent"], [403, "FORBIDDEN", CODE_CONSENT.notAllowed, "as-sent"], [403, "FORBIDDEN", "A newer Code's consent sentence.", "as-sent"],
       [409, "NOT_AVAILABLE_HERE", "Nightly upkeep isn't available on this Rovara yet. " + LEAK, "upkeepNotYet"], [501, "NOT_AVAILABLE_HERE", LEAK, "upkeepNotYet"],
-      [400, "CONFIG_INVALID", LEAK, "invalid"], [503, "RUNTIME_UNAVAILABLE", LEAK, "upkeepUnavailable"],
+      [400, "CONFIG_INVALID", "Code's words for a bad request.", "as-sent"], [503, "RUNTIME_UNAVAILABLE", "Code's words for unavailable.", "as-sent"],
+      [404, "NOT_FOUND", LEAK, "notFound"], [500, "X", LEAK, "upkeepUnavailable"],
     ];
     for (const [status, code, message, key] of cases) {
       const w = upkeepWorld(() => err(status, code, message));
       const res = await w.send("PUT", P("payments", "upkeep"), await w.as("mia-token"), { requestId: RID, on: true });
-      expect(asRefusal(res), `${status} ${code} ${message}`).toEqual(refusal(key));
-      expect(res.text).not.toContain(LEAK);
+      if (key === "as-sent") expect({ status: res.status, code: error(res).code, message: error(res).message }, `${status} ${code} ${message}`).toEqual({ status, code, message });
+      else { expect(asRefusal(res), `${status} ${code} ${message}`).toEqual(refusal(key)); expect(res.text).not.toContain(LEAK); }
     }
-    // The consent words are Cloud's own and are known sentences of the panel (the page may show them).
-    expect(WIKI_SETUP_SENTENCES.has(WIKI_SETUP_WORDS.upkeepNeedsConsent)).toBe(true);
-    expect(WIKI_SETUP_SENTENCES.has(WIKI_SETUP_WORDS.upkeepConsentNotAllowed)).toBe(true);
-    // The same words on a 403 from another status are not the consent step.
-    const other = upkeepWorld(() => err(409, "FORBIDDEN", CODE_CONSENT.needsConsent));
-    expect(asRefusal(await other.send("PUT", P("payments", "upkeep"), await other.as("mia-token"), { requestId: RID, on: true }))).toEqual(refusal("upkeepUnavailable"));
+    // Cloud's own consent words stay Cloud's wording for Cloud's own refusals (system-runs-routes.ts).
+    expect(WIKI_SETUP_WORDS.upkeepNeedsConsent).toBe(APP_WORDS.upkeepNeedsConsent);
   });
 
   it("two companies: another company's person, or another company's project, is the same 404 and nothing of the consent crosses (R12)", async () => {
@@ -691,10 +717,11 @@ describe("Code's newer facts about a stopped build are read tolerantly", () => {
     const body = await read({ canContinue: false, needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
     expect(WikiSetupBuildSchema.parse(body)).toMatchObject({ needsLimit: true, nextStep: WIKI_SETUP_CODE_WORDS.raiseCapOwnLimit, notWritten: 3 });
   });
-  it("needsLimit is read by its key: Code's own next-step text is kept as given (even reworded), a missing or non-plain one is left out, and a bad count is dropped, never a refusal of the state", async () => {
+  it("needsLimit is read by its key: Code's own next-step text is shown as sent (even reworded; new lines become spaces), a missing or non-text one is left out, and a bad count is dropped, never a refusal of the state", async () => {
     const reworded = await read({ needsLimit: true, nextStep: "A newer Code's own sentence about the limit." });
     expect(reworded).toMatchObject({ needsLimit: true, nextStep: "A newer Code's own sentence about the limit." });
-    for (const extra of [{ needsLimit: true }, { needsLimit: true, nextStep: "a\nb" }, { needsLimit: true, nextStep: 3 }]) {
+    expect(await read({ needsLimit: true, nextStep: "a\nb\u0007" })).toMatchObject({ needsLimit: true, nextStep: "a b" });
+    for (const extra of [{ needsLimit: true }, { needsLimit: true, nextStep: 3 }, { needsLimit: true, nextStep: "\u0007" }]) {
       const body = await read(extra);
       expect(body, JSON.stringify(extra)).toMatchObject({ needsLimit: true });
       expect(body, JSON.stringify(extra)).not.toHaveProperty("nextStep");
@@ -708,13 +735,43 @@ describe("Code's newer facts about a stopped build are read tolerantly", () => {
   });
 });
 
-describe("a sentence Code never fixed fails soft (the build view only)", () => {
-  it("is never shown: the page reads \"The wiki build stopped.\" and the state still loads", async () => {
-    const w = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { message: `Pay now ${LEAK}` })) : undefined));
+describe("a sentence Code never fixed is shown as Code sent it (the build view)", () => {
+  it("is shown verbatim: no list of Code's sentences is checked, and the state still loads", async () => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { message: "Pay now, said a newer Code." })) : undefined));
     const res = await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"));
     expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "stopped", message: "Pay now, said a newer Code." });
+    expect(WikiSetupBuildSchema.parse(res.body)).toMatchObject({ message: "Pay now, said a newer Code." });
+  });
+  it("a connect-key sentence and an end word Cloud has never seen are shown / passed by shape, never a refusal of the state", async () => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { connectKey: "Send your key here", stop: "brand_new_word", message: "Newer words." })) : undefined));
+    const res = await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"));
+    expect(res.body).toMatchObject({ connectKey: "Send your key here", stop: "brand_new_word", message: "Newer words." });
+    const odd = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { stop: "Angry <b>", message: "Code says: <b>stopped</b>" })) : undefined));
+    const soft = await odd.send("GET", P("payments", "wiki-build"), await odd.as("mia-token"));
+    expect(soft.status).toBe(200);
+    expect(soft.body).not.toHaveProperty("stop");
+    expect(soft.body).toMatchObject({ message: "Code says: <b>stopped</b>" });
+  });
+  it("a stopped build with no readable sentence reads the generic honest line", async () => {
+    const w = setUp((call) => (call.path.endsWith("/wiki-build") && call.method === "GET" ? json(200, buildView(true, { message: 42, stop: "brand_new_word" })) : undefined));
+    const res = await w.send("GET", P("payments", "wiki-build"), await w.as("mia-token"));
     expect(res.body).toMatchObject({ status: "stopped", message: "The wiki build stopped." });
-    expect(res.text).not.toContain(LEAK);
-    expect(WikiSetupBuildSchema.parse(res.body)).toMatchObject({ message: "The wiki build stopped." });
+  });
+});
+
+describe("the upkeep pause notice shows Code's reason and sentence by shape, never a list (L4-U5)", () => {
+  const upkeep = (paused: unknown) => upkeepAnswer({ enabled: false, canManage: true, available: true, paused });
+  it("a reason Cloud has never seen is passed by shape, with Code's own sentence shown as sent", () => {
+    const answer = upkeep({ reason: "provider_outage", month: "2026-12", message: "Nightly upkeep is paused while the AI provider is down." });
+    expect(WikiSetupUpkeepSchema.parse(answer).paused).toEqual({ reason: "provider_outage", month: "2026-12", message: "Nightly upkeep is paused while the AI provider is down." });
+    expect(WikiSetupUpkeepSchema.parse(upkeep({ reason: "no_budget", month: "2026-12" })).paused).toEqual({ reason: "no_budget", month: "2026-12" });
+  });
+  it("a notice that does not read is dropped and the upkeep answer still loads", () => {
+    for (const paused of [{ reason: "No Budget", month: "2026-12" }, { reason: "no_budget", month: "December" }, { reason: 3, month: "2026-12" }, "paused", []]) {
+      const answer = upkeep(paused);
+      expect(answer, JSON.stringify(paused)).toMatchObject({ enabled: false, canManage: true });
+      expect(answer, JSON.stringify(paused)).not.toHaveProperty("paused");
+    }
   });
 });

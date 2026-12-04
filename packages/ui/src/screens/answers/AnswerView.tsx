@@ -5,7 +5,7 @@ import { useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "../session/TaskActionNotice.js";
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ANSWER_WORDS, NOT_RIGHT_WORDS, type AnswerCitation, type AnswerResponse } from "@agentx/contracts/web";
+import { NOT_RIGHT_WORDS, type AnswerCitation, type AnswerResponse } from "@agentx/contracts/web";
 import { createAnswersApi } from "../../api/answers.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -53,13 +53,13 @@ function NotRight({ project, answerId }: { project: string; answerId: string }) 
 
 /**
  * One answer, the same words as everywhere else (answer first, proof one click away, no machinery): 2 to 5 sentences with small numbered source marks, one honesty line, up to four sources and one wiki page link,
- * a fold with all of them, and at most one fixed button. "Not set up" says so in fixed words and offers nothing to press. No cost, no confidence, no model name. The text is plain text, never markup.
+ * a fold with all of them, and at most one fixed button. "Not set up" says so (Code's words as sent) and offers nothing to press. No cost, no confidence, no model name. The text is plain text, never markup.
  */
 export function AnswerView({ project, answer, repositories, onStart, starting, noAnswerChip = false }: {
   project: string; answer: AnswerResponse; repositories: ReadonlyArray<{ name?: string | undefined; fullName: string }>;
   /** Present only when this person may start work: the one "Start a Quick task" button. Absent: no button at all (never a dead one). */
   onStart?: (() => void) | undefined; starting?: boolean;
-  /** A retained answer whose text is the fixed "I don't know": the same chip a fresh not_found answer gets. */
+  /** A retained answer that Code kept as "no answer" (see AnswerBox: an entry with no sources): the same chip a fresh not_found answer gets. */
   noAnswerChip?: boolean;
 }) {
   const sourcePrefix = useId() + "-answer-source-";
@@ -84,7 +84,7 @@ export function AnswerView({ project, answer, repositories, onStart, starting, n
         {answer.wikiPages.length > 0 && <p>{A.WIKI}: {answer.wikiPages.map((one, index) => <span key={one.pageId}>{index > 0 && ", "}{wikiLink(one.pageId, one.title)}</span>)}</p>}
         {answer.unconfirmed.length > 0 && <div><p className="rv-muted">{A.NOT_CONFIRMED_NOTE}</p><ul>{answer.unconfirmed.map((one, index) => <li key={index}><VisibleText text={one} /></li>)}</ul></div>}
       </details>}
-      {onStart !== undefined && answer.action !== undefined && answer.outcome !== "not_set_up" && <Button variant="primary" busy={starting === true} disabled={starting === true} onClick={onStart} data-testid="answer-start-task">{ANSWER_WORDS.taskButton}</Button>}
+      {onStart !== undefined && answer.action !== undefined && answer.outcome !== "not_set_up" && <Button variant="primary" busy={starting === true} disabled={starting === true} onClick={onStart} data-testid="answer-start-task"><VisibleText text={answer.action.label} /></Button>}
       {answer.answerId !== undefined && answer.outcome !== "not_set_up" && <NotRight key={answer.answerId} project={project} answerId={answer.answerId} />}
     </div>
   );

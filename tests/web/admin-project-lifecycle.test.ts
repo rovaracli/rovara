@@ -125,14 +125,14 @@ for (const [what, response, sentence] of [
   });
 }
 
-it("never shows a refusal's text that isn't one of Cloud's fixed sentences", async () => {
+it("shows a refusal's sentence as the server sent it (Code's own words, as plain text)", async () => {
   const f = mount({ post: () => refuse(403, "FORBIDDEN", "SENSITIVE detail from somewhere") });
   try {
     await openArchive();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Archive project" }));
     await screen.findByText("This submission was refused. No new archive was recorded by this submission.");
-    expect(document.body.textContent).not.toContain("SENSITIVE");
+    expect(document.body.textContent).toContain("SENSITIVE detail from somewhere");
   } finally { f.close(); }
 });
 

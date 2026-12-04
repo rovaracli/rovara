@@ -1,10 +1,11 @@
 // Guided onboarding PR 9: the project checklist's one read and its "Set up later" change (Code #841 through Cloud). Code decides every row from real state
 // and who may set a row aside; this client only asks. Refusals are shown in the app's fixed words (fixedSetupWords), never other text.
 import { useMemo } from "react";
-import { ProjectOverviewProjectSchema, ProjectSetupChecklistSchema, ProjectSetupSkipBodySchema, ProjectSetupSkipResponseSchema, SETUP_CHECKLIST_SENTENCES, type ProjectSetupChecklist, type SetupSkippableRow } from "@agentx/contracts/web";
+import { ProjectOverviewProjectSchema, ProjectSetupChecklistSchema, ProjectSetupSkipBodySchema, ProjectSetupSkipResponseSchema, type ProjectSetupChecklist, type SetupSkippableRow } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
+import { serverWords } from "./server-words.js";
 
 export function createSetupChecklistApi(host: AppHost) {
  const api = createApiClient(host);
@@ -17,10 +18,8 @@ export function createSetupChecklistApi(host: AppHost) {
 export function useSetupChecklistApi() { const host = useAppHost(); return useMemo(() => createSetupChecklistApi(host), [host]); }
 export const setupChecklistKey = (project: string) => ["setup-checklist", project] as const;
 
-/** A refusal's words when they are one of Cloud's fixed checklist sentences, else the fallback (never the server's other text). */
-export function fixedSetupWords(error: unknown, fallback: string): string {
- return error instanceof ApiError && SETUP_CHECKLIST_SENTENCES.has(error.message) ? error.message : fallback;
-}
+/** A refusal's words as the server sent them (Code's own sentence, or Cloud's), as plain text; the fallback when there are none. */
+export function fixedSetupWords(error: unknown, fallback: string): string { return serverWords(error, fallback); }
 /** Cloud says the checklist is not on this Rovara's Code yet (or the project is gone): the page shows no checklist at all. */
 export const checklistAbsent = (error: unknown) => error instanceof ApiError && (error.code === "NOT_ON_CODE_YET" || error.status === 404);
 

@@ -242,27 +242,25 @@ describe("Rename, Merge into and Mark done", () => {
     expect((await w.post(ACTION("..%2F..%2Fx", "rename"), "ada-token", { name: "x" })).status).toBe(501);
     expect(w.posts()).toHaveLength(0);
   });
-  it("passes Code's fixed refusals on as Cloud's own fixed words, each in its own sentence", async () => {
-    const table: Array<[string, { status: number; body: unknown }]> = [
-      [CODE_WORDS.taken, ACTION_WORDS.nameTaken], [CODE_WORDS.limit, ACTION_WORDS.limit], [CODE_WORDS.isDone, ACTION_WORDS.isDone],
-      [CODE_WORDS.cannotMerge, ACTION_WORDS.cannotMerge], [CODE_WORDS.conflict, ACTION_WORDS.conflict],
-    ];
-    for (const [codeSentence, words] of table) {
+  it("shows Code's own refusal sentences as sent, with Code's status, whatever they say (no list of sentences is matched)", async () => {
+    for (const codeSentence of [CODE_WORDS.taken, CODE_WORDS.limit, CODE_WORDS.isDone, CODE_WORDS.cannotMerge, CODE_WORDS.conflict, "A sentence only a newer Code knows."]) {
       const w = world({ respond: () => json(400, { error: { code: "CONFIG_INVALID", message: codeSentence } }) });
       const answer = await w.post(ACTION(F1, "rename"), "ada-token", { name: "Again" });
-      expect([answer.status, answer.body]).toEqual([words.status, words.body]);
+      expect([answer.status, answer.body]).toEqual([400, { error: { code: "CONFIG_INVALID", message: codeSentence } }]);
     }
   });
-  it("words Code's other refusals in fixed words and never echoes what Code said", async () => {
+  it("shows Code's 400/403 sentences as sent but words a 404, a 501 and a 5xx in fixed words and never echoes what Code said there", async () => {
     const leaky = "leaky detail about org_globex and a stack at /srv/code.js";
     const cases: Array<[Response, number, unknown]> = [
-      [json(400, { error: { code: "CONFIG_INVALID", message: leaky } }), ACTION_WORDS.refused.status, ACTION_WORDS.refused.body],
-      [json(403, { error: { code: "FORBIDDEN", message: leaky } }), 403, ACTION_WORDS.notAdmin.body],
+      [json(400, { error: { code: "CONFIG_INVALID", message: "" } }), ACTION_WORDS.refused.status, ACTION_WORDS.refused.body],
+      [json(403, { error: { code: "FORBIDDEN", message: "\u0007" } }), 403, ACTION_WORDS.notAdmin.body],
+      [json(404, { error: { code: "NOT_FOUND", message: leaky } }), 501, ACTION_WORDS.notConnected.body],
       [json(404, { error: { code: "NOT_FOUND", message: CODE_WORDS.notFound } }), 404, REPORT_WORDS.notFound.body],
       [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), 501, ACTION_WORDS.notConnected.body],
       [json(501, { error: { code: "NOT_ON_CODE_YET", message: leaky } }), 501, ACTION_WORDS.notConnected.body],
       [json(500, { error: { code: "X", message: leaky } }), 503, ACTION_WORDS.unavailable.body],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: leaky } }), 503, ACTION_WORDS.unavailable.body],
+      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "" } }), 503, ACTION_WORDS.unavailable.body],
+      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Code says: busy right now." } }), 503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Code says: busy right now." } }],
       [json(429, { error: { code: "X", message: leaky } }), 503, ACTION_WORDS.unavailable.body],
     ];
     for (const [response, status, body] of cases) {
@@ -303,14 +301,14 @@ describe("Move to feature", () => {
     const first = await w.post(MOVE(uuidOf(2)), "grace-token", { feature: F1 });
     expect([first.status, first.body.task.feature.source]).toEqual([200, "chosen"]);
     const again = await w.post(MOVE(uuidOf(2)), "grace-token", { feature: F2 });
-    expect([again.status, again.body]).toEqual([ACTION_WORDS.needsMaintainer.status, ACTION_WORDS.needsMaintainer.body]);
+    expect([again.status, again.body]).toEqual([403, { error: { code: "FORBIDDEN", message: CODE_WORDS.needsMaintainer } }]);
     // Not hers, so Code says it does not exist.
     const notHers = await w.post(MOVE(uuidOf(3)), "grace-token", { feature: F1 });
     expect([notHers.status, notHers.body]).toEqual([ACTION_WORDS.taskGone.status, ACTION_WORDS.taskGone.body]);
   });
   it("words a move into a done feature, and a feature that is gone, in fixed words", async () => {
     const w = world();
-    expect((await w.post(MOVE(uuidOf(3)), "ada-token", { feature: FDONE })).body).toEqual(ACTION_WORDS.isDone.body);
+    expect((await w.post(MOVE(uuidOf(3)), "ada-token", { feature: FDONE })).body).toEqual({ error: { code: "CONFIG_INVALID", message: CODE_WORDS.isDone } });
     expect((await w.post(MOVE(uuidOf(3)), "ada-token", { feature: FT("9") })).body).toEqual(REPORT_WORDS.notFound.body);
   });
   it("refuses a body that is not exactly one feature id or null, and a path that is not a task id, without asking Code", async () => {
@@ -331,13 +329,21 @@ describe("Move to feature", () => {
 describe("when Code's own access check fails", () => {
   const routes: Array<[string, unknown]> = [[NEW, { name: "Mine" }], [ACTION(F1, "rename"), { name: "x" }], [ACTION(F1, "merge"), { into: F2 }], [ACTION(F1, "state"), { state: "done" }], [MOVE(uuidOf(3)), { feature: F1 }]];
   const leaky = "leaky access detail about org_globex at /srv/code.js";
-  it("words it in fixed sentences on every route, never what Code said, and changes nothing", async () => {
-    for (const [status, words] of [[403, ACTION_WORDS.notAdmin], [500, ACTION_WORDS.unavailable], [503, ACTION_WORDS.unavailable], [404, ACTION_WORDS.notConnected]] as const) {
+  it("shows a 403/503 sentence as Code sent it, words a 404 and a 5xx in fixed sentences (never what Code said there), and changes nothing", async () => {
+    for (const [status, words] of [[500, ACTION_WORDS.unavailable], [404, ACTION_WORDS.notConnected]] as const) {
       const w = world({ access: () => json(status, { error: { code: "X", message: leaky } }) });
       for (const [path, body] of routes) {
         const answer = await w.post(path, "ada-token", body);
         expect([path, answer.status, answer.body]).toEqual([path, words.status, words.body]);
         expect(answer.text).not.toMatch(/leaky|globex|srv/u);
+      }
+      expect(w.posts()).toHaveLength(0);
+    }
+    for (const [status, code] of [[403, "FORBIDDEN"], [503, "RUNTIME_UNAVAILABLE"]] as const) {
+      const w = world({ access: () => json(status, { error: { code, message: "Code's own words for this refusal." } }) });
+      for (const [path, body] of routes) {
+        const answer = await w.post(path, "ada-token", body);
+        expect([path, answer.status, answer.body]).toEqual([path, status, { error: { code, message: "Code's own words for this refusal." } }]);
       }
       expect(w.posts()).toHaveLength(0);
     }
@@ -352,10 +358,10 @@ describe("answers Code gives that Cloud cannot trust", () => {
       expect([answer.status, answer.body]).toEqual([ACTION_WORDS.unreadable.status, ACTION_WORDS.unreadable.body]);
     }
   });
-  it("words Code's 409 as one fixed sentence", async () => {
+  it("shows Code's 409 sentence as sent", async () => {
     const w = world({ respond: () => json(409, { error: { code: "CONFIG_INVALID", message: CODE_WORDS.conflict } }) });
     const answer = await w.post(ACTION(F1, "rename"), "ada-token", { name: "Again" });
-    expect([answer.status, answer.body]).toEqual([ACTION_WORDS.conflict.status, ACTION_WORDS.conflict.body]);
+    expect([answer.status, answer.body]).toEqual([409, { error: { code: "CONFIG_INVALID", message: CODE_WORDS.conflict } }]);
   });
 });
 

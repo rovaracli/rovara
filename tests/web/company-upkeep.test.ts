@@ -20,7 +20,7 @@ import { expectNoAxeViolations } from "./support/axe.js";
 
 const me = "a".repeat(64);
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
-const LEAK = "SENSITIVE-SERVER-DETAIL";
+const SAID = "Words from the server, shown as sent.";
 const PATH = "/v1/app/company/system-runs";
 const RID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const err = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
@@ -125,18 +125,17 @@ describe("Nightly upkeep for the company, on Company settings", () => {
   });
 
   // MUTANT W4 and W5.
-  it("a failure shows only a fixed sentence, keeps the confirm, and the retry sends the SAME request id", async () => {
+  it("a failure shows the server's sentence as sent, keeps the confirm, and the retry sends the SAME request id", async () => {
     let fail = true, allowed = true;
     const f = mount("owner", (r) => {
       if (r.method !== "PUT") return view(allowed);
-      if (fail) return err(503, "RUNTIME_UNAVAILABLE", LEAK);
+      if (fail) return err(503, "RUNTIME_UNAVAILABLE", SAID);
       allowed = false;
       return view(false);
     });
     fireEvent.click(await screen.findByTestId("company-upkeep-withdraw"));
     fireEvent.click(await screen.findByTestId("company-upkeep-yes"));
-    expect((await screen.findByTestId("company-upkeep-error")).textContent).toBe("That could not be done just now. Try again.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByTestId("company-upkeep-error")).textContent).toBe(SAID);
     expect(screen.getByTestId("company-upkeep-confirm")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByTestId("company-upkeep-yes"));
