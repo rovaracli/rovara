@@ -296,9 +296,10 @@ describe("Add to Slack: start (POST /v1/app/slack/install)", () => {
     const cases: Array<[Response, string]> = [
       [respond(404, { error: { code: "NOT_FOUND", message: "route not found" } }), SLACK_WORDS.notAvailable],
       [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: SLACK_WORDS.notSetUp } }), SLACK_WORDS.notSetUp],
-      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "arn:aws:secret boom" } }), SLACK_WORDS.unavailable],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } }), "A sentence only a newer Code knows."],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE" } }), SLACK_WORDS.unavailable],
       [respond(500, { error: { code: "X", message: "stack trace" } }), SLACK_WORDS.unavailable],
-      [respond(400, { error: { code: "CONFIG_INVALID", message: "echo <script>" } }), SLACK_WORDS.unavailable],
+      [respond(400, { error: { code: "CONFIG_INVALID", message: "echo <script>" } }), "echo <script>"],
     ];
     for (const [response, words] of cases) {
       w.overrides.set("POST /v1/dev/company/slack/install", () => response.clone());
@@ -632,9 +633,11 @@ describe("the Slack channel picker and a project's channel", () => {
     expect((await w.api(max, "PUT", "/projects/web/slack/channel", { channelId: "CWEB00001" })).body).toEqual({ error: { code: "FORBIDDEN", message: SLACK_WORDS.linkNotAllowed } });
     expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CNOTOURS1" })).body).toEqual({ error: { code: "SLACK_CHANNEL_REFUSED", message: SLACK_WORDS.channelShared } });
     for (const [response, words] of [
-      [respond(409, { error: { code: "SLACK_CHANNEL_REFUSED", message: "<b>other</b>" } }), SLACK_WORDS.channelRefused],
+      [respond(409, { error: { code: "SLACK_CHANNEL_REFUSED", message: "<b>other</b>" } }), "<b>other</b>"],
+      [respond(409, { error: { code: "SLACK_CHANNEL_REFUSED" } }), SLACK_WORDS.channelRefused],
       [respond(409, { error: { code: "SLACK_NOT_CONNECTED", message: SLACK_WORDS.channelNoToken } }), SLACK_WORDS.channelNoToken],
-      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "xoxb-1" } }), SLACK_WORDS.channelUnavailable],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } }), "A sentence only a newer Code knows."],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE" } }), SLACK_WORDS.channelUnavailable],
       [respond(200, { status: "linked", channel: { id: "CWEB00001", name: "<script>", isPrivate: false }, alreadyLinked: false, replaced: [] }), SLACK_WORDS.channelUnavailable],
     ] as const) {
       w.overrides.set("PUT /v1/dev/company/slack/projects/web/channel", () => response.clone());
@@ -649,7 +652,7 @@ describe("the Slack channel picker and a project's channel", () => {
     const PUT = "PUT /v1/dev/company/slack/projects/web/channel";
     w.overrides.set("GET /v1/dev/company/slack/channels", () => respond(200, { workspace: { teamId: "TNOVA1" }, channels: [{ id: "CSHARED01", name: "partners", isPrivate: false, shared: true }, { id: "CWEB00001", name: "web-dev", isPrivate: false, shared: false, junk: 1 }] }));
     expect((await w.api(nova, "GET", "/slack/channels?project=web")).body).toEqual({ channels: [{ id: "CSHARED01", name: "partners", isPrivate: false, shared: true }, { id: "CWEB00001", name: "web-dev", isPrivate: false }] });
-    // Without the confirm, Code's refusal is said in Cloud's fixed words (never Code's message).
+    // Without the confirm, the shared-channel confirm code is answered in Cloud's fixed words (the page keys off the code).
     w.overrides.set(PUT, () => respond(409, { error: { code: "SLACK_CHANNEL_SHARED_CONFIRM", message: "<b>Code's text</b>" } }));
     expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CSHARED01" })).body).toEqual({ error: { code: "SLACK_CHANNEL_SHARED_CONFIRM", message: SLACK_WORDS.sharedConfirm } });
     // With the confirm: sent through as `confirmShared: true`; the answer says it was shared.
@@ -658,6 +661,9 @@ describe("the Slack channel picker and a project's channel", () => {
     expect(w.codeCalls("/v1/dev/company/slack/projects/web/channel").map((c) => c.body).filter(Boolean).at(-1)).toEqual({ channelId: "CSHARED01", confirmShared: true });
     // A project admin who may not confirm: Code's 403 on a confirm is the company owner/admin rule.
     w.overrides.set(PUT, () => respond(403, { error: { code: "FORBIDDEN", message: "whatever" } }));
+    expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CSHARED01", confirmShared: true })).body).toEqual({ error: { code: "FORBIDDEN", message: "whatever" } });
+    expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CSHARED01" })).body).toEqual({ error: { code: "FORBIDDEN", message: "whatever" } });
+    w.overrides.set(PUT, () => respond(403, { error: { code: "FORBIDDEN" } }));
     expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CSHARED01", confirmShared: true })).body).toEqual({ error: { code: "FORBIDDEN", message: SLACK_WORDS.sharedAdminOnly } });
     expect((await w.api(nova, "PUT", "/projects/web/slack/channel", { channelId: "CSHARED01" })).body).toEqual({ error: { code: "FORBIDDEN", message: SLACK_WORDS.linkNotAllowed } });
     // Nothing but `true` confirms, and no other member passes.

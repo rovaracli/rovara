@@ -4,9 +4,9 @@
 // fixed sentences reaches the app. Mutants are listed in the PR body with the test that kills each.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
-import { EVAL_CHECK_ANSWERS, EVAL_CHECK_CODE_WORDS, EVAL_CHECK_LIMITS as SERVER_LIMITS, EVAL_CHECK_WORDS as SERVER_WORDS, evalCheckAnswer, evalCheckBody } from "../../packages/cloud-server/src/eval-check-routes.js";
+import { EVAL_CHECK_LIMITS as SERVER_LIMITS, EVAL_CHECK_WORDS as SERVER_WORDS, evalCheckAnswer, evalCheckBody } from "../../packages/cloud-server/src/eval-check-routes.js";
 import { APP_ROUTES } from "../../packages/contracts/src/code-contract-v0.js";
-import { EVAL_CHECK_LIMITS, EVAL_CHECK_SENTENCES, EvalCheckSetBodySchema, EvalCheckViewSchema } from "../../packages/contracts/src/eval-check-web.js";
+import { EVAL_CHECK_LIMITS, EvalCheckSetBodySchema, EvalCheckViewSchema } from "../../packages/contracts/src/eval-check-web.js";
 
 const CODE = "https://code.example.test";
 const ADA = "a".repeat(64), PAM = "b".repeat(64), DEV = "c".repeat(64);
@@ -169,7 +169,7 @@ describe("the confirm", () => {
   });
 });
 
-describe("Code's refusals reach the app in fixed words", () => {
+describe("Code's refusals reach the app: Code's own sentence for a 400/403/503, Cloud's fixed words for the rest", () => {
   const refuse = (status: number, code: string, message: string) => () => json(status, { error: { code, message } });
   it("Code's unknown-route 404 is 501 NOT_ON_CODE_YET; any other 404 is the project's; both for the read and the confirm", async () => {
     const yet = setUp(() => json(404, NO_ROUTE));
@@ -177,21 +177,25 @@ describe("Code's refusals reach the app in fixed words", () => {
     const gone = setUp(refuse(404, "NOT_FOUND", "project not found"));
     expect(await gone.send("GET", WEB(), await admin(gone))).toMatchObject({ status: 404, body: { error: { code: "NOT_FOUND", message: SERVER_WORDS.notFound } } });
   });
-  it("Code's 403 is Cloud's own fixed words, whatever Code said", async () => {
-    const w = setUp(refuse(403, "FORBIDDEN", "Code says: SECRET-DETAIL"));
-    const answered = await w.send("PUT", WEB(), await admin(w), CHOOSE);
+  it("Code's 403 sentence is shown as sent with a 403; a 403 with no readable sentence is Cloud's own fixed words", async () => {
+    const w = setUp(refuse(403, "FORBIDDEN", "Code says: only the owner may do this."));
+    expect(await w.send("PUT", WEB(), await admin(w), CHOOSE)).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: "Code says: only the owner may do this." } } });
+    const bare = setUp(() => json(403, { error: { code: "FORBIDDEN" } }));
+    expect(await bare.send("PUT", WEB(), await admin(bare), CHOOSE)).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: SERVER_WORDS.notAllowed } } });
+    const stepUp = setUp(refuse(403, "REAUTH_REQUIRED", "SECRET-DETAIL"));
+    const answered = await stepUp.send("PUT", WEB(), await admin(stepUp), CHOOSE);
     expect(answered).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: SERVER_WORDS.notAllowed } } });
     expect(answered.text).not.toContain("SECRET-DETAIL");
   });
-  it("Code's two fixed sentences are passed on exactly; any other 400 or 503 is Cloud's own sentence", async () => {
-    const proposed = setUp(refuse(400, "CONFIG_INVALID", EVAL_CHECK_CODE_WORDS.notProposed));
-    expect(await proposed.send("PUT", WEB(), await admin(proposed), CHOOSE)).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: EVAL_CHECK_CODE_WORDS.notProposed } } });
-    const cannot = setUp(refuse(503, "RUNTIME_UNAVAILABLE", EVAL_CHECK_CODE_WORDS.cannotRead));
-    expect(await cannot.send("PUT", WEB(), await admin(cannot), CHOOSE)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: EVAL_CHECK_CODE_WORDS.cannotRead } } });
-    const other400 = setUp(refuse(400, "CONFIG_INVALID", "SECRET-DETAIL"));
-    const a = await other400.send("PUT", WEB(), await admin(other400), CHOOSE);
-    expect(a).toMatchObject({ status: 400, body: { error: { message: SERVER_WORDS.invalid } } });
-    expect(a.text).not.toContain("SECRET-DETAIL");
+  it("Code's own 400 and 503 sentences are shown as sent, whatever they say; the audit 503 and a 500 stay Cloud's fixed words", async () => {
+    const proposed = setUp(refuse(400, "CONFIG_INVALID", "That is not a check Rovara found in your workflow files. Open the setup again to see the list."));
+    expect(await proposed.send("PUT", WEB(), await admin(proposed), CHOOSE)).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "That is not a check Rovara found in your workflow files. Open the setup again to see the list." } } });
+    const cannot = setUp(refuse(503, "RUNTIME_UNAVAILABLE", "A sentence only a newer Code knows."));
+    expect(await cannot.send("PUT", WEB(), await admin(cannot), CHOOSE)).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } } });
+    const other400 = setUp(refuse(400, "CONFIG_INVALID", "<b>Careful</b>\nnow"));
+    expect(await other400.send("PUT", WEB(), await admin(other400), CHOOSE)).toMatchObject({ status: 400, body: { error: { message: "<b>Careful</b> now" } } });
+    const noSentence = setUp(() => json(400, { error: { code: "CONFIG_INVALID" } }));
+    expect(await noSentence.send("PUT", WEB(), await admin(noSentence), CHOOSE)).toMatchObject({ status: 400, body: { error: { message: SERVER_WORDS.invalid } } });
     const audit = setUp(refuse(503, "AUDIT_UNAVAILABLE", "SECRET-DETAIL"));
     expect(await audit.send("PUT", WEB(), await admin(audit), CHOOSE)).toMatchObject({ status: 503, body: { error: { code: "AUDIT_UNAVAILABLE", message: SERVER_WORDS.auditUnavailable } } });
     const boom = setUp(refuse(500, "INTERNAL", "SECRET-DETAIL"));
@@ -205,9 +209,6 @@ describe("the words and limits are the web contract's", () => {
   it("the server repeats the contract's limits and sentence, so a change of one is a change of both", () => {
     expect(SERVER_LIMITS).toEqual(EVAL_CHECK_LIMITS);
     expect(SERVER_WORDS.explanation).toBe("Rovara shows this check's result on its pull requests.");
-    // Every fixed refusal the server can give is one the page is willing to show, and the page shows no other.
-    for (const answer of [EVAL_CHECK_ANSWERS.notAllowed, EVAL_CHECK_ANSWERS.notProposed, EVAL_CHECK_ANSWERS.cannotRead, EVAL_CHECK_ANSWERS.auditUnavailable, EVAL_CHECK_ANSWERS.unavailable, EVAL_CHECK_ANSWERS.notFound]) expect(EVAL_CHECK_SENTENCES.has((answer.body as { error: { message: string } }).error.message), JSON.stringify(answer)).toBe(true);
-    expect(EVAL_CHECK_SENTENCES.size).toBe(6);
     expect(EvalCheckSetBodySchema.safeParse(CHOOSE).success).toBe(true);
     expect(EvalCheckSetBodySchema.safeParse(NONE).success).toBe(true);
     expect(EvalCheckSetBodySchema.safeParse({ ...CHOOSE, extra: 1 }).success).toBe(false);

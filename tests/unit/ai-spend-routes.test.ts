@@ -159,7 +159,7 @@ describe("the company's AI model", () => {
     expect((await w.send("GET", ENGINE, bea)).body).toEqual({ model: INSTALL_MODEL, source: "install", offered: OFFERED[B], preselect: INSTALL_MODEL, canChange: true });
     // B's admin can't pick A's model: B's own list decides at Code.
     const other = await w.send("PUT", ENGINE, bea, { model: "claude-sonnet-4-5" });
-    expect(other).toMatchObject({ status: 400, body: { error: { code: "MODEL_NOT_OFFERED", message: AI_SPEND_WORDS.notOffered } } });
+    expect(other).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "That model isn't offered to this company now. Pick one from the list." } } });
     expect(w.models.get(A)).toBe("claude-sonnet-4-5");
     expect(w.models.has(B)).toBe(false);
   });
@@ -178,23 +178,26 @@ describe("the company's AI model", () => {
     expect(w.codeCalls(CODE_ENGINE, "PUT")[0]!.body).toEqual({ model: null });
   });
 
-  it("Code's refusals and failures become fixed sentences; nothing of Code's text leaks", async () => {
-    const cases: Array<[Response, unknown]> = [
-      [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), AI_SPEND_ANSWERS.notYet.body],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment." } }), AI_SPEND_ANSWERS.listUnreadable.body],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), AI_SPEND_ANSWERS.unavailable.body],
-      [json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), AI_SPEND_ANSWERS.invalid.body],
-      [json(403, { error: { code: "FORBIDDEN", message: LEAK } }), AI_SPEND_ANSWERS.notAdmin.body],
-      [json(500, { error: { code: "X", message: LEAK } }), AI_SPEND_ANSWERS.unavailable.body],
-      [json(200, { model: LEAK, source: "company", offered: ["a"], preselect: LEAK }), AI_SPEND_ANSWERS.unavailable.body],
+  it("Code's 400/403/503 sentences are shown as sent; a 404 and a 5xx stay fixed sentences and nothing of Code's text leaks there", async () => {
+    const said = (code: string, message: string) => ({ error: { code, message } });
+    const cases: Array<[Response, unknown, boolean]> = [
+      [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), AI_SPEND_ANSWERS.notYet.body, false],
+      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment." } }), said("RUNTIME_UNAVAILABLE", "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment."), true],
+      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), said("RUNTIME_UNAVAILABLE", LEAK), true],
+      [json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), said("CONFIG_INVALID", LEAK), true],
+      [json(403, { error: { code: "FORBIDDEN", message: LEAK } }), said("FORBIDDEN", LEAK), true],
+      [json(403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }), AI_SPEND_ANSWERS.notAdmin.body, false],
+      [json(403, { error: { code: "FORBIDDEN" } }), AI_SPEND_ANSWERS.notAdmin.body, false],
+      [json(500, { error: { code: "X", message: LEAK } }), AI_SPEND_ANSWERS.unavailable.body, false],
+      [json(200, { model: LEAK, source: "company", offered: ["a"], preselect: LEAK }), AI_SPEND_ANSWERS.unavailable.body, false],
     ];
-    for (const [response, expected] of cases) {
+    for (const [response, expected, shown] of cases) {
       const w = setUp((call) => (call.path === CODE_ENGINE ? response.clone() : undefined));
       const ada = await w.as("ada");
       for (const method of ["GET", "PUT"]) {
         const r = await w.send(method, ENGINE, ada, method === "PUT" ? { model: "zai.glm-4.7" } : undefined);
         expect(r.body).toEqual(expected);
-        expect(r.text).not.toContain(LEAK);
+        if (!shown) expect(r.text).not.toContain(LEAK);
       }
     }
   });
@@ -287,8 +290,7 @@ describe("a project's per-task limit", () => {
     expect(w.codeCalls(CODE_SETTINGS)).toEqual([]);
     const ada = await w.as("ada", 10);
     const r = await w.send("PUT", LIMITS("payments"), ada, { expectedRevision: 2, perTaskUsd: 5 });
-    expect(r).toMatchObject({ status: 403, body: AI_SPEND_ANSWERS.projectNotAllowed.body });
-    expect(r.text).not.toContain(LEAK);
+    expect(r).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: `project administrator required ${LEAK}` } } });
     expect(w.settings.get("payments")!.revision).toBe(2);
     // Another company's admin: "not found", and nothing written.
     const bea = await w.as("bea", 10);
@@ -304,8 +306,8 @@ describe("a project's per-task limit", () => {
     expect((await w.send("PUT", LIMITS("payments"), pam, { expectedRevision: 1, perTaskUsd: 5 })).body).toEqual(AI_SPEND_ANSWERS.projectStale.body);
     expect(w.codeCalls(CODE_SETTINGS, "PUT")).toEqual([]);
     const above = await w.send("PUT", LIMITS("payments"), pam, { expectedRevision: 2, perTaskUsd: A_TASK_LIMIT_USD + 1 });
-    expect(above.body).toEqual(AI_SPEND_ANSWERS.projectAboveCompany.body);
-    // Code's 403 of any code (an old REAUTH_REQUIRED too) is "only this project's admins", never Code's words.
+    expect(above).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: "model_budget_usd: company limit cannot be crossed" } } });
+    // Code's 403 with a step-up code (an old REAUTH_REQUIRED) stays "only this project's admins": a sign-in or step-up code is never passed on.
     const odd = setUp((call) => (call.method === "PUT" && call.path.startsWith(CODE_SETTINGS) ? json(403, { error: { code: "REAUTH_REQUIRED", message: `${LEAK} step up` } }) : undefined));
     const old = await odd.send("PUT", LIMITS("payments"), await odd.as("pam"), { expectedRevision: 2, perTaskUsd: 5 });
     expect(old).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: AI_SPEND_WORDS.projectNotAllowed } } });
@@ -356,22 +358,22 @@ describe("a project's per-task limit", () => {
     const w = setUp();
     const ada = await w.as("ada", 10);
     const r = await w.send("PUT", LIMITS("payments"), ada, { expectedRevision: 2, perTaskUsd: null });
-    expect(r.body).toEqual(AI_SPEND_ANSWERS.projectNotAllowed.body);
+    expect(r.body).toEqual({ error: { code: "FORBIDDEN", message: `project administrator required ${LEAK}` } });
     expect(w.codeCalls(CODE_SETTINGS, "PUT")).toHaveLength(1);
   });
 
-  it("an unreadable Code answer and Code's failures are fixed sentences", async () => {
+  it("an unreadable Code answer is a fixed sentence; Code's 400 and 503 sentences are shown as sent", async () => {
     for (const [response, expected] of [
       [json(200, { revision: "x", overrides: {} }), AI_SPEND_ANSWERS.projectUnavailable.body],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), AI_SPEND_ANSWERS.projectUnavailable.body],
-      [json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), AI_SPEND_ANSWERS.projectInvalid.body],
+      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }],
+      [json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), { error: { code: "CONFIG_INVALID", message: LEAK } }],
+      [json(500, { error: { code: "X", message: LEAK } }), AI_SPEND_ANSWERS.projectUnavailable.body],
     ] as const) {
       const w = setUp((call) => (call.path.startsWith(CODE_SETTINGS) ? response.clone() : undefined));
       const pam = await w.as("pam", 10);
       for (const method of ["GET", "PUT"]) {
         const r = await w.send(method, LIMITS("payments"), pam, method === "PUT" ? { expectedRevision: 2, perTaskUsd: 5 } : undefined);
         expect(r.body).toEqual(expected);
-        expect(r.text).not.toContain(LEAK);
       }
     }
   });

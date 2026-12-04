@@ -30,13 +30,3 @@ export type EvalCheckView = z.infer<typeof EvalCheckViewSchema>;
 export const EvalCheckSetBodySchema = z.object({ requestId: z.string().uuid(), check: EvalCheckSchema.nullable() }).strict();
 export type EvalCheckSetBody = z.infer<typeof EvalCheckSetBodySchema>;
 
-/** The fixed sentences a refusal of this card is shown in (Cloud's own words and Code's two exact ones); the page shows no other text of a refusal. */
-export const EVAL_CHECK_SENTENCES_LIST = [
-  "Only company owners and admins, or this project's admins, can choose the eval check.",
-  "That is not a check Rovara found in your workflow files. Open the setup again to see the list.",
-  "Rovara could not read your workflow files just now, so it cannot confirm a check. Try again.",
-  "The record of this change could not be written, so nothing was done. Try again.",
-  "The eval check could not be read just now. Try again.",
-  "project not found",
-] as const;
-export const EVAL_CHECK_SENTENCES: ReadonlySet<string> = new Set(EVAL_CHECK_SENTENCES_LIST);

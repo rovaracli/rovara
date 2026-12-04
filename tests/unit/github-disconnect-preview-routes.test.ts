@@ -55,12 +55,17 @@ describe("local GitHub policy preview through the browser mount", () => {
     ["extra envelope fields on a known 404", 404, { error: { code: "NOT_FOUND", message: "That GitHub connection was not found.", reason: "gone", writes: "none", future: { a: 1 } }, extra: true }, 404, "NOT_FOUND"],
     ["extra envelope fields on a known 403", 403, { error: { code: "FORBIDDEN", message: "Only a company owner can disconnect GitHub.", reason: "x" } }, 403, "FORBIDDEN"],
     ["unknown code on 404 falls back", 404, { error: { code: "SOME_FUTURE_CODE", message: "That GitHub connection was not found.", reason: "r" } }, 503, "RUNTIME_UNAVAILABLE"],
-    ["unknown code on 403 keeps the status mapping", 403, { error: { code: "SOME_FUTURE_CODE", message: "private backend text", writes: "done" } }, 403, "FORBIDDEN"],
-    ["unknown code on 429 keeps the status mapping", 429, { error: { code: "SOME_FUTURE_CODE", message: "private backend text" } }, 429, "RATE_LIMITED"],
+    ["a 403 with no sentence keeps the status mapping", 403, { error: { code: "SOME_FUTURE_CODE", writes: "done" } }, 403, "FORBIDDEN"],
+    ["a 429 with no sentence keeps the status mapping", 429, { error: { code: "SOME_FUTURE_CODE" } }, 429, "RATE_LIMITED"],
+    ["a 403 with a step-up code keeps the status mapping", 403, { error: { code: "REAUTH_REQUIRED", message: "private backend text" } }, 403, "FORBIDDEN"],
   ])("tolerates a newer Code envelope: %s", async (_name, status, body, wantStatus, wantCode) => {
     const w = await httpWorld(body, status); const r = await w.call(path,"POST",previewInput);
     expect(r.status).toBe(wantStatus); expect(r.body).toMatchObject({ error: { code: wantCode } });
     expect(JSON.stringify(r.body)).not.toContain("private backend text"); expect(JSON.stringify(r.body)).not.toContain("future");
+  });
+  it.each([403, 429, 503, 400])("a %i with a sentence is shown as Code sent it, with Code's status and code (extra envelope fields dropped)", async status => {
+    const w = await httpWorld({ error: { code: "SOME_FUTURE_CODE", message: "Code says <b>this</b>", writes: "done" } }, status); const r = await w.call(path,"POST",previewInput);
+    expect(r.status).toBe(status); expect(r.body).toEqual({ error: { code: "SOME_FUTURE_CODE", message: "Code says <b>this</b>" } });
   });
   it("never resends the preview POST after a 401 refresh", async () => {
     const w = await httpWorld(preview,200, async input => new URL(input instanceof Request ? input.url : input).pathname === "/v1/auth/token" ? codeResponse(200,{access_token:"fresh",refresh_token:"refresh-fresh"}) : codeResponse(401,{}));

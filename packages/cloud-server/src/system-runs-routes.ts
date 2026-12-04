@@ -11,6 +11,7 @@
 //   - Code's refusals reach the app as Cloud's own fixed words, never Code's text and never an echo of the browser's input. Until Code serves the route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 //   - The logs say what was done (allowed or withdrawn), never what the person wrote.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { WIKI_SETUP_ANSWERS as A } from "./wiki-setup-routes.js";
@@ -38,12 +39,14 @@ export function systemRunsAnswer(value: unknown): { available: boolean; allowed:
   return { available, allowed, systemRunsOn };
 }
 
-/** Code's refusal in Cloud's fixed words: a 404 (unknown route, not wired, or the operator's ceiling off) reads "not available yet", anything else is Cloud's own sentence. */
+/** Code's refusal: a 404 (unknown route, not wired, or the operator's ceiling off) reads "not available yet" in Cloud's words; Code's own sentence for its 400/403/503 refusals is shown as sent, with Code's status; anything else is Cloud's own sentence. */
 export function systemRunsRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  // Any 403 is "not allowed"; Code's sentence is never passed on.
-  if (error.status === 403) return A.systemRunsNotAllowed;
   if (error.status === 404) return A.upkeepNotYet;
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  // A 403 stays a 403 ("not allowed") even when Code's sentence does not read.
+  if (error.status === 403) return A.systemRunsNotAllowed;
   if (error.status === 400) return A.invalid;
   return A.upkeepUnavailable;
 }

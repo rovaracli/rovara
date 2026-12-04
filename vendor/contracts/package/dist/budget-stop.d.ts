@@ -1,0 +1,55 @@
+import { z } from "zod";
+export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "other"];
+export type StopLimit = (typeof STOP_LIMITS)[number];
+export declare const StopLimitSchema: z.ZodEnum<{
+    other: "other";
+    member: "member";
+    project: "project";
+    org: "org";
+    upkeep: "upkeep";
+    task: "task";
+    company_day: "company_day";
+    project_task: "project_task";
+    planning: "planning";
+}>;
+/**
+ * `overMicros`: a call on the customer's OWN key is checked after it runs (OPENROUTER-LIVE), so a limit can be passed by what that call really cost; the gateway says by how much (`error.overMicros`, spent minus the limit) and
+ * the stop carries it, so the words can say it ("went $X over"). Optional and additive: a reader that does not know it reads the limit alone (and an older broker shows the generic words).
+ */
+export interface Stop {
+    limit: StopLimit;
+    overMicros?: number; /** PRICING-REVIEW-1202 PR2: what the task had spent and the limit it was held to when it stopped (micro-dollars), only for the task's own limits (`task`, `project_task`): the words then say "($4.98 spent of $5.00)". Both or neither. */
+    spentMicros?: number;
+    limitMicros?: number;
+}
+/** The limits whose figures a person may be shown with the stop: the task's own (a company's or a person's month is not that task's to know, Z160). */
+export declare const STOP_FIGURE_LIMITS: readonly StopLimit[];
+/** The most an over-limit figure may be (a safe, believable bound: $1,000,000 in micro-dollars). */
+export declare const STOP_OVER_MAX_MICROS = 1000000000000;
+/** The stop a worker's result carries, read tolerantly: a limit this release does not know is `other` (still a stop), and anything that is not a stop with a limit is none. */
+export declare function readStop(value: unknown): Stop | undefined;
+/** The stop a run-side scope stands for (the model runtime's `ModelBudgetScope`): a limit a customer sets keeps its name, any other scope is `other`. */
+export declare const stopLimitOfScope: (scope: string | undefined) => StopLimit;
+/** The words a stop ends a run with: its limit's own, or the generic ones for `other`. */
+export declare const stopWords: (stop: Stop) => string;
+/**
+ * The words a run ends with when a call on the customer's own key passed a limit (the call is checked after it runs, so its cost was not known in advance): the task's own limit says the task went over it; the others say
+ * the limit was passed by the last call. The figure is rounded UP to the cent. A limit with no such words (`other`, the install's day limit) keeps its generic words.
+ */
+export declare function afterSpendWords(limit: StopLimit, overMicros: number): string;
+/**
+ * The stop a blocked workflow carries (`workflow.stop`), read tolerantly: only while the step is BLOCKED with that stop's own words (`blockReason`). A workflow that moved on, or was blocked again for another reason, has none,
+ * whatever a record left behind says. Every writer and reader of the field goes through this, so a stale stop is never shown.
+ */
+export declare function workflowStopOf(workflow: {
+    state: string;
+    blockReason?: string | undefined;
+    stop?: {
+        limit: string;
+        overMicros?: number | undefined;
+        spentMicros?: number | undefined;
+        limitMicros?: number | undefined;
+    } | undefined;
+}): Stop | undefined;
+/** A stop's words as the sentence that follows "Rovara stopped this run.": a leading "Stopped: " is dropped (the line already says it) and the first letter is a capital. The worker writes it and the broker's check for a line already said uses it. */
+export declare const stopSentence: (words: string) => string;

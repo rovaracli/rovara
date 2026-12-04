@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -23,7 +24,26 @@ async function graph(file: string, seen = new Set<string>()): Promise<Set<string
       const resolved = ts.resolveModuleName(name, path.join(root, file), { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }, ts.sys).resolvedModule;
       expect(resolved, name).toBeDefined();
       if (resolved) await graph(path.relative(root, resolved.resolvedFileName), seen);
+    } else if (name.startsWith(`${VENDORED}/`)) {
+      // A shim of Code's module (docs/contracts-from-code.md): the vendored module's own graph must be browser safe too, and each module of it that has a shim of the same name here is in this
+      // graph, as it was when the shim was a copy (the manifest is also the list contract-drift compares with Code's snapshot).
+      for (const module of await vendoredGraph(name.slice(VENDORED.length + 1))) {
+        const shim = `packages/contracts/src/${module}.ts`;
+        if (existsSync(path.join(root, shim))) await graph(shim, seen);
+      }
     }
+  }
+  return seen;
+}
+const VENDORED = "@preplabsai/rovara-contracts";
+/** The modules (by name) the vendored package's module `name` imports, itself included, and every one of them browser safe: no Node built-in, no TypeScript compiler. */
+async function vendoredGraph(name: string, seen = new Set<string>()): Promise<Set<string>> {
+  if (seen.has(name)) return seen;
+  seen.add(name);
+  const file = `vendor/contracts/package/dist/${name}.js`;
+  for (const imported of ts.preProcessFile(await readFile(path.join(root, file), "utf8"), true, true).importedFiles) {
+    expect(imported.fileName, file).not.toMatch(/^(node:|typescript$|@rovara\/audit-verifier)/);
+    if (imported.fileName.startsWith("./")) await vendoredGraph(path.posix.join(path.posix.dirname(name), imported.fileName).replace(/\.js$/, ""), seen);
   }
   return seen;
 }

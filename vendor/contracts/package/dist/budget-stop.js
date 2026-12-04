@@ -1,0 +1,66 @@
+// W-STOP (b): a run that a spending limit stopped says which limit in a typed `stop: { limit }` beside its error text, from the worker to the broker, and nothing reads the text to find out. `limit` is a string union
+// (the limits that have words, `BUDGET_LIMIT_KINDS`, plus `other` for a stop no customer-set limit explains: an agent's, a chain's, a reviewer's ceiling, an eval stage's own budget, or a limit this release does not know) so the
+// limits table (LIMITS-1) can extend it. The words of every limit come from one table (`budgetExhaustedWords`).
+import { z } from "zod";
+import { BUDGET_LIMIT_KINDS, budgetExhaustedWords } from "./developer-tasks-node.js";
+import { formatUsdMicros } from "./model-egress/cost.js";
+import { isMoneyMicros, spentOfLimitWords, withFigureWords } from "./money-words.js";
+export const STOP_LIMITS = [...BUDGET_LIMIT_KINDS, "other"];
+export const StopLimitSchema = z.enum(STOP_LIMITS);
+/** The limits whose figures a person may be shown with the stop: the task's own (a company's or a person's month is not that task's to know, Z160). */
+export const STOP_FIGURE_LIMITS = ["task", "project_task"];
+/** The most an over-limit figure may be (a safe, believable bound: $1,000,000 in micro-dollars). */
+export const STOP_OVER_MAX_MICROS = 1_000_000_000_000;
+const validOver = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= STOP_OVER_MAX_MICROS;
+const isStopLimit = (value) => typeof value === "string" && STOP_LIMITS.includes(value);
+const isBudgetLimitKind = (value) => typeof value === "string" && BUDGET_LIMIT_KINDS.includes(value);
+/** The stop a worker's result carries, read tolerantly: a limit this release does not know is `other` (still a stop), and anything that is not a stop with a limit is none. */
+export function readStop(value) {
+    if (value === null || typeof value !== "object")
+        return undefined;
+    const { limit, overMicros, spentMicros, limitMicros } = value;
+    if (typeof limit !== "string")
+        return undefined;
+    const kind = isStopLimit(limit) ? limit : "other";
+    const figures = STOP_FIGURE_LIMITS.includes(kind) && isMoneyMicros(spentMicros) && isMoneyMicros(limitMicros) ? { spentMicros, limitMicros } : {};
+    return validOver(overMicros) && kind !== "other" ? { limit: kind, overMicros, ...figures } : { limit: kind, ...figures };
+}
+/** The stop a run-side scope stands for (the model runtime's `ModelBudgetScope`): a limit a customer sets keeps its name, any other scope is `other`. */
+export const stopLimitOfScope = (scope) => (isBudgetLimitKind(scope) ? scope : "other");
+/** The words a stop ends a run with: its limit's own, or the generic ones for `other`. */
+export const stopWords = (stop) => (stop.overMicros === undefined ? withFigureWords(budgetExhaustedWords(stop.limit), STOP_FIGURE_LIMITS.includes(stop.limit) ? spentOfLimitWords(stop.spentMicros, stop.limitMicros) : undefined) : afterSpendWords(stop.limit, stop.overMicros));
+/** What to do about a limit that was passed (the tail of the over-limit words), per limit a customer sets. */
+const AFTER_SPEND_ACTION = {
+    task: "A project admin, or a company owner or admin, can raise it on Spending limits; then choose Continue to resume.",
+    project: "A company owner or admin can raise it on Spending limits; then choose Continue to resume.",
+    org: "A company owner or admin can raise it on Spending limits; then choose Continue to resume.",
+    member: "A company owner or admin can raise it on Spending limits; then choose Continue to resume.",
+    upkeep: "A company owner or admin can raise it on Spending limits.",
+    project_task: "A project admin, or a company owner or admin, can raise it in the project's settings.",
+};
+/**
+ * The words a run ends with when a call on the customer's own key passed a limit (the call is checked after it runs, so its cost was not known in advance): the task's own limit says the task went over it; the others say
+ * the limit was passed by the last call. The figure is rounded UP to the cent. A limit with no such words (`other`, the install's day limit) keeps its generic words.
+ */
+export function afterSpendWords(limit, overMicros) {
+    const action = AFTER_SPEND_ACTION[limit];
+    if (action === undefined || !validOver(overMicros))
+        return budgetExhaustedWords(limit);
+    const amount = formatUsdMicros(overMicros);
+    return limit === "task"
+        ? `Stopped: this task went ${amount} over its limit because the last call's cost wasn't known in advance. ${action}`
+        : `Stopped: your limit was passed by ${amount} by the last call, whose cost wasn't known in advance. ${action}`;
+}
+/**
+ * The stop a blocked workflow carries (`workflow.stop`), read tolerantly: only while the step is BLOCKED with that stop's own words (`blockReason`). A workflow that moved on, or was blocked again for another reason, has none,
+ * whatever a record left behind says. Every writer and reader of the field goes through this, so a stale stop is never shown.
+ */
+export function workflowStopOf(workflow) {
+    const stop = readStop(workflow.stop);
+    return stop !== undefined && workflow.state === "BLOCKED" && workflow.blockReason === stopWords(stop) ? stop : undefined;
+}
+/** A stop's words as the sentence that follows "Rovara stopped this run.": a leading "Stopped: " is dropped (the line already says it) and the first letter is a capital. The worker writes it and the broker's check for a line already said uses it. */
+export const stopSentence = (words) => {
+    const rest = words.trim().replace(/^Stopped:\s*/u, "");
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
+};

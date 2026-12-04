@@ -69,23 +69,15 @@ export const AnswerGapSchema = z.object({
 export const AnswerGapsResponseSchema = z.object({ project: z.string(), items: z.array(AnswerGapSchema).max(ANSWER_GAP_LIMITS.gaps), more: z.boolean() }).strict();
 export type AnswerGapsResponse = z.infer<typeof AnswerGapsResponseSchema>;
 
-/** Code's fixed refusal words for the corrections (the same texts), plus Cloud's own. A refusal shows one of these and nothing the server or the browser sent. */
+/** Cloud's own words for the corrections: what the server says when Code said nothing readable, or for Cloud's own refusals. A refusal that carries Code's sentence is shown as Code sent it (no copy of Code's sentences is kept here). */
 export const WIKI_CORRECTION_WORDS = Object.freeze({
-  needsWorkingRole: "Only people with a working role on this project can do that.",
-  needsMaintainer: "Only a project maintainer, or an owner or admin of the company, can do that.",
-  noteNotYours: "Only the person who wrote a note, or a project maintainer, can do that.",
-  noteNotFound: "That note is not there.",
-  notARule: "That note is too long to be a lesson. Shorten it to a rule of a few lines first.",
-  lessonRefused: "That note cannot be suggested as a lesson. Reword it as advice about the code.",
-  lessonsOff: "Lessons are off for this project, so a note cannot be suggested as one.",
+  /** Cloud's one 404 sentence on a note route (a missing note, page or project, or another company's, all read the same). */
+  noteGone: "That note is not there.",
   badRequest: "That request is not valid.",
-  tooMany: "This page has as many notes or marks as it can hold.",
-  noSuchClaim: "That claim is not on the page.",
   actionFailed: "That could not be saved. Try again.",
   notYet: "Corrections aren't available on this Rovara yet.",
   unavailable: "That could not be done just now. Try again.",
 });
-export const WIKI_CORRECTION_SENTENCES: ReadonlySet<string> = new Set(Object.values(WIKI_CORRECTION_WORDS));
 
 /** A note that reads like a rule ("always", "never", "must"): the page then offers "Suggest it as a lesson" (Code decides whether this person may). */
 export const wikiNoteLooksLikeRule = (text: string): boolean => /\b(always|never|must)\b/iu.test(text);

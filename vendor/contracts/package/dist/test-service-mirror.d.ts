@@ -1,0 +1,25 @@
+import { type OwnerListEntry } from "./owner-image-list.js";
+import { type OwnerStarterImage } from "./owner-starter-images.js";
+/** An ECR registry host of one account and region: `<12 digits>.dkr.ecr.<region>.amazonaws.com`. */
+export declare const ECR_REGISTRY_PATTERN: RegExp;
+/** One repository of the mirror: the starter it holds and the ECR repository name. */
+export interface TestServiceMirrorRepository {
+    /** The starter image (its pinned Docker Hub reference and digest). */
+    readonly starter: OwnerStarterImage;
+    /**
+     * The ECR repository name, `agentx-<env>--test-services/<image>-<major>/<image>`: the last part is the image's own name, so the family is read from it exactly as from the Docker Hub name. The first part is NOT
+     * `agentx-<env>/`: that is the environment's ECR pull-through prefix (public.ecr.aws), where the worker role may import and create repositories; the copies stay outside it. The double hyphen is one no environment name holds (ENVIRONMENT_NAME_PATTERN), so no other environment's pull-through prefix (`agentx-prod-test-services/` for an environment named prod-test-services) can match either.
+     */
+    readonly repositoryName: string;
+    /** The starter's 64 hex digest (the copy's digest). */
+    readonly digest: string;
+    /** The tag the copy carries, `<major>-<first 12 of the digest>`: unique per digest, so an immutable tag never has to move. A label only. */
+    readonly tag: string;
+}
+/** The repositories of an environment's mirror, one per starter image, in the starter list's order. Throws on a name that is not an environment name. */
+export declare function testServiceMirrorRepositories(env: string): TestServiceMirrorRepository[];
+/**
+ * The owner list a hosted worker runs from: each starter, named by the install's own copy (`<registry>/<repository>@sha256:<the starter's digest>`), with the starter's family and version. Every entry passes the owner-list
+ * schema (pinned by digest, no tag, the family the image's own). Throws on a registry that is not an ECR registry or an environment that is not a name.
+ */
+export declare function mirroredStarterEntries(registry: string, env: string): OwnerListEntry[];

@@ -190,11 +190,16 @@ describe("the checklist read", () => {
     }
   });
 
-  it("Code's unknown-route 404 reads 'not on this Rovara yet'; Code's other failures read fixed words", async () => {
+  it("Code's unknown-route 404 reads 'not on this Rovara yet'; its own 403/503 sentences are shown as sent; its other failures read fixed words", async () => {
     const notServed = setUp((call) => call.path.endsWith("/setup-status") ? json(404, { error: { code: "NOT_FOUND", message: "route not found" } }) : undefined);
     expect(asRefusal(await notServed.send("GET", "/v1/web/projects/payments/setup-status", await notServed.as("ada-token")))).toEqual(refusal("notYet"));
-    for (const status of [403, 500, 503]) {
-      const w = setUp((call) => call.path.endsWith("/setup-status") ? json(status, { error: { code: "X", message: LEAK } }) : undefined);
+    for (const status of [403, 503]) {
+      const w = setUp((call) => call.path.endsWith("/setup-status") ? json(status, { error: { code: "SOME_CODE", message: `Code says ${LEAK}` } }) : undefined);
+      const res = await w.send("GET", "/v1/web/projects/payments/setup-status", await w.as("ada-token"));
+      expect({ status: res.status, error: (res.body as { error: unknown }).error }).toEqual({ status, error: { code: "SOME_CODE", message: `Code says ${LEAK}` } });
+    }
+    for (const [status, body] of [[500, { error: { code: "X", message: LEAK } }], [503, { error: { code: "X" } }]] as const) {
+      const w = setUp((call) => call.path.endsWith("/setup-status") ? json(status, body) : undefined);
       const res = await w.send("GET", "/v1/web/projects/payments/setup-status", await w.as("ada-token"));
       expect(asRefusal(res)).toEqual(refusal("unavailable"));
       expect(res.text).not.toContain(LEAK);
@@ -248,11 +253,10 @@ describe("Set up later", () => {
     expect(w.codeCalls().map((call) => call.body)).toEqual([{ row: "linear", skipped: true }, { row: "linear", skipped: true }]);
   });
 
-  it("a project user is refused in Cloud's words; another company's project is not found", async () => {
+  it("a project user is refused with Code's own 403 sentence; another company's project is not found", async () => {
     const w = setUp();
     const member = await w.send("PUT", "/v1/web/projects/payments/setup-status/skips", await w.as("pam-token"), { row: "invites", skipped: true });
-    expect(asRefusal(member)).toEqual(refusal("skipNotAllowed"));
-    expect(member.text).not.toContain(LEAK);
+    expect({ status: member.status, error: (member.body as { error: unknown }).error }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: `${LEAK} no` } });
     expect(asRefusal(await w.send("PUT", "/v1/web/projects/ledger/setup-status/skips", await w.as("ada-token"), { row: "invites", skipped: true }))).toEqual(refusal("notFound"));
   });
 
@@ -265,9 +269,12 @@ describe("Set up later", () => {
     expect(w.codeCalls()).toHaveLength(0);
   });
 
-  it("Code's 400 reads 'not valid', and any 409 reads 'changed' (only a run is ever 'busy')", async () => {
+  it("Code's 400 sentence is shown as sent (with none it reads 'not valid'), and any 409 reads 'changed' (only a run is ever 'busy')", async () => {
     const bad = setUp((call) => call.path.endsWith("/skips") ? json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }) : undefined);
-    expect(asRefusal(await bad.send("PUT", "/v1/web/projects/payments/setup-status/skips", await bad.as("ada-token"), { row: "linear", skipped: true }))).toEqual(refusal("invalid"));
+    const shown = await bad.send("PUT", "/v1/web/projects/payments/setup-status/skips", await bad.as("ada-token"), { row: "linear", skipped: true });
+    expect({ status: shown.status, error: (shown.body as { error: unknown }).error }).toEqual({ status: 400, error: { code: "CONFIG_INVALID", message: LEAK } });
+    const bare = setUp((call) => call.path.endsWith("/skips") ? json(400, { error: { code: "CONFIG_INVALID" } }) : undefined);
+    expect(asRefusal(await bare.send("PUT", "/v1/web/projects/payments/setup-status/skips", await bare.as("ada-token"), { row: "linear", skipped: true }))).toEqual(refusal("invalid"));
     for (const code of ["CHANGE_STALE", "WORKSPACE_BUSY"]) {
       const w = setUp((call) => call.path.endsWith("/skips") ? json(409, { error: { code, message: LEAK } }) : undefined);
       expect(asRefusal(await w.send("PUT", "/v1/web/projects/payments/setup-status/skips", await w.as("ada-token"), { row: "linear", skipped: true }))).toEqual(refusal("stale"));

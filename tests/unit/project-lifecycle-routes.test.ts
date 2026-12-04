@@ -251,11 +251,11 @@ describe("changes", () => {
     expect(w.lifecycleCalls()[2]!.body).toEqual({ requestId: "7f9d0c1e-2b3a-4c5d-8e7f-001122334455", expectedOrgId: A, expectedRevision: 1, expectedProjectRevision: 3, acknowledgeNewWorkAllowed: true });
   });
 
-  it("a plain member's change: Code's 403 in Cloud's fixed words, nothing changed", async () => {
+  it("a plain member's change: Code's own 403 sentence as sent, nothing changed", async () => {
     const w = setUp();
     const res = await w.send("POST", "/v1/web/projects/payments/reviewed-archive", await w.as("pam-token"), change());
-    expect(res).toMatchObject({ status: 403, body: LIFECYCLE_ANSWERS.notAllowed.body });
-    expect(res.text).not.toContain(LEAK);
+    expect(res).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
+    expect(words(res).message.length).toBeGreaterThan(0);
     expect(w.state["payments"]!.status).toBe("active");
   });
 
@@ -332,15 +332,16 @@ describe("changes", () => {
   });
 });
 
-describe("Code's refusals in Cloud's fixed words", () => {
+describe("Code's refusals: its own 400/403/503 sentence as sent; Cloud's fixed words for a 404, a 409, a 5xx and a refusal with no sentence", () => {
   const cases: Array<[string, Response, { status: number; body: unknown }]> = [
     ["the unknown-route 404 (Code without #839)", json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), LIFECYCLE_ANSWERS.notYet],
     ["another 404", json(404, { error: { code: "NOT_FOUND", message: LEAK } }), LIFECYCLE_ANSWERS.notFound],
-    ["a 400", json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), LIFECYCLE_ANSWERS.invalid],
-    ["a 403", json(403, { error: { code: "FORBIDDEN", message: LEAK } }), LIFECYCLE_ANSWERS.notAllowed],
+    ["a 400 with no sentence", json(400, { error: { code: "CONFIG_INVALID" } }), LIFECYCLE_ANSWERS.invalid],
+    ["a 403 with no sentence", json(403, { error: { code: "FORBIDDEN" } }), LIFECYCLE_ANSWERS.notAllowed],
+    ["a 403 with a step-up code", json(403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }), LIFECYCLE_ANSWERS.notAllowed],
     ["a 409", json(409, { error: { code: "CHANGE_STALE", message: LEAK } }), LIFECYCLE_ANSWERS.stale],
     ["the not-on-the-engine 503", json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LIFECYCLE_WORDS.notOnEngine } }), LIFECYCLE_ANSWERS.notOnEngine],
-    ["another 503", json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), LIFECYCLE_ANSWERS.unavailable],
+    ["a 503 with no sentence", json(503, { error: { code: "RUNTIME_UNAVAILABLE" } }), LIFECYCLE_ANSWERS.unavailable],
     ["a 500", json(500, { error: { code: "INTERNAL", message: LEAK } }), LIFECYCLE_ANSWERS.unavailable],
     ["a 418 with no body", new Response("", { status: 418 }), LIFECYCLE_ANSWERS.unavailable],
   ];
@@ -354,6 +355,16 @@ describe("Code's refusals in Cloud's fixed words", () => {
         expect(words(res).message).toBe(words(expected).message);
       });
     }
+  }
+  for (const [what, status, code] of [["a 400", 400, "CONFIG_INVALID"], ["a 403", 403, "FORBIDDEN"], ["another 503", 503, "RUNTIME_UNAVAILABLE"]] as const) {
+    it(`${what} shows Code's own sentence as sent, with Code's status and code`, async () => {
+      const w = setUp(() => json(status, { error: { code, message: `<b>Code says</b> ${LEAK}` } }));
+      const ada = await w.as("ada-token");
+      for (const [method, path, body] of [["GET", "archive-preview", undefined], ["POST", "reviewed-archive", change()], ["GET", "lifecycle", undefined]] as const) {
+        const res = await w.send(method, `/v1/web/projects/payments/${path}`, ada, body);
+        expect({ status: res.status, body: res.body }).toEqual({ status, body: { error: { code, message: `<b>Code says</b> ${LEAK}` } } });
+      }
+    });
   }
 });
 

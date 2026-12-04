@@ -175,9 +175,11 @@ describe("start (POST /v1/app/me/linear/link)", () => {
     expect(w.codeCalls(`${ME}/link`)).toEqual([]);
   });
 
-  it("answers a company that has not connected Linear in the fixed words", async () => {
+  it("answers a company that has not connected Linear with Code's own sentence and its code", async () => {
     const w = world({ connected: false });
-    expect(await w.api(await w.signIn(NOVA), "POST", "/me/linear/link", {})).toMatchObject({ status: 409, body: { error: { code: "LINEAR_NOT_CONNECTED", message: LINEAR_LINK_WORDS.notConnected } } });
+    const answer = await w.api(await w.signIn(NOVA), "POST", "/me/linear/link", {});
+    expect(answer).toMatchObject({ status: 409, body: { error: { code: "LINEAR_NOT_CONNECTED" } } });
+    expect(answer.body.error!.message).not.toBe("");
   });
 
   it("refuses an address that is not Linear's user consent page for this callback", async () => {
@@ -198,14 +200,17 @@ describe("start (POST /v1/app/me/linear/link)", () => {
     }
   });
 
-  it("shows Code's refusals only as Cloud's own words", async () => {
+  it("shows Code's own sentence for its 403 and 503 refusals; the 404 and a fault with no sentence are Cloud's words", async () => {
     const w = world();
     const nova = await w.signIn(NOVA);
     const cases: Array<[Response, number, string]> = [
-      [respond(403, { error: { code: "FORBIDDEN", message: "Connecting your Linear account is done in the Rovara web app." } }), 403, LINEAR_LINK_WORDS.webOnly],
-      [respond(403, { error: { code: "FORBIDDEN", message: "Code's own words" } }), 403, LINEAR_LINK_WORDS.startAgain],
-      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Connecting your Linear account isn't set up on this Rovara yet. Ask the Rovara team." } }), 503, LINEAR_LINK_WORDS.notSetUp],
-      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "secret detail" } }), 503, LINEAR_LINK_WORDS.unavailable],
+      [respond(403, { error: { code: "FORBIDDEN", message: "Connecting your Linear account is done in the Rovara web app." } }), 403, "Connecting your Linear account is done in the Rovara web app."],
+      [respond(403, { error: { code: "FORBIDDEN", message: "Code's own words" } }), 403, "Code's own words"],
+      [respond(403, { error: { code: "FORBIDDEN" } }), 403, LINEAR_LINK_WORDS.startAgain],
+      [respond(403, { error: { code: "REAUTH_REQUIRED", message: "secret detail" } }), 403, LINEAR_LINK_WORDS.startAgain],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Connecting your Linear account isn't set up on this Rovara yet. Ask the Rovara team." } }), 503, "Connecting your Linear account isn't set up on this Rovara yet. Ask the Rovara team."],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } }), 503, "A sentence only a newer Code knows."],
+      [respond(500, { error: { code: "X", message: "secret detail" } }), 503, LINEAR_LINK_WORDS.unavailable],
       [respond(404, { error: { code: "NOT_FOUND", message: "route not found" } }), 501, LINEAR_LINK_WORDS.notAvailable],
     ];
     for (const [response, status, message] of cases) {
@@ -319,7 +324,7 @@ describe("unlink (DELETE /v1/app/me/linear)", () => {
 });
 
 describe("the admin's list (GET /v1/app/company/linear/people) and Remove", () => {
-  it("lists who linked for an admin, refuses a member in fixed words, and removes one link", async () => {
+  it("lists who linked for an admin, refuses a member (Cloud's words before Code, Code's own sentence from Code), and removes one link", async () => {
     const w = world();
     const nova = await w.signIn(NOVA);
     const ada = await w.signIn(ADA);
@@ -332,7 +337,7 @@ describe("the admin's list (GET /v1/app/company/linear/people) and Remove", () =
     expect((await w.api(ada, "DELETE", `/company/linear/people/${NOVA.developerId}`, { x: 1 })).status).toBe(400);
     expect(await w.api(ada, "DELETE", `/company/linear/people/${NOVA.developerId}`)).toMatchObject({ status: 200, body: { unlinked: true } });
     expect((await w.api(ada, "GET", "/company/linear/people")).body).toEqual({ connected: true, people: [] });
-    expect(await w.api(nova, "DELETE", `/company/linear/people/${NOVA.developerId}`)).toMatchObject({ status: 403, body: { error: { message: LINEAR_LINK_WORDS.adminOnly } } });
+    expect(await w.api(nova, "DELETE", `/company/linear/people/${NOVA.developerId}`)).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
   });
 
   it("refuses a malformed person id before Code is asked, and an unreadable list", async () => {

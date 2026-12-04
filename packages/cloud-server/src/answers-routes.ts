@@ -13,9 +13,10 @@
 //   - Every answer is rebuilt from known fields and must read (bounds, no control or format characters, sources numbered 1..n at a commit pattern, every `[n]` in the text names a source, one fixed action only
 //     when the outcome allows it). One that does not read is refused whole: "unreadable is refusal".
 //   - The answer text is untrusted: it is kept to plain characters here and drawn as text, never as markup.
-//   - Code's refusals reach the app as Cloud's fixed sentences, never Code's own text and never an echo of the browser's input or the cause.
+//   - Code's own sentence for a 400/403/429/503 refusal reaches the app as plain text (engine-text.ts); a 404, a 401 and any other 5xx are Cloud's fixed sentences. Never an echo of the browser's input or the cause.
 // cloud-server takes no package dependency, so the shapes are checked here by hand against contracts app-answers.ts (its limits are repeated and a unit test pins them).
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -23,20 +24,16 @@ export const ANSWERS_WORDS = Object.freeze({
   notFound: "project not found",
   invalid: "the request is not valid",
   notYet: "Answers aren't available on this Rovara yet.",
-  notSetUp: "Answers are not set up here yet.",
   forbidden: "You can't ask about this project.",
   unavailable: "Couldn't answer that just now.",
   unreadable: "The answer couldn't be read. Try asking again.",
   rate: "You've asked a lot of questions lately. Try again a little later.",
-  limitReached: "This project has reached its spending limit for now.",
-  paused: "Answers are paused for this month.",
   suggestUnavailable: "Couldn't suggest a path just now.",
   suggestRate: "You've asked for a lot of suggestions lately. Try again a little later.",
   answerGone: "That answer is not there.",
   notRightFailed: "Couldn't save that just now. Try again.",
 });
 const W = ANSWERS_WORDS;
-const TASK_BUTTON = "Start a Quick task";
 /** What a Code whose core engine does not serve a route yet says (core-host/dev-routes.ts NOT_ON_THE_CORE_YET): the same as an unknown route, "not available on this Rovara yet". */
 const CORE_NOT_YET = "That is not on the core engine on this install yet.";
 const answer = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
@@ -49,8 +46,6 @@ export const ANSWERS_ANSWERS = Object.freeze({
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
   unreadable: answer(503, "RUNTIME_UNAVAILABLE", W.unreadable),
   rate: answer(429, "TOO_MANY_REQUESTS", W.rate),
-  limitReached: answer(429, "TOO_MANY_REQUESTS", W.limitReached),
-  paused: answer(429, "TOO_MANY_REQUESTS", W.paused),
   suggestUnavailable: answer(503, "RUNTIME_UNAVAILABLE", W.suggestUnavailable),
   suggestRate: answer(429, "TOO_MANY_REQUESTS", W.suggestRate),
   answerGone: answer(404, "NOT_FOUND", W.answerGone),
@@ -123,9 +118,10 @@ export function answerObject(value: unknown, taskId?: string): Plain {
   if (v["action"] !== undefined) {
     const a = rec(v["action"]);
     keysOnly(a, ["kind", "label", "title"]);
-    // The one action's words are fixed in code; the model writes no button. `not_set_up` offers none.
-    need(outcome !== "not_set_up" && a["kind"] === "quick_task" && a["label"] === TASK_BUTTON, undefined);
-    action = { kind: "quick_task", label: TASK_BUTTON, title: need(line(a["title"], 120), a["title"]) };
+    // The one action is a Quick task; `not_set_up` offers none.
+    // The button's words are Code's own, shown as plain text (any wording reads); its kind is the one thing that must be known.
+    need(outcome !== "not_set_up" && a["kind"] === "quick_task", undefined);
+    action = { kind: "quick_task", label: need(line(a["label"], 60), a["label"]), title: need(line(a["title"], 120), a["title"]) };
   }
   if (outcome === "not_set_up" || outcome === "not_found") need(text === "" && sources.length === 0, undefined);
   return {
@@ -156,17 +152,20 @@ export function notRightObject(value: unknown): Plain {
 }
 
 type Kind = "answer" | "suggest" | "notRight";
-/** Code's refusal in Cloud's fixed words. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "not found". */
+/** Code's refusal: its own sentence for a 400/403/429/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "not found". */
 export function answersRefusal(kind: Kind, error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   if (error.status === 404) return body?.["code"] === "NOT_FOUND" && (body["message"] === "route not found" || body["message"] === CORE_NOT_YET) ? A.notYet : kind === "notRight" ? A.answerGone : A.notFound;
-  if (kind === "notRight") return error.status === 403 ? A.forbidden : error.status === 400 ? A.invalid : A.notRightFailed;
   if (error.status === 401) return A.signIn;
+  // Code's own sentence for its 400/403/429/503 refusals (who may ask, the project's limit, the company's month paused, the person's rate limit, a fault it chose to word) is shown as sent, with Code's status and code;
+  // a 403 stays a 403 and a 429 stays a 429. A refusal with no readable sentence, and any other 5xx, is Cloud's own fixed words.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  if (kind === "notRight") return error.status === 403 ? A.forbidden : error.status === 400 ? A.invalid : A.notRightFailed;
   if (error.status === 403) return A.forbidden;
   if (error.status === 400) return A.invalid;
-  // Code's three 429s for an answer, each in Cloud's own fixed words: the project's limit, the company's month paused (B8: it is not "you've asked a lot"), and the person's real rate limit (anything else).
-  if (error.status === 429) return kind === "suggest" ? A.suggestRate : body?.["message"] === W.limitReached ? A.limitReached : body?.["message"] === W.paused ? A.paused : A.rate;
+  if (error.status === 429) return kind === "suggest" ? A.suggestRate : A.rate;
   return kind === "suggest" ? A.suggestUnavailable : A.unavailable;
 }
 

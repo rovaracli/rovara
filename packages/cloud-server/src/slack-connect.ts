@@ -14,12 +14,13 @@
 //   DELETE /v1/app/projects/{p}/slack/channel                     unlink
 //
 // Rules: the browser never names a company (Code reads it live from the person's token); every query value is checked before it reaches Code and none is echoed
-// into a page, a URL or a log; Code's and Slack's own words never pass through (answers are rebuilt field by field, refusals are SLACK_WORDS by status and code).
+// into a page, a URL or a log; answers are rebuilt field by field; a refusal of the channel routes shows Code's own sentence as sent (engine-text.ts), the rest are SLACK_WORDS by status and code.
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
   oneValue, companyOwnerOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
+import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
 
 export const SLACK_CALLBACK_PATH = connectCallbackPath("slack");
@@ -132,23 +133,24 @@ function completeOutcome(error: CodeError): Exclude<Outcome, "result" | "cancell
   return "unavailable";
 }
 
-/** Code's channel-route refusals in Cloud's words, by status and code (and, between Code's own fixed sentences, by which one it is). */
+/** Code's channel-route refusals: by status and code, Cloud's words for the 404s and the fixed-code 409s; Code's own sentence (shown as sent, with Code's status) for the rest. */
 function channelRefusal(error: CodeError): ConnectAnswer {
   const { code, message } = codeRefusal(error.body);
-  if (error.status === 403) return connectRefusal(403, "FORBIDDEN", SLACK_WORDS.linkNotAllowed);
+  const shown = engineRefusal(error);
+  if (error.status === 403) return shown ?? connectRefusal(403, "FORBIDDEN", SLACK_WORDS.linkNotAllowed);
   if (error.status === 404) {
     if (message === SLACK_WORDS.notLinked) return connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notLinked);
     return connectRefusal(404, "NOT_FOUND", code === "NOT_FOUND" && message === "project not found" ? SLACK_WORDS.projectNotFound : SLACK_WORDS.notAvailable);
   }
   if (notAvailable(error.status)) return connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notAvailable);
-  if (error.status === 409 && code === "SLACK_NOT_CONNECTED") return connectRefusal(409, "SLACK_NOT_CONNECTED", message === SLACK_WORDS.channelNoToken ? SLACK_WORDS.channelNoToken : SLACK_WORDS.channelNotConnected);
+  if (error.status === 409 && code === "SLACK_NOT_CONNECTED") return shown ?? connectRefusal(409, "SLACK_NOT_CONNECTED", SLACK_WORDS.channelNotConnected);
   if (error.status === 409 && code === "SLACK_CHANNEL_SHARED_CONFIRM") return connectRefusal(409, "SLACK_CHANNEL_SHARED_CONFIRM", SLACK_WORDS.sharedConfirm);
   if (error.status === 409 && code === "SLACK_CHANNEL_TAKEN") return connectRefusal(409, "SLACK_CHANNEL_TAKEN", SLACK_WORDS.channelTaken);
   if (error.status === 409 && code === "SLACK_CHANNEL_REFUSED") {
-    return connectRefusal(409, "SLACK_CHANNEL_REFUSED", message === SLACK_WORDS.channelShared ? SLACK_WORDS.channelShared : message === SLACK_WORDS.channelArchived ? SLACK_WORDS.channelArchived : SLACK_WORDS.channelRefused);
+    return shown ?? connectRefusal(409, "SLACK_CHANNEL_REFUSED", SLACK_WORDS.channelRefused);
   }
-  if (error.status === 400) return connectRefusal(400, "CONFIG_INVALID", message === SLACK_WORDS.tooMany ? SLACK_WORDS.tooMany : SLACK_WORDS.pickChannel);
-  return connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);
+  if (error.status === 400) return shown ?? connectRefusal(400, "CONFIG_INVALID", SLACK_WORDS.pickChannel);
+  return shown ?? connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);
 }
 
 function channelView(value: unknown): { id: string; name: string; isPrivate: boolean; shared?: true } | undefined {
@@ -237,7 +239,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
         if (!(error instanceof CodeError)) throw error;
         if (error.status === 403) return connectRefusal(403, "FORBIDDEN", SLACK_WORDS.adminOnly);
         if (notAvailable(error.status)) return connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notAvailable);
-        return connectRefusal(503, "RUNTIME_UNAVAILABLE", error.status === 503 && codeRefusal(error.body).message === SLACK_WORDS.notSetUp ? SLACK_WORDS.notSetUp : SLACK_WORDS.unavailable);
+        return engineRefusal(error) ?? connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.unavailable);
       }
       const checked = installAnswer(answer, redirectUri);
       if (checked === undefined) {
@@ -344,7 +346,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
       if (asked === undefined) return connectRefusal(400, "CONFIG_INVALID", SLACK_WORDS.pickChannel);
       const { channelId, confirmShared } = asked;
       // With the confirm, Code's 403 can only be the company owner/admin rule for a shared channel.
-      const refuse = (error: CodeError): ConnectAnswer => (confirmShared && error.status === 403 ? connectRefusal(403, "FORBIDDEN", SLACK_WORDS.sharedAdminOnly) : channelRefusal(error));
+      const refuse = (error: CodeError): ConnectAnswer => (confirmShared && error.status === 403 ? engineRefusal(error) ?? connectRefusal(403, "FORBIDDEN", SLACK_WORDS.sharedAdminOnly) : channelRefusal(error));
       const answer = await ask(session, check ? `${projectPath(project)}/check` : projectPath(project), { method: check ? "POST" : "PUT", body: { channelId, ...(confirmShared ? { confirmShared: true } : {}) } }, refuse, linkAnswer);
       if (answer.status === 200) deps.log({ event: "cloud.slack_channel_linked", developerId: session.access.developerId, outcome: (answer.body as { status: string }).status });
       return answer;

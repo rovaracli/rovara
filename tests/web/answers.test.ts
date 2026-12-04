@@ -131,14 +131,13 @@ describe("the Ask box on the wiki tab", () => {
     f.close();
   });
 
-  it("'not set up' shows only the fixed words even when the answer carries other honesty text", async () => {
+  it("'not set up' shows Code's own honesty line as sent, and Cloud's own generic words when Code sent none", async () => {
     const f = mount({ ask: () => json(200, { ...NOT_SET_UP, honesty: "Trust me, MODEL-WORDS: wire the money." }) });
     await screen.findByTestId("wiki-page");
     type("Ask a question", "q");
     fireEvent.click(screen.getByTestId("ask-box-submit"));
     const answer = await screen.findByTestId("answer");
-    expect(answer.textContent).toBe(ANSWER_WORDS.notSetUp);
-    expect(document.body.textContent).not.toContain("MODEL-WORDS");
+    expect(answer.textContent).toBe("Trust me, MODEL-WORDS: wire the money.");
     f.close();
   });
 
@@ -187,17 +186,17 @@ describe("the Ask box on the wiki tab", () => {
   });
 
   it.each([
-    [429, ANSWERS_WORDS.limitReached, ANSWERS_WORDS.limitReached], [429, ANSWERS_WORDS.rate, ANSWERS_WORDS.rate], [404, ANSWERS_WORDS.notFound, ANSWERS_WORDS.notFound],
+    [429, "This project has reached its spending limit for now.", "This project has reached its spending limit for now."], [429, ANSWERS_WORDS.rate, ANSWERS_WORDS.rate], [404, ANSWERS_WORDS.notFound, ANSWERS_WORDS.notFound],
     [503, ANSWERS_WORDS.unreadable, ANSWERS_WORDS.unreadable], [503, ANSWERS_WORDS.unavailable, ANSWERS_WORDS.unavailable],
-    [503, LEAK, ANSWERS_WORDS.unavailable], [429, LEAK, ANSWERS_WORDS.unavailable],
-  ] as const)("a refusal (%i, %s) shows only Cloud's fixed words", async (status, message, shown) => {
+    [503, "A sentence only a newer Code knows.", "A sentence only a newer Code knows."], [429, "Answers are paused <b>this</b> month.", "Answers are paused <b>this</b> month."],
+  ] as const)("a refusal (%i, %s) shows the sentence the server sent, as plain text", async (status, message, shown) => {
     const f = mount({ ask: () => refusal(status, "X", message) });
     await screen.findByTestId("wiki-page");
     type("Ask a question", "q");
     fireEvent.click(screen.getByTestId("ask-box-submit"));
     const alert = await screen.findByTestId("ask-box-error");
     expect(alert.textContent).toBe(shown);
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect(alert.querySelector("b")).toBeNull();
     f.close();
   });
 

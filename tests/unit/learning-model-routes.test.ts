@@ -175,7 +175,7 @@ describe("two companies", () => {
     expect(w.chosen.get(A)).toBe(HAIKU);
     expect((await w.send("GET", PATH, bea)).body).toEqual({ ...LEARNING_MODEL_OTHER_COMPANY_READ, canChange: true });
     const refused = await w.send("PUT", `${PATH}?company=${A}`, bea, { model: HAIKU }, { "x-rovara-company": A });
-    expect(refused).toMatchObject({ status: 400, body: { error: { code: "MODEL_NOT_OFFERED", message: LEARNING_MODEL_WORDS.notOffered } } });
+    expect(refused).toMatchObject({ status: 400, body: { error: { code: LEARNING_MODEL_REFUSALS.notOffered.body.error.code, message: LEARNING_MODEL_REFUSALS.notOffered.body.error.message } } });
     expect(w.chosen.has(B)).toBe(false);
     expect(w.chosen.get(A)).toBe(HAIKU);
     expect((await w.send("GET", PATH, ada)).body).toMatchObject({ model: HAIKU, source: "company", offered: LISTS[A] });
@@ -184,28 +184,31 @@ describe("two companies", () => {
   });
 });
 
-describe("Code's refusals and failures become fixed sentences; nothing of Code's text leaks", () => {
+describe("Code's refusals show Code's own sentence (400/403/503); a 404 and a 5xx stay Cloud's fixed sentences and nothing of Code's text leaks there", () => {
   const R = LEARNING_MODEL_REFUSALS;
-  const cases: Array<[string, Response, unknown]> = [
-    ["404 not wired (real)", json(R.notWired.status, devAnswer(R.notWired.body)), LEARNING_MODEL_ANSWERS.notYet.body],
-    ["503 list (real)", json(R.listUnavailable.status, devAnswer(R.listUnavailable.body)), LEARNING_MODEL_ANSWERS.listUnreadable.body],
-    ["503 setting (real)", json(R.settingUnavailable.status, devAnswer(R.settingUnavailable.body)), LEARNING_MODEL_ANSWERS.settingUnavailable.body],
-    ["403 (real)", json(R.member.status, devAnswer(R.member.body)), LEARNING_MODEL_ANSWERS.notAdmin.body],
-    ["400 not offered (real)", json(R.notOffered.status, devAnswer(R.notOffered.body)), LEARNING_MODEL_ANSWERS.notOffered.body],
-    ["400 body (real)", json(R.bodyInvalid.status, devAnswer(R.bodyInvalid.body)), LEARNING_MODEL_ANSWERS.invalid.body],
-    ["503 other", json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), LEARNING_MODEL_ANSWERS.unavailable.body],
-    ["400 other", json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), LEARNING_MODEL_ANSWERS.invalid.body],
-    ["403 other", json(403, { error: { code: "FORBIDDEN", message: LEAK } }), LEARNING_MODEL_ANSWERS.notAdmin.body],
-    ["500", json(500, { error: { code: "X", message: LEAK } }), LEARNING_MODEL_ANSWERS.unavailable.body],
-    ["200 that is not the view", json(200, { model: LEAK, source: "company", offered: ["a"], preselect: LEAK }), LEARNING_MODEL_ANSWERS.unavailable.body],
+  const said = (r: { body: { error: { code: string; message: string } } }) => ({ error: { code: r.body.error.code, message: r.body.error.message } });
+  const cases: Array<[string, Response, unknown, boolean]> = [
+    ["404 not wired (real)", json(R.notWired.status, devAnswer(R.notWired.body)), LEARNING_MODEL_ANSWERS.notYet.body, false],
+    ["503 list (real)", json(R.listUnavailable.status, devAnswer(R.listUnavailable.body)), said(R.listUnavailable), true],
+    ["503 setting (real)", json(R.settingUnavailable.status, devAnswer(R.settingUnavailable.body)), said(R.settingUnavailable), true],
+    ["403 (real)", json(R.member.status, devAnswer(R.member.body)), said(R.member), true],
+    ["400 not offered (real)", json(R.notOffered.status, devAnswer(R.notOffered.body)), said(R.notOffered), true],
+    ["400 body (real)", json(R.bodyInvalid.status, devAnswer(R.bodyInvalid.body)), said(R.bodyInvalid), true],
+    ["503 other", json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }, true],
+    ["400 other", json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), { error: { code: "CONFIG_INVALID", message: LEAK } }, true],
+    ["403 other", json(403, { error: { code: "FORBIDDEN", message: LEAK } }), { error: { code: "FORBIDDEN", message: LEAK } }, true],
+    ["403 with no sentence", json(403, { error: { code: "FORBIDDEN" } }), LEARNING_MODEL_ANSWERS.notAdmin.body, false],
+    ["400 with no sentence", json(400, { error: { code: "CONFIG_INVALID" } }), LEARNING_MODEL_ANSWERS.invalid.body, false],
+    ["500", json(500, { error: { code: "X", message: LEAK } }), LEARNING_MODEL_ANSWERS.unavailable.body, false],
+    ["200 that is not the view", json(200, { model: LEAK, source: "company", offered: ["a"], preselect: LEAK }), LEARNING_MODEL_ANSWERS.unavailable.body, false],
   ];
-  it.each(cases)("%s", async (_name, response, expected) => {
+  it.each(cases)("%s", async (_name, response, expected, shown) => {
     const w = setUp((call) => (call.path === CODE_PATH ? response.clone() : undefined));
     const ada = await w.as("ada");
     for (const method of ["GET", "PUT"]) {
       const r = await w.send(method, PATH, ada, method === "PUT" ? { model: SONNET } : undefined);
       expect(r.body).toEqual(expected);
-      expect(r.text).not.toContain(LEAK);
+      if (!shown) expect(r.text).not.toContain(LEAK);
     }
   });
 

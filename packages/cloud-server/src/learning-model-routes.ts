@@ -13,14 +13,12 @@
 //     null here (no Claude model offered), unlike the engine model.
 //   - Code's refusals reach the app as the fixed sentences below, never Code's or the browser's text.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const LEARNING_MODEL_WORDS = Object.freeze({
   notAdmin: "Only a company owner or admin can change the model lessons learn with.",
-  notOffered: "That model isn't offered to this company now. Pick one from the list.",
-  listUnreadable: "The AI models this company can use couldn't be read just now. Nothing was changed. Try again in a moment.",
-  settingUnavailable: "The model lessons learn with couldn't be read or saved just now. Try again.",
   invalid: "Pick a model from the list.",
   notYet: "Choosing the model lessons learn with isn't available on this Rovara yet.",
   unavailable: "The model lessons learn with couldn't be read or saved just now. Try again.",
@@ -29,9 +27,6 @@ const W = LEARNING_MODEL_WORDS;
 const answer = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
 export const LEARNING_MODEL_ANSWERS = Object.freeze({
   notAdmin: answer(403, "FORBIDDEN", W.notAdmin),
-  notOffered: answer(400, "MODEL_NOT_OFFERED", W.notOffered),
-  listUnreadable: answer(503, "RUNTIME_UNAVAILABLE", W.listUnreadable),
-  settingUnavailable: answer(503, "RUNTIME_UNAVAILABLE", W.settingUnavailable),
   invalid: answer(400, "CONFIG_INVALID", W.invalid),
   notYet: answer(501, "NOT_ON_CODE_YET", W.notYet),
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
@@ -39,9 +34,6 @@ export const LEARNING_MODEL_ANSWERS = Object.freeze({
 const A = LEARNING_MODEL_ANSWERS;
 
 /** Code's own sentences this module recognises (Code #1075 company-learning-model-routes.ts). Matched exactly; never shown. */
-const CODE_NOT_OFFERED = "That model isn't a Claude model offered to this company now. Pick one from the list.";
-const CODE_LIST_UNAVAILABLE = "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment.";
-const CODE_SETTING_UNAVAILABLE = "The company's learning model setting could not be read or saved just now; try again.";
 
 export const LEARNING_MODEL_CODE_PATH = "/v1/dev/company/learning-model";
 /** The gateway's model ids (Code's AGENT_MODEL_NAME). */
@@ -70,17 +62,15 @@ export function learningModelView(value: unknown): LearningModelAnswer | undefin
   return { model, source, offered: (offered as string[]).slice(), preselect: expected };
 }
 
-const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);
-
 /** Code's refusal of the learning-model routes, in Cloud's fixed words. Code answers this path's 404 only when it doesn't serve it (no gateway wired, or not on Code yet): "not available yet". */
 export function learningModelRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  const said = errorOf(error);
   if (error.status === 404) return A.notYet;
+  // Code's own sentence for its 400/403/503 refusals (a model that is not offered, the model list or the setting could not be read) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return A.notAdmin;
-  if (error.status === 400) return said?.["message"] === CODE_NOT_OFFERED ? A.notOffered : A.invalid;
-  if (error.status === 503 && said?.["message"] === CODE_LIST_UNAVAILABLE) return A.listUnreadable;
-  if (error.status === 503 && said?.["message"] === CODE_SETTING_UNAVAILABLE) return A.settingUnavailable;
+  if (error.status === 400) return A.invalid;
   return A.unavailable;
 }
 
