@@ -60,6 +60,14 @@ export const SESSION_POLL_MS = 15_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 const WORKING = new Set(["starting", "running"]);
+/**
+ * Whether the task made anything to look at: changed files, a pull request, or proof (a verification report, the proof table, the evidence or the testing rows). An ended task that made none (one a limit stopped before it
+ * wrote anything) is not offered a link to "the changes, proof and pull request": there is nothing behind it.
+ */
+export function madeChangesProofOrPullRequest(task: ReadTask | undefined): boolean {
+ if (task === undefined) return false;
+ return (task.changedFiles?.length ?? 0) > 0 || (task.pullRequests?.length ?? 0) > 0 || task.verificationReport !== undefined || task.proofTable !== undefined || task.evidence !== undefined || (task.testing?.rows.length ?? 0) > 0;
+}
 const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
 export const WORKING_WORDS = "Rovara is working on it.";
 
@@ -114,7 +122,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} limitStopped={session.stoppedBy === "limit"} />
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
@@ -251,7 +259,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  const ended = ENDED_WORDS[session.status];
  return <div className="rv-stream-status" data-prompt="status" role="status">
-  {ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
+  {ended !== undefined ? <p><VisibleText text={ended} />{madeChangesProofOrPullRequest(task) && <> <Link to={detailsHref}>See the changes, proof and pull request</Link></>}</p>
    : WORKING.has(session.status) ? <p>{session.status === "starting" ? "Setting up the workspace. " : ""}Nothing needs you right now.</p>
    : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
  </div>;

@@ -21,7 +21,7 @@ import { AnswerView } from "../answers/AnswerView.js";
 import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
 import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
-import { StartEstimateComparison, quoteCostSummary, startHeldBack, startUpTo } from "../project/StartEstimateComparison.js";
+import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startUpTo } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
@@ -227,7 +227,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // Once the estimate for this text is on screen, the button says the most the chosen path should cost ("Start, up to $9.86"): one clear step, no second look needed.
  const shownQuote = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? preview.quote : undefined;
  const upTo = shownQuote === undefined ? undefined : startUpTo(shownQuote, reviewPath ?? shownPath);
- const startLabel = upTo === undefined ? "Start" : "Start, up to " + upTo;
+ // A project limit below the estimate: Start says so first and becomes a deliberate choice ("Start anyway", the secondary button), never the one obvious step.
+ const limitBelow = shownQuote === undefined ? undefined : limitBelowEstimate(shownQuote, reviewPath ?? shownPath);
+ const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo === undefined ? "Start" : "Start, up to " + upTo;
  const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "New session" : "Start work"} data-testid="start-composer" data-variant={variant}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <h1 tabIndex={-1} className="rv-visually-hidden">New session</h1>}
@@ -259,16 +261,17 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
      <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
-     {page && upTo === undefined
+     {page && upTo === undefined && limitBelow === undefined
       ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
        aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
       // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.
-      : <Button type="submit" {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : startLabel}</Button>}
+      : <Button type="submit" {...(limitBelow === undefined ? {} : { variant: "default" })} {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : startLabel}</Button>}
     </Flex>
    </Stack>
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
+  {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}

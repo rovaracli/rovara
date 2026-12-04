@@ -605,6 +605,61 @@ describe("a project's AI and spend limit", () => {
    expect(document.body.textContent).not.toContain("private canary");
   } finally { bad.close(); }
  });
+
+ // LIMIT-001: a per-task limit under the cheapest Quick estimate (or $0.50 with no estimate) says most tasks will stop early; saving anyway is allowed, and $0 stays valid.
+ const LOW = "Most tasks cost more than this; they'll stop early.";
+ const mountLimits = async (quick: boolean) => {
+  const { quoteFixture } = await import("./support/start-preview-fixture.js");
+  const sent: ApiRequest[] = [], previews: ApiRequest[] = [];
+  const f = mountAlone(h(ProjectSpendLimits, { project: "web", developerId: me }), r => {
+   if (r.path.endsWith("/start-preview")) { previews.push(r); return quick ? { status: 200, body: { ...quoteFixture(), project: "web", asOf: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } } : { status: 404, body: { error: { code: "NOT_FOUND", message: "none" } } }; }
+   if (r.method === "PUT") sent.push(r);
+   return { status: 200, body: limits({ sameAsCompany: true, usd: null }) };
+  }, "/app/setup");
+  fireEvent.click((await screen.findByTestId("project-spend-own")).querySelector("input")!);
+  return { f, sent, previews, type: (value: string) => { fireEvent.change(screen.getByLabelText(/Per-task limit \(USD\)/u), { target: { value } }); } };
+ };
+ it.each([["0.01", true], ["0.49", true], ["0.50", false], ["0.51", false], ["0", false], ["25", false]] as const)("with no estimate to compare, $%s warns: %s (the floor is $0.50)", async (typed, warns) => {
+  const { f, type, previews } = await mountLimits(false);
+  try {
+   await waitFor(() => { expect(previews.length).toBeGreaterThan(0); });
+   type(typed);
+   if (warns) expect((await screen.findByTestId("project-spend-low")).textContent).toBe(LOW);
+   else await waitFor(() => { expect(screen.queryByTestId("project-spend-low")).toBeNull(); });
+  } finally { f.close(); }
+ });
+ it.each([["0.99", true], ["1.00", false], ["1.01", false], ["0.60", true]] as const)("with a Quick estimate of $1.00 to $3.00, $%s warns: %s (the floor is the cheapest Quick estimate)", async (typed, warns) => {
+  const { f, type, previews } = await mountLimits(true);
+  try {
+   await waitFor(() => { expect(previews.length).toBeGreaterThan(0); });
+   await new Promise(done => setTimeout(done, 50));
+   type(typed);
+   if (warns) expect((await screen.findByTestId("project-spend-low")).textContent).toBe(LOW);
+   else await waitFor(() => { expect(screen.queryByTestId("project-spend-low")).toBeNull(); });
+  } finally { f.close(); }
+ });
+ it("never warns for 'Same as company', and saving below the floor still goes through", async () => {
+  const { f, type, sent } = await mountLimits(false);
+  try {
+   type("0.10");
+   await screen.findByTestId("project-spend-low");
+   fireEvent.click(screen.getByRole("button", { name: "Save" }));
+   await waitFor(() => { expect(sent).toHaveLength(1); });
+   expect(sent[0]!.body).toEqual({ expectedRevision: 2, perTaskUsd: 0.1 });
+   fireEvent.click(screen.getByTestId("project-spend-same").querySelector("input")!);
+   await waitFor(() => { expect(screen.queryByTestId("project-spend-low")).toBeNull(); });
+  } finally { f.close(); }
+ });
+ it("$0 stays a valid limit: no warning, and it saves", async () => {
+  const { f, type, sent } = await mountLimits(false);
+  try {
+   type("0");
+   fireEvent.click(screen.getByRole("button", { name: "Save" }));
+   await waitFor(() => { expect(sent).toHaveLength(1); });
+   expect(sent[0]!.body).toEqual({ expectedRevision: 2, perTaskUsd: 0 });
+   expect(screen.queryByTestId("project-spend-low")).toBeNull();
+  } finally { f.close(); }
+ });
  it("someone who can't change it sees it read only; a refusal shows the server's sentence", async () => {
   const ro = mountAlone(h(ProjectSpendLimits, { project: "web", developerId: me }), () => ({ status: 200, body: limits({ sameAsCompany: false, usd: 7 }, false) }));
   try {

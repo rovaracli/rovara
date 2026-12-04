@@ -307,3 +307,29 @@ it("FEED-WORDS-1202 leaves a plan's raw JSON and its label out of the feed and k
  expect(log.textContent).not.toContain("Show the plan as data");
  f.close();
 });
+
+// LIMIT-001: a task a spending limit stopped is "Stopped: spending limit", never "Cancelled"; the dock offers the changes only when the task made some.
+it("says 'Stopped: spending limit' in the header when a limit stopped the task, and not 'Cancelled'", async () => {
+ const f = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED" }));
+ const header = await screen.findByTestId("session-header");
+ expect(header.textContent).toContain("Stopped: spending limit");
+ expect(header.textContent).not.toContain("Cancelled");
+ f.close();
+});
+it("still says 'Cancelled' for a task a person cancelled", async () => {
+ const f = mount(workspaceFixture({ status: "cancelled" }, { status: "CANCELLED" }));
+ const header = await screen.findByTestId("session-header");
+ expect(header.textContent).toContain("Cancelled");
+ expect(header.textContent).not.toContain("spending limit");
+ f.close();
+});
+it("offers the way to the changes, proof and pull request only when the task made some", async () => {
+ const none = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED", changedFiles: [], pullRequests: [] }));
+ const dock = await screen.findByTestId("session-dock");
+ await waitFor(() => expect(dock.textContent).toContain("This task was stopped."));
+ expect(within(dock).queryByRole("link", { name: "See the changes, proof and pull request" })).toBeNull();
+ none.close();
+ const pull = mount(workspaceFixture({ status: "stopped", stoppedBy: "limit" }, { status: "CANCELLED", changedFiles: [] }));
+ expect(await within(await screen.findByTestId("session-dock")).findByRole("link", { name: "See the changes, proof and pull request" })).toBeTruthy();
+ pull.close();
+});

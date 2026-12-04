@@ -5,11 +5,12 @@ import { mergeReadinessAnswer } from "../../packages/cloud-server/src/merge-rout
 import { projectView } from "../../packages/cloud-server/src/people-routes.js";
 import { WorkflowStateSchema } from "@agentx/contracts";
 import { BRANCH_WORKFLOW_FILES_MESSAGE, branchConflictAskMessage, branchConflictStopMessage, branchSyncGiveUpMessage } from "@agentx/contracts";
-import { KNOWN_WORKFLOW_STATES, blockedReview, blockedStepRetry, liveTile, sessionRunning, sessionStatus, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
+import { KNOWN_WORKFLOW_STATES, LIMIT_STOPPED_WORDS, blockedReview, blockedStepRetry, limitStopped, liveTile, sessionRunning, sessionStatus, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { MergeReadinessReader } from "../../packages/ui/src/api/session-actions.js";
 import { pressBound } from "../../packages/ui/src/screens/session/merge-facts.js";
 import { SessionViewReaderSchema, SessionPeopleResponseReaderSchema, LiveTileReaderSchema } from "@agentx/contracts/web";
 import { taskFixture, sessionPerson, SESSION_FIXTURE_ID } from "../web/support/session-fixture.js";
+import { workspaceWorkflow } from "../web/support/workspace-fixture.js";
 
 const HEAD = "a".repeat(40);
 const readiness = (over: Record<string, unknown> = {}) => ({ mayMerge: true, ready: true, risk: "low", heads: [{ repositoryId: "acme/api", number: 7, headSha: HEAD }], pullRequests: [{ repositoryId: "acme/api", number: 7, url: "https://github.com/acme/api/pull/7" }], ...over });
@@ -148,5 +149,35 @@ describe("session status: a Code task status this Cloud does not know", () => {
     expect(tile.statusWords).toBe("Status unavailable");
     expect(tile.needsYou).toBe(false);
     expect(LiveTileReaderSchema.parse(tile).status).toBe("unknown");
+  });
+});
+
+// LIMIT-001: a task Code cancelled because a spending limit stopped it reads "stopped" with its reason, not "cancelled"; any other cancel reads as before.
+const taskOf = (status: string, workflow?: Record<string, unknown>): CodeTask => ({ ...taskFixture(), status, ...(workflow === undefined ? {} : { workflow: { ...workspaceWorkflow(), ...workflow } }) }) as unknown as CodeTask;
+const stopped = (limit: string) => ({ stage: "BUILD", state: "BLOCKED", revision: 3, blockReason: "Stopped: the project's per-task limit was reached.", stop: { limit } });
+
+describe("a task a spending limit stopped", () => {
+  it.each(["project_task", "task", "company_day", "planning"])("reads %s as stopped, with its reason", (limit) => {
+    const t = taskOf("CANCELLED", stopped(limit));
+    expect(limitStopped(t)).toBe(true);
+    expect(sessionStatus(t)).toBe("stopped");
+    const view = sessionView(sessionRecord(t.taskId), t, sessionPerson, "https://cell.example");
+    expect(view.status).toBe("stopped");
+    expect(view.stoppedBy).toBe("limit");
+    expect(SessionViewReaderSchema.parse(view).stoppedBy).toBe("limit");
+    expect(liveTile(sessionRecord(t.taskId), t, sessionPerson, "https://cell.example").statusWords).toBe("Stopped: spending limit");
+    expect(LIMIT_STOPPED_WORDS).toBe("Stopped: spending limit");
+  });
+  it("is still cancelled when a person cancelled it (no typed stop), or the stop is not a limit", () => {
+    for (const t of [taskOf("CANCELLED"), taskOf("CANCELLED", { stage: "BUILD", state: "BLOCKED", revision: 3 }), taskOf("CANCELLED", stopped("other"))]) {
+      expect(limitStopped(t)).toBe(false);
+      expect(sessionStatus(t)).toBe("cancelled");
+      const view = sessionView(sessionRecord(t.taskId), t, sessionPerson, "https://cell.example");
+      expect("stoppedBy" in view).toBe(false);
+      expect(liveTile(sessionRecord(t.taskId), t, sessionPerson, "https://cell.example").statusWords).toBe("Cancelled");
+    }
+  });
+  it("a task that is not cancelled never reads as limit-stopped, whatever its workflow left behind", () => {
+    for (const status of ["RUNNING", "SUCCEEDED", "FAILED", "CLOSED"]) expect(limitStopped(taskOf(status, stopped("project_task")))).toBe(false);
   });
 });

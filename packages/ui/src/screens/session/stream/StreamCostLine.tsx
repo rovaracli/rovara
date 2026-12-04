@@ -24,12 +24,17 @@ export function estimateRange(estimate: CostEstimate | undefined): string | unde
  * The one cost line on the task page: what the task has spent so far (the words every task screen uses), its limit, and the estimate Rovara gave when the plan was approved.
  * Only facts Rovara served are told; a part that was not served is left out. Undefined when nothing was served.
  */
-export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true): string | undefined {
+export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true, limitStopped = false): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (money === undefined && limit === undefined && range === undefined) return undefined;
- const parts = [taskMoneyWords(money), ...(limit === undefined ? [] : [planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS])];
+ const parts = [limitStopped ? aboutSpentWords(taskMoneyWords(money)) : taskMoneyWords(money), ...(limit === undefined ? [] : [planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS])];
  return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
+/**
+ * A task a spending limit stopped passed its limit by what its last call cost, and the cost is booked a moment later: the spend is told as "about $0.02", at cent precision, beside a limit of "$0.01" so the figures
+ * are never rounded into agreeing. Words that already say "about", "under", or that no cost is known are left as they are.
+ */
+export const aboutSpentWords = (words: string): string => (/^(about|under|cost unavailable|no spend)/iu.test(words) ? words : "about " + words);
 /** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
 export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
@@ -65,7 +70,7 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean }) {
- const line = costLine(money, estimate, planApproved);
+export function StreamCostLine({ money, estimate, planApproved = true, limitStopped = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** A spending limit stopped the task: the spend is told as "about". */ limitStopped?: boolean; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean }) {
+ const line = costLine(money, estimate, planApproved, limitStopped);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;
 }

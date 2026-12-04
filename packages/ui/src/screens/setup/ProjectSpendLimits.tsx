@@ -1,10 +1,11 @@
 // The project page edits its task limit; monthly limits live on Spending limits.
 import { Link } from "react-router";
-import { limitWords, microsOfUsd } from "@agentx/contracts/web";
+import { limitWords, microsOfUsd, type PreviewV2 } from "@agentx/contracts/web";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { dollarsOf, readSpendLimits, spendLimitsPath, type SpendLimitsRead } from "../../api/ai-spend.js";
 import { createApiClient } from "../../api/client.js";
+import { createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
@@ -24,7 +25,24 @@ export const PROJECT_SPEND_WORDS = Object.freeze({
  monthly: "Monthly limits for each project are set by company owners and admins on Spending limits.",
  readOnly: "Only this project's admins can change it.",
  saved: "Saved. The new limit applies to the next task that starts.",
+ tooLow: "Most tasks cost more than this; they'll stop early.",
 });
+/** With no Quick estimate to compare with, a per-task limit under $0.50 is warned about (in micro-dollars). */
+export const LOW_LIMIT_FLOOR_MICROS = 500_000;
+/** The cheapest Quick estimate a quote carries (its low end), or undefined when the quote has none. */
+export function quickFloorMicros(quote: PreviewV2 | undefined): number | undefined {
+ const quick = quote?.options[0];
+ return quick !== undefined && quick.range.state === "available" ? quick.range.value.lowMicros : undefined;
+}
+/**
+ * Whether a typed per-task limit is below a sensible floor: under the cheapest Quick estimate, or under $0.50 when none is known. $0 is not warned about: it blocks every start by design, and says so itself. Saving is
+ * never refused for it; the person is told, and may save anyway.
+ */
+export function limitBelowFloor(limitUsd: number | undefined, floorMicros: number | undefined): boolean {
+ if (limitUsd === undefined || limitUsd <= 0) return false;
+ const micros = microsOfUsd(limitUsd);
+ return !Number.isNaN(micros) && micros < (floorMicros ?? LOW_LIMIT_FLOOR_MICROS);
+}
 const W = PROJECT_SPEND_WORDS;
 const money = (usd: number) => { const micros = microsOfUsd(usd); return Number.isNaN(micros) ? "an amount that is not available" : limitWords(micros); };
 
@@ -45,6 +63,9 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
  const [amount, setAmount] = useState(limits.perTask.usd === null ? "" : String(limits.perTask.usd));
  const [busy, setBusy] = useState(false);
  const usd = dollarsOf(amount, PER_TASK_MAX_USD);
+ // The cheapest Quick estimate for this project, asked only while a limit of its own is being typed; one that cannot be had leaves the $0.50 floor.
+ const quick = useQuery({ queryKey: ["quick-floor", limits.project], queryFn: async () => { const value = await createCodeApi(host).previewStart(limits.project, undefined, { quoteVersion: 2 }); return { floor: value?.kind === "comparison" ? quickFloorMicros(value) : undefined }; }, enabled: !same && limits.canChange, gcTime: 0, refetchOnWindowFocus: false, retry: false });
+ const tooLow = !same && limitBelowFloor(usd, quick.data?.floor);
  const applied = limits.appliedUsd === undefined ? undefined : limits.appliedUsd === null ? "No fixed amount: Rovara's estimate for each task applies." : `Applies now: ${money(limits.appliedUsd)} a task.`;
  async function save() {
   setBusy(true); setNotice(undefined);
@@ -64,6 +85,7 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
    <p><label data-testid="project-spend-own"><input type="radio" name="project-spend" checked={!same} onChange={() => setSame(false)} /> <b>{W.own}</b></label></p>
   </fieldset>
   {!same && <TextField label={W.perTask} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} {...(usd === undefined && amount !== "" ? { error: W.badAmount } : {})} />}
+  {tooLow && <p role="status" data-testid="project-spend-low">{W.tooLow}</p>}
   {applied !== undefined && <p className="rv-muted" data-testid="project-spend-applied">{applied}</p>}
   <p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p>
   <p><Button variant="primary" busy={busy} disabled={!same && usd === undefined} onClick={() => { void save(); }}>Save</Button></p>
