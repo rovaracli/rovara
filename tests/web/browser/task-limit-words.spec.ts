@@ -75,7 +75,7 @@ test("a task a spending limit stopped says 'Stopped: spending limit' in its head
   await expect(header).toContainText("Stopped: spending limit");
   await expect(header).not.toContainText("Cancelled");
   const notice = page.getByTestId("task-ended-notice");
-  await expect(page.getByTestId("task-limit-reason")).toHaveText("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit, before making any changes.");
+  await expect(page.getByTestId("task-limit-reason")).toHaveText("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit and stopped before making any changes.");
   await expect(notice).toContainText("A project admin, or a company owner or admin, can raise the limit in Settings.");
   await expect(notice.getByRole("button", { name: "Start again" })).toBeVisible();
   await expect(notice).not.toContainText("didn't say why");
