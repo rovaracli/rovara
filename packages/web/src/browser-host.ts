@@ -1,5 +1,5 @@
 import { logResponseShapeFailure } from "../../ui/src/api/response-shape.js";
-import { AppMeResponseReaderSchema, DECISION_FOCUS_PARAM, DecisionCardIdSchema, INVITE_LINK_TOKEN, RealtimeTokenResponseReaderSchema, SessionIdSchema } from "@agentx/contracts/web";
+import { AppMeResponseReaderSchema, DECISION_FOCUS_PARAM, INVITE_LINK_TOKEN, RealtimeTokenResponseReaderSchema, SessionIdSchema } from "@agentx/contracts/web";
 import type { ApiRequest, ApiResponse, AppHost, RealtimeSocket } from "@agentx/ui";
 import { ApiError, createApiClient, SIGN_IN_REPEAT_GUARD_MS } from "@agentx/ui";
 import { safeExternalUrl, isGithubAuthorizeUrl, isGithubInstallationUrl, isLinearAuthorizeUrl, isLinearLinkUrl, isSlackAuthorizeUrl } from "../../ui/src/text/links.js";
@@ -21,6 +21,8 @@ function apiPath(path: string): string {
  if (!pathname.startsWith("/v1/app/") || /[\p{Cc}\p{Cf}\\#]/u.test(path) || /%2e|%2f|%5c/i.test(pathname) || pathname.includes("//") || pathname.split("/").some(part => part === "." || part === "..")) throw new Error("Invalid app request path.");
  return "/v1/web/" + path.slice("/v1/app/".length);
 }
+// A card id's shape (`<kind>:<subject>`), as decision-focus.ts checks it. Not DecisionCardIdSchema: that pulls the decision-card schemas into the first page's JavaScript (web-bundle-budget).
+const FOCUS_CARD_ID = /^[a-z_]{1,40}:[A-Za-z0-9_-]{1,150}$/u;
 /** A task or session page may carry one decision card to focus (`?decision=<card>`, as OpenTaskScreen and decision links write it), and nothing else. */
 function focusQueryOk(query: string): boolean {
  if (query === "") return true;
@@ -28,7 +30,7 @@ function focusQueryOk(query: string): boolean {
  if (!query.startsWith(prefix)) return false;
  let card: string;
  try { card = decodeURIComponent(query.slice(prefix.length)); } catch { return false; }
- return DecisionCardIdSchema.safeParse(card).success && prefix + encodeURIComponent(card) === query;
+ return FOCUS_CARD_ID.test(card) && prefix + encodeURIComponent(card) === query;
 }
 function returnPath(value: string): string {
  const path = value.split("#", 1)[0]!;

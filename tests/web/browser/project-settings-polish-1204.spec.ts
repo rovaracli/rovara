@@ -82,8 +82,15 @@ test("the company page for the app's own AI is named apart from the company's AI
   await shot(page, "admin-ai-your-app-uses-light");
 });
 
+// The pretend Code serves no product AI read, so the one project row ("web") is given one, the way ai-for-app-layout.spec.ts does.
+const off = { connected: false };
+const WEB_PRODUCT_AI = { project: "web", revision: 3, canChange: true, key: off, removedUntil: null, vertex: off, bedrock: off,
+  providers: { anthropic: off, openai: off, openrouter: { connected: true, updatedAt: Date.UTC(2026, 10, 29) }, endpoint: off }, canConnectEndpoint: true,
+  evalBudget: { calls: 20, costMicros: 2_000_000 }, evalApproval: null, paused: null,
+  projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { message: "Company limit for app AI: none set.", reached: false } };
 test("G1204-50 the provider table keeps the Project column wide enough to read at 1280px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route("**/v1/web/projects/web/product-ai", route => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WEB_PRODUCT_AI) }) : route.fallback()));
   await page.goto(ROUTES.admin.home);
   await page.getByRole("link", { name: "Your app's AI" }).first().click();
   await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
