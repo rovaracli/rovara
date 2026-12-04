@@ -132,6 +132,16 @@ describe("Connections", () => {
     f.close();
   });
 
+  it("Reconnect Linear and Disconnect sit in one row, Reconnect first, Disconnect the red one", async () => {
+    const f = mount();
+    const row = await screen.findByTestId("connections-linear-reconnect");
+    const buttons = [...row.querySelectorAll("button")];
+    expect(buttons.map(button => button.textContent)).toEqual(["Reconnect Linear", "Disconnect"]);
+    expect(buttons[1]!.className).toContain("rv-button-danger");
+    expect(buttons[0]!.className).not.toContain("rv-button-danger");
+    f.close();
+  });
+
   it("a member is not offered Reconnect Linear on a working connection", async () => {
     const f = mount({ role: "member" });
     await waitFor(() => expect(screen.getByTestId("connections-linear").textContent).toContain("Working"));

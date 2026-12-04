@@ -297,7 +297,7 @@ export function sectionState(task: ReadTask | undefined, step: Step, failed?: Re
  */
 export interface TaskStepRow { id: string; name: string; state: SectionState; /** "Approved" on a step the person approved. */ approved?: true }
 const PLAN_PHASES = ["REQUIREMENTS", "DESIGN", "IMPLEMENTATION_PLAN"] as const;
-export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<Step>): TaskStepRow[] {
+export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<Step>, planVersion?: number): TaskStepRow[] {
  if (task === undefined) return [];
  const workflow = task.workflow, stage = workflow?.stage, order = STAGE_ORDER.findIndex(name => name === stage);
  const started = workflow !== undefined && task.status !== "STARTING" && task.queueLine === undefined && task.queuePosition === undefined;
@@ -307,7 +307,9 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const types = workflow?.artifactTypes ?? [];
  // Requirements and Design are steps of a Full task's planning, listed once made or being made.
  const hadRequirements = types.includes("requirements") || phase === "REQUIREMENTS", hadDesign = types.includes("design") || phase === "DESIGN";
- const v2 = workflow?.definitionVersion === "1.1.0" || stage === "UNDERSTAND" || stage === "PLAN_CRITIQUE";
+ // A plan version Code served proves the planning steps ran, even on a row from the list (which omits the definition): the task read the request, wrote the plan and, from the plan review on, had it checked.
+  const planServed = planVersion !== undefined && order >= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW");
+  const v2 = workflow?.definitionVersion === "1.1.0" || stage === "UNDERSTAND" || stage === "PLAN_CRITIQUE" || (planServed && workflow?.definitionVersion === undefined);
  const entries: Array<{ id: string; name: string; stages: readonly string[]; phase?: number }> = [
   ...(v2 ? [{ id: "understand", name: "Understand", stages: ["UNDERSTAND"] }] : []),
   ...(hadRequirements ? [{ id: "requirements", name: "Requirements", stages: ["PLAN"], phase: 0 }] : []),
@@ -330,7 +332,7 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const own = (entry: (typeof entries)[number]): boolean => entry.stages.includes(stage ?? "") && (entry.phase === undefined || stage !== "PLAN" || (phaseAt >= 0 ? entry.phase === phaseAt : entry.phase === 2));
  const rows: TaskStepRow[] = [{ id: "request", name: "Request", state: started ? "done" : "todo" }];
  for (const entry of entries) {
-  const at = position(entry), done = reliable && (nowAt > at || stage === "MERGED");
+  const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
   let state: SectionState;
   if (done) state = entry.id === "check" && failed?.has("proof") === true ? "attention" : "done";
   else if (own(entry)) state = sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");

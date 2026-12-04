@@ -86,18 +86,22 @@ describe('Change spending (the monthly limit and who pays)', () => {
   expect(await within(section).findByText('$600.00')).toBeTruthy();
   expect(writes(f.requests)).toHaveLength(1);
  });
- it('choosing Rovara\'s AI keeps the own-provider block in place (hidden), so Save does not move under the cursor', async () => {
+ it('the own-source choices open below Save, so Save stays put and no empty space is left when they close', async () => {
   spendingPage();
   const { dialog } = await openSpending();
+  const save = within(dialog).getByRole('button', { name: 'Save' });
   const own = within(dialog).getByTestId('ai-spend-own-choices');
+  // Below the Save button, not between the radios and the monthly limit.
+  expect(save.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(own.getAttribute('aria-hidden')).toBeNull();
   fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);
-  const after = within(dialog).getByTestId('ai-spend-own-choices');
-  expect(after).toBe(own); expect(after.getAttribute('aria-hidden')).toBe('true'); expect(after.style.visibility).toBe('hidden');
+  expect(within(dialog).queryByTestId('ai-spend-own-choices')).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
   fireEvent.click(within(dialog).getByTestId('ai-spend-own').querySelector('input')!);
-  expect(within(dialog).getByTestId('ai-spend-own-choices').getAttribute('aria-hidden')).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
+  expect(save.compareDocumentPosition(within(dialog).getByTestId('ai-spend-own-choices')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  });
- it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
+it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
   const f = spendingPage();
   const { dialog } = await openSpending();
   fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);

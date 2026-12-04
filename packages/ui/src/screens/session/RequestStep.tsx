@@ -12,7 +12,7 @@ const when = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? iso : vie
 export function RequestStep({ row, plan }: { row: WorkRow; plan: ReadPlan | undefined }) {
  const questions = plan?.questions ?? [];
  return <section aria-label="Request" className="rv-request">
-  <div className="rv-section-head"><h3>Request</h3><span>Started {when(row.task.createdAt)}</span></div>
+  <div className="rv-section-head"><h3 className="rv-visually-hidden">Request</h3><span>Started {when(row.task.createdAt)}</span></div>
   <p className="rv-request-title"><VisibleText text={row.title} /></p>
   <dl className="rv-kv-list">
    <div className="rv-kv"><dt>Project</dt><dd><VisibleText text={row.project} /></dd></div>

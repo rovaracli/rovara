@@ -225,14 +225,8 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   } finally { if (active()) setBusy(false); }
  }
 
- // The who-pays choice: one block, drawn inside the company connections in setup and on its own in G2's "Change spending" dialog.
- const payer = <>
-  {source.sourceIsDefault && source.effectiveSource === "rovara" && <p data-testid="ai-spend-default">{W.defaultNote}.{!spending && <> <Link to="/app/admin/ai-spending#ai-connections">Change</Link></>}</p>}
-  <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
-   <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
-   <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
-   {/* In the Change spending dialog the block keeps its room (hidden, not removed) while Rovara's AI is chosen, so Save does not move under the cursor when the choice changes. */}
-   {(displayChoice === "own" || spending) && <div className="rv-ai-spend-own" data-testid="ai-spend-own-choices" {...(displayChoice === "own" ? {} : { "aria-hidden": true, style: { visibility: "hidden" as const } })}>
+ const ownChoices = <>
+   {displayChoice === "own" && <div className="rv-ai-spend-own" data-testid="ai-spend-own-choices">
     {displayOwn !== "anthropic_key" && displayOwn !== "bedrock_byo" && !(displayOwn === "openai_key" && source.listed.includes("openai_key")) ? <p data-testid="ai-spend-source-read-only">Saved source: <b>{sourceLabel(displayOwn)}</b>. {spending ? "Change it with Connect company AI or Change order on this page." : <Link className="rv-admin-b1-link" to="#ai-connections">{W.manageSource}</Link>}</p> : <>
      <p><label><input type="radio" name="ai-spend-own" value="anthropic_key" checked={displayOwn === "anthropic_key"} disabled={!source.available.anthropic_key} onChange={() => { setSourceInteracted(true); setChoice("own"); setOwn("anthropic_key"); }} /> {W.anthropic}{source.anthropicKeyConnected === false && <> <span data-testid="ai-spend-no-key">(not connected yet)</span></>}</label></p>
      {source.listed.includes("openai_key") && <p><label data-testid="ai-spend-openai"><input type="radio" name="ai-spend-own" value="openai_key" checked={displayOwn === "openai_key"} disabled={!source.available.openai_key} onChange={() => { setSourceInteracted(true); setChoice("own"); setOwn("openai_key"); }} /> {W.openai}{source.openaiKeyConnected === false && <> <span data-testid="ai-spend-no-openai-key">(not connected yet)</span></>}</label></p>}
@@ -241,6 +235,14 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
      {displayOwn === "anthropic_key" && source.anthropicKeyConnected !== true && <p>{spending ? <span data-testid="ai-spend-connect">{W.connectAnthropic} with Connect company AI on this page</span> : <Link className="rv-admin-b1-link" to="#ai-connections" data-testid="ai-spend-connect">{W.connectAnthropic}</Link>}, then come back here.</p>}
     </>}
    </div>}
+ </>;
+ // The who-pays choice: one block, drawn inside the company connections in setup and on its own in G2's "Change spending" dialog.
+ const payer = <>
+  {source.sourceIsDefault && source.effectiveSource === "rovara" && <p data-testid="ai-spend-default">{W.defaultNote}.{!spending && <> <Link to="/app/admin/ai-spending#ai-connections">Change</Link></>}</p>}
+  <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
+   <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
+   <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
+   {!spending && ownChoices}
   </fieldset>
  </>;
  return <>
@@ -266,5 +268,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   <Button variant="primary" busy={busy} disabled={capUsd === undefined || capUsd === 0 || !sourceUsable || (saveModel && (!model.canChange || (picked !== DEFAULT_MODEL && !model.offered.includes(picked))))} onClick={() => { void save(); }}>Save</Button>
   {onContinue && <Button data-testid="onboard-continue-repos" disabled={busy || !ready || sourceChanged || modelChanged || capUsd !== savedCap} onClick={onContinue}>Continue to pick repos</Button>}
   </div>}
+  {/* In the Change spending dialog the own-source choices open below Save, so Save never moves when the choice above changes. */}
+  {spending && displayChoice === "own" && <fieldset disabled={busy} aria-label="Your own AI source"><legend>Your own AI source</legend>{ownChoices}</fieldset>}
  </>;
 }

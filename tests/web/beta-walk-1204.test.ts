@@ -77,6 +77,14 @@ describe("G1204-10 the steps a task went through", () => {
  it("adds Understand and Plan check for the engine version that has those stages", () => {
   expect(rowsOf(raw({ stage: "PLAN_CRITIQUE", state: "RUNNING", definitionVersion: "1.1.0", artifacts: art("plan") }))).toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:current", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
  });
+ it("ticks Understand and Plan once a plan version is served, even for a list row that cannot prove the order", () => {
+  // The Work list omits the definition (the row is marked programmed), so only the served plan proves the planning steps.
+  const listed = raw({ stage: "PLAN_REVIEW", state: "WAITING", programmed: true });
+  expect(taskStepRows(readTask(listed)).map(row => row.name + ":" + row.state)).not.toContain("Plan:done");
+  expect(taskStepRows(readTask(listed), undefined, 1).map(row => row.name + ":" + row.state)).toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:done", "Plan approval:waiting", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  // The same step list as a task read in full.
+  expect(rowsOf(raw({ stage: "PLAN_REVIEW", state: "WAITING", definitionVersion: "1.1.0", artifacts: art("plan") })).map(row => row.split(":")[0])).toEqual(taskStepRows(readTask(listed), undefined, 1).map(row => row.name));
+ });
  it("finishes the pull request step only once the task is past waiting for the merge", () => {
   expect(rowsOf(raw({ stage: "WAIT_FOR_MERGE", state: "WAITING" }, "SUCCEEDED")).at(-1)).toBe("Pull request:waiting");
   expect(rowsOf(raw({ stage: "MERGED", state: "COMPLETE" }, "SUCCEEDED")).every(row => row.endsWith(":done") || row.endsWith(":approved"))).toBe(true);
