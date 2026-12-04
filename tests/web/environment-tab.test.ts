@@ -67,7 +67,7 @@ describe("Environment tab: an admin", () => {
     expect(screen.getByTestId("environment-headline").textContent).toBe("1 of 2 repositories have a saved setup.");
     const api = within(screen.getByTestId("environment-repo-api")), web = within(screen.getByTestId("environment-repo-web"));
     expect(api.getByText("Saved")).toBeTruthy();
-    expect(screen.getByTestId("environment-detail-api").textContent).toBe("Revision 3. 2 install lines, 1 check.");
+    expect(screen.getByTestId("environment-detail-api").textContent).toBe("Revision 3. 2 install lines and 1 check saved with this script.");
     expect(web.getByText("Not set up")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Add install script to save one.");
     expect(screen.queryByText(/Get ready/u)).toBeNull();

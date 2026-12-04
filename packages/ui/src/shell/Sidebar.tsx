@@ -10,6 +10,7 @@ import { StatusDot, ToneDot } from "../design/StatusDot.js";
 import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
+import { useNeedsYou } from "../api/needs-you.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
@@ -24,7 +25,8 @@ export function Sidebar(props: SidebarProps) {
 
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
- const homeCount = home.data?.total ?? nav.homeCount ?? 0;
+ // The same count Home and Inbox say (api/needs-you.ts); until its reads settle, Code's own total.
+ const { needs } = useNeedsYou(host.kind === "web"), homeCount = needs?.count ?? home.data?.total ?? nav.homeCount ?? 0;
  const unread = inbox.data?.unread ?? 0;
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [

@@ -35,10 +35,10 @@ it("a multi-repository task closed with one pull request merged and another clos
  for (const row of rows(make("CLOSED", "CLOSED", [pull(1, "merged"), pull(2, "closed", "acme/web")]))) expect(row.line).not.toBe("Merged");
 });
 
-it("a stopped task with one of two pull requests merged stays stopped", () => {
+it("a failed task with one of two pull requests merged still needs the person (Failed, never Merged)", () => {
  for (const row of rows(make("FAILED", "IMPLEMENT", [pull(1, "merged"), pull(2, "open", "acme/web")]))) {
   expect(row.line).not.toBe("Merged");
-  expect(row).toMatchObject({ group: "you", need: "Stopped" });
+  expect(row).toMatchObject({ group: "you", need: "Failed" });
  }
 });
 

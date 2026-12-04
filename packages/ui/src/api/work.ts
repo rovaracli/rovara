@@ -13,6 +13,7 @@ import { ApiError } from "./errors.js";
 import { quietRetryDelay, quietRetry, sessionWriteHost } from "./session-safety.js";
 import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
+import { endedWords } from "./ended-words.js";
 export { taskMerged };
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
@@ -339,10 +340,10 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if ((task.status === "FAILED" && task.advisoryPlanFailure === undefined) || task.status === "INTERRUPTED" || state === "BLOCKED") {
-  const waited = now.getTime() - Date.parse(waitingSince);
+  const waited = now.getTime() - Date.parse(waitingSince), ended = endedWords(task);
   // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Stopped earlier" says how long, and Close or Continue are on its page.
-  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: "Stopped " + ageLabel(waitingSince, now) + " ago" };
-  return { ...base, group: "you", tone: "bad", need: "Stopped", line: "Rovara stopped before it finished", waitingSince, stale: waited >= DAY_MS };
+  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
+  return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
  if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };

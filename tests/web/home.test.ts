@@ -29,7 +29,7 @@ function setup(body: unknown = HomeResponseSchema.parse({ cards, total: cards.le
 it("keeps server ranking, renders safe titles and uses the actual session identity", async () => {
  const f = setup();await screen.findByText("2 things need you");
  expect(screen.getAllByRole("heading", { level: 2 }).map(el => el.textContent)).toEqual(["Review the duplicate-refund fix", "<img src=x onerror=alert(1)>"]);
- expect(f.container.querySelector("img")).toBeNull();expect(screen.getByRole("link", { name: "Open session: Review the duplicate-refund fix" }).getAttribute("href")).toBe("/s/" + sessionId);expect(f.container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-23T12:00:00.000Z");f.close();
+ expect(f.container.querySelector("img")).toBeNull();expect(screen.getByRole("link", { name: "Open task: Review the duplicate-refund fix" }).getAttribute("href")).toBe("/s/" + sessionId);expect(f.container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-23T12:00:00.000Z");f.close();
 });
 it("hides unsupported writes rather than guessing destinations or permissions", async () => {
  const f = setup();await screen.findByText("2 things need you");expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
@@ -129,5 +129,5 @@ it("shows a suggested-rules card with its title and reason, and Review is an int
  const href = "https://cell.example/app/projects/payments?tab=how-we-work";
  const f = setup({ cards: [{ cardId: "rule_suggestion:abc123", kind: "rule_suggestion", title: "Suggested rules for \u201cpayments\u201d", reason: "2 suggested rules to review in \u201cpayments\u201d", at: "2026-10-29T12:00:00.000Z", buttons: [{ action: "open", label: "Review", method: "GET", href }] }], total: 1 });
  expect(await screen.findByRole("heading", { level: 2, name: "Suggested rules for \u201cpayments\u201d" })).toBeTruthy();expect(screen.getByText("2 suggested rules to review in \u201cpayments\u201d")).toBeTruthy();
- const review = screen.getByRole("link", { name: "Review" });expect(review.getAttribute("href")).toBe("/app/projects/payments?tab=how-we-work");expect(screen.queryByRole("link", { name: /Open session/u })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
+ const review = screen.getByRole("link", { name: "Review" });expect(review.getAttribute("href")).toBe("/app/projects/payments?tab=how-we-work");expect(screen.queryByRole("link", { name: /Open task/u })).toBeNull();expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);f.close();
 });

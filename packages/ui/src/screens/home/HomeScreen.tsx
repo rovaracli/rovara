@@ -6,6 +6,7 @@ import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { Suspense, lazy, useEffect, useRef } from "react";
 import { useHome } from "../../api/home.js";
+import { homeCardsToDraw, useNeedsYou } from "../../api/needs-you.js";
 import { ApiError } from "../../api/errors.js";
 import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
@@ -27,6 +28,7 @@ const FinishSetup = lazy(async () => ({ default: (await import("./FinishSetup.js
 const TeammateWelcome = lazy(async () => ({ default: (await import("./TeammateWelcome.js")).TeammateWelcome }));
 const IntegrationNoticeCards = lazy(async () => ({ default: (await import("../connect/integration-notices.js")).IntegrationNoticeCards }));
 // The tasks the person was added to load after the first paint too (web task channel K4).
+const NeedsYouMore = lazy(async () => ({ default: (await import("./NeedsYouMore.js")).NeedsYouMore }));
 const InvolvedHome = lazy(async () => ({ default: (await import("./InvolvedHome.js")).InvolvedHome }));
 import "./home.css";
 function HomeNotices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }
@@ -37,7 +39,9 @@ export function HomeScreen() {
 function HomeContent() {
  const host = useAppHost(), query = useQueryClient(), home = useHome(), announce = useAnnounce(), previous = useRef<Array<{ cardId: string; title: string }> | undefined>(undefined);
  const wide = useMediaQuery("(min-width: 1120px)", false, { getInitialValueInEffect: false });
- const cards = home.isError ? undefined : home.data?.cards, total = home.data?.total ?? 0, ready = cards !== undefined;
+ const { needs } = useNeedsYou(), sent = home.isError ? undefined : home.data?.cards;
+ // One count and one list for Home, Inbox and the sidebar (api/needs-you.ts): a task that has its own decision card or question is not drawn twice.
+ const cards = sent === undefined ? undefined : needs === undefined ? sent : homeCardsToDraw(sent, needs.rows), total = needs?.count ?? home.data?.total ?? 0, hidden = needs?.hidden ?? 0, ready = cards !== undefined;
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
  useEffect(() => {
  if (cards === undefined) return;
@@ -54,10 +58,10 @@ function HomeContent() {
     <Suspense fallback={null}><HomeQuestions /></Suspense>
     {home.isPending && <Skeleton label="Loading what needs you" />}
     {home.isError && <div className="rv-home-error" role="alert" data-testid="load-error"><p><VisibleText text={home.error instanceof ApiError ? home.error.message : "Couldn't load what needs you. Try again."} /></p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
-    {cards !== undefined && cards.length === 0 && total === 0 && <Suspense fallback={null}><NothingNeedsYou /></Suspense>}
-    {cards !== undefined && cards.length === 0 && total > 0 && <div><p>Items are temporarily unavailable.</p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
-    {cards !== undefined && total > cards.length && <p className="rv-muted">Showing {cards.length} of {total}</p>}
+    {cards !== undefined && needs !== undefined && total === 0 && <Suspense fallback={null}><NothingNeedsYou /></Suspense>}
     {cards !== undefined && cards.length > 0 && <ol className="rv-attention-list" aria-label="What needs you">{cards.map(card => <HomeCard key={card.cardId} card={card} />)}</ol>}
+    {needs !== undefined && <Suspense fallback={null}><NeedsYouMore needs={needs} homeCards={sent ?? []} /></Suspense>}
+    {cards !== undefined && hidden > 0 && <div><p className="rv-muted">Showing {total - hidden} of {total}</p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
     {ready && <Suspense fallback={null}><InvolvedHome /></Suspense>}
    </Box>
    <Suspense fallback={null}><FinishSetup compact={wide} /></Suspense>

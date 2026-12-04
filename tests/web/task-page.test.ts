@@ -45,8 +45,8 @@ it("moves a task stopped for a week out of Needs you into Stopped earlier, and d
   const stopped = (days: number, id: string) => task(id, "Stopped " + String(days), { status: "FAILED" }, "IMPLEMENT", "BLOCKED", minutesAgo(days));
   const rows = rowsOf([stopped(2, ID.checks), stopped(STOPPED_TO_EARLIER_DAYS + 1, ID.merge), stopped(STOPPED_DROPPED_DAYS + 1, ID.question)], []);
   const byId = new Map(rows.map(row => [row.id, row]));
-  expect(byId.get(ID.checks)).toMatchObject({ group: "you", need: "Stopped" });
-  expect(byId.get(ID.merge)).toMatchObject({ group: "stopped", need: undefined, tone: "bad", line: "Stopped 8d ago" });
+  expect(byId.get(ID.checks)).toMatchObject({ group: "you", need: "Failed" });
+  expect(byId.get(ID.merge)).toMatchObject({ group: "stopped", need: undefined, tone: "bad", line: "Failed 8d ago" });
   expect(byId.has(ID.question)).toBe(false);
   expect(rows.map(row => row.group)).toEqual(["you", "stopped"]);
 });

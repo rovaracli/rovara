@@ -10,6 +10,7 @@ import { createReadClient } from "./read-client.js";
 import { ApiError } from "./errors.js";
 import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
+import { endedWords } from "./ended-words.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -249,6 +250,9 @@ export function needWords(decision: ReadDecision, path: WorkRow["path"]): string
  if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick plan" : "Approve spec";
  return ({ merge: "Merge", answer_question: "Question", choose_checks: "Check failed twice", approve_spend: "Spend request" } as Record<string, string>)[kind] ?? "Decide";
 }
+export { endedWords } from "./ended-words.js";
+/** A pull request that is still open: the task is done on Rovara's side and waits for a person to review and merge it. */
+const pullOpen = (task: ReadTask): boolean => task.pullRequests.some(pull => { const state = (pull.state ?? "").toLowerCase();return state !== "merged" && state !== "closed"; });
 export function workRow(task: ReadTask, decision: ReadDecision | undefined, now: Date): WorkRow {
  const path: WorkRow["path"] = task.workflow?.path === "QUICK" ? "Quick spec" : task.workflow?.path === "STANDARD" ? "Full spec" : undefined, step = stepOf(task), stage = task.workflow?.stage, state = task.workflow?.state, quick = path === "Quick spec";
  const base = { id: task.taskId, title: task.title, project: task.project, path, step, updatedAt: task.updatedAt, age: ageLabel(task.updatedAt, now), task, decision, minutes: decision?.card.next.minutes };
@@ -263,12 +267,14 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if (task.status === "FAILED" || task.status === "INTERRUPTED" || state === "BLOCKED") {
-  const waited = now.getTime() - Date.parse(waitingSince);
+  const waited = now.getTime() - Date.parse(waitingSince), ended = endedWords(task);
   // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Stopped earlier" says how long, and Close or Continue are on its page.
-  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: "Stopped " + ageLabel(waitingSince, now) + " ago" };
-  return { ...base, group: "you", tone: "bad", need: "Stopped", line: "Rovara stopped before it finished", waitingSince, stale: waited >= DAY_MS };
+  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
+  return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
  if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ // A task whose pull request is open waits for a person to review and merge it: it needs the person, and Home and Inbox list it the same way.
+ if (state === "WAITING" && stage === "WAIT_FOR_MERGE" && pullOpen(task)) return { ...base, group: "you", tone: "ok", need: "Review the pull request", line: "Pull request open. Waiting for you to review and merge", waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
