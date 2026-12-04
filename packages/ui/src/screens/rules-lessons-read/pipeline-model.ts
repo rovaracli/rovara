@@ -25,14 +25,14 @@ export const STEPS: Readonly<Record<StepId, Described>> = {
 };
 export const stepName = (id: StepId) => STEPS[id].name;
 
-export type Tag = { text: string; tone: "company" | "project" | "default" | "file" };
+export type Tag = { text: string; tone: "company" | "project" | "default" | "file"; title?: string };
 type Marked = { value: string; source: string; locked: boolean; lockedBy?: string | undefined; repo?: string | undefined; id?: string | undefined; from?: string | undefined };
 /** The words of a project rule's two homes: the repository's own file, and the rules kept in Rovara (never written to the repository). */
-export const FROM_REPO_FILE = "From the repo file (.rovara/playbook.yaml)", KEPT_IN_ROVARA = "Kept in Rovara";
+export const FROM_REPO_FILE = "Repo file", REPO_FILE_PATH = "From the repo file (.rovara/playbook.yaml)", KEPT_IN_ROVARA = "Kept in Rovara";
 /** Who set a rule, as the tag on its row. A company rule is locked: a project cannot loosen it. A project rule on a hosted project says where it is from: the repository's file or Rovara. A source this page does not know that names a file reads "Project rule"; anything else it does not know says so. */
 export function sourceTag(entry: Pick<Marked, "source" | "locked" | "lockedBy"> & { from?: string | undefined }): Tag {
  if (entry.source === "project" || /file|playbook/iu.test(entry.source)) {
-  if (entry.from === "repo") return { text: FROM_REPO_FILE, tone: "file" };
+  if (entry.from === "repo") return { text: FROM_REPO_FILE, tone: "file", title: REPO_FILE_PATH };
   if (entry.from === "app") return { text: KEPT_IN_ROVARA, tone: "project" };
  }
  if (entry.source === "company") return { text: entry.locked ? "Company · locked" : "Company", tone: "company" };
@@ -45,7 +45,7 @@ const ORDER: Record<string, number> = { company: 0, project: 1, "project rule": 
 const rank = (entry: Marked) => ORDER[entry.source] ?? 3;
 
 /** `key`: the rule's own place on the page (its row's address). `overlap`: this rule shares its place with a rule from the other home; `to` is that rule's key. */
-export type RuleEntry = { text: string; tag: Tag; source: string; key: string; from?: "repo" | "app" | undefined; repo?: string | undefined; id?: string | undefined; overlap?: { text: string; to: string } | undefined };
+export type RuleEntry = { text: string; tag: Tag; source: string; key: string; from?: "repo" | "app" | undefined; repo?: string | undefined; id?: string | undefined; overlap?: { text: string; to: string; link: string } | undefined };
 export type CheckedLine = { text: string; repo?: string | undefined };
 export type ModelFact = { label: string; thinking: string | null; by: string; locked: boolean; stage: string };
 export type CheckGroup = { repo: string; state: "checks" | "none" | "not_set_up"; checks: { label: string; file: string | undefined }[]; words: string | undefined };
@@ -75,13 +75,14 @@ export function ruleEntry(entry: Marked, key: string): RuleEntry {
  const from = knownFrom(entry.from);
  return { text: entry.value, tag: sourceTag(entry), source: entry.source, key, ...(from === undefined ? {} : { from }), ...(entry.repo === undefined ? {} : { repo: entry.repo }), ...(entry.id === undefined ? {} : { id: entry.id }) };
 }
+export const SEE_REPO_RULE = "See the repo-file rule", SEE_ROVARA_RULE = "See the Rovara rule";
 const OVERLAP_WITH_REPO = "Overlaps with a rule from the repo file", OVERLAP_WITH_APP = "Overlaps with a rule kept in Rovara";
 /** Where the repository's file and Rovara both give instructions (the view's `overlaps` names the place), each rule of one home points at the first rule of the other. Nothing is dropped. */
 export function withOverlaps(rules: readonly RuleEntry[], overlapped: boolean): RuleEntry[] {
  if (!overlapped) return [...rules];
  const repo = rules.find(rule => rule.from === "repo"), app = rules.find(rule => rule.from === "app");
  if (repo === undefined || app === undefined) return [...rules];
- return rules.map(rule => rule.from === "app" ? { ...rule, overlap: { text: OVERLAP_WITH_REPO, to: repo.key } } : rule.from === "repo" ? { ...rule, overlap: { text: OVERLAP_WITH_APP, to: app.key } } : rule);
+ return rules.map(rule => rule.from === "app" ? { ...rule, overlap: { text: OVERLAP_WITH_REPO, to: repo.key, link: SEE_REPO_RULE } } : rule.from === "repo" ? { ...rule, overlap: { text: OVERLAP_WITH_APP, to: app.key, link: SEE_ROVARA_RULE } } : rule);
 }
 /** The overlap the view served for one place ("project" for the whole project, else a stage id), or undefined. */
 export const overlapAt = (how: Pick<HowWeWorkViewRead, "overlaps">, scope: string | readonly string[]) => (how.overlaps ?? []).find(one => typeof scope === "string" ? one.scope === scope : scope.includes(one.scope));

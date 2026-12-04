@@ -61,14 +61,15 @@ test.describe("How we work: project rules by source", () => {
     const build = hww.panel("4 · Build");
     await expect(build).toBeVisible();
     const rules = build.getByRole("list", { name: "Project rules for Build" });
-    await expect(rules.getByText("From the repo file (.rovara/playbook.yaml)")).toHaveCount(1);
+    await expect(rules.getByText("Repo file", { exact: true })).toHaveCount(1);
+    await expect(rules.getByText("Repo file", { exact: true })).toHaveAttribute("title", "From the repo file (.rovara/playbook.yaml)");
     await expect(rules.getByText("Kept in Rovara")).toHaveCount(3);
     await expect(rules.getByTestId("rule-repo")).toHaveText(["All repos", "Repo: api", "All repos"]);
     await expect(rules.getByTestId("rule-readonly")).toHaveText("Change this in the repository.");
     await expect(rules.getByTestId("rule-overlap").first()).toContainText("Overlaps with a rule");
     // The link goes to the other rule's own row.
     const first = rules.getByRole("listitem").filter({ hasText: "Use the api repo's own formatter." });
-    await first.getByRole("link", { name: "See it" }).click();
+    await first.getByRole("link", { name: "See the repo-file rule" }).click();
     await expect(rules.getByRole("listitem").filter({ hasText: "Run the repository's linter" })).toBeInViewport();
     await shot(page, "how-we-work-mixed-sources-overlap-light", build);
   });
@@ -114,6 +115,7 @@ const REVIEW_STEP = { id: "review", kind: "review", reviewers: ["code", "securit
 const PROGRAM = { steps: [{ id: "plan", kind: "plan" }, { id: "build", kind: "build" }, { id: "check", kind: "check" }, REVIEW_STEP] };
 const serious = { origin: "INTRODUCED", severity: "MEDIUM", file: "src/billing.ts", line: 42, text: "The webhook retry sends the charge twice when the first attempt times out." };
 const second = { origin: "INTRODUCED", severity: "MEDIUM", file: "src/billing.ts", text: "The retry delay is never capped." };
+const fresh = { origin: "INTRODUCED", severity: "MEDIUM", file: "src/billing.ts", text: "The retry has no test for a timeout on the second attempt." };
 const note = { origin: "INTRODUCED", severity: "LOW", blocking: false, text: "The helper name retryIt could say what it retries." };
 const report = (role: string, findings: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}) => ({ candidateDigest: DIGEST, operationId: "6a756d44-f9d4-43f2-bc1c-8298e1296d5b", provider: "amazon-bedrock", readOnly: true, recordedAt: "2026-12-03T10:00:00.000Z", role, status: findings.some((finding) => finding["blocking"] !== false) ? "FINDINGS" : "PASS", version: "us.anthropic.claude-sonnet-4-6", findings, ...extra });
 
@@ -166,7 +168,7 @@ test.describe("Task page: review results", () => {
   test("round two: each earlier serious finding is Fixed or Not fixed, with its evidence", async ({ page }) => {
     const task = await openReviewed(page, { stage: "REVIEW", state: "WAITING", programRounds: { review: 2 },
       earlierReview: { findings: [{ role: "CRITIC", text: serious.text, file: serious.file, line: serious.line }, { role: "CRITIC", text: second.text, file: second.file }] },
-      reviews: [report("CRITIC", [serious, note], { earlier: [{ n: 1, status: "not_fixed", evidence: "src/billing.ts line 42 still calls charge() inside the retry loop." }, { n: 2, status: "fixed", evidence: "The delay is now capped at 30 seconds in src/billing.ts." }] }), report("SECURITY", [])] });
+      reviews: [report("CRITIC", [serious, fresh, note], { earlier: [{ n: 1, status: "not_fixed", evidence: "src/billing.ts line 42 still calls charge() inside the retry loop." }, { n: 2, status: "fixed", evidence: "The delay is now capped at 30 seconds in src/billing.ts." }] }), report("SECURITY", [])] });
     const region = await results(page, task);
     const rows = region.getByTestId("review-earlier");
     await expect(rows).toHaveCount(2);
@@ -174,16 +176,22 @@ test.describe("Task page: review results", () => {
     await expect(rows.nth(0)).toContainText("Evidence: src/billing.ts line 42 still calls charge() inside the retry loop.");
     await expect(rows.nth(1)).toContainText("Fixed");
     await expect(rows.nth(1)).toContainText("Evidence: The delay is now capped at 30 seconds");
+    // Each item once: the not-fixed finding is under Earlier only, Must fix holds the new one.
+    await expect(region.getByText(serious.text)).toHaveCount(1);
+    await expect(region.getByRole("list", { name: "Must fix (sent back to Build)" })).toContainText(fresh.text);
     await shot(page, "review-results-round-two-fixed-not-fixed-light", region);
   });
 
   test("stopped at the round limit with serious findings open: says so, never clean", async ({ page }) => {
     const task = await openReviewed(page, { stage: "REVIEW", state: "BLOCKED", blockReason: "the code review did not pass", programRounds: { review: 3 },
       earlierReview: { findings: [{ role: "CRITIC", text: serious.text, file: serious.file, line: serious.line }] },
-      reviews: [report("CRITIC", [serious], { earlier: [{ n: 1, status: "not_fixed", evidence: "src/billing.ts line 42 still calls charge() inside the retry loop." }] }), report("SECURITY", [])] });
+      reviews: [report("CRITIC", [serious, fresh], { earlier: [{ n: 1, status: "not_fixed", evidence: "src/billing.ts line 42 still calls charge() inside the retry loop." }] }), report("SECURITY", [])] });
     const region = await results(page, task);
     await expect(region.getByTestId("review-stopped")).toHaveText("Stopped: serious review findings were still open after 3 rounds");
     await expect(region).not.toContainText(/clean|no problems/iu);
+    await expect(region.getByRole("list", { name: "Still open" })).toBeVisible();
+    await expect(region).not.toContainText("sent back to Build");
+    await expect(region).not.toContainText("Notes");
     await shot(page, "review-results-stopped-at-limit-light", region);
   });
 });

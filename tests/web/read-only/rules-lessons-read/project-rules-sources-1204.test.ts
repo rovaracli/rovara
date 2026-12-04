@@ -36,11 +36,20 @@ describe("project rules say where they are from", () => {
  it("labels a rule from the repo file and a rule kept in Rovara, in the whole-project list and in a step", async () => {
   mount(BUILD, serving(view()).answer);
   const whole = await screen.findByRole("list", { name: "Project-wide rules" });
-  expect(within(rowOf("Keep changes small.")).getByText("From the repo file (.rovara/playbook.yaml)")).toBeTruthy();
+  expect(within(rowOf("Keep changes small.")).getByText("Repo file").getAttribute("title")).toBe("From the repo file (.rovara/playbook.yaml)");
   expect(within(whole).getByText(KEPT_RULE).closest("li")!.textContent).toContain("Kept in Rovara");
   const build = await screen.findByRole("list", { name: "Project rules for Build" });
   expect(within(build).getAllByText("Kept in Rovara")).toHaveLength(2);
-  expect(within(build).getAllByText("From the repo file (.rovara/playbook.yaml)")).toHaveLength(1);
+  expect(within(build).getAllByText("Repo file")).toHaveLength(1);
+ });
+ it("the Rules count counts only company and Rovara rules; project rules have their own count", async () => {
+  mount(BUILD, serving(view()).answer);
+  const build = (await screen.findByRole("list", { name: "Project rules for Build" })).closest("section")!;
+  const rows = [...build.querySelectorAll(".hww-row")].map(row => [row.querySelector("h4")?.textContent, row.textContent ?? ""]);
+  const rules = rows.find(row => /^Rules/u.test(row[0] ?? ""))!, project = rows.find(row => /^Project rules/u.test(row[0] ?? ""))!;
+  expect(rules[1]).toContain("No company or Rovara rules for this step.");
+  expect(rules[0]).toBe("Rulesnone");
+  expect(project[0]).toBe("Project rules3 in force");
  });
  it("shows the repo only when the project has more than one", async () => {
   const one = mount(BUILD, serving(view()).answer, undefined, { repoCount: 1 });
@@ -60,7 +69,7 @@ describe("project rules say where they are from", () => {
   mount(HOW, serving(plain, { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } }).answer);
   const whole = await screen.findByRole("list", { name: "Project-wide rules" });
   expect(within(whole).getByText("Project")).toBeTruthy();
-  expect(screen.queryByText("From the repo file (.rovara/playbook.yaml)")).toBeNull();
+  expect(screen.queryByText("Repo file")).toBeNull();
   expect(screen.queryByTestId("rule-readonly")).toBeNull();
  });
  it("an unknown source word is refused by the strict view and read as a plain project rule by the page", async () => {
@@ -79,7 +88,7 @@ describe("where the repo file and Rovara both give instructions", () => {
   const mine = within(whole).getByText(KEPT_RULE).closest("li")!, theirs = within(whole).getByText("Keep changes small.").closest("li")!;
   expect(within(mine).getByTestId("rule-overlap").textContent).toContain("Overlaps with a rule from the repo file");
   expect(within(theirs).getByTestId("rule-overlap").textContent).toContain("Overlaps with a rule kept in Rovara");
-  const link = within(mine).getByRole("link", { name: "See it" }), target = link.getAttribute("href")!.slice(1);
+  const link = within(mine).getByRole("link", { name: "See the repo-file rule" }), target = link.getAttribute("href")!.slice(1);
   expect(target).toBe(theirs.id);
   expect(within(whole).queryAllByTestId("overlap-note")).toHaveLength(0);
   expect(screen.getAllByTestId("overlap-note").map(node => node.textContent)).toEqual([HOW_WE_WORK_OVERLAP_NOTE, HOW_WE_WORK_OVERLAP_NOTE]);

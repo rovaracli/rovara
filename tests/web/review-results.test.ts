@@ -106,7 +106,33 @@ describe("the review results on the task page", () => {
  it("stopped at the round limit: says so plainly and never says it is clean", () => {
   mount(task({ state: "BLOCKED", rounds: 3, reviews: [report("CRITIC", [serious, note]), report("SECURITY", [])] }));
   expect(screen.getByTestId("review-stopped").textContent).toBe("Stopped: serious review findings were still open after 3 rounds");
+  expect(screen.getByTestId("review-results").textContent).toContain(note.text);
   expect(screen.getByTestId("review-results").textContent).not.toMatch(/clean|no problems|passed/iu);
+ });
+ it("round two lists each item once: a not-fixed earlier finding only under Earlier, Must fix only the new serious ones", () => {
+  const fresh = { origin: "INTRODUCED", severity: "MEDIUM", file: "src/pay.ts", text: "The retry delay is never capped." };
+  mount(task({ rounds: 2, reviews: [report("CRITIC", [serious, fresh, note], { earlier: [{ n: 1, status: "not_fixed", evidence: "Line 12 still charges twice." }] }), report("SECURITY", [])],
+   earlierReview: { findings: [{ role: "CRITIC", text: "The refund path double-charges on retry.", file: "src/pay.ts", line: 12 }] } }));
+  const results = screen.getByTestId("review-results"), must = within(results).getByRole("list", { name: "Must fix (sent back to Build)" });
+  expect(must.textContent).toContain(fresh.text);
+  expect(must.textContent).not.toContain(serious.text);
+  expect(within(results).getAllByText(/double-charges on retry/u)).toHaveLength(1);
+  expect(screen.getByTestId("review-earlier").textContent).toContain("Not fixed");
+ });
+ it("Fixed and Not fixed are chips, green and red", () => {
+  mount(task({ rounds: 2, reviews: [report("CRITIC", [], { earlier: [{ n: 1, status: "not_fixed", evidence: "Still there." }, { n: 2, status: "fixed", evidence: "Gone." }] }), report("SECURITY", [])],
+   earlierReview: { findings: [{ role: "CRITIC", text: "One." }, { role: "CRITIC", text: "Two." }] } }));
+  const [bad, good] = screen.getAllByTestId("review-earlier").map(row => within(row).getByText(/^(Not fixed|Fixed)$/u));
+  expect(bad!.style.background).toContain("--rv-status-failed-bg");
+  expect(good!.style.background).toContain("--rv-status-done-bg");
+ });
+ it("a stopped task says Still open (nothing was sent back) and has no empty Notes section", () => {
+  mount(task({ state: "BLOCKED", rounds: 3, reviews: [report("CRITIC", [serious]), report("SECURITY", [])] }));
+  const results = screen.getByTestId("review-results");
+  expect(within(results).getByRole("list", { name: "Still open" }).textContent).toContain(serious.text);
+  expect(results.textContent).not.toContain("sent back to Build");
+  expect(results.textContent).not.toContain("Notes");
+  expect(results.textContent).not.toContain("None.");
  });
  it("shows nothing for reviews that found nothing", () => {
   mount(task({ reviews: [report("CRITIC", []), report("SECURITY", [])] }));

@@ -434,7 +434,7 @@
 @media(max-width:900px){.hww-mode .hww-hint-line{white-space:normal}}
 
 /* Project rules by where they are from (the repository's file, or kept in Rovara), their repo, overlaps, and the editor for the rules kept in Rovara. */
-.hww-tag-file{background:transparent;border:1px solid var(--rv-border);color:var(--rv-text-muted);white-space:normal;line-height:16px}
+.hww-tag-file{background:transparent;border:1px solid var(--rv-border);color:var(--rv-text-muted);white-space:nowrap}
 .hww-rule-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;font-size:var(--rv-font-sm)}
 .hww-repo{display:inline-flex;align-items:center;padding:0 6px;border-radius:4px;background:var(--rv-bg-sunken);color:var(--rv-text);font-size:var(--rv-font-xs);line-height:18px}
 .hww-overlap{color:var(--rv-text)}

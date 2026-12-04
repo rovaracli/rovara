@@ -6,7 +6,7 @@ import { useRuleViewer } from "./rule-context.js";
 
 const MODELS_HREF = "/app/admin/ai-spending#ai-models", COMPANY_RULES_HREF = "/app/admin/how-we-work";
 const toneClass = (tone: RuleEntry["tag"]["tone"]) => "hww-tag hww-tag-" + tone;
-export const SourceTag = ({ tag }: { tag: RuleEntry["tag"] }) => <span className={toneClass(tag.tone)}>{tag.text}</span>;
+export const SourceTag = ({ tag }: { tag: RuleEntry["tag"] }) => <span className={toneClass(tag.tone)} title={tag.title}>{tag.text}</span>;
 
 export const READ_ONLY_HINT = "Change this in the repository.", CANNOT_EDIT_HINT = "Only a project admin or a company owner or admin can change this.", ALL_REPOS = "All repos";
 /** The address of a rule's row, so an overlap note can link to the other rule. */
@@ -21,7 +21,7 @@ function RuleRow({ rule, admin }: { rule: RuleEntry; admin: boolean }) {
  return <li className="hww-rule" id={ruleAnchor(rule.key)}><span><SourceTag tag={rule.tag} /></span><div><RuleText text={rule.text} />
   {(repoLabel !== undefined || rule.overlap !== undefined || rule.from === "repo" || (rule.from === "app" && !viewer.canEdit)) && <p className="hww-rule-meta">
    {repoLabel !== undefined && <span className="hww-repo" data-testid="rule-repo"><VisibleText text={repoLabel} /></span>}
-   {rule.overlap !== undefined && <span className="hww-overlap" data-testid="rule-overlap">{rule.overlap.text} <a href={"#" + ruleAnchor(rule.overlap.to)} onClick={event => { event.preventDefault();document.getElementById(ruleAnchor(rule.overlap!.to))?.scrollIntoView?.({ block: "center" }); }}>See it</a></span>}
+   {rule.overlap !== undefined && <span className="hww-overlap" data-testid="rule-overlap">{rule.overlap.text} <a href={"#" + ruleAnchor(rule.overlap.to)} onClick={event => { event.preventDefault();document.getElementById(ruleAnchor(rule.overlap!.to))?.scrollIntoView?.({ block: "center" }); }}>{rule.overlap.link}</a></span>}
    {rule.from === "repo" && <span className="hww-quiet" data-testid="rule-readonly">{READ_ONLY_HINT}</span>}
    {rule.from === "app" && !viewer.canEdit && <span className="hww-quiet" data-testid="rule-cannot-edit">{CANNOT_EDIT_HINT}</span>}
   </p>}</div>
@@ -79,7 +79,7 @@ export function StepPanel({ step, groups, admin, modelsState }: { step: Step; gr
   <header><h3 id={id + "-title"} tabIndex={-1}>{step.number} · {step.name}</h3><p>{step.line}</p></header>
   <ModelRow step={step} admin={admin} state={modelsState} />
   {step.id === "check" && <ChecksTable groups={groups} step={step} multiRepo={viewer.multiRepo} />}
-  <div className="hww-row"><h4>Rules<small>{step.rules.length === 0 ? "none" : `${step.rules.length} in force`}</small></h4><div>
+  <div className="hww-row"><h4>Rules<small>{others.length === 0 ? "none" : `${others.length} in force`}</small></h4><div>
    {others.length === 0 ? <p className="hww-quiet">No company or Rovara rules for this step.</p> : <RuleList rules={others} admin={admin} label={`Rules for ${step.name}`} />}
    {step.reachNote && <p className="hww-quiet hww-reach">Project-wide rules don’t reach this step. Only a rule written for this step applies.</p>}
   </div></div>
