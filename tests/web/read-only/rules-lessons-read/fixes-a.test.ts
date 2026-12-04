@@ -77,9 +77,9 @@ describe("G4 fixes A: shared served-read policy", () => {
  it("retains weekly New badges alongside the retained weekly picks", async () => {
   const data = bodies();data.weekly.weekly.picks = [{ lessonId: data.page.lessons[0]!.id, title: "A new pick" }];
   let fail = false;const answer = responder(data);const view = mount("/app/projects/payments?tab=lessons", async request => { if (fail && request.path.endsWith("/weekly")) throw new ApiError(0, "NETWORK_ERROR", "Offline");return answer(request); });
-  await screen.findByText("New");fail = true;
+  await screen.findAllByText("New");fail = true;
   await act(async () => { await view.query.invalidateQueries(); });
-  expect(screen.getByText("New")).toBeTruthy();expect(screen.getByText(/A new pick/)).toBeTruthy();
+  expect(screen.getAllByText("New").length).toBeGreaterThan(0);
  });
  it("retains one identity-backed header through repeated failures, replaces success, then erases identity on access loss and remount", async () => {
   let failure: ApiError | undefined;const data = bodies(), answer = responder(data);

@@ -7,7 +7,7 @@ describe("G4 canonical read entries", () => {
   mount();
   await screen.findAllByText("Keep changes small.");
   expect(await screen.findByRole("heading", { name: "How a task runs here" })).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: "History of these rules" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "History" })).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();
   expect((await screen.findAllByText(/Version 2/)).length).toBeGreaterThan(0);
   expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
@@ -18,7 +18,7 @@ describe("G4 canonical read entries", () => {
   const build = mount("/app/projects/payments?tab=how-we-work&step=build");expect(await screen.findByRole("heading", { name: "4 · Build" })).toBeTruthy();expect(screen.getByRole("link", { name: "Build" }).getAttribute("aria-current")).toBe("step");build.unmount();
   mount("/app/projects/payments?tab=how-we-work&step=bogus");expect(await screen.findByRole("heading", { name: "2 · Plan" })).toBeTruthy();
  });
- it("preserves the lessons query alias: the legacy lessons tab shows Learned on the page", async () => { mount("/app/projects/payments?tab=lessons");expect(await screen.findByRole("heading", { name: "This week" })).toBeTruthy();expect((await screen.findAllByText("Retry only idempotent calls")).length).toBeGreaterThan(0); });
+ it("preserves the lessons query alias: the legacy lessons tab shows Learned on the page", async () => { mount("/app/projects/payments?tab=lessons");expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();expect((await screen.findAllByText("Retry only idempotent calls")).length).toBeGreaterThan(0); });
  it("does not claim the Settings slot: the host owns tab=settings, so this entry shows the pipeline", async () => { mount("/app/projects/payments?tab=settings");expect(await screen.findByRole("heading", { name: "How a task runs here" })).toBeTruthy(); });
  it("mounts company rules at its admin-relative route", async () => { mount("/app/admin/how-we-work");expect(await screen.findByText(/One currently authorized project maintainer/)).toBeTruthy(); });
  it("mounts recipe metadata and command text", async () => { mount("/app/admin/how-we-work/recipes");expect(await screen.findByText("Node service")).toBeTruthy();expect(screen.getByText("npm ci")).toBeTruthy(); });
