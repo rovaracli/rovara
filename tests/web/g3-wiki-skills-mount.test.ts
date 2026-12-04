@@ -20,6 +20,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { wikiIndex, wikiPage, wikiSearch, wikiSources } from "./support/wiki-fixture.js";
 
+import { CODE_CORRECTION_SENTENCES } from "./support/code-sentences.js";
 // The first test of a cold run loads the lazy page chunk: give finds more than the default second.
 configure({ asyncUtilTimeout: 5000 });
 // jsdom has no ResizeObserver, which the checkbox inside a form measures with.
@@ -225,7 +226,7 @@ describe("Mark wrong, page mark and notes", () => {
   } finally { f.close(); }
  });
  it("a refused mark keeps the form open with Code's sentence, and sends nothing more", async () => {
-  const f = mount({ write: () => refuse(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsWorkingRole) });
+  const f = mount({ write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole) });
   try {
    await screen.findByRole("heading", { name: "What it does" });
    await waitFor(() => expect(marks().length).toBeGreaterThan(0));
@@ -236,14 +237,14 @@ describe("Mark wrong, page mark and notes", () => {
    // The page is read again after a refusal; the open form and the sentence must survive it.
    await waitFor(() => expect(f.query.isFetching()).toBe(0));
    const form = screen.getByTestId("wiki-mark-form");
-   expect(within(form).getByRole("alert").textContent).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+   expect(within(form).getByRole("alert").textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(f.sends).toHaveLength(1);
   } finally { f.close(); }
  });
  it("while our own re-read after a refused mark is still running, the page, the open form and Code's sentence stay on screen", async () => {
   let gated = false; let release: () => void = () => undefined;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  const f = mount({ readGate: () => gated ? gate : undefined, write: () => { gated = true; return refuse(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsWorkingRole); } });
+  const f = mount({ readGate: () => gated ? gate : undefined, write: () => { gated = true; return refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole); } });
   try {
    await screen.findByRole("heading", { name: "What it does" });
    await waitFor(() => expect(marks().length).toBeGreaterThan(0));
@@ -253,12 +254,12 @@ describe("Mark wrong, page mark and notes", () => {
    await waitFor(() => expect(f.sends).toHaveLength(1));
    // The re-read of the page is held open: it is running now.
    await waitFor(() => expect(f.query.isFetching()).toBeGreaterThan(0));
-   expect((await within(screen.getByTestId("wiki-mark-form")).findByRole("alert")).textContent).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+   expect((await within(screen.getByTestId("wiki-mark-form")).findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(screen.queryByText("Loading the latest read…")).toBeNull();
    expect(screen.getByText(/Wiki page · written/u)).toBeTruthy();
    release();
    await waitFor(() => expect(f.query.isFetching()).toBe(0));
-   expect(within(screen.getByTestId("wiki-mark-form")).getByRole("alert").textContent).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+   expect(within(screen.getByTestId("wiki-mark-form")).getByRole("alert").textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(f.sends).toHaveLength(1);
   } finally { release(); f.close(); }
  });
@@ -357,7 +358,7 @@ describe("disputed marks", () => {
   } finally { f.close(); }
  });
  it("a refused close keeps its sentence; a person Code does not let close marks gets no button", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", write: () => refuse(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer) });
+  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) });
   try {
    fireEvent.click(await screen.findByRole("button", { name: /Close the marks on this page/ }));
    await waitFor(() => expect(f.sends).toHaveLength(1));
@@ -544,7 +545,7 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
  const idle = (f: { query: { isFetching: () => number } }) => waitFor(() => expect(f.query.isFetching()).toBe(0));
  it("a slow INDEX re-read after a refused mark keeps the open form, the ticked claim and Code's sentence", async () => {
   let gated = false; const { gate, release } = gateOf();
-  const f = mount({ indexGate: () => gated ? gate : undefined, write: () => { gated = true; return refuse(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsWorkingRole); } });
+  const f = mount({ indexGate: () => gated ? gate : undefined, write: () => { gated = true; return refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole); } });
   try {
    await screen.findByRole("heading", { name: "What it does" });
    await waitFor(() => expect(marks().length).toBeGreaterThan(0));
@@ -554,28 +555,28 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
    await waitFor(() => expect(f.sends).toHaveLength(1));
    // The INDEX is being read again right now (and has not answered): the page is not replaced.
    await waitFor(() => expect(getsOf(f, /\/wiki$/u)).toBeGreaterThan(before));
-   expect((await within(screen.getByTestId("wiki-mark-form")).findByRole("alert")).textContent).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+   expect((await within(screen.getByTestId("wiki-mark-form")).findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(screen.queryByText("Loading the latest read…")).toBeNull();
    const box = within(screen.getByTestId("wiki-mark-claims")).getAllByRole("checkbox")[0]!;
    expect(box.getAttribute("aria-checked") === "true" || (box as HTMLInputElement).checked).toBe(true);
    release(); await idle(f);
-   expect(within(screen.getByTestId("wiki-mark-form")).getByRole("alert").textContent).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+   expect(within(screen.getByTestId("wiki-mark-form")).getByRole("alert").textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(f.sends).toHaveLength(1);
   } finally { release(); f.close(); }
  });
  it("a slow index and permission re-read on the disputed view keeps the refusal sentence, the close button and the Marks closed notice", async () => {
   let gated = false, refused = true, round = gateOf();
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", indexGate: () => gated ? round.gate : undefined, correctionsGate: () => gated ? round.gate : undefined, write: () => { gated = true; return refused ? refuse(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer) : json(200, { resolved: 2 }); } });
+  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", indexGate: () => gated ? round.gate : undefined, correctionsGate: () => gated ? round.gate : undefined, write: () => { gated = true; return refused ? refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) : json(200, { resolved: 2 }); } });
   try {
    fireEvent.click(await screen.findByRole("button", { name: /Close the marks on this page/ }));
    await waitFor(() => expect(f.sends).toHaveLength(1));
    await waitFor(() => expect(f.query.isFetching()).toBeGreaterThan(0));
    // The index and the permission are being read again and have not answered: the sentence and the button stay.
-   expect(screen.getByText(WIKI_CORRECTION_WORDS.needsMaintainer)).toBeTruthy();
+   expect(screen.getByText(CODE_CORRECTION_SENTENCES.needsMaintainer)).toBeTruthy();
    expect(screen.getByRole("button", { name: /Close the marks on this page/ })).toBeTruthy();
    expect(screen.queryByText("Loading the latest read…")).toBeNull();
    round.release(); await idle(f);
-   expect(screen.getByText(WIKI_CORRECTION_WORDS.needsMaintainer)).toBeTruthy();
+   expect(screen.getByText(CODE_CORRECTION_SENTENCES.needsMaintainer)).toBeTruthy();
    // A close that went through: the notice also survives a slow re-read.
    refused = false; gated = false; round = gateOf();
    await act(async () => { gated = true; });

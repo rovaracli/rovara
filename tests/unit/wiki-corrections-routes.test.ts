@@ -9,11 +9,12 @@ import {
 } from "../../packages/cloud-server/src/index.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import {
-  WIKI_CORRECTION_LIMITS, WIKI_CORRECTION_SENTENCES, WIKI_CORRECTION_WORDS as APP_WORDS, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema,
+  WIKI_CORRECTION_LIMITS, WIKI_CORRECTION_WORDS as APP_WORDS, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema,
   AnswerGapsResponseSchema, WikiNoteAcknowledgedResponseSchema, WikiNoteApprovedResponseSchema, WikiNoteDeletedResponseSchema, WikiResolvedResponseSchema, WikiSuggestedResponseSchema,
 } from "../../packages/contracts/src/app-wiki-corrections.js";
 import { WIKI_WORDS } from "../../packages/contracts/src/app-wiki.js";
 
+import { CODE_CORRECTION_SENTENCES } from "../web/support/code-sentences.js";
 const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";
 const ID = (c: string) => c.repeat(64);
@@ -59,16 +60,16 @@ function setUp(override: Override = () => undefined) {
     const project = decodeURIComponent(match[1]!), role = roleOf(person, project);
     if (role === undefined) return err(404, "NOT_FOUND", `project not found ${LEAK}`);
     const page = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
-    if (match[7] === "gaps") return role === "maintainer" ? json(200, { project, more: false, items: [{ topic: "How do refunds work", kind: "partly", people: 2, questions: 3, lastAskedAt: "2026-11-17", asker: "Pam", [LEAK]: LEAK }] }) : err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer);
-    if (match[5] === "acknowledge") return role === "viewer" ? err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsWorkingRole) : json(200, { noteId: decodeURIComponent(match[4]!), acknowledged: true });
-    if (match[7] !== undefined) return role === "maintainer" ? json(200, { project, more: false, items: [{ flagId: "flag0001", pageId: "overview", pageTitle: "Overview", claimId: "c0001", claimText: "A claim", markedBy: "Pam", markedAt: "2026-11-17T10:00:00.000Z", reason: "It moved" }] }) : err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer);
+    if (match[7] === "gaps") return role === "maintainer" ? json(200, { project, more: false, items: [{ topic: "How do refunds work", kind: "partly", people: 2, questions: 3, lastAskedAt: "2026-11-17", asker: "Pam", [LEAK]: LEAK }] }) : err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer);
+    if (match[5] === "acknowledge") return role === "viewer" ? err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole) : json(200, { noteId: decodeURIComponent(match[4]!), acknowledged: true });
+    if (match[7] !== undefined) return role === "maintainer" ? json(200, { project, more: false, items: [{ flagId: "flag0001", pageId: "overview", pageTitle: "Overview", claimId: "c0001", claimText: "A claim", markedBy: "Pam", markedAt: "2026-11-17T10:00:00.000Z", reason: "It moved" }] }) : err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer);
     if (match[3] === "corrections") return json(200, { project, pageId: page, you: { role, addNote: role !== "viewer", markWrong: role !== "viewer", approveNotes: role === "maintainer", resolveMarks: role === "maintainer", seeDisputed: role === "maintainer" }, notes: [{ noteId: "note0001", mine: false, canDelete: role === "maintainer", canApprove: role === "maintainer", canSuggestLesson: false, mayBeOutOfDate: false }] });
-    if (role === "viewer") return err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsWorkingRole);
+    if (role === "viewer") return err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole);
     if (match[3] === "notes" && match[4] === undefined) return json(200, { note: { noteId: "note0002", text: (call.body as any).text, author: "Pam", createdAt: "2026-11-17T10:00:00.000Z", approval: "pending", ...((call.body as any).file === undefined ? {} : { file: (call.body as any).file }) } });
-    if (match[5] === "approve") return role === "maintainer" ? json(200, { noteId: decodeURIComponent(match[4]!), approval: "approved" }) : err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer);
+    if (match[5] === "approve") return role === "maintainer" ? json(200, { noteId: decodeURIComponent(match[4]!), approval: "approved" }) : err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer);
     if (match[5] === "delete") return json(200, { deleted: true });
     if (match[5] === "suggest-lesson") return json(200, { state: "proposed", lessonId: "wn_abcdefabcdefabcdefabcdef" });
-    if (match[3] === "flags" && match[6] === "resolve") return role === "maintainer" ? json(200, { resolved: 2 }) : err(403, "FORBIDDEN", WIKI_CORRECTION_WORDS.needsMaintainer);
+    if (match[3] === "flags" && match[6] === "resolve") return role === "maintainer" ? json(200, { resolved: 2 }) : err(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer);
     return json(200, { flagId: "flag0002", pageId: page, ...((call.body as any)?.claimId === undefined ? {} : { claimId: (call.body as any).claimId }) });
   }) as typeof fetch;
   const store = new LocalSessionStore(undefined, { environment: {} });
@@ -104,7 +105,8 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe("the fixed words and limits", () => {
   it("are the same in Cloud's server and in the app's contracts", () => {
     expect({ ...WIKI_CORRECTION_WORDS }).toEqual({ ...APP_WORDS });
-    expect(WIKI_CORRECTION_SENTENCES.size).toBe(Object.keys(APP_WORDS).length);
+    // Only Cloud's own words are kept: no copy of Code's sentences (Cloud shows whatever Code sends).
+    expect(Object.keys(APP_WORDS).sort()).toEqual(["actionFailed", "badRequest", "notYet", "unavailable"]);
     expect(WIKI_CORRECTION_LIMITS).toMatchObject({ noteChars: 2_000, reasonChars: 500, notesPerPage: 50, disputed: 100 });
   });
 });
@@ -121,7 +123,7 @@ describe("B17: questions the wiki could not answer, and acknowledging a note", (
   });
   it("a contributor is refused in the maintainer words, a person off the project and another company's maintainer get the one 404, and a query is refused before Code", async () => {
     const w = setUp();
-    expect(error(await w.send("GET", GAPS, await w.as("pam-token"))).message).toBe(WIKI_CORRECTION_WORDS.needsMaintainer);
+    expect(error(await w.send("GET", GAPS, await w.as("pam-token"))).message).toBe(CODE_CORRECTION_SENTENCES.needsMaintainer);
     const other = await w.send("GET", "/v1/web/projects/billing/wiki/gaps", await w.as("pam-token"));
     expect({ status: other.status, error: error(other) }).toEqual({ status: 404, error: { code: "NOT_FOUND", message: WIKI_WORDS.notFound } });
     expect(other.text).not.toContain(LEAK);
@@ -141,7 +143,7 @@ describe("B17: questions the wiki could not answer, and acknowledging a note", (
     const w = setUp();
     expect(WikiNoteAcknowledgedResponseSchema.parse((await w.send("POST", `${NOTE}/acknowledge`, await w.as("pam-token"), {})).body)).toEqual({ noteId: "note0001", acknowledged: true });
     expect(w.codeCalls().map((c) => [c.method, c.path, c.authorization, c.body])).toEqual([["POST", "/v1/app/projects/payments/wiki/pages/overview/notes/note0001/acknowledge", "Bearer pam-token", {}]]);
-    expect(error(await w.send("POST", `${NOTE}/acknowledge`, await w.as("vic-token"), {})).message).toBe(WIKI_CORRECTION_WORDS.needsWorkingRole);
+    expect(error(await w.send("POST", `${NOTE}/acknowledge`, await w.as("vic-token"), {})).message).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
     const bad = setUp((call) => (call.path.endsWith("/acknowledge") ? json(200, { noteId: "other000", acknowledged: true }) : undefined));
     expect((await bad.send("POST", `${NOTE}/acknowledge`, await bad.as("pam-token"), {})).status).toBe(503);
     const before = w.codeCalls().length;
@@ -219,11 +221,11 @@ describe("Code decides who may; its refusals reach the app in fixed words", () =
   it("a viewer's write and a contributor's approval are refused with Code's own fixed sentences and status", async () => {
     const w = setUp();
     const viewer = await w.send("POST", `${PAGE}/notes`, await w.as("vic-token"), { text: "hi" });
-    expect({ status: viewer.status, error: error(viewer) }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: WIKI_CORRECTION_WORDS.needsWorkingRole } });
+    expect({ status: viewer.status, error: error(viewer) }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: CODE_CORRECTION_SENTENCES.needsWorkingRole } });
     const contributor = await w.send("POST", `${NOTE}/approve`, await w.as("pam-token"), {});
-    expect({ status: contributor.status, error: error(contributor) }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: WIKI_CORRECTION_WORDS.needsMaintainer } });
+    expect({ status: contributor.status, error: error(contributor) }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: CODE_CORRECTION_SENTENCES.needsMaintainer } });
     const disputed = await w.send("GET", "/v1/web/projects/payments/wiki/disputed", await w.as("pam-token"));
-    expect(error(disputed).message).toBe(WIKI_CORRECTION_WORDS.needsMaintainer);
+    expect(error(disputed).message).toBe(CODE_CORRECTION_SENTENCES.needsMaintainer);
   });
 
   it("no role, another project of the company, another company: the project's 404, with nothing of Code's detail", async () => {
@@ -240,18 +242,23 @@ describe("Code decides who may; its refusals reach the app in fixed words", () =
     expect((await w.send("GET", "/v1/web/projects/billing/wiki/pages/overview/corrections", await w.as("ada-token"))).body.you).toMatchObject({ role: "maintainer", approveNotes: true });
   });
 
-  it("any other text of Code's, an unknown code, or an odd status is Cloud's own words; an unwired Code reads 'not on this Rovara yet'", async () => {
+  it("Code's own 400/403/409/503 sentences are shown as sent (whatever they say); a 5xx, a 404 and a sentence-less refusal are Cloud's own words; an unwired Code reads 'not on this Rovara yet'", async () => {
     const w = setUp((call) => (call.path.endsWith("/notes") ? err(409, "WHATEVER", `a cause ${LEAK}`) : call.path.endsWith("/flags") ? err(403, "FORBIDDEN", `secret ${LEAK}`) : call.path.endsWith("/delete") ? err(404, "NOT_FOUND", "route not found") : undefined));
     const h = await w.as("pam-token");
-    for (const [path, expected] of [[`${PAGE}/notes`, 503], [`${PAGE}/flags`, 503], [`${NOTE}/delete`, 501]] as const) {
+    for (const [path, expected] of [[`${PAGE}/notes`, 409], [`${PAGE}/flags`, 403], [`${NOTE}/delete`, 501]] as const) {
       const res = await w.send("POST", path, h, path.endsWith("/delete") ? undefined : path.endsWith("/flags") ? {} : { text: "hi" });
       expect(res.status, path).toBe(expected);
-      expect(res.text).not.toContain(LEAK);
+      if (expected === 501) expect(res.text).not.toContain(LEAK);
+      else expect(res.text).toContain(LEAK);
     }
+    const boom = setUp((call) => (call.path.endsWith("/notes") ? err(500, "INTERNAL", `a cause ${LEAK}`) : undefined));
+    const bad = await boom.send("POST", `${PAGE}/notes`, await boom.as("pam-token"), { text: "hi" });
+    expect(bad.status).toBe(503);
+    expect(bad.text).not.toContain(LEAK);
     expect(wikiCorrectionRefusal(new CodeError(404, { error: { code: "NOT_FOUND", message: "route not found" } }))).toEqual(WIKI_CORRECTION_ANSWERS.notYet);
     expect(wikiCorrectionRefusal(new CodeError(404, { error: { code: "NOT_FOUND", message: "other" } }))).toEqual(WIKI_CORRECTION_ANSWERS.notFound);
     expect(wikiCorrectionRefusal(new CodeError(500, undefined))).toEqual(WIKI_CORRECTION_ANSWERS.unavailable);
-    expect(wikiCorrectionRefusal(new CodeError(403, { error: { code: "FORBIDDEN", message: WIKI_CORRECTION_WORDS.noteNotYours } })).body).toEqual({ error: { code: "FORBIDDEN", message: WIKI_CORRECTION_WORDS.noteNotYours } });
+    expect(wikiCorrectionRefusal(new CodeError(403, { error: { code: "FORBIDDEN", message: CODE_CORRECTION_SENTENCES.noteNotYours } })).body).toEqual({ error: { code: "FORBIDDEN", message: CODE_CORRECTION_SENTENCES.noteNotYours } });
   });
 });
 

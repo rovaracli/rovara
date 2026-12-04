@@ -2,10 +2,10 @@
 // reads. Every refusal is shown in Cloud's fixed words (fixedAnswerWords), never other text. The answer text is the model's: every answer is read with a strict, bounded schema and drawn as plain text.
 // Sent once from the browser (`retry: "never"`): the same requestId is the same question, so a retried press never asks twice.
 import { useMemo } from "react";
-import { ANSWERS_SENTENCES, AnswerHistoryResponseSchema, AnswerResponseSchema, NotRightResponseSchema, ProjectOverviewProjectSchema, StartSuggestResponseSchema, type AnswerAskBody, type AnswerResponse, type NotRightResponse, type StartSuggestBody, type StartSuggestResponse } from "@agentx/contracts/web";
+import { AnswerHistoryResponseSchema, AnswerResponseSchema, NotRightResponseSchema, ProjectOverviewProjectSchema, StartSuggestResponseSchema, type AnswerAskBody, type AnswerResponse, type NotRightResponse, type StartSuggestBody, type StartSuggestResponse } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
-import { ApiError } from "./errors.js";
+import { serverWords } from "./server-words.js";
 
 export type { AnswerAskBody, AnswerAction, AnswerCitation, AnswerOutcome, AnswerResponse, StartSuggestBody, StartSuggestPick, StartSuggestResponse } from "@agentx/contracts/web";
 
@@ -24,5 +24,5 @@ export function createAnswersApi(host: AppHost) {
 }
 export function useAnswersApi() { const host = useAppHost(); return useMemo(() => createAnswersApi(host), [host]); }
 
-/** A refusal's words when they are one of Cloud's fixed answer sentences, else the fallback (never the server's other text). */
-export function fixedAnswerWords(error: unknown, fallback: string): string { return error instanceof ApiError && ANSWERS_SENTENCES.has(error.message) ? error.message : fallback; }
+/** A refusal's words as the server sent them (Code's own sentence, or Cloud's), as plain text; the fallback when there are none. */
+export function fixedAnswerWords(error: unknown, fallback: string): string { return serverWords(error, fallback); }

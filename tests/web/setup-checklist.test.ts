@@ -122,7 +122,7 @@ describe("the project checklist", () => {
     f.close();
   });
 
-  it("Set up later on Invite teammates sends exactly {row, skipped:true}; a refusal shows only fixed words", async () => {
+  it("Set up later on Invite teammates sends exactly {row, skipped:true}; a refusal shows the sentence the server sent", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }));
     fireEvent.click(await screen.findByTestId("checklist-skip-invites"));
     await waitFor(() => expect(calls(f, "PUT", "/v1/app/projects/web/setup-status/skips")).toHaveLength(1));
@@ -130,8 +130,12 @@ describe("the project checklist", () => {
     f.close();
     const g = mount(h(ProjectChecklist, { project: "web" }), { post: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: LEAK } } }) });
     fireEvent.click(await screen.findByTestId("checklist-skip-invites"));
-    expect((await screen.findByTestId("checklist-error")).textContent).toBe("That couldn't be saved just now. Try again.");
+    expect((await screen.findByTestId("checklist-error")).textContent).toBe(LEAK);
     g.close();
+    const h2 = mount(h(ProjectChecklist, { project: "web" }), { post: () => ({ status: 500, body: { error: { code: "X", message: LEAK } } }) });
+    fireEvent.click(await screen.findByTestId("checklist-skip-invites"));
+    expect((await screen.findByTestId("checklist-error")).textContent).toBe(LEAK);
+    h2.close();
   });
 
   it("skipped optional rows say so and count; the checklist hides on the project page once everything is done or skipped", async () => {
@@ -162,13 +166,13 @@ describe("the project checklist", () => {
     f.close();
   });
 
-  it("shows nothing while Code doesn't serve the checklist; an unreadable read says fixed words only", async () => {
+  it("shows nothing while Code doesn't serve the checklist; an unreadable read shows the sentence the server sent", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: SETUP_CHECKLIST_WORDS.notYet } } }) });
     await waitFor(() => expect(calls(f, "GET", "/v1/app/projects/web/setup-status")).toHaveLength(1));
     expect(screen.queryByTestId("project-checklist")).toBeNull();
     f.close();
     const g = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: LEAK } } }) });
-    expect((await screen.findByTestId("checklist-read-error")).textContent).toBe("The project's setup couldn't be read just now. Try again.");
+    expect((await screen.findByTestId("checklist-read-error")).textContent).toBe(LEAK);
     g.close();
   });
 

@@ -9,6 +9,7 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { WikiTab } from "./support/legacy-wiki-skills/WikiTab.js";
 import { WIKI_CORRECTION_WORDS, type WikiCorrectionsResponse } from "@agentx/contracts/web";
+import { CODE_CORRECTION_SENTENCES } from "./support/code-sentences.js";
 import { fakeHost } from "./support/fake-host.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { projectFixture } from "./support/project-fixture.js";
@@ -177,14 +178,14 @@ describe("Add a note", () => {
   });
 
   it("an empty note cannot be sent; a refusal is shown in Code's fixed words and the form stays; other server text is never shown", async () => {
-    const f = mount({ write: (request) => (request.path.endsWith("/notes") ? refuse(403, "FORBIDDEN", W.needsWorkingRole) : undefined) });
+    const f = mount({ write: (request) => (request.path.endsWith("/notes") ? refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole) : undefined) });
     await article();
     fireEvent.click(await screen.findByTestId("wiki-add-note"));
     const form = within(screen.getByTestId("wiki-note-form"));
     expect(form.getByRole("button", { name: "Pin note" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(form.getByLabelText(/Your note/u), { target: { value: "hello" } });
     fireEvent.click(form.getByRole("button", { name: "Pin note" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(W.needsWorkingRole);
+    expect((await screen.findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
     expect(screen.getByTestId("wiki-note-form")).toBeTruthy();
     f.close();
     const g = mount({ write: () => refuse(500, "X", `a cause ${LEAK}`) });
@@ -193,8 +194,7 @@ describe("Add a note", () => {
     const form2 = within(screen.getByTestId("wiki-note-form"));
     fireEvent.change(form2.getByLabelText(/Your note/u), { target: { value: "hello" } });
     fireEvent.click(form2.getByRole("button", { name: "Pin note" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("That could not be done just now. Try again.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByRole("alert")).textContent).toBe(`a cause ${LEAK}`);
     g.close();
   });
 });
@@ -232,12 +232,12 @@ describe("Mark wrong", () => {
   });
 
   it("a refusal is shown in fixed words", async () => {
-    const f = mount({ write: () => refuse(403, "FORBIDDEN", W.needsWorkingRole) });
+    const f = mount({ write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsWorkingRole) });
     await article();
     await screen.findByTestId("wiki-add-note");
     fireEvent.click(screen.getAllByRole("button", { name: /^Mark wrong/ })[0]!);
     fireEvent.click(within(screen.getByTestId("wiki-mark-form")).getByRole("button", { name: "Mark wrong" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(W.needsWorkingRole);
+    expect((await screen.findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
     f.close();
   });
 });
@@ -261,11 +261,11 @@ describe("notes: approve, remove, suggest as a lesson", () => {
   });
 
   it("a refusal to suggest is shown in Code's fixed words", async () => {
-    const f = mount({ write: () => refuse(400, "CONFIG_INVALID", W.notARule) });
+    const f = mount({ write: () => refuse(400, "CONFIG_INVALID", CODE_CORRECTION_SENTENCES.notARule) });
     const a = await article();
     await screen.findByTestId("wiki-add-note");
     fireEvent.click(a.getByRole("button", { name: "Suggest as a lesson" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(W.notARule);
+    expect((await screen.findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.notARule);
     f.close();
   });
 });
@@ -297,10 +297,10 @@ describe("B17: acknowledge a changed-file note, and the questions the wiki could
     await screen.findByTestId("wiki-add-note");
     expect(screen.queryByRole("button", { name: /^I've checked it/u })).toBeNull();
     n.close();
-    const k = mount({ stale: true, write: () => refuse(403, "FORBIDDEN", W.noteNotYours) });
+    const k = mount({ stale: true, write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.noteNotYours) });
     await article();
     fireEvent.click(await screen.findByRole("button", { name: /^I've checked it/u }));
-    expect((await screen.findAllByRole("alert")).map((one) => one.textContent)).toContain(W.noteNotYours);
+    expect((await screen.findAllByRole("alert")).map((one) => one.textContent)).toContain(CODE_CORRECTION_SENTENCES.noteNotYours);
     k.close();
   });
 
@@ -334,10 +334,10 @@ describe("B17: acknowledge a changed-file note, and the questions the wiki could
     fireEvent.click(await screen.findByTestId("wiki-gaps-link"));
     expect(await screen.findByTestId("wiki-gaps-more")).toBeTruthy();
     g.close();
-    const k = mount({ gaps: () => refuse(403, "FORBIDDEN", W.needsMaintainer) });
+    const k = mount({ gaps: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) });
     await article();
     fireEvent.click(await screen.findByTestId("wiki-gaps-link"));
-    expect((await screen.findByTestId("wiki-gaps-error")).textContent).toBe(W.needsMaintainer);
+    expect((await screen.findByTestId("wiki-gaps-error")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsMaintainer);
     k.close();
   });
 });
@@ -369,10 +369,10 @@ describe("the disputed list", () => {
     fireEvent.click(await screen.findByTestId("wiki-disputed-link"));
     expect(await screen.findByTestId("wiki-disputed-more")).toBeTruthy();
     g.close();
-    const k = mount({ disputed: () => refuse(403, "FORBIDDEN", W.needsMaintainer) });
+    const k = mount({ disputed: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) });
     await article();
     fireEvent.click(await screen.findByTestId("wiki-disputed-link"));
-    expect((await screen.findByTestId("wiki-disputed-error")).textContent).toBe(W.needsMaintainer);
+    expect((await screen.findByTestId("wiki-disputed-error")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsMaintainer);
     k.close();
   });
 });

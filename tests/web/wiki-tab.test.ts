@@ -165,14 +165,13 @@ describe("numbered sources", () => {
     f.close();
   });
 
-  it("says the cited files could not be read in fixed words when that read fails", async () => {
+  it("shows the sentence the server sent when the cited-files read fails", async () => {
     const f = mount({ sources: () => refusal(403, "FORBIDDEN", LEAK) });
     await article();
     const fold = screen.getByText("Relevant source files").closest("details")!;
     fold.open = true;
     fireEvent(fold, new Event("toggle"));
-    expect((await screen.findByRole("alert")).textContent).toBe("The cited files could not be read just now.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByRole("alert")).textContent).toBe(LEAK);
     f.close();
   });
 });
@@ -332,27 +331,24 @@ describe("empty and edge states", () => {
     f.close();
   });
 
-  it("a refusal or failure reads in Cloud's fixed words, never the server's own text, with Try again for a failure", async () => {
+  it("a refusal or failure shows the sentence the server sent, with Try again for a failure", async () => {
     const f = mount({ index: () => refusal(403, "FORBIDDEN", WORDS.forbidden) });
     expect((await screen.findByTestId("wiki-error")).textContent).toBe(WORDS.forbidden);
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     f.close();
     const g = mount({ index: () => refusal(403, "FORBIDDEN", LEAK) });
-    expect((await screen.findByTestId("wiki-error")).textContent).toBe(WORDS.unavailable);
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByTestId("wiki-error")).textContent).toBe(LEAK);
     g.close();
   });
 
-  it("a page that is gone says so, without a retry; a page that fails to load offers one, and never shows the server's words", async () => {
-    const gone = mount({ page: () => refusal(404, "NOT_FOUND", LEAK) });
-    expect((await screen.findByTestId("wiki-page-error")).textContent).toBe("That page isn't in this wiki.");
+  it("a page that is gone says so, without a retry; a page that fails to load offers one, and shows the sentence the server sent", async () => {
+    const gone = mount({ page: () => refusal(404, "NOT_FOUND", WORDS.noPage) });
+    expect((await screen.findByTestId("wiki-page-error")).textContent).toBe(WORDS.noPage);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(document.body.textContent).not.toContain(LEAK);
     gone.close();
     const down = mount({ page: () => refusal(403, "X", LEAK) });
-    expect((await screen.findByTestId("wiki-page-error")).textContent).toBe(WORDS.unavailable);
+    expect((await screen.findByTestId("wiki-page-error")).textContent).toBe(LEAK);
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(document.body.textContent).not.toContain(LEAK);
     down.close();
   });
 

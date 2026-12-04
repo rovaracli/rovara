@@ -20,6 +20,7 @@
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
 import { COMPANY_ID } from "./company-store.js";
+import { engineRefusal } from "./engine-text.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const LIFECYCLE_WORDS = Object.freeze({
@@ -107,15 +108,20 @@ function outcomeOk(kind: Kind, value: unknown, company: string, project: string)
     && (effects["evidenceClean"] === undefined || hook.includes(effects["evidenceClean"] as string));
 }
 
-/** Code's refusal in Cloud's fixed words. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "project not found". */
+/** Code's refusal: its own sentence for a 400/403/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "project not found". */
 export function lifecycleRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? LIFECYCLE_ANSWERS.notYet : LIFECYCLE_ANSWERS.notFound;
-  if (error.status === 403) return LIFECYCLE_ANSWERS.notAllowed;
-  if (error.status === 400) return LIFECYCLE_ANSWERS.invalid;
+  // A stale 409 keeps Cloud's words and code (the page rereads on it). "Archiving isn't available for this company" is told apart by Code's sentence only because Code sends no code for it: the one place Cloud still matches
+  // a Code sentence, because the code it picks (ARCHIVE_NOT_AVAILABLE) tells the page that nothing was recorded. A Code follow-up: send a code for it.
   if (error.status === 409) return LIFECYCLE_ANSWERS.stale;
   if (error.status === 503 && body?.["message"] === W.notOnEngine) return LIFECYCLE_ANSWERS.notOnEngine;
+  // Code's own sentence for its other 400/403/503 refusals is shown as sent, with Code's status and code; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  if (error.status === 403) return LIFECYCLE_ANSWERS.notAllowed;
+  if (error.status === 400) return LIFECYCLE_ANSWERS.invalid;
   return LIFECYCLE_ANSWERS.unavailable;
 }
 

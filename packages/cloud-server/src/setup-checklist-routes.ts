@@ -22,6 +22,7 @@
 // cloud-server takes no package dependency, so the shapes are checked here by hand against Code's contract (project-setup-status.ts on #841, setup-run-routes.ts on #844).
 import { EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { isCodeOutcomeUnknown, CodeError, SignInEnded } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -33,7 +34,6 @@ export const SETUP_CHECKLIST_WORDS = Object.freeze({
   invalid: "the request is not valid",
   stale: "The project changed. Look again, then try once more.",
   busy: "A setup run is already going for this project. Wait for it to finish, or stop it first.",
-  runUnavailable: "Setting a project up with Rovara isn't available for this company yet.",
   notYet: "The setup checklist isn't available on this Rovara yet.",
   runNotYet: "Setting up with Rovara isn't available on this Rovara yet.",
   unavailable: "The project's setup couldn't be read just now. Try again.",
@@ -47,7 +47,6 @@ export const SETUP_CHECKLIST_ANSWERS = Object.freeze({
   invalid: answer(400, "CONFIG_INVALID", W.invalid),
   stale: answer(409, "CHANGE_STALE", W.stale),
   busy: answer(409, "WORKSPACE_BUSY", W.busy),
-  runUnavailable: answer(503, "SETUP_RUN_NOT_AVAILABLE", W.runUnavailable),
   notYet: answer(501, "NOT_ON_CODE_YET", W.notYet),
   runNotYet: answer(501, "NOT_ON_CODE_YET", W.runNotYet),
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
@@ -215,15 +214,18 @@ export function skipBody(value: unknown): { row: (typeof SKIPPABLE)[number]; ski
 }
 
 type Kind = "checklist" | "skip" | "run";
-/** Code's refusal in Cloud's fixed words. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "project not found". */
+/** Code's refusal: its own sentence for a 400/403/409-busy/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "project not found". */
 export function setupRefusal(kind: Kind, error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? (kind === "run" ? A.runNotYet : A.notYet) : A.notFound;
+  // Code's own sentence for its 400/403/503 refusals (and a busy workspace) is shown as sent, with Code's status and code; a 403 stays a 403. A stale 409 keeps Cloud's code (the page rereads on it).
+  const shown = engineRefusal(error);
+  if (error.status === 409 && !(kind === "run" && body?.["code"] === "WORKSPACE_BUSY")) return A.stale;
+  if (shown !== undefined) return shown;
   if (error.status === 403) return kind === "run" ? A.runNotAllowed : kind === "skip" ? A.skipNotAllowed : A.unavailable;
   if (error.status === 400) return A.invalid;
-  if (error.status === 409) return kind === "run" && body?.["code"] === "WORKSPACE_BUSY" ? A.busy : A.stale;
-  if (error.status === 503 && kind === "run" && body?.["message"] === W.runUnavailable) return A.runUnavailable;
+  if (error.status === 409) return A.busy;
   return A.unavailable;
 }
 

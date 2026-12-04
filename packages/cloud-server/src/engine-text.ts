@@ -21,7 +21,7 @@ export const ENGINE_WORD = /^[a-z][a-z0-9_]{0,39}$/u;
 export const ENGINE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/u;
 
 /** The statuses of Code's refusals whose own sentence is shown. Kept as Cloud's own fixed words on purpose: a 404 (it must not tell one company's thing from another's), a 401 (a sign-in matter) and a 5xx other than 503 (it may carry an internal fault). */
-export const ENGINE_REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 409, 503]);
+export const ENGINE_REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 409, 429, 503]);
 /** Codes that make the website sign the person out, ask them to confirm again, or reread a session token: Code's word for one of these is never passed on as the answer's code (Cloud's own fixed words answer instead). */
 const ENGINE_RESERVED_CODES: ReadonlySet<string> = new Set(["AUTH_REQUIRED", "REAUTH_REQUIRED", "STEP_UP_REQUIRED", "CSRF_STALE", "CSRF_INVALID"]);
 type Plain = Record<string, unknown>;

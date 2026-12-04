@@ -21,20 +21,12 @@
 //   - The logs say what was done and where (action, project), never what the person wrote.
 // cloud-server takes no package dependency, so the shapes are checked here by hand against contracts app-wiki-corrections.ts (its limits and words are repeated and a unit test pins them).
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { WIKI_PAGE_ID, WIKI_WORDS, Unreadable, list, need, oneOf, plain, prose, rec, repoName, safePath, scope, text, when, whole, wikiId } from "./wiki-routes.js";
 
 export const WIKI_CORRECTION_WORDS = Object.freeze({
-  needsWorkingRole: "Only people with a working role on this project can do that.",
-  needsMaintainer: "Only a project maintainer, or an owner or admin of the company, can do that.",
-  noteNotYours: "Only the person who wrote a note, or a project maintainer, can do that.",
-  noteNotFound: "That note is not there.",
-  notARule: "That note is too long to be a lesson. Shorten it to a rule of a few lines first.",
-  lessonRefused: "That note cannot be suggested as a lesson. Reword it as advice about the code.",
-  lessonsOff: "Lessons are off for this project, so a note cannot be suggested as one.",
   badRequest: "That request is not valid.",
-  tooMany: "This page has as many notes or marks as it can hold.",
-  noSuchClaim: "That claim is not on the page.",
   actionFailed: "That could not be saved. Try again.",
   notYet: "Corrections aren't available on this Rovara yet.",
   unavailable: "That could not be done just now. Try again.",
@@ -50,25 +42,21 @@ export const WIKI_CORRECTION_ANSWERS = Object.freeze({
 });
 const A = WIKI_CORRECTION_ANSWERS;
 
-/** Words Code fixed (the same texts, pinned by a test): an answer of Code's that says exactly one of these is passed on with its status; anything else is Cloud's own words. */
-const PASS_WORDS: ReadonlySet<string> = new Set([
-  ...Object.values(C).filter((word) => word !== C.notYet && word !== C.unavailable), WIKI_WORDS.notFound, WIKI_WORDS.noPage,
-]);
-const PASS_CODES: ReadonlySet<string> = new Set(["NOT_FOUND", "FORBIDDEN", "CONFIG_INVALID", "IDEMPOTENCY_CONFLICT", "RUNTIME_UNAVAILABLE"]);
-const PASS_STATUSES: ReadonlySet<number> = new Set([400, 403, 404, 409, 503]);
 
 export const WIKI_CORRECTION_LIMITS = { noteChars: 2_000, reasonChars: 500, notes: 50, disputed: 100, gaps: 50, topicChars: 160 } as const;
 const GAP_KINDS = ["not_found", "partly", "wiki_empty", "not_right"] as const;
 const GAP_DAY = /^\d{4}-\d\d-\d\d$/u;
 const NOTE_ID = /^[A-Za-z0-9_-]{4,64}$/u;
 
-/** Code's refusal in fixed words. Only Code's exact unknown-route 404 means "not on Code yet". */
+/** Code's refusal: its own sentence for a 400/403/409/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet". */
 export function wikiCorrectionRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   const message = typeof body?.["message"] === "string" ? body["message"] : undefined, code = typeof body?.["code"] === "string" ? body["code"] : undefined;
   if (error.status === 404 && code === "NOT_FOUND" && message === "route not found") return A.notYet;
-  if (message !== undefined && code !== undefined && PASS_WORDS.has(message) && PASS_CODES.has(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, message);
+  // Code's own sentence for its 400/403/409/503 refusals (who may, a note too long to be a lesson, lessons off, too many notes, a missing claim) is shown as sent, with Code's status and code. A 404 stays Cloud's fixed words.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 404) return A.notFound;
   if (error.status === 400) return A.invalid;
   return A.unavailable;

@@ -68,15 +68,12 @@ export function pieces(text: string, sources: number): Array<{ kind: "text"; tex
   return out;
 }
 
-/** The words an answer says first (fixed in code or from the answer's own text); `not_set_up` always says the fixed sentence. */
+/** The words an answer says first when it has no text of its own: Code's honesty line as sent, else Cloud's own generic words (`not_set_up`, `not_found`); undefined for any other outcome. */
 export function headline(answer: AnswerResponse): string | undefined {
-  if (answer.outcome === "not_set_up") return ANSWER_WORDS.notSetUp;
-  if (answer.outcome === "not_found") return ANSWER_WORDS.notFound;
+  if (answer.outcome === "not_set_up") return answer.honesty ?? ANSWER_WORDS.notSetUp;
+  if (answer.outcome === "not_found") return answer.honesty ?? ANSWER_WORDS.notFound;
   return undefined;
 }
-
-/** A retained answer that is Code's fixed "I don't know" sentence (the history carries no outcome field). */
-export const isDontKnow = (text: string): boolean => text.includes(ANSWER_WORDS.notFound);
 
 /** A source's place split after each separator, so a long path wraps at a / . - _ or : and never inside a word. */
 export function breakAfterSeparators(text: string): string[] { return text.split(/(?<=[/.\-_:])/u); }

@@ -6,6 +6,7 @@ import {
   type WikiStartBody,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
+import { serverWords } from "./server-words.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 
@@ -81,8 +82,4 @@ export const wikiSetupAbsent = (error: unknown) => error instanceof ApiError && 
  * A refusal's words as the server sent them (Code's own sentence, or Cloud's own where Code said nothing readable): plain text, one line, cut at the contract's cap. No list of sentences is checked, so a new wording of Code's
  * is shown, not replaced. The fallback is for an error with no server words at all (a lost connection, an unreadable answer, an unknown outcome: no server status; or a blank message). The caller draws it with VisibleText: it is text, never markup.
  */
-export function fixedWikiSetupWords(error: unknown, fallback: string): string {
-  if (!(error instanceof ApiError) || error.status < 400 || error.code === "INVALID_RESPONSE") return fallback;
-  const words = error.message.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/ {2,}/gu, " ").trim();
-  return words === "" ? fallback : words.length > WIKI_SETUP_TEXT_MAX ? `${words.slice(0, WIKI_SETUP_TEXT_MAX - 1).trimEnd()}\u2026` : words;
-}
+export function fixedWikiSetupWords(error: unknown, fallback: string): string { return serverWords(error, fallback, WIKI_SETUP_TEXT_MAX); }

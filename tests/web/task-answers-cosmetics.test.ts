@@ -4,7 +4,6 @@ import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { ANSWER_WORDS } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { AnswerBox } from "../../packages/ui/src/screens/answers/AnswerBox.js";
 import { AnswerView } from "../../packages/ui/src/screens/answers/AnswerView.js";
@@ -65,12 +64,13 @@ it("C4: an I-don't-know answer carries a No answer chip, fresh or kept in histor
  renderUi(wrap(h(AnswerView, { project: "payments", repositories: [], answer: { threadId: "thread-1", outcome: "not_found", text: "", unconfirmed: [], wikiPages: [], sources: [] } })));
  expect(screen.getByRole("img", { name: "No answer" })).toBeTruthy();
 });
-it("C4b: a retained history entry that says I don't know shows the chip, and one that answers does not", () => {
- box({ taskId: TASK, past: [entry("answer-idk", ANSWER_WORDS.notFound), entry("answer-ok", "The plan is waiting.")] });
+it("C4b: a retained history entry shows Code's words as sent and no chip (the history carries no outcome, and Cloud keeps no copy of Code's \"I don't know\" sentence to tell it by)", () => {
+ box({ taskId: TASK, past: [entry("answer-idk", "A sentence only a newer Code knows."), entry("answer-ok", "The plan is waiting.")] });
  const turns = [...document.querySelectorAll(".rv-ask-turn")];
- // Same instant: ordered by answer id, so the "idk" entry comes first.
- expect(within(turns[0] as HTMLElement).getByRole("img", { name: "No answer" })).toBeTruthy();
- expect(within(turns[1] as HTMLElement).queryByRole("img", { name: "No answer" })).toBeNull();
+ expect(turns).toHaveLength(2);
+ for (const turn of turns) expect(within(turn as HTMLElement).queryByRole("img", { name: "No answer" })).toBeNull();
+ expect(document.body.textContent).toContain("A sentence only a newer Code knows.");
+ expect(document.body.textContent).toContain("The plan is waiting.");
 });
 
 it("C5: the helper line names the task only when the task is served; project Ask keeps its words", () => {

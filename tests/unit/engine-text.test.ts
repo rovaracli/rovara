@@ -32,8 +32,8 @@ describe("engineText", () => {
 
 describe("engineRefusal", () => {
   const body = (code: unknown, message: unknown) => ({ error: { code, message } });
-  it("shows Code's own sentence with Code's status and code for a 400, 402, 403, 409 or 503, whatever the sentence says", () => {
-    for (const status of [400, 402, 403, 409, 503]) {
+  it("shows Code's own sentence with Code's status and code for a 400, 402, 403, 409, 429 or 503, whatever the sentence says", () => {
+    for (const status of [400, 402, 403, 409, 429, 503]) {
       expect(engineRefusal({ status, body: body("SOME_NEW_CODE", "A sentence only a newer Code knows.") })).toEqual({ status, body: { error: { code: "SOME_NEW_CODE", message: "A sentence only a newer Code knows." } } });
     }
   });
@@ -42,7 +42,7 @@ describe("engineRefusal", () => {
     expect(engineRefusal({ status: 400, body: body("CONFIG_INVALID", "x".repeat(900)) })?.body.error.message.length).toBe(ENGINE_TEXT_MAX);
   });
   it("is undefined (Cloud's fixed words answer) for a 401, a 404, a 500, no readable sentence, a code that is not a code, or a sign-in, step-up or token code", () => {
-    for (const status of [401, 404, 405, 429, 500, 502]) expect(engineRefusal({ status, body: body("FORBIDDEN", "Said.") })).toBeUndefined();
+    for (const status of [401, 404, 405, 500, 502]) expect(engineRefusal({ status, body: body("FORBIDDEN", "Said.") })).toBeUndefined();
     for (const bad of [body("FORBIDDEN", ""), body("FORBIDDEN", 7), body("forbidden", "Said."), body("<b>", "Said."), body(undefined, "Said."), {}, null, "text"]) expect(engineRefusal({ status: 403, body: bad })).toBeUndefined();
     for (const code of ["AUTH_REQUIRED", "REAUTH_REQUIRED", "STEP_UP_REQUIRED", "CSRF_STALE", "CSRF_INVALID"]) expect(engineRefusal({ status: 403, body: body(code, "Said.") })).toBeUndefined();
   });

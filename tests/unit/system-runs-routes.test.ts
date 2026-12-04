@@ -145,10 +145,13 @@ describe("allowing and withdrawing need no step-up (owner DEC 254zzz73)", () => 
     expect(s.consent.get(A)).toBe(true);
   });
 
-  // MUTANT S6: Code's words passed on.
-  it("any 403 from Code, whatever its code, is 'not allowed' in Cloud's sentence, never Code's words", async () => {
-    for (const code of ["REAUTH_REQUIRED", "FORBIDDEN"]) {
-      const s = setUp((call) => (call.method === "PUT" ? err(403, code, `other ${LEAK}`) : undefined));
+  // A 403 stays a 403: Code's own sentence is shown as sent; a step-up code, or no sentence, is Cloud's "not allowed".
+  it("a 403 from Code shows Code's own sentence as sent; a step-up code or a blank sentence is 'not allowed' in Cloud's sentence", async () => {
+    const shown = setUp((call) => (call.method === "PUT" ? err(403, "FORBIDDEN", `other ${LEAK}`) : undefined));
+    const said = await shown.send("PUT", PATH, await shown.as("ada-token"), { requestId: RID, allowed: true });
+    expect({ status: said.status, error: (said.body as { error: unknown }).error }).toEqual({ status: 403, error: { code: "FORBIDDEN", message: `other ${LEAK}` } });
+    for (const [code, message] of [["REAUTH_REQUIRED", `other ${LEAK}`], ["FORBIDDEN", ""]] as const) {
+      const s = setUp((call) => (call.method === "PUT" ? err(403, code, message) : undefined));
       const answer = await s.send("PUT", PATH, await s.as("ada-token"), { requestId: RID, allowed: true });
       expect(asRefusal(answer)).toEqual(refusal("systemRunsNotAllowed"));
       expect(answer.text).not.toContain(LEAK);
@@ -207,12 +210,12 @@ describe("the answer is rebuilt from three booleans and must read", () => {
   });
 });
 
-describe("Code's refusals are Cloud's fixed words", () => {
+describe("Code's refusals: its own 400/403/503 sentence as sent, Cloud's fixed words for the rest", () => {
   // MUTANT S10 and S11.
   it("403 -> not allowed, unknown-route 404 and a ceiling that is off -> not yet, 400 -> invalid, anything else -> unavailable; Code's text never reaches the app", async () => {
     const cases: Array<[number, string, string, keyof typeof WIKI_SETUP_ANSWERS]> = [
-      [403, "FORBIDDEN", LEAK, "systemRunsNotAllowed"], [403, "FORBIDDEN", NOT_ALLOWED, "systemRunsNotAllowed"], [404, "NOT_FOUND", "route not found", "upkeepNotYet"], [404, "NOT_AVAILABLE_HERE", LEAK, "upkeepNotYet"],
-      [400, "CONFIG_INVALID", LEAK, "invalid"], [500, "X", LEAK, "upkeepUnavailable"], [409, "X", LEAK, "upkeepUnavailable"], [503, "RUNTIME_UNAVAILABLE", LEAK, "upkeepUnavailable"],
+      [403, "FORBIDDEN", "", "systemRunsNotAllowed"], [404, "NOT_FOUND", "route not found", "upkeepNotYet"], [404, "NOT_AVAILABLE_HERE", LEAK, "upkeepNotYet"],
+      [400, "CONFIG_INVALID", "", "invalid"], [500, "X", LEAK, "upkeepUnavailable"], [503, "RUNTIME_UNAVAILABLE", "", "upkeepUnavailable"],
     ];
     for (const [status, code, message, key] of cases) {
       for (const [method, body] of [["GET", undefined], ["PUT", { requestId: RID, allowed: false }]] as const) {
@@ -220,6 +223,15 @@ describe("Code's refusals are Cloud's fixed words", () => {
         const answer = await s.send(method, PATH, await s.as("ada-token"), body);
         expect(asRefusal(answer), `${method} ${status} ${code}`).toEqual(refusal(key));
         expect(answer.text).not.toContain(LEAK);
+      }
+    }
+  });
+  it("Code's own 400, 403, 409 and 503 sentences are shown as sent, with Code's status and code, on the read and the change", async () => {
+    for (const [status, code] of [[400, "CONFIG_INVALID"], [403, "FORBIDDEN"], [409, "CHANGE_STALE"], [503, "RUNTIME_UNAVAILABLE"]] as const) {
+      for (const [method, body] of [["GET", undefined], ["PUT", { requestId: RID, allowed: false }]] as const) {
+        const s = setUp((call) => (call.path === "/v1/app/company/system-runs" ? err(status, code, `Code says ${LEAK}`) : undefined));
+        const answer = await s.send(method, PATH, await s.as("ada-token"), body);
+        expect({ status: answer.status, error: (answer.body as { error: unknown }).error }, `${method} ${status}`).toEqual({ status, error: { code, message: `Code says ${LEAK}` } });
       }
     }
   });

@@ -18,7 +18,7 @@ import { Button } from "../../design/Button.js";
 import { TextArea } from "../../design/TextArea.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { AnswerView } from "./AnswerView.js";
-import { A, isDontKnow, taskTextFromAnswer } from "./answer-text.js";
+import { A, taskTextFromAnswer } from "./answer-text.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { OPENING_TASK, openStartedSession } from "../session/stream/open-session.js";
 
@@ -99,7 +99,7 @@ export function AnswerBox({ project, repositories, canStart, heading, context, p
         {[...past].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.answerId.localeCompare(b.answerId)).map(entry => <article className="rv-ask-turn" key={entry.answerId}>
           <p className="rv-ask-turn-question" data-testid="past-question"><VisibleText text={entry.question} /></p>
           <time className="rv-ask-turn-time" dateTime={entry.createdAt}>{viewerTime(entry.createdAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
-          <AnswerView project={project} repositories={repositories} noAnswerChip={isDontKnow(entry.answer)} answer={{ answerId: entry.answerId, threadId: entry.threadId ?? entry.answerId, outcome: "answered", text: entry.answer, sources: entry.sources, unconfirmed: [], wikiPages: [] }} />
+          <AnswerView project={project} repositories={repositories} answer={{ answerId: entry.answerId, threadId: entry.threadId ?? entry.answerId, outcome: "answered", text: entry.answer, sources: entry.sources, unconfirmed: [], wikiPages: [] }} />
         </article>)}
         {historyMore && <p className="rv-muted">Showing up to 1,000 recent questions.</p>}
       </section>}
