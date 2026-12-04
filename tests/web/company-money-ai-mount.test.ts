@@ -18,7 +18,7 @@ const REAL = [
  [`/app/admin/money/report/features/${FEATURE}?range=all`, "Manage features", "Handle duplicate refunds"],
  ["/app/admin/ai-spending", "AI and spending", "fixture-model"],
  ["/app/admin/ai-spending/order", "Order of AI sources", "Your Anthropic key"],
- ["/app/admin/product-ai", "AI for this app", "1 connected"],
+ ["/app/admin/product-ai", "AI your app uses (for testing)", "1 connected"],
 ] as const;
 describe("the real router mounts the rebuilt company money / AI pages", () => {
  it.each(["owner", "admin"] as const)("renders every rebuilt page at its real address for an %s, through the shell and the admin layout", async role => {
@@ -39,7 +39,7 @@ describe("the real router mounts the rebuilt company money / AI pages", () => {
    ["/app/admin/money/report?range=all", () => { expect(screen.queryByTestId("report-error")).toBeNull(); expect(screen.queryByRole("group", { name: "Cost and time in this range" })).toBeNull(); }],
    [`/app/admin/money/report/features/${FEATURE}?range=all`, () => { expect(screen.queryByTestId("report-error")).toBeNull(); expect(screen.queryByRole("heading", { name: "Cost and time", level: 1 })).toBeNull(); }],
    ["/app/admin/ai-spending", () => { expect(screen.queryByTestId("ai-spend-step")).toBeNull(); expect(screen.queryByRole("region", { name: "Company AI connections" })).toBeNull(); expect(screen.queryByLabelText(/Company monthly limit/u)).toBeNull(); }],
-   ["/app/admin/product-ai", () => expect(screen.queryByRole("heading", { name: "AI for this app", level: 1 })).not.toBeNull()],
+   ["/app/admin/product-ai", () => expect(screen.queryByRole("heading", { name: "AI your app uses (for testing)", level: 1 })).not.toBeNull()],
   ];
   for (const [path, absent] of seen) {
    const f = mountReal(path, async request => reply(request));

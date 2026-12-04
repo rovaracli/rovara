@@ -80,9 +80,11 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
   return <div data-testid="project-spend-read-only"><p>Per-task limit: <b>{limits.perTask.sameAsCompany ? W.same : limits.perTask.usd === null ? "No limit of its own" : money(limits.perTask.usd)}</b></p>{applied !== undefined && <p className="rv-muted">{applied}</p>}<p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p><p>{W.readOnly}</p></div>;
  }
  return <>
-  <fieldset disabled={busy} aria-label="Per-task limit"><legend>Per-task limit</legend>
-   <p><label data-testid="project-spend-same"><input type="radio" name="project-spend" checked={same} onChange={() => setSame(true)} /> <b>{W.same}</b>: {W.sameText}</label></p>
-   <p><label data-testid="project-spend-own"><input type="radio" name="project-spend" checked={!same} onChange={() => setSame(false)} /> <b>{W.own}</b></label></p>
+  <fieldset className="rv-project-fieldset" disabled={busy} aria-label="Per-task limit"><legend>Per-task limit</legend>
+   <div className="rv-limit-options">
+    <label data-testid="project-spend-same"><input type="radio" name="project-spend" checked={same} onChange={() => setSame(true)} /><span><b>{W.same}</b>: {W.sameText}</span></label>
+    <label data-testid="project-spend-own"><input type="radio" name="project-spend" checked={!same} onChange={() => setSame(false)} /><span><b>{W.own}</b></span></label>
+   </div>
   </fieldset>
   {!same && <TextField label={W.perTask} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} {...(usd === undefined && amount !== "" ? { error: W.badAmount } : {})} />}
   {tooLow && <p role="status" data-testid="project-spend-low">{W.tooLow}</p>}

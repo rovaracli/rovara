@@ -1,12 +1,11 @@
 // Guided onboarding PR 11 (design 3c, DEC 254k): a project's Slack channel. One component for the project checklist (optional row with "Set up later"; PR 9
 // places it) and for Project settings (add, change, remove). Everything shown is read from Code's answers through Cloud: the channel link, the company's workspace.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIntegrationsApi } from "../../api/integrations.js";
 import { Button } from "../../design/Button.js";
-import { Select } from "../../design/Select.js";
-import { TextField } from "../../design/TextField.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { useDesktopControls } from "../../design/desktop-controls.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { readFailure } from "./read-failure.js";
 import { channelLabel, rememberChannelName, useChannelNames } from "./channel-names.js";
@@ -40,7 +39,7 @@ const otherProject = (channel: Channel, project: string) => channel.linked === t
 const optionOf = (channel: Channel, project: string) => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.shared === true ? sharedLabel : ""}${otherProject(channel, project) ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: otherProject(channel, project) });
 
 function ChannelPicker({ project, current, onDone, onCancel }: { project: string; current?: string; onDone: () => void; onCancel?: () => void }) {
- const api = useIntegrationsApi(), query = useQueryClient();
+ const api = useIntegrationsApi(), query = useQueryClient(), { Input, Select: SelectControl } = useDesktopControls(), fieldId = useId();
  const [chosen, setChosen] = useState<string>(), [chosenShared, setChosenShared] = useState(false), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string; confirmShared: boolean }>();
  // Pages are appended, never replaced. The list is dropped when the picker closes (gcTime 0) so a reopened picker shows each channel's current link.
  const pages = useInfiniteQuery({ queryKey: ["slack", "channels", project, "pages"], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => api.slackChannels(project, pageParam), getNextPageParam: last => last.nextCursor, retry: false, gcTime: 0, refetchOnWindowFocus: false });
@@ -67,12 +66,19 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
  if (value !== "" && !options.some(option => option.value === value)) { const known = loaded.find(channel => channel.id === value);options.unshift(known === undefined ? { value, label: channelLabel(value, undefined), disabled: false } : optionOf(known, project)); }
  const pastedKnown = pasted === undefined ? undefined : loaded.find(channel => channel.id === pasted), pastedTaken = pastedKnown !== undefined && otherProject(pastedKnown, project);
  return <div className="rv-connect-picker" data-testid="slack-channel-picker">
-  <TextField label="Find a channel" hint="Type part of its name, or paste its id (starts with C or G) or its Slack link." value={search} onChange={event => setSearch(event.target.value)} placeholder="Search channels" autoComplete="off" data-testid="slack-channel-search" />
+  <div className="rv-field rv-slack-field">
+   <label htmlFor={fieldId}>Slack channel</label>
+   <p id={`${fieldId}-hint`} className="rv-muted">Type part of its name to narrow the list, or paste its id (starts with C or G) or its Slack link.</p>
+   <Input type="search" className="rv-input rv-slack-search" aria-label="Find a channel" aria-describedby={`${fieldId}-hint`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search channels" autoComplete="off" data-testid="slack-channel-search" />
+   <SelectControl id={fieldId} className="rv-input rv-select-trigger rv-slack-list" aria-describedby={`${fieldId}-hint`} value={value} onChange={event => { const next = event.target.value;setChosen(next);setChosenShared(loaded.find(channel => channel.id === next)?.shared === true);setInvite(undefined); }}>
+    <option value="" disabled>Pick a channel</option>
+    {options.map(option => <option key={option.value} value={option.value} disabled={Boolean(option.disabled)}>{visibleText(option.label)}</option>)}
+   </SelectControl>
+  </div>
   {pasted !== undefined && <>
    <Button data-testid="slack-channel-use-id" disabled={pastedTaken} onClick={() => { setChosen(pasted);setChosenShared(pastedKnown?.shared === true);setInvite(undefined); }}>{pastedKnown === undefined ? `Use channel ${pasted}` : `Use ${channelLabel(pasted, pastedKnown.name)}`}</Button>
    {pastedTaken && <p data-testid="slack-channel-taken">That channel is linked to {pastedKnown.linkedProject ?? "another project"}. Unlink it there first.</p>}
   </>}
-  <Select label="Slack channel" value={value} onValueChange={next => { setChosen(next);setChosenShared(loaded.find(channel => channel.id === next)?.shared === true);setInvite(undefined); }} options={options} placeholder="Pick a channel" />
   {searching && (fetching || (shown.length === 0 && hasMore && !failedMore)) && <p role="status" data-testid="slack-channels-loading">Loading more…</p>}
   {searching && shown.length === 0 && !hasMore && !fetching && <p role="status" data-testid="slack-channels-no-match">No channel named <strong><VisibleText text={search.trim()} /></strong> in the list. A private channel shows once Rovara is invited; or paste the channel's id or Slack link above.</p>}
   {failedMore && <p role="alert" data-testid="slack-channels-more-error">Couldn't load more channels just now.</p>}

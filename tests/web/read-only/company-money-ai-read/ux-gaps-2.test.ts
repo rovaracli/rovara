@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// UX-GAPS-2 / AI-SETTINGS-BUILD-1202: "AI for this app". Add a provider opens its panel under the row and scrolls it into view with the cursor on the first provider; nothing is chosen for the
+// UX-GAPS-2 / AI-SETTINGS-BUILD-1202: "AI your app uses (for testing)". Add a provider opens its panel under the row and scrolls it into view with the cursor on the first provider; nothing is chosen for the
 // person; each row says all seven providers; the two unexplained lines are gone; one list, from one source, and the header counts what it lists; projects the side menu lacks sit apart, with the reason.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';

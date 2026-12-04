@@ -2,6 +2,7 @@
 // "signed in from A but added to B" question, a project's Slack channel (picker, /invite then Check, change, remove) and its Linear team (Connect Linear, pick,
 // remove) in Project settings. The pretend Code keeps its Slack and Linear state for the run, so these run in order.
 import { expect, test } from "@playwright/test";
+import { shot } from "./pages/shot.js";
 import { ConnectPage, FAKE_LINEAR_CODES, FAKE_SLACK_CODES, HomePage, ROUTES } from "./pages/index.js";
 
 test.describe.configure({ mode: "serial" });
@@ -106,6 +107,18 @@ test("an open Slack picker survives a narrow window, a focus and a visibility ch
   await expect(connect.channelLinked).toHaveText("Linked to #private-team.");
   await connect.channelRemove.click();
   await expect(connect.channelNote).toContainText("Channel removed.");
+});
+
+test("Project settings: the Slack channel picker is one control with one label (search box and list share it)", async ({ page }) => {
+  const connect = new ConnectPage(page);
+  await page.goto(`${ROUTES.project("web")}?tab=settings`);
+  await expect(connect.channelRow).toBeVisible();
+  const picker = page.getByTestId("slack-channel-picker");
+  await expect(picker.locator("label")).toHaveCount(1);
+  await expect(picker.getByLabel("Slack channel")).toBeVisible();
+  await picker.getByTestId("slack-channel-search").fill("web");
+  await expect(connect.channelSelect.locator("option", { hasText: "#web-dev" })).toHaveCount(1);
+  await shot(page, "slack-picker-light");
 });
 
 test("Project settings: Connect Linear, back to the same page, pick the project's team, remove it", async ({ page, baseURL }) => {

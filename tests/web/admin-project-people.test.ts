@@ -206,7 +206,7 @@ it("never announces removal when Code says it was not applied", async () => {
  } finally { f.close(); }
 });
 
-it("marks company owners and admins as having full access, offers them no grant, and calls an existing Contributor grant not needed", async () => {
+it("marks company owners and admins as having full access, offers them no grant, and says an existing direct grant is not needed", async () => {
  const f = mount({
   extraCandidates: [{ developerId: ownerId, name: "Olga", role: "owner" }, { developerId: adminId, name: "Adam", role: "admin" }],
   extraMembers: [{ developerId: ownerId, name: "Olga", role: "contributor", source: "grant" }, { developerId: adminId, name: "Adam", role: "maintainer", source: "org_role" }],
@@ -223,7 +223,7 @@ it("marks company owners and admins as having full access, offers them no grant,
   const table = within(screen.getByRole("table", { name: "Project people" }));
   const row = (name: string) => within(table.getByText(name).closest("tr")!);
   expect(row("Olga").getByText(/Company owner – full access to every project/)).toBeTruthy();
-  expect(row("Olga").getByText(/Contributor grant: not needed/)).toBeTruthy();
+  expect(row("Olga").getByText(/Also added to this project directly as contributor: not needed/)).toBeTruthy();
   expect(row("Adam").getByText("Company admin – full access to every project")).toBeTruthy();
   expect(row("Maya").getByText("Contributor")).toBeTruthy();
   expect(row("Maya").queryByText(/full access/)).toBeNull();
