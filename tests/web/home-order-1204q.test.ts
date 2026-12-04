@@ -113,6 +113,20 @@ it("a shell command that found nothing is an exploration miss, not a red failure
  expect(isNotFoundMiss("bash", "No such file or directory")).toBe(false);
  expect(isNotFoundMiss("bash", "npm ERR! test failed")).toBe(false);
 });
+it("only a lone read-only command is an exploration miss: quotes, chains, pipes, redirects and substitutions never hide a real failure (G1204-98)", () => {
+ const miss = (command: string, result = "No such file or directory") => isNotFoundMiss("bash", result, JSON.stringify({ command }));
+ expect(miss('grep -n "title" README.md')).toBe(true);
+ expect(miss("ls docs")).toBe(true);
+ // A quote in the command must not end the check early (the JSON text holds it as \").
+ expect(miss('grep "x" f && rm y')).toBe(false);
+ expect(miss('cat "a b" ; npm test')).toBe(false);
+ for (const command of ["cat a || pytest", "ls | xargs rm", "cat a > b", "cat a < b", "cat $(npm test)", "cat `npm test`", "ls &", "cat a\nnpm test", "find . -delete", "find . -name x -exec rm {} +", "rg --pre ./run x", "grep x f # && ok"]) expect(miss(command), command).toBe(false);
+ // A missing program is a real failure, not a missing file.
+ expect(miss("rg foo", "rg: command not found")).toBe(false);
+ // A call cut short by the clip (no closing quote) is never judged by its start.
+ expect(isNotFoundMiss("bash", "No such file or directory", '{"command":"cat a && npm te')).toBe(false);
+ expect(isNotFoundMiss("bash", "No such file or directory", '{"command":"cat a')).toBe(false);
+});
 it("the cost line and the plan card say the one same phrase for when the limit is set", () => {
  expect(LIMIT_AFTER_PLANNING_WORDS).toBe(LIMIT_WHEN_APPROVED_WORDS);
 });

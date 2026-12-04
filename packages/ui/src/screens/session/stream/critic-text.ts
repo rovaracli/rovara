@@ -19,15 +19,42 @@ export function criticOperations(items: readonly SessionActivityItem[]): Readonl
 
 const LOOKUP_TOOLS: ReadonlySet<string> = new Set(["read", "ls", "find", "grep"]);
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["bash", "shell", "sh", "exec", "run_command", "terminal"]);
+/** A program that is not installed says "command not found": a real problem, not a missing file. */
+const PROGRAM_MISSING = /command not found/iu;
 const MISSING = /\b(?:not found|no such file|ENOENT|does not exist|cannot find)\b/iu;
+/** The commands that only look: they read, list, search or test, and change nothing. */
+const LOOKING_PROGRAMS: ReadonlySet<string> = new Set(["cat", "ls", "head", "tail", "grep", "rg", "find", "stat", "test", "wc", "file", "readlink", "["]);
+/** Anything that could chain, pipe, redirect, substitute, background or span lines: a command with one is never judged by its first word. */
+const SHELL_SYNTAX = /[;&|<>`$(){}\\\n\r!#]/u;
+/** Options that make a "looking" program act: `find` deleting or running something, `rg` running a preprocessor. */
+const ACTING_OPTION = /(?:^|\s)(?:-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)|--pre(?:-glob)?(?:=|\s|$))/u;
 /**
- * The agent's shell used only to look: one read-only command (cat, ls, head, grep, find, stat, test ...) that found nothing is the agent exploring the project, not a failure of the task (G1204-98). Code sends the result as it
- * came, so Cloud decides how it reads. A command that builds, runs or changes something, or chains several, is still a real failure.
+ * The shell command a tool call ran: the `command` (or `cmd`, `script`) of its JSON arguments. Arguments cut short by the clip are not valid JSON, so the field is read from the text only when its string is closed;
+ * a command whose end is missing is never judged (undefined).
  */
-const LOOKUP_COMMAND = /"(?:command|cmd|script)"\s*:\s*"\s*(?:cat|ls|head|tail|grep|rg|find|stat|test|wc|file|readlink|\[)\b(?:(?!&&|;|\\n)[^"])*"/u;
-const lookingCommand = (tool: string, args: string): boolean => SHELL_TOOLS.has(tool.trim().toLowerCase()) && LOOKUP_COMMAND.test(args);
+function shellCommandOf(args: string): string | undefined {
+  try {
+    const value = JSON.parse(args) as unknown;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    const fields = value as Record<string, unknown>;
+    const found = ["command", "cmd", "script"].map((key) => fields[key]).find((field) => typeof field === "string");
+    return typeof found === "string" ? found : undefined;
+  } catch { return undefined; }
+}
+/**
+ * The agent's shell used only to look: ONE read-only command (cat, ls, head, grep, find, stat, test ...) that found nothing is the agent exploring the project, not a failure of the task (G1204-98). Code sends the result as it
+ * came, so Cloud decides how it reads. Conservative by design: the command is read from the parsed arguments (a quote inside it cannot end the check early), it must start with a looking program, it must hold no
+ * chain, pipe, redirect, substitution, comment or line break at all (quoted or not), and `find -exec` / `-delete` / `rg --pre` act, so they do not count. Anything else, a build, a test run or git, stays a failure.
+ */
+const lookingCommand = (tool: string, args: string): boolean => {
+  if (!SHELL_TOOLS.has(tool.trim().toLowerCase())) return false;
+  const command = shellCommandOf(args)?.trim();
+  if (command === undefined || command === "" || SHELL_SYNTAX.test(command) || ACTING_OPTION.test(command)) return false;
+  return LOOKING_PROGRAMS.has(command.split(/\s+/u)[0]!);
+};
 /** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
-export const isNotFoundMiss = (tool: string, result: string, args = ""): boolean => INTERNAL_PATH.test(result) || ((LOOKUP_TOOLS.has(tool.trim().toLowerCase()) || lookingCommand(tool, args)) && MISSING.test(result));
+export const isNotFoundMiss = (tool: string, result: string, args = ""): boolean =>
+  INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result)) || (MISSING.test(result) && !PROGRAM_MISSING.test(result) && lookingCommand(tool, args));
 const UNKNOWN_TOOL = /^\s*(?:Error:\s*)?Tool\s+\S+\s+not found\b/iu;
 const BAD_ARGUMENTS = /\bvalidation failed\b|\bvalidation error\b|\binvalid (?:arguments|parameters|input)\b/iu;
 /**
