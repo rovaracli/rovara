@@ -21,17 +21,19 @@ import { BandStateContext, useWeekRead } from "../project/lessons/band-state.js"
 const plural = (count: number, one: string, many = one + "s") => `${String(count)} ${count === 1 ? one : many}`;
 /** The most cards a column shows before "Show all N". */
 const SHOWN = 3;
-function Column({ title, tag, note, soft = false, children }: { title: string; tag?: ReactNode; note: string; soft?: boolean; children: ReactNode }) {
+function Column({ title, tag, note, children }: { title: string; tag?: ReactNode; note: string; children: ReactNode }) {
  const id = "hww-col-" + title.toLowerCase().replaceAll(" ", "-");
- return <div className={soft ? "hww-col hww-col-soft" : "hww-col"} role="group" aria-labelledby={id} data-col={title.toLowerCase().replaceAll(" ", "-")}><div className="hww-col-head"><h3 id={id}>{title}{tag}</h3></div><p className="hww-quiet">{note}</p>{children}</div>;
+ return <div className="hww-col" role="group" aria-labelledby={id} data-col={title.toLowerCase().replaceAll(" ", "-")}><div className="hww-col-head"><h3 id={id}>{title}{tag}</h3></div><p className="hww-quiet">{note}</p>{children}</div>;
 }
 const needs = (count: number) => count > 0 ? <span className="hww-tag hww-tag-need">{count} {count === 1 ? "needs" : "need"} you</span> : null;
 const count = (n: number, more = false) => n > 0 ? <span className="hww-count">{n}{more ? "+" : ""}</span> : null;
+/** One header pattern for every column: the name, the total, then an amber "N need you" only when something waits. */
+const heading = (total: number, waiting: number, more = false) => <>{count(total, more)}{needs(waiting)}</>;
 
 /** Noticed: one line. This month's corrections, how many were repeats, and the sources, which open under the band. Repeats become proposals. */
 function NoticedColumn({ project, onSources }: { project: string; onSources: () => void }) {
  const repeats = useLessonRepeats(project), sources = useLearningSources(project), sourceCount = sources.data?.sources.length ?? 0, data = repeats.data;
- return <Column title="Noticed" note="Corrections this month. Repeats become proposals." soft>
+ return <Column title="Noticed" note="Corrections this month. Repeats become proposals.">
   {data === undefined ? null : data.corrections === 0 ? <p className="hww-quiet">No corrections yet this month.</p>
    : <p className="hww-sum" data-testid="lesson-repeats"><b>{plural(data.corrections, "correction")}</b> this month · {!data.enoughData ? "too few to tell how many repeated" : data.repeated === 0 ? "none repeated" : `${String(data.repeated)} repeated`}{data.truncated && " · only part of the month counted"}</p>}
   {sourceCount > 0 && <p className="hww-quiet"><button type="button" className="hww-link" onClick={onSources}>{plural(sourceCount, "source")}</button></p>}
@@ -40,8 +42,8 @@ function NoticedColumn({ project, onSources }: { project: string; onSources: () 
 /** Proposed: suggested rules and proposed lessons, one list. A maintainer keeps, edits or dismisses each. Draft tasks are one quiet fold under it. */
 function ProposedColumn({ project, onOff }: { project: string; onOff: () => void }) {
  const proposed = useLessonPages(project, "proposed"), learning = useLearning(project);
- const first = servedReadState(proposed).data?.pages[0], total = first?.lessons.length ?? 0, waiting = (first?.canDecide === true ? total : 0) + (servedReadState(learning).data?.suggestions.filter(item => item.status === "open").length ?? 0);
- return <Column title="Proposed" tag={waiting > 0 ? needs(waiting) : count(total)} note="A maintainer keeps, edits or dismisses.">
+ const first = servedReadState(proposed).data?.pages[0], lessons = first?.lessons.length ?? 0, open = servedReadState(learning).data?.suggestions.filter(item => item.status === "open").length ?? 0, waiting = (first?.canDecide === true ? lessons : 0) + open;
+ return <Column title="Proposed" tag={heading(lessons + open, waiting, proposed.hasNextPage)} note="A maintainer keeps, edits or dismisses.">
   <WeekNeedLook project={project} />
   <LearningSection project={project} column />
   <LessonsList project={project} list="proposed" onOff={onOff} limit={SHOWN} />
@@ -53,7 +55,7 @@ function InUseColumn({ project, onOff, focus }: { project: string; onOff: () => 
  const approved = useLessonPages(project, "approved"), [repo, setRepo] = useState("");
  const total = servedReadState(approved).data?.pages.flatMap(page => page.lessons).length ?? 0, more = approved.hasNextPage;
  const repos = [...new Set((approved.data?.pages ?? []).flatMap(page => page.lessons.flatMap(lesson => lesson.scope.repos)))].sort();
- return <Column title="In use" tag={count(total, more)} note="Agents get these at the step shown.">
+ return <Column title="In use" tag={heading(total, 0, more)} note="Agents get these at the step shown.">
   <TidyLink project={project} />
   <TidyPanel project={project} />
   <RetireRequests project={project} />
@@ -68,7 +70,7 @@ function SkillCard({ skill, canDecide }: { skill: SkillRow; canDecide: boolean }
  return <li><article className="hww-lc" data-need={mine ? "true" : undefined} aria-label={skill.name}>
   <h4 className="hww-lc-title" title={skill.name}><VisibleText text={skill.name} /></h4><p className="hww-lc-rule"><VisibleText text={skill.description} /></p>
   <p className="hww-tags">{inUse && <span className="hww-tag hww-tag-project">In use · version {skill.activeVersion}</span>}{waiting && <span className="hww-tag hww-tag-need">{inUse ? `Version ${String(skill.currentVersion)}: ` : ""}{approvalWords(skill)}</span>}</p>
-  <p className="hww-act"><Link className="hww-btn-link" to={{ search: "?tab=how-we-work", hash: "#skills" }} state={{ skill: skill.name }} aria-label={(mine ? "Read and approve " : "Open ") + skill.name}>{mine ? "Read and approve" : "Open"}</Link></p>
+  <p className="hww-act hww-act-start"><Link className="hww-btn-link" to={{ search: "?tab=how-we-work", hash: "#skills" }} state={{ skill: skill.name }} aria-label={(mine ? "Read and approve " : "Open ") + skill.name}>{mine ? "Read and approve" : "Open"}</Link></p>
  </article></li>;
 }
 /** Skills: step-by-step procedures that two different people approve. Opens the skill's own page, where versions, approval and retiring are. */
@@ -78,7 +80,7 @@ function SkillsColumn({ project }: { project: string }) {
  if (!skillsOffered(read) || read.data === undefined) return null;
  const live = read.data.skills.filter(skill => !skill.retired), retired = read.data.skills.length - live.length, waiting = live.filter(skill => waitingForApproval(skill) && !skill.approvedByYou).length;
  const shown = all ? live : live.slice(0, SHOWN);
- return <Column title="Skills" tag={read.data.canDecide && waiting > 0 ? needs(waiting) : count(live.length)} note="Step-by-step procedures. Two people approve each version.">
+ return <Column title="Skills" tag={heading(live.length, read.data.canDecide ? waiting : 0)} note="Step-by-step procedures. Two people approve each version.">
   {live.length === 0 ? <p className="hww-quiet">None yet. A lesson that keeps helping can be turned into a skill.</p> : <ul className="hww-lc-list" aria-label="Skills">{shown.map(skill => <SkillCard key={skill.name} skill={skill} canDecide={read.data.canDecide} />)}</ul>}
   {!all && live.length > SHOWN && <p className="hww-more-row"><button type="button" className="hww-link" onClick={() => { setAll(true); }}>Show all {live.length}</button></p>}
   {(live.length > 0 || retired > 0) && <p className="hww-quiet"><Link to={{ search: "?tab=how-we-work", hash: "#skills" }}>All skills{retired > 0 ? `, ${plural(retired, "retired one")}` : ""}</Link></p>}

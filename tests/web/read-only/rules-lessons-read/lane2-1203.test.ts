@@ -165,10 +165,10 @@ describe("the redesigned band", () => {
   mount(HOW, world({ approved: [lesson("les_a", { title: "Use the Money helper" }), lesson("les_b", { title: "Other" })], graduation: { card: CARD } }));
   const inUse = column(await band(), "In use");
   const card = (await inUse.findByRole("heading", { name: "Use the Money helper" })).closest("article")!;
-  fireEvent.click(within(card).getByRole("button", { name: "Make permanent?" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Make permanent" }));
   const choices = await within(card).findByTestId("permanent-card");
   expect(within(choices).getByRole("button", { name: "Make it a rule" })).toBeTruthy();
-  expect(inUse.getAllByRole("button", { name: "Make permanent?" })).toHaveLength(1);
+  expect(inUse.getAllByRole("button", { name: "Make permanent" })).toHaveLength(1);
  });
  it("puts '2 used least: review' in the In use header and opens the same checklist in place", async () => {
   mount(HOW, world({ approved: [lesson("les_a")], graduation: { tidy: TIDY } }));
@@ -201,11 +201,36 @@ describe("the redesigned band", () => {
   expect(card.querySelector(".hww-warn")!.textContent).toBe("Contradicts another lesson.");
   expect(view.getByRole("button", { name: "Keep: Pin the client" }).className).toContain("primary");
   expect(view.getByRole("button", { name: "Drop: Pin the client" }).className).not.toContain("primary");
-  const details = card.querySelector("details")!;
-  expect(details.open).toBe(false);
+  const details = card.querySelector(".hww-details")!;
+  expect(view.getByRole("button", { name: "Details" }).getAttribute("aria-expanded")).toBe("false");
+  expect((details as HTMLElement).hidden).toBe(true);
   expect(details.textContent).toContain("The long version of the lesson.");
   expect(details.textContent).toContain("Contradicts another lesson. Keep only the one that is right.");
   expect(card.textContent?.split("Keep only the one that is right.").length).toBe(2);
+ });
+ it("polish: one header pattern, one action row with Details on the left, full rule under Details, and no stretched or shaded column", async () => {
+  const LONG = "Wrap every webhook call in the retry helper so a slow partner never leaves a payment half done, and log the request id each time it runs.";
+  mount(HOW, world({ approved: [lesson("les_a", { title: "Use the Money helper", description: LONG }), lesson("les_b", { title: "Other" })], proposed: [lesson("les_p", { status: "candidate", title: "Pin the client version" }), lesson("les_q", { status: "candidate", title: "Name the queue" })], graduation: { card: CARD }, skills: [skillRow("add-queue", { approvals: 1 }), skillRow("add-job", { activeVersion: 1, approvals: 2 })] }));
+  const view = await band();
+  await within(column(view, "Proposed").getByRole("heading", { level: 3 })).findByText("2 need you");
+  const heads = view.getAllByRole("heading", { level: 3 }).slice(0, 4).map(heading => heading.textContent);
+  expect(heads).toEqual(["Noticed", expect.stringMatching(/^Proposed2/u), expect.stringMatching(/^In use2/u), expect.stringMatching(/^Skills2/u)]);
+  expect(heads[1]).toMatch(/2 need you$/u);
+  expect(heads[2]).not.toMatch(/need you/u);
+  expect(screen.getByTestId("learned").querySelector(".hww-col-soft")).toBeNull();
+  const card = (await column(view, "In use").findByRole("heading", { name: "Use the Money helper" })).closest("article")!;
+  const row = card.querySelector(".hww-foot-row")!;
+  expect(card.querySelectorAll(".hww-foot-row")).toHaveLength(1);
+  expect(within(row as HTMLElement).getByRole("button", { name: "Make permanent" }).className).toContain("secondary");
+  expect(within(row as HTMLElement).getByRole("button", { name: "Retire: Use the Money helper" }).className).toContain("quiet");
+  expect(row.firstElementChild?.textContent).toBe("Details");
+  expect(card.querySelector(".hww-details")!.textContent).toContain(LONG);
+  expect(card.querySelector(".hww-details")!.hasAttribute("hidden")).toBe(true);
+  fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Details" }));
+  expect(card.querySelector(".hww-details")!.hasAttribute("hidden")).toBe(false);
+  expect(column(view, "Proposed").getByText(/^Decide them all at once from/u).className).toBe("hww-quiet");
+  const skill = within(await screen.findByRole("article", { name: "add-queue" }));
+  expect(skill.getByRole("link", { name: /add-queue/u }).closest("p")!.className).toContain("hww-act-start");
  });
  it("shows each lesson once in the band", async () => {
   mount(HOW, world({ approved: [lesson("les_a", { title: "Use the Money helper" })], graduation: { card: CARD, tidy: { period: 30, lessons: [{ lessonId: "les_a", version: 1, title: "Use the Money helper", type: "fact", tasks: 1, days: 3 }] } }, skills: [] }));

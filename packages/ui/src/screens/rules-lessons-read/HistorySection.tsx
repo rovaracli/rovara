@@ -32,9 +32,8 @@ export function HistorySection({ project }: { project: string }) {
  const rules = servedReadState(versions).data?.versions, keptRows = servedReadState(kept).data?.pages.flatMap(page => page.lessons), goneRows = servedReadState(gone).data?.pages.flatMap(page => page.lessons), skillRows = skillsOffered(skills) ? skills.data?.skills : undefined;
  const entries = sortHistory([...ruleEntries(rules ?? []), ...keptEntries(keptRows ?? []), ...retiredEntries(goneRows ?? []), ...skillEntries(skillRows ?? [])]);
  const loading = open && (versions.isPending && !readNotOffered(versions) || kept.isPending || gone.isPending), shown = all ? entries : entries.slice(0, FIRST);
- return <section className="hww-section" id="history" aria-labelledby="hww-history-title" data-testid="history">
-  <div className="hww-intro"><div><h2 id="hww-history-title">History</h2><p className="hww-quiet">What changed in how we work here: rules, lessons kept or retired, and skills.</p></div>
-   <Button variant="quiet" aria-expanded={open} aria-controls="hww-history-body" onClick={() => { setOpen(!open); }}>{open ? "Hide history" : "Show history"}</Button></div>
+ return <section className="hww-section hww-framed" id="history" aria-labelledby="hww-history-title" data-testid="history">
+  <div className="hww-intro"><div><h2 id="hww-history-title">History</h2><p className="hww-quiet">What changed in how we work here: rules, lessons kept or retired, and skills. <button type="button" className="hww-link" aria-expanded={open} aria-controls="hww-history-body" onClick={() => { setOpen(!open); }}>{open ? "Hide history" : "Show history"}</button></p></div></div>
   {open && <div id="hww-history-body">
    {loading && entries.length === 0 ? <p className="hww-quiet" role="status">Reading the history…</p> : entries.length === 0 ? <p className="hww-quiet">Nothing has changed here yet.</p>
     : <ol className="hww-hist" aria-label="What changed">{shown.map(entry => <Entry key={entry.key} entry={entry} />)}</ol>}

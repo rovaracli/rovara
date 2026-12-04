@@ -56,10 +56,12 @@ function mount(options: Options = {}) {
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, sends: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method !== "GET") };
 }
 const week = () => screen.findByTestId("this-week");
-/** "Make permanent?" is a button on the lesson's card in In use; it opens the same card in place. */
-const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make permanent?" })); return week(); };
+/** "Make permanent" is a button on the lesson's card in In use; it opens the same card in place. */
+const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make permanent" })); return week(); };
 /** "N used least: review" is a link in the In use header; it opens the same checklist in place. */
 const openTidy = async () => { fireEvent.click(await screen.findByRole("button", { name: /least used: retire\? Review$/u })); return screen.findByTestId("tidy-card"); };
+/** Every card keeps its longer notes behind a "Details" button; open them all. */
+const openDetails = async () => { for (const button of await screen.findAllByRole("button", { name: "Details" })) if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button); };
 /** The draft tasks are one quiet fold under Proposed. */
 const openDrafts = async () => { if (screen.queryByTestId("draft-tasks") === null) fireEvent.click(await screen.findByText(/^Draft tasks Rovara wrote/u)); return screen.findByTestId("draft-tasks"); };
 /** The card itself, opened once from the lesson's card (opening it again would close it). */
@@ -412,6 +414,7 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
   const sent: ApiRequest[] = [];
   const f = mount({ proposed: [CONFLICT, lesson("les_plain0001", { title: "No conflict here" }), lesson("les_nokeep001", { title: "Cannot keep", contradicts: "les_logs0001", canApprove: false })], approved: [OLDER],
     send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_new00001", otherId: "les_logs0001", cardPaths: ["tests/**"], otherPaths: ["src/**"], version: 1, status: "pending", needs: "second_person" }); } });
+  await openDetails();
   expect(await screen.findAllByRole("button", { name: /^Both, in different places:/u })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Both, in different places: Put tests in a tests folder" }));
   const form = await screen.findByRole("form", { name: "Both, in different places: Put tests in a tests folder" });
@@ -444,6 +447,7 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
 });
 it("names the older lesson plainly when it is not in view and shows Code's words when it refuses", async () => {
   const f = mount({ proposed: [CONFLICT], approved: [], send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "This lesson changed since you read it. Read it again and decide again." } } }) });
+  await openDetails();
   fireEvent.click(await screen.findByRole("button", { name: /^Both, in different places:/u }));
   const form = await screen.findByRole("form", { name: /^Both, in different places:/u });
   expect(within(form).getByRole("textbox", { name: "Where the older lesson will apply from now on" })).toBeTruthy();
@@ -503,7 +507,7 @@ it("draws no team rules for a person who may not decide, nor when there are none
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [] } });
-  await screen.findByRole("button", { name: "Make permanent?" });
+  await screen.findByRole("button", { name: "Make permanent" });
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [RULE] }, send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });

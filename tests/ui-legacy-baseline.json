@@ -633,7 +633,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/project/lessons/LessonChecks.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 5,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/PlacePicker.tsx": {

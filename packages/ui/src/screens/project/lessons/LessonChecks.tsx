@@ -11,7 +11,7 @@ const word = (value: unknown, fallback: string) => typeof value === "string" || 
 export function LessonChecks({ project }: { project: string }) {
  const measure = useLessonMeasure(project), [open, setOpen] = useState(false), [run, setRun] = useState(false), [count, setCount] = useState(30);
  if (!measure.isSuccess) return null;
- return <section className="rv-project-section" data-testid="lesson-checks"><button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}><strong>Check how lessons are doing</strong></button><p className="rv-muted">For project admins. Read-only.</p>{open && <><LearningMeasure project={project} /><ReplayPanel project={project} run={run} count={count} setCount={setCount} onRun={() => setRun(true)} /><TuningPanel project={project} /></>}</section>;
+ return <section className="rv-project-section" data-testid="lesson-checks"><button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>Check how lessons are doing <span className="hww-quiet">(admins, read-only)</span></button>{open && <><LearningMeasure project={project} /><ReplayPanel project={project} run={run} count={count} setCount={setCount} onRun={() => setRun(true)} /><TuningPanel project={project} /></>}</section>;
 }
 function ReplayPanel({ project, run, count, setCount, onRun }: { project: string; run: boolean; count: number; setCount: (n: number) => void; onRun: () => void }) {
  const read = useLessonReplay(project, count, run), data = read.data;

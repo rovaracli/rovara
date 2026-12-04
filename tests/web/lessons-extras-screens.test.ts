@@ -207,9 +207,9 @@ it("keeps the check block closed and absent unless Code answers the measure; rep
   denied.close();
   const f = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "IMPLEMENT", round: 1, actual: ["a"], replayed: ["a", "b", "c"], gained: ["b", "c"], lost: [], changed: true }, { taskId: "t2", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 1, lessonsGained: 2, lessonsLost: 0 } }), tuning: ok(TUNING) });
   const checks = await f.findByTestId("lesson-checks");
-  expect(within(checks).getByText("For project admins. Read-only.")).toBeTruthy();
+  expect(within(checks).getByText("(admins, read-only)")).toBeTruthy();
   expect(f.queryByRole("heading", { name: "Replay check" })).toBeNull();
-  fireEvent.click(within(checks).getByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(within(checks).getByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await f.findByRole("heading", { name: "Replay check" })).toBeTruthy();
   expect(f.calls("GET", "/lessons/replay")).toHaveLength(0);
   fireEvent.click(f.getByRole("button", { name: "Run check" }));
@@ -222,12 +222,12 @@ it("keeps the check block closed and absent unless Code answers the measure; rep
 
 it("says same lessons for all tasks, and says the check could not run when Code fails", { timeout: 20000 }, async () => {
   const same = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 0, lessonsGained: 0, lessonsLost: 0 } }), tuning: ok(TUNING) });
-  fireEvent.click(await same.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await same.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await same.findByRole("button", { name: "Run check" }));
   expect(await same.findByText("Same lessons for all 1 tasks checked.")).toBeTruthy();
   same.close();
   const down = mount({ replay: refuse(503, "RUNTIME_UNAVAILABLE", "x"), tuning: ok(TUNING) });
-  fireEvent.click(await down.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await down.findByRole("button", { name: "Run check" }));
   expect(await down.findByText("Rovara couldn't run the check right now. Try again, or check fewer tasks.", {}, { timeout: 8000 })).toBeTruthy();
   down.close();
@@ -235,7 +235,7 @@ it("says same lessons for all tasks, and says the check could not run when Code 
 
 it("draws suggested settings as a table of all four statuses, never an apply button, and survives a setting it does not know", async () => {
   const f = mount({ tuning: ok(TUNING) });
-  fireEvent.click(await f.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await f.findByRole("button", { name: /^Check how lessons are doing/ }));
   const table = await f.findByRole("table");
   const rows = within(table).getAllByRole("row").slice(1).map(row => [...row.querySelectorAll("th,td")].map(cell => cell.textContent));
   expect(rows).toEqual([
@@ -258,12 +258,12 @@ it("draws suggested settings as a table of all four statuses, never an apply but
 
 it("hides the suggestions table when there is not enough data and when the read fails", { timeout: 20000 }, async () => {
   const early = mount({ tuning: ok({ ...TUNING, ready: false, message: "x", evidence: { ...TUNING.evidence, loads: 7 }, suggestions: [] }) });
-  fireEvent.click(await early.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await early.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await early.findByText("Not enough data yet: 7 lesson loads so far. Come back after more tasks have run.")).toBeTruthy();
   expect(early.queryByRole("table")).toBeNull();
   early.close();
   const down = mount({ tuning: refuse(503, "RUNTIME_UNAVAILABLE", "x") });
-  fireEvent.click(await down.findByRole("button", { name: "Check how lessons are doing" }));
+  fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await down.findByText("Suggested settings are unavailable right now. Try again.", {}, { timeout: 8000 })).toBeTruthy();
   down.close();
 });

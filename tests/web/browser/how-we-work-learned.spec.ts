@@ -27,11 +27,28 @@ test("the learning band reads left to right and keeps every control: the mode, k
   // The decisions sit on the cards and in the column headers, and a banner says what waits; there is no panel of its own above the columns.
   await expect(hww.learned.getByTestId("needs-you")).toBeVisible();
   await expect(hww.learned.getByRole("heading", { name: "Lessons waiting for a decision" })).toHaveCount(0);
-  await expect(hww.column("In use").getByRole("button", { name: "Make permanent?" })).toBeVisible();
+  await expect(hww.column("In use").getByRole("button", { name: "Make permanent" })).toBeVisible();
   await expect(hww.column("In use").getByRole("button", { name: /least used: retire\? Review$/u })).toBeVisible();
   await expect(hww.column("Proposed").getByText(/^Draft tasks Rovara wrote/u)).toBeVisible();
   await expect(hww.column("Proposed").getByRole("article")).toHaveCount(3);
   await expect(page.getByRole("main")).not.toContainText(/playbook\.yaml|\.rovara|Read at |Nothing new this week/u);
+});
+
+test("at 1280 wide each card ends in one line (Details left, actions right), nothing is cut off, and no column is stretched", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const hww = new HowWeWorkPage(page);
+  await hww.open(PROJECT);
+  await expect(hww.column("In use").getByRole("button", { name: "Make permanent" })).toBeVisible();
+  const shape = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll(".hww-learned .hww-foot-row")].map(row => ({ height: row.getBoundingClientRect().height, scroll: row.scrollWidth - row.clientWidth, detailsFirst: row.firstElementChild?.textContent === "Details" || row.firstElementChild?.tagName === "SPAN" }));
+    const columns = [...document.querySelectorAll(".hww-board > .hww-col")].map(col => col.getBoundingClientRect().height);
+    const titles = [...document.querySelectorAll(".hww-lc-title")].map(title => title.scrollHeight - title.clientHeight);
+    return { rows, columns, titles };
+  });
+  expect(shape.rows.length).toBeGreaterThan(3);
+  for (const row of shape.rows) { expect(row.height).toBeLessThan(34); expect(row.scroll).toBeLessThanOrEqual(0); expect(row.detailsFirst).toBe(true); }
+  expect(shape.titles.every(extra => extra <= 0)).toBe(true);
+  expect(new Set(shape.columns.map(Math.round)).size).toBeGreaterThan(1);
 });
 
 test("the weekly summary of lessons is a control in Settings, under Notifications", async ({ page }) => {

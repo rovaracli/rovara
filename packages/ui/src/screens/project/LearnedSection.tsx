@@ -48,8 +48,8 @@ export function ModeRow({ project }: { project: string }) {
  const locked = mode.lockedByCompany && <p className="hww-quiet hww-limit" data-testid="company-locked">Company limit: the company's setting keeps this project at {modeLabel(mode.effective)}. <Link to="/app/admin/ai-spending">Admin</Link></p>;
  if (!mode.canChange) return <div className="hww-mode" data-testid="learning-mode"><p><b>Learning: {modeLabel(mode.effective)}.</b> <span className="hww-quiet">{hint}</span></p>{locked}<p className="hww-quiet">Only an admin of this project, or an owner or admin of the company, can change it.</p></div>;
  return <fieldset className="hww-mode" data-testid="learning-mode" disabled={busy || frozen}>
-  <legend>Learning</legend>
-  <div className="hww-seg">{MODES.map(entry => <label key={entry.value}><input type="radio" name={"learning-mode-" + project} value={entry.value} checked={mode.mode === entry.value} onChange={() => { void change(entry.value); }} /><span>{entry.label}</span></label>)}</div>
+  <legend className="hww-sr">Learning</legend>
+  <div className="hww-mode-row"><span aria-hidden="true">Learning</span><div className="hww-seg">{MODES.map(entry => <label key={entry.value}><input type="radio" name={"learning-mode-" + project} value={entry.value} checked={mode.mode === entry.value} onChange={() => { void change(entry.value); }} /><span>{entry.label}</span></label>)}</div></div>
   <p className="hww-quiet hww-hint-line" aria-live="polite">{hint}</p>
   {locked}
   {error !== undefined && <p role="alert" className="hww-quiet hww-bad"><VisibleText text={error} /></p>}
@@ -57,6 +57,8 @@ export function ModeRow({ project }: { project: string }) {
 }
 
 type Action = { kind: "idle" } | { kind: "retiring"; reason: string } | { kind: "dropping"; reason: string } | { kind: "busy" } | { kind: "done"; text: string } | { kind: "error"; text: string };
+/** A rule longer than this is cut on the card, so Details repeats it whole. */
+const LONG_RULE = 110;
 /** The first sentence of a longer note: the card shows it as one small line; the whole note is under Details. */
 const shortExpiry = (text: string) => text.replace(/ if nobody decides$/u, "");
 const firstSentence = (text: string) => text.split(/(?<=\.) /u)[0] ?? text;
@@ -66,7 +68,7 @@ const firstSentence = (text: string) => text.split(/(?<=\.) /u)[0] ?? text;
  * Everything else (the full lesson, where it came from in the code, why it needs a look) is under one "Details" fold. Code still says who may keep, drop or retire.
  */
 export function LearnedLesson({ project, lesson, list }: { project: string; lesson: LessonItem; list: LessonList }) {
- const api = useLearnedApi(), query = useQueryClient(), announce = useAnnounce(), [action, setAction] = useState<Action>({ kind: "idle" }), [now] = useState(() => Date.now());
+ const api = useLearnedApi(), query = useQueryClient(), announce = useAnnounce(), [action, setAction] = useState<Action>({ kind: "idle" }), [more, setMore] = useState(false), [now] = useState(() => Date.now());
  const fresh = useContext(FreshLessons).has(lesson.id), from = fromWords(lesson), expiry = list === "proposed" ? expiryWords(lesson.expiresAt, now) : undefined;
  const week = useWeekRead(project), band = useBandState(), permanent = list === "approved" && week.card?.lessonId === lesson.id ? week.card : undefined;
  /** Sends one write once; what it came to is said in words (`write` answers them). */
@@ -82,9 +84,11 @@ export function LearnedLesson({ project, lesson, list }: { project: string; less
  const facts = list === "retired" ? (lesson.became !== undefined ? [becameWords(lesson.became.kind)] : [`${RETIRED_STATUS[lesson.status] ?? "No longer used"}${reasonWords(lesson.rejectedReason) === undefined ? "" : `: ${reasonWords(lesson.rejectedReason)!.toLowerCase()}`}`])
   : list === "proposed" ? [...(from === undefined ? [] : [from]), ...(lesson.supportTasks > 0 ? [`Learned from ${lesson.supportTasks === 1 ? "1 task" : `${String(lesson.supportTasks)} tasks`}`] : []), ...(lesson.trial === "trial" ? ["On trial"] : []), ...(expiry !== undefined && !expiry.soon ? [shortExpiry(expiry.text)] : [])]
   : [usageWords(lesson), ...(lesson.trial === "trial" ? ["On trial"] : [])];
+ /** A long rule is cut at three lines on the card; the whole sentence is under Details. */
+ const longRule = lesson.description.length > LONG_RULE;
  const corrected = list === "proposed" && lesson.supportTasks > 0 ? `Rovara was corrected on this ${lesson.supportTasks === 1 ? "once" : `${lesson.supportTasks} times`}.` : undefined;
- const hasDetails = list === "proposed" || (lesson.body !== "" && lesson.body !== lesson.description) || corrected !== undefined || relations.length > 0 || lesson.citations.length > 0 || (lesson.canApprove && lesson.contradicts !== undefined);
- const actions = action.kind === "done" ? <p role="status" className="hww-quiet">{action.text}</p>
+ const hasDetails = list === "proposed" || longRule || (lesson.body !== "" && lesson.body !== lesson.description) || corrected !== undefined || relations.length > 0 || lesson.citations.length > 0 || (lesson.canApprove && lesson.contradicts !== undefined);
+ const form = action.kind === "done" ? <p role="status" className="hww-quiet">{action.text}</p>
   : action.kind === "retiring" ? <div className="hww-form">
    <Select label={`Why retire "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={RETIRE_REASONS} onValueChange={reason => setAction({ kind: "retiring", reason })} />
    <div className="hww-act"><Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button>
@@ -93,8 +97,9 @@ export function LearnedLesson({ project, lesson, list }: { project: string; less
    <Select label={`Why drop "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={REJECT_REASONS} onValueChange={reason => setAction({ kind: "dropping", reason })} />
    <div className="hww-act"><Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button>
    <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = REJECT_REASONS.find(entry => entry.value === action.reason)!.value;void run(async () => { await api.drop(project, lesson.id, lesson.version, reason);return "Dropped."; }); }}>Drop lesson</Button></div></div>
-  : <div className="hww-act">
-   {permanent !== undefined && <Button variant="quiet" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent?</Button>}
+  : undefined;
+ const buttons = form !== undefined ? undefined : <div className="hww-act">
+   {permanent !== undefined && <Button variant="secondary" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent</Button>}
    {list === "approved" && lesson.canRetire && <Button variant="quiet" disabled={busy} aria-label={`Retire: ${lesson.title}`} onClick={() => setAction({ kind: "retiring", reason: "" })}>Retire</Button>}
    {list === "approved" && !lesson.canRetire && <Button variant="quiet" busy={busy} aria-label={`Ask to retire: ${lesson.title}`} onClick={() => { void run(async () => { await api.askRetire(project, lesson.id);return "Asked. The people who decide lessons will see your request."; }); }}>Ask to retire</Button>}
    {list === "proposed" && lesson.canReject && <Button variant="secondary" disabled={busy} aria-label={`Drop: ${lesson.title}`} onClick={() => setAction({ kind: "dropping", reason: "" })}>Drop</Button>}
@@ -106,9 +111,14 @@ export function LearnedLesson({ project, lesson, list }: { project: string; less
   {(lesson.stages.length > 0 || lesson.scope.repos.length > 0 || fresh) && <p className="hww-tags" aria-label="Where it applies">{fresh && <span className="hww-tag hww-tag-project">New</span>}{lesson.stages.map(stage => <span key={stage} className="hww-tag">{stageWords(stage)}</span>)}{lesson.scope.repos.map(name => <span key={name} className="hww-tag hww-tag-line"><VisibleText text={name} /></span>)}</p>}
   <p className="hww-quiet hww-meta">{facts.map((fact, index) => <span key={index} {...(list === "retired" && lesson.became !== undefined && index === 0 ? { "data-testid": "lesson-became" } : {})}>{index > 0 && " · "}<VisibleText text={fact} /></span>)}{list === "retired" && lesson.became !== undefined && lesson.became.at > 0 && Number.isFinite(new Date(lesson.became.at).getTime()) && <> · <RelativeTime at={new Date(lesson.became.at).toISOString()} /></>}</p>
   {warnings.length > 0 && <p className="hww-warn">{warnings.map((warning, index) => <span key={index}>{index > 0 && " · "}<VisibleText text={warning} /></span>)}</p>}
-  <WriteRegion>{actions}</WriteRegion>
+  {form !== undefined && <WriteRegion>{form}</WriteRegion>}
   {action.kind === "error" && <p role="alert" className="hww-quiet hww-bad"><VisibleText text={action.text} /></p>}
-  {hasDetails && <details className="hww-details"><summary>Details</summary><div>
+  {(hasDetails || buttons !== undefined) && <div className="hww-foot-row">
+   {hasDetails ? <button type="button" className="hww-link hww-details-toggle" aria-expanded={more} aria-controls={"details-" + lesson.id} onClick={() => { setMore(!more); }}>Details</button> : <span />}
+   {buttons !== undefined && <WriteRegion>{buttons}</WriteRegion>}
+  </div>}
+  {hasDetails && <div id={"details-" + lesson.id} className="hww-details" hidden={!more}><div>
+   {longRule && <p><VisibleText text={lesson.description} /></p>}
    {lesson.body !== "" && lesson.body !== lesson.description && <p><VisibleText text={lesson.body} /></p>}
    {corrected !== undefined && <p>{corrected}</p>}
    {list === "proposed" && lesson.counters.loaded === 0 && <p>Not loaded by a task yet.</p>}
@@ -116,7 +126,7 @@ export function LearnedLesson({ project, lesson, list }: { project: string; less
    {relations.map(words => <p key={words}><VisibleText text={words} /></p>)}
    {lesson.citations.slice(0, 3).map((one, index) => { const words = citationWords(one); return <p key={index}>{words.href === undefined ? <span className="mono"><VisibleText text={words.text} /></span> : <a href={words.href} target="_blank" rel="noreferrer">{words.text}</a>}</p>; })}
    {list === "proposed" && lesson.canApprove && lesson.contradicts !== undefined && action.kind === "idle" && <WriteRegion><BothPlaces project={project} lesson={lesson} /></WriteRegion>}
-  </div></details>}
+  </div></div>}
   {permanent !== undefined && band.permanentOpen && <div id="hww-permanent" className="hww-slot" data-testid="this-week"><WriteRegion><GraduationCardView key={permanent.lessonId + ":" + String(permanent.version) + ":" + permanent.target + ":" + String(permanent.needs.have)} project={project} card={permanent} /></WriteRegion></div>}
  </article></li>;
 }
@@ -126,7 +136,7 @@ function PermanentStub({ project, card }: { project: string; card: GraduationCar
  const band = useBandState();
  return <ul className="hww-lc-list"><li><article className="hww-lc" aria-label={card.title}>
   <h4 className="hww-lc-title" title={card.title}><VisibleText text={card.title} /></h4>
-  <WriteRegion><div className="hww-act"><Button variant="quiet" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent?</Button></div></WriteRegion>
+  <div className="hww-foot-row"><span /><WriteRegion><div className="hww-act"><Button variant="secondary" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent</Button></div></WriteRegion></div>
   {band.permanentOpen && <div id="hww-permanent" className="hww-slot" data-testid="this-week"><WriteRegion><GraduationCardView project={project} card={card} /></WriteRegion></div>}
  </article></li></ul>;
 }
@@ -161,8 +171,8 @@ export function LessonsList({ project, list, onOff, focus, repo, limit }: { proj
  }
  const pages = read.data.pages, lessons = loaded, last = pages[pages.length - 1];
  return <>
-  {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <Text size="sm" c="dimmed">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</Text>}
-  {lessons.length === 0 ? <Text size="sm" c="dimmed">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</Text>
+  {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <p className="hww-quiet">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</p>}
+  {lessons.length === 0 ? <p className="hww-quiet">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</p>
    : <ul className="hww-lc-list" aria-label={list === "approved" ? "Approved lessons" : list === "proposed" ? "Proposed lessons" : "Retired lessons"}>{(limit === undefined || all || focus !== undefined ? lessons : lessons.slice(0, limit)).map(lesson => <LearnedLesson key={lesson.id} project={project} lesson={lesson} list={list} />)}</ul>}
   {limit !== undefined && !all && lessons.length > limit && <p className="hww-more-row"><button type="button" className="hww-link" onClick={() => { setAll(true); }}>Show all {lessons.length}{read.hasNextPage ? "+" : ""}</button></p>}
   {named !== undefined && week.card !== undefined && !lessons.some(lesson => lesson.id === named) && !read.hasNextPage && repo === undefined && <PermanentStub project={project} card={week.card} />}
