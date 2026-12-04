@@ -129,7 +129,7 @@
 
 /* Read state: refresh, notices, loading, the 4e error block */
 .rv-car-refresh{display:flex}
-.rv-car-refresh .rv-button{padding-inline:0}
+.rv-car-refresh .rv-button-quiet{padding-inline:0}
 .rv-car-notice{padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised);color:var(--rv-text)}
 .rv-car-loading{display:flex;flex-direction:column;gap:var(--rv-space-4)}
 .rv-car-loading-line{margin:0;display:flex;align-items:center;gap:var(--rv-space-2);color:var(--rv-text-muted)}

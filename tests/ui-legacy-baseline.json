@@ -293,7 +293,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectPeople.tsx": {
-      "rvClassNames": 5,
+      "rvClassNames": 4,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectSlackLinks.tsx": {

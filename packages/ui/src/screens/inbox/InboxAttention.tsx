@@ -58,7 +58,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : needs).map(toItem);
  if (tab === "needs") for (const card of unified.cards) attention.push(cardItem(card, keptTasks.data ?? []));
  if (tab === "needs" && unified.hidden > 0) attention.push({ detail: `${String(unified.hidden)} more waiting for you, shown in Home`, next: undefined, id: "home-more", title: `${String(unified.hidden)} more ${unified.hidden === 1 ? "item" : "items"} waiting`, project: "", status: "Needs you", summary: "Home lists what Rovara could not show here.", at: "", work: undefined, href: paths.home });
- if (tab === "needs") for (const batch of batches) attention.push({ detail: `${String(batch.lessons.length)} lessons shown · Read the proposed lessons in Work`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${String(batch.lessons.length)} lessons shown`, summary: "Read the proposed lessons in Work.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
+ if (tab === "needs") for (const batch of batches) attention.push({ detail: `${lessonCount(batch.lessons.length)} proposed · Open them in Work to keep or drop each one`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${lessonCount(batch.lessons.length)} proposed`, summary: "Open them in Work to keep or drop each one.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
  const selected = attention.find(row => row.id === selectedId);
  const pending = tasks.isPending || decisions.isPending || lessons.isPending || home.isPending;
  // A count is shown only when the reads behind it are current; otherwise the tab says it was not fully checked, never "0".
@@ -117,6 +117,9 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   </section>}
  </section>;
 }
+
+/** "1 lesson", "3 lessons". */
+const lessonCount = (count: number) => `${String(count)} ${count === 1 ? "lesson" : "lessons"}`;
 
 /** The short peek of board 2a, and the full-width view with Back of board 2e on a phone. */
 export function InboxPeek({ state }: { state: InboxAttentionState }) {

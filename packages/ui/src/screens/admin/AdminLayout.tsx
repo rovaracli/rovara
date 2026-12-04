@@ -75,8 +75,8 @@ function AdminView() {
       </Group>
       <Stack gap={2}>
        {sections.map(section => <MantineNavLink key={section.id} component={Link} to={section.tabs[0]!.to} label={section.label} active={here?.section.id === section.id} aria-current={here?.section.id === section.id ? "page" : undefined} />)}
+       {agentDirectoryOffered && companyAdmin && <MantineNavLink component={Link} to={paths.directory} label="Agents" />}
       </Stack>
-      {agentDirectoryOffered && companyAdmin && <MantineNavLink component={Link} to={paths.directory} label="Agents" />}
       <Text size="xs" c="dimmed" px={8} pt="sm">Each setting lives in one place. Other pages show it as &quot;Company policy&quot;.</Text>
      </Stack>
     </ScrollArea>

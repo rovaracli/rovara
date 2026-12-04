@@ -399,11 +399,11 @@
 .hww-bad{color:var(--rv-status-failed,var(--rv-text))}
 .hww-act{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--rv-space-2);font-size:var(--rv-font-sm)}
 .hww-act-start{justify-content:flex-start}
-.hww-foot-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0;min-width:0}
-.hww-foot-row .hww-act{flex-wrap:nowrap;gap:0;white-space:nowrap}
-.hww-foot-row .hww-act .rv-button{--button-fz:var(--rv-font-xs);--button-height:28px;--button-padding-x:2px;padding:0 2px;min-height:28px;font-size:var(--rv-font-xs)}
+.hww-foot-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--rv-space-1) var(--rv-space-3);min-width:0}
+.hww-foot-row .hww-act{flex-wrap:nowrap;gap:var(--rv-space-2);white-space:nowrap}
+.hww-foot-row .hww-act .rv-button{--button-fz:var(--rv-font-xs);--button-height:28px;--button-padding-x:10px;padding:0 10px;min-height:28px;font-size:var(--rv-font-xs)}
 .hww-foot-row .hww-act .rv-button:not(.rv-button-primary){font-weight:500}
-.hww-foot-row .hww-act .rv-button-quiet{--button-padding-x:1px;padding:0 1px}
+.hww-foot-row .hww-act .rv-button-quiet{--button-padding-x:8px;padding:0 8px}
 .hww-foot-row fieldset.g4-writes{margin-left:auto}
 .hww-details-toggle{flex:none;font-size:var(--rv-font-xs);color:var(--rv-text-muted);white-space:nowrap}
 .hww-act .rv-button,.hww-lc .rv-button{min-height:30px;padding:0 var(--rv-space-3);font-size:var(--rv-font-sm)}

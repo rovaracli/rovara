@@ -39,7 +39,7 @@ function CompanyGrant({ busy, grant, read }: { busy: string | undefined; grant: 
   if (!ready || busy !== undefined || !grantable(person)) return;
   void grant(person);
  }
- return <ReadState read={read} label="company members">{data => ready && <form className="rv-project-people-grant" onSubmit={submit}>
+ return <ReadState read={read} label="company members" refresh={false}>{data => ready && <form className="rv-project-people-grant" onSubmit={submit}>
   <Select label="Company member" value={person} onValueChange={setPerson} disabled={busy !== undefined} placeholder="Choose a person" options={data.members.map(member => { const mark = fullAccess(member.role); return { value: member.developerId, label: mark === undefined ? member.name : `${member.name} (${mark})`, disabled: mark !== undefined }; })} />
   <Button variant="primary" type="submit" disabled={busy !== undefined || !grantable(person)}>{busy === "grant" ? "Granting access…" : "Grant access"}</Button>
  </form>}</ReadState>;
@@ -51,7 +51,7 @@ function PeopleTable({ members, allowed, busy, remove, companyRoles }: { members
  const companyRole = (member: PersonRow) => companyRoles?.get(member.developerId);
  return <div className="rv-project-people-table"><DataTable caption="Project people" rows={members} rowKey={member => member.developerId} columns={[
   { key: "name", title: "Person", render: member => <VisibleText text={member.name} /> },
-  { key: "role", title: "Project role", render: member => { const mark = fullAccess(companyRole(member)); return mark === undefined ? projectRoleLabel[member.role] : <>{mark}{member.source === "grant" && <><br /><span className="rv-muted">Also added to this project directly as {projectRoleLabel[member.role].toLowerCase()}: not needed</span></>}</>; } },
+  { key: "role", title: "Project role", render: member => { const mark = fullAccess(companyRole(member)); return mark === undefined ? projectRoleLabel[member.role] : mark; } },
   { key: "source", title: "How they got access", render: member => fullAccess(companyRole(member)) !== undefined || member.source !== "grant" ? "Through their company role" : "Added to this project" },
   ...(allowed ? [{ key: "actions", title: "Actions", render: (member: PersonRow) => member.source === "grant" && member.role === "contributor" ? <Button variant="danger" disabled={busy !== undefined} onClick={() => { void remove(member.developerId); }}>{busy === member.developerId ? "Removing access…" : `Remove access for ${member.name}`}</Button> : <span className="rv-muted">None</span> }] : []),
  ]} /></div>;
