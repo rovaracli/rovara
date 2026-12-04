@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIntegrationsApi } from "../../api/integrations.js";
 import { Button } from "../../design/Button.js";
-import { useDesktopControls } from "../../design/desktop-controls.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
+import { Input, NativeSelect, Stack, TextInput } from "@mantine/core";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { readFailure } from "./read-failure.js";
@@ -39,7 +40,7 @@ const otherProject = (channel: Channel, project: string) => channel.linked === t
 const optionOf = (channel: Channel, project: string) => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.shared === true ? sharedLabel : ""}${otherProject(channel, project) ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: otherProject(channel, project) });
 
 function ChannelPicker({ project, current, onDone, onCancel }: { project: string; current?: string; onDone: () => void; onCancel?: () => void }) {
- const api = useIntegrationsApi(), query = useQueryClient(), { Input, Select: SelectControl } = useDesktopControls(), fieldId = useId();
+ const api = useIntegrationsApi(), query = useQueryClient(), fieldId = useId();
  const [chosen, setChosen] = useState<string>(), [chosenShared, setChosenShared] = useState(false), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string; confirmShared: boolean }>();
  // Pages are appended, never replaced. The list is dropped when the picker closes (gcTime 0) so a reopened picker shows each channel's current link.
  const pages = useInfiniteQuery({ queryKey: ["slack", "channels", project, "pages"], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => api.slackChannels(project, pageParam), getNextPageParam: last => last.nextCursor, retry: false, gcTime: 0, refetchOnWindowFocus: false });
@@ -66,15 +67,17 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
  if (value !== "" && !options.some(option => option.value === value)) { const known = loaded.find(channel => channel.id === value);options.unshift(known === undefined ? { value, label: channelLabel(value, undefined), disabled: false } : optionOf(known, project)); }
  const pastedKnown = pasted === undefined ? undefined : loaded.find(channel => channel.id === pasted), pastedTaken = pastedKnown !== undefined && otherProject(pastedKnown, project);
  return <div className="rv-connect-picker" data-testid="slack-channel-picker">
-  <div className="rv-field rv-slack-field">
-   <label htmlFor={fieldId}>Slack channel</label>
-   <p id={`${fieldId}-hint`} className="rv-muted">Type part of its name to narrow the list, or paste its id (starts with C or G) or its Slack link.</p>
-   <Input type="search" className="rv-input rv-slack-search" aria-label="Find a channel" aria-describedby={`${fieldId}-hint`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search channels" autoComplete="off" data-testid="slack-channel-search" />
-   <SelectControl id={fieldId} className="rv-input rv-select-trigger rv-slack-list" aria-describedby={`${fieldId}-hint`} value={value} onChange={event => { const next = event.target.value;setChosen(next);setChosenShared(loaded.find(channel => channel.id === next)?.shared === true);setInvite(undefined); }}>
-    <option value="" disabled>Pick a channel</option>
-    {options.map(option => <option key={option.value} value={option.value} disabled={Boolean(option.disabled)}>{visibleText(option.label)}</option>)}
-   </SelectControl>
-  </div>
+  <Stack gap={6}>
+   <Input.Wrapper label="Slack channel" description="Type part of its name to narrow the list, or paste its id (starts with C or G) or its Slack link." labelProps={{ htmlFor: fieldId }} id={`${fieldId}-wrapper`} styles={{ label: { fontWeight: 600 } }}>
+    <Stack gap={4} mt={6}>
+     <TextInput type="search" aria-label="Find a channel" value={search} onChange={event => setSearch(event.currentTarget.value)} placeholder="Search channels" autoComplete="off" data-testid="slack-channel-search" />
+     <NativeSelect id={fieldId} value={value} onChange={event => { const next = event.currentTarget.value;setChosen(next);setChosenShared(loaded.find(channel => channel.id === next)?.shared === true);setInvite(undefined); }}>
+      <option value="" disabled>Pick a channel</option>
+      {options.map(option => <option key={option.value} value={option.value} disabled={Boolean(option.disabled)}>{visibleText(option.label)}</option>)}
+     </NativeSelect>
+    </Stack>
+   </Input.Wrapper>
+  </Stack>
   {pasted !== undefined && <>
    <Button data-testid="slack-channel-use-id" disabled={pastedTaken} onClick={() => { setChosen(pasted);setChosenShared(pastedKnown?.shared === true);setInvite(undefined); }}>{pastedKnown === undefined ? `Use channel ${pasted}` : `Use ${channelLabel(pasted, pastedKnown.name)}`}</Button>
    {pastedTaken && <p data-testid="slack-channel-taken">That channel is linked to {pastedKnown.linkedProject ?? "another project"}. Unlink it there first.</p>}
@@ -96,7 +99,9 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
  </div>;
 }
 
-export function SlackChannelRow({ project, mode, canEdit, skipped = false, onSkip, onUndoSkip }: Props) {
+/** Mantine controls need the provider; the project page has it, and the row mounted alone (the checklist, a test) gets its own. */
+export function SlackChannelRow(props: Props) { return <MantineAppearance><SlackChannelRowView {...props} /></MantineAppearance>; }
+function SlackChannelRowView({ project, mode, canEdit, skipped = false, onSkip, onUndoSkip }: Props) {
  const api = useIntegrationsApi(), query = useQueryClient(), install = useSlackInstall();
  const linked = useQuery({ queryKey: ["slack", "project-channel", project], queryFn: () => api.projectChannel(project), retry: false });
  const [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [note, setNote] = useState<string>();

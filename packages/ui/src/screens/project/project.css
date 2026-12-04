@@ -41,22 +41,6 @@
 /* With no right-hand panel (no checklist, agents or spend to show), the tasks column takes the whole width. */
 .rv-project-overview-column:empty{display:none}
 
-/* Settings fieldsets (1204 walk): no box with a legend cut into it; the legend is a caption above the options. */
-.rv-project-fieldset{border:0;padding:0;margin:0;min-width:0}
-.rv-project-fieldset>legend{padding:0;margin:0 0 var(--rv-space-3);font-weight:600}
-/* Linear sharing: the four options are cards of one width in one grid; Post comments sits under them. */
-.rv-ticket-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--rv-space-3);align-items:stretch}
-.rv-ticket-level{display:flex;align-items:flex-start;gap:var(--rv-space-2);padding:var(--rv-space-3);border-radius:var(--rv-radius-md);font-size:var(--rv-font-sm);min-width:0}
-.rv-ticket-level input{margin-top:3px;flex:none}
-.rv-ticket-level span{min-width:0;overflow-wrap:anywhere}
-.rv-ticket-comments{margin-top:var(--rv-space-4);display:flex;align-items:flex-start;gap:var(--rv-space-2);font-size:var(--rv-font-sm)}
-.rv-ticket-comments input{margin-top:3px;flex:none;accent-color:var(--rv-accent)}
-/* Per-task limit: the same caption-and-options layout, options as cards in a row. */
-.rv-limit-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--rv-space-3)}
-.rv-limit-options label{display:flex;align-items:flex-start;gap:var(--rv-space-2);padding:var(--rv-space-3);border:1px solid var(--rv-border-medium);border-radius:var(--rv-radius-md);cursor:pointer;background:var(--rv-bg);min-width:0}
-.rv-limit-options label:has(input:checked){border-color:var(--rv-accent);background:var(--rv-accent-soft)}
-.rv-limit-options input{margin-top:3px;flex:none;accent-color:var(--rv-accent)}
-.rv-limit-options p{margin:0}
 /* Project people: the heading above names the table, so its caption is for screen readers; the controls above it sit in one row. */
 .rv-project-people-table .rv-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .rv-project-people-grant{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--rv-space-3);margin-bottom:var(--rv-space-4)}

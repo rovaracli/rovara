@@ -293,7 +293,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectPeople.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 5,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectSlackLinks.tsx": {
@@ -608,10 +608,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/project/TicketUpdatesSettings.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/project/lessons/BothPlaces.tsx": {
       "rvClassNames": 7,
       "cssImports": 0
@@ -681,7 +677,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/WeeklySummaryRow.tsx": {
-      "rvClassNames": 7,
+      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/skills/SkillActions.tsx": {
@@ -1047,10 +1043,6 @@
     "packages/ui/src/screens/setup/ProjectChecklist.tsx": {
       "rvClassNames": 16,
       "cssImports": 1
-    },
-    "packages/ui/src/screens/setup/ProjectSpendLimits.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
     },
     "packages/ui/src/screens/setup/StepModelsCard.tsx": {
       "rvClassNames": 4,

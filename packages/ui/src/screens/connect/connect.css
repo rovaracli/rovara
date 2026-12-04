@@ -9,8 +9,3 @@
 .rv-integration-banner p { margin: 0; }
 .rv-welcome { border: 1px solid var(--rv-border, #d0d7de); border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .rv-welcome-projects { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-/* One control: the search box and the list it narrows share one label, one hint and one outline. */
-.rv-slack-field{gap:var(--rv-space-1)}
-.rv-slack-field label{font-weight:600}
-.rv-slack-field .rv-slack-search{border-end-start-radius:0;border-end-end-radius:0;margin-bottom:-1px}
-.rv-slack-field .rv-slack-list{border-start-start-radius:0;border-start-end-radius:0}
