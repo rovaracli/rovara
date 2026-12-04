@@ -335,6 +335,7 @@
 .hww-from-rules h5{margin:0;font:600 var(--rv-font-md)/1.4 var(--rv-font-ui)}
 .hww-from-rules ul{margin:var(--rv-space-2) 0 0;padding-left:18px}
 .hww-hint{margin-top:var(--rv-space-3)}
+.hww-not-verified{margin-top:var(--rv-space-3);padding-left:var(--rv-space-3);border-left:3px solid var(--rv-border-strong)}
 .hww-foot{margin:0;display:flex;flex-wrap:wrap;gap:var(--rv-space-3);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .hww-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hww-learned{margin-top:var(--rv-space-7)}

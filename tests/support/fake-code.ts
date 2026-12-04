@@ -500,6 +500,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   // Walkthrough 2026-11-17 item 4: Code's How we work read on its own /v1/app path (core host, read only), per project (set by the specs through /__fake/how-we-work).
   // `off` is an older Code's unknown-route 404, `core-off` the core host's "not on the core engine" 404, `broken` an answer for another project.
   const howWeWorkModes = new Map<string, HowWeWorkMode>();
+  // Never quietly unverified: what the pretend Code says of the Check stage's coverage, per project (set by the specs through /__fake/how-we-work `coverage`); none: the stage list is empty, as before.
+  const howWeWorkCoverage = new Map<string, { runnable?: boolean; unread: string[] }>();
+  const checkStageOf = (coverage: { runnable?: boolean; unread: string[] }) => {
+    const rovara = { source: "rovara", locked: false };
+    return { id: "check", name: "Check", kind: "check", who: { model: { value: null, ...rovara }, thinking: { value: null, ...rovara }, differentCompanyFrom: { value: [], ...rovara } },
+      knows: { instructions: [] }, may: { tools: { value: null, ...rovara }, readOnly: false }, checked: { items: [] }, evidence: { items: [] }, approves: { items: [] }, checkCoverage: coverage };
+  };
   const howWeWorkAnswer = (method: string, path: string, person: Person): { status: number; body: unknown } | undefined => {
     const match = /^\/v1\/app\/projects\/([^/]+)\/how-we-work$/u.exec(path);
     if (match === null || method !== "GET") return undefined;
@@ -512,7 +519,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (mode === "501") return { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "not served" } } };
     if (mode === "403") return { status: 403, body: { error: { code: "FORBIDDEN", message: "This sign-in can't read projects." } } };
     if (mode === "broken") return { status: 200, body: { project: "elsewhere", playbookRevision: 1, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false } };
-    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: [], rules: [], modelsEditable: false, requestId: "req-fake" } };
+    const coverage = howWeWorkCoverage.get(name);
+    return { status: 200, body: { project: name, playbookRevision: 3, process: { kind: "builtin", agentId: "rovara-standard" }, stages: coverage === undefined ? [] : [checkStageOf(coverage)], rules: [], modelsEditable: false, requestId: "req-fake" } };
   };
   // Lead 4 J3 (Code J1 and its start-suggest route): the pretend answer service, per project (set by the specs through /__fake/answers). Default is a Code with no model set up: every answer is the fixed
   // "not set up" outcome and the suggestion says the classifier is unavailable. `off` makes Code answer its unknown-route 404. Who may ask is Code's rule for the wiki (a role on the project in its own company).
@@ -930,6 +938,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     task: { taskId, status: "RUNNING", startingRevision: 1, client: "Rovara Cloud", shared: false, events: [], changedFiles: [], artifacts: [], pullRequests: [], createdAt: "2026-11-14T10:00:00.000Z", updatedAt: "2026-11-14T10:05:00.000Z", ...patch },
   });
   const blockedCandidate = candidateOf();
+  const unverifiedOriginals = new Map<string, NonNullable<TaskWorkflow["verification"]>>();
   const tasks = new Map<string, { owner: Person; task: TaskView }>([
     [TASK_IDS.planReview, base(TASK_IDS.planReview, PRIYA, { title: "Add a retry to the billing webhook", project: "web", workflow: workflowOf(TASK_IDS.planReview, PRIYA, { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, artifacts: [planArtifact(TASK_IDS.planReview)] }) })],
     [TASK_IDS.running, base(TASK_IDS.running, PRIYA, { title: "Speed up the search index", project: "api", workflow: workflowOf(TASK_IDS.running, PRIYA, { stage: "IMPLEMENT", state: "RUNNING", revision: 7, artifacts: [planArtifact(TASK_IDS.running)] }) })],
@@ -2309,10 +2318,23 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (given["setupCheckOff"] === true) one.setupCheckOff = true;
           return send(200, { project: given["project"] });
         }
+        // Never quietly unverified: a task whose change was not checked (no check selected, no test rerun), or back to its checked self (`on: false`). The spec sets it and takes it away again.
+        if (method === "POST" && url.pathname === "/__fake/task-unverified") {
+          const given = JSON.parse(await readBody(request)) as { taskId?: unknown; on?: unknown };
+          const entry = typeof given.taskId === "string" ? tasks.get(given.taskId) : undefined;
+          const workflow = entry?.task.workflow;
+          if (entry === undefined || workflow?.verification === undefined) return send(404, { error: { code: "NOT_FOUND", message: "no such checked task" } });
+          const saved = unverifiedOriginals.get(entry.task.taskId);
+          if (given.on === true && saved === undefined) { unverifiedOriginals.set(entry.task.taskId, workflow.verification); workflow.verification = { ...workflow.verification, reviewOnly: true, results: [] }; }
+          if (given.on !== true && saved !== undefined) { workflow.verification = saved; unverifiedOriginals.delete(entry.task.taskId); }
+          return send(200, { on: given.on === true });
+        }
         if (method === "POST" && url.pathname === "/__fake/how-we-work") {
-          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown };
+          const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown; coverage?: unknown };
           if (typeof given.project !== "string" || !["on", "off", "core-off", "broken", "501", "403"].includes(given.mode as string)) return send(400, { error: { code: "CONFIG_INVALID", message: "project and mode" } });
           howWeWorkModes.set(given.project, given.mode as HowWeWorkMode);
+          if (given.coverage === null) howWeWorkCoverage.delete(given.project);
+          else if (typeof given.coverage === "object") howWeWorkCoverage.set(given.project, given.coverage as { runnable?: boolean; unread: string[] });
           return send(200, { mode: given.mode });
         }
         if (method === "POST" && url.pathname === "/__fake/answers") {

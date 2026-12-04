@@ -36,3 +36,12 @@ export function createHowWeWorkApi(host: AppHost) {
 export function useHowWeWorkApi() { const host = useAppHost();return useMemo(() => createHowWeWorkApi(host), [host]); }
 export const howWeWorkKey = (project: string) => ["how-we-work", project] as const;
 export function useHowWeWork(project: string, enabled = true) { const api = useHowWeWorkApi();return useQuery({ queryKey: [...howWeWorkKey(project), "view"], queryFn: () => api.view(project), enabled }); }
+
+/**
+ * What the start box needs of the project's Check step: whether Rovara has no test or check it can run for the project (`true`), so the box can say results will not be verified automatically. It shares the project page's
+ * How we work read (one request for both). Quiet while the read is on its way, when it fails, and when Code does not say (`undefined`): a warning the page cannot back would be a false alarm.
+ */
+export function useHasNoRunnableChecks(project: string, enabled: boolean): boolean {
+ const read = useHowWeWork(project, enabled && project !== "");
+ return read.data?.stages.find(stage => stage.kind === "check")?.checkCoverage?.runnable === false;
+}

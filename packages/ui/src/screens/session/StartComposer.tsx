@@ -4,16 +4,17 @@ import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack,
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
-import { QUEUE_PER_PERSON_MAX, queueFullWords, START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
+import { HOW_WE_WORK_NO_CHECKS_WORDS, QUEUE_PER_PERSON_MAX, queueFullWords, START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
 import { useAgents } from "../../api/agents.js";
 import { fixedAnswerWords, useAnswersApi, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
 import type { SendResult } from "../../api/client.js";
 import { CODE_TEXT_MAX, createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
-import { useHowWeWork } from "../../api/how-we-work.js";
+import { useHasNoRunnableChecks, useHowWeWork } from "../../api/how-we-work.js";
 import { useProject, useProjects } from "../../api/projects.js";
 import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
+import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
@@ -90,6 +91,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const workflow = workflows.find(option => option.value === agent);
  const isCode = agent === ROVARA_CODE_AGENT_ID;
  const runsLine = useRunsLine(project, overview.data?.agents ?? []);
+ // Never quietly unverified: when Rovara has no test or check it can run for the project, the box says so before Start (Rovara still tries to find and run tests during the task).
+ const noChecks = useHasNoRunnableChecks(project ?? "", isCode && projectAllowsStart);
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
  const cache = useQueryClient(), [text, setText] = useState(initialText), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
@@ -268,6 +271,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
     </Fieldset>}
     {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
+    {/* Before Start, inside the box: with no check Rovara can run, the result will not be verified automatically. People who may edit the project get the way to set checks up. */}
+    {!noProject && isCode && projectAllowsStart && noChecks && <AmberNotice testId="start-no-checks"><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} />{overview.data?.you.canEditSettings === true && project !== undefined && <> <Link to={paths.project(project) + "?tab=environment"} data-testid="start-set-up-checks">Set up checks</Link></>}</Text></AmberNotice>}
     <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}

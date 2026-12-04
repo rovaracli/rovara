@@ -42,7 +42,7 @@ function WholeProject({ data, project, admin }: { data: How; project: string; ad
   <Rows><DesignReviewRow project={project} /></Rows>
  </section>;
 }
-function Pipeline({ data, project }: { data: How; project: string }) {
+function Pipeline({ data, project, canSetUpChecks }: { data: How; project: string; canSetUpChecks: boolean }) {
  const { api, role } = useReadContext(), admin = isAdmin(role), [params] = useSearchParams();
  const models = useAreaRead([project, "models"], () => api.models(project)), environment = useAreaRead([project, "environment"], () => api.environment(project));
  const company = useAreaRead(["company-models"], () => api.companyModels()), steps = buildSteps(data, models.data, company.data), groups = environment.data === undefined ? undefined : checkGroups(environment.data);
@@ -55,12 +55,12 @@ function Pipeline({ data, project }: { data: How; project: string }) {
   <WholeProject data={data} project={project} admin={admin} />
   <PipelineRail steps={steps} current={current} groups={groups} reviews={reviews} />
   {approving.length > 0 && <p className="hww-person">A person approves at: {approving.join(", ")}.</p>}
-  <StepPanel step={step} groups={groups} admin={admin} modelsState={models.data !== undefined ? "ok" : models.isPending ? "loading" : readNotOffered(models) ? "off" : "failed"} />
+  <StepPanel step={step} groups={groups} admin={admin} canSetUpChecks={canSetUpChecks} modelsState={models.data !== undefined ? "ok" : models.isPending ? "loading" : readNotOffered(models) ? "off" : "failed"} />
   {admin && <p className="hww-foot"><span>Set for the whole company:</span> <Link to="/app/admin/ai-spending#ai-models">AI models for each step</Link> <Link to="/app/admin/how-we-work">Company rules</Link></p>}
  </section>;
 }
 /** The task pipeline: the project's process as seven steps with the model, rules and checks of the chosen one. */
-export function ProjectHowWeWorkReadScreen({ project }: { project: string; repository?: { fullName: string; defaultBranch: string } | undefined }) {
+export function ProjectHowWeWorkReadScreen({ project, canEditSettings = false }: { project: string; repository?: { fullName: string; defaultBranch: string } | undefined; /** The person may edit the project (offers "Set up checks" on the Check step). */ canEditSettings?: boolean }) {
  const read = useHow(project);
- return <ReadState read={read} scope="page" refName="PROJECT-HOW">{data => <Pipeline data={data} project={project} />}</ReadState>;
+ return <ReadState read={read} scope="page" refName="PROJECT-HOW">{data => <Pipeline data={data} project={project} canSetUpChecks={canEditSettings} />}</ReadState>;
 }

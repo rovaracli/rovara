@@ -50,6 +50,8 @@ export type Step = {
  /** The served note about what the project's rules do not reach. */
  reachNote: boolean;
  evidence: string[]; approves: string[]; checked: string[];
+ /** The Check step only: whether Rovara can run any test or check for the project (`false`: it cannot; `undefined`: it could not tell), and the CI steps it could not read. Absent when the served process says nothing. */
+ coverage?: { runnable: boolean | undefined; unread: string[] };
 };
 
 const decided: Record<string, string> = { rovara: "Rovara default", company: "Company default", project: "This project’s rule", person: "A person’s choice" };
@@ -103,6 +105,7 @@ export function buildSteps(how: HowWeWorkViewRead, models: StageModelsResponse |
    models: meta.modelStages.length === 0 ? undefined : facts, noModel: meta.modelStages.length === 0,
    reachNote: stage?.knows.note !== undefined,
    evidence: dedupeLines(stage?.evidence.items.map(item => item.value) ?? []), approves: dedupeLines(stage?.approves.items.map(item => item.value) ?? []), checked: dedupeLines(stage?.checked.items.map(item => item.value) ?? []),
+   ...(id === "check" && stage?.checkCoverage !== undefined ? { coverage: { runnable: stage.checkCoverage.runnable, unread: dedupeLines(stage.checkCoverage.unread) } } : {}),
   };
  });
 }
