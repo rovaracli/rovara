@@ -242,12 +242,19 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
    <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
    <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
-   {!spending && ownChoices}
+   {ownChoices}
   </fieldset>
  </>;
+ const limit = !compact && <section className="rv-ai-spend-limit" aria-label="Monthly limit"><h2>Monthly limit</h2>
+  <TextField label={W.limit} hint={W.limitHint} inputMode="decimal" value={cap} onChange={event => setCap(event.target.value)} disabled={busy} {...(capUsd === undefined || capUsd === 0 ? { error: W.badLimit } : {})} />
+  </section>;
+ const actions = !compact && <div className="rv-ai-spend-actions">
+  <Button variant="primary" busy={busy} disabled={capUsd === undefined || capUsd === 0 || !sourceUsable || (saveModel && (!model.canChange || (picked !== DEFAULT_MODEL && !model.offered.includes(picked))))} onClick={() => { void save(); }}>Save</Button>
+  {onContinue && <Button data-testid="onboard-continue-repos" disabled={busy || !ready || sourceChanged || modelChanged || capUsd !== savedCap} onClick={onContinue}>Continue to pick repos</Button>}
+  </div>;
  return <>
   {!compact && !spending && <CompanyAiConnections>{payer}</CompanyAiConnections>}
-  {spending && payer}
+  {spending && <div className="rv-spend-body">{payer}{limit}</div>}
   {!spending && <StepModelsCard orgId={orgId} developerId={developerId} role={role} compact={compact} companyModel={<>
   {!compact && <p><VisibleText text={model.source === "install" ? defaultModelText(model.model) : `Your choice: ${model.model ?? "unavailable"}`} /></p>}
   {model.model !== null && !model.offered.includes(model.model) && <p role="status">{names(model.model)} is no longer offered for this work. Choose another model.</p>}
@@ -261,14 +268,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
    {model.source === "company" && model.canChange && <Button disabled={busy} onClick={() => { void save(true); }}>{BACK_TO_DEFAULT}</Button>}
   </p> : model.source === "company" && model.canChange && <Button disabled={busy} onClick={() => { void save(true); }}>{BACK_TO_DEFAULT}</Button>}
   </>} />}
-  {!compact && <section className="rv-ai-spend-limit" aria-label="Monthly limit"><h2>Monthly limit</h2>
-  <TextField label={W.limit} hint={W.limitHint} inputMode="decimal" value={cap} onChange={event => setCap(event.target.value)} disabled={busy} {...(capUsd === undefined || capUsd === 0 ? { error: W.badLimit } : {})} />
-  </section>}
-  {!compact && <div className="rv-ai-spend-actions">
-  <Button variant="primary" busy={busy} disabled={capUsd === undefined || capUsd === 0 || !sourceUsable || (saveModel && (!model.canChange || (picked !== DEFAULT_MODEL && !model.offered.includes(picked))))} onClick={() => { void save(); }}>Save</Button>
-  {onContinue && <Button data-testid="onboard-continue-repos" disabled={busy || !ready || sourceChanged || modelChanged || capUsd !== savedCap} onClick={onContinue}>Continue to pick repos</Button>}
-  </div>}
-  {/* In the Change spending dialog the own-source choices open below Save, so Save never moves when the choice above changes. */}
-  {spending && displayChoice === "own" && <fieldset disabled={busy} aria-label="Your own AI source"><legend>Your own AI source</legend>{ownChoices}</fieldset>}
+  {!spending && limit}
+  {spending ? <div className="rv-spend-footer">{actions}</div> : actions}
  </>;
 }

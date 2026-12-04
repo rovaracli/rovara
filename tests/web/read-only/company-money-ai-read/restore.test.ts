@@ -86,20 +86,27 @@ describe('Change spending (the monthly limit and who pays)', () => {
   expect(await within(section).findByText('$600.00')).toBeTruthy();
   expect(writes(f.requests)).toHaveLength(1);
  });
- it('the own-source choices open below Save, so Save stays put and no empty space is left when they close', async () => {
+ it('the own-source choices sit under Who pays, above the monthly limit, and Save is in a footer pinned outside the scrolling body', async () => {
   spendingPage();
-  const { dialog } = await openSpending();
+  const { dialog, limit } = await openSpending();
   const save = within(dialog).getByRole('button', { name: 'Save' });
+  const footer = save.closest('.rv-spend-footer')!;
+  const body = dialog.querySelector('.rv-spend-body')!;
+  expect(footer).not.toBeNull(); expect(body.contains(footer)).toBe(false);
+  expect(body.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const own = within(dialog).getByTestId('ai-spend-own-choices');
-  // Below the Save button, not between the radios and the monthly limit.
-  expect(save.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(own.getAttribute('aria-hidden')).toBeNull();
+  expect(body.contains(own)).toBe(true);
+  // Order inside the body: the radios, then the own-source choices, then the monthly limit.
+  const radio = within(dialog).getByTestId('ai-spend-own');
+  expect(radio.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(own.compareDocumentPosition(limit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);
   expect(within(dialog).queryByTestId('ai-spend-own-choices')).toBeNull();
   expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
+  expect(save.closest('.rv-spend-footer')).toBe(footer);
   fireEvent.click(within(dialog).getByTestId('ai-spend-own').querySelector('input')!);
   expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
-  expect(save.compareDocumentPosition(within(dialog).getByTestId('ai-spend-own-choices')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(body.contains(within(dialog).getByTestId('ai-spend-own-choices'))).toBe(true);
  });
 it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
   const f = spendingPage();
