@@ -22,11 +22,11 @@ export const STEPS: ReadonlyArray<{ step: Exclude<Step, "merged">; label: string
  { step: "request", label: "Request" }, { step: "spec", label: "Spec" }, { step: "build", label: "Build" }, { step: "proof", label: "Proof" }, { step: "pull_request", label: "Pull request" },
 ];
 export const GROUPS: ReadonlyArray<{ group: Group; label: string }> = [
- { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Stopped earlier" }, { group: "done", label: "Finished this week" },
+ { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Ended earlier" }, { group: "done", label: "Finished this week" },
  { group: "involved", label: "Involved" },
 ];
 const DAY_MS = 864e5;
-/** A stopped task nobody has picked up for this long leaves "Needs you" for "Stopped earlier" (it no longer claims the person's attention); past the second limit it leaves the list (its address still opens it). */
+/** A stopped task nobody has picked up for this long leaves "Needs you" for "Ended earlier" (it no longer claims the person's attention); past the second limit it leaves the list (its address still opens it). */
 export const STOPPED_TO_EARLIER_DAYS = 7, STOPPED_DROPPED_DAYS = 30;
 
 // ---- Readers (runtime checks: an answer that is not the shape is "unreadable", never half drawn) ----
@@ -265,7 +265,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if (task.status === "FAILED" || task.status === "INTERRUPTED" || state === "BLOCKED") {
   const waited = now.getTime() - Date.parse(waitingSince);
-  // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Stopped earlier" says how long, and Close or Continue are on its page.
+  // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Ended earlier" says how long, and Close or Continue are on its page.
   // A failed task says "Failed" everywhere (the header, the card, the row); a stopped, interrupted or blocked one says "Stopped".
   const failed = task.status === "FAILED";
   if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: (failed ? "Failed " : "Stopped ") + ageLabel(waitingSince, now) + " ago" };

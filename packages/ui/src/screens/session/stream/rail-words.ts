@@ -29,6 +29,18 @@ const stageAction = (stage: string): string => STAGE_ACTIONS[stage] ?? (stage.re
 const NOW_AT_STAGE = /^Now at ([A-Z][A-Z_]*)$/u;
 /** Whether a timeline line is Code's "Now at <STAGE>" line (the one that, on a stopped task, says where it stopped). */
 export const isNowAtStage = (text: string): boolean => NOW_AT_STAGE.test(text.trim());
+/** The project's How we work name for each workflow stage (the same names as "Where this task is"). */
+const STAGE_STEP_NAMES: Record<string, string> = { UNDERSTAND: "Understand", PLAN: "Plan", PLAN_CRITIQUE: "Plan check", PLAN_REVIEW: "Plan approval", IMPLEMENT: "Build", VERIFY: "Check", REVIEW: "Review", PULL_REQUEST: "Pull request", WAIT_FOR_MERGE: "Pull request", MERGED: "Merged" };
+/**
+ * Code's "Now at <STAGE>" line in words: "Now at Build" while the task goes on, and where it ended once it did ("Failed at Build" / "Stopped at Build"). Any other line is returned as it is.
+ * A stage this build has no name for reads as its own words in lower case, never as the code.
+ */
+export function stageLineWords(text: string, ended?: "failed" | "stopped"): string {
+ const stage = NOW_AT_STAGE.exec(text.trim());
+ if (stage === null) return text;
+ const name = STAGE_STEP_NAMES[stage[1]!] ?? stageAction(stage[1]!);
+ return (ended === "failed" ? "Failed at " : ended === "stopped" ? "Stopped at " : "Now at ") + name;
+}
 
 const STEP_STATUS = /^([A-Za-z][\w ]*?) · (accepted|queued|running|succeeded|failed|cancelled|canceled)$/iu;
 const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|canceled)\.$/iu;

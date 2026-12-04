@@ -16,5 +16,9 @@ test("a failed task reads Failed in the header and the card, gives the notice's 
   await expect(card).toContainText("Start a new task if you still need this done.");
   await expect(page.getByText("This task failed")).toBeVisible();
   await expect(page.getByText(/continue it in your tool|nobody has picked it up/u)).toHaveCount(0);
+  // The card's log line reads as where it ended, in How we work's name; the plan line does not contradict the plan version.
+  await expect(page.getByText("Failed at Build").first()).toBeVisible();
+  await expect(page.getByText("IMPLEMENT")).toHaveCount(0);
+  await expect(page.getByText("No plan items recorded yet")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Where this task is" }).getByRole("listitem").filter({ hasText: "Build" })).toContainText("Needs attention");
 });

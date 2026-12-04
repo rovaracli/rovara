@@ -12,10 +12,10 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
-import { readTask, taskStepRows, failedSections, workRow } from "../../packages/ui/src/api/work.js";
+import { readTask, taskStepRows, failedSections, workRow, GROUPS as WORK_GROUPS } from "../../packages/ui/src/api/work.js";
 import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
-import { promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { stageLineWords, promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
@@ -487,5 +487,19 @@ describe("a failed task says it failed, in the row, the card and the header", ()
   const stoppedText = (sessionId: string | undefined) => { const view = renderUi(h(QuietCard, { row: { ...stopped, task: { ...stopped.task, sessionId } }, decisionsError: undefined, wide: true })); const out = screen.getByTestId("decision-quiet").textContent ?? ""; view.unmount(); return out; };
   expect(stoppedText(undefined)).toContain("Start a new task if you still need this done.");
   expect(stoppedText("ses_aaaaaaaaaaaaaaaaaaaa")).toContain("Close it or continue it in your tool, from the actions above.");
+ });
+});
+
+describe("the failed card's log line and plan line", () => {
+ it("words Code's stage line in How we work's names, and as where the task ended once it has", () => {
+  expect(stageLineWords("Now at IMPLEMENT")).toBe("Now at Build");
+  expect(stageLineWords("Now at PLAN_CRITIQUE")).toBe("Now at Plan check");
+  expect(stageLineWords("Now at IMPLEMENT", "failed")).toBe("Failed at Build");
+  expect(stageLineWords("Now at VERIFY", "stopped")).toBe("Stopped at Check");
+  expect(stageLineWords("Now at SOMETHING_NEW")).toBe("Now at something new");
+  expect(stageLineWords("Task started", "failed")).toBe("Task started");
+ });
+ it("labels the group of tasks that ended a while ago Ended earlier, for failed and stopped tasks alike", () => {
+  expect(WORK_GROUPS.find(group => group.group === "stopped")!.label).toBe("Ended earlier");
  });
 });

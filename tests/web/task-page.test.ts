@@ -41,7 +41,7 @@ it("marks no step for a task closed before a pull request, and keeps the pull re
   expect(within(screen.getByRole("list", { name: "Steps of this task" })).getAllByRole("listitem").map(item => item.getAttribute("data-state"))).toEqual(["todo", "todo", "todo", "todo", "todo"]);
   expect(f.container.querySelector("[aria-current=step]")).toBeNull();expect(screen.getByRole("img", { name: "Closed" })).toBeTruthy();
 });
-it("moves a task stopped for a week out of Needs you into Stopped earlier, and drops it after a month", () => {
+it("moves a task stopped for a week out of Needs you into Ended earlier, and drops it after a month", () => {
   const stopped = (days: number, id: string) => task(id, "Stopped " + String(days), { status: "FAILED" }, "IMPLEMENT", "BLOCKED", minutesAgo(days));
   const rows = rowsOf([stopped(2, ID.checks), stopped(STOPPED_TO_EARLIER_DAYS + 1, ID.merge), stopped(STOPPED_DROPPED_DAYS + 1, ID.question)], []);
   const byId = new Map(rows.map(row => [row.id, row]));

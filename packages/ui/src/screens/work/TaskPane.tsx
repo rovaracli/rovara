@@ -1,3 +1,4 @@
+import { stageLineWords } from "../session/stream/rail-words.js";
 import { Box, Flex } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { openQuestionsOf } from "../session/UnderstandQuestions.js";
@@ -304,14 +305,16 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   const tasks = currentPlan?.tasks ?? [], runningAt = tasks.findIndex(task => task.status === "running");
   const currentCard = primary === undefined && !hasDecision && stage === "build";
   const stamp = (at: string) => clockTime(at) ?? "";
-  const log = events.data ?? [], last = log[log.length - 1], lastText = last === undefined ? undefined : stripTerminalEscapes(last.text ?? last.kind);
+  const log = events.data ?? [], last = log[log.length - 1], endedAs = row.task.status === "CLOSED" || row.task.status === "CANCELLED" || row.task.status === "INTERRUPTED" ? "stopped" as const : row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined ? "failed" as const : undefined;
+  // Code's "Now at IMPLEMENT" line reads in How we work's names ("Now at Build"), and as where the task ended once it has ("Failed at Build").
+  const lastText = last === undefined ? undefined : stageLineWords(stripTerminalEscapes(last.text ?? last.kind), endedAs);
   const cardTitle = runningAt >= 0 ? tasks[runningAt]!.title : row.need ?? run?.currentStep?.name ?? row.line;
   const card = <DecisionFrame as="section" title={cardTitle} actions={null} className="rv-task-primary rv-task-current">
    <p className="rv-task-subline">{"Build" + (runningAt >= 0 ? ", plan item " + String(runningAt + 1) + " of " + String(tasks.length) : "")}{runningHeld}</p>
    <div className="rv-task-session-slot">{sessionEntry}</div>
    {guard(<>
-    {plan.isError ? (planPending ? null : planNote) : tasks.length > 0 ? <ol className="rv-task-checklist" aria-label="Plan items">{tasks.map((task, index) => <li key={task.id} data-task={task.id} data-state={task.status} aria-current={task.status === "running" ? "step" : undefined}><TaskMark kind={task.status === "done" ? "done" : task.status === "running" ? "running" : task.status === "blocked" ? "attention" : "next"} /><span>{index + 1} · <VisibleText text={task.title} /></span><span className="rv-visually-hidden">, {TASK_WORDS[task.status]}</span></li>)}</ol> : <p className="rv-muted">No plan items recorded yet.</p>}
-    <details className="rv-task-log"><summary><TaskMark kind="chevron" /><span className="rv-task-log-label">Live log</span>{lastText !== undefined && <code><VisibleText text={lastText} /></code>}</summary>{log.length === 0 ? <p className="rv-muted">No activity recorded yet.</p> : <div className="rv-live" role="log" aria-label="What Rovara is doing">{log.slice(-LIVE_LINES).map(line => <div key={line.seq}><b>{stamp(line.at)}</b> <VisibleText text={stripTerminalEscapes(line.text ?? line.kind)} /></div>)}</div>}</details>
+    {plan.isError ? (planPending ? null : planNote) : tasks.length > 0 ? <ol className="rv-task-checklist" aria-label="Plan items">{tasks.map((task, index) => <li key={task.id} data-task={task.id} data-state={task.status} aria-current={task.status === "running" ? "step" : undefined}><TaskMark kind={task.status === "done" ? "done" : task.status === "running" ? "running" : task.status === "blocked" ? "attention" : "next"} /><span>{index + 1} · <VisibleText text={task.title} /></span><span className="rv-visually-hidden">, {TASK_WORDS[task.status]}</span></li>)}</ol> : planVersion !== undefined ? null : <p className="rv-muted">No plan items recorded yet.</p>}
+    <details className="rv-task-log"><summary><TaskMark kind="chevron" /><span className="rv-task-log-label">Live log</span>{lastText !== undefined && <code><VisibleText text={lastText} /></code>}</summary>{log.length === 0 ? <p className="rv-muted">No activity recorded yet.</p> : <div className="rv-live" role="log" aria-label="What Rovara is doing">{log.slice(-LIVE_LINES).map(line => <div key={line.seq}><b>{stamp(line.at)}</b> <VisibleText text={stageLineWords(stripTerminalEscapes(line.text ?? line.kind), line === last ? endedAs : undefined)} /></div>)}</div>}</details>
     {row.group === "run" && steer !== undefined && <details className="rv-task-steer" open={steer.kind === "unavailable" || undefined}><summary><TaskMark kind="chevron" /><span>Steer this task</span></summary><SteerBox steer={steer} label="task" /></details>}
     {events.isError && !plan.isError && <SectionError error={events.error} label="the build activity" retry={() => { void events.refetch(); }} />}
    </>)}
