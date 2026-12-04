@@ -418,15 +418,19 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
-/** Rows in the order the list shows them: "Needs you" puts anything waiting a day or more first, then the quickest decision (its estimate in minutes; none last), then the newest. */
+/**
+ * What a "Needs you" row asks of the person, most urgent first (G1204-97, -107): 0 is work that is held until they act (a decision, a question, a plan to review, a task that stopped), 1 is a pull request that is
+ * open for review or merge (nothing of Rovara's waits on it, and a teammate may be the one to act).
+ */
+const urgency = (row: WorkRow): number => (row.tone === "ok" ? 1 : 0);
+/** Rows in the order the list shows them: "Needs you" puts work that is held until the person acts first, then the pull requests open for review; within each, the one that started waiting most recently comes first (an old test task never sits above today's). */
 export function sortRows(rows: readonly WorkRow[]): WorkRow[] {
  const newest = (a: WorkRow, b: WorkRow) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
  return [...rows].sort((a, b) => {
   if (a.group !== b.group) return GROUPS.findIndex(entry => entry.group === a.group) - GROUPS.findIndex(entry => entry.group === b.group);
   if (a.group !== "you") return newest(a, b);
-  if (a.stale !== b.stale) return a.stale ? -1 : 1;
-  const am = a.minutes ?? Number.POSITIVE_INFINITY, bm = b.minutes ?? Number.POSITIVE_INFINITY;
-  return am !== bm ? am - bm : newest(a, b);
+  if (urgency(a) !== urgency(b)) return urgency(a) - urgency(b);
+  return Date.parse(b.waitingSince) - Date.parse(a.waitingSince) || newest(a, b);
  });
 }
 /** The list: every task as a row, ordered; finished work only from the last week, stopped work only from the last month. */

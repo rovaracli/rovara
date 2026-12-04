@@ -35,7 +35,7 @@ export function isQuietActivity(item: SessionActivityItem, context: QuietContext
   case "tool": {
    if (item.status !== "failed") return true;
    const result = item.result ?? "";
-   return isNotFoundMiss(item.name, result) || (!context.failedOps.has(item.operationId) && toolMisuse(result) !== undefined) || context.retried.has(activityKey(item));
+   return isNotFoundMiss(item.name, result, item.args) || (!context.failedOps.has(item.operationId) && toolMisuse(result) !== undefined) || context.retried.has(activityKey(item));
   }
   case "note": return isTechnicalNote(item.text) || isHashLine(item.text) || (!critic && foldedText(item, critic) !== undefined);
   default: return false;

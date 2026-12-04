@@ -43,8 +43,8 @@ const spentWords_ = (money: TaskMoneyV1 | undefined): string => {
  const words = taskMoneyWords(money);
  return words === "No spend yet" ? NOTHING_SPENT_WORDS : words;
 };
-/** Said for a Full task's limit until its planning is done. */
-export const LIMIT_AFTER_PLANNING_WORDS = "Limit set after planning";
+/** Said for a Full task's limit until its planning is done: the same phrase as the plan card's (G1204-99), because the limit is set at the one moment, when the person approves the plan. */
+export const LIMIT_AFTER_PLANNING_WORDS = "Limit set when you approve the plan";
 const PLANNING_STAGES: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE"]);
 /** Whether the task is a Full one that is still planning (before its plan is ready for review; once a plan card waits, the line says the limit is set when the plan is approved): a Quick task has no plan to approve, and a task with no workflow has none. */
 export const stillPlanning = (workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined } | undefined): boolean =>

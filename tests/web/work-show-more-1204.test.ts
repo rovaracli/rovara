@@ -63,12 +63,12 @@ it("shows 'Show more' when the answer has `next`, adds the next page's rows afte
  } finally { f.close(); }
 });
 
-it("never claims a total while there is more: counts read 3+ and the summary says more is available", async () => {
+it("never claims a total while there is more: counts read 3 or more and the summary says more is available", async () => {
  const f = mount({ "": { status: 200, body: { tasks: rows(1, 3), next: "cur-2" } } });
  try {
   await screen.findByRole("table", { name: "Work tasks" });
-  expect(screen.getByRole("button", { name: "All · 3+" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Finished · 3+" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "All · 3 or more" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Finished · 3 or more" })).toBeTruthy();
   expect(document.body.textContent).toContain("Showing 3 tasks, more available");
   expect(document.body.textContent).not.toContain("3 tasks shown");
  } finally { f.close(); }

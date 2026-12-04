@@ -14,7 +14,7 @@ import { EmptyState } from "../../design/EmptyState.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useWorkTasks } from "../../api/work.js";
 import { tasksAsking } from "./HomeQuestions.js";
-import { tasksUnread } from "../../api/needs-you.js";
+import { newestDecisionsFirst, tasksUnread } from "../../api/needs-you.js";
 
 /** The decisions could not be read: said plainly, with a way to try again. The older Home cards below still show. */
 function DecisionsError({ error, retry, showRetry = true }: { error: unknown; retry: () => void; showRetry?: boolean }) {
@@ -66,7 +66,7 @@ export function DecisionList({ decisions, label, extras }: { decisions: readonly
 export function NeedsYou({ showRetry = true }: { showRetry?: boolean }) {
  const decisions = useDecisions();
  if (decisions.isError) return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionsError error={decisions.error} retry={() => { void decisions.refetch(); }} showRetry={showRetry} /></section>;
- const pending = (decisions.data ?? []).filter(decision => decision.card.status === "pending");
+ const pending = newestDecisionsFirst((decisions.data ?? []).filter(decision => decision.card.status === "pending"));
  if (pending.length === 0) return null;
  return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionList decisions={pending} label="Decisions waiting for you" /></section>;
 }

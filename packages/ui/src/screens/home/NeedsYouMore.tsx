@@ -7,6 +7,7 @@ import type { ReadHomeCard } from "../../api/home.js";
 import { RelativeTime } from "../../design/RelativeTime.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { rowDetail, batchId } from "../work/WorkPreviewList.js";
+import { cutAtWord } from "../../text/title-words.js";
 
 /**
  * The rest of "Needs you": the tasks that ask for the person but have no card of their own above (a stopped or failed task, a spec to review, a pull request waiting to be reviewed and merged),
@@ -19,7 +20,7 @@ export function NeedsYouMore({ needs, homeCards }: { needs: NeedsYou; homeCards:
   {rows.map(row => <Paper component="li" key={row.id} withBorder p="md" bg="var(--rv-bg-raised)" data-task-id={row.id}>
    <Group justify="space-between" align="center" gap="md" wrap="wrap">
     <Box miw={0} flex="1 1 18rem">
-     <Text component="h2" fz="lg" fw={600} lh={1.5} lineClamp={2} title={visibleText(row.title)}><VisibleText text={row.title} /></Text>
+     <Text component="h2" fz="lg" fw={600} lh={1.5} lineClamp={2} title={visibleText(row.title)}><VisibleText text={cutAtWord(row.title)} /></Text>
      <Text size="sm" c="dimmed"><VisibleText text={rowDetail(row, many)} /></Text>
      <Text size="sm" c="dimmed"><RelativeTime at={row.waitingSince} /></Text>
     </Box>

@@ -12,6 +12,11 @@ export function startUpTo(quote: PreviewV2, path: "quick" | "full"): string | un
  if (plannedOnly(option)) return undefined;
  return one.state === "available" ? estimateWords(one.value.highMicros, one.value.highMicros).replace(/^about /u, "") : undefined;
 }
+/** A Full quote prices only its planning: the figure Start shows for it, as "$0.60" (the button says "Start, planning up to $0.60", so Full names a cost as Quick does, G1204-83). Undefined when the path has no planning-only figure. */
+export function startPlanningUpTo(quote: PreviewV2, path: "quick" | "full"): string | undefined {
+ const option = quote.options[path === "full" ? 1 : 0];
+ return plannedOnly(option) && option.range.state === "available" ? planningEstimateWords(option.range.value.highMicros / 1_000_000).replace(/^Planning: up to (?:about )?/u, "") : undefined;
+}
 const name = (path: PathQuote["path"]) => path === "QUICK" ? "Quick" : "Full";
 const scopes: Record<string, string> = { engine_task: "Task limit on this install", project_task: "Project task limit", engine_day: "Daily limit on this install", gateway_task: "AI task limit", project_month: "Project monthly limit", person_month: "Your monthly limit", company_month: "Company monthly limit", purpose_month: "Monthly limit for this kind of work" };
 const stages: Record<string, string> = { legacy_aggregate: "Base work", designReview: "Design review", secondReview: "Second review", eval: "Evaluation", plan: "Planning", build: "Building", review: "Review", test: "Testing" };
@@ -31,7 +36,7 @@ export function startHeldBack(quote: PreviewV2, path: "quick" | "full" | undefin
 const pathWords = (q: PathQuote | RestrictedPathQuote): string => !plannedOnly(q) ? range(q.range) : q.range.state === "available" ? planningEstimateWords(q.range.value.highMicros / 1_000_000) : "priced from the plan";
 export const quoteCostSummary = (quote: PreviewV2): string => quote.options.map(q => `${name(q.path)}: ${pathWords(q)}`).join("; ");
 /** The one sentence about the limit a task starts with, from the same quote as the estimate lines: a Quick task starts with a limit for the whole run, a Full task with one for planning (the rest is set from the plan). */
-export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": the task starts with a limit of " + amount(q.planningAllowanceMicros) + (q.path === "QUICK" ? " for the whole run." : " for planning. Once you approve the plan, its limit is set from the plan.");
+export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": the task starts with a limit of " + amount(q.planningAllowanceMicros) + (q.path === "QUICK" ? " for the whole run. That is about twice the highest estimate above, so the task has room if it runs long, and the task page shows this figure as its limit." : " for planning. Once you approve the plan, its limit is set from the plan.");
 /** A task limit and the path's up-to estimate, when the limit is the smaller (and is not $0, which blocks Start outright and says so itself). */
 export interface LimitBelowEstimate { limitMicros: number; upToMicros: number }
 /**
@@ -81,6 +86,7 @@ export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
    ? <div key={q.path} data-testid="start-planning-only"><p>{name(q.path)}: {pathWords(q)}.</p>{q.range.state === "available" && <p>{PLANNING_REST_LINE}</p>}</div>
    : <p key={q.path}>{name(q.path)}: {range(q.range)}.</p>)}
   <p>An estimate, not a charge.</p>
+  {quote.options.map(q => !("taskMaximumMicros" in q) && q.planningAllowanceMicros.state === "available" && <p key={q.path} data-testid="start-limit">{startingLimitWords(q)}</p>)}
   <details><summary>How this is worked out</summary>
    <p>No money is reserved. Spending is checked when work starts. Estimates may change; Quick may need Full. Computer costs are excluded.</p>
    {quote.options.map(q => "taskMaximumMicros" in q ? <div key={q.path}>
@@ -88,7 +94,6 @@ export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
     <p>{startBlock(q) ?? budgetWords(q)}</p>
    </div> : <div key={q.path}>
     <p>{name(q.path)}: {q.basis.kind === "default" ? "Default estimate" : "Based on past tasks"}; {q.basis.samples} past tasks; {q.basis.modelPriced ? "uses model prices" : "not model-priced"}.</p>
-    {q.planningAllowanceMicros.state === "available" && <p data-testid="start-limit">{startingLimitWords(q)}</p>}
     <p>{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value?.scope === "RESTRICTED" ? (startBlock(q) ?? budgetWords(q)) : <>{q.limitCoverage === "partial" ? "Some limits can only be checked when the task runs. " : "Known limits have been checked. "}{q.firstBindingLimit.state === "available" && q.firstBindingLimit.value !== null && q.firstBindingLimit.value.scope !== "RESTRICTED" ? `${scopes[q.firstBindingLimit.value.scope] ?? "Spending limit"}: ${limitWords(q.firstBindingLimit.value.availableMicros)} available; ${q.firstBindingLimit.value.appliesAt === "start" ? "checked when work starts" : q.firstBindingLimit.value.appliesAt === "task_total" ? "applies to the whole task" : "checked when the task runs"}${q.firstBindingLimit.value.blocked === true ? "; blocked" : q.firstBindingLimit.value.blocked === null ? "; amount needed is not known yet" : ""}.` : "The first limit that may stop work is unavailable."}</>}</p>
     <ul aria-label={`${name(q.path)} stages`}>{q.stages.map(s => <li key={s.stage}>{stages[s.stage] ?? "Work stage"}: {s.optional ? (s.included ? "optional, included" : "optional, excluded") : s.included ? "included" : "priced from the plan"}; {s.included || s.range.state === "available" ? range(s.range) : "priced once the plan exists"}. Model: {s.model.state === "available" ? s.model.value.modelId : "unavailable"}. Source: {s.source.state === "available" ? s.source.value.name : "unavailable"}. Price basis: {s.price.state === "available" ? s.price.value.version : "unavailable"}.</li>)}</ul>
    </div>)}

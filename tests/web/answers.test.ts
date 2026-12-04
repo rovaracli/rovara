@@ -443,7 +443,7 @@ describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the req
     expect(within(group).getByText("How should Rovara run it?")).toBeTruthy();
     expect(radio(/^Quick/u).checked).toBe(true);
     expect(radio(/^Full/u).checked).toBe(false);
-    expect(group.textContent).toContain("Rovara works straight from your request. Best for small, clear changes.");
+    expect(group.textContent).toContain("Rovara goes from your request to a short plan, with no separate spec, and waits for your approval before it builds. Best for small, clear changes.");
     expect(group.textContent).toContain("Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work.");
     f.close();
   });

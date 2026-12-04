@@ -34,10 +34,11 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
-  { name: "Home", label: unchecked && homeCount === 0 ? "Home, couldn't check what needs you" : `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
-  { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
-  // A read that failed for a passing reason (a slow or busy Code, as on a task page) keeps the link: Code saying it has no inbox, or refusing this person, removes it.
- ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", to: paths.inbox, icon: Inbox, count: unread }] : []),
+  // The two numbers count different things, and the tooltip says which (G1204-78): Home, what is waiting for the person's decision or action; Inbox, the updates they have not read.
+  { name: "Home", label: unchecked && homeCount === 0 ? "Home, couldn't check what needs you" : `Home, ${homeCount} waiting`, hint: `${homeCount} ${homeCount === 1 ? "thing is" : "things are"} waiting for you`, to: paths.home, icon: House, count: homeCount },
+  { name: "Work", label: "Work", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
+  // The link stays while the badge read is on its way and when it failed for a passing reason (a slow or busy Code, as on a task page): only Code saying it has no inbox, or refusing this person, removes it, so the menu does not change under the person's hand (G1204-77).
+ ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", hint: inbox.data?.available === true ? `${unread} unread ${unread === 1 ? "update" : "updates"}` : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}
@@ -48,10 +49,9 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
    <Stack gap="md">
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
-      aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
+      aria-label={item.label} {...(item.hint === undefined ? {} : { title: item.hint })} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
       rightSection={item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
-     {inbox.isLoading && <Box mih={34} aria-hidden="true" />}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">

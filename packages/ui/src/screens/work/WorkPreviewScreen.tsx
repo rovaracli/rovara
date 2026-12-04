@@ -33,6 +33,9 @@ const isRunning = (row: WorkRow) => row.group === "run" && row.task.detailUnread
 const isWaiting = (row: WorkRow) => row.task.queueLine !== undefined && row.task.status === "STARTING";
 const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
 
+/** A tab's count. While Code has more tasks than are loaded no count is the total: "33 or more" says so in words ("33+" read oddly, and "0+" said nothing), and a tab with none loaded shows no number (G1204-97). */
+export const tabCount = (loaded: number, more: boolean): string | undefined => !more ? String(loaded) : loaded === 0 ? undefined : `${String(loaded)} or more`;
+
 /**
  * Work (boards 2c and 2f): every task in one table, the selected task as a short peek beside it, and on a phone the full-width view with Back. After the list loads the
  * first task is selected. The selection is in the address (`?task=`), so a link opens the same task. Loading, could-not-load and empty are said in the list; a route Code
@@ -77,7 +80,7 @@ function WorkPreviewContent() {
  const routeUnavailable = error instanceof ApiError && error.status === 501 && error.code === "NOT_ON_CODE_YET" && error.message === NOT_AVAILABLE_YET;
  // A count is shown only from a current read; a failed or loading list has none.
  const counted = tasksFresh && decisionsFresh && inbox.isSuccess && inbox.failureCount === 0;
- const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? String(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0)) + (hasMore ? "+" : "") : undefined }));
+ const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? tabCount(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0), hasMore) : undefined }));
  const updated = tasksFresh && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const shown = visible.length + visibleBatches.length, all = rows.length + batches.length;
  const summary = [counted ? (hasMore ? (shown === all ? `Showing ${String(all)} ${all === 1 ? "task" : "tasks"}, more available` : `${String(shown)} of ${String(all)} loaded tasks shown, more available`) : shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");

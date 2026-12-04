@@ -18,9 +18,16 @@ export function criticOperations(items: readonly SessionActivityItem[]): Readonl
 }
 
 const LOOKUP_TOOLS: ReadonlySet<string> = new Set(["read", "ls", "find", "grep"]);
+const SHELL_TOOLS: ReadonlySet<string> = new Set(["bash", "shell", "sh", "exec", "run_command", "terminal"]);
 const MISSING = /\b(?:not found|no such file|ENOENT|does not exist|cannot find)\b/iu;
+/**
+ * The agent's shell used only to look: one read-only command (cat, ls, head, grep, find, stat, test ...) that found nothing is the agent exploring the project, not a failure of the task (G1204-98). Code sends the result as it
+ * came, so Cloud decides how it reads. A command that builds, runs or changes something, or chains several, is still a real failure.
+ */
+const LOOKUP_COMMAND = /"(?:command|cmd|script)"\s*:\s*"\s*(?:cat|ls|head|tail|grep|rg|find|stat|test|wc|file|readlink|\[)\b(?:(?!&&|;|\\n)[^"])*"/u;
+const lookingCommand = (tool: string, args: string): boolean => SHELL_TOOLS.has(tool.trim().toLowerCase()) && LOOKUP_COMMAND.test(args);
 /** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
-export const isNotFoundMiss = (tool: string, result: string): boolean => INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result));
+export const isNotFoundMiss = (tool: string, result: string, args = ""): boolean => INTERNAL_PATH.test(result) || ((LOOKUP_TOOLS.has(tool.trim().toLowerCase()) || lookingCommand(tool, args)) && MISSING.test(result));
 const UNKNOWN_TOOL = /^\s*(?:Error:\s*)?Tool\s+\S+\s+not found\b/iu;
 const BAD_ARGUMENTS = /\bvalidation failed\b|\bvalidation error\b|\binvalid (?:arguments|parameters|input)\b/iu;
 /**
