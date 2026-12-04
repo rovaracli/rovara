@@ -1,9 +1,10 @@
 // A short per-person memory of Code's task-list answer, and the one bound on per-task fan-out (beta slow-diagnosis 2026-12-04).
 // Home, Work and the sidebar open together and each asked Code for the same list, which is Code's slowest read, so they now share one upstream call.
-// Safety: an entry is keyed by the company AND the person (both from Code's own access check on the signed-in session); a session that names either
-// is not cached at all, so an answer is never handed to anyone else. An entry lives TASK_LIST_TTL_MS. Any write Cloud sends to Code through its client
+// Safety: an entry is keyed by the company AND the person (both from Code's own access check on the signed-in session) AND the login itself (a digest of its csrf token), so
+// one login's failure (an ended sign-in) is never handed to the same person's other login; a session that names any of the three is not cached at all, so an answer is never handed to anyone else. An entry lives TASK_LIST_TTL_MS. Any write Cloud sends to Code through its client
 // (approve, close, stop, steer, ...) clears every entry and drops any read that was in flight, so a read that began before the write cannot put its older
 // answer back. Another Cloud instance does not see this write: its entry is at most TASK_LIST_TTL_MS old.
+import { createHash } from "node:crypto";
 import type { CodeSession } from "./sessions.js";
 
 /** How long a list answer is shared (the owner's 10 to 15 s). */
@@ -49,14 +50,15 @@ export class TaskListCache {
   }
 }
 
-/** The key for one person's read of `path`, or undefined (never cached) when the session does not name both its company and its person. */
-export function taskListKey(session: Pick<CodeSession, "access">, path: string): string | undefined {
-  const { companyId, developerId } = session.access as { companyId?: unknown; developerId?: unknown };
-  return typeof companyId === "string" && companyId !== "" && typeof developerId === "string" && developerId !== "" ? JSON.stringify([companyId, developerId, path]) : undefined;
+/** The key for one login's read of `path`, or undefined (never cached) when the session does not name its company, its person and its login. */
+export function taskListKey(session: Pick<CodeSession, "access" | "csrf">, path: string): string | undefined {
+  const { companyId, developerId } = (session.access ?? {}) as { companyId?: unknown; developerId?: unknown };
+  const login = typeof session.csrf === "string" && session.csrf !== "" ? createHash("sha256").update(session.csrf).digest("hex").slice(0, 32) : undefined;
+  return typeof companyId === "string" && companyId !== "" && typeof developerId === "string" && developerId !== "" && login !== undefined ? JSON.stringify([companyId, developerId, login, path]) : undefined;
 }
 
 /** `load()` through the client's cache when the client has one and the session may use it; otherwise just `load()`. */
-export function cachedTaskList<T>(client: { taskLists?: TaskListCache }, session: Pick<CodeSession, "access">, path: string, load: () => Promise<T>): Promise<T> {
+export function cachedTaskList<T>(client: { taskLists?: TaskListCache }, session: Pick<CodeSession, "access" | "csrf">, path: string, load: () => Promise<T>): Promise<T> {
   const key = taskListKey(session, path);
   return client.taskLists === undefined || key === undefined ? load() : client.taskLists.read(key, load);
 }

@@ -353,7 +353,14 @@ export function useWorkReads() {
   const api = createReadClient(host);
   const taskPath = (id: string) => "/v1/app/tasks/" + encodeURIComponent(id);
   return {
-   tasks: () => api.get("/v1/app/sessions", { parse: readTaskList }),
+   /** The person's newest tasks for a one-off lookup (a task action looking one up by id): the first page and, when Cloud has more, the next one (100 at most, as before paging), each task once. The Work page itself reads one page (`tasksPage`). */
+   tasks: async (): Promise<ReadTask[]> => {
+    const first = await api.get("/v1/app/sessions", { parse: readTaskPage });
+    if (first.next === undefined) return first.tasks;
+    const second = await api.get("/v1/app/sessions?cursor=" + encodeURIComponent(first.next), { parse: readTaskPage });
+    const seen = new Set(first.tasks.map(task => task.taskId));
+    return [...first.tasks, ...second.tasks.filter(task => !seen.has(task.taskId))];
+   },
    /** One page of the person's tasks: the first (no cursor) or the one after Cloud's `next`. */
    tasksPage: (cursor?: string) => api.get(cursor === undefined ? "/v1/app/sessions" : "/v1/app/sessions?cursor=" + encodeURIComponent(cursor), { parse: readTaskPage }),
    /** The tasks the person was added to (Cloud asks Code; an older Code that does not serve it answers an empty list). */

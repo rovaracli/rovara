@@ -41,17 +41,17 @@ function setUp(code: Code, sessions = 0) {
   const work = new LocalWorkSessionStore();
   const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "", fetch: fetchImpl, busyBackoffMs: () => 0 });
   const handler = createCloudHandler({ client, store, work, origin: ORIGIN, org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: true, log: () => undefined, now: () => new Date(NOW) });
-  const signIn = async (who: "ada" | "sam", companyId: string | null = CO_A) => {
+  const signIn = async (who: "ada" | "sam", companyId: string | null = CO_A, login = "csrf") => {
     const developerId = who === "ada" ? ADA : SAM;
-    const token = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ sub: who, iat: NOW / 1000, exp: NOW / 1000 + 3600, jti: `${who}-${String(companyId)}` })}.c2ln`;
+    const token = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ sub: who, iat: NOW / 1000, exp: NOW / 1000 + 3600, jti: `${who}-${String(companyId)}-${login}` })}.c2ln`;
     people.set(token, who);
     for (let n = 1; n <= sessions; n += 1) if (who === "ada" && await work.get(sid(n)) === undefined) {
       const record: WorkSession = { sessionId: sid(n), taskId: uuid(n), project: "payments", startedBy: { developerId: ADA, name: "Ada" }, owner: { developerId: ADA, name: "Ada" }, createdAt: "2026-12-04T10:00:00.000Z", revision: 1 };
       await work.put(record);
     }
     const access: CodeSession["access"] = { developerId, displayName: who, administrator: false, ...(companyId === null ? {} : { companyId, companyRole: "owner" }), projects: [{ name: "payments", access: "developer" }], notices: [] };
-    await store.create(`cookie-${token}`, { accessToken: token, refreshToken: `r-${who}`, csrf: "csrf", signedInAt: new Date(NOW).toISOString(), access });
-    return { cookie: `rovara_cloud_session=cookie-${token}`, "x-rovara-csrf": "csrf", origin: ORIGIN };
+    await store.create(`cookie-${token}`, { accessToken: token, refreshToken: `r-${who}`, csrf: login, signedInAt: new Date(NOW).toISOString(), access });
+    return { cookie: `rovara_cloud_session=cookie-${token}`, "x-rovara-csrf": login, origin: ORIGIN };
   };
   const send = async (method: string, target: string, headers: Record<string, string>, body?: unknown) => {
     const url = new URL(target, "http://127.0.0.1:8787");
@@ -124,16 +124,30 @@ describe("one upstream list call is shared (item 4)", () => {
   });
 
   it("never shares across companies for the same person id, and does not cache a sign-in that names no company", async () => {
-    const key = (companyId: string | undefined, developerId: string | undefined, path = "/v1/dev/tasks?detail=1&limit=50") => taskListKey({ access: { companyId, developerId } as never }, path);
+    const key = (companyId: string | undefined, developerId: string | undefined, path = "/v1/dev/tasks?detail=1&limit=50", ...login: [string | undefined] | []) => taskListKey({ access: { companyId, developerId } as never, csrf: (login.length === 0 ? "csrf" : login[0]) as never }, path);
     expect(key(CO_A, ADA)).not.toBe(key(CO_B, ADA));
     expect(key(CO_A, ADA)).not.toBe(key(CO_A, SAM));
     expect(key(CO_A, ADA)).not.toBe(key(CO_A, ADA, "/v1/dev/tasks?detail=1&limit=50&cursor=x"));
     expect(key(undefined, ADA)).toBeUndefined();
     expect(key(CO_A, undefined)).toBeUndefined();
+    // Nor one that names no login: the entry is for one login of one person, so another login's failure is never handed on.
+    expect(key(CO_A, ADA, undefined, undefined)).toBeUndefined();
+    expect(key(CO_A, ADA, undefined, "")).toBeUndefined();
+    expect(key(CO_A, ADA, undefined, "one")).not.toBe(key(CO_A, ADA, undefined, "two"));
+    expect(key(CO_A, ADA, undefined, "one")).not.toContain("one");
     const w = setUp(codeOf([row(1)]));
     const nobody = await w.signIn("ada", null);
     await w.send("GET", "/v1/web/sessions", nobody);
     await w.send("GET", "/v1/web/sessions", nobody);
+    expect(w.lists()).toHaveLength(2);
+  });
+
+  it("two logins of the same person do not share an entry or a failure (one login's ended sign-in is not the other's)", async () => {
+    const w = setUp(codeOf([row(1)]));
+    const first = await w.signIn("ada");
+    const second = await w.signIn("ada", CO_A, "other-login");
+    await w.send("GET", "/v1/web/sessions", first);
+    await w.send("GET", "/v1/web/sessions", second);
     expect(w.lists()).toHaveLength(2);
   });
 

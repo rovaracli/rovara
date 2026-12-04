@@ -114,3 +114,18 @@ it("when the first page's tasks change the extra pages are dropped, so a task is
   expect(await screen.findByRole("button", { name: "Show more" })).toBeTruthy();
  } finally { f.close(); }
 });
+
+it("a one-off lookup by id (a task action) still sees the second page: the first page, then Cloud's `next`, each task once", async () => {
+ const f = mount({ "": { status: 200, body: { tasks: rows(1, 3), next: "cur-2" } }, "cur-2": { status: 200, body: { tasks: rows(3, 5), next: "cur-3" } }, "cur-3": { status: 200, body: { tasks: rows(6, 6) } } });
+ try {
+  const { renderHook } = await import("@testing-library/react");
+  const { useWorkReads } = await import("../../packages/ui/src/api/work-read.js");
+  const hook = renderHook(() => useWorkReads(), { wrapper: ({ children }) => h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: f.query, children }) }) });
+  await screen.findByRole("table", { name: "Work tasks" });
+  const before = f.asked.length;
+  const found = await hook.result.current.tasks();
+  expect(found.map(row => row.taskId)).toEqual([1, 2, 3, 4, 5].map(id));
+  expect(f.asked.slice(before)).toEqual(["", "cur-2"]);
+  hook.unmount();
+ } finally { f.close(); }
+});
