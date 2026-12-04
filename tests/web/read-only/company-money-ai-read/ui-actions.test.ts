@@ -68,7 +68,7 @@ it.each(['company', 'learning', 'step'] as const)('%s model uses the live save o
  // LAYOUT-COUPLED: the model choices are in the "Change a model" dialog opened from the section header; the company Save is labelled "Save company model".
  fireEvent.click(await screen.findByRole('button', { name: 'Change a model' }));
  await screen.findByLabelText('Company model');
- fireEvent.change(await screen.findByLabelText(action === 'company' ? 'Company model' : action === 'learning' ? 'Learning model' : 'Coding'), { target: { value: 'other-model' } });
+ fireEvent.change(await screen.findByLabelText(action === 'company' ? 'Company model' : action === 'learning' ? 'Learning model' : 'Build'), { target: { value: 'other-model' } });
  if (action !== 'step') { const button = screen.getByRole('button', { name: action === 'company' ? 'Save company model' : 'Save learning model' }); fireEvent.click(button); fireEvent.click(button); }
  await waitFor(() => expect(writes(f.requests)).toHaveLength(1));
  expect(writes(f.requests)[0]).toMatchObject({ method: action === 'step' ? 'POST' : 'PUT', path: `/v1/app/org/${action === 'step' ? 'agent-models' : action === 'company' ? 'engine-model' : 'learning-model'}`, body: action === 'step' ? { action: 'set', stage: 'build', model: 'other-model', expectedRevision: 3 } : { model: 'other-model' } });

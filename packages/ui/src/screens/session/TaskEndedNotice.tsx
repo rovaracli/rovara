@@ -96,7 +96,7 @@ function LimitStopNotice({ stop }: { stop: LimitStop }) {
   <Text size="sm" mt={4}>{RAISE_LIMIT_WORDS}{stop.project === undefined ? "Settings" : <Link to={paths.project(stop.project) + "?tab=settings"}>Settings</Link>}.</Text>
   <Group mt="xs" gap="xs">
    <Button variant="primary" onClick={() => { void navigate(paths.newSession(stop.project === undefined ? {} : { project: stop.project })); }}>Start again</Button>
-   {close !== undefined && <Button variant="secondary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
+   {close !== undefined && <Button variant="secondary" disabled={close.disabled} {...(close.disabled && close.why !== undefined ? { lockedReason: close.why } : {})} onClick={close.onSelect}>Close task</Button>}
   </Group>
  </Alert>;
 }

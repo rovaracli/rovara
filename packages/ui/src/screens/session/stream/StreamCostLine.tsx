@@ -30,7 +30,9 @@ export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate 
  // While a Full task is still planning, the number Rovara holds is not the limit the task will work under, so the line says when the limit is set and never shows that number.
  const limitPart = planning ? LIMIT_AFTER_PLANNING_WORDS : limit === undefined ? undefined : planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS;
  const parts = [limitStopped ? aboutSpentWords(spentWords_(money)) : spentWords_(money), ...(limitPart === undefined ? [] : [limitPart])];
- return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
+ // "Cost updating…" and "Cost unavailable" already begin with the word, so the label is not put before them.
+ const lead = /^cost\b/iu.test(parts[0]!) ? "" : "Cost: ";
+ return lead + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
 /** What the line says while Code has not measured the spend. Code says "not measured" whenever it cannot prove nothing was spent (usage not booked yet, a total that moved during the read, an unreadable receipt), so it is never told as $0. */
 export const SPEND_UPDATING_WORDS = "Cost updating…";

@@ -36,6 +36,28 @@ async function openSpending() {
  const dialog = await screen.findByRole('dialog');
  return { dialog, limit: await within(dialog).findByLabelText<HTMLInputElement>(/Company monthly limit/u) };
 }
+describe('Unavailable steps on the AI and spending page', () => {
+ const refusedModels = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'security_review'].map(stage => ({ stage, setting: null, effective: null, refused: true })) } };
+ it('says what is wrong in plain words, with How we work step names, and offers a way to choose a model', async () => {
+  spendingPage({ agentModels: refusedModels });
+  const table = await screen.findByRole('table', { name: 'Effective step models' });
+  await waitFor(() => expect(within(table).getAllByText(/Unavailable: no model your AI source offers can run this step/u).length).toBeGreaterThan(0));
+  for (const name of ['Understand', 'Plan', 'Security review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
+  expect(within(table).getAllByRole('button', { name: 'Choose a model' }).length).toBe(3);
+ });
+ it('says in each row of a group of steps which step shares its model (Understand with Plan, Code review with Security review)', async () => {
+  const served = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'plan_check', 'code_review', 'security_review'].map(stage => ({ stage, setting: null, refused: false, effective: { model: 'fixture-model', companyDefault: true } })) } };
+  spendingPage({ agentModels: served });
+  const table = await screen.findByRole('table', { name: 'Effective step models' });
+  await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(4));
+  const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '').find(text => text.includes('Also used for')) ?? '';
+  expect(rowOf('Understand')).toContain('Also used for Plan');
+  expect(rowOf('Plan')).toContain('Also used for Understand');
+  expect(rowOf('Code review')).toContain('Also used for Security review');
+  expect(rowOf('Security review')).toContain('Also used for Code review');
+  expect(within(table).queryAllByText(/Plan check.*Also used for/u)).toEqual([]);
+ });
+});
 describe('Change spending (the monthly limit and who pays)', () => {
  it('shows Loading while the dialog reads its settings', async () => {
   let finish: ((answer: ApiResponse) => void) | undefined;
@@ -70,10 +92,35 @@ describe('Change spending (the monthly limit and who pays)', () => {
   const sent = writes(f.requests)[0]!;
   expect(sent.method).toBe('PUT'); expect(sent.path).toBe('/v1/app/org/settings');
   expect(sent.body).toMatchObject({ expectedVersion: 1, settings: { budgets: { companyMonthlyUsdMicros: 600_000_000 } } });
-  expect(await screen.findByText(/Company monthly limit: \$600/u)).toBeTruthy();
+  // A save closes the dialog and the page behind it shows the new limit without a reload.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const section = await screen.findByRole('region', { name: 'Spending' });
+  expect(await within(section).findByText('$600.00')).toBeTruthy();
   expect(writes(f.requests)).toHaveLength(1);
  });
- it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
+ it('the own-source choices sit under Who pays, above the monthly limit, and Save is in a footer pinned outside the scrolling body', async () => {
+  spendingPage();
+  const { dialog, limit } = await openSpending();
+  const save = within(dialog).getByRole('button', { name: 'Save' });
+  const footer = save.closest('[data-spend="footer"]')!;
+  const body = dialog.querySelector('[data-spend="body"]')!;
+  expect(footer).not.toBeNull(); expect(body.contains(footer)).toBe(false);
+  expect(body.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const own = within(dialog).getByTestId('ai-spend-own-choices');
+  expect(body.contains(own)).toBe(true);
+  // Order inside the body: the radios, then the own-source choices, then the monthly limit.
+  const radio = within(dialog).getByTestId('ai-spend-own');
+  expect(radio.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(own.compareDocumentPosition(limit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);
+  expect(within(dialog).queryByTestId('ai-spend-own-choices')).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
+  expect(save.closest('[data-spend="footer"]')).toBe(footer);
+  fireEvent.click(within(dialog).getByTestId('ai-spend-own').querySelector('input')!);
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBe(save);
+  expect(body.contains(within(dialog).getByTestId('ai-spend-own-choices'))).toBe(true);
+ });
+it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
   const f = spendingPage();
   const { dialog } = await openSpending();
   fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);

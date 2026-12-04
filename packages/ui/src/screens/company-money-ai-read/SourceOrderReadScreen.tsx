@@ -16,7 +16,7 @@ export function SourceOrderReadScreen() {
   <ReadState read={read} label="Source order">{data => <>
    <Note title="What the order does">For each AI call, Rovara uses the first source in this list that offers the model the step needs. It does not fall through to the next source when a call fails: a failed call pauses the task and says why. Connected means a source is connected, not that its calls have been tested.</Note>
    <Card title={data.order.length === 0 ? 'Saved order' : data.revision === undefined ? 'Saved now' : `Saved now, version ${String(data.revision)}`} label="AI source order">
-    {data.order.length === 0 ? <EmptyOrderLine status={sourceStatus(data)} unservedText="No saved order yet." /> : <SourceOrderRows order={data.order} sources={data.sources} />}
+    {data.order.length === 0 ? <EmptyOrderLine status={sourceStatus(data)} sources={data.sources} unservedText="No saved order yet." /> : <SourceOrderRows order={data.order} sources={data.sources} />}
     <p className="g2-note">Only your company&apos;s owners and admins can change the order.</p>
    </Card>
    <Section title="What this order means now">

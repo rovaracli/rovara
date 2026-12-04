@@ -44,7 +44,7 @@ it("groups tasks by who owns the next move, in fixed words", () => {
 });
 it("puts a task with no card but a stopped workflow under Needs you, and a queued one in the queue", () => {
   const rows = rowsOf([task(ID.checks, "Stopped one", { status: "FAILED" }, "IMPLEMENT", "BLOCKED"), task(ID.running, "Queued one", { status: "STARTING", workflow: undefined })], []);
-  expect(rows[0]).toMatchObject({ group: "you", need: "Stopped", tone: "bad" });
+  expect(rows[0]).toMatchObject({ group: "you", need: "Failed", tone: "bad" });
   expect(rows[1]).toMatchObject({ group: "run", line: "Starting", tone: "idle" });
   expect(stepOf(readTaskList({ tasks: [task(ID.running, "x", { workflow: undefined, status: "SUCCEEDED" })] })[0]!)).toBe("proof");
 });

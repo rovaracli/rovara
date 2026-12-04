@@ -60,7 +60,7 @@ it("F1/R1: failed project-site evidence mounts the unavailable view and hides bl
  await screen.findByText("Approved-address details unavailable");expect(screen.queryByText("A setup run recorded a blocked address")).toBeNull();f.close();
 });
 it("F1/R6g: restores only this identity's unsent draft and never sends it on arrival", async () => {
- const f = mount(sessionFixture(), true);fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ const f = mount(sessionFixture(), true);fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  await screen.findByRole("region", { name: "Task draft" });expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }).value).toBe("Retained unsent note");
  expect(f.request.mock.calls.filter(([r]) => r.path.endsWith("/messages") && r.method === "POST")).toHaveLength(0);f.close();
 });
@@ -91,7 +91,7 @@ it("B2/R6d: inline steer refuses to dispatch when its frozen request cannot be p
 
 it("B3/R2/R3: definitive conversation refusal clears only its frozen request, keeps text and shows latest authority", async () => {
  const f = mount(workspaceFixture({}, { workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state: "RUNNING" } }), false, { commentRefusal: true });
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));const input = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });fireEvent.change(input, { target: { value: "Retain this comment" } });fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));const input = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });fireEvent.change(input, { target: { value: "Retain this comment" } });fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
  const refusal = await within(await screen.findByRole("dialog")).findByRole("alert");expect(refusal.textContent).toContain("Conversation messages are refused");expect(refusal.textContent).toContain("latest session read no longer allows");
  expect(screen.getByRole("region", { name: "Task draft" }).textContent).toContain("Retain this comment");expect(screen.getByRole("region", { name: "Task draft" }).textContent).toContain("Not sent");
  expect(f.request.mock.calls.filter(([request]) => request.method === "POST" && request.path.endsWith("/messages"))).toHaveLength(1);f.close();

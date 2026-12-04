@@ -124,10 +124,10 @@ test("the admin AI page: Change spending saves the limit with one write and the 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Company monthly limit/).fill("750");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog.getByTestId("ai-spend-saved")).toContainText("Company monthly limit: $750");
+  // A save closes the dialog and the section behind it shows the new limit, with no reload.
+  await expect(dialog).toBeHidden();
   expect(writes.map(write => write.path)).toEqual(["/v1/web/org/settings"]);
   expect(writes[0]?.body).toMatchObject({ expectedVersion: 0, settings: { budgets: { companyMonthlyUsdMicros: 750_000_000 } } });
-  await page.keyboard.press("Escape");
   await expect(section).toContainText("$750");
 });
 

@@ -10,6 +10,7 @@ import { StatusDot, ToneDot } from "../design/StatusDot.js";
 import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
+import { ApiError } from "../api/errors.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
@@ -26,11 +27,14 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
  const homeCount = home.data?.total ?? nav.homeCount ?? 0;
  const unread = inbox.data?.unread ?? 0;
+ // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
+ const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
   { name: "Home", label: `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
-  ...(inbox.data?.available === true ? [{ name: "Inbox", label: `Inbox, ${unread} unread`, to: paths.inbox, icon: Inbox, count: unread }] : []),
+  // A read that failed for a passing reason (a slow or busy Code, as on a task page) keeps the link: Code saying it has no inbox, or refusing this person, removes it.
+ ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}

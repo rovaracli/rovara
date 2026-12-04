@@ -108,7 +108,7 @@ function AiSpendScope({ role, developerId, orgId, company, onSaved, onContinue, 
    ? <Form orgId={orgId} developerId={developerId} role={role} model={model.data} source={source.data} settings={settings.data} setNotice={setNotice} onSaved={async confirmed => {
     const persisted = await reload();
     if (active() && !persisted) setNotice({ ok: false, check: true, text: "Rovara didn't confirm this yet. Couldn't re-read AI and spending. Check the current settings before saving again." });
-    if (active() && confirmed && persisted?.ready) onSaved?.();
+    if (active() && confirmed && persisted !== undefined && (persisted.ready || spending)) onSaved?.();
     return persisted;
    }} ready={ready} onContinue={onContinue} compact={compact} spending={spending} />
    : <>
@@ -205,6 +205,8 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
    await query.invalidateQueries({ queryKey: ["step-models", orgId, developerId, role] });
    if (!active()) return;
    const next = await onSaved(!resetModel && !pending);
+   // The AI and spending page reads who pays, the limit and the step models under its own keys: re-read them so the saved change shows without a reload.
+   void query.invalidateQueries({ queryKey: ["company-money-ai-read", orgId, developerId] });
    if (active() && next) {
     setNotice({ ok: true, text: `${pending ? `${W.pending} ` : ""}${observedSettings(next)}`, reads: next });
     setLoaded(next); setPicked(initialPick(next.model)); setModelInteracted(false);
@@ -223,12 +225,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   } finally { if (active()) setBusy(false); }
  }
 
- // The who-pays choice: one block, drawn inside the company connections in setup and on its own in G2's "Change spending" dialog.
- const payer = <>
-  {source.sourceIsDefault && source.effectiveSource === "rovara" && <p data-testid="ai-spend-default">{W.defaultNote}.{!spending && <> <Link to="/app/admin/ai-spending#ai-connections">Change</Link></>}</p>}
-  <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
-   <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
-   <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
+ const ownChoices = <>
    {displayChoice === "own" && <div className="rv-ai-spend-own" data-testid="ai-spend-own-choices">
     {displayOwn !== "anthropic_key" && displayOwn !== "bedrock_byo" && !(displayOwn === "openai_key" && source.listed.includes("openai_key")) ? <p data-testid="ai-spend-source-read-only">Saved source: <b>{sourceLabel(displayOwn)}</b>. {spending ? "Change it with Connect company AI or Change order on this page." : <Link className="rv-admin-b1-link" to="#ai-connections">{W.manageSource}</Link>}</p> : <>
      <p><label><input type="radio" name="ai-spend-own" value="anthropic_key" checked={displayOwn === "anthropic_key"} disabled={!source.available.anthropic_key} onChange={() => { setSourceInteracted(true); setChoice("own"); setOwn("anthropic_key"); }} /> {W.anthropic}{source.anthropicKeyConnected === false && <> <span data-testid="ai-spend-no-key">(not connected yet)</span></>}</label></p>
@@ -238,11 +235,26 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
      {displayOwn === "anthropic_key" && source.anthropicKeyConnected !== true && <p>{spending ? <span data-testid="ai-spend-connect">{W.connectAnthropic} with Connect company AI on this page</span> : <Link className="rv-admin-b1-link" to="#ai-connections" data-testid="ai-spend-connect">{W.connectAnthropic}</Link>}, then come back here.</p>}
     </>}
    </div>}
+ </>;
+ // The who-pays choice: one block, drawn inside the company connections in setup and on its own in G2's "Change spending" dialog.
+ const payer = <>
+  {source.sourceIsDefault && source.effectiveSource === "rovara" && <p data-testid="ai-spend-default">{W.defaultNote}.{!spending && <> <Link to="/app/admin/ai-spending#ai-connections">Change</Link></>}</p>}
+  <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
+   <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
+   <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
+   {ownChoices}
   </fieldset>
  </>;
+ const limit = !compact && <section className="rv-ai-spend-limit" aria-label="Monthly limit"><h2>Monthly limit</h2>
+  <TextField label={W.limit} hint={W.limitHint} inputMode="decimal" value={cap} onChange={event => setCap(event.target.value)} disabled={busy} {...(capUsd === undefined || capUsd === 0 ? { error: W.badLimit } : {})} />
+  </section>;
+ const actions = !compact && <div className="rv-ai-spend-actions">
+  <Button variant="primary" busy={busy} disabled={capUsd === undefined || capUsd === 0 || !sourceUsable || (saveModel && (!model.canChange || (picked !== DEFAULT_MODEL && !model.offered.includes(picked))))} onClick={() => { void save(); }}>Save</Button>
+  {onContinue && <Button data-testid="onboard-continue-repos" disabled={busy || !ready || sourceChanged || modelChanged || capUsd !== savedCap} onClick={onContinue}>Continue to pick repos</Button>}
+  </div>;
  return <>
   {!compact && !spending && <CompanyAiConnections>{payer}</CompanyAiConnections>}
-  {spending && payer}
+  {spending && <div data-spend="body">{payer}{limit}</div>}
   {!spending && <StepModelsCard orgId={orgId} developerId={developerId} role={role} compact={compact} companyModel={<>
   {!compact && <p><VisibleText text={model.source === "install" ? defaultModelText(model.model) : `Your choice: ${model.model ?? "unavailable"}`} /></p>}
   {model.model !== null && !model.offered.includes(model.model) && <p role="status">{names(model.model)} is no longer offered for this work. Choose another model.</p>}
@@ -256,12 +268,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
    {model.source === "company" && model.canChange && <Button disabled={busy} onClick={() => { void save(true); }}>{BACK_TO_DEFAULT}</Button>}
   </p> : model.source === "company" && model.canChange && <Button disabled={busy} onClick={() => { void save(true); }}>{BACK_TO_DEFAULT}</Button>}
   </>} />}
-  {!compact && <section className="rv-ai-spend-limit" aria-label="Monthly limit"><h2>Monthly limit</h2>
-  <TextField label={W.limit} hint={W.limitHint} inputMode="decimal" value={cap} onChange={event => setCap(event.target.value)} disabled={busy} {...(capUsd === undefined || capUsd === 0 ? { error: W.badLimit } : {})} />
-  </section>}
-  {!compact && <div className="rv-ai-spend-actions">
-  <Button variant="primary" busy={busy} disabled={capUsd === undefined || capUsd === 0 || !sourceUsable || (saveModel && (!model.canChange || (picked !== DEFAULT_MODEL && !model.offered.includes(picked))))} onClick={() => { void save(); }}>Save</Button>
-  {onContinue && <Button data-testid="onboard-continue-repos" disabled={busy || !ready || sourceChanged || modelChanged || capUsd !== savedCap} onClick={onContinue}>Continue to pick repos</Button>}
-  </div>}
+  {!spending && limit}
+  {spending ? <div data-spend="footer">{actions}</div> : actions}
  </>;
 }

@@ -34,10 +34,11 @@ export interface PlanDecisionViewProps {
 
 /** Cloud's plan approval view. Decision handlers and evidence digest policy remain in the caller-owned action slot. */
 export function PlanDecisionView({ taskTitle, plan, state, decisionSlot, onRetry, slackReturnTo, ended = false, notWrittenLine = PLAN_NOT_YET_LINE }: PlanDecisionViewProps) {
- const mayShowDecision = state === "read-required" || state === "ready";
+ const mayShowDecision = state === "read-required" || state === "ready", decisionWaiting = state !== "failed" && state !== "not-written";
  return <article className="rv-task-plan-view" aria-label="Plan decision">
   <header className="rv-pane-head">
-   <p className="rv-eyebrow">{slackReturnTo !== undefined && <><a href={slackReturnTo}>Back to Slack</a> · </>}Plan decision</p>
+   {/* "Plan decision" names a decision waiting for the person: with no plan to decide on (not written yet, unreadable) the header would promise one. */}
+   {(slackReturnTo !== undefined || decisionWaiting) && <p className="rv-eyebrow">{slackReturnTo !== undefined && <><a href={slackReturnTo}>Back to Slack</a>{decisionWaiting && " · "}</>}{decisionWaiting && "Plan decision"}</p>}
    <h2><VisibleText text={taskTitle} /></h2>
    <div className="rv-section-head"><h3>{state === "failed" || state === "not-written" ? "Plan" : "Plan v" + String(plan?.version ?? "?")}</h3>{state !== "failed" && state !== "not-written" && <span>Current revision</span>}</div>
   </header>

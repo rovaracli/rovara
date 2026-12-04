@@ -37,7 +37,7 @@ it.each([200, 201])("R2: a confirmed draft stays Sent after its request lock cle
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  try {
-  fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
   const input = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
   const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Send comment" });
   await waitFor(() => { expect(input.value).toBe("Retained unsent note");expect(submit.disabled).toBe(false); });
@@ -50,7 +50,7 @@ it.each([200, 201])("R2: a confirmed draft stays Sent after its request lock cle
   expect(JSON.parse(f.storage.get(draftKey)!) as unknown).toEqual({ comment: "", steer: "" });
   expect(submit.disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
-  fireEvent.click(screen.getByRole("button", { name: "Talk to this session" }));
+  fireEvent.click(screen.getByRole("button", { name: "Talk to this task" }));
   expect(screen.getByLabelText("Draft status").textContent).toBe("Sent");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }).value).toBe("");
  } finally { ui.unmount();router.dispose();query.clear(); }

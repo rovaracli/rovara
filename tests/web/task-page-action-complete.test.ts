@@ -193,7 +193,7 @@ it("LIVE-ROUTE PARITY enumerates all offered controls from the live components",
    inventories.push(roots.flatMap(selector => Array.from(document.querySelectorAll(selector + " button, " + selector + " select")).map(element => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "")).filter(name => name !== "Check").concat(["Stop"]).sort());
    // Conversation is the existing Composer / Conversation pair on both pages;
    // the rebuilt 4e trigger uses the approved name.
-   expect(await screen.findByRole("button", { name: "Talk to this session" })).toBeTruthy();
+   expect(await screen.findByRole("button", { name: "Talk to this task" })).toBeTruthy();
    expect(screen.getByRole("button", { name: "Stop work" })).toBeTruthy();
    // STOP-KEEPS-FILES-WORDING: hosted Stop pauses the task and keeps its files; the page's Stop note says so and no longer warns of loss.
    expect(screen.getByText("Stop pauses this task. Its files are kept; Retry continues from them.")).toBeTruthy();expect(document.body.textContent).not.toMatch(/ends this task's machine|are lost/u);

@@ -65,23 +65,23 @@ it("S1: the approval capture still records its actual approval wait", async () =
 it.each([1440, 768, 390, 320])("T1: Talk keeps the known task and project in its heading at %i px", async width => {
  const title = "Investigate duplicate refunds and preserve the original idempotency key";
  mount(workspaceFixture({ title }), width);
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const dialog = await screen.findByRole("dialog");
  const heading = within(dialog).getByRole("heading", { level: 2 });
- expect(heading.textContent).toBe("Talk to this session");expect(dialog.textContent).toContain(title);expect(dialog.textContent).toContain("payments");
+ expect(heading.textContent).toBe("Talk to this task");expect(dialog.textContent).toContain(title);expect(dialog.textContent).toContain("payments");
  expect(dialog.textContent).not.toContain("Plan check");
  expect(within(dialog).getByRole("textbox", { name: "Comment" })).toBeTruthy();
 });
 it("T1: Talk retains the project known from the task read when session metadata omits it", async () => {
  mount(workspaceFixture({ project: undefined }));
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
- expect(within(await screen.findByRole("dialog")).getByRole("heading", { level: 2 }).textContent).toBe("Talk to this session");
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
+ expect(within(await screen.findByRole("dialog")).getByRole("heading", { level: 2 }).textContent).toBe("Talk to this task");
 });
 it("T1: Talk keeps the title when no project is known without guessing one or a step anchor", async () => {
  mount(sessionFixture({ project: undefined }));
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const heading = within(await screen.findByRole("dialog")).getByRole("heading", { level: 2 });
- expect(heading.textContent).toBe("Talk to this session");expect(screen.getByRole("dialog").textContent).toContain("Fix duplicate refunds");expect(screen.getByRole("dialog").textContent).not.toContain("payments");
+ expect(heading.textContent).toBe("Talk to this task");expect(screen.getByRole("dialog").textContent).toContain("Fix duplicate refunds");expect(screen.getByRole("dialog").textContent).not.toContain("payments");
 });
 it.each([true, false])("R1/R4: unknown current activity qualifies the quiet card (last step present: %s)", async hasStep => {
  mount(workspaceFixture({ status: "running", step: "Build" }, { workflow: undefined, run: { state: "RUNNING", ...(hasStep ? { currentStep: { id: "build", name: "Build" } } : {}), steps: [{ id: "build", name: "Build", status: "running" }], pendingApprovals: [] } }));

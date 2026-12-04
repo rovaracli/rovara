@@ -17,6 +17,7 @@ import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechn
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
+import { steerLead, type SteerLookup } from "./steer-lines.js";
 import { stageWords } from "../../../api/learned.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
@@ -144,24 +145,26 @@ export function RailPeople({ session }: { session: ReadSession }) {
 }
 
 /** The agent's activity: each step, its words and tool calls as plain lines, with the raw arguments and results behind Details. */
-export function RailActivity({ activity }: { activity: ReturnType<typeof useSessionActivity> }) {
+export function RailActivity({ activity, steers }: { activity: ReturnType<typeof useSessionActivity>; steers?: SteerLookup | undefined }) {
  const { state, items, ended, retry } = activity, critics = criticOperations(items), retried = retriedFailures(items), failedOps = failedSteps(items), reviewed = finishedReviewItems(items, ended);
  if (state.load === "hidden" || state.load === "unavailable") return <Quiet>Live activity isn't available for this session.</Quiet>;
  if (state.load === "loading") return state.trouble === "stopped" ? <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} /> : <Loading label="Loading the agent's activity" />;
  return <Stack gap="xs">
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
-   : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(items, critics).map(entry => {
+   : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(items, critics, steers).map(entry => {
     if (entry.kind === "meta") return <Stack key={"m:" + entry.operationId} gap={2}><Text size="sm" c="dimmed">{metaHeader(entry.items.length)}</Text><DetailsToggle label="Show">{entry.items.map(meta => <Stack key={meta.sequence + ":" + meta.kind} gap={2}><Text size="xs" c="dimmed">{metaLabel(meta)}</Text><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={meta.text} /></Text></Stack>)}</DetailsToggle></Stack>;
     const item = entry.item, key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
     if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
     switch (item.kind) {
      case "step": return <Text key={key} size="xs" c="dimmed" fw={600} mt={6}><VisibleText text={stepWords(item.label)} />{item.status === undefined ? null : <> · <StepStatusText label={item.label} status={item.status} /></>}</Text>;
-     case "message": return item.role === "user"
+     case "message": { const steer = item.role === "user" ? steers?.(item.text) : undefined; return steer !== undefined
+      ? <Text key={key} size="sm"><strong><VisibleText text={steerLead(steer)} /></strong> <VisibleText text={steer.text} /></Text>
+      : item.role === "user"
       ? <Stack key={key} gap={2}><Text size="sm">Instructions given to the agent</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
        ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
-       : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>;
+       : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>; }
      case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} />;
      case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
