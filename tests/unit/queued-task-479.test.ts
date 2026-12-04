@@ -1,4 +1,4 @@
-// Code 1.22 (queue, server): a task that waits in its person's line reads "waiting" with the words "Queued" (never starting, never running, never ended), can be cancelled with Stop but not
+// Code 1.21 (queue, server): a task that waits in its person's line reads "waiting" with the words "Queued" (never starting, never running, never ended), can be cancelled with Stop but not
 // closed, shows on the Live board with those words, and its list row carries Code's own line; every other task reads as it did.
 import { describe, expect, it } from "vitest";
 import { liveTile, sessionRunning, sessionStatus, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";

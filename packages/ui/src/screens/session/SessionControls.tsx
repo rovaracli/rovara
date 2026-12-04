@@ -46,7 +46,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
  const retryPins = retryWorkflow?.revision === undefined || (!stepRetry && retryWorkflow.candidate?.digest === undefined) ? undefined : { expectedRevision: retryWorkflow.revision, ...(stepRetry ? {} : { candidateDigest: retryWorkflow.candidate!.digest }) };
  const retryLabel = stepRetry ? "Retry the step" : "Retry";
  const held = page === undefined ? [] : offeredActions.filter(action => action === "retry" && retryPins === undefined);
- // A task that waits in line is cancelled by the page's own Cancel (Code 1.22), so Stop is not offered beside it.
+ // A task that waits in line is cancelled by the page's own Cancel (Code 1.21), so Stop is not offered beside it.
  const actions = offeredActions.filter(action => !held.includes(action) && !(queued && action === "stop"));
  const [busy, setBusy] = useState(false), [stopOpen, setStopOpen] = useState(false), [takeOverOpen, setTakeOverOpen] = useState(false), [error, setError] = useState<string>();
  const [message, setMessage] = useState<{ text: string; revision: number; following?: boolean }>(), sending = useRef(false), takingOver = useRef(false);

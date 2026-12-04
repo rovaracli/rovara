@@ -4,11 +4,14 @@ import { Link } from "react-router";
 import { Button as MantineButton, Group, Paper, Stack, Text } from "@mantine/core";
 import { paths } from "../../paths.js";
 import { useProject } from "../../api/projects.js";
-import { queuedConfirmation, queuedLine } from "@agentx/contracts/web";
+import { placeInLine, queuedConfirmation, queuedLine } from "@agentx/contracts/web";
 import { createSessionActions } from "../../api/session-actions.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
+
+/** The same line for someone reading another person's task (an admin): nothing says "your". */
+const queuedLineForOthers = (position: number): string => `Queued: starts when a place frees up (${placeInLine(position)} in line)`;
 
 /** What the person is told when Cancel did not go through: the task keeps waiting, and nothing was spent either way. */
 export const CANCEL_FAILED_WORDS = "Couldn't cancel this task. It is still waiting. Try again.";
@@ -45,7 +48,7 @@ export function CancelQueuedButton({ sessionId, onCancelled, variant = "secondar
  </>;
 }
 
-/** A Live tile of a task that waits in its person's line (Code 1.22): the tile carries its place; one an older server sent says "Queued" with the cancel offered as Stop. */
+/** A Live tile of a task that waits in its person's line (Code 1.21): the tile carries its place; one an older server sent says "Queued" with the cancel offered as Stop. */
 export const isQueuedTile = (tile: { status: string; statusWords: string; actions: readonly string[]; queuePosition?: number | undefined }): boolean =>
  tile.queuePosition !== undefined || (tile.status === "waiting" && tile.statusWords === "Queued" && tile.actions.includes("stop"));
 
@@ -63,13 +66,13 @@ export function QueuedStartNotice({ sessionId, position, aheadOf, onCancelled }:
 }
 
 /** The task page of a task that waits: its place in line (Code's words), the tasks ahead of it, and Cancel for the person who may cancel it. */
-export function QueuedTaskNotice({ sessionId, position, aheadOf, canCancel }: { sessionId: string; position: number; aheadOf: readonly string[]; canCancel: boolean }) {
+export function QueuedTaskNotice({ sessionId, position, aheadOf, canCancel, mine }: { sessionId: string; position: number; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
  const ahead = aheadWords(aheadOf);
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task is queued" data-testid="task-queued">
   <Stack gap="xs">
-   <Text fw={600} data-testid="task-queued-line"><VisibleText text={queuedLine(position)} /></Text>
+   <Text fw={600} data-testid="task-queued-line"><VisibleText text={mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
    {ahead !== undefined && <Text size="sm" c="dimmed" data-testid="task-queued-ahead"><VisibleText text={ahead} /></Text>}
-   <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit you were shown are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>
+   <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit shown when it was queued are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>
    {canCancel && <Group gap="sm"><CancelQueuedButton sessionId={sessionId} /></Group>}
   </Stack>
  </Paper>;
@@ -91,7 +94,7 @@ export function QueueStoppedNotice({ reason, project, title }: { reason: string;
 }
 
 /** A task that started from the line by itself. */
-export function QueuedStartedNotice() {
- return <Text component="p" size="sm" c="dimmed" role="status" data-testid="task-queued-started">Your queued task started. It waited in line for a free place.</Text>;
+export function QueuedStartedNotice({ mine }: { mine: boolean }) {
+ return <Text component="p" size="sm" c="dimmed" role="status" data-testid="task-queued-started">{mine ? "Your queued task started." : "This queued task started."} It waited in line for a free place.</Text>;
 }
 

@@ -46,7 +46,7 @@ function fakeCode() {
   const readers = new Map<string, { developerId: string; name: string; role: string; projectMember: boolean; grantedAt: string }>();
   const members = [{ developerId: ADA, name: "Ada", role: "administrator" }];
   const TASK_ID = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455";
-  // Code 1.22: what the start answers beside the task (`queued`, `position`, `aheadOf` for a task that waits in line).
+  // Code 1.21: what the start answers beside the task (`queued`, `position`, `aheadOf` for a task that waits in line).
   let startExtra: Record<string, unknown> = {};
   let task: Record<string, unknown> = {
     taskId: TASK_ID, title: "Fix the README typo", project: "payments", status: "RUNNING", startingRevision: 1, client: "Rovara Cloud", shared: false,
@@ -401,7 +401,7 @@ describe("the app's API, answered from Code as the person", () => {
     expect((await work.get(started.sessionId))?.messages ?? []).toEqual([]);
   });
 
-  it("Code 1.22: a start that waits in line is answered with its place and the titles ahead, keeps a session for the task, and a retry of the same request answers the place as it is now", async () => {
+  it("Code 1.21: a start that waits in line is answered with its place and the titles ahead, keeps a session for the task, and a retry of the same request answers the place as it is now", async () => {
     const { call, signIn, code, work } = setUp();
     const ada = await signIn();
     code.setTask({ status: "STARTING", queue: { position: 2, aheadOf: ["Add a retry"] } });
@@ -424,7 +424,7 @@ describe("the app's API, answered from Code as the person", () => {
     expect(read.session.body.task.queue).toEqual({ position: 1, aheadOf: [] });
   });
 
-  it("Code 1.22: a start that did not wait carries no place, and anything that is not a whole place answer is left out", async () => {
+  it("Code 1.21: a start that did not wait carries no place, and anything that is not a whole place answer is left out", async () => {
     const { call, signIn, code } = setUp();
     const ada = await signIn();
     const body = (requestId: string) => ({ cookie: ada.cookie, csrf: ada.csrf, body: { requestId, input: { text: "Fix the typo" } } });

@@ -10,7 +10,7 @@ export const CODE_TEXT_MAX = 4000;
 
 type Answer = ReturnType<typeof TaskResponseReaderSchema.parse>;
 /** What starting work answers: the task, and the session to open (absent only on a legacy answer that has no session). */
-export type StartedCode = Answer & { sessionId?: string; sessionUrl?: string; /** Code 1.22: every open-task place of the person was taken, so the task waits in line: its place and the titles ahead of it. Absent when the task started. */ queued?: { position: number; aheadOf: string[] } };
+export type StartedCode = Answer & { sessionId?: string; sessionUrl?: string; /** Code 1.21: every open-task place of the person was taken, so the task waits in line: its place and the titles ahead of it. Absent when the task started. */ queued?: { position: number; aheadOf: string[] } };
 
 /** The place in line the start answered (`queued: true`, `position`, `aheadOf`), or nothing for a task that started. Only a whole, well-formed answer counts. */
 function queuedOf(value: unknown): { queued?: { position: number; aheadOf: string[] } } {

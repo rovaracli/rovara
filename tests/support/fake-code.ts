@@ -981,9 +981,11 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const involvedMade = new Set<string>();
   let involvedMode: "on" | "old" | "400" | "404" | "501" | "500" = "on";
   const startedByRequest = new Map<string, string>();
-  // Code 1.22 (queue): a start whose text begins "[queue]" is made while every open-task place is taken, so it waits in line: no workspace, nothing spent, its place in line and the titles ahead
+  // Code 1.21 (queue): a start whose text begins "[queue]" is made while every open-task place is taken, so it waits in line: no workspace, nothing spent, its place in line and the titles ahead
   // of it on the task (`queue`) and in the start answer. "[queue-full]" is a start made with five already waiting (Code refuses it with WORKSPACE_LIMIT). A cancel or close takes a task out of the line.
   const waitingLine: string[] = [];
+  /** The tasks the pretend Code starts with: `/__fake/clear-started-tasks` takes away every other, so a spec that reads a project with no open task of its own can start from there. */
+  const seededTaskIds = new Set(tasks.keys());
   const queueOf = (task: TaskView): { position: number; aheadOf: string[] } | undefined => (task as unknown as { queue?: { position: number; aheadOf: string[] } }).queue;
   const placeWords = (position: number): string => `${String(position)}${position % 100 >= 11 && position % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][position % 10] ?? "th")}`;
   const refreshLine = (): void => {
@@ -2197,6 +2199,12 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
             inboxRows.set(current.developerId, [...(inboxRows.get(current.developerId) ?? []), { taskId: entry.task.taskId, kind: row.kind ?? "needs_you", atMs: row.atMs ?? Date.now(), read: row.read === true }]);
           }
           return send(200, { off: inboxOff });
+        }
+        // The tasks earlier specs started (running, queued or finished) are taken away; the ones the pretend Code starts with stay.
+        if (method === "POST" && url.pathname === "/__fake/clear-started-tasks") {
+          for (const taskId of [...tasks.keys()]) if (!seededTaskIds.has(taskId)) tasks.delete(taskId);
+          waitingLine.length = 0;
+          return send(200, { tasks: tasks.size });
         }
         // Guided onboarding PR 10: forget the projects a spec made through the picker (the two the pretend Code starts with stay), so later specs see the people and projects they expect.
         if (method === "POST" && url.pathname === "/__fake/reset-created-projects") {

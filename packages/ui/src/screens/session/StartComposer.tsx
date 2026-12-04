@@ -28,7 +28,7 @@ import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
 
-/** The start was refused because the person already has the most tasks that can wait in line (Code 1.22; before that, too many open tasks). Their tasks follow, each with Cancel (waiting) or Close. */
+/** The start was refused because the person already has the most tasks that can wait in line (Code 1.21; before that, too many open tasks). Their tasks follow, each with Cancel (waiting) or Close. */
 export const TOO_MANY_WORDS = "You already have the most tasks that can wait to start. Cancel one of these or close a finished one, then start again.";
 /** Code refuses a start with its line full in these words (it names how many wait); a refusal for any other open-task limit does not. */
 const isLineFull = (message: string): boolean => /tasks waiting to start/u.test(message);

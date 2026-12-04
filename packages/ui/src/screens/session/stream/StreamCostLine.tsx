@@ -82,7 +82,7 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.22): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean }) {
+export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.21): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean }) {
  // A task that waits in line says "nothing is spent while it waits" in its own card, so the cost line is not said a second time.
  const line = waiting ? undefined : costLine(money, estimate, planApproved, planning);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Code 1.22 (queue, web): a task made while every one of the person's open-task places is taken waits in line. Its page says "Queued: starts when one of your tasks finishes (2nd in line)" with the
+// Code 1.21 (queue, web): a task made while every one of the person's open-task places is taken waits in line. Its page says "Queued: starts when one of your tasks finishes (2nd in line)" with the
 // tasks ahead and Cancel, says nothing is spent while it waits (never "Setting up" and never a cost "updating"), its list row says the same, and a task that was stopped or started from the line says so.
 import { expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -17,6 +17,8 @@ import { workspaceFixture } from "./support/workspace-fixture.js";
 import { NOW, task } from "./support/work-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { liveFixture } from "./support/live-fixture.js";
+import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
 
 type Session = ReturnType<typeof workspaceFixture>;
 const QUEUE = { position: 2, aheadOf: ["Add a retry", "Fix duplicate refunds"] };
@@ -50,6 +52,18 @@ it("shows Queued with the place in line, the tasks ahead and Cancel on the task 
  expect(screen.getByTestId("session-dock").textContent).toContain("Nothing needs you. It starts by itself.");
  expect(document.body.textContent).not.toMatch(/Setting up the workspace/u);
  f.close();
+});
+
+it("says nothing about 'your' tasks to someone reading another person's queued task", async () => {
+ const base = waiting();
+ const f = mount({ ...base, you: { ...base.you, owner: false } });
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe("Queued: starts when a place frees up (2nd in line)");
+ expect(screen.getByTestId("task-queued").textContent).not.toMatch(/\byour\b|you were shown/iu);
+ f.close();
+ const ran = workspaceFixture({ status: "running" }, { status: "RUNNING", queuedStart: { queuedAt: "2026-12-03T10:00:00.000Z" } });
+ const started = mount({ ...ran, you: { ...ran.you, owner: false } });
+ expect((await screen.findByTestId("task-queued-started")).textContent).toBe("This queued task started. It waited in line for a free place.");
+ started.close();
 });
 
 it("shows no cost line while it waits (the card says nothing is spent), never a cost Code has not measured", async () => {
@@ -130,4 +144,29 @@ it("the task list says Queued with Code's own words and the place, in the runnin
  expect(workRows([plain], [], NOW)[0]!.line).toBe("Starting");
  // A line that is not a plain sentence is not used.
  expect(readTask({ ...task("dddddddd-1111-4111-8111-dddddddddddd", "Odd", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queueLine: "x‮y" })!.queueLine).toBeUndefined();
+});
+
+// The card on a project's page: a running task offers Stop alone (Close task comes once it has stopped or finished) and says its cost is updating, not unavailable, until Code has a figure; elsewhere the tile is unchanged.
+function tile(projectCard: boolean, over: Record<string, unknown>) {
+ const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: meFixture() } : { status: 200, body: {} });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/", element: h(SessionTile, { tile: liveFixture(over as never), onChanged: async () => undefined, projectCard }) }]);
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { close() { ui.unmount();router.dispose();query.clear(); } };
+}
+it("a project's running card says its cost is updating and offers Stop without Close task; a stopped card without a figure shows no cost line and keeps Close task; other pages are unchanged", () => {
+ const running = { status: "running", statusWords: "Running", money: undefined, actions: ["watch", "stop", "close"] };
+ let view = tile(true, running);
+ expect(screen.getByText("Cost so far: updating\u2026")).toBeDefined();
+ expect(screen.queryByText("Cost unavailable")).toBeNull();
+ expect(screen.queryByRole("button", { name: "Close task" })).toBeNull();
+ expect(screen.getByRole("button", { name: "Stop" })).toBeDefined();
+ view.close();
+ view = tile(false, running);
+ expect(screen.getByText("Cost unavailable")).toBeDefined();
+ view.close();
+ view = tile(true, { ...running, status: "stopped", statusWords: "Stopped" });
+ expect(screen.queryByText("Cost unavailable")).toBeNull();
+ expect(screen.queryByText(/Cost so far/u)).toBeNull();
+ expect(screen.getByRole("button", { name: "Close task" })).toBeDefined();
+ view.close();
 });

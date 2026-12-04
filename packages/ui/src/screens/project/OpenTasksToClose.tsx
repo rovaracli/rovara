@@ -11,7 +11,7 @@ import { CloseTaskDialog } from "../session/CloseTaskDialog.js";
 import { CancelQueuedButton, isQueuedTile } from "../session/QueuedTask.js";
 const isWaitingTile = isQueuedTile;
 /** One of the person's open tasks, as a link to its page and a Close button. */
-function OpenTask({ id, title, project, waiting, onClosed }: { id: string; title: string; project: string | undefined; /** The task waits in line (Code 1.22): it has nothing to close, so it is cancelled instead. */ waiting: boolean; onClosed: () => Promise<unknown> }) {
+function OpenTask({ id, title, project, waiting, onClosed }: { id: string; title: string; project: string | undefined; /** The task waits in line (Code 1.21): it has nothing to close, so it is cancelled instead. */ waiting: boolean; onClosed: () => Promise<unknown> }) {
  const [open, setOpen] = useState(false);
  return <li><Link to={"/s/" + id}><VisibleText text={title} /></Link>{project !== undefined && <span className="rv-muted"> on <VisibleText text={project} /></span>} {waiting ? <><Text span c="dimmed" fz="inherit">(waiting) </Text><CancelQueuedButton sessionId={id} onCancelled={() => { void onClosed(); }} /></> : <CloseTaskDialog id={id} open={open} onOpenChange={setOpen} onClosed={onClosed} trigger={<Button>Close</Button>} />}</li>;
 }

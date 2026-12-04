@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { PROJECT, ProjectPage, WorkPage } from "./pages/index.js";
 
-// Code 1.22 (queue), on the pretend Code: a start made while every open-task place is taken waits in line. The start box clears and keeps its Queued card (place, who is ahead, Cancel), the project page lists
+// Code 1.21 (queue), on the pretend Code: a start made while every open-task place is taken waits in line. The start box clears and keeps its Queued card (place, who is ahead, Cancel), the project page lists
 // "Waiting to start" in order, the task page says where the task stands (nothing spent, nothing made yet), the Work list says Queued with its time and has its own tab, a full line refuses with a neutral notice and
 // every waiting task to cancel, and a task stopped at the re-check says why with Start again. The pretend Code queues a start whose text begins "[queue]" (five at most), and "[queue-stopped]" makes one that was
 // stopped at the re-check. Set QUEUE_SHOTS_DIR to save a screenshot of each state there.
@@ -79,7 +79,7 @@ test("two waiting tasks: 2nd in line says who is ahead, the project lists them i
   await expect(page.getByText("Nothing is spent while it waits.")).toHaveCount(1);
   await expect(page.getByText(/Setting up the workspace/u)).toHaveCount(0);
   // The timeline says it was queued, never that it started.
-  await expect(page.getByText("Queued. Starts when one of your tasks finishes.")).toBeVisible();
+  await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
   await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
   // Plan, Changes and Checks have nothing yet, like the pull request.
   for (const name of ["Plan", "Changes", "Checks", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveClass(/rv-rail-unserved/u);
@@ -118,6 +118,18 @@ test("the project page lists what is running and what is waiting as two groups, 
   // Two to a row where there is room: the two waiting cards share a row.
   const boxes = await waiting.locator("article").evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
   expect(boxes[0]).toBe(boxes[1]);
+  // The running card offers Stop alone and says its cost is on its way; the checklist does not ask for a first task when one is running or waiting.
+  const runningCard = running.locator("article").first();
+  await expect(runningCard.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(runningCard.getByRole("button", { name: "Close task" })).toHaveCount(0);
+  await expect(runningCard).toContainText("Cost so far: updating");
+  await expect(runningCard).not.toContainText("Cost unavailable");
+  await expect(page.getByTestId("checklist-start-task")).toHaveCount(0);
+  // With the first task done and only the optional invite left, nothing is owed, so the checklist leaves the page (as it does once Code has started a task).
+  await expect(page.getByTestId("project-checklist")).toHaveCount(0);
+  // And with nothing in the right-hand column the start box and Your tasks fill the page's width (the waiting cards still sit two to a row).
+  const width = (id: string) => page.getByTestId(id).evaluate((node) => node.getBoundingClientRect().width);
+  expect(await width("tasks-waiting")).toBeGreaterThan(700);
   await shot(page, "11-project-running-and-waiting");
 });
 
@@ -152,7 +164,7 @@ test("a task stopped at the re-check says why, that nothing was spent, and Start
   await expect(page.getByTestId("session-status")).toContainText("Didn't start");
   await expect(page.getByText("See the changes, proof and pull request")).toHaveCount(0);
   await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
-  await expect(page.getByText("Queued. Starts when one of your tasks finishes.")).toBeVisible();
+  await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
   await expect(page.getByText(/^Didn't start: the project's limit is now/u).first()).toBeVisible();
   await expect(stopped).toContainText("A project admin, or a company owner or admin, can change the limit in Settings.");
   await expect(page.getByTestId("queue-settings-link")).toBeVisible();

@@ -49,7 +49,7 @@ export interface ReadTask {
  setupFailure?: NonNullable<z.infer<typeof DeveloperTaskViewSchema.shape.setupFailure>> | undefined;
  money?: TaskMoneyV1 | undefined;
  startupReason?: "own-machine-starting" | "unknown" | undefined;
- /** The task waits in its person's line (Code 1.22), in Code's words with its place ("Queued: starts when one of your tasks finishes (2nd in line)"). Absent on every other task. */
+ /** The task waits in its person's line (Code 1.21), in Code's words with its place ("Queued: starts when one of your tasks finishes (2nd in line)"). Absent on every other task. */
  queueLine?: string | undefined;
  /** Its place in line (1 starts next), for ordering the waiting tasks. */
  queuePosition?: number | undefined;
@@ -346,7 +346,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
- // Waiting in the person's line (Code 1.22): nothing runs yet and nothing is spent; the row says where it stands.
+ // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
  if (task.queueLine !== undefined && task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };

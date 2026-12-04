@@ -14,9 +14,9 @@ export interface CodeTask {
   title: string;
   project: string;
   status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
-  /** Code 1.22: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
+  /** Code 1.21: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
   queue?: { position: number; aheadOf: string[] };
-  /** Code 1.22: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
+  /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
   queueStopped?: string;
   workflow?: {
     designReview?: unknown;
@@ -64,7 +64,7 @@ function advisoryFailureOnly(task: CodeTask): boolean {
   return failures.length > 0 && failures.every(operation => operation.kind === "task" && operation.workflowMode === "PLAN_CRITIQUE");
 }
 
-/** Whether the task waits in its person's queue (Code 1.22): its view carries `queue` and it has not been closed or cancelled since. */
+/** Whether the task waits in its person's queue (Code 1.21): its view carries `queue` and it has not been closed or cancelled since. */
 const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
 
 /** Code's task status in Cloud's words: a workflow waiting on a person, or blocked, needs a person; one between its own steps is still running. */

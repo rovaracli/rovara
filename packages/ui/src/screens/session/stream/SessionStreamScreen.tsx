@@ -108,7 +108,7 @@ function SessionStream({ id }: { id: string }) {
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(session.status, task);
- // A task that waits in its person's line (Code 1.22) is "waiting" with a place in line; any other waiting status has none.
+ // A task that waits in its person's line (Code 1.21) is "waiting" with a place in line; any other waiting status has none.
  const queued = session.status === "waiting" ? task?.queue : undefined;
  const controls = <Group gap="xs">
   <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
@@ -118,9 +118,9 @@ function SessionStream({ id }: { id: string }) {
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
   <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} />
-  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} />}
+  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
-  {task?.queuedStart !== undefined && <QueuedStartedNotice />}
+  {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">

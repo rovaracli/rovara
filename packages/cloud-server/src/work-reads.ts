@@ -120,7 +120,7 @@ function queuePositionOf(raw: Record<string, unknown>): number | undefined {
 }
 
 /**
- * What the list says of a task that waits in its person's line (Code 1.22): Code's own place in line when the row carries it, else the reason Code's status line gives. Only a task Code says is queued reads so; every other row has none.
+ * What the list says of a task that waits in its person's line (Code 1.21): Code's own place in line when the row carries it, else the reason Code's status line gives. Only a task Code says is queued reads so; every other row has none.
  */
 function queueLineOf(raw: Record<string, unknown>): string | undefined {
   const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined;

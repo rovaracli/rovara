@@ -153,7 +153,7 @@ it("answers a full workspace limit with the person's open tasks as links with a 
 });
 const queuedStart = (position: number, aheadOf: string[]) => ({ status: 202, body: { task: taskFixture({ sessionId: id }), queued: true, position, aheadOf, sessionId: id, sessionUrl: "https://cell.example/s/" + id } });
 const stopped = () => ({ status: 200, body: { session: sessionFixture({ sessionId: id }) } });
-it("Code 1.22: a start that waits in line says Queued with its place and Cancel, does not open the task page, and Cancel frees the box for another start", async () => {
+it("Code 1.21: a start that waits in line says Queued with its place and Cancel, does not open the task page, and Cancel frees the box for another start", async () => {
  let waiting = true;
  const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? (waiting ? queuedStart(2, ["First task"]) : started()) : request.path === "/v1/app/sessions/" + id + "/stop" ? stopped() : { status: 404, body: {} });
  const f = setup(undefined, { send }), navigate = vi.spyOn(f.host, "navigate");
@@ -178,7 +178,7 @@ it("Code 1.22: a start that waits in line says Queued with its place and Cancel,
  await waitFor(() => expect((screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ })).disabled).toBe(false));
  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
-it("Code 1.22: a start refused because the waiting line is full says so as a notice with the real number and lists only the waiting tasks, in order, each with Cancel", async () => {
+it("Code 1.21: a start refused because the waiting line is full says so as a notice with the real number and lists only the waiting tasks, in order, each with Cancel", async () => {
  const ids = ["ses_cccccccccccccccccccc", "ses_dddddddddddddddddddd", "ses_eeeeeeeeeeeeeeeeeeee"];
  const tiles = [
   liveFixture({ sessionId: ids[1]!, title: "Second in line", status: "waiting", statusWords: "Queued", queuePosition: 2, actions: ["watch", "stop"] }),
@@ -197,7 +197,7 @@ it("Code 1.22: a start refused because the waiting line is full says so as a not
  expect(within(list).getAllByRole("link").map(link => link.textContent)).toEqual(["First in line", "Second in line"]);
  expect(within(list).getAllByRole("button").map(button => button.textContent)).toEqual(["Cancel", "Cancel"]);f.close();
 });
-it("Code 1.22: a Cancel that does not go through says so and the task keeps waiting", async () => {
+it("Code 1.21: a Cancel that does not go through says so and the task keeps waiting", async () => {
  const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? queuedStart(1, []) : { status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } });
  const f = setup(undefined, { send });
  fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
@@ -205,7 +205,7 @@ it("Code 1.22: a Cancel that does not go through says so and the task keeps wait
  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
  expect((await screen.findByTestId("queued-cancel-error")).textContent).toBe(CANCEL_FAILED_WORDS);expect(screen.getByTestId("start-queued")).toBeTruthy();f.close();
 });
-it("Code 1.22: when the line is full the refusal says so and lists the waiting tasks with Cancel beside the open ones with Close", async () => {
+it("Code 1.21: when the line is full the refusal says so and lists the waiting tasks with Cancel beside the open ones with Close", async () => {
  const waiting = "ses_cccccccccccccccccccc", open = "ses_dddddddddddddddddddd";
  const tiles = [liveFixture({ sessionId: waiting, title: "Waiting task", status: "waiting", statusWords: "Queued", actions: ["watch", "stop"] }), liveFixture({ sessionId: open, title: "Open task", actions: ["watch", "close"] })];
  const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? LIMIT : request.path === "/v1/app/sessions/" + waiting + "/stop" ? { status: 200, body: { session: sessionFixture({ sessionId: waiting }) } } : { status: 404, body: {} });

@@ -107,6 +107,13 @@ describe("the project checklist", () => {
     expect(screen.getByTestId("checklist-row-firstTask").textContent).not.toContain("Finish the steps above first.");
     f.close();
   });
+  it("a task that is queued or running marks Start your first task Done, though Code has not counted it yet", async () => {
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true, hasOpenTask: true }), { status: () => ({ status: 200, body: checklist({ firstTask: { state: "needs_you", hasTask: false, canStart: true } }) }) });
+    await waitFor(() => expect(calls(f, "GET", "/v1/app/projects/web/setup-status")).toHaveLength(1));
+    await waitFor(() => { expect(screen.queryByTestId("checklist-start-task")).toBeNull(); });
+    expect(screen.queryByTestId("checklist-row-firstTask")?.textContent ?? "").not.toContain("Needs you");
+    f.close();
+  });
   it("Repos says what the Environment tab says about the install setup, and never blocks on it", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { environment: { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] } });
     const line = await screen.findByTestId("checklist-environment");

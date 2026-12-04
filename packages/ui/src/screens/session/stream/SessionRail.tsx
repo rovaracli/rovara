@@ -16,7 +16,7 @@ type View = { session: ReadSession; task: ReadTask | undefined };
 type TabValue = (typeof SESSION_TABS)[number]["value"];
 const served = (value: TabValue, view: View) => SESSION_TABS.find(tab => tab.value === value)?.available(view) ?? false;
 const icons = { plan: FileText, design: Pencil, changes: Files, checks: CircleCheck, "pull-request": GitPullRequest, activity: Activity, people: Users } as const;
-/** A task that waits in its person's line (Code 1.22), or was stopped before it started, has made nothing: no plan, changes or checks, like no pull request. */
+/** A task that waits in its person's line (Code 1.21), or was stopped before it started, has made nothing: no plan, changes or checks, like no pull request. */
 const waitingInLine = (view: View): boolean => (view.session.status === "waiting" && view.task?.queue !== undefined) || view.task?.queueStopped !== undefined;
 const NOTHING_YET_WHILE_WAITING = "None yet. This task has not started.";
 const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
