@@ -47,6 +47,3 @@
 .rv-home-attention .rv-decision-actions{margin-top:var(--rv-space-1)}
 .rv-home-attention .rv-decision-actions:empty{display:none}
 
-/* A title is cut at the end of a whole word, never in the middle of one: two lines at most, the full title on hover. */
-.rv-title-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:break-word;word-break:normal}
-.rv-attention-where{margin:0 0 var(--rv-space-1);font-size:var(--rv-font-sm);color:var(--rv-text-muted)}

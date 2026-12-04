@@ -191,7 +191,7 @@
 .g4-row-label h3,.g4-fold-label h3{font-size:17px}
 .g4-row{grid-template-columns:minmax(0,224px) minmax(0,1fr)}
 .g4-foot{font-size:13px}
-.g4-error-ref,.g4-error-ref .rv-button,.g4-error-ref code{font-family:var(--rv-font-mono);font-size:12px}
+.g4-error-ref,.g4-error-ref .rv-button,.g4-error-ref code{font-family:var(--rv-font-mono);font-size:13px}
 .g4-versions>li{grid-template-columns:var(--rv-space-6) minmax(0,1fr) auto}
 .g4-meta span+span::before{margin:0 var(--rv-space-2)}
 .g4-models td,.g4-models td strong{font-size:var(--rv-font-md)}
@@ -300,7 +300,7 @@
 .hww-step-tags,.hww-checks td,.hww-model,.hww-model-one{display:flex;flex-wrap:wrap;gap:4px}
 .hww-step-tags{margin-top:8px;min-height:20px}
 .hww-tag{display:inline-flex;align-items:center;font-size:var(--rv-font-xs);line-height:18px;padding:0 6px;border-radius:4px;background:var(--rv-bg-sunken);color:var(--rv-text);white-space:nowrap}
-.hww-tag-line{background:transparent;border:1px solid var(--rv-border);color:var(--rv-text-muted);line-height:16px}
+.hww-tag-line{background:transparent;border:1px solid var(--rv-border-medium);color:var(--rv-text-muted);line-height:16px}
 .hww-tag-company{background:var(--rv-status-stopped-bg,var(--rv-bg-sunken));color:var(--rv-status-stopped,var(--rv-text))}
 .hww-tag-company-soft{background:var(--rv-bg-sunken);color:var(--rv-text-muted)}
 .hww-tag-project{background:var(--rv-status-running-bg);color:var(--rv-status-running)}

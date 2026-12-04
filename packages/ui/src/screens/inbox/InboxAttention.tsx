@@ -48,7 +48,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const rows = useMemo(() => keptTasks.data !== undefined ? workRows(keptTasks.data, keptDecisions.data ?? [], new Date()) : [], [keptTasks.data, keptDecisions.data]);
  const needs = keptDecisions.data !== undefined ? rows.filter(row => row.group === "you") : [];
  const waiting = keptDecisions.data !== undefined ? rows.filter(row => row.group === "others") : [];
- const batches = keptLessons.data?.state === "on" ? keptLessons.data.batches : [];
+ const batches = useMemo(() => (keptLessons.data?.state === "on" ? keptLessons.data.batches : []), [keptLessons.data]);
  // The same list Home and the sidebar badge count (api/needs-you.ts): Code's own Home cards about something that is not one of these tasks, and the cards Code's Home counted but did not send, are part of "Needs you" too.
  const unified = useMemo(() => needsYouOf({ tasks: keptTasks.data ?? [], decisions: keptDecisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0, batches, now: new Date() }), [keptTasks.data, keptDecisions.data, home.data, home.isError, batches]);
  const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 && checklistProgress(servedReadState(read).data!).next !== undefined ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);

@@ -4,7 +4,7 @@
  * Code's own Home cards that are not about one of those tasks, the cards Code's Home counted beyond the ones it sent, and each project's lessons waiting for review.
  * A card about a task already in the list is that task, not a second item.
  */
-import { useMemo, useRef } from "react";
+import { useMemo, useState } from "react";
 import type { LessonInboxBatch } from "@agentx/contracts/code-contract-v0";
 import { useHome, type ReadHomeCard } from "./home.js";
 import { useDecisions } from "./decisions-read.js";
@@ -49,9 +49,8 @@ export function useNeedsYou(enabled = true) {
  const tasks = useWorkTasks(enabled), decisions = useDecisions(enabled), home = useHome(enabled), lessons = useLessonInbox(enabled);
  // Lessons do not hold the number back: they are a slow read of their own, and the projects' batches join the count as soon as they arrive.
  // Once the three reads have settled once the list stays: a read that is tried again (after an error it reads as pending again) must not make the screens that draw it come and go.
- const settledOnce = useRef(false);
- if (enabled && !tasks.isPending && !decisions.isPending && !home.isPending) settledOnce.current = true;
- const settled = settledOnce.current;
+ const [settled, setSettled] = useState(false);
+ if (!settled && enabled && !tasks.isPending && !decisions.isPending && !home.isPending) setSettled(true);
  const needs = useMemo<NeedsYou | undefined>(() => settled ? needsYouOf({
   tasks: tasks.data ?? [], decisions: decisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0,
   batches: lessons.data?.state === "on" ? lessons.data.batches : [], now: new Date(),
