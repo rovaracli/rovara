@@ -18,8 +18,9 @@
 //     each body is rebuilt here from known fields. Cloud refuses earlier only what cannot be valid (a malformed project name, an unreadable body, a query).
 //   - Every answer is rebuilt from known fields; one that does not read is refused whole ("unreadable is refusal"). NO DOLLAR FIGURE crosses Cloud, except the nightly upkeep cap and this month's upkeep spend (a limit and a total a manager sets and watches, `upkeepAnswer`): W4's `budgetCents` and `spentCents` (placeholders until the
 //     first measured build) and W0's price are dropped or refused, and no task id or commit reaches the browser. The page shows pages.
-//   - A refusal reaches the app in the words Code fixed (an exact member of a known list), else in Cloud's own fixed words; never an echo of the browser's input, never other text of Code's. Until Code serves a
-//     route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
+//   - SHOW THE ENGINE'S OWN WORDS (2026-12-03): a refusal, a sentence about how a build ended and every other sentence of Code's reach the app as Code sent them, as plain text (engine-text.ts: one line, no control character,
+//     cut at 400 characters). Cloud keeps NO list of Code's sentences or end words; only Cloud's own words (WIKI_SETUP_WORDS) stand in where Code sent nothing readable or a 5xx. Never an echo of the browser's input.
+//     Until Code serves a route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 //   - The logs say what was done and where (action, project), never what the person wrote.
 //   - AI key (L4-CW): hosted Code cannot see the company's AI choice and answers `aiKey: "unknown"`. For a person Code says manages the project, Cloud replaces it with its own yes/no (agent-ai-presence.ts:
 //     the saved "AI for your agents" choice and its connection), and refuses Build/Continue/Refresh now with Code's fixed "Connect an AI key" sentence before Code is asked when it knows there is none.
@@ -28,6 +29,7 @@
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
+import { ENGINE_CODE, ENGINE_WORD, engineText } from "./engine-text.js";
 import { Unreadable, list, need, oneOf, plain, prose, rec, scope, text, when, whole } from "./wiki-routes.js";
 
 export const WIKI_SETUP_CODE_WORDS = Object.freeze({
@@ -101,12 +103,11 @@ export const WIKI_SETUP_ANSWERS = Object.freeze({
 });
 const A = WIKI_SETUP_ANSWERS;
 
-/** Words Code fixed: an answer of Code's that says exactly one of these (with a known code and status) is passed on; anything else is Cloud's own words. */
-const PASS_WORDS: ReadonlySet<string> = new Set(Object.values(C));
-const PASS_CODES: ReadonlySet<string> = new Set(["NOT_FOUND", "PROJECT_NOT_FOUND", "FORBIDDEN", "CONFIG_INVALID", "WORKSPACE_BUSY", "BUDGET_EXCEEDED", "MODEL_PROXY_UNAVAILABLE", "AUDIT_UNAVAILABLE", "RUNTIME_UNAVAILABLE", "PROJECT_ARCHIVED", "IDEMPOTENCY_CONFLICT"]);
-/** The refusal codes of a spent limit (Code answers them 402). */
-const SPENT_LIMIT_CODES: ReadonlySet<string> = new Set(["BUDGET_EXCEEDED", "ORG_BUDGET_EXCEEDED", "PROJECT_BUDGET_EXCEEDED"]);
-const PASS_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 404, 409, 503]);
+/**
+ * The statuses of Code's refusals whose own sentence is shown. Kept as Cloud's own fixed words on purpose: a 404 (a project in another company, or one that is not there, must read the same: no sentence of Code's may tell
+ * them apart), a 401 (a sign-in matter) and a 5xx other than 503 (it may carry an internal fault).
+ */
+const PASS_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 409, 503]);
 /** Code's answer when it has no starter wired: not one of the sentences above, so it is named here and answered in Cloud's words. */
 const NOT_SET_UP = "building the wiki is not set up in this deployment";
 
@@ -114,34 +115,26 @@ export const WIKI_SETUP_LIMITS = { notesChars: 2_000, chips: 200, chipChars: 80,
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const PROJECT_FOR_PATH = /^[a-z][a-z0-9-]{0,62}$/u;
 
-/** Code's fixed sentences of the consent step (its `SYSTEM_RUNS_CONSENT_WORDS`); matched exactly, never passed on. */
-export const CODE_CONSENT_WORDS = Object.freeze({
-  notAllowed: "Only company owners and admins can allow or stop Rovara's automatic runs for the company.",
-  needsConsent: "A company owner or admin has to allow Rovara's automatic runs for the company first.",
-});
 type Kind = "map" | "build" | "upkeep";
-/** Code's refusal in fixed words. Only Code's exact unknown-route 404 means "not on Code yet". */
+/**
+ * Code's refusal, in Code's own words. A 4xx or 503 refusal with a machine code of the right shape and a readable sentence passes on as Code sent it (plain text, cut at 400 characters); nothing is checked against
+ * a list of Code's sentences or codes. Cloud's own words stand in only when Code sent no readable sentence, or for a 404 (it must not tell one company's project from another's), a 401, or a 5xx other than 503 (it may carry a fault). Only Code's exact unknown-route 404 means
+ * "not on Code yet", and a few CODES (never sentences) pick Cloud's own words because the page acts on them.
+ */
 export function wikiSetupRefusal(kind: Kind, error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
-  const message = typeof body?.["message"] === "string" ? body["message"] : undefined, code = typeof body?.["code"] === "string" ? body["code"] : undefined;
-  if (error.status === 404 && code === "NOT_FOUND" && message === "route not found") return kind === "upkeep" ? A.upkeepNotYet : A.notYet;
-  if (kind === "upkeep") {
-    // Code's fixed words of the consent step (its SYSTEM_RUNS_CONSENT_WORDS) and its "not available here" (the ceiling is off) are matched exactly and answered in Cloud's own words.
-    if (code === "NOT_AVAILABLE_HERE") return A.upkeepNotYet;
-    if (error.status === 403 && message === CODE_CONSENT_WORDS.needsConsent) return A.upkeepNeedsConsent;
-    if (error.status === 403 && message === CODE_CONSENT_WORDS.notAllowed) return A.upkeepConsentNotAllowed;
-  }
-  // Code refused the build's start because no model the company's AI sources offer can run it: Code's own words (a bounded plain sentence) reach the person, who is sent to Change a model.
-  if (error.status === 403 && code === "MODEL_NOT_ALLOWED" && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(403, "MODEL_NOT_ALLOWED", message);
-  // Code refused the build's start because a spending limit is spent (402: the task's, the project's per-task, or the company's for the day, or a spend it could not read): Code's own sentence says which, so it reaches the person
-  // (a bounded plain sentence, as the model refusal above). Before 2026-11-30 these came as a 403 and read "only owners and admins".
-  if (error.status === 402 && code !== undefined && SPENT_LIMIT_CODES.has(code) && message !== undefined && prose(message, 300) && message.trim() !== "") return answer(402, code, message);
-  if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
-  if (message === NOT_SET_UP) return A.notSetUp;
-  // Code's start refused because the person (or the install) has the most open tasks allowed: matched on the code and status, never on Code's sentence, and answered in Cloud's fixed words.
+  const raw = typeof body?.["message"] === "string" ? body["message"] : undefined, code = typeof body?.["code"] === "string" ? body["code"] : undefined;
+  if (error.status === 404 && code === "NOT_FOUND" && raw === "route not found") return kind === "upkeep" ? A.upkeepNotYet : A.notYet;
+  // Code's "not available here" (the ceiling is off) is a code, not a sentence: the upkeep page says it in its own words.
+  if (kind === "upkeep" && code === "NOT_AVAILABLE_HERE") return A.upkeepNotYet;
+  // Code's start refused because the person (or the install) has the most open tasks allowed: matched on the code and status and answered in Cloud's fixed words (the page names what to do).
   if (kind === "build" && error.status === 409 && code === "WORKSPACE_LIMIT") return A.workspaceLimit;
-  if (message !== undefined && code !== undefined && PASS_WORDS.has(message) && PASS_CODES.has(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, message);
+  // "Not set up in this deployment" is a state, not a refusal of the person: Code's 404 for it is answered 503 in Cloud's words so the page does not hide the row. This one sentence picks a STATUS only (a reworded sentence falls to Code's own words below, shown as sent).
+  if (raw === NOT_SET_UP) return A.notSetUp;
+  const said = engineText(raw);
+  if (said !== undefined && code !== undefined && ENGINE_CODE.test(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, said);
+  if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
   if (error.status === 404) return A.notFound;
   if (error.status === 400) return A.invalid;
   if (error.status === 403) return kind === "map" ? answer(403, "FORBIDDEN", C.mapNotAllowed) : A.notAllowed;
@@ -202,11 +195,6 @@ const emptyBody = (body: unknown): Record<string, unknown> | undefined => (body 
 
 // ---- Answers: rebuilt, no dollar figure (but the upkeep cap and spend below) ----------------------------------------------------------------------------------------------------------------------------------------
 
-const KNOWN_SENTENCES: ReadonlySet<string> = new Set(Object.values(C));
-const END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused", "page_too_large"] as const;
-/** Code's `page_too_large` sentence names the page's share in dollars ("$3", "$2.50"), so it is read as this template (the app's contract repeats it). */
-const PAGE_TOO_LARGE_SENTENCE = /^One page needed more than its share \(\$\d{1,3}(?:\.\d{2})?\) of the build budget\. Nothing was charged past it\. The pages it finished are kept\. Continue tries that page once more; if it is still too large, it is skipped and the build goes on\.$/u;
-const isEndWord = (value: unknown): boolean => (END_WORDS as readonly unknown[]).includes(value);
 const AI_KEYS = ["connected", "missing", "unknown"] as const;
 const REPO_STATUSES = ["ok", "partial", "unavailable"] as const;
 const CHIP_KINDS = ["write_first", "skip_old", "skip_generated"] as const;
@@ -256,19 +244,16 @@ export function mapViewAnswer(value: unknown, project: string): Record<string, u
 }
 
 /**
- * How a build ended: the end word and Code's fixed sentence, rebuilt. This view fails SOFT: an end word or a sentence this Cloud does not know yet (a newer Code wording) must not blank the page. The unknown word
- * and the unknown sentence are dropped (never passed on) and a stopped build reads Cloud's own "The wiki build stopped.", with Continue when the word was unknown (Code decides if it is accepted).
- * Only a plain lowercase word is read as an unknown word; any other shape is still refused, and so is every other field of the answer (who pays, the limits, the counts).
+ * How a build ended: Code's end word and Code's own sentence, shown as sent. Nothing is checked against a list: the end word is read by SHAPE only (a plain lowercase word; the page acts on the few words it knows
+ * and treats any other word as "the build stopped") and the sentence is plain display text (engine-text.ts). A stopped build that came with no readable sentence reads Cloud's own "The wiki build stopped.".
+ * A word or sentence Cloud has never seen therefore never blanks the page. Every other field of the answer (who pays, the limits, the counts) is still read strictly.
  */
-function buildEnd(v: Record<string, unknown>, status: unknown): { fields: Record<string, unknown>; unknown: boolean } {
-  const word = v["stop"], said = v["message"];
-  const unknown = typeof word === "string" && !isEndWord(word) && /^[a-z][a-z0-9_]{0,39}$/u.test(word);
-  const stop: Record<string, unknown> = word === undefined || unknown ? {} : { stop: need(oneOf(word, END_WORDS), word) };
-  const known = typeof said === "string" && (KNOWN_SENTENCES.has(said) || (word === "page_too_large" && PAGE_TOO_LARGE_SENTENCE.test(said)));
-  if (said !== undefined && !known && typeof said !== "string") need(false, said);
-  const generic = status === "stopped" && (unknown || (said !== undefined && !known));
-  const message = generic ? W.buildStopped : known ? said : undefined;
-  return { fields: { ...stop, ...(message === undefined ? {} : { message }) }, unknown: unknown && status === "stopped" };
+function buildEnd(v: Record<string, unknown>, status: unknown): Record<string, unknown> {
+  const word = v["stop"];
+  const stop = typeof word === "string" && ENGINE_WORD.test(word) ? { stop: word } : {};
+  const said = engineText(v["message"]);
+  const message = said ?? (status === "stopped" ? W.buildStopped : undefined);
+  return { ...stop, ...(message === undefined ? {} : { message }) };
 }
 
 /** Code's build state, rebuilt. Dropped on purpose: the task id, the dollar members (`budgetCents`, `pageReserveCents`, `spentCents`), the clock limit and who pays (always the project). */
@@ -283,36 +268,36 @@ export function buildAnswer(value: unknown): Record<string, unknown> {
   if (summary !== undefined) need(whole(summary["spentCents"], 0, 1_000_000), undefined);
   const agents = rec(v["agents"]), wiki = rec(v["wiki"]);
   const aiKey = need(oneOf(v["aiKey"], AI_KEYS), v["aiKey"]);
-  if (v["connectKey"] !== undefined) need(v["connectKey"] === C.connectKey, undefined);
+  const connectKey = engineText(v["connectKey"], 200), nextStep = engineText(v["nextStep"]);
   const status = need(oneOf(v["status"], ["none", "running", "built", "stopped"] as const), v["status"]);
   const end = buildEnd(v, status);
   return {
     status,
     limits: { pages: limits["pages"] },
     ...(v["startedAt"] === undefined ? {} : { startedAt: need(when(v["startedAt"]), v["startedAt"]) }),
-    ...end.fields,
+    ...end,
     ...(summary === undefined ? {} : {
       summary: {
         pagesPlanned: need(whole(summary["pagesPlanned"], 0, 10_000), summary["pagesPlanned"]), pagesWritten: need(whole(summary["pagesWritten"], 0, 10_000), summary["pagesWritten"]),
         pagesKeptFromEarlier: need(whole(summary["pagesKeptFromEarlier"], 0, 10_000), summary["pagesKeptFromEarlier"]), claimsKept: count(summary["claimsKept"]), claimsDropped: count(summary["claimsDropped"]),
       },
     }),
-    ...(v["canContinue"] === undefined ? (end.unknown ? { canContinue: true } : {}) : { canContinue: flag(v["canContinue"]) }),
+    ...(v["canContinue"] === undefined ? {} : { canContinue: flag(v["canContinue"]) }),
     // Code's newer facts about a stopped build (read tolerantly: absent on today's Code; a value that does not read is dropped, never a refusal of the state).
-    // Keyed on the fact, never on a sentence: `nextStep` is Code's own text, kept as given when it is one plain line (else the app shows its own fixed sentence).
-    ...(v["needsLimit"] === true ? { needsLimit: true as const, ...(text(v["nextStep"], 400) ? { nextStep: v["nextStep"] } : {}) } : {}),
+    // Keyed on the fact, never on a sentence: `nextStep` is Code's own text, shown as sent (plain text; else the app shows its own sentence).
+    ...(v["needsLimit"] === true ? { needsLimit: true as const, ...(nextStep === undefined ? {} : { nextStep }) } : {}),
     ...(whole(v["notWritten"], 1, 1_000) ? { notWritten: v["notWritten"] } : {}),
     // A name is display only: one that does not read is shown as W2's own word, never a refusal of the state.
     ...(stoppedBy === undefined ? {} : { stoppedBy: { name: text(stoppedBy["name"], 200) ? stoppedBy["name"] : "a former member", at: need(when(stoppedBy["at"]), stoppedBy["at"]) } }),
     canManage: flag(v["canManage"]), aiKey,
-    ...(v["connectKey"] === undefined ? {} : { connectKey: C.connectKey }),
+    ...(connectKey === undefined ? {} : { connectKey }),
     agents: { on: flag(agents["on"]) }, wiki: { pages: need(whole(wiki["pages"], 0, 10_000), wiki["pages"]), refreshPages: need(whole(wiki["refreshPages"], 0, 10_000), wiki["refreshPages"]) },
   };
 }
 export function deleteAnswer(value: unknown): Record<string, unknown> {
   const v = rec(value);
-  need(v["deleted"] === true && v["message"] === C.deleted, undefined);
-  return { deleted: true, message: C.deleted, view: buildAnswer(v["view"]) };
+  need(v["deleted"] === true, undefined);
+  return { deleted: true, message: engineText(v["message"]) ?? C.deleted, view: buildAnswer(v["view"]) };
 }
 /** Code's cap, field by field: a number from 0 to 1,000,000 (never invented: `null` stays `null`) and who may raise it. */
 function capAnswer(value: unknown): Record<string, unknown> {
@@ -333,13 +318,15 @@ function spendAnswer(value: unknown): Record<string, unknown> {
   return { month: s["month"], spentUsd: spent, runs: count(s["runs"]), unknownRuns: count(s["unknownRuns"]) };
 }
 
-/** L4-U5: why nightly upkeep is paused (Code tells managers only): one of Code's three reasons and the month, nothing else. */
-function pausedAnswer(value: unknown): Record<string, unknown> {
-  const p = rec(value);
-  need(Object.keys(p).every((key) => key === "reason" || key === "month"), p);
-  need(oneOf(p["reason"], ["no_budget", "monthly_limit", "cost_too_high"] as const), p["reason"]);
-  need(typeof p["month"] === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(p["month"]), p["month"]);
-  return { reason: p["reason"], month: p["month"] };
+/**
+ * L4-U5: why nightly upkeep is paused (Code tells managers only): Code's reason word (by SHAPE only, never a list: the page has its own sentence for the reasons it knows and says "Nightly upkeep is paused." for any other),
+ * the month, and Code's own sentence when it sends one (shown as sent). A notice that does not read is dropped, never a refusal of the whole upkeep answer.
+ */
+function pausedAnswer(value: unknown): Record<string, unknown> | undefined {
+  if (!plain(value)) return undefined;
+  const reason = value["reason"], month = value["month"], said = engineText(value["message"]);
+  if (typeof reason !== "string" || !ENGINE_WORD.test(reason) || typeof month !== "string" || !/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(month)) return undefined;
+  return { reason, month, ...(said === undefined ? {} : { message: said }) };
 }
 export function upkeepAnswer(value: unknown): Record<string, unknown> {
   const v = rec(value);
@@ -352,7 +339,7 @@ export function upkeepAnswer(value: unknown): Record<string, unknown> {
     ...(v["cap"] === undefined ? {} : { cap: capAnswer(v["cap"]) }),
     // Only a person who manages the project is shown the spend (Code sends it to no one else; a copy that reaches a reader anyway is dropped here).
     ...(v["spend"] === undefined || !canManage ? {} : { spend: spendAnswer(v["spend"]) }),
-    ...(v["paused"] === undefined ? {} : { paused: pausedAnswer(v["paused"]) }),
+    ...(pausedAnswer(v["paused"]) === undefined ? {} : { paused: pausedAnswer(v["paused"]) }),
   };
 }
 

@@ -17,7 +17,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 
-const LEAK = "SENSITIVE-SERVER-DETAIL";
+const SAID = "Words from the server, shown as sent.";
 const err = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 const WORDS = WIKI_SETUP_CODE_WORDS;
 const map = (extra: Record<string, unknown> = {}) => ({
@@ -82,9 +82,9 @@ describe("the row is absent when Code has no wiki build", () => {
     }
   });
   it("another failure keeps the row and says so in fixed words, with a way to try again", async () => {
-    const f = mount(row(), { build: () => err(503, "RUNTIME_UNAVAILABLE", LEAK) });
-    expect((await screen.findByTestId("wiki-setup-error", {}, { timeout: 5_000 })).textContent).toBe(WIKI_SETUP_WORDS.unavailable);
-    expect(document.body.textContent).not.toContain(LEAK);
+    const f = mount(row(), { build: () => err(503, "RUNTIME_UNAVAILABLE", SAID) });
+    expect((await screen.findByTestId("wiki-setup-error", {}, { timeout: 5_000 })).textContent).toBe(SAID);
+    expect(document.body.textContent).toContain(SAID);
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     f.close();
   });
@@ -205,11 +205,11 @@ describe("while and after a build", () => {
     expect(screen.getByTestId("wiki-setup-raise-cap").textContent).toBe(WORDS.raiseCapOwnLimit);
     f.close();
     const other = build({ status: "stopped", stop: "repo_unreadable", message: WORDS.repo_unreadable, canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
-    const g = mount(row(), { build: () => ({ status: 200, body: other }), post: () => err(503, "RUNTIME_UNAVAILABLE", LEAK) });
+    const g = mount(row(), { build: () => ({ status: 200, body: other }), post: () => err(503, "RUNTIME_UNAVAILABLE", SAID) });
     await open();
     fireEvent.click(await screen.findByTestId("wiki-setup-continue"));
-    expect((await screen.findByTestId("wiki-setup-action-error")).textContent).toBe("That could not be done just now. Try again.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByTestId("wiki-setup-action-error")).textContent).toBe(SAID);
+    expect(document.body.textContent).toContain(SAID);
     g.close();
   });
 
@@ -225,6 +225,31 @@ describe("while and after a build", () => {
     expect(screen.queryByTestId("wiki-setup-raise-cap")).toBeNull();
     fireEvent.click(screen.getByTestId("wiki-setup-continue"));
     await waitFor(() => expect(calls(f, "POST", ROOT + "/wiki-build/continue")).toHaveLength(1));
+    f.close();
+  });
+
+  it("a sentence and an end word this app has never seen are shown as Code sent them: the sentence verbatim, the unknown word as the generic state, Continue only as Code says", async () => {
+    const words = "The wiki build paused itself because a page kept timing out. Nothing was lost.";
+    const stopped = build({ status: "stopped", stop: "brand_new_end_word", message: words, canContinue: true, wiki: { pages: 12, refreshPages: 0 } });
+    const f = mount(row(), { build: () => ({ status: 200, body: stopped }), post: () => ({ status: 200, body: built() }) });
+    const li = await open();
+    expect((await screen.findByTestId("wiki-setup-message")).textContent).toBe(words);
+    expect(screen.getByTestId("wiki-setup-result").getAttribute("data-status")).toBe("stopped");
+    expect(screen.getByTestId("wiki-setup-continue").textContent).toBe("Continue");
+    expect(li.textContent).not.toContain("brand_new_end_word");
+    f.close();
+  });
+
+  it("HTML in Code's sentence is drawn as plain text: no element is made from it", async () => {
+    const html = '<img src="x" onerror="window.__rvet_xss = 1"><b id="rvet-injected">bold</b> The build stopped.';
+    const stopped = build({ status: "stopped", stop: "brand_new_end_word", message: html, canContinue: false, wiki: { pages: 12, refreshPages: 0 } });
+    const f = mount(row(), { build: () => ({ status: 200, body: stopped }) });
+    await open();
+    const message = await screen.findByTestId("wiki-setup-message");
+    expect(message.textContent).toBe(html);
+    expect(message.querySelector("img")).toBeNull();
+    expect(document.getElementById("rvet-injected")).toBeNull();
+    expect((window as unknown as { __rvet_xss?: unknown }).__rvet_xss).toBeUndefined();
     f.close();
   });
 
@@ -331,7 +356,7 @@ describe("the wiki's switches", () => {
 
   it("a failed change repeats the SAME request id on the next try, and a new action gets a new one", async () => {
     let fail = true;
-    const f = mount(row(), { build: () => ({ status: 200, body: built() }), post: () => { if (fail) { fail = false; return err(503, "RUNTIME_UNAVAILABLE", LEAK); } return { status: 200, body: built({ agents: { on: true } }) }; } });
+    const f = mount(row(), { build: () => ({ status: 200, body: built() }), post: () => { if (fail) { fail = false; return err(503, "RUNTIME_UNAVAILABLE", SAID); } return { status: 200, body: built({ agents: { on: true } }) }; } });
     await open();
     fireEvent.click(await screen.findByRole("switch", { name: "Give the wiki to agents" }));
     await screen.findByTestId("wiki-setup-action-error");
@@ -395,7 +420,7 @@ describe("small behaviours the review asked for", () => {
 
   it("one failed poll during a running build keeps the progress on screen", async () => {
     let fail = false;
-    const f = mount(row(), { build: () => (fail ? err(503, "RUNTIME_UNAVAILABLE", LEAK) : { status: 200, body: build({ status: "running", summary: { pagesPlanned: 40, pagesWritten: 12, pagesKeptFromEarlier: 0, claimsKept: 1, claimsDropped: 0 } }) }) });
+    const f = mount(row(), { build: () => (fail ? err(503, "RUNTIME_UNAVAILABLE", SAID) : { status: 200, body: build({ status: "running", summary: { pagesPlanned: 40, pagesWritten: 12, pagesKeptFromEarlier: 0, claimsKept: 1, claimsDropped: 0 } }) }) });
     await open();
     await screen.findByTestId("wiki-setup-progress");
     fail = true;
@@ -432,10 +457,10 @@ describe("nightly upkeep", () => {
     expect((await screen.findByTestId("wiki-setup-upkeep-absent")).textContent).toBe(WIKI_SETUP_WORDS.upkeepNotYet);
     expect(screen.queryByRole("switch", { name: "Nightly upkeep" })).toBeNull();
     f.close();
-    const g = mount(row(), { upkeep: () => err(503, "RUNTIME_UNAVAILABLE", LEAK) });
+    const g = mount(row(), { upkeep: () => err(503, "RUNTIME_UNAVAILABLE", SAID) });
     await open();
-    expect((await screen.findByTestId("wiki-setup-upkeep-absent", {}, { timeout: 5_000 })).textContent).toBe("That could not be done just now. Try again.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByTestId("wiki-setup-upkeep-absent", {}, { timeout: 5_000 })).textContent).toBe(SAID);
+    expect(document.body.textContent).toContain(SAID);
     g.close();
   });
 
@@ -463,12 +488,23 @@ describe("nightly upkeep", () => {
     f.close();
   });
 
+  it("an upkeep pause for a reason this app has no sentence for shows Code's own sentence, else the generic honest one", async () => {
+    const f = mount(row(), { upkeep: upkeepIs({ paused: { reason: "provider_outage", month: "2026-12", message: "Nightly upkeep is paused while the AI provider is down." } }) });
+    await open();
+    expect((await screen.findByTestId("wiki-setup-upkeep-paused")).textContent).toContain("Nightly upkeep is paused while the AI provider is down.");
+    f.close();
+    const g = mount(row(), { upkeep: upkeepIs({ paused: { reason: "provider_outage", month: "2026-12" } }) });
+    await open();
+    expect((await screen.findByTestId("wiki-setup-upkeep-paused")).textContent).toContain("Nightly upkeep is paused.");
+    g.close();
+  });
+
   it("a refused switch shows fixed words only", async () => {
-    const f = mount(row(), { put: () => err(403, "FORBIDDEN", LEAK) });
+    const f = mount(row(), { put: () => err(403, "FORBIDDEN", SAID) });
     await open();
     fireEvent.click(await screen.findByRole("switch", { name: "Nightly upkeep" }));
-    expect((await screen.findByTestId("wiki-setup-upkeep-error")).textContent).toBe("That could not be done just now. Try again.");
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect((await screen.findByTestId("wiki-setup-upkeep-error")).textContent).toBe(SAID);
+    expect(document.body.textContent).toContain(SAID);
     f.close();
   });
 
@@ -511,13 +547,13 @@ describe("nightly upkeep", () => {
     expect((await screen.findByTestId("wiki-setup-cap-error")).textContent).toBe("That could not be saved just now. Try again.");
     expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
     f.close();
-    for (const [message, shown] of [[LEAK, "That could not be saved just now. Try again."], ["Raising this limit needs a second admin under your company's rules. Ask an owner to change the rules, or raise the company default in Company settings.", "Raising this limit needs a second admin under your company's rules. Ask an owner to change the rules, or raise the company default in Company settings."]] as const) {
+    for (const [message, shown] of [[SAID, "That could not be saved just now. Try again."], ["Raising this limit needs a second admin under your company's rules. Ask an owner to change the rules, or raise the company default in Company settings.", "Raising this limit needs a second admin under your company's rules. Ask an owner to change the rules, or raise the company default in Company settings."]] as const) {
       const g = mount(row(true), { capPut: () => err(403, "SECOND_PERSON_REQUIRED", message) });
       await open();
       fireEvent.change(await screen.findByLabelText("Monthly cap on nightly upkeep"), { target: { value: "40" } });
       fireEvent.click(screen.getByTestId("wiki-setup-cap-save"));
       expect((await screen.findByTestId("wiki-setup-cap-error")).textContent).toBe(shown);
-      expect(document.body.textContent).not.toContain(LEAK);
+      expect(document.body.textContent).not.toContain(SAID);
       g.close();
     }
   });
@@ -554,14 +590,14 @@ const noControls = () => {
 // V3 a sign-in step drawn for a refusal; V4 the company link drawn for a maintainer or while consent is off.
 describe("nightly upkeep: no sign-in step (owner DEC 254zzz73) and the company control's link (L4-P3)", () => {
   it("allowing is one press: no sign-in step, and an old REAUTH_REQUIRED from Code is an error sentence, never a sign-in step (V1, V2)", async () => {
-    const f = mount(row(true), { upkeep: upkeepIs({}), put: () => err(403, "REAUTH_REQUIRED", LEAK) });
+    const f = mount(row(true), { upkeep: upkeepIs({}), put: () => err(403, "REAUTH_REQUIRED", SAID) });
     await open();
     fireEvent.click(await screen.findByTestId("wiki-setup-upkeep-offer"));
     fireEvent.click(await screen.findByTestId("wiki-setup-upkeep-yes"));
     expect(await screen.findByTestId("wiki-setup-upkeep-error")).toBeTruthy();
     expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
     expect(f.host.signIn).not.toHaveBeenCalled();
-    expect(document.body.textContent).not.toContain(LEAK);
+    expect(document.body.textContent).toContain(SAID);
     f.close();
   });
 
@@ -667,7 +703,7 @@ describe("nightly upkeep: the company's choice", () => {
     f.close();
     for (const [answer, words] of [
       [err(403, "FORBIDDEN", WIKI_SETUP_WORDS.upkeepConsentNotAllowed), WIKI_SETUP_WORDS.upkeepConsentNotAllowed],
-      [err(403, "FORBIDDEN", LEAK), "That could not be done just now. Try again."],
+      [err(403, "FORBIDDEN", SAID), SAID],
       [err(501, "NOT_ON_CODE_YET", WIKI_SETUP_WORDS.upkeepNotYet), WIKI_SETUP_WORDS.upkeepNotYet],
     ] as const) {
       const g = mount(row(true), { upkeep: upkeepIs({}), put: () => answer });
@@ -675,7 +711,7 @@ describe("nightly upkeep: the company's choice", () => {
       fireEvent.click(await screen.findByTestId("wiki-setup-upkeep-offer"));
       fireEvent.click(await screen.findByTestId("wiki-setup-upkeep-yes"));
       expect((await screen.findByTestId("wiki-setup-upkeep-error")).textContent).toBe(words);
-      expect(document.body.textContent).not.toContain(LEAK);
+      expect(document.body.textContent).toContain(words);
       expect(screen.queryByRole("switch", { name: "Nightly upkeep" })).toBeNull();
       g.close();
     }

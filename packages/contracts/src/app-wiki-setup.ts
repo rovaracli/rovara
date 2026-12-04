@@ -8,7 +8,8 @@
 // Rules the shapes carry:
 //   - NO DOLLAR FIGURE crosses Cloud. W4's `limits.budgetCents` and `summary.spentCents` are placeholders until the first measured build (DEC 254zi), and W0's forecast carries `price: "not_priced_yet"`.
 //     The page shows PAGES and names no cap until a later lane prices the build on purpose. The server drops the dollar members and refuses a forecast that carries a price.
-//   - Every sentence a person is told is one of Code's fixed sentences (an exact member of `WIKI_SETUP_CODE_WORDS`) or Cloud's own (`WIKI_SETUP_WORDS`); the app shows nothing else.
+//   - SHOW THE ENGINE'S OWN WORDS (2026-12-03): a sentence Code sends is shown as plain text, whatever it says. Neither this file nor Cloud keeps a list of Code's sentences or end words to check it against:
+//     only its shape is read (a string, no control character, a length cap). `WIKI_SETUP_CODE_WORDS` is Code's wording at the last pin: the page's DEFAULT when Code sent no sentence, never a filter. Cloud's own words are `WIKI_SETUP_WORDS`.
 //   - The browser sends a request id and the one choice the person made, never a company, a person, a limit, a commit or a goal.
 //   - "Nightly upkeep" (setup-upkeep-plan.md decision 2): ONE switch per project. Its monthly cap is a spend limit of the company (`upkeep_month`, Cloud's `/org/spend-limits/upkeep/<project>`, lead 4 L4-E).
 //     The switch itself is read and written through Code's `GET`/`PUT /v1/app/projects/{p}/upkeep`: a SEAM that the nightly runner (L4-N1) supplies. Until Code serves it, Cloud answers 501 and the page says so.
@@ -123,9 +124,8 @@ export const WIKI_SETUP_WORDS = Object.freeze({
   systemRunsNotAllowed: "Only company owners and admins can see or change nightly upkeep for the company.",
   buildStopped: "The wiki build stopped.",
 });
-export const WIKI_SETUP_SENTENCES: ReadonlySet<string> = new Set([...Object.values(WIKI_SETUP_CODE_WORDS), ...Object.values(WIKI_SETUP_WORDS)]);
-/** Code's sentence for a build that ended `page_too_large` names the page's share of the build budget in dollars ("$3", "$2.50": the build's own page limit), so it is read as this template, not as a member of the list above. */
-export const WIKI_PAGE_TOO_LARGE_SENTENCE = /^One page needed more than its share \(\$\d{1,3}(?:\.\d{2})?\) of the build budget\. Nothing was charged past it\. The pages it finished are kept\. Continue tries that page once more; if it is still too large, it is skipped and the build goes on\.$/u;
+/** The longest sentence of Code's the page is sent (Cloud cuts a longer one with an ellipsis). */
+export const WIKI_SETUP_TEXT_MAX = 400;
 
 // ---- The file map (W0) ---------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -174,6 +174,9 @@ export type WikiSetupMapView = z.infer<typeof WikiSetupMapViewSchema>;
 
 // ---- The build controls (W4) -----------------------------------------------------------------------------------------------------------------------------------------------
 
+/**
+ * The end words the page KNOWS how to act on (a missing key shows its link). It is NOT a list to check Code's word against: `stop` is read by shape, and any other word reads as "the build stopped" with Code's own sentence.
+ */
 export const WIKI_SETUP_END_WORDS = ["built", "budget_used", "pages_used", "time_used", "stopped_by_person", "needs_ai_key", "repo_unreadable", "access_lost", "infrastructure", "code_moved", "upkeep_paused", "page_too_large"] as const;
 export const WIKI_SETUP_AI_KEY_STATES = ["connected", "missing", "unknown"] as const;
 const pages = z.number().int().min(0).max(10_000);
@@ -184,28 +187,29 @@ export const WikiSetupBuildSchema = z.object({
   /** The most pages one build writes. */
   limits: z.object({ pages: z.number().int().min(1).max(300) }).strict(),
   startedAt: isoTime.optional(),
-  stop: z.enum(WIKI_SETUP_END_WORDS).optional(),
-  /** One of Code's fixed sentences about how the build ended. */
-  message: z.string().max(300).optional(),
+  /** Code's end word, by shape only: a word this page does not know reads as "the build stopped". */
+  stop: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/u).optional(),
+  /** Code's own sentence about how the build ended, as plain text (never a list member). */
+  message: z.string().min(1).max(WIKI_SETUP_TEXT_MAX).regex(NO_CONTROL).optional(),
   summary: z.object({ pagesPlanned: pages, pagesWritten: pages, pagesKeptFromEarlier: pages, claimsKept: count, claimsDropped: count }).strict().optional(),
   /** A stopped build with pages left that a Continue would be accepted for now. */
   canContinue: z.boolean().optional(),
   /** Pages are left but there is no room under the build's own spending limit: Continue is not offered and `nextStep` (one of Code's fixed sentences) says what is true. */
   needsLimit: z.literal(true).optional(),
-  nextStep: z.string().max(400).optional(),
+  nextStep: z.string().min(1).max(WIKI_SETUP_TEXT_MAX).regex(NO_CONTROL).optional(),
   /** Pages the build finished without writing; the report lists them and Refresh now writes them again. */
   notWritten: z.number().int().min(0).max(1_000).optional(),
   stoppedBy: z.object({ name: line(200), at: isoTime }).strict().optional(),
   canManage: z.boolean(),
   aiKey: z.enum(WIKI_SETUP_AI_KEY_STATES),
-  /** The fixed sentence shown with Build when no AI key is connected. */
-  connectKey: z.string().max(200).optional(),
+  /** The sentence shown with Build when no AI key is connected (Code's own, as plain text). */
+  connectKey: z.string().min(1).max(200).regex(NO_CONTROL).optional(),
   agents: z.object({ on: z.boolean() }).strict(),
   wiki: z.object({ pages, refreshPages: pages }).strict(),
 }).strict();
 export type WikiSetupBuild = z.infer<typeof WikiSetupBuildSchema>;
 
-export const WikiSetupDeleteAnswerSchema = z.object({ deleted: z.literal(true), message: z.string().max(300), view: WikiSetupBuildSchema }).strict();
+export const WikiSetupDeleteAnswerSchema = z.object({ deleted: z.literal(true), message: z.string().min(1).max(WIKI_SETUP_TEXT_MAX).regex(NO_CONTROL), view: WikiSetupBuildSchema }).strict();
 export type WikiSetupDeleteAnswer = z.infer<typeof WikiSetupDeleteAnswerSchema>;
 
 // ---- Nightly upkeep --------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -234,7 +238,7 @@ export type WikiSetupUpkeepSpend = z.infer<typeof WikiSetupUpkeepSpendSchema>;
 export const WikiSetupUpkeepSchema = z.object({
   enabled: z.boolean(), canManage: z.boolean(), available: z.boolean().optional(),
   systemRunsOn: z.boolean().optional(), canEnableSystemRuns: z.boolean().optional(), cap: WikiSetupUpkeepCapSchema.optional(), spend: WikiSetupUpkeepSpendSchema.optional(),
-  /** L4-U5: nightly upkeep is paused now and why (Code tells managers only; the page says it in `UPKEEP_PAUSE_SENTENCES`). */
-  paused: z.object({ reason: z.enum(["no_budget", "monthly_limit", "cost_too_high"]), month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u) }).strict().optional(),
+  /** L4-U5: nightly upkeep is paused now and why (Code tells managers only; the reason is read by shape, the page shows Code's own sentence when sent, else its own sentence for a reason it knows, else a generic one). */
+  paused: z.object({ reason: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/u), month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u), message: z.string().min(1).max(WIKI_SETUP_TEXT_MAX).regex(NO_CONTROL).optional() }).strict().optional(),
 }).strict();
 export type WikiSetupUpkeep = z.infer<typeof WikiSetupUpkeepSchema>;

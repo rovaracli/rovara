@@ -231,16 +231,13 @@ Cloud and Code are released separately, so for a while a newer one runs against 
 sentence must match one of Code's two templates exactly, the wiki build's sentences must be ones Cloud lists, and several of Code's refusals are matched word for word. A Code that changes one of those words
 before Cloud knows them makes Cloud refuse the whole answer (the card or panel shows "could not be read just now").
 
-**Rule: Cloud's strict text parsers ship before Code changes the text.** When a Code change edits a sentence or message Cloud parses, release Cloud with a parser that takes both the old and the new text first,
-then install the Code. Never install the Code first.
+**Rule (2026-12-03): the website shows whatever user-facing text the engine sends.** Cloud keeps no list of Code's sentences or end words and parses no Code prose strictly, so rewording a Code sentence can no longer blank
+a card or panel and Cloud does not have to be released before Code for it. Cloud reads a sentence's SHAPE only (a string, no control character, at most 400 characters) and draws it as plain text; a word it does not know
+reads as a generic state ("The wiki build stopped.") beside Code's own sentence. Values that decide permission, money or role stay strict enums (see the Batch show-engine-text PR).
 
-- **Cloud train 15 (or newer) must be installed BEFORE any Code that contains Code train 22** (the "don't block work" change, DEC 254zzz447). Code train 22 ends the repair card's sentence with "Work continues;
-  results may be less reliable until setup is fixed." where earlier Code ends it with "Rovara cannot build on this project until it is fixed." Cloud before train 15 accepts only the old ending, so under a Code with
-  train 22 every open repair card would answer 503. Train 15 and newer accept both endings and show Cloud's own words either way.
-- **Check it before every Code install:** `npm run contract:drift -- check --code-ref <the Code release ref> --code-repo <a Code clone>`. Besides the schemas, it reads the sentences Code builds
-  (`scripts/contract-drift/text-rules.ts`) and fails when one is not taken by the Cloud being released. A failure means: change Cloud's parser first (accept the new text, keep the old), release Cloud, then Code.
-- **A new strict parser of Code text needs a rule** in `scripts/contract-drift/text-rules.ts` (Cloud's parser, Code's file and expression), and `npm run contract:drift -- snapshot-text --code-ref origin/code/next --code-repo <clone>`
-  to refresh the pinned sentences in `tests/fixtures/code-contract-snapshot/code-text.json`.
+- **Check it before every Code install:** `npm run contract:drift -- check --code-ref <the Code release ref> --code-repo <a Code clone>`. The SCHEMA drifts still fail the check. The text rules
+  (`scripts/contract-drift/text-rules.ts`) are ADVISORY notes about the few places where Cloud picks one of its own sentences by an exact match of Code's refusal message; a note never fails the check and needs no re-pin to ship.
+- **Do not add a strict parser of Code prose.** Show the sentence Code sent (`packages/cloud-server/src/engine-text.ts`) and key behaviour on codes and facts, never on a sentence.
 
 ## Registering Cloud with Code (once)
 

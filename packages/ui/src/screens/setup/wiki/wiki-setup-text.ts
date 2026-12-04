@@ -99,6 +99,8 @@ export const T = {
   COMPANY_LINK: "Company settings",
   COMPANY_LINK_LINE: "Withdraw nightly upkeep for the whole company in",
   UPKEEP_NOT_YET: "Nightly upkeep isn't available on this Rovara yet.",
+  /** Nightly upkeep is paused for a reason this page has no sentence for (Code sent none): honest and generic. */
+  UPKEEP_PAUSED_GENERIC: "Nightly upkeep is paused.",
   SPEND_LINE: "Nightly upkeep this month:",
   SPEND_OF: "of",
   SPEND_AT_LEAST: "at least",

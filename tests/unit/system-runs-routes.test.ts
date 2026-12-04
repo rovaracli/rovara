@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, createCloudHandler, systemRunsAnswer, systemRunsBody, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
-import { WIKI_SETUP_SENTENCES, WIKI_SETUP_WORDS as APP_WORDS, SystemRunsBodySchema, SystemRunsViewSchema, SYSTEM_RUNS_PATH } from "../../packages/contracts/src/app-wiki-setup.js";
+import { WIKI_SETUP_WORDS as APP_WORDS, SystemRunsBodySchema, SystemRunsViewSchema, SYSTEM_RUNS_PATH } from "../../packages/contracts/src/app-wiki-setup.js";
 import { WIKI_SETUP_WORDS } from "../../packages/cloud-server/src/index.js";
 
 const CODE = "https://code.example.test";
@@ -91,9 +91,8 @@ const refusal = (key: keyof typeof WIKI_SETUP_ANSWERS) => ({ status: WIKI_SETUP_
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("the words and the contract", () => {
-  it("Cloud's new sentences are the same in the server and in the app's contracts and are among the sentences the app shows", () => {
+  it("Cloud's new sentences are the same in the server and in the app's contracts", () => {
     expect({ ...WIKI_SETUP_WORDS }).toEqual({ ...APP_WORDS });
-    expect(WIKI_SETUP_SENTENCES.has(APP_WORDS.systemRunsNotAllowed)).toBe(true);
     expect(Object.keys(APP_WORDS)).not.toContain("needsSignIn");
     expect(SYSTEM_RUNS_PATH).toBe("/v1/app/company/system-runs");
   });

@@ -1,5 +1,6 @@
-// The contract-drift check's text rules (scripts/contract-drift/text-rules.ts): the sentences Rovara Code builds and Cloud parses strictly. The schema comparison cannot see them (a sentence is just a string);
-// the rules read the sentences Code builds, and fail when a strict Cloud parser would refuse the current one.
+// The contract-drift check's text rules (scripts/contract-drift/text-rules.ts). Since 2026-12-03 Cloud shows whatever sentence Code sends (no pinned copy of Code's prose is checked at run time), so the wiki-build and
+// upkeep-consent rules are gone and what is left (the member-refusal selectors) is ADVISORY: textDrifts lists a reworded message as a note and scripts/contract-drift.ts does not fail on it.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { collectCodeText, readPinnedText, TEXT_RULES, textDrifts } from "../../scripts/contract-drift/text-rules.js";
 import { evaluateCodeExpression, flatten, Unreadable } from "../../scripts/contract-drift/text-eval.js";
@@ -15,7 +16,7 @@ describe("contract drift: text rules", () => {
     for (const rule of TEXT_RULES) for (const value of rule.values) if (value.optional !== true) expect(Object.keys(pinned.values).some((key) => key.startsWith(`${rule.id}/${value.label}`)), `${rule.id}/${value.label}`).toBe(true);
   });
 
-  it("FAILS for an equality rule when Code rewords a refusal Cloud matches exactly, and for a sentence the wiki whitelist lacks", () => {
+  it("notes (advisory) an equality rule when Code rewords a refusal Cloud's selector matches exactly; the wiki sentences are no longer a rule at all", () => {
     const memberRules = TEXT_RULES.filter((rule) => rule.id === "member-refusal-words");
     const member = "packages/broker/src/aws/company-member-routes.ts";
     const read = (own: string) => (file: string) => (file === member
@@ -26,20 +27,23 @@ describe("contract drift: text rules", () => {
     expect(reworded).toHaveLength(1);
     expect(reworded[0]).toContain("member-refusal-words/own-membership");
 
-    const wikiRules = TEXT_RULES.filter((rule) => rule.id === "wiki-build-words");
-    const wiki = "packages/contracts/src/wiki-build.ts";
-    const added = textDrifts(collectCodeText((file) => (file === wiki ? `export const WIKI_BUILD_WORDS = { busy: "Rovara is already building this project's wiki.", fresh: "A brand new sentence." } as const;` : undefined), SOURCE, wikiRules), wikiRules);
-    expect(added).toHaveLength(1);
-    expect(added[0]).toContain("wiki-build-words/words.fresh");
+    // No rule asks Cloud to re-pin Code's wiki-build sentences or the upkeep consent words: a new Code sentence can never be a drift.
+    expect(TEXT_RULES.map((rule) => rule.id)).toEqual(["member-refusal-words"]);
   });
 
-  it("FAILS loudly, naming the rule, when a Code refactor moves a constant out of the reader's reach, and when the pinned text lacks a value", () => {
-    const wikiRules = TEXT_RULES.filter((rule) => rule.id === "wiki-build-words");
-    const gone = textDrifts(collectCodeText(() => undefined, SOURCE, wikiRules), wikiRules);
-    expect(gone.some((line) => line.includes("words") && line.includes("could not be read"))).toBe(true);
+  it("the CLI check prints text drifts as NOTE lines and does not let them decide the exit code", () => {
+    const source = readFileSync("scripts/contract-drift.ts", "utf8");
+    expect(source).toContain("NOTE ${failure}");
+    expect(source).not.toMatch(/textFailures\.length\s*>\s*0\s*\?\s*1/u);
+    expect(source).toContain("process.exitCode = result.unaccepted.length > 0 || result.staleAccepted.length > 0 ? 1 : 0;");
+  });
+
+  it("Notes, naming the rule, when a Code refactor moves a constant out of the reader's reach, and when the pinned text lacks a value", () => {
+    const gone = textDrifts(collectCodeText(() => undefined, SOURCE));
+    expect(gone.some((line) => line.includes("member-refusal-words/own-membership") && line.includes("could not be read"))).toBe(true);
     const pinned = readPinnedText();
-    const values = Object.fromEntries(Object.entries(pinned.values).filter(([key]) => !key.startsWith("upkeep-consent-words/")));
-    expect(textDrifts({ ...pinned, values }).filter((line) => line.includes("upkeep-consent-words")).length).toBe(2);
+    const values = Object.fromEntries(Object.entries(pinned.values).filter(([key]) => !key.startsWith("member-refusal-words/own-membership")));
+    expect(textDrifts({ ...pinned, values }).filter((line) => line.includes("member-refusal-words/own-membership")).length).toBe(1);
   });
 
   it("every Cloud strict parser it covers is registered with a Code file and an expression, once", () => {
