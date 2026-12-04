@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { nextWords } from "../../text/task-words.js";
 import { TaskPane } from "./TaskPane.js";
 import { paths } from "../../paths.js";
 import type { WorkRow } from "../../api/work-read.js";
@@ -20,7 +21,7 @@ export function WorkPeek({ row, decisionsError, now, back, onDecided, current = 
  const decision = row.decision !== undefined && decisionsError === undefined ? row.decision.card : undefined;
  return <QueuePeek label="Selected task" backLabel="Back to Work" onBack={back} project={row.project} updated={updatedWords(row.updatedAt, now)} title={row.title} titleTestId="pane-title" titleRef={element => { title.current = element; }}
   status={<WorkRowStatus row={row} />} openTo={page} openLabel="Open task" footnote="Back returns you to this row in Work.">
-  {(!current || decision === undefined) && (decision !== undefined ? <section className="rv-qp-step" aria-label={HEADINGS[decision.kind] ?? "Your decision"} data-testid="peek-decision"><h3>{HEADINGS[decision.kind] ?? "Your decision"}</h3><p><VisibleText text={decision.question} /></p><p className="rv-qp-step-next"><VisibleText text={decision.next.text} /></p></section> : <QuietCard row={row} decisionsError={decisionsError} />)}
+  {(!current || decision === undefined) && (decision !== undefined ? <section className="rv-qp-step" aria-label={HEADINGS[decision.kind] ?? "Your decision"} data-testid="peek-decision"><h3>{HEADINGS[decision.kind] ?? "Your decision"}</h3><p><VisibleText text={decision.question} /></p><p className="rv-qp-step-next"><VisibleText text={nextWords(decision.next.text)} /></p></section> : <QuietCard row={row} decisionsError={decisionsError} />)}
   {<fieldset disabled={!current} className="rv-qp-action-fields"><TaskPane compact readOnly={!current} row={row} decisionsError={decisionsError} onDecided={onDecided} /></fieldset>}
   {row.task.money !== undefined && <p className="rv-qp-money"><TaskMoney money={row.task.money} /></p>}
  </QueuePeek>;

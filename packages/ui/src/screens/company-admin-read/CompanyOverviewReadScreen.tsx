@@ -5,7 +5,6 @@ import { Banner } from "../../design/Banner.js";
 import { Money } from "../../design/Money.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { visibleText } from "../../design/VisibleText.js";
-import { HeldState } from "../../design/HeldState.js";
 import { useOrgSpendRead } from "../admin/spending/SpendingSummary.js";
 import { GatewayReadinessBanner, useGatewayReadiness } from "../admin/spending/GatewayReadiness.js";
 import { CompanyRepeatsLine } from "../project/lessons/RepeatsLine.js";
@@ -41,29 +40,19 @@ export function CompanyOverviewReadScreen() {
 // The company pages list does not wait for the member read (like the page it replaces, the money line has its own read); the people count appears only when the member read is confirmed.
  const scope = useCompanyReadScope(), members = useCompanyRead(scope, "members", "/v1/app/org/members", membersReader), readiness = useGatewayReadiness();
  const known = shownFacts(members).data;
- return <ReadState read={members} label="Company overview" code="COMPANY-HOME-READ-FAILED"
+ return <ReadState read={members} label="Company overview" refreshLabel="Refresh" code="COMPANY-HOME-READ-FAILED"
   header={(data, readAt) => {
    const owners = data?.members.filter(member => member.role === "owner").map(member => visibleText(member.name)) ?? [];
    const meta = data === undefined ? undefined : [owners.length > 0 ? `Owners: ${names(owners)}` : undefined, people(data.members.length), readAt === undefined ? undefined : `Read\u00a0from\u00a0Rovara\u00a0${readAt}`].filter(Boolean).join(" · ");
    return <PageHeader focusOnMount title={scope.company} {...(meta === undefined ? {} : { meta })} />;
   }}
   before={<><GatewayReadinessBanner readiness={readiness} /><OverBudget /><CompanyRepeatsLine enabled={!members.isPending} /></>}
-  after={<>  <ReadSection title="Company pages">
+  after={<>  <ReadSection title="At a glance">
    <Rows label="Company destinations">
     <Destination to="/app/admin/people" label="Open People and access" title="People and access">{known === undefined ? "Roles and project access" : <><span data-testid="overview-people">{people(known.members.length)}</span> · {known.members.filter(member => member.role === "owner" || member.role === "admin").length} owners and admins · roles and project access</>}</Destination>
     <Destination to="/app/admin/money/budgets" label="Open Spending" title="Spending"><MoneyLine /> · limits, who pays, the report</Destination>
-    <Destination to="/app/admin/connections" label="Open Connections" title="Connections">GitHub, Slack, Linear, AI provider</Destination>
-    <Destination to="/app/admin/how-we-work" label="Open How we work" title="Rules">How we work: company defaults that apply to every project</Destination>
-    <Destination to="/app/admin/audit" label="Open Audit log" title="Audit log">Who changed what</Destination>
-    <Destination to="/app/admin/settings" label="Open company settings" title="Company settings">Company rules, who may start work and nightly upkeep</Destination>
-    <Destination to="/app/agents" label="Open Agents" title="Agents">A read-only directory of what runs {visibleText(scope.company)}&apos;s tasks</Destination>
    </Rows>
-   <p className="rv-car-note">Each fact is read from the page it opens. Nothing is edited on this page. Every section is also in the menu.</p>
+   <p className="rv-car-note">Everything else is in the menu on the left. Nothing is edited on this page.</p>
   </ReadSection>
- </>}>{() => <>
-  <ReadSection title="Needs an owner or admin">
-   <Rows label="Needs an owner or admin"><li aria-disabled="true"><div><h3>Open items for this company</h3><p>Rovara can&apos;t show what is waiting on an owner or admin yet.</p></div><HeldState /></li></Rows>
-   <p className="rv-car-note">Decisions on tasks are not here. They are in Inbox, where Company-wide shows everyone&apos;s.</p>
-  </ReadSection>
- </>}</ReadState>;
+ </>}>{() => null}</ReadState>;
 }

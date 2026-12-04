@@ -7,7 +7,7 @@ type TaskChip = "ready_to_merge" | "checking" | undefined;
 /** "Continue in my tool" is a task-level action drawn inside "Task actions" (mock 4d). TaskActions owns its guarded handler; this only carries the menu entry to the menu. */
 export type TaskContinueEntry = { disabled: boolean; onSelect: () => void; /** A short visible reason the entry is blocked (DEC 254zzz374: a plan waiting at plan review says "approve the plan first"). */ reason?: string };
 /** "Retry" is a task-level action SessionControls owns (its pins, saved request and lock). This only carries a handle to it, so a notice on the page can offer "Try again" with the same handler. */
-export type TaskRetryEntry = { disabled: boolean; onSelect: () => void };
+export type TaskRetryEntry = { disabled: boolean; onSelect: () => void; /** Why the action is disabled, in one short line, when it is. */ why?: string | undefined };
 type Slots = { closeEntry: TaskRetryEntry | undefined; setCloseEntry: (entry: TaskRetryEntry | undefined) => void; retryEntry: TaskRetryEntry | undefined; setRetryEntry: (entry: TaskRetryEntry | undefined) => void; continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
 const TaskSlots = createContext<Slots | undefined>(undefined);
 export function TaskSlotsProvider({ children }: { children: ReactNode }) {
@@ -58,11 +58,11 @@ export function useRegisterTaskRetry(entry: TaskRetryEntry | undefined): void {
 export const useTaskCloseEntry = (): TaskRetryEntry | undefined => useContext(TaskSlots)?.closeEntry;
 /** SessionControls registers its own close handler (it opens the close dialog); the handle always calls the latest handler and is withdrawn when Close is not offered. */
 export function useRegisterTaskClose(entry: TaskRetryEntry | undefined): void {
- const register = useContext(TaskSlots)?.setCloseEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect;
+ const register = useContext(TaskSlots)?.setCloseEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect, why = entry?.why;
  useEffect(() => { latest.current = onSelect; });
  useEffect(() => {
   if (register === undefined || !offered) return;
-  register({ disabled, onSelect: () => { latest.current?.(); } });
+  register({ disabled, why, onSelect: () => { latest.current?.(); } });
   return () => { register(undefined); };
- }, [register, offered, disabled]);
+ }, [register, offered, disabled, why]);
 }

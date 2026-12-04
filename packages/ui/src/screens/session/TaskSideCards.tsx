@@ -6,11 +6,22 @@ import { viewerTime } from "../../design/viewer-time.js";
 import { plainEventText } from "./stream/rail-words.js";
 import { stripTerminalEscapes } from "../../text/terminal.js";
 
-const HISTORY_MAX = 8;
+export const HISTORY_MAX = 8;
+
+/** The history the Activity section lists: the events that belong to no plan task, the newest few. `total` is how many were recorded, so the section's count says what it shows. */
+export function taskHistory(events: readonly ReadEvent[]): { shown: ReadEvent[]; total: number } {
+ const own = events.filter(event => event.taskItemId === undefined);
+ return { shown: own.slice(-HISTORY_MAX), total: own.length };
+}
+/** The Activity section's one-line summary: the count of the lines it lists (or how many of the recorded ones it lists). */
+export function activitySummary(events: readonly ReadEvent[]): string {
+ const { shown, total } = taskHistory(events);
+ return total === 0 ? "Recorded events appear here" : shown.length === total ? String(total) + (total === 1 ? " recorded event" : " recorded events") : "Latest " + String(shown.length) + " of " + String(total) + " recorded events";
+}
 
 /** The task's cost against its limit, and its history (the events that belong to no plan task). Each says nothing for what Code did not send. */
 export function TaskSideCards({ task, events }: { task: ReadTask; plan: ReadPlan | undefined; events: readonly ReadEvent[] }) {
- const limit = task.money?.stop.taskMaximumMicros.state === "available" ? task.money.stop.taskMaximumMicros.value / 1_000_000 : undefined, spent = task.money?.spentMicros.state === "available" ? task.money.spentMicros.value / 1_000_000 : undefined, history = events.filter(event => event.taskItemId === undefined).slice(-HISTORY_MAX);
+ const limit = task.money?.stop.taskMaximumMicros.state === "available" ? task.money.stop.taskMaximumMicros.value / 1_000_000 : undefined, spent = task.money?.spentMicros.state === "available" ? task.money.spentMicros.value / 1_000_000 : undefined, history = taskHistory(events).shown;
  return <>
   <section className="rv-card" aria-label="Cost"><h4>Cost</h4>
    <div className="rv-cost-row"><TaskMoney money={task.money} />{limit !== undefined && <span className="rv-muted">Task limit <Money usd={limit} /></span>}</div>

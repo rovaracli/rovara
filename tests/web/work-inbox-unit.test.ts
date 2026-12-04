@@ -25,6 +25,7 @@ function mount(path = "/app/inbox", initial: Record<string, ApiResponse> = {}) {
   "/v1/app/sessions": { status: 200, body: { tasks: TASKS } },
   "/v1/app/decisions": { status: 200, body: decisionsView() },
   "/v1/app/involved": { status: 200, body: { tasks: [] } },
+  "/v1/app/home": { status: 200, body: { cards: [], total: 0 } },
   "/v1/app/lessons/inbox": { status: 200, body: { state: "on", batches: [], unavailable: [] } },
   "/v1/app/inbox": { status: 200, body: { items: [], unread: 0 } },
   "/v1/app/inbox/project-notices": { status: 200, body: { items: [] } },
@@ -122,7 +123,7 @@ it("Work decision refusal removes stale actions, labels incomplete reads and off
 });
 it("Work empty loaded rows never claim that the complete queue is empty", async () => {
  const f = mount("/app/live", { "/v1/app/sessions": { status: 200, body: { tasks: [] } }, "/v1/app/decisions": { status: 200, body: decisionsView([]) } });
- expect(await screen.findByTestId("work-empty")).toBeTruthy();expect(screen.getByTestId("work").textContent).toContain("can't tell yet");f.close();
+ expect(await screen.findByTestId("work-empty")).toBeTruthy();expect(screen.getByTestId("work").textContent).toContain("Start a task from a project");f.close();
 });
 for (const theme of ["light", "dark"] as const) it("has accessible attention and Work filters in " + theme, async () => {
  const f = mount();document.documentElement.dataset.theme = theme;await screen.findByRole("button", { name: /Add a retry/u });await expectNoAxeViolations(f.container);f.close();
@@ -221,12 +222,12 @@ it("Inbox table J/K selects the matching preview and never exposes a send", asyn
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { f.close(); }
 });
-it("R4 waiting without a served person has one Unknown chip and no invented reviewer", async () => {
+it("R4 waiting without a served person has one Waiting chip and no invented reviewer", async () => {
  const f = mount("/app/inbox?tab=waiting");
  try {
   const table = await screen.findByRole("table", { name: "Attention items" });
   await within(table).findByRole("button", { name: /Document the router fallbacks/u });
-  expect(within(table).getAllByRole("img", { name: "Unknown" })).toHaveLength(1);
+  expect(within(table).getAllByRole("img", { name: "Waiting" })).toHaveLength(1);
   expect(within(table).queryByRole("img", { name: /Waiting for/u })).toBeNull();
   expect(table.textContent).not.toContain("Sam");
  } finally { f.close(); }
@@ -251,11 +252,11 @@ it("R4 a decision sentence saying Merged never becomes merge evidence", async ()
   expect(within(table).queryByRole("img", { name: "Merged" })).toBeNull();
  } finally { f.close(); }
 });
-it("R4 a bare success without a current step stays Unknown rather than Checking", async () => {
+it("R4 a bare success without a current step says Done (its own line says Finished), never Checking", async () => {
  const f = mount("/app/live", { "/v1/app/sessions": { status: 200, body: { tasks: [task(ID.running, "Step not served", { status: "SUCCEEDED", workflow: undefined })] } }, "/v1/app/decisions": { status: 200, body: decisionsView([]) } });
  try {
   const table = await screen.findByRole("table", { name: "Work tasks" });
-  expect(within(table).getAllByRole("img", { name: "Unknown" })).toHaveLength(1);
+  expect(within(table).getAllByRole("img", { name: "Done" })).toHaveLength(1);
   expect(within(table).queryByRole("img", { name: "Checking" })).toBeNull();
  } finally { f.close(); }
 });
@@ -321,12 +322,20 @@ it("Inbox with served rows has counts and no empty-updates footnote", async () =
   expect(screen.queryByTestId("inbox-empty")).toBeNull();expect(screen.getByTestId("inbox").textContent).not.toContain("No updates shown");
  } finally { f.close(); }
 });
+it("Inbox does not show a count when Code's Home cards could not be read: not fully checked, with a note", async () => {
+ const f = mount("/app/inbox", { "/v1/app/home": fail() });
+ try {
+  await screen.findByRole("table", { name: "Attention items" });
+  expect(await screen.findByRole("button", { name: /^Needs you · not fully checked$/u })).toBeTruthy();
+  expect(screen.getByText(/Rovara's own cards could not be loaded/u)).toBeTruthy();
+ } finally { f.close(); }
+});
 it("Inbox first day (no project) says so once, with no all-clear", async () => {
  const f = mount("/app/inbox", { "/v1/app/sessions": { status: 200, body: { tasks: [] } }, "/v1/app/decisions": { status: 200, body: decisionsView([]) } });
  try {
   expect(await screen.findByRole("heading", { name: "You're not in a project yet" })).toBeTruthy();
   expect(screen.getByTestId("inbox").textContent).not.toMatch(/all caught up|Nothing needs you/u);
-  expect(screen.getByTestId("inbox").textContent).toContain("can't tell yet");
+  expect(screen.getByTestId("inbox").textContent).toContain("When a task needs a decision or an answer");
  } finally { f.close(); }
 });
 it.each(["/app/live", "/app/inbox"])("%s access lost wipes every earlier row and shows the shared error block in full", async path => {

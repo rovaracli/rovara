@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { VisibleText, visibleText } from "./VisibleText.js";
 import "./parts/chips-buttons.css";
 
-export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
+export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "closed" | "waiting" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
 export type StatusChipProps = { state: Exclude<StatusChipState, "waiting_for"> } | { state: "waiting_for"; waitingFor: string };
 const COPY = {
  queued: { label: "Queued", hue: "idle", icon: "clock", description: "Waiting in line. Starts by itself when a place frees up." },
@@ -13,8 +13,10 @@ const COPY = {
  checking: { label: "Checking", hue: "running", icon: "search", description: "Running checks and reviews on the change." },
  ready_to_merge: { label: "Ready to merge", hue: "ok", icon: "tick", description: "Every required check and review is in for this version." },
  done: { label: "Done", hue: "ok", icon: "circle-tick", description: "Finished without a merge: an answer, or no change needed." },
+ closed: { label: "Closed", hue: "idle", icon: "stop", description: "Closed by a person. No more work will run on it." },
+ waiting: { label: "Waiting", hue: "idle", icon: "clock", description: "Paused at a step until something else happens. Nothing needed from you." },
  merged: { label: "Merged", hue: "ok", icon: "merge", description: "The change is in the base branch. Deploying is separate." },
- stopped: { label: "Stopped", hue: "idle", icon: "stop", description: "Stopped by a person." },
+ stopped: { label: "Stopped", hue: "idle", icon: "stop", description: "Stopped before it finished, by a person or by an interruption. Open it to continue or close it." },
  limit_stopped: { label: "Stopped: spending limit", hue: "idle", icon: "prohibited", description: "This task reached its spending limit and was stopped. A project admin, or a company owner or admin, can raise the limit." },
  failed: { label: "Failed", hue: "bad", icon: "cross", description: "The task's own work failed, for example a test." },
  blocked: { label: "Blocked", hue: "bad", icon: "prohibited", description: "Can't continue until something changes, such as a limit." },

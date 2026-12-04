@@ -81,7 +81,7 @@ describe("a source tag on every rule", () => {
  it("sends only owners and admins to the company rules, and tells everyone else it is set by the company", async () => {
   const admin = mount(HOW + "&step=build", responder(withBuildRules(as("admin"))));
   const row = (await screen.findByText("Never commit secrets.")).closest(".hww-rule")!;
-  expect(within(row as HTMLElement).getByRole("link", { name: "Company rules" }).getAttribute("href")).toBe("/app/admin/how-we-work");
+  expect(within(row as HTMLElement).getByRole("link", { name: "Company rules" }).getAttribute("href")).toBe("/app/admin/settings");
   admin.unmount();
   mount(HOW + "&step=build", responder(withBuildRules(as("member"))));
   const other = (await screen.findByText("Never commit secrets.")).closest(".hww-rule")!;

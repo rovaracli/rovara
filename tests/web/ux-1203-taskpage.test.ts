@@ -82,7 +82,7 @@ it("GAP-4 tells spent so far, the limit and the estimate on one line, and only w
  expect(estimateRange({ lowUsd: 0.5 })).toBeUndefined();
  expect(costLine(money(1_230_000, 5_000_000), { lowUsd: 0.5, highUsd: 2 })).toBe("Cost: About $1.23 so far · limit $5.00 (estimate usually about $0.50, up to $2.00)");
  expect(costLine(money(1_230_000, 5_000_000), undefined)).toBe("Cost: About $1.23 so far · limit $5.00");
- expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toBe("Cost: Cost unavailable · limit $4.00 (estimate usually about $1.00, up to $3.00)");
+ expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toBe("Cost unavailable · limit $4.00 (estimate usually about $1.00, up to $3.00)");
  expect(costLine(undefined, undefined)).toBeUndefined();
  expect(costLine(money(20_000, undefined), undefined)).toBe("Cost: About $0.02 so far");
 });

@@ -1,4 +1,6 @@
 :root[data-mantine-color-scheme] {
+  /* Secondary text is never below 13px (G1204-33): Mantine's own extra-small step is 12px. */
+  --mantine-font-size-xs: 0.8125rem;
   --mantine-font-family: var(--rv-font-ui);
   --mantine-font-family-headings: var(--rv-font-ui);
   --mantine-font-family-monospace: var(--rv-font-mono);
@@ -36,3 +38,7 @@
 .rv-check-row .mantine-Checkbox-label,
 .rv-check-row .mantine-Switch-label{color:var(--rv-text);font-size:inherit}
 .rv-check-row .mantine-Switch-description{color:var(--rv-text-muted)}
+
+/* Chips and the small print under a radio, switch or checkbox are secondary text, not decoration: never below 13px (G1204-33). */
+.mantine-Badge-label{font-size:max(var(--badge-fz,13px),13px)}
+.mantine-Radio-description,.mantine-Switch-description,.mantine-Checkbox-description,.mantine-InputWrapper-description{font-size:max(1em,13px)}

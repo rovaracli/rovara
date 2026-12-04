@@ -1,4 +1,5 @@
 import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { nextWords } from "../text/task-words.js";
 import type { SessionIdentity } from "./session-safety.js";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
@@ -13,6 +14,8 @@ import { ApiError } from "./errors.js";
 import { quietRetryDelay, quietRetry, sessionWriteHost } from "./session-safety.js";
 import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
+import { endedWords } from "./ended-words.js";
+import { rovaraWords } from "../text/rovara-words.js";
 export { taskMerged };
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
@@ -25,11 +28,11 @@ export const STEPS: ReadonlyArray<{ step: Exclude<Step, "merged">; label: string
  { step: "request", label: "Request" }, { step: "spec", label: "Spec" }, { step: "build", label: "Build" }, { step: "proof", label: "Proof" }, { step: "pull_request", label: "Pull request" },
 ];
 export const GROUPS: ReadonlyArray<{ group: Group; label: string }> = [
- { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Stopped earlier" }, { group: "done", label: "Finished this week" },
+ { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Ended earlier" }, { group: "done", label: "Finished this week" },
  { group: "involved", label: "Involved" },
 ];
 const DAY_MS = 864e5;
-/** A stopped task nobody has picked up for this long leaves "Needs you" for "Stopped earlier" (it no longer claims the person's attention); past the second limit it leaves the list (its address still opens it). */
+/** A stopped task nobody has picked up for this long leaves "Needs you" for "Ended earlier" (it no longer claims the person's attention); past the second limit it leaves the list (its address still opens it). */
 export const STOPPED_TO_EARLIER_DAYS = 7, STOPPED_DROPPED_DAYS = 30;
 
 // ---- Readers (runtime checks: an answer that is not the shape is "unreadable", never half drawn) ----
@@ -58,7 +61,7 @@ export interface ReadTask {
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
  failedChecks?: true | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
- workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number; /** Whether Code's workflow holds a plan document: from `workflow.artifacts` (the task view) or Cloud's `planWritten`. Absent when the answer says nothing (a list row, an older Code). */ planWritten?: boolean; /** A custom program or summary without definition/program evidence cannot confirm the built-in stage order. */ programmed?: true } | undefined;
+ workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number; /** Whether Code's workflow holds a plan document: from `workflow.artifacts` (the task view) or Cloud's `planWritten`. Absent when the answer says nothing (a list row, an older Code). */ planWritten?: boolean; /** The approval phase of a Full task's planning (Code's `reviewPhase`): Requirements, then Design, then the plan itself. */ reviewPhase?: string; /** The kinds of documents the workflow holds (Code's `artifacts[].type`), so the steps panel names Requirements and Design only when they were made. Absent when the answer lists none. */ artifactTypes?: string[]; /** Code's workflow definition version: only "1.1.0" has the Understand and Plan check stages. */ definitionVersion?: string; /** A custom program or summary without definition/program evidence cannot confirm the built-in stage order. */ programmed?: true } | undefined;
  pullRequests: Array<{ repository?: string; number?: number; url?: string; state?: string }>;
  spentUsd: number | undefined; runLimitUsd: number | undefined; createdAt: string; updatedAt: string;
  /** Whether the task lives in a Slack thread (Code's `shared` on a list row, or a share with a thread on the task view): Code's sentences about "the thread" are said only for such a task (text/task-words.ts). */
@@ -161,7 +164,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   ...(raw["failedChecks"] === true || records(raw["mergeTracking"]).some(trackedCheckFailing) ? { failedChecks: true as const } : {}),
   ...(run === undefined ? {} : { run }),
-  workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])), ...opt("planWritten", planWrittenOf(workflow)), ...(workflow["program"] !== undefined || workflow["programmed"] === true ? { programmed: true as const } : {}) },
+  workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])), ...opt("planWritten", planWrittenOf(workflow)), ...opt("reviewPhase", str(workflow["reviewPhase"])), ...opt("definitionVersion", str(workflow["definitionVersion"])), ...(Array.isArray(workflow["artifacts"]) ? { artifactTypes: records(workflow["artifacts"]).flatMap(artifact => { const type = str(artifact["type"]); return type === undefined ? [] : [type]; }) } : {}), ...(workflow["program"] !== undefined || workflow["programmed"] === true ? { programmed: true as const } : {}) },
   pullRequests: records(raw["pullRequests"]).map(pull => ({ ...opt("repository", str(pull["repository"])), ...opt("number", num(pull["number"])), ...opt("url", str(pull["url"])), ...opt("state", str(pull["state"])) })),
   spentUsd: spent, runLimitUsd: limit, createdAt: str(raw["createdAt"]) ?? updatedAt, updatedAt,
   ...opt("round", readRound(raw["round"])),
@@ -290,6 +293,60 @@ export function sectionState(task: ReadTask | undefined, step: Step, failed?: Re
  if (task.status !== "RUNNING" && task.status !== "SUCCEEDED" && !(task.status === "FAILED" && task.advisoryPlanFailure !== undefined)) return "todo";
  return state === "RUNNING" ? "current" : state === "WAITING" ? "waiting" : "todo";
 }
+/**
+ * One step of "Where this task is", in the names of the project's How we work page (Understand, Plan, Plan check, Build, Check, Review, Pull request) plus the ones a task adds
+ * (Request; Requirements and Design when a Full task made and asked about them; Plan approval). Only steps the served workflow shows happened or is at are listed; nothing is guessed.
+ */
+export interface TaskStepRow { id: string; name: string; state: SectionState; /** "Approved" on a step the person approved. */ approved?: true; /** Why a step needs attention, in the words the workflow served (a failed task's blocked reason), one line. */ reason?: string }
+const PLAN_PHASES = ["REQUIREMENTS", "DESIGN", "IMPLEMENTATION_PLAN"] as const;
+export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<Step>, planVersion?: number): TaskStepRow[] {
+ if (task === undefined) return [];
+ const workflow = task.workflow, stage = workflow?.stage, order = STAGE_ORDER.findIndex(name => name === stage);
+ const started = workflow !== undefined && task.status !== "STARTING" && task.queueLine === undefined && task.queuePosition === undefined;
+ // Done is only claimed where the served stage and the fixed order prove it (as `sectionFinished` does): never for a custom program, an unknown stage or a task that has not started.
+ const reliable = order >= 0 && started && workflow.programmed !== true;
+ const phase = workflow?.reviewPhase, phaseAt = PLAN_PHASES.findIndex(name => name === phase);
+ const types = workflow?.artifactTypes ?? [];
+ // Requirements and Design are steps of a Full task's planning, listed once made or being made.
+ const hadRequirements = types.includes("requirements") || phase === "REQUIREMENTS", hadDesign = types.includes("design") || phase === "DESIGN";
+ // A plan version Code served proves the planning steps ran, even on a row from the list (which omits the definition): the task read the request, wrote the plan and, from the plan review on, had it checked.
+  const planServed = planVersion !== undefined && order >= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW");
+  // Understand and Plan check exist only in the newer definition: listed when the row proves it (its version, or sitting at one of those stages). A row from the list does not name its definition, so it shows only the steps it can prove.
+  const v2 = workflow?.definitionVersion === "1.1.0" || stage === "UNDERSTAND" || stage === "PLAN_CRITIQUE";
+ const entries: Array<{ id: string; name: string; stages: readonly string[]; phase?: number }> = [
+  ...(v2 ? [{ id: "understand", name: "Understand", stages: ["UNDERSTAND"] }] : []),
+  ...(hadRequirements ? [{ id: "requirements", name: "Requirements", stages: ["PLAN"], phase: 0 }] : []),
+  ...(hadDesign ? [{ id: "design", name: "Design", stages: ["PLAN"], phase: 1 }] : []),
+  { id: "plan", name: "Plan", stages: ["PLAN"], phase: 2 },
+  ...(v2 ? [{ id: "plan_check", name: "Plan check", stages: ["PLAN_CRITIQUE"] }] : []),
+  { id: "plan_approval", name: "Plan approval", stages: ["PLAN_REVIEW"] },
+  { id: "build", name: "Build", stages: ["IMPLEMENT"] },
+  { id: "check", name: "Check", stages: ["VERIFY"] },
+  { id: "review", name: "Review", stages: ["REVIEW"] },
+  { id: "pull_request", name: "Pull request", stages: ["PULL_REQUEST", "WAIT_FOR_MERGE"] },
+ ];
+ const position = (entry: (typeof entries)[number]): number => {
+  // The last stage of the step: it is finished only once the task is past all of them (the pull request step spans opening it and waiting for the merge).
+  const last = Math.max(...entry.stages.map(name => STAGE_ORDER.findIndex(candidate => candidate === name)));
+  return entry.phase === undefined || entry.stages[0] !== "PLAN" ? last : last + entry.phase / 10;
+ };
+ // Where the task is now, on the same scale: a Full task's planning stage is split by its approval phase.
+ const nowAt = order < 0 ? -1 : stage === "PLAN" && phaseAt >= 0 ? order + phaseAt / 10 : stage === "PLAN" ? order + 0.2 : order;
+ const own = (entry: (typeof entries)[number]): boolean => entry.stages.includes(stage ?? "") && (entry.phase === undefined || stage !== "PLAN" || (phaseAt >= 0 ? entry.phase === phaseAt : entry.phase === 2));
+ const rows: TaskStepRow[] = [{ id: "request", name: "Request", state: started ? "done" : "todo" }];
+ // A failed task stopped at its current step: that step needs attention (a failed task whose only trouble was an advisory plan check keeps following its open workflow).
+ const failedHere = task.status === "FAILED" && task.advisoryPlanFailure === undefined, blocked = workflow?.blockReason === undefined ? undefined : rovaraWords(workflow.blockReason.trim().split(/\r?\n/u)[0] ?? ""), reason = blocked === undefined || blocked === "" ? undefined : blocked.length > 160 ? blocked.slice(0, 157) + "..." : blocked;
+ for (const entry of entries) {
+  const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
+  let state: SectionState;
+  if (done) state = entry.id === "check" && failed?.has("proof") === true ? "attention" : "done";
+  // A closed or cancelled task is at no step, whatever workflow state it kept (a blocked step of a task someone closed is not waiting on anyone).
+  else if (own(entry)) state = task.status === "CLOSED" || task.status === "CANCELLED" ? "todo" : failedHere ? "attention" : sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");
+  else state = "todo";
+  rows.push({ id: entry.id, name: entry.name, state, ...(state === "done" && ["requirements", "design", "plan_approval"].includes(entry.id) ? { approved: true as const } : {}), ...(state === "attention" && failedHere && own(entry) && reason !== undefined ? { reason } : {}) });
+ }
+ return rows;
+}
 /** The sections the served stage proves finished and clean (in the order of STEPS). */
 export function finishedSections(task: ReadTask | undefined, failed?: ReadonlySet<Step>): ReadonlyArray<(typeof STEPS)[number]> { return STEPS.filter(entry => sectionState(task, entry.step, failed) === "done"); }
 const STAGE_WORDS: Record<string, string> = {
@@ -331,7 +388,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  const waitingSince = decision?.card.createdAt ?? task.updatedAt, stale = now.getTime() - Date.parse(waitingSince) >= DAY_MS;
  if (decision !== undefined) {
   const kind = decision.card.kind;
-  return { ...base, group: "you", tone: kind === "merge" ? "ok" : kind === "choose_checks" || kind === "approve_spend" ? "bad" : "wait", need: needWords(decision, path), line: decision.card.next.text, waitingSince, stale };
+  return { ...base, group: "you", tone: kind === "merge" ? "ok" : kind === "choose_checks" || kind === "approve_spend" ? "bad" : "wait", need: needWords(decision, path), line: nextWords(decision.card.next.text), waitingSince, stale };
  }
  const none = { need: undefined, waitingSince, stale: false };
  // Understand asked the person questions (Code #1057's round on the row, one still unanswered): the row asks for them, and the list answers them inline.
@@ -339,10 +396,10 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
  if ((task.status === "FAILED" && task.advisoryPlanFailure === undefined) || task.status === "INTERRUPTED" || state === "BLOCKED") {
-  const waited = now.getTime() - Date.parse(waitingSince);
-  // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Stopped earlier" says how long, and Close or Continue are on its page.
-  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: "Stopped " + ageLabel(waitingSince, now) + " ago" };
-  return { ...base, group: "you", tone: "bad", need: "Stopped", line: "Rovara stopped before it finished", waitingSince, stale: waited >= DAY_MS };
+  const waited = now.getTime() - Date.parse(waitingSince), ended = endedWords(task);
+  // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Ended earlier" says how long, and Close or Continue are on its page.
+  if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
+  return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
  if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };

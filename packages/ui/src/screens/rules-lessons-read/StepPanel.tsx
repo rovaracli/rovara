@@ -6,7 +6,7 @@ import { RuleText } from "./RuleText.js";
 import { checkTotal, type CheckedLine, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
 import { useRuleViewer } from "./rule-context.js";
 
-const MODELS_HREF = "/app/admin/ai-spending#ai-models", COMPANY_RULES_HREF = "/app/admin/how-we-work";
+const MODELS_HREF = "/app/admin/ai-spending#ai-models", COMPANY_RULES_HREF = "/app/admin/settings";
 const toneClass = (tone: RuleEntry["tag"]["tone"]) => "hww-tag hww-tag-" + tone;
 export const SourceTag = ({ tag }: { tag: RuleEntry["tag"] }) => <span className={toneClass(tag.tone)} title={tag.title}>{tag.text}</span>;
 

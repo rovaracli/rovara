@@ -926,3 +926,8 @@ body:has(.rv-task-rebuild) .rv-dialog.rv-action-dialog>.rv-actions>.rv-button-wi
 .rv-task-rebuild .rv-session-header .rv-mantine-heading{font-size:var(--rv-page-title-size)}
 .rv-task-rebuild .rv-task-context{padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-card);background:var(--rv-bg-raised)}
 }
+/* The side panel "Where this task is" is the one progress display: the step rail inside a section is only a set of tabs for the content below, with no ticks, colours or status marks. */
+.rv-task-section .rv-step-rail li [aria-hidden="true"]{display:none}
+.rv-task-section .rv-step-rail li{background:none;color:var(--rv-text-muted);font-weight:400}
+.rv-task-section .rv-step-rail li>button,.rv-task-section .rv-step-rail li>span{background:none;color:inherit;font-weight:inherit}
+.rv-task-section .rv-step-rail li[data-selected=true]{color:var(--rv-text)}

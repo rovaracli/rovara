@@ -62,7 +62,7 @@ for (const path of ["/app/admin/ai-spending", "/app/onboard?step=ai"]) it(`uses 
  try {
   const card = await ready();
   expect(screen.getAllByRole("region", { name: "AI models for each step" })).toHaveLength(1);
-  for (const label of ["Company model", "Understand and plan", "Plan check", "Coding", "Code and security review", "Pull request feedback", "Learning model"]) expect(within(card).getByRole("combobox", { name: label })).toBeTruthy();
+  for (const label of ["Company model", "Plan", "Plan check", "Build", "Code review", "Pull request feedback", "Learning model"]) expect(within(card).getByRole("combobox", { name: label })).toBeTruthy();
   // The model card holds every model choice; the one "AI provider" picker of the Coding AI sources list is the connections', not a model choice.
   expect(screen.getAllByRole("combobox", { name: /^(?!AI provider$)/u }).every(input => card.contains(input))).toBe(true);
   expect(within(card).getByRole("button", { name: "Save learning model" })).toBeTruthy();
@@ -78,12 +78,14 @@ for (const path of ["/app/admin/ai-spending", "/app/onboard?step=ai"]) it(`uses 
   const connections = screen.getByRole("region", { name: "Company AI connections" });
   expect(connections.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(connections).getByRole("button", { name: "Change source order" })).toBeTruthy();
-  expect(card.textContent).toContain("Understand: claude-haiku-5-5");
+  // Understand has its own picker (it follows the plan step's setting), under the plan step's.
+  expect(within(screen.getByTestId("step-model-understand")).getByRole("combobox", { name: "Understand" })).toBeTruthy();
+  expect(screen.getByTestId("step-model-understand").textContent).toContain("claude-haiku-5-5");
   expect(within(card).getByRole("region", { name: "Design review model" }).compareDocumentPosition(screen.getByTestId("step-model-code_review")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
   // TRIAGE-UAT-0530 item 5b / DEC 254zzz150: Second review stays hidden.
   expect(within(card).queryByRole("region", { name: "Second review" })).toBeNull();
-  expect(within(screen.getByTestId("step-model-code_review")).getByRole("alert").textContent).toContain("No offered model");
+  expect(within(screen.getByTestId("step-model-code_review")).getByRole("alert").textContent).toContain("Unavailable");
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
   await expectNoAxeViolations(f.container);
  } finally { f.close(); }
@@ -170,7 +172,7 @@ it("keeps supported rows usable when learning is unavailable", async () => {
  const f = mount({ overrides: { "/v1/app/org/learning-model": unavailable } });
  try {
   await openModels(); await screen.findByTestId("learning-model-read-error");
-  expect(screen.getByLabelText("Company model")).toBeTruthy(); expect(screen.getByLabelText("Coding")).toBeTruthy();
+  expect(screen.getByLabelText("Company model")).toBeTruthy(); expect(screen.getByLabelText("Build")).toBeTruthy();
   expect(within(screen.getByTestId("learning-model-card")).queryByRole("button")).toBeNull();
   // LAYOUT-COUPLED: the read-only answers row is part of the full setup card, not the company page's dialog.
  } finally { f.close(); }

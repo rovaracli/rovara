@@ -1,4 +1,4 @@
-// AI for coding (AI-STORES V3-5b): the company's Coding AI as ONE list of sources, the same pattern as "AI for this app": a status line for each source, one provider picker,
+// AI for coding (AI-STORES V3-5b): the company's Coding AI as ONE list of sources, the same pattern as "AI your app uses (for testing)": a status line for each source, one provider picker,
 // and the one form that source needs. Rovara's agents use it to write, review and test code in every project. Sources: AWS Bedrock, Anthropic, OpenAI, OpenRouter, Google
 // AI Studio, Google Vertex AI, and an OpenAI-compatible address (LiteLLM and others). Gemini and Vertex serve lessons only for now (agents can't run on them yet: V3-6).
 // The forms are the existing ones (keys with their held-change handling, Vertex, the address, Bedrock); nothing about how a change is saved moves.
@@ -40,7 +40,7 @@ export function CodingAiSources() {
  const keyChoice: CodingKeyChoice = choice === "bedrock" || choice === "endpoint" ? "none" : choice;
  return <section aria-label="AI for coding">
   <h3>AI for coding</h3>
-  <p>Rovara's agents use this to write, review and test code in every project. Connect your own AI here; Rovara's own AI needs no key and is chosen in the source order. These sources are never used for your projects' own AI calls: that is <Link to="/app/admin/product-ai">AI for this app</Link>.</p>
+  <p>Rovara's agents use this to write, review and test code in every project. Connect your own AI here; Rovara's own AI needs no key and is chosen in the source order. These sources are never used for your projects' own AI calls: that is <Link to="/app/admin/product-ai">AI your app uses (for testing)</Link>.</p>
   {/* A list, not a table: it has to fit a dialog about 500 px wide, and each source says its status and what it is used for in a few words. */}
   <ul aria-label="Coding AI sources" style={{ listStyle: "none", margin: 0, padding: 0 }}>
    {rows.map(row => <li key={row.value} data-source={row.value} style={{ padding: "8px 0", borderBottom: "1px solid var(--rv-border)" }}>

@@ -1,3 +1,4 @@
+import type { SteerLookup } from "./steer-lines.js";
 import { ActionIcon, NavLink, Paper, Text } from "@mantine/core";
 import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, Pencil, Users, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -52,7 +53,7 @@ export function useRailPanel(): [RailPanel | undefined, (next: RailPanel | undef
  return [open, set];
 }
 
-export function SessionRail({ session, task, activity, detailsHref, open, onOpen }: { session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; detailsHref: string; open: RailPanel | undefined; onOpen: (panel: RailPanel | undefined) => void }) {
+export function SessionRail({ session, task, activity, detailsHref, open, onOpen, steers }: { steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; detailsHref: string; open: RailPanel | undefined; onOpen: (panel: RailPanel | undefined) => void }) {
  const view = { session, task }, heading = useRef<HTMLHeadingElement>(null), last = useRef<RailPanel | undefined>(undefined);
  const panels = RAIL_PANELS.filter(panel => !("hiddenUntilServed" in panel) || panel.served(view));
  useEffect(() => {
@@ -79,13 +80,13 @@ export function SessionRail({ session, task, activity, detailsHref, open, onOpen
     <h2 id="rv-rail-panel-heading" ref={heading} tabIndex={-1}>{current.label}</h2>
     <ActionIcon type="button" size="sm" variant="subtle" aria-label={"Close " + current.label} onClick={() => onOpen(undefined)}><X {...iconProps} /></ActionIcon>
    </header>
-   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty)}</div>
+   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty)}</div>
   </section>}
  </Paper>;
 }
 
-function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, empty: string | undefined): ReactNode {
- if (id === "activity") return <RailActivity activity={activity} />;
+function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, steers: SteerLookup | undefined, empty: string | undefined): ReactNode {
+ if (id === "activity") return <RailActivity activity={activity} steers={steers} />;
  if (id === "people") return <RailPeople key={session.sessionId} session={session} />;
  // The task's id, from the strict reader or, when that one refuses the task, from the tolerant one the full task page uses.
  const taskId = task?.taskId ?? (session.body.kind === "task" ? readTask(session.body.task)?.taskId : undefined);

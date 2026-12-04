@@ -7,7 +7,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema, NO_CHANGE_CHOICES_NO_THREAD, NO_CHANGE_CHOICES_PAGE, SessionViewReaderSchema } from "@agentx/contracts/web";
 import { WORKFLOW_BLOCK_REASONS } from "../../packages/contracts/src/task-workflow.js";
 import { taskWords } from "../../packages/ui/src/text/task-words.js";
-import { readTask, readTaskList, workRows } from "../../packages/ui/src/api/work.js";
+import { rovaraWords } from "../../packages/ui/src/text/rovara-words.js";
+import { readTask, readTaskList, taskStepRows, workRows } from "../../packages/ui/src/api/work.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
@@ -24,8 +25,8 @@ const REASONS = Object.values(WORKFLOW_BLOCK_REASONS);
 const REVISE = WORKFLOW_BLOCK_REASONS.liveSteerReapprovalRevise, STALE = WORKFLOW_BLOCK_REASONS.checkRetryStale;
 const SLACKY = /slack|thread/iu;
 
-it("keeps Code's words exactly for a task that has a Slack thread (golden)", () => {
-  for (const reason of REASONS) expect(taskWords(reason, true)).toBe(reason);
+it("keeps Code's words exactly, bar the old product name, for a task that has a Slack thread (golden)", () => {
+  for (const reason of REASONS) expect(taskWords(reason, true)).toBe(rovaraWords(reason));
   expect(taskWords(REVISE, true)).toContain("(in the task's Slack thread or on the task page)");
   expect(taskWords(STALE, true)).toBe("This check run no longer matches the task's current step. Use the latest update in the thread.");
 });
@@ -37,7 +38,7 @@ it("says the two Slack-thread sentences with the page alone for a task with no t
 });
 
 it("changes nothing else: every other block reason is the same bytes with or without a thread", () => {
-  for (const reason of REASONS.filter((one) => one !== REVISE && one !== STALE)) expect(taskWords(reason, false), reason).toBe(reason);
+  for (const reason of REASONS.filter((one) => one !== REVISE && one !== STALE)) expect(taskWords(reason, false), reason).toBe(rovaraWords(reason));
 });
 
 it("leaves no word about Slack or a thread in any of Code's block reasons for a task with no thread, so a new such reason fails here until it has a rule", () => {
@@ -99,4 +100,33 @@ it("the Pipeline tab keeps Code's exact words for a task whose share has a threa
   const s = pipeline({ share: { mode: "view", channelId: "C0123456789", sharedReason: "requested", threadUrl: "https://example.slack.test/archives/C0123456789/p1763380800000100" } });
   expect(await screen.findByText("Stopped: " + REVISE)).toBeTruthy();
   s.close();
+});
+
+// ---- Code's block reasons kept in the old product name ----
+const AGENTX_REASON = "AgentX couldn't open the pull request automatically. Use Retry opening the pull request to try again.";
+const ROVARA_REASON = "Rovara couldn't open the pull request automatically. Use Retry opening the pull request to try again.";
+
+it("says Rovara, not AgentX, in a stored block reason, with or without a Slack thread, and only for the exact word", () => {
+  expect(taskWords(AGENTX_REASON, false)).toBe(ROVARA_REASON);
+  expect(taskWords(AGENTX_REASON, true)).toBe(ROVARA_REASON);
+  const other = "agentx, AGENTX and AgentXs stay; the AgentX name goes.";
+  expect(taskWords(other, true)).toBe("agentx, AGENTX and AgentXs stay; the Rovara name goes.");
+});
+
+it("shows Rovara for an AgentX block reason on the task page and the step panel", async () => {
+  const s = pipeline({ workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state: "BLOCKED", blockReason: AGENTX_REASON } });
+  expect(await screen.findByText("Stopped: " + ROVARA_REASON)).toBeTruthy();
+  expect(document.body.textContent ?? "").not.toContain("AgentX");
+  s.close();
+});
+
+it("shows Rovara for an AgentX block reason on the work row (the quiet card) and on the step row that needs attention", () => {
+  const words = quiet({ workflow: { stage: "IMPLEMENT", state: "BLOCKED", revision: 1, blockReason: AGENTX_REASON } });
+  expect(words).toContain("Rovara couldn't open the pull request automatically.");
+  expect(words).not.toContain("AgentX");
+  const failed = readTask(task("77777777-7777-4777-8777-777777777777", "Failed one", { status: "FAILED", workflow: { stage: "IMPLEMENT", state: "BLOCKED", revision: 1, blockReason: AGENTX_REASON } }, "IMPLEMENT", "BLOCKED"))!;
+  const attention = taskStepRows(failed).filter(row => row.state === "attention");
+  expect(attention.length).toBeGreaterThan(0);
+  expect(JSON.stringify(taskStepRows(failed))).not.toContain("AgentX");
+  expect(JSON.stringify(attention)).toContain("Rovara couldn't open the pull request automatically.");
 });

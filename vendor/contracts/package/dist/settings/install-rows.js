@@ -34,7 +34,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "access", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -55,7 +55,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "foundation", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -69,7 +69,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "identity", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -156,7 +156,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "runtime", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -191,7 +191,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "control-plane", parameter: "AdminValues",
         type: { kind: "text" }, default: "[\"agentx-admin\"]",
-        words: "JSON string array of claim values that grant AgentX administrator access",
+        words: "JSON string array of claim values that grant Rovara administrator access",
         class: "answer", declaredIn: "both",
         carriedBy: ["answers"],
     }),
@@ -639,7 +639,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "control-plane", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -839,7 +839,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "slack", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),
@@ -995,7 +995,7 @@ export const INSTALL_ROWS = [
     installRow({
         part: "gateway", parameter: "PermissionsBoundaryArn",
         type: { kind: "text", pattern: "^$|^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$" }, default: "",
-        words: "Optional IAM boundary ARN; empty uses AgentX's default",
+        words: "Optional IAM boundary ARN; empty uses Rovara's default",
         class: "answer", declaredIn: "named",
         carriedBy: ["answers"],
     }),

@@ -82,7 +82,7 @@ for (const group of STEP_GROUPS) it(`${group.label}: follows the actual effectiv
   expect(row.textContent).toContain(`Rovara's default (currently ${A})`);
   fireEvent.click(companySave()); await screen.findByTestId("ai-spend-saved");
   expect(writes(f)).toEqual([]);
-  fireEvent.change(within(row).getByRole("combobox"), { target: { value: B } });
+  fireEvent.change(within(row).getAllByRole("combobox")[0]!, { target: { value: B } });
   await waitFor(() => expect(row.textContent).toContain(`Your choice: ${B}`));
   fireEvent.click(within(row).getByRole("button", { name: back }));
   await waitFor(() => expect(row.textContent).toContain(`Rovara's default (currently ${A})`));
@@ -184,7 +184,7 @@ it("cancels a pending old-company model read without caching or applying its lat
  } finally { f.close(); }
 });
 
-for (const [path, label, saved] of [["/v1/app/org/learning-model", "Learning model", "learning-model-saved"], ["/v1/app/org/agent-models", "Coding", "step-models-saved"]] as const) it(`drops the late ${label} save receipt after a scope change`, async () => {
+for (const [path, label, saved] of [["/v1/app/org/learning-model", "Learning model", "learning-model-saved"], ["/v1/app/org/agent-models", "Build", "step-models-saved"]] as const) it(`drops the late ${label} save receipt after a scope change`, async () => {
  let finish: ((r: ApiResponse) => void) | undefined;
  const f = mount(r => r.path === path && r.method !== "GET" ? new Promise(resolve => { finish = resolve; }) : undefined);
  try {

@@ -165,7 +165,8 @@ it("words the weekly summary by source, is read-only for a person who cannot cha
   const off = mount({ view: "settings", summary: ok({ project: "web", on: false, source: "default", canChange: true }), mode: { mode: "off", effective: "off" }, send: () => refuse(503, "AUDIT_UNAVAILABLE", "x") });
   const offRow = await openSummary(off);
   expect(within(offRow).getByText("Off. Nobody gets a weekly message. Suggestions still wait here.")).toBeTruthy();
-  expect(within(offRow).getByText("Off by default.")).toBeTruthy();
+  // "Off by default." would say "Off" a second time under "Off. Nobody gets a weekly message."
+  expect(within(offRow).queryByText("Off by default.")).toBeNull();
   const box = within(offRow).getByRole<HTMLInputElement>("checkbox");
   expect(box.checked).toBe(false);
   fireEvent.click(box);

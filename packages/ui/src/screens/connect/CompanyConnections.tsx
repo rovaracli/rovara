@@ -50,7 +50,7 @@ function Disconnect({ what, effect, role, testId, run }: { what: string; effect:
   finally { setBusy(false); }
  }
  return <div className="rv-connect-disconnect">
-  {!confirming ? <Button data-testid={`${testId}-disconnect`} onClick={() => { setConfirming(true);setError(undefined); }}>Disconnect</Button> : <div data-testid={`${testId}-confirm`}>
+  {!confirming ? <Button variant="danger" data-testid={`${testId}-disconnect`} onClick={() => { setConfirming(true);setError(undefined); }}>Disconnect</Button> : <div data-testid={`${testId}-confirm`}>
    <p><strong>Disconnect {what}?</strong> {effect}</p>
    <div className="rv-connect-actions"><Button variant="danger" busy={busy} data-testid={`${testId}-disconnect-confirm`} onClick={() => { void go(); }}>Disconnect {what}</Button><Button onClick={() => setConfirming(false)}>Cancel</Button></div>
   </div>}
@@ -107,6 +107,8 @@ function SlackConnection({ role }: { role: Role }) {
  </section>;
 }
 
+/** When to reconnect a Linear connection that still works. */
+export const LINEAR_RECONNECT_NOTE = "Reconnect Linear when Rovara needs new permissions, such as being assigned issues or mentioned in them. You approve them in Linear.";
 function LinearConnection({ role }: { role: Role }) {
  const api = useIntegrationsApi(), query = useQueryClient();
  const read = useQuery({ queryKey: ["linear", "status"], queryFn: api.linearStatus, retry: false });
@@ -121,11 +123,17 @@ function LinearConnection({ role }: { role: Role }) {
     {data.status === "connected" && <LinearPeople role={role} />}
    </>}
    {canConnect && data.status !== "connected" && <div className="rv-connect-actions"><LinearConnectButton label={data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} /></div>}
+   {/* Code's status carries no missing-permissions flag, so a working connection can always be reconnected: it is how an owner or admin approves the new permissions Rovara asks for. */}
+   {canConnect && data.status === "connected" && data.workspace !== undefined && <p style={{ margin: 0, color: "var(--rv-text-muted)", fontSize: "var(--rv-font-sm)" }} data-testid="connections-linear-reconnect-note">{LINEAR_RECONNECT_NOTE}</p>}
+   {/* Reconnect and Disconnect sit side by side, at the same height; Disconnect is the red one. */}
+   {data.workspace !== undefined && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--rv-space-2)" }} data-testid="connections-linear-reconnect">
+   {canConnect && data.status === "connected" && data.workspace !== undefined && <LinearConnectButton variant="secondary" label="Reconnect Linear" />}
    {data.workspace !== undefined && data.status !== "disconnected" && <Disconnect what="Linear" role={role} testId="linear" effect="Rovara's Linear token is revoked and every project's Linear team is cleared." run={async () => {
     const done = await api.linearDisconnect();
     void query.invalidateQueries({ queryKey: ["linear"] });
     return <><p><VisibleText text={`Linear workspace ${done.workspaceName} was disconnected.`} /></p>{done.projects.length > 0 && <p>Projects that lost their Linear team: <VisibleText text={done.projects.join(", ")} />.</p>}</>;
    }} />}
+   </div>}
   </>}
  </section>;
 }

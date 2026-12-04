@@ -8,7 +8,7 @@ import { Dialog } from "../../design/Dialog.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { ROLE_NAMES, type CompanyRole } from "./company-roles.js";
 type Role = CompanyRole;
-const buttonWords: Record<Role, string> = { owner: "Make owner", admin: "Make admin", member: "Make member" };
+const buttonWords: Record<Role, string> = { owner: "Change to owner", admin: "Change to admin", member: "Change to member" };
 const asWords: Record<Role, string> = { owner: "an owner", admin: "an admin", member: "a member" };
 const effects: Record<Role, string> = {
  owner: "Will be able to do everything, including making or changing owners and disconnecting GitHub, Slack or Linear.",
@@ -39,7 +39,7 @@ interface Props {
  selfStepDown?: boolean; onStepDown?: (role: Role) => void;
 }
 /**
- * A person's role buttons ("Make admin" and so on) and the one dialog they open: review, then Code's answer checked
+ * A person's role buttons ("Change to admin" and so on) and the one dialog they open: review, then Code's answer checked
  * against the list. The dialog keeps the change it opened for even when the list moves on underneath it.
  */
 export function RoleChangeDialog({ company, member, changes, checking, staleData, checkingReasonId, verify, onApplied, onDenied, selfStepDown = false, onStepDown }: Props) {
@@ -82,7 +82,7 @@ export function RoleChangeDialog({ company, member, changes, checking, staleData
  }
  const name = visibleText(member.name);
  if (!open && changes.length === 0) return <span className="rv-muted">Owners only</span>;
- return <><div className="rv-admin-role-buttons">{changes.map(role => <Button key={role} ref={element => { if (element === null) triggers.current.delete(role); else triggers.current.set(role, element); }} aria-disabled={checking || staleData} aria-describedby={checking || staleData ? checkingReasonId : undefined} aria-label={selfStepDown ? `Step down to ${asWords[role]}` : `Make ${name} ${asWords[role]}`} data-testid={`role-${role}`} onClick={() => { changeOpen(true, role); }}>{selfStepDown ? `Step down to ${role}` : buttonWords[role]}</Button>)}</div>
+ return <><div className="rv-admin-role-buttons">{changes.map(role => <Button key={role} ref={element => { if (element === null) triggers.current.delete(role); else triggers.current.set(role, element); }} aria-disabled={checking || staleData} aria-describedby={checking || staleData ? checkingReasonId : undefined} aria-label={selfStepDown ? `Step down to ${asWords[role]}` : `Change ${name} to ${role}`} data-testid={`role-${role}`} onClick={() => { changeOpen(true, role); }}>{selfStepDown ? `Step down to ${role}` : buttonWords[role]}</Button>)}</div>
  <Dialog title={selfStepDown ? "Step down as company owner" : "Change company role"} description={selfStepDown ? "Review your new company role before confirming." : "Review who will have company access before confirming."} open={open} onOpenChange={value => { changeOpen(value); }} onCloseAutoFocus={event => { const back = triggers.current.get(to);if (back !== undefined) { event.preventDefault();back.focus(); } }}>
   <div className="rv-admin-role-review" aria-busy={busy}>
    {(checking || staleData) && <p role={staleData ? "alert" : "status"}>{staleData ? "Member list is stale. Retry the member list before making a change." : "Checking company access..."}</p>}

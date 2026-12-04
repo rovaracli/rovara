@@ -73,5 +73,9 @@ it.each([false, true])("retains the served empty/building explanation in the lis
   // One status line says it (not a notice per fact).
   expect(screen.getAllByText(running ? "No wiki pages yet. The first build is running." : "No wiki pages yet.")).toHaveLength(1);
   expect(screen.queryByRole("region", { name: "Wiki reading pane" })).toBeNull();
+  // G1204-23: nothing to ask before a wiki exists, and the agents switch is one link away.
+  expect(screen.queryByRole("link", { name: "Ask a question" })).toBeNull();
+  expect(screen.queryByText(/Short pages Rovara wrote from the repo/)).toBeNull();
+  if (!index.agentsEnabled) expect(screen.getByRole("link", { name: /Settings, under Project wiki/ }).getAttribute("href")).toBe("?tab=settings#also-wiki");
  } finally { f.close(); }
 });

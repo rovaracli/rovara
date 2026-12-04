@@ -1,4 +1,4 @@
-// The admin area's navigation: seven sections, each with in-page tabs (setup redesign, mock "Admin"). One table drives the side menu, the tab bar and who sees what.
+// The admin area's navigation: nine sections, each with in-page tabs (setup redesign, mock "Admin"). One table drives the side menu, the tab bar and who sees what.
 // A tab points at a page that already exists, or at a "coming in a later update" page where the mock has a tab with no page yet.
 export interface AdminTab {
  id: string; label: string; to: string;
@@ -27,14 +27,14 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
  { id: "rules", label: "Rules", blurb: "How work is done everywhere.", tabs: [
   { id: "how-we-work", label: "How we work", to: `${A}/how-we-work` },
   { id: "recipes", label: "Setup recipes", to: `${A}/how-we-work/recipes` },
-  { id: "settings", label: "Company settings", to: `${A}/settings` },
   { id: "projects", label: "Projects", to: `${A}/projects` },
  ] },
+ { id: "settings", label: "Company settings", blurb: "Company rules, who may start work and nightly upkeep.", tabs: [{ id: "settings", label: "Company settings", to: `${A}/settings` }] },
  { id: "connections", label: "Connections", blurb: "Where Rovara reads code, talks to your team and gets AI.", tabs: [
   { id: "connections", label: "Connections", to: `${A}/connections` },
   { id: "ai", label: "AI and spending", to: `${A}/ai-spending` },
  ] },
- { id: "product-ai", label: "AI for this app", blurb: "The AI your apps call while Rovara runs or tests them, one project at a time.", tabs: [{ id: "product-ai", label: "AI for this app", to: `${A}/product-ai` }] },
+ { id: "product-ai", label: "Your app's AI", blurb: "The AI your apps call while Rovara runs or tests them, one project at a time.", tabs: [{ id: "product-ai", label: "Your app's AI", to: `${A}/product-ai` }] },
  { id: "audit", label: "Audit log", blurb: "Who did what, and when.", tabs: [
   { id: "events", label: "Events", to: `${A}/audit` },
   { id: "agent-runs", label: "Agent runs", to: `${A}/audit/agent-runs` },

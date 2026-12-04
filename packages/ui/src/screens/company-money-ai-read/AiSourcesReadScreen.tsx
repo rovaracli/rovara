@@ -4,7 +4,7 @@ import { servedReadState } from '../../api/served-read.js';
 import { useLocation } from 'react-router';
 import { PageHeader } from '../../design/PageHeader.js';
 import { DataTable } from '../../design/DataTable.js';
-import { STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
+import { ALSO_USED_FOR, STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
 import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
 import { FactChip, HeldLine, Row, RowList, Section, TitleCell, Unknown, modelName, readTime } from './Parts.js';
@@ -19,10 +19,13 @@ import { ApiError } from '../../api/errors.js';
 import { ConnectAi, SpendingSection, agentAiReader } from './SpendingParts.js';
 import { AGENT_AI_PATH } from '../../api/admin-agent-ai.js';
 import { ENGINE_MODEL_PATH, readEngineModel } from '../../api/ai-spend.js';
-const stepLabel = (stage: string) => STEP_GROUPS.find(group => group.stage === stage)?.label ?? (stage === 'understand' ? 'Understand' : 'Security review');
+/** The step names of the project's How we work page (Understand, Plan, Plan check, Build, Review), with the two reviews told apart. */
+const STEP_LABELS: Record<string, string> = { understand: 'Understand', plan: 'Plan', plan_check: 'Plan check', build: 'Build', code_review: 'Code review', security_review: 'Security review', pull_request: 'Pull request feedback' };
+const stepLabel = (stage: string) => STEP_LABELS[stage] ?? STEP_GROUPS.find(group => group.stage === stage)?.label ?? stage;
+const UNAVAILABLE = 'Unavailable: no model your AI source offers can run this step';
 /** The board's "Change a model": one dialog with the company model, each step's model and the learning model. Same handlers and refusals as the live page; the choices read as model names. */
-function ChangeModel({ orgId, developerId, role, company }: { orgId: string; developerId: string; role: 'owner' | 'admin' | 'member'; company: string }) {
- return <Dialog title="Change a model" description="Choose a model for the company, for one step or for learning, then save it. A running task keeps its model until its next AI call." trigger={<Button>Change a model</Button>}>
+function ChangeModel({ orgId, developerId, role, company, label = 'Change a model' }: { orgId: string; developerId: string; role: 'owner' | 'admin' | 'member'; company: string; label?: string }) {
+ return <Dialog title="Change a model" description="Choose a model for the company, for one step or for learning, then save it. A running task keeps its model until its next AI call." trigger={<Button>{label}</Button>}>
   <ModelNames.Provider value={modelName}><AiSpendStep compact {...{ orgId, developerId, role, company }} /></ModelNames.Provider>
  </Dialog>;
 }
@@ -84,7 +87,7 @@ export function AiSourcesReadScreen() {
   <p className="g2-lede">Who pays for the AI and the company&apos;s monthly limit, the providers you connect, the order Rovara tries them in, and the model each step uses are all managed here.</p>
   <SpendingSection {...{ orgId, developerId, role, company }} />
   <Section id="ai-connections" title="Sources, in the order Rovara tries them" label="Source inventory" actions={<><ConnectAi />{loaded === undefined || sources.isError ? undefined : <SourceOrderEditor label="Change order" available={!sources.isFetching && loaded.revision !== undefined && loaded.revision < Number.MAX_SAFE_INTEGER && loaded.sources.some(item => item.available)} />}</>}>
-   <ReadState read={sources} label="AI sources" scope="section">{data => data.order.length === 0 ? <EmptyOrderLine status={sourceStatus(data)} unservedText="No source order was served." /> : <SourceOrderRows order={data.order} sources={data.sources} />}</ReadState>
+   <ReadState read={sources} label="AI sources" scope="section">{data => data.order.length === 0 ? <EmptyOrderLine status={sourceStatus(data)} sources={data.sources} unservedText="No source order was served." /> : <SourceOrderRows order={data.order} sources={data.sources} />}</ReadState>
   </Section>
   <ModelsOffered models={models} />
   {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <Section id="ai-models" title="The model each step uses now" label="Effective step models" actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
@@ -93,8 +96,8 @@ export function AiSourcesReadScreen() {
     {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows, beside "Change a model". */}
     {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}
     {data.steps.length > 0 && <DataTable caption="Effective step models" rows={data.steps} rowKey={step => step.stage} columns={[
-     { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} summary={`${step.refused ? 'Unavailable for this step' : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
-     { key: 'model', title: 'Model in effect', render: step => step.refused ? 'Unavailable for this step' : step.effective === null ? <Unknown /> : <>{modelName(step.effective.model)}{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },
+     { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} {...(ALSO_USED_FOR[step.stage] === undefined ? {} : { sub: `Also used for ${ALSO_USED_FOR[step.stage]}` })} summary={`${step.refused ? UNAVAILABLE : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
+     { key: 'model', title: 'Model in effect', render: step => step.refused ? <>{UNAVAILABLE}{!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) && <> <ChangeModel label="Choose a model" {...{ orgId, developerId, role, company }} /></>}</> : step.effective === null ? <Unknown /> : <>{modelName(step.effective.model)}{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },
      { key: 'chosen', title: 'Chosen in', render: step => step.setting === null ? 'Company default' : 'Set for this step' },
     ]} />}
     {data.steps.length === 0 && <div className="g2-held-row"><Unknown /><HeldLine role="status">No step models were served.</HeldLine></div>}

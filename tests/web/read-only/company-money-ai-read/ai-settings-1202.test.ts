@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// AI-SETTINGS-BUILD-1202: one test per state of "AI for this app": the five refusals each with their own message and next step, the last-tested line, the spending limit in the project's own numbers,
+// AI-SETTINGS-BUILD-1202: one test per state of "AI your app uses (for testing)": the five refusals each with their own message and next step, the last-tested line, the spending limit in the project's own numbers,
 // the approved-spend line, the phone layout, the entry points (an Admin menu item, a card on the project's Settings tab), and no company-key fallback or support line.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createElement as h } from 'react';
@@ -192,9 +192,9 @@ describe('on a phone', () => {
 });
 
 describe('the two ways in', () => {
- it('AI for this app is its own Admin menu item, not a tab of Connections', () => {
+ it('Your app\'s AI is its own Admin menu item, not a tab of Connections', () => {
   const own = ADMIN_SECTIONS.find(section => section.id === 'product-ai')!;
-  expect(own.label).toBe('AI for this app');
+  expect(own.label).toBe("Your app's AI");
   expect(own.tabs.map(tab => tab.to)).toEqual(['/app/admin/product-ai']);
   expect(ADMIN_SECTIONS.find(section => section.id === 'connections')!.tabs.map(tab => tab.id)).not.toContain('product-ai');
   expect(visibleAdminSections('admin').some(section => section.id === 'product-ai')).toBe(true);
@@ -206,7 +206,7 @@ describe('the two ways in', () => {
  };
  it('a card on the project\'s Settings tab says what is connected and when it was last tested, and links to Manage providers', async () => {
   card({ ...body({ providers: { anthropic: { connected: true }, openai: { connected: false }, openrouter: { connected: false }, endpoint: { connected: false } }, bedrock: { connected: true, models: [], checkedAt: NOW } }) }, true);
-  const region = await screen.findByRole('region', { name: 'AI for this app' });
+  const region = await screen.findByRole('region', { name: 'AI your app uses (for testing)' });
   expect(within(region).getByTestId('ai-for-app-line').textContent).toMatch(/^2 connected: AWS Bedrock, Anthropic\. Last tested /u);
   expect(within(region).getByRole('link', { name: 'Manage providers' }).getAttribute('href')).toBe('/app/admin/product-ai?project=web&manage=1');
  });
@@ -216,7 +216,7 @@ describe('the two ways in', () => {
  });
  it('a person who is not a company admin sees the status but no link to a page they cannot open', async () => {
   card(body(), false);
-  const region = await screen.findByRole('region', { name: 'AI for this app' });
+  const region = await screen.findByRole('region', { name: 'AI your app uses (for testing)' });
   expect(within(region).queryByRole('link')).toBeNull();
   expect(region.textContent).toContain('A company admin manages the providers.');
   expect(region.textContent).toContain('No AI provider is connected yet.');

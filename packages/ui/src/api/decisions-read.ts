@@ -30,10 +30,10 @@ export function readDecisions(view: View): ReadDecision[] {
  * The caller's decision cards. Only a plain NOT_FOUND 404 is an unsupported route with no cards. An explicit access-ended signal remains an error.
  * Any other failure (a refusal, a server error, no connection, an answer that cannot be read) is an error for the screen to show; it is never read as "no cards" (WEB-1: a 404 from the browser boundary was swallowed that way).
  */
-export function useDecisions() {
+export function useDecisions(enabled = true) {
  const host = useAppHost(), api = useMemo(() => createReadClient(host), [host]);
  return useQuery({
-  queryKey: ["decisions"], retry: false,
+  queryKey: ["decisions"], retry: false, enabled,
   queryFn: async () => {
    try { return readDecisions(await api.get("/v1/app/decisions", DecisionCardsViewReaderSchema)); }
    catch (failure) { if (failure instanceof ApiError && failure.status === 404 && failure.code === "NOT_FOUND") return []; throw failure; }

@@ -67,7 +67,7 @@ it("keeps the ordinary plan card when no instruction was delivered", async () =>
 it("shows the plan-change card and a Review plan bar in the Talk sheet", async () => {
  const close = setup({ state: "delivered" }).mount();
  await waitFor(() => expect(document.querySelector(".rv-plan-change")).not.toBeNull());
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const sheet = await waitFor(() => { const found = document.querySelector<HTMLElement>(".rv-plan-change-sheet");expect(found).not.toBeNull();return found!; });
  expect(sheet.textContent).toContain("Plan change needs approval");expect(sheet.textContent).toContain("Retry failed payments safely");
  expect(document.querySelector(".rv-plan-change-bar")?.textContent).toContain("Review plan v3");
@@ -76,7 +76,7 @@ it("shows the plan-change card and a Review plan bar in the Talk sheet", async (
 });
 it("closes the thread with a reference footer after an instruction was not delivered, and brings the composer back for a comment", async () => {
  const close = setup({ state: "not_delivered", reason: "This session has ended." }).mount();
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const footer = await screen.findByTestId("talk-ref-footer");
  expect(footer.textContent).toContain("TALK-BUILD-ENDED");expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
  fireEvent.click(await screen.findByRole("button", { name: "Post it as a comment instead" }));

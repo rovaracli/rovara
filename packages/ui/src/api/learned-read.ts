@@ -165,7 +165,7 @@ function useLearnedReads() { const host = useAppHost();return useMemo(() => crea
 export const learnedKey = (project: string) => ["learned", "project", project] as const;
 export const INBOX_KEY = ["learned", "inbox"] as const;
 /** The inbox is read once and again after the person sends decisions or leaves the card, not on every focus (the card shows what was just decided until then). */
-export function useLessonInbox() { const api = useLearnedReads();return useQuery({ queryKey: INBOX_KEY, queryFn: () => api.inbox(), refetchOnWindowFocus: false, staleTime: 60_000 }); }
+export function useLessonInbox(enabled = true) { const api = useLearnedReads();return useQuery({ queryKey: INBOX_KEY, queryFn: () => api.inbox(), enabled, refetchOnWindowFocus: false, staleTime: 60_000 }); }
 export function useLessonPages(project: string, list: LessonList, enabled = true) {
  const api = useLearnedReads();
  return useInfiniteQuery({ queryKey: [...learnedKey(project), "list", list], enabled, initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => api.page(project, list, pageParam), getNextPageParam: last => last.next });

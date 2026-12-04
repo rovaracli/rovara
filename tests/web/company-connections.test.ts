@@ -123,6 +123,33 @@ describe("Connections", () => {
     f.close();
   });
 
+  it("a working Linear connection still offers an owner or admin Reconnect Linear, with one line on when to use it", async () => {
+    const f = mount();
+    await waitFor(() => expect(screen.getByTestId("connections-linear").textContent).toContain("Working"));
+    expect(screen.getByTestId("linear-connect").textContent).toBe("Reconnect Linear");
+    expect(screen.getByTestId("connections-linear-reconnect-note").textContent).toBe("Reconnect Linear when Rovara needs new permissions, such as being assigned issues or mentioned in them. You approve them in Linear.");
+    expect(screen.queryByTestId("connections-linear-broken")).toBeNull();
+    f.close();
+  });
+
+  it("Reconnect Linear and Disconnect sit in one row, Reconnect first, Disconnect the red one", async () => {
+    const f = mount();
+    const row = await screen.findByTestId("connections-linear-reconnect");
+    const buttons = [...row.querySelectorAll("button")];
+    expect(buttons.map(button => button.textContent)).toEqual(["Reconnect Linear", "Disconnect"]);
+    expect(buttons[1]!.className).toContain("rv-button-danger");
+    expect(buttons[0]!.className).not.toContain("rv-button-danger");
+    f.close();
+  });
+
+  it("a member is not offered Reconnect Linear on a working connection", async () => {
+    const f = mount({ role: "member" });
+    await waitFor(() => expect(screen.getByTestId("connections-linear").textContent).toContain("Working"));
+    expect(screen.queryByTestId("linear-connect")).toBeNull();
+    expect(screen.queryByTestId("connections-linear-reconnect-note")).toBeNull();
+    f.close();
+  });
+
   it("Slack removed in Slack and Linear refusing the token show Reconnect", async () => {
     const f = mount({ slack: { workspace: { teamName: "Acme", state: "disconnected", connectedAt: AT, connectedBy: { kind: "person" } } }, linear: { status: "needs_reconnect", workspace: { name: "Acme Linear", urlKey: "acme" } } });
     expect(await screen.findByTestId("connections-slack-broken")).toBeTruthy();

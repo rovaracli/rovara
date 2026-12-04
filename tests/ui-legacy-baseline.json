@@ -209,7 +209,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/MembersScreen.tsx": {
-      "rvClassNames": 10,
+      "rvClassNames": 8,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/PendingHandOvers.tsx": {
@@ -293,7 +293,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectPeople.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 4,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/projects/ProjectSlackLinks.tsx": {
@@ -393,7 +393,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/company-admin-read/CompanyOverviewReadScreen.tsx": {
-      "rvClassNames": 4,
+      "rvClassNames": 3,
       "cssImports": 0
     },
     "packages/ui/src/screens/company-admin-read/CompanySettingsReadScreen.tsx": {
@@ -501,7 +501,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
-      "rvClassNames": 13,
+      "rvClassNames": 12,
       "cssImports": 2
     },
     "packages/ui/src/screens/live/SessionTile.tsx": {
@@ -608,10 +608,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/project/TicketUpdatesSettings.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/project/lessons/BothPlaces.tsx": {
       "rvClassNames": 7,
       "cssImports": 0
@@ -681,7 +677,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/WeeklySummaryRow.tsx": {
-      "rvClassNames": 7,
+      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/skills/SkillActions.tsx": {
@@ -1048,10 +1044,6 @@
       "rvClassNames": 16,
       "cssImports": 1
     },
-    "packages/ui/src/screens/setup/ProjectSpendLimits.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/setup/StepModelsCard.tsx": {
       "rvClassNames": 4,
       "cssImports": 0
@@ -1149,7 +1141,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/work/WorkPreviewScreen.tsx": {
-      "rvClassNames": 10,
+      "rvClassNames": 9,
       "cssImports": 2
     },
     "packages/ui/src/screens/work/queue-preview.tsx": {

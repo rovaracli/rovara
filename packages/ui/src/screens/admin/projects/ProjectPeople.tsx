@@ -4,7 +4,9 @@ import { AppOrgMembersResponseReaderSchema, ProjectMembersResponseSchema } from 
 import { ApiError } from "../../../api/errors.js";
 import { createApiClient } from "../../../api/client.js";
 import { useAppHost } from "../../../host.js";
+import { Button } from "../../../design/Button.js";
 import { DataTable } from "../../../design/DataTable.js";
+import { Select } from "../../../design/Select.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { useAdminContext } from "../admin-context.js";
 import { projectRoleLabel } from "./labels.js";
@@ -28,7 +30,7 @@ function refusal(error: unknown) {
 
 // Step 1: only company owners/admins use the existing company directory. A project's admins
 // can remove now; their candidate read and Add picker belong to DEC 254zzz198 step 2.
-function CompanyGrant({ name, busy, grant, read }: { name: string; busy: string | undefined; grant: (developerId: string) => Promise<void>; read: ReturnType<typeof useAdminRead<Candidates>> }) {
+function CompanyGrant({ busy, grant, read }: { busy: string | undefined; grant: (developerId: string) => Promise<void>; read: ReturnType<typeof useAdminRead<Candidates>> }) {
  const [person, setPerson] = useState("");
  const ready = read.isSuccess && !read.isFetching;
  const grantable = (developerId: string) => read.data?.members.some(member => member.developerId === developerId && fullAccess(member.role) === undefined) === true;
@@ -37,26 +39,30 @@ function CompanyGrant({ name, busy, grant, read }: { name: string; busy: string 
   if (!ready || busy !== undefined || !grantable(person)) return;
   void grant(person);
  }
- return <ReadState read={read} label="company members">{data => ready && <form onSubmit={submit}>
-  <label htmlFor={`project-person-${name}`}>Company member</label>
-  <select id={`project-person-${name}`} className="rv-input" value={person} onChange={event => setPerson(event.target.value)} disabled={busy !== undefined}>
-   <option value="">Choose a person</option>{data.members.map(member => { const mark = fullAccess(member.role); return <option key={member.developerId} value={member.developerId} disabled={mark !== undefined}>{mark === undefined ? member.name : `${member.name} (${mark})`}</option>; })}
-  </select>
-  <button className="rv-button rv-button-primary" type="submit" disabled={busy !== undefined || !grantable(person)}>{busy === "grant" ? "Granting access…" : "Grant access"}</button>
+ return <ReadState read={read} label="company members" refresh={false}>{data => ready && <form className="rv-project-people-grant" onSubmit={submit}>
+  <Select label="Company member" value={person} onValueChange={setPerson} disabled={busy !== undefined} placeholder="Choose a person" options={data.members.map(member => { const mark = fullAccess(member.role); return { value: member.developerId, label: mark === undefined ? member.name : `${member.name} (${mark})`, disabled: mark !== undefined }; })} />
+  <Button variant="primary" type="submit" disabled={busy !== undefined || !grantable(person)}>{busy === "grant" ? "Granting access…" : "Grant access"}</Button>
  </form>}</ReadState>;
 }
 
 type PersonRow = { developerId: string; name: string; role: keyof typeof projectRoleLabel; source: string };
 function PeopleTable({ members, allowed, busy, remove, companyRoles }: { members: PersonRow[]; allowed: boolean; busy: string | undefined; remove: (developerId: string) => Promise<void>; companyRoles: Map<string, string> | undefined }) {
  if (members.length === 0) return <p>No project people were returned.</p>;
- return <DataTable caption="Project people" rows={members} rowKey={member => member.developerId} columns={[{key:"name",title:"Person",render:member=><VisibleText text={member.name} />},{key:"role",title:"Project role",render:member=>{ const mark = fullAccess(companyRoles?.get(member.developerId)); return mark === undefined ? projectRoleLabel[member.role] : <>{mark}{member.source === "grant" && <><br />{projectRoleLabel[member.role]} grant: not needed</>}</>; }},{key:"source",title:"Access source",render:member=>member.source === "grant" ? "Project grant" : "Company role"},...(allowed ? [{key:"actions",title:"Actions",render:(member:PersonRow)=>member.source === "grant" && member.role === "contributor" ? <button className="rv-button rv-button-danger" type="button" disabled={busy !== undefined} onClick={() => { void remove(member.developerId); }}>{busy === member.developerId ? "Removing access…" : `Remove access for ${member.name}`}</button> : "No action"}] : [])]} />;
+ const companyRole = (member: PersonRow) => companyRoles?.get(member.developerId);
+ return <div className="rv-project-people-table"><DataTable caption="Project people" rows={members} rowKey={member => member.developerId} columns={[
+  { key: "name", title: "Person", render: member => <VisibleText text={member.name} /> },
+  { key: "role", title: "Project role", render: member => { const mark = fullAccess(companyRole(member)); return mark === undefined ? projectRoleLabel[member.role] : mark; } },
+  { key: "source", title: "How they got access", render: member => fullAccess(companyRole(member)) !== undefined || member.source !== "grant" ? "Through their company role" : "Added to this project" },
+  ...(allowed ? [{ key: "actions", title: "Actions", render: (member: PersonRow) => member.source === "grant" && member.role === "contributor" ? <Button variant="danger" disabled={busy !== undefined} onClick={() => { void remove(member.developerId); }}>{busy === member.developerId ? "Removing access…" : `Remove access for ${member.name}`}</Button> : <span className="rv-muted">None</span> }] : []),
+ ]} /></div>;
 }
 
 // Only company owners/admins can read the company directory, so only they can mark owners and admins.
-function CompanyPeople({ name, members, busy, grant, remove }: { name: string; members: PersonRow[]; busy: string | undefined; grant: (developerId: string) => Promise<void>; remove: (developerId: string) => Promise<void> }) {
+function CompanyPeople({ name, members, busy, grant, remove, self }: { self: ReadonlyMap<string, string>; name: string; members: PersonRow[]; busy: string | undefined; grant: (developerId: string) => Promise<void>; remove: (developerId: string) => Promise<void> }) {
  const read = useAdminRead("project-people-candidates", name, "/v1/app/org/members", candidatesReader);
- const roles = useMemo(() => read.data === undefined ? undefined : new Map(read.data.members.map(member => [member.developerId, member.role])), [read.data]);
- return <><CompanyGrant name={name} busy={busy} grant={grant} read={read} /><PeopleTable members={members} allowed busy={busy} remove={remove} companyRoles={roles} /></>;
+ // The person looking at the page is known from their own sign-in even when the company list could not be read.
+ const roles = useMemo(() => new Map<string, string>([...self, ...(read.data?.members.map(member => [member.developerId, member.role] as const) ?? [])]), [read.data, self]);
+ return <><CompanyGrant busy={busy} grant={grant} read={read} /><PeopleTable members={members} allowed busy={busy} remove={remove} companyRoles={roles} /></>;
 }
 
 export function ProjectPeople({ name }: { name: string }) {
@@ -67,6 +73,7 @@ export function ProjectPeople({ name }: { name: string }) {
  // A browser's project role or cached navigation role is never evidence for these controls.
  const allowed = host.kind === "web" && !context.checking && read.isSuccess && !read.isFetching;
  const companyAdmin = context.role === "owner" || context.role === "admin";
+ const self = useMemo(() => new Map<string, string>([[context.developerId, context.role]]), [context.developerId, context.role]);
  const path = (who: string) => `/v1/app/projects/${encodeURIComponent(name)}/members/${encodeURIComponent(who)}`;
  async function changed() {
   await Promise.all([query.invalidateQueries({ queryKey: ["admin", "project-members", context.orgId, context.developerId, name] }), query.invalidateQueries({ queryKey: ["nav"] })]);
@@ -95,6 +102,6 @@ export function ProjectPeople({ name }: { name: string }) {
  return <section className="rv-project-section" aria-labelledby={`project-people-${name}`}><h2 id={`project-people-${name}`}>Project people</h2><p>Company owners and admins can grant access. They and this project's administrators can remove direct project access.</p>
   {feedback && <p role={feedback.kind === "alert" ? "alert" : "status"}>{feedback.text}</p>}
   <ReadState read={read} label="project people">{data => <>
-   {allowed && companyAdmin ? <CompanyPeople name={name} members={data.members} busy={busy} grant={grant} remove={remove} /> : <PeopleTable members={data.members} allowed={allowed} busy={busy} remove={remove} companyRoles={undefined} />}
+   {allowed && companyAdmin ? <CompanyPeople name={name} members={data.members} busy={busy} grant={grant} remove={remove} self={self} /> : <PeopleTable members={data.members} allowed={allowed} busy={busy} remove={remove} companyRoles={self} />}
   </>}</ReadState></section>;
 }

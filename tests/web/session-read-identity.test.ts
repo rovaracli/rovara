@@ -32,7 +32,7 @@ it("R6g: a new identity never inherits another person's higher-revision session 
   await act(async () => { await query.invalidateQueries({ queryKey: ["session-identity"] }); });
   await screen.findByRole("heading", { name: next.title });
   expect(screen.queryByText(first.title)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Talk to this session" }));
+  fireEvent.click(screen.getByRole("button", { name: "Talk to this task" }));
   await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }).disabled).toBe(false));
   expect(f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith("/messages"))).toHaveLength(0);
  } finally { ui.unmount();router.dispose();query.clear(); }

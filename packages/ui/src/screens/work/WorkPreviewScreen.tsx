@@ -15,7 +15,6 @@ import { paths } from "../../paths.js";
 import { BudgetBanner } from "../../design/BudgetBanner.js";
 import { Button } from "../../design/Button.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { HeldState } from "../../design/HeldState.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { lessonsOff, notServed, useLessonInbox } from "../../api/learned-read.js";
@@ -82,7 +81,7 @@ function WorkPreviewContent() {
  const summary = [counted ? (shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
  const listBody = tasks.isPending || (decisions.isPending && !tasks.isError) ? <Skeleton label="Loading your work" />
   : error !== undefined && keptTasks.data === undefined ? <ErrorBlock live="alert" testId="load-error" title={error instanceof ApiError && error.status === 501 ? "Work isn't available yet." : "Rovara couldn't load your tasks."} onRetry={() => { void tasks.refetch(); }} refCode="WORK-LIST-UNREAD" todo={readFailureTodo(error)}><VisibleText text={routeUnavailable ? "The Work page is not available on this installation. This does not stop existing tasks. Contact your Rovara administrator." : readFailureWords(error, "The work list could not be refreshed. This read failure does not stop the tasks.")} /></ErrorBlock>
-  : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">No tasks are shown. Rovara can't tell yet whether this is your complete work history.</QueueEmpty>
+  : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">Start a task from a project and it shows up here.</QueueEmpty>
   : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status"><h2>No tasks match this filter</h2><p>Clear the filter to see every task shown.</p><Button onClick={() => { const next = new URLSearchParams(params);next.delete("filter");next.delete("q");setParams(next, { replace: true }); }}>Clear filters</Button></section>
   : <WorkPreviewList rows={visible} now={now} selectedId={tasksFresh && shownBatch !== undefined ? batchId(shownBatch.project) : selected?.id} onSelect={select} onOpen={id => { const row = rows.find(entry => entry.id === id), page = row === undefined ? undefined : fullPage(row);if (page !== undefined) void navigate(page); }} lessonBatches={visibleBatches} current={tasksFresh} />;
  const peek = keptTasks.data !== undefined && shownBatch !== undefined ? <QueuePeek key={"lessons:" + shownBatch.project} label="Selected lessons" backLabel="Back to Work" onBack={back} project={shownBatch.project} updated="" title="Review lessons" status={null}><fieldset disabled={!inbox.isSuccess || inbox.failureCount > 0} className="rv-qp-action-fields"><LessonBatchCard batch={shownBatch} frozen={!inbox.isSuccess || inbox.failureCount > 0} onDone={() => { back();void query.invalidateQueries({ queryKey: ["learned", "inbox"] }); }} /></fieldset></QueuePeek>
@@ -99,7 +98,6 @@ function WorkPreviewContent() {
     onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon> : searchField}
   </Group>
   {narrow && searchExpanded && searchField}
-  {visible.length + visibleBatches.length > 0 && tasksFresh && <p className="rv-qp-scope"><HeldState /> <span>Rovara can't tell yet whether this is your complete work history.</span></p>}
  </div>;
  return <QueueLayout page="work" heading={headingContent} preview={peek} widePreview={shownBatch !== undefined} detailOpen={wanted !== null && !tasks.isError}>
   <section aria-label="Work list">

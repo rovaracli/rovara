@@ -31,8 +31,7 @@ function mount(options:{role?:string;respond?:(r:ApiRequest)=>Promise<ApiRespons
 for (const role of ["owner", "admin"]) it(`shows ${role} the company month totals without the duplicate table or dead editor`, async () => {
  const f = mount({ role }); try {
   const group = await screen.findByRole("group", { name: "Spending in November" }); expect(group.textContent).toContain("$20.00"); expect(group.textContent).toContain("$78.00");
-  expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23");
-  expect(screen.getByText("Not yet confirmed amounts are already counted in Spent or Held.")).toBeTruthy();
+  expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23. It is already counted in Spent and Held above.");
   expect(screen.queryByText(/Spending by project/)).toBeNull(); expect(screen.queryByRole("region", { name: "By project" })).toBeNull();
   expect(screen.queryByRole("table", { name: "Monthly base budgets" })).toBeNull(); expect(screen.queryByText("Task stop")).toBeNull();
   expect(f.request.mock.calls.every(([r]) => r.method === "GET" && !/budget-settings|task-stop|enrollment/.test(r.path))).toBe(true);
@@ -46,9 +45,9 @@ for (const status of [403, 404, 429, 503]) it(`hides previous amounts after spen
   await waitFor(() => expect(screen.queryByText("$20.00")).toBeNull()); expect(screen.queryByText("private detail")).toBeNull();
  } finally { f.close(); }
 });
-it("shows unknown provisional totals as unavailable rather than zero", async () => {
+it("says nothing about unconfirmed money when Cloud sends none, rather than showing zero or Unavailable", async () => {
  const f = mount({ respond: async () => ({ status: 200, body: { spentThisMonthUsd: 0, limitUsd: 10, remainingUsd: 10 } }) });
- try { expect((await screen.findByText(/Not yet confirmed:/)).textContent).toBe("Not yet confirmed: Unavailable"); } finally { f.close(); }
+ try { await screen.findByText("Left this month"); expect(screen.queryByText(/Not yet confirmed/)).toBeNull(); expect(screen.queryByText(/Unavailable/)).toBeNull(); } finally { f.close(); }
 });
 for (const field of ["org", "person", "role"] as const) for (const late of [200, 401]) it(`discards late ${late} spending on a mounted ${field} change`, async () => {
  let resolve!: (value: ApiResponse) => void; const pending = new Promise<ApiResponse>(done => { resolve = done; });

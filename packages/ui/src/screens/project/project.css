@@ -40,3 +40,8 @@
 .rv-mantine-project .rv-checklist-progress{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 /* With no right-hand panel (no checklist, agents or spend to show), the tasks column takes the whole width. */
 .rv-project-overview-column:empty{display:none}
+
+/* Project people: the heading above names the table, so its caption is for screen readers; the controls above it sit in one row. */
+.rv-project-people-table .rv-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rv-project-people-grant{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--rv-space-3);margin-bottom:var(--rv-space-4)}
+.rv-project-people-grant .rv-field{margin:0;min-width:16rem;flex:0 1 24rem}

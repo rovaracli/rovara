@@ -42,7 +42,7 @@ function setup(question = false, merge = false) {
  const mount = (route = "/app/sessions/:id") => { const router = createMemoryRouter([{ path: route, element: h(SessionScreen, {}) }], { initialEntries: [route.replace(":id", SESSION_FIXTURE_ID)] });const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));return () => { ui.unmount();router.dispose(); }; };
  return { ...f, query, mount, fail: (status: number) => { failure = status; }, post: (status: number) => { postStatus = status; }, answer: (status: number) => { answerStatus = status; }, failRefusedHealthSave: () => { refuseHealthSave = true; }, recoverStorage: () => { refuseHealthSave = false; } };
 }
-async function open() { fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));await screen.findByRole("textbox", { name: "Comment" });await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); }); }
+async function open() { fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));await screen.findByRole("textbox", { name: "Comment" });await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); }); }
 async function send() { fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Frozen draft" } });fireEvent.click(screen.getByRole("button", { name: "Send comment" })); }
 it("F1 mounts provenance, catalogue edit recovery and the server-returned queued outcome in the real page", async () => {
  const f = setup();f.post(200);const close = f.mount();await open();expect((await screen.findByTestId("talk-comment-provenance")).textContent).toContain("from Slack");
@@ -88,7 +88,7 @@ it("F2 locks the hosted question mode after an unknown answer, including after r
  const f = setup(true);const close = f.mount();await open();fireEvent.click(await screen.findByRole("button", { name: "Ask about this task" }));fireEvent.click(await screen.findByText("Ask about this task", { selector: "summary" }));const field = await screen.findByTestId("ask-box-text");fireEvent.change(field, { target: { value: "Keep my exact question" } });fireEvent.click(screen.getByTestId("ask-box-submit"));await screen.findByText("Couldn't check whether Rovara answered this.");
  // The composer is one "Ask another question" line while the question is unsettled; focusing it opens the locked question box.
  fireEvent.focus(await screen.findByPlaceholderText("Ask another question"));
- expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Ask" })).matches(":disabled")).toBe(true);expect([...f.storage.values()].join(" ")).toContain("Keep my exact question");fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));fireEvent.focus(await screen.findByPlaceholderText("Ask another question"));expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ask about this task" }).disabled).toBe(true);expect(f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith("/answers"))).toHaveLength(1);close();
+ expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Ask" })).matches(":disabled")).toBe(true);expect([...f.storage.values()].join(" ")).toContain("Keep my exact question");fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));fireEvent.focus(await screen.findByPlaceholderText("Ask another question"));expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ask about this task" }).disabled).toBe(true);expect(f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith("/answers"))).toHaveLength(1);close();
 });
 
 it("F4 fences the hosted Ask composer after refusal across remount until a newer owning overview read succeeds", async () => {
@@ -107,7 +107,7 @@ it("F4 fences the hosted Ask composer after refusal across remount until a newer
 it("F1 receives the Slack session route, focuses the task, and returns focus to the Talk opener", async () => {
  const close = setup().mount("/s/:id");const heading = await screen.findByTestId("session-title");
  await waitFor(() => expect(document.activeElement).toBe(heading));
- const opener = screen.getByTestId<HTMLButtonElement>("session-conversation-trigger");expect(opener.textContent).toBe("Talk to this session");expect(opener.getAttribute("aria-haspopup")).toBe("dialog");fireEvent.click(opener);await screen.findByRole("dialog");fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+ const opener = screen.getByTestId<HTMLButtonElement>("session-conversation-trigger");expect(opener.textContent).toBe("Talk to this task");expect(opener.getAttribute("aria-haspopup")).toBe("dialog");fireEvent.click(opener);await screen.findByRole("dialog");fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
  await waitFor(() => expect(document.activeElement).toBe(opener));close();
 });
 

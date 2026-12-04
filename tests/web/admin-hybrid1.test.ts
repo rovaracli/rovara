@@ -83,7 +83,7 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({})));
   try {
    const stats = await screen.findByRole("group", { name: "Spending in November" });
-   expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23");
+   expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23. It is already counted in Spent and Held above.");
    expect(within(stats).getByText("$412.60")).toBeTruthy(); expect(within(stats).getByText("$38.20")).toBeTruthy(); expect(within(stats).getByText("$549.20")).toBeTruthy(); expect(within(stats).getByText("$3.84")).toBeTruthy();
    const projects = screen.getByRole("table", { name: "Spending by project" });
    expect(within(projects).getByText("evals-api")).toBeTruthy(); expect(within(projects).getByText("$201.40")).toBeTruthy();

@@ -30,7 +30,7 @@ test("the owner sees every state in Code's words, edits api's install script and
   await expect(env.row("web")).toContainText("Not set up");
   await expect(env.row("web")).toContainText("No saved setup yet. Use Add install script to save one.");
   await expect(env.row("web")).not.toContainText("Get ready");
-  await expect(env.row("api")).toContainText("Revision 1. 2 install lines, 1 check.");
+  await expect(env.row("api")).toContainText("Revision 1. 2 install lines and 1 check saved with this script.");
   await expect(env.row("legacy")).toContainText("Can't read");
   await expect(env.row("moved")).toContainText("Other address");
   // The badge shows its whole word (it was cut to "Other addre...").
@@ -51,7 +51,7 @@ test("the owner sees every state in Code's words, edits api's install script and
   for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-edit-${colorScheme}`); }
   await env.save.click();
   await expect(page.getByTestId("environment-saved")).toHaveText("Saved the install script for api as revision 2.");
-  await expect(env.row("api")).toContainText("Revision 2. 3 install lines, 1 check.");
+  await expect(env.row("api")).toContainText("Revision 2. 3 install lines and 1 check saved with this script.");
   const saves = await environmentSaves(page);
   expect(saves).toHaveLength(1);
   expect(saves[0]).toMatchObject({ repo: "api", person: "priya", body: { expectedRevision: 1, install: [{ text: "npm ci" }, { text: "npm run build" }, { text: "npm run lint" }], checks: [{ id: "unit", label: "Unit tests", text: "npm test", kind: "test" }] } });
@@ -69,7 +69,7 @@ test("a repository with no saved setup: Suggest from repo fills what its files s
   await page.evaluate(axeSource);
   for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-suggest-${colorScheme}`); }
   await env.save.click();
-  await expect(env.row("web")).toContainText("Revision 1. 2 install lines, 1 check.");
+  await expect(env.row("web")).toContainText("Revision 1. 2 install lines and 1 check saved with this script.");
   expect((await environmentSaves(page))[0]).toMatchObject({ repo: "web", body: { expectedRevision: 0, install: [{ text: "npm ci" }, { text: "npm run build" }], checks: [{ id: "unit", label: "Tests", text: "npm run test", kind: "test" }] } });
 });
 
@@ -82,7 +82,7 @@ test("a Code that does not serve the scan: the action goes away and the person c
   await expect(env.suggest).toHaveCount(0);
   await env.text.fill("make setup");
   await env.save.click();
-  await expect(env.row("web")).toContainText("Revision 1. 1 install line, 0 checks.");
+  await expect(env.row("web")).toContainText("Revision 1. 1 install line and 0 checks saved with this script. The checks tasks run are listed in How we work.");
 });
 
 test("a save over a stale revision shows Code's words, keeps what she typed, and Reload reads again", async ({ page }) => {
@@ -168,8 +168,8 @@ test("the owner presses Get ready, reads what Rovara proposes for each repositor
     await shot(page, `environment-run-${colorScheme}`);
   }
   await page.getByTestId("run-save").click();
-  await expect(env.row("web")).toContainText("Revision 1. 2 install lines, 1 check.");
-  await expect(env.row("api")).toContainText("Revision 1. 2 install lines, 1 check.");
+  await expect(env.row("web")).toContainText("Revision 1. 2 install lines and 1 check saved with this script.");
+  await expect(env.row("api")).toContainText("Revision 1. 2 install lines and 1 check saved with this script.");
   await expect(page.getByTestId("run-saved-web")).toBeVisible();
   const saves = await environmentSaves(page);
   expect(saves.map(save => save.repo).sort()).toEqual(["api", "web"]);

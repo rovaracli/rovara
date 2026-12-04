@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '../../design/Button.js';
 import { Dialog } from '../../design/Dialog.js';
 import { AGENT_AI_PATH, readAgentAi } from '../../api/admin-agent-ai.js';
@@ -16,8 +17,10 @@ const settingsReader = { parse: readCompanySettings };
  * refusals; the page's action host fences the two writes on the latest reads like every other G2 action).
  */
 function ChangeSpending(who: Who) {
- return <Dialog title="Change spending" description="Choose who pays for the AI and the most the company spends on it in a month, then save. A running task keeps its source until its next AI call." trigger={<Button>Change spending</Button>}>
-  <AiSpendStep spending {...who} />
+ // A save closes the dialog: the page behind it re-reads who pays and the limit, so the change shows without a reload.
+ const [open, setOpen] = useState(false);
+ return <Dialog open={open} onOpenChange={setOpen} title="Change spending" description="Choose who pays for the AI and the most the company spends on it in a month, then save. A running task keeps its source until its next AI call." trigger={<Button>Change spending</Button>}>
+  <AiSpendStep spending {...who} onSaved={() => { setOpen(false); }} />
  </Dialog>;
 }
 /** "Connect company AI": the Anthropic key, the company's own endpoint and Bedrock, with the setup card's own components (write-only keys). */
