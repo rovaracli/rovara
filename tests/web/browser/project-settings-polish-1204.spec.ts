@@ -90,6 +90,10 @@ const WEB_PRODUCT_AI = { project: "web", revision: 3, canChange: true, key: off,
   projectLimit: { message: "This project: $50 a month unless you change it." }, companyLimit: { message: "Company limit for app AI: none set.", reached: false } };
 test("G1204-50 the provider table keeps the Project column wide enough to read at 1280px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
+  // The screen lists projects from the company cost report first; the pretend Code's may not name "web" (as ai-for-app-layout.spec.ts serves it).
+  const numbers = { tasks: 2, prsOpened: 2, prsMerged: 1, costCents: 6123, unpricedCalls: 1, costIsFloor: true, pricedTasks: 1, foreignCurrencyTasks: 0, endToEndMs: 7500000, endToEndSoFar: true };
+  const report = { range: {}, asOf: "2026-11-21T15:20:00Z", totals: numbers, projects: ["web"], byFeature: [], byProject: [{ ...numbers, key: "web", name: "web" }], canChange: true, features: [] };
+  await page.route("**/v1/web/org/report*", route => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(report) }) : route.fallback()));
   await page.route("**/v1/web/projects/web/product-ai", route => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WEB_PRODUCT_AI) }) : route.fallback()));
   await page.goto(ROUTES.admin.home);
   await page.getByRole("link", { name: "Your app's AI" }).first().click();
