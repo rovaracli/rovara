@@ -16,7 +16,7 @@ const stamp = (): string => String(Date.now());
 test("many running tasks: the first six show, Show all N opens the rest in place, Show fewer folds it back and focus stays on the button", async ({ page }) => {
   const project = new ProjectPage(page);
   await project.open(PROJECT);
-  for (let n = 1; n <= 8; n += 1) { await project.startWork(`Running task ${String(n)} ${stamp()}`);await project.open(PROJECT); }
+  for (let n = 1; n <= 8; n += 1) { await project.startWork(`Crowd task ${String(n)} ${stamp()}`);await project.open(PROJECT); }
   const running = page.getByTestId("tasks-running");
   await expect(running.locator("article").first()).toBeVisible();
   const toggle = running.getByTestId("tiles-toggle");
