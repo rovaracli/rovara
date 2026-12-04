@@ -422,6 +422,12 @@ describe("the app's API, answered from Code as the person", () => {
     expect(read.session.you.actions).toContain("stop");
     expect(read.session.you.actions).not.toContain("close");
     expect(read.session.body.task.queue).toEqual({ position: 1, aheadOf: [] });
+    // Code names the tasks that hold the person's places (`holding`, added beside the place): the strict task schema accepts it and the page's read carries it.
+    const holding = [{ taskId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334466", title: "Stuck task", needsPerson: true }];
+    code.setTask({ queue: { position: 1, aheadOf: [], holding } });
+    const named = JSON.parse((await call("GET", `/v1/web/sessions/${started.sessionId}`, { cookie: ada.cookie }))!.body) as { session: { status: string; body: { task: { queue?: unknown } } } };
+    expect(named.session.status).toBe("waiting");
+    expect(named.session.body.task.queue).toEqual({ position: 1, aheadOf: [], holding });
   });
 
   it("Code 1.21: a start that did not wait carries no place, and anything that is not a whole place answer is left out", async () => {
@@ -913,6 +919,19 @@ describe("Home's cards and plan approval (phase 2b)", () => {
     })]);
     code.setTask({ status: "CLOSED" });
     expect((await overview("payments")).running).toEqual([]);
+  });
+
+  it("says a blocked task needs a person: never the stage it stopped in (Working, Checking) as if it ran (G1204-80)", async () => {
+    const { call, auth, code } = await begin();
+    const overview = async () => ProjectOverviewSchema.parse(JSON.parse((await call("GET", "/v1/web/projects/payments/overview", { cookie: auth.cookie }))!.body));
+    const blockedAt = (stage: string) => ({ workflow: { ...PLAN_WAITING.workflow, stage, state: "BLOCKED", blockReason: "the plan was not in the expected format" } });
+    code.setTask(blockedAt("PLAN"));
+    expect((await overview()).running).toEqual([expect.objectContaining({ status: "needs_person", statusWords: "Waiting for you", step: "Needs a person" })]);
+    code.setTask(blockedAt("VERIFY"));
+    expect((await overview()).running).toEqual([expect.objectContaining({ status: "needs_person", step: "Needs a person" })]);
+    // A task that runs keeps the step it is at.
+    code.setTask({ workflow: { ...PLAN_WAITING.workflow, stage: "VERIFY", state: "RUNNING" } });
+    expect((await overview()).running).toEqual([expect.objectContaining({ status: "running", step: "Checking" })]);
   });
 
   it("serves the Live wall: every open task of the person with a Close button, finished ones too, and none once closed (G1203-49)", async () => {
