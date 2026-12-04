@@ -133,7 +133,7 @@ export function NightlyUpkeep({ project, companyAdmin }: { project: string; comp
       {upkeep.canManage && fresh && settled && <Switch label={T.UPKEEP} checked={upkeep.enabled} disabled={busy} onCheckedChange={(on) => { void send(on); }} />}
     </div>
     {/* L4-U5: the admins' notice, on the page: why nightly upkeep is paused now (Code tells managers only), in the same fixed sentence the chat and the email carry. Silent when it is not paused. */}
-    {upkeep.paused !== undefined && <div role="status" className="rv-wikis-paused" data-testid="wiki-setup-upkeep-paused"><p>{UPKEEP_PAUSE_SENTENCES[upkeep.paused.reason]}</p>{upkeep.cap?.canRaise === true && <p><Link to="/app/admin/money/limits">{T.CAP_LINK_RAISE}</Link></p>}</div>}
+    {upkeep.paused !== undefined && <div role="status" className="rv-wikis-paused" data-testid="wiki-setup-upkeep-paused"><p><VisibleText text={upkeep.paused.message ?? (Object.hasOwn(UPKEEP_PAUSE_SENTENCES, upkeep.paused.reason) ? UPKEEP_PAUSE_SENTENCES[upkeep.paused.reason as keyof typeof UPKEEP_PAUSE_SENTENCES] : T.UPKEEP_PAUSED_GENERIC)} /></p>{upkeep.cap?.canRaise === true && <p><Link to="/app/admin/money/limits">{T.CAP_LINK_RAISE}</Link></p>}</div>}
     {offer && <Offer cap={upkeep.cap} busy={busy} onYes={() => { void send(true, true); }} />}
     {needsAdmin && <p className="rv-muted" data-testid="wiki-setup-upkeep-needs-admin">{T.NEEDS_ADMIN}</p>}
     {error !== undefined && <p role="alert" data-testid="wiki-setup-upkeep-error"><VisibleText text={error} /></p>}

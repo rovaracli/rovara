@@ -13,15 +13,11 @@
 //     reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 //   - The logs say what was done and where (action, project), never what the person chose.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyOf, isCompanyAdmin } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { Unreadable, list, need, oneOf, plain, rec, safePath, scope, text } from "./wiki-routes.js";
 
-/** Code's fixed sentences of this card (core/ci-evidence/eval-check-card.ts `EVAL_CHECK_WORDS`); matched exactly, never anything else of Code's. */
-export const EVAL_CHECK_CODE_WORDS = Object.freeze({
-  notProposed: "That is not a check Rovara found in your workflow files. Open the setup again to see the list.",
-  cannotRead: "Rovara could not read your workflow files just now, so it cannot confirm a check. Try again.",
-});
 export const EVAL_CHECK_WORDS = Object.freeze({
   invalid: "the request is not valid",
   notFound: "project not found",
@@ -40,8 +36,6 @@ export const EVAL_CHECK_ANSWERS = Object.freeze({
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
   notAllowed: answer(403, "FORBIDDEN", W.notAllowed),
   auditUnavailable: answer(503, "AUDIT_UNAVAILABLE", W.auditUnavailable),
-  notProposed: answer(400, "CONFIG_INVALID", EVAL_CHECK_CODE_WORDS.notProposed),
-  cannotRead: answer(503, "RUNTIME_UNAVAILABLE", EVAL_CHECK_CODE_WORDS.cannotRead),
 });
 const A = EVAL_CHECK_ANSWERS;
 
@@ -58,10 +52,12 @@ export function evalCheckRefusal(error: CodeError): RouteAnswer {
   const message = typeof body?.["message"] === "string" ? body["message"] : undefined, code = typeof body?.["code"] === "string" ? body["code"] : undefined;
   if (error.status === 404 && code === "NOT_FOUND" && message === "route not found") return A.notYet;
   if (error.status === 404) return A.notFound;
-  if (error.status === 403) return A.notAllowed;
-  if (error.status === 400) return message === EVAL_CHECK_CODE_WORDS.notProposed ? A.notProposed : A.invalid;
   if (error.status === 503 && code === "AUDIT_UNAVAILABLE") return A.auditUnavailable;
-  if (error.status === 503 && message === EVAL_CHECK_CODE_WORDS.cannotRead) return A.cannotRead;
+  // Code's own sentence for its 400/403/503 refusals (not a proposed check, the workflow files could not be read, not allowed) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  if (error.status === 403) return A.notAllowed;
+  if (error.status === 400) return A.invalid;
   return A.unavailable;
 }
 

@@ -48,10 +48,10 @@ function Draft({ project, draft }: { project: string; draft: CheckDraft }) {
   </article></li>;
 }
 
-export function DraftTasks({ project, drafts }: { project: string; drafts: CheckDraft[] }) {
+export function DraftTasks({ project, drafts, bare = false }: { project: string; drafts: CheckDraft[]; /** Inside a fold that already names them: no heading of its own. */ bare?: boolean }) {
   if (drafts.length === 0) return null;
-  return <section className="rv-draft-tasks" aria-labelledby="draft-tasks-title" data-testid="draft-tasks">
-    <h3 id="draft-tasks-title">Draft tasks</h3>
+  return <section className="rv-draft-tasks" aria-label={bare ? "Draft tasks" : undefined} aria-labelledby={bare ? undefined : "draft-tasks-title"} data-testid="draft-tasks">
+    {!bare && <h3 id="draft-tasks-title">Draft tasks</h3>}
     <p className="rv-muted">Rovara wrote these but never starts them. Copy the request, start it yourself, then tell Rovara you did.</p>
     <ul className="rv-learned-list">{drafts.map(draft => <Draft key={draft.id} project={project} draft={draft} />)}</ul>
   </section>;

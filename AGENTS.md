@@ -13,7 +13,7 @@ feature the app needs that Code's API cannot do yet starts as a Rovara Code issu
 ## Names
 
 - Packages are `@agentx/*` (for example `@agentx/contracts`) except `@rovara/cloud-server` and `@rovara/audit-verifier`.
-- `packages/contracts` still holds schemas of the Code engine it was copied from. Leave them until contracts is trimmed.
+- `packages/contracts` still holds schemas of the Code engine it was copied from. Leave them until contracts is trimmed. The modules that are exactly Code's are one-line shims (`export * from "@preplabsai/rovara-contracts/<name>"`) of Code's package, vendored as an unpacked tree in `vendor/contracts/package/` (never an archive; `docs/contracts-from-code.md`, `npm run contracts:check`). Never edit a shim or the tree: change Code's module, then `npm run contracts:vendor`.
 
 ## Layout
 
@@ -40,7 +40,7 @@ npm run infra:synth                                 # synthesize the Cloud stack
 ROVARA_CODE_URL=<code api> ROVARA_CLIENT_SECRET_FILE=<file> npm run cloud:local
 npm run fake-code                                   # a fake Rovara Code with canned data (contract v0), for building screens before Code serves a route
 npm run contract:table                              # contract v0 (packages/contracts/src/code-contract-v0.ts) as markdown tables
-npm run contract:drift -- check                     # Code's pinned contract snapshot against Cloud's strict schemas (refresh and rules: scripts/contract-drift.ts; it also checks the Code sentences Cloud parses strictly, `scripts/contract-drift/text-rules.ts`: add a rule when you add a strict parser of Code text, and ship the parser before Code changes the text, `docs/rovara-cloud-install.md`)
+npm run contract:drift -- check                     # Code's pinned contract snapshot against Cloud's strict schemas (refresh and rules: scripts/contract-drift.ts; text rules in `scripts/contract-drift/text-rules.ts` are advisory notes only: Cloud shows Code's own sentences as sent (`packages/cloud-server/src/engine-text.ts`), never add a strict parser or list of Code prose, `docs/rovara-cloud-install.md`)
 npm run build && npm run test:browser              # browser tests (Playwright, chromium) on the fake Code; first time: npx playwright install chromium; selectors live in tests/web/browser/pages
 ```
 

@@ -19,7 +19,7 @@
 // (`?linear_link=<word>`); no query value is echoed into a page, a URL or a log.
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import { CONNECT_SECRET, askAsBound, codeRefusal, connectRefusal, createConnectFlow, displayName, isObject, type ConnectAnswer } from "./connect-flow.js";
-import { LINEAR_WORDS } from "./linear-connect.js";
+import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
 
 /** Where a return of the person's own Linear link lands: the Account page. */
@@ -111,16 +111,18 @@ export function createLinearLink(deps: LinearLinkDeps) {
     if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
     const { code, message } = codeRefusal(error.body);
     if (error.status === 401) return connectRefusal(401, "AUTH_REQUIRED", LINEAR_LINK_WORDS.signedOut);
+    // Code's own sentence for its 403/503 refusals is shown as sent, with Code's status; a 403 stays a 403.
+    const shown = engineRefusal(error);
     if (operation === "people" || operation === "remove") {
-      if (error.status === 403) return connectRefusal(403, "FORBIDDEN", LINEAR_LINK_WORDS.adminOnly);
+      if (error.status === 403) return shown ?? connectRefusal(403, "FORBIDDEN", LINEAR_LINK_WORDS.adminOnly);
       if (error.status === 404 && operation === "remove" && message === "not found" && code === "NOT_FOUND") return connectRefusal(404, "NOT_FOUND", LINEAR_LINK_WORDS.personNotFound);
       if (NO_CODE_YET(error.status)) return connectRefusal(501, "NOT_ON_CODE_YET", LINEAR_LINK_WORDS.notAvailable);
-      return connectRefusal(503, "RUNTIME_UNAVAILABLE", operation === "people" ? LINEAR_LINK_WORDS.peopleUnavailable : LINEAR_LINK_WORDS.removeUnavailable);
+      return shown ?? connectRefusal(503, "RUNTIME_UNAVAILABLE", operation === "people" ? LINEAR_LINK_WORDS.peopleUnavailable : LINEAR_LINK_WORDS.removeUnavailable);
     }
-    if (error.status === 403) return connectRefusal(403, "FORBIDDEN", message === CODE_WORDS.webOnly ? LINEAR_LINK_WORDS.webOnly : LINEAR_LINK_WORDS.startAgain);
-    if (error.status === 409 && code === "LINEAR_NOT_CONNECTED") return connectRefusal(409, "LINEAR_NOT_CONNECTED", message === LINEAR_WORDS.needsReconnect ? LINEAR_LINK_WORDS.needsReconnect : LINEAR_LINK_WORDS.notConnected);
+    if (error.status === 403) return shown ?? connectRefusal(403, "FORBIDDEN", LINEAR_LINK_WORDS.startAgain);
+    if (error.status === 409 && code === "LINEAR_NOT_CONNECTED") return shown ?? connectRefusal(409, "LINEAR_NOT_CONNECTED", LINEAR_LINK_WORDS.notConnected);
     if (NO_CODE_YET(error.status)) return connectRefusal(501, "NOT_ON_CODE_YET", LINEAR_LINK_WORDS.notAvailable);
-    if (error.status === 503 && operation === "start" && message === CODE_WORDS.notSetUp) return connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_LINK_WORDS.notSetUp);
+    if (shown !== undefined) return shown;
     return connectRefusal(503, "RUNTIME_UNAVAILABLE", operation === "read" ? LINEAR_LINK_WORDS.readUnavailable : operation === "unlink" ? LINEAR_LINK_WORDS.unlinkUnavailable : LINEAR_LINK_WORDS.unavailable);
   }
 

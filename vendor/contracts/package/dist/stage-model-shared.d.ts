@@ -1,0 +1,105 @@
+import { z } from "zod";
+export declare const STAGE_IDS: readonly ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
+export declare const StageIdSchema: z.ZodEnum<{
+    plan: "plan";
+    build: "build";
+    pull_request: "pull_request";
+    plan_check: "plan_check";
+    understand: "understand";
+    code_review: "code_review";
+    security_review: "security_review";
+}>;
+export type StageId = z.infer<typeof StageIdSchema>;
+export declare const STAGE_MODEL_REFUSAL_CODES: readonly ["MODEL_NOT_VERIFIED", "MODEL_STALE", "MODEL_FORBIDDEN", "MODEL_NOT_ALLOWED_IN_PROJECT", "STAGE_LOCKED", "DIFFERENT_FROM_UNSATISFIABLE", "LOCK_UNSATISFIABLE", "NO_VERIFIED_CANDIDATE", "POLICY_STALE", "DRAFT_STALE", "NEEDS_CONFIRMATION"];
+export declare const StageModelRefusalCodeSchema: z.ZodEnum<{
+    POLICY_STALE: "POLICY_STALE";
+    DRAFT_STALE: "DRAFT_STALE";
+    MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+    MODEL_STALE: "MODEL_STALE";
+    MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+    MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+    STAGE_LOCKED: "STAGE_LOCKED";
+    DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+    LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+    NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+    NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+}>;
+export type StageModelRefusalCode = z.infer<typeof StageModelRefusalCodeSchema>;
+export declare const ModelFallbackReasonCodeSchema: z.ZodEnum<{
+    POLICY_STALE: "POLICY_STALE";
+    DRAFT_STALE: "DRAFT_STALE";
+    MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+    MODEL_STALE: "MODEL_STALE";
+    MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+    MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+    STAGE_LOCKED: "STAGE_LOCKED";
+    DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+    LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+    NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+    NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+    DEFAULT_MODEL_UNAVAILABLE: "DEFAULT_MODEL_UNAVAILABLE";
+    CHATGPT_PLAN_UNAVAILABLE: "CHATGPT_PLAN_UNAVAILABLE";
+    MODEL_CALL_REFUSED: "MODEL_CALL_REFUSED";
+    CONFIGURED_FALLBACK: "CONFIGURED_FALLBACK";
+}>;
+export declare const ModelFallbackSchema: z.ZodObject<{
+    stage: z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }>;
+    used: z.ZodString;
+    wanted: z.ZodNullable<z.ZodString>;
+    reasonCode: z.ZodEnum<{
+        POLICY_STALE: "POLICY_STALE";
+        DRAFT_STALE: "DRAFT_STALE";
+        MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+        MODEL_STALE: "MODEL_STALE";
+        MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+        MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+        STAGE_LOCKED: "STAGE_LOCKED";
+        DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+        LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+        NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+        NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+        DEFAULT_MODEL_UNAVAILABLE: "DEFAULT_MODEL_UNAVAILABLE";
+        CHATGPT_PLAN_UNAVAILABLE: "CHATGPT_PLAN_UNAVAILABLE";
+        MODEL_CALL_REFUSED: "MODEL_CALL_REFUSED";
+        CONFIGURED_FALLBACK: "CONFIGURED_FALLBACK";
+    }>;
+}, z.core.$strict>;
+export type ModelFallback = z.infer<typeof ModelFallbackSchema>;
+export declare const ModelFallbacksSchema: z.ZodArray<z.ZodObject<{
+    stage: z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }>;
+    used: z.ZodString;
+    wanted: z.ZodNullable<z.ZodString>;
+    reasonCode: z.ZodEnum<{
+        POLICY_STALE: "POLICY_STALE";
+        DRAFT_STALE: "DRAFT_STALE";
+        MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+        MODEL_STALE: "MODEL_STALE";
+        MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+        MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+        STAGE_LOCKED: "STAGE_LOCKED";
+        DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+        LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+        NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+        NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+        DEFAULT_MODEL_UNAVAILABLE: "DEFAULT_MODEL_UNAVAILABLE";
+        CHATGPT_PLAN_UNAVAILABLE: "CHATGPT_PLAN_UNAVAILABLE";
+        MODEL_CALL_REFUSED: "MODEL_CALL_REFUSED";
+        CONFIGURED_FALLBACK: "CONFIGURED_FALLBACK";
+    }>;
+}, z.core.$strict>>;

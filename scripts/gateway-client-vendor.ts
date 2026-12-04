@@ -45,10 +45,10 @@ export interface VendorRecord { name: string; version: string; rovaraCodeSha: st
 export interface BuiltRecord { name: string; version: string; rovaraCodeSha: string; file: string; sha256: string; bytes: number; files: string[]; node: string; typescript: string }
 export class VendorError extends Error {}
 
-const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
+export const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 const here = (): string => resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): string => execFileSync(command, args, { cwd, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
-const npm = (): string => (existsSync(join(dirname(process.execPath), "npm")) ? join(dirname(process.execPath), "npm") : "npm");
+export const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): string => execFileSync(command, args, { cwd, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
+export const npm = (): string => (existsSync(join(dirname(process.execPath), "npm")) ? join(dirname(process.execPath), "npm") : "npm");
 
 /** Every file under `folder`, by path (posix, sorted). Only plain files and folders: a link or any other entry is refused, so the tree is exactly what git holds as text. */
 export function filesUnder(folder: string, prefix = ""): string[] {
@@ -83,7 +83,7 @@ export function parseSums(text: string): Record<string, string> {
 }
 
 /** The paths where two hash maps differ: a file one side lacks, or the same path with other bytes. Empty when the trees are the same. */
-function differences(wanted: Record<string, string>, have: Record<string, string>): string[] {
+export function differences(wanted: Record<string, string>, have: Record<string, string>): string[] {
   return [...new Set([...Object.keys(wanted), ...Object.keys(have)])].sort().filter((file) => wanted[file] !== have[file]);
 }
 
@@ -185,10 +185,10 @@ function verify(root: string): string[] {
   } finally { rmSync(clone, { recursive: true, force: true }); }
 }
 
-/** Moves the package's lockfile entry from `packages/cloud-server/node_modules/...` to the root `node_modules/...` where npm first puts it. Returns whether it moved anything. */
-export function hoistLockEntry(lockPath: string): boolean {
+/** Moves a vendored package's lockfile entry from `<workspace>/node_modules/...` to the root `node_modules/...` where npm first puts it (by default the gateway client, under cloud-server). Returns whether it moved anything. */
+export function hoistLockEntry(lockPath: string, packageName = PACKAGE_NAME, workspace = "packages/cloud-server"): boolean {
   const lock = JSON.parse(readFileSync(lockPath, "utf8")) as { packages: Record<string, unknown> };
-  const nested = `packages/cloud-server/node_modules/${PACKAGE_NAME}`, root = `node_modules/${PACKAGE_NAME}`;
+  const nested = `${workspace}/node_modules/${packageName}`, root = `node_modules/${packageName}`;
   if (!(nested in lock.packages)) return false;
   const moved: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(lock.packages)) {

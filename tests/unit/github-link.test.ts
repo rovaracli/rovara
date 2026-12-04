@@ -139,7 +139,7 @@ describe("start (POST /v1/app/me/github/link)", () => {
     expect((await w.raw("POST", "/v1/web/me/github/link", { cookie: `rovara_cloud_session=${nova.cookie}` }, "{}")).status).toBe(403);
     expect(w.codeCalls("/v1/dev/me/github/link")).toEqual([]);
   });
-  it("says Cloud's own words for Code's refusals (any 403, no routes, an App not set up, a fault), never Code's; a sign-in with an old step-up starts (owner DEC 254zzz73)", async () => {
+  it("shows Code's own sentence for its 403 and 503 refusals, with Code's status, and Cloud's words for a sign-in, step-up, no routes and a 5xx fault; a sign-in with an old step-up starts (owner DEC 254zzz73)", async () => {
     const plain = world();
     expect((await plain.api(await plain.signIn(NOVA_STALE), "POST", "/me/github/link", {})).status).toBe(200);
     const w = world();
@@ -149,12 +149,16 @@ describe("start (POST /v1/app/me/github/link)", () => {
     w.overrides.set("POST /v1/dev/me/github/link", () => respond(404, { error: { code: "NOT_FOUND", message: "route not found" } }));
     expect(await w.api(nova, "POST", "/me/github/link", {})).toMatchObject({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: GITHUB_LINK_WORDS.notAvailable } } });
     w.overrides.set("POST /v1/dev/me/github/link", () => respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: WORDS.notSetUp } }));
-    expect(await w.api(nova, "POST", "/me/github/link", {})).toMatchObject({ status: 503, body: { error: { message: GITHUB_LINK_WORDS.notSetUp } } });
-    w.overrides.set("POST /v1/dev/me/github/link", () => respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "secret detail" } }));
+    expect(await w.api(nova, "POST", "/me/github/link", {})).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: WORDS.notSetUp } } });
+    w.overrides.set("POST /v1/dev/me/github/link", () => respond(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } }));
+    expect(await w.api(nova, "POST", "/me/github/link", {})).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "A sentence only a newer Code knows." } } });
+    w.overrides.set("POST /v1/dev/me/github/link", () => respond(503, { error: { code: "RUNTIME_UNAVAILABLE" } }));
+    expect((await w.api(nova, "POST", "/me/github/link", {})).body.error!.message).toBe(GITHUB_LINK_WORDS.unavailable);
+    w.overrides.set("POST /v1/dev/me/github/link", () => respond(500, { error: { code: "X", message: "secret detail" } }));
     const fault = await w.api(nova, "POST", "/me/github/link", {});
     expect(fault.body.error!.message).toBe(GITHUB_LINK_WORDS.unavailable); expect(JSON.stringify(fault.body)).not.toContain("secret detail");
     w.overrides.set("POST /v1/dev/me/github/link", () => respond(403, { error: { code: "FORBIDDEN", message: "Code's own words" } }));
-    expect(JSON.stringify((await w.api(nova, "POST", "/me/github/link", {})).body)).not.toContain("Code's own words");
+    expect(await w.api(nova, "POST", "/me/github/link", {})).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: "Code's own words" } } });
     expect(w.pendingWrites).toEqual([]);
   });
   it("sends the browser nowhere GitHub's login page isn't: a wrong host, an extra parameter, another state or an unreadable answer is refused and binds nothing", async () => {

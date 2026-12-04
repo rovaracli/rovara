@@ -1,11 +1,12 @@
 // The wiki panel on the project's setup page (lead 4 W6; Code's wiki-map W0 and wiki-build W4 routes, and the nightly upkeep seam, through Cloud). Code decides who may; this client only asks.
-// A refusal is shown in fixed words (fixedWikiSetupWords), never other text. Every answer is read with a strict schema; no dollar figure is in any of them.
+// A refusal is shown in the words the server sent (Code's own, or Cloud's), as plain text (fixedWikiSetupWords); no list of sentences is checked. Every answer is read with a strict schema; no dollar figure is in any of them.
 import { useMemo } from "react";
 import {
-  ProjectOverviewProjectSchema, SYSTEM_RUNS_PATH, SystemRunsBodySchema, SystemRunsViewSchema, WIKI_SETUP_PATHS, WIKI_SETUP_SENTENCES, WikiRequestBodySchema, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema, WikiStartBodySchema, WikiSwitchBodySchema, WikiUpkeepBodySchema,
+  ProjectOverviewProjectSchema, SYSTEM_RUNS_PATH, SystemRunsBodySchema, SystemRunsViewSchema, WIKI_SETUP_PATHS, WIKI_SETUP_TEXT_MAX, WikiRequestBodySchema, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema, WikiStartBodySchema, WikiSwitchBodySchema, WikiUpkeepBodySchema,
   type WikiStartBody,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
+import { serverWords } from "./server-words.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 
@@ -77,5 +78,8 @@ export function parseUsd(text: string): number | undefined {
 
 /** Cloud says the wiki build is not on this Rovara's Code yet (or the project is gone): the setup page shows no wiki row at all. */
 export const wikiSetupAbsent = (error: unknown) => error instanceof ApiError && (error.code === "NOT_ON_CODE_YET" || error.status === 501 || error.status === 404);
-/** A refusal's words when they are one of the fixed wiki sentences, else the fallback (never the server's other text). */
-export function fixedWikiSetupWords(error: unknown, fallback: string): string { return error instanceof ApiError && WIKI_SETUP_SENTENCES.has(error.message) ? error.message : fallback; }
+/**
+ * A refusal's words as the server sent them (Code's own sentence, or Cloud's own where Code said nothing readable): plain text, one line, cut at the contract's cap. No list of sentences is checked, so a new wording of Code's
+ * is shown, not replaced. The fallback is for an error with no server words at all (a lost connection, an unreadable answer, an unknown outcome: no server status; or a blank message). The caller draws it with VisibleText: it is text, never markup.
+ */
+export function fixedWikiSetupWords(error: unknown, fallback: string): string { return serverWords(error, fallback, WIKI_SETUP_TEXT_MAX); }

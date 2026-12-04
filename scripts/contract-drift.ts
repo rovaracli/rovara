@@ -9,9 +9,9 @@
 //   npx tsx scripts/contract-drift.ts accept --why "<reason>" [--except <text in a key>]   # write every current drift into accepted-drift.json (review the diff)
 //
 // `check` exits 1 when a value Code can send is refused by Cloud's strict schema and the drift is not in tests/fixtures/code-contract-snapshot/accepted-drift.json.
-// `check` ALSO runs the text rules (scripts/contract-drift/text-rules.ts): the sentences and constants Code builds that Cloud parses strictly (the setup repair card's sentence, the wiki build and consent words,
-// the member refusals). It fails when Code's current text is not one Cloud's parser takes. The text comes from the pinned tests/fixtures/code-contract-snapshot/code-text.json, or from --code-ref/--code-dir.
-// Run it against Code's tip before a Code release is installed: `check --code-ref origin/code/next --code-repo <a Code clone>`. A text drift is fixed in Cloud (accept the new text) and shipped BEFORE Code.
+// `check` ALSO runs the text rules (scripts/contract-drift/text-rules.ts) as ADVISORY notes: Cloud shows whatever sentence Code sends (no pinned copy of Code's prose is checked at run time), so a reworded sentence is
+// never a failure and Cloud never has to re-pin it. The notes list the few places where Cloud still picks one of its own sentences by an exact match of Code's refusal message. Only SHAPE drift fails the check.
+// The text comes from the pinned tests/fixtures/code-contract-snapshot/code-text.json, or from --code-ref/--code-dir.
 import { driftKey, groupDrifts } from "./contract-drift/compare.js";
 import { check, exportCode, extractCloud, readAccepted, readSnapshot, writeAccepted, writeSnapshot, type CodeSource, type Snapshot } from "./contract-drift/run.js";
 import { codeTextFrom, readPinnedText, textDrifts, writePinnedText } from "./contract-drift/text-rules.js";
@@ -67,9 +67,9 @@ if (command === "snapshot") {
   for (const entry of result.staleAccepted) process.stdout.write(`\nSTALE accepted drift (no longer found, remove it): ${entry.key}\n`);
   const text = source === undefined ? readPinnedText() : codeTextFrom(source);
   const textFailures = textDrifts(text);
-  process.stdout.write(`\nCode text ${text.source.sha.slice(0, 9)} (${text.source.ref}): ${String(Object.keys(text.values).length)} sentences read, ${String(textFailures.length)} refused by Cloud's strict parsers.\n`);
-  for (const failure of textFailures) process.stdout.write(`\n${failure}\n`);
-  process.exitCode = result.unaccepted.length > 0 || result.staleAccepted.length > 0 || textFailures.length > 0 ? 1 : 0;
+  process.stdout.write(`\nCode text ${text.source.sha.slice(0, 9)} (${text.source.ref}): ${String(Object.keys(text.values).length)} sentences read, ${String(textFailures.length)} advisory notes (wording changes are shown as sent and never fail the check).\n`);
+  for (const failure of textFailures) process.stdout.write(`\nNOTE ${failure}\n`);
+  process.exitCode = result.unaccepted.length > 0 || result.staleAccepted.length > 0 ? 1 : 0;
 } else {
   process.stderr.write("usage: tsx scripts/contract-drift.ts check|snapshot|snapshot-text|accept [--code-ref <ref> --code-repo <clone> | --code-dir <checkout>]\n");
   process.exitCode = 2;

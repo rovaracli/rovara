@@ -1,4 +1,2 @@
-import { z } from "zod";
-
-/** Becomes the tool prefix `<name>__<tool>`, so it is short and lowercase. */
-export const ConnectorNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,19}$/);
+// Imported from Rovara Code, not copied: this module is Code's, from the vendored contracts package (docs/contracts-from-code.md). Do not edit it here.
+export * from "@preplabsai/rovara-contracts/connectors";

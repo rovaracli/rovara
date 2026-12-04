@@ -90,13 +90,11 @@ describe("the project's How we work tab on the real router", () => {
  });
  it("Learned: Keep sends one approve; Drop and Retire send one reasoned write each; a refusal is said and sends nothing more", async () => {
   const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", send: request => request.path.endsWith("/approve") ? ok({ status: "active" }) : request.path.endsWith("/retire") ? refuse(403, "FORBIDDEN", "Only a maintainer can retire it.") : ok({ status: "rejected" }) });
-  expect(await findR("heading", { name: "This week" })).toBeTruthy();
-  fireEvent.click(await findR("tab", { name: "Proposed" }));
+  expect(await findR("heading", { name: "What Rovara has learned here" })).toBeTruthy();
   fireEvent.click(await findR("button", { name: "Keep: Wrap webhook calls in withRetry" }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
   expect(f.sends()[0]!.path).toBe(ROOT + "/lessons/les_prop0001/approve");
   expect(f.sends()[0]!.body).toEqual({ version: 1 });
-  fireEvent.click(screen.getByRole("tab", { name: "Approved" }));
   fireEvent.click(await findR("button", { name: "Retire: Log request ids" }));
   expect(f.sends()).toHaveLength(1);
   const retiring = within((await findR("button", { name: "Retire lesson" })).closest("div")!);
@@ -111,7 +109,6 @@ describe("the project's How we work tab on the real router", () => {
  });
  it("Learned: a lesson this person may not decide shows no Keep or Drop and nothing is sent", async () => {
   const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", proposed: [lesson("les_prop0001", { title: "Wrap webhook calls in withRetry", canApprove: false, canReject: false })] });
-  fireEvent.click(await findR("tab", { name: "Proposed" }));
   await findT("Wrap webhook calls in withRetry");
   expect(screen.queryByRole("button", { name: /^Keep:/u })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Drop:/u })).toBeNull();
@@ -133,12 +130,13 @@ describe("the project's How we work tab on the real router", () => {
  });
  it("the legacy ?tab=lessons address opens Learned, with the New chip on this week's pick", async () => {
   mount({ path: "/app/projects/payments?tab=lessons" });
-  expect(await findR("heading", { name: "This week" })).toBeTruthy();
+  expect(await findR("heading", { name: "What Rovara has learned here" })).toBeTruthy();
   expect(await findT("New")).toBeTruthy();
  });
  it("History is a section of the same page", async () => {
   const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=history" });
-  expect(await findR("heading", { name: "1 version" })).toBeTruthy();
+  expect(await findR("heading", { name: "History" })).toBeTruthy();
+  expect(await findT("Added build rules")).toBeTruthy();
   expect(f.sends()).toHaveLength(0);
  });
  it("the Settings tab keeps the whole Project settings page (this entry never claims that slot)", async () => {

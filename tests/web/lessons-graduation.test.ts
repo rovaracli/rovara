@@ -14,7 +14,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { GraduationReader, SAME_CHOICE_WORDS, TARGET_BUTTON_WORDS, TARGET_WORDS, WAITING_WORDS, becameWords, bothPlacesWords, graduatedWords, needsWords, parsePaths, plainPath, provenWords, taskIdFrom, tidyUseWords, whereWords } from "../../packages/ui/src/api/graduation.js";
-import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
+import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -52,10 +52,20 @@ function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
   const path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearningBand, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, sends: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method !== "GET") };
 }
 const week = () => screen.findByTestId("this-week");
+/** "Make permanent" is a button on the lesson's card in In use; it opens the same card in place. */
+const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make permanent" })); return week(); };
+/** "N used least: review" is a link in the In use header; it opens the same checklist in place. */
+const openTidy = async () => { fireEvent.click(await screen.findByRole("button", { name: /least used: retire\? Review$/u })); return screen.findByTestId("tidy-card"); };
+/** Every card keeps its longer notes behind a "Details" button; open them all. */
+const openDetails = async () => { for (const button of await screen.findAllByRole("button", { name: "Details" })) if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button); };
+/** The draft tasks are one quiet fold under Proposed. */
+const openDrafts = async () => { if (screen.queryByTestId("draft-tasks") === null) fireEvent.click(await screen.findByText(/^Draft tasks Rovara wrote/u)); return screen.findByTestId("draft-tasks"); };
+/** The card itself, opened once from the lesson's card (opening it again would close it). */
+const permanentCard = async () => { const open = screen.queryByTestId("permanent-card"); if (open !== null) return open; await openWeek(); return screen.findByTestId("permanent-card"); };
 
 // ---- Words ----
 it("words the targets, the buttons, what a lesson became, the proof and the people it needs in fixed words", () => {
@@ -107,7 +117,7 @@ it("reads the graduation answer only for a person who decides, one card with the
 // ---- This week ----
 it("draws the one Make this permanent card for a person who decides: the proof in words, where it applies, the suggestion first and the paths filled in", async () => {
   const f = mount();
-  const thisWeek = await week();
+  const thisWeek = await openWeek();
   const card = within(thisWeek).getByTestId("permanent-card");
   expect(within(thisWeek).getAllByTestId("permanent-card")).toHaveLength(1);
   expect(within(card).getByRole("heading", { name: "Make this permanent?" })).toBeTruthy();
@@ -128,7 +138,7 @@ it("draws the one Make this permanent card for a person who decides: the proof i
 });
 it("shows a dynamic-path card with only a check task and a skill", async () => {
   const f = mount({ graduation: { card: { ...CARD, target: "rule", targets: ["rule", "check", "skill"], paths: ["src/{area}/[id].ts"] } } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   expect(within(card).getAllByRole("radio").map(radio => radio.parentElement!.textContent)).toEqual(["A draft task to add a check (you start it)", "A skill"]);
   expect(card.textContent).toContain("Team rules need plain file paths, so this one can't become a rule.");
   expect(within(card).getByRole("button", { name: "Make a draft task" })).toBeTruthy();
@@ -138,7 +148,7 @@ it("shows a dynamic-path card with only a check task and a skill", async () => {
 it("says the whole project when the lesson has no paths, and sends no paths for it", async () => {
   const sent: ApiRequest[] = [];
   const f = mount({ graduation: { card: { ...CARD, paths: [] } }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: "rule", state: "done", ref: "rule_1", already: false }); } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   expect(within(card).getByTestId("permanent-where").textContent).toBe("The whole project");
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Make it a rule" })); });
   expect(sent[0]).toMatchObject({ method: "POST", path: "/v1/app/projects/web/lessons/les_logs0001/graduate", body: { target: "rule" }, retry: "never" });
@@ -148,7 +158,7 @@ it("says the whole project when the lesson has no paths, and sends no paths for 
 it("sends the chosen target once: a rule with the paths still chosen, a draft task, or a skill with its name, and says what came of it", async () => {
   const sent: ApiRequest[] = [];
   const f = mount({ graduation: { card: { ...CARD, paths: ["src/logging/**", "src/http/*.ts"] } }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: (request.body as { target: string }).target, state: "done", ref: "r_1", already: false }); } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   fireEvent.click(within(card).getByRole("checkbox", { name: "src/http/*.ts" }));
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Make it a rule" })); });
   expect(sent).toHaveLength(1);
@@ -158,7 +168,7 @@ it("sends the chosen target once: a rule with the paths still chosen, a draft ta
   f.close();
   sent.length = 0;
   const g = mount({ send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: "skill", state: "drafted", name: "log-request-ids", version: 1 }); } });
-  const second = await screen.findByTestId("permanent-card");
+  const second = await permanentCard();
   fireEvent.click(within(second).getByRole("radio", { name: /A skill/u }));
   expect(within(second).queryByRole("textbox", { name: "Code paths it applies to" })).toBeNull();
   fireEvent.change(within(second).getByRole("textbox", { name: /Skill name/u }), { target: { value: "Bad Name" } });
@@ -170,7 +180,7 @@ it("sends the chosen target once: a rule with the paths still chosen, a draft ta
   g.close();
   sent.length = 0;
   const k = mount({ send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: "check", state: "done", ref: "chk_fedcba9876543210", already: false }); } });
-  const third = await screen.findByTestId("permanent-card");
+  const third = await permanentCard();
   fireEvent.click(within(third).getByRole("radio", { name: /A draft task/u }));
   await act(async () => { fireEvent.click(within(third).getByRole("button", { name: "Make a draft task" })); });
   expect(sent[0]!.body).toEqual({ target: "check" });
@@ -179,14 +189,14 @@ it("sends the chosen target once: a rule with the paths still chosen, a draft ta
 });
 it("does not send a rule with no path left, and a lesson with no paths of its own gets a field that takes only plain paths, never more than 20", async () => {
   let f = mount();
-  let card = await screen.findByTestId("permanent-card");
+  let card = await permanentCard();
   fireEvent.click(within(card).getByRole("checkbox", { name: "src/logging/**" }));
   expect(within(card).getByRole("button", { name: "Make it a rule" }).hasAttribute("disabled")).toBe(true);
   expect(within(card).getByRole("alert").textContent).toContain("Keep at least one path");
   expect(f.sends()).toEqual([]);
   f.close();
   f = mount({ graduation: { card: { ...CARD, paths: [] } } });
-  card = await screen.findByTestId("permanent-card");
+  card = await permanentCard();
   const box = within(card).getByRole("textbox", { name: "Code paths it applies to" });
   for (const bad of ["../secret/**", "/etc/**", "a b", "a{b,c}", Array.from({ length: 21 }, (_, index) => `p${String(index)}/**`).join("\n")]) {
     fireEvent.change(box, { target: { value: bad } });
@@ -200,7 +210,7 @@ it("does not send a rule with no path left, and a lesson with no paths of its ow
 it("sends the typed paths of a lesson that has none of its own, once", async () => {
   const sent: ApiRequest[] = [];
   const f = mount({ graduation: { card: { ...CARD, paths: [] } }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: "rule", state: "done", ref: "r", already: false }); } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   fireEvent.change(within(card).getByRole("textbox", { name: "Code paths it applies to" }), { target: { value: "src/a/**\nsrc/b/*.ts, src/a/**" } });
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Make it a rule" })); });
   expect(sent[0]!.body).toEqual({ target: "rule", paths: ["src/a/**", "src/b/*.ts"] });
@@ -208,22 +218,22 @@ it("sends the typed paths of a lesson that has none of its own, once", async () 
 });
 it("says how many people it needs, who has asked, and disables the button for a person who already asked", async () => {
   let f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 0, you: false } } } });
-  expect((await screen.findByTestId("permanent-needs")).textContent).toBe("Needs two people");
+  expect((await permanentCard(), await screen.findByTestId("permanent-needs")).textContent).toBe("Needs two people");
   expect(screen.queryByTestId("permanent-same-choice")).toBeNull();
   expect(screen.getByRole("button", { name: "Make it a rule" }).hasAttribute("disabled")).toBe(false);
   f.close();
   f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 1, you: false } } } });
-  expect((await screen.findByTestId("permanent-needs")).textContent).toBe("One person asked; needs one more");
+  expect((await permanentCard(), await screen.findByTestId("permanent-needs")).textContent).toBe("One person asked; needs one more");
   expect(screen.getByTestId("permanent-same-choice").textContent).toBe(SAME_CHOICE_WORDS);
   f.close();
   f = mount({ graduation: { card: { ...CARD, tier: 2, target: "check", needs: { required: 2, have: 1, you: false, first: { target: "rule", paths: ["src/logging/**"] } } } } });
-  expect((await screen.findByTestId("permanent-same-choice")).textContent).toBe(`${SAME_CHOICE_WORDS} The first person chose: A team rule for this code area. Code paths: src/logging/**`);
+  expect((await permanentCard(), await screen.findByTestId("permanent-same-choice")).textContent).toBe(`${SAME_CHOICE_WORDS} The first person chose: A team rule for this code area. Code paths: src/logging/**`);
   f.close();
   f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 1, you: false, first: { target: "skill", paths: [] } } } } });
-  expect((await screen.findByTestId("permanent-same-choice")).textContent).toBe(`${SAME_CHOICE_WORDS} The first person chose: A skill`);
+  expect((await permanentCard(), await screen.findByTestId("permanent-same-choice")).textContent).toBe(`${SAME_CHOICE_WORDS} The first person chose: A skill`);
   f.close();
   f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 1, you: true } } } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   const button = within(card).getByRole("button", { name: "You already asked" });
   expect(button.hasAttribute("disabled")).toBe(true);
   fireEvent.click(button);
@@ -233,13 +243,13 @@ it("says how many people it needs, who has asked, and disables the button for a 
 });
 it("shows Waiting for a second person when Code says so, and Not now puts the lesson on hold once", async () => {
   let f = mount({ send: () => ok({ project: "web", lessonId: "les_logs0001", target: "rule", state: "waiting", needs: "second_person" }) });
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Make it a rule" })); });
+  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
   expect((await screen.findByTestId("permanent-result")).textContent).toContain("Waiting for a second person");
   expect(screen.getByTestId("permanent-result").textContent).toContain("choose the same target and the same paths");
   f.close();
   const sent: ApiRequest[] = [];
   f = mount({ send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", later: true }); } });
-  const card = await screen.findByTestId("permanent-card");
+  const card = await permanentCard();
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Not now" })); });
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ method: "POST", path: "/v1/app/projects/web/lessons/les_logs0001/graduate-later", body: {}, retry: "never" });
@@ -248,7 +258,7 @@ it("shows Waiting for a second person when Code says so, and Not now puts the le
 });
 it("shows Code's own words when it refuses, and leaves the card to try again", async () => {
   const f = mount({ send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Make it a rule" })); });
+  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
   expect((await screen.findByRole("alert")).textContent).toBe("Only a maintainer of this project, or an admin, can decide what becomes permanent.");
   expect(screen.getByRole("button", { name: "Make it a rule" })).toBeTruthy();
   f.close();
@@ -290,7 +300,7 @@ it("draws nothing for an empty week, for Lessons are off and for an older Code, 
 it("lists the least used lessons with their use counts, retires only the chosen ones after one confirm, and Cancel sends nothing", async () => {
   const sent: ApiRequest[] = [];
   const f = mount({ send: request => { sent.push(request);return ok({ project: "web", retired: ["les_old00003", "les_old00001"], skipped: 0 }); } });
-  const card = await screen.findByTestId("tidy-card");
+  const card = await openTidy();
   expect(within(card).getByRole("heading", { name: "3 least used: retire?" })).toBeTruthy();
   const boxes = within(card).getAllByRole("checkbox");
   expect(boxes).toHaveLength(3);
@@ -318,7 +328,7 @@ it("shows at most 10 lessons on the tidy card, whatever Code sent, and Not now c
   const sent: ApiRequest[] = [];
   const many = { period: 30, lessons: Array.from({ length: 14 }, (_, index) => ({ lessonId: `les_t${String(index).padStart(5, "0")}`, version: 1, title: `Tidy ${String(index)}`, type: "fact", tasks: index, days: 9 })) };
   const f = mount({ graduation: { tidy: many }, send: request => { sent.push(request);return ok({ project: "web", closed: true }); } });
-  const card = await screen.findByTestId("tidy-card");
+  const card = await openTidy();
   expect(within(card).getByRole("heading", { name: "10 least used: retire?" })).toBeTruthy();
   expect(within(card).getAllByRole("checkbox")).toHaveLength(10);
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Not now" })); });
@@ -329,7 +339,7 @@ it("shows at most 10 lessons on the tidy card, whatever Code sent, and Not now c
 });
 it("says Code's own words when a tidy retire is refused and keeps the choices", async () => {
   const f = mount({ send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });
-  const card = await screen.findByTestId("tidy-card");
+  const card = await openTidy();
   fireEvent.click(within(card).getByRole("checkbox", { name: /Old A/u }));
   fireEvent.click(within(card).getByRole("button", { name: "Retire chosen" }));
   await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Retire 1 lesson" })); });
@@ -344,7 +354,7 @@ it("shows each draft with its request, a Copy button and I started it and Drop i
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   const sent: ApiRequest[] = [];
   const f = mount({ send: request => { sent.push(request);return ok(request.path.endsWith("/started") ? { project: "web", draftId: DRAFT.id, status: "started" } : { project: "web", draftId: DRAFT.id, status: "dismissed" }); } });
-  const list = await screen.findByTestId("draft-tasks");
+  const list = await openDrafts();
   const draft = within(list).getByRole("article", { name: DRAFT.title });
   expect(within(draft).getByTestId("draft-request").textContent).toBe(DRAFT.request);
   await act(async () => { fireEvent.click(within(draft).getByRole("button", { name: `Copy the request: ${DRAFT.title}` })); });
@@ -366,23 +376,23 @@ it("shows each draft with its request, a Copy button and I started it and Drop i
   f.close();
   sent.length = 0;
   const g = mount({ send: request => { sent.push(request);return ok({ project: "web", draftId: DRAFT.id, status: "dismissed" }); } });
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: `Drop it: ${DRAFT.title}` })); });
+  await act(async () => { fireEvent.click((await openDrafts(), await screen.findByRole("button", { name: `Drop it: ${DRAFT.title}` }))); });
   expect(sent[0]).toMatchObject({ method: "POST", path: `/v1/app/projects/web/lessons/check-drafts/${DRAFT.id}/dismiss`, body: {}, retry: "never" });
   g.close();
 });
 it("copes with a clipboard that refuses: it says to copy the request by hand", async () => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => { throw new Error("blocked"); }) }, configurable: true });
   const f = mount();
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: `Copy the request: ${DRAFT.title}` })); });
+  await act(async () => { fireEvent.click((await openDrafts(), await screen.findByRole("button", { name: `Copy the request: ${DRAFT.title}` }))); });
   expect(await screen.findByText(/Couldn't copy/u)).toBeTruthy();
   f.close();
 });
 it("never starts a task: every card, draft and answer is clicked and no request reaches the start routes, and no source of this lane names them", async () => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => undefined) }, configurable: true });
   const f = mount({ send: () => ok({ project: "web", draftId: DRAFT.id, status: "started", later: true, closed: true, retired: [], skipped: 0, lessonId: "les_logs0001", target: "rule", state: "done", ref: "r", already: false }) });
-  const thisWeek = await week();
+  await openWeek();await openTidy();await openDrafts();
   for (const name of [`Copy the request: ${DRAFT.title}`, `I started it: ${DRAFT.title}`, `Drop it: ${DRAFT.title}`, "Not now"]) {
-    const button = within(thisWeek).queryAllByRole("button", { name })[0];
+    const button = screen.queryAllByRole("button", { name })[0];
     if (button !== undefined) await act(async () => { fireEvent.click(button); });
   }
   const START = /\/(code|sessions|tasks)(\/|\?|$)(?!.*lessons)/u;
@@ -404,7 +414,7 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
   const sent: ApiRequest[] = [];
   const f = mount({ proposed: [CONFLICT, lesson("les_plain0001", { title: "No conflict here" }), lesson("les_nokeep001", { title: "Cannot keep", contradicts: "les_logs0001", canApprove: false })], approved: [OLDER],
     send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_new00001", otherId: "les_logs0001", cardPaths: ["tests/**"], otherPaths: ["src/**"], version: 1, status: "pending", needs: "second_person" }); } });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Proposed" }), { button: 0, ctrlKey: false });
+  await openDetails();
   expect(await screen.findAllByRole("button", { name: /^Both, in different places:/u })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Both, in different places: Put tests in a tests folder" }));
   const form = await screen.findByRole("form", { name: "Both, in different places: Put tests in a tests folder" });
@@ -437,7 +447,7 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
 });
 it("names the older lesson plainly when it is not in view and shows Code's words when it refuses", async () => {
   const f = mount({ proposed: [CONFLICT], approved: [], send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "This lesson changed since you read it. Read it again and decide again." } } }) });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Proposed" }), { button: 0, ctrlKey: false });
+  await openDetails();
   fireEvent.click(await screen.findByRole("button", { name: /^Both, in different places:/u }));
   const form = await screen.findByRole("form", { name: /^Both, in different places:/u });
   expect(within(form).getByRole("textbox", { name: "Where the older lesson will apply from now on" })).toBeTruthy();
@@ -454,7 +464,7 @@ it("shows what a lesson became in the retired list instead of a plain Retired, a
     lesson("les_rule00001", { status: "retired", title: "R", became: { kind: "rule", ref: "rule_1", at: NOW - DAY } }), lesson("les_chk000001", { status: "retired", title: "C", became: { kind: "check", ref: "chk_0123456789abcdef", at: NOW } }),
     lesson("les_skill0001", { status: "retired", title: "S", became: { kind: "skill", ref: "s", at: 0 } }), lesson("les_other0001", { status: "retired", title: "O", became: { kind: "playbook" as never, ref: "p", at: NOW } }),
     lesson("les_plain0001", { status: "retired", title: "P", rejectedReason: "outdated" }) ] });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Retired" }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("button", { name: "Retired and dropped lessons" }));
   const items = await screen.findAllByTestId("lesson-became");
   expect(items.map(item => item.firstChild!.textContent)).toEqual(["Became a team rule", "Became a draft task to add a check", "Became a skill", "Made permanent"]);
   const plain = screen.getByRole("article", { name: "P" });
@@ -497,7 +507,7 @@ it("draws no team rules for a person who may not decide, nor when there are none
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [] } });
-  await screen.findByTestId("this-week");
+  await screen.findByRole("button", { name: "Make permanent" });
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [RULE] }, send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });
@@ -510,12 +520,13 @@ it("draws no team rules for a person who may not decide, nor when there are none
 // ---- What review found ----
 it("draws a retired lesson whose time no date can hold without a time, and never throws", async () => {
   const f = mount({ retired: [lesson("les_huge00001", { status: "retired", title: "H", became: { kind: "rule", ref: "r", at: 1e18 } })] });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Retired" }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("button", { name: "Retired and dropped lessons" }));
   expect((await screen.findByTestId("lesson-became")).textContent).toBe("Became a team rule");
   f.close();
 });
 it("does not open the link form after a failed Drop it, and reads the cards again when Code says a draft is gone or changed", async () => {
   const f = mount({ send: () => ({ status: 404, body: { error: { code: "NOT_FOUND", message: "That draft is no longer there." } } }) });
+  await openDrafts();
   const draft = await screen.findByRole("article", { name: DRAFT.title });
   const reads = () => f.request.mock.calls.filter(([request]) => request.method === "GET" && request.path.endsWith("/lessons/graduation")).length;
   const before = reads();
@@ -528,7 +539,7 @@ it("does not open the link form after a failed Drop it, and reads the cards agai
 it("reads the cards again after Code says a Make permanent is out of date (409), keeping Code's sentence", async () => {
   const f = mount({ send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "The first person asked for something else (another target or other paths)." } } }) });
   const reads = () => f.request.mock.calls.filter(([request]) => request.method === "GET" && request.path.endsWith("/lessons/graduation")).length;
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Make it a rule" })); });
+  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
   const before = reads();
   expect((await screen.findByRole("alert")).textContent).toContain("The first person asked for something else");
   await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(before));
@@ -539,7 +550,7 @@ it("lists a tidy lesson once when Code repeats it, so the one retire it sends is
   const sent: ApiRequest[] = [];
   const dup = { period: 30, lessons: [TIDY.lessons[0], TIDY.lessons[0], TIDY.lessons[1]] };
   const f = mount({ graduation: { tidy: dup }, send: request => { sent.push(request);return ok({ project: "web", retired: ["les_old00001"], skipped: 0 }); } });
-  const card = await screen.findByTestId("tidy-card");
+  const card = await openTidy();
   expect(within(card).getAllByRole("checkbox")).toHaveLength(2);
   fireEvent.click(within(card).getByRole("checkbox", { name: /Old A/u }));
   fireEvent.click(within(card).getByRole("button", { name: "Retire chosen" }));
@@ -552,14 +563,14 @@ it("copies a draft request without hidden control or format characters, the same
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   const hidden = { ...DRAFT, request: "Add a check\u202E for semicolons\u200B.\nKeep it fast." };
   const f = mount({ graduation: { drafts: [hidden] } });
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: `Copy the request: ${DRAFT.title}` })); });
+  await act(async () => { fireEvent.click((await openDrafts(), await screen.findByRole("button", { name: `Copy the request: ${DRAFT.title}` }))); });
   expect(writeText).toHaveBeenCalledWith("Add a check for semicolons.\nKeep it fast.");
   expect(screen.getByTestId("draft-request").textContent).toContain("[U+202E]");
   f.close();
 });
 it("announces Code's sentence when a stale write makes the draft leave the screen", async () => {
   const f = mount({ send: () => ({ status: 404, body: { error: { code: "NOT_FOUND", message: "That draft is no longer there." } } }) });
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: `Drop it: ${DRAFT.title}` })); });
+  await act(async () => { fireEvent.click((await openDrafts(), await screen.findByRole("button", { name: `Drop it: ${DRAFT.title}` }))); });
   // The live region (not the card, which may be gone by then) says it.
   await waitFor(() => expect(document.querySelector('.rv-visually-hidden[aria-live="polite"]')?.textContent).toContain("That draft is no longer there."), { timeout: 4000 });
   f.close();

@@ -20,6 +20,7 @@
 //     cause. Until Code serves a route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 // cloud-server takes no package dependency, so the shapes are checked here by hand against contracts app-wiki.ts (its limits are repeated and a unit test pins them).
 import { CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -202,11 +203,14 @@ export function sourcesAnswer(value: unknown, project: string, id: string): Plai
 }
 
 type Kind = "index" | "search" | "page" | "sources" | "lessons";
-/** Code's refusal in Cloud's fixed words. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "not found". */
+/** Code's refusal: its own sentence for a 400/403/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "not found". */
 export function wikiRefusal(kind: Kind, error: CodeError): RouteAnswer {
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
   if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? A.notYet : kind === "index" || kind === "search" ? A.notFound : A.noPage;
   // W2 answers 403 only to a script token, which Cloud never uses; a no-role caller on an existing project gets the same 404 as a missing one. If Code ever answers 403 for a no-role caller, this becomes an existence oracle: map it to the 404 then.
+  // Code's own sentence for its 400/403/503 refusals is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return A.forbidden;
   if (error.status === 400) return A.invalid;
   return A.unavailable;

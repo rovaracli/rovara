@@ -3,35 +3,11 @@
   "source": {
     "repository": "PrepLabsAI/Rovara",
     "ref": "origin/mainline",
-    "sha": "b63d4229bfe9e6c351df05063f62c26e38b93584"
+    "sha": "201a52fff2b8ea32b1805689ca2c0e33338f5e5c"
   },
   "values": {
-    "wiki-build-words/words.busy": "Rovara is already building this project's wiki.",
-    "wiki-build-words/words.connectKey": "Connect an AI key to build the wiki.",
-    "wiki-build-words/words.notAllowed": "Only company owners and admins, or this project's admins, can build the wiki.",
-    "wiki-build-words/words.noRepositories": "This project has no repository Rovara can read, so there is nothing to build.",
-    "wiki-build-words/words.noMap": "Map the project's files first, then build the wiki.",
-    "wiki-build-words/words.nothingToContinue": "There is no stopped wiki build to continue.",
-    "wiki-build-words/words.raiseCap": "This wiki build used its own spending limit, and that limit cannot be changed from this page yet. The pages it finished are kept and can be read. Refresh now writes the pages that are missing.",
-    "wiki-build-words/words.built": "Wiki built.",
-    "wiki-build-words/words.budget_used": "The wiki build reached its spending limit. It kept the pages it finished.",
-    "wiki-build-words/words.page_too_large": "One page needed more than its share of the build budget. Nothing was charged past it. The pages it finished are kept.",
-    "wiki-build-words/words.pages_used": "The wiki build reached its page limit. It kept the pages it finished.",
-    "wiki-build-words/words.time_used": "The wiki build ran out of time. It kept the pages it finished.",
-    "wiki-build-words/words.stopped_by_person": "The wiki build was stopped. It kept the pages it finished.",
-    "wiki-build-words/words.needs_ai_key": "Connect an AI key to build the wiki. The pages already written are kept.",
-    "wiki-build-words/words.repo_unreadable": "Rovara could not read a repository at the commit it started from. It kept the pages it finished.",
-    "wiki-build-words/words.access_lost": "The person who started the wiki build can no longer build it. It kept the pages it finished.",
-    "wiki-build-words/words.infrastructure": "The wiki build could not go on: its AI calls failed, or Rovara had a fault. If the AI calls failed, check the model your company chose under AI and spending. Try again; finished pages are kept.",
-    "wiki-build-words/words.code_moved": "The code changed while the wiki build was starting, so Rovara could not read the commit it planned from. Nothing was lost. Start the build again and it will plan from the latest code.",
-    "wiki-build-words/words.upkeep_paused": "Nightly upkeep reached its spending limit, so the wiki refresh paused. It kept the pages it finished.",
-    "upkeep-consent-words/notAllowed": "Only company owners and admins can allow or stop Rovara's automatic runs for the company.",
-    "upkeep-consent-words/needsConsent": "A company owner or admin has to allow Rovara's automatic runs for the company first.",
-    "member-refusal-words/own-membership": "you cannot change your own role or remove yourself here",
-    "member-refusal-words/owner-only": "only an owner can change or remove an owner",
     "member-refusal-words/not-admin": "not found",
-    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished",
-    "member-refusal-words/handover-in-progress": "this removal is still being made; try again in a few minutes"
+    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished"
   },
   "unreadable": {}
 }

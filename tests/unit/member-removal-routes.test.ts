@@ -224,9 +224,9 @@ describe("Code's refusals reach the app as fixed sentences", () => {
     void ada;
   });
 
-  it("anything else from Code is the one 'try again' answer, never Code's words; a DONE that doesn't read is not reported as done", async () => {
+  it("a 5xx from Code is the one 'try again' answer, and a 503 shows Code's own sentence; a DONE that doesn't read is not reported as done", async () => {
     const w = world(); const ada = await w.signIn("ada");
-    for (const answer of [{ status: 500, body: { error: { code: "X", message: SECRET } } }, { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: SECRET } } },
+    for (const answer of [{ status: 500, body: { error: { code: "X", message: SECRET } } },
       { status: 200, body: { removalId: SECRET, state: "DONE", moved: {} } }, { status: 200, body: { ok: true } }]) {
       w.setOverride(answer);
       const removed = await w.remove(ada, "mia");
@@ -234,6 +234,9 @@ describe("Code's refusals reach the app as fixed sentences", () => {
       const shown = await w.preview(ada, "mia");
       expect(shown.status).toBeGreaterThanOrEqual(400); expect(shown.raw).not.toContain(SECRET);
     }
+    // A 503 refusal with a sentence is shown as Code sent it (its own words, plain text); the same sentence on a 500 stays Cloud's words.
+    w.setOverride({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "Code says: the removal store is busy." } } });
+    expect(words(await w.remove(ada, "mia"))).toEqual({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "Code says: the removal store is busy." } } });
     // A DONE whose hand-over another owner or admin finished (to someone else) is a finished removal, in its own words.
     const requestId = randomUUID();
     w.setOverride({ status: 200, body: { removalId: requestId, state: "DONE", successorId: PEOPLE.otto!.personId, moved: { agents: 0, chains: 0, projects: 0, tasks: 0, tasksLeft: 0 } } });
@@ -241,7 +244,7 @@ describe("Code's refusals reach the app as fixed sentences", () => {
     w.setOverride({ status: 200, body: { removalId: requestId, state: "DONE", successorId: SECRET, moved: { agents: 0, chains: 0, projects: 0, tasks: 0, tasksLeft: 0 } } });
     expect(words(await w.remove(ada, "mia", { requestId }))).toEqual(words(REMOVAL_WORDS.unavailable));
     w.setOverride({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "This person owns too much to hand over in one go. Hand some of it over first." } } });
-    expect(words(await w.remove(ada, "mia"))).toEqual(words(REMOVAL_WORDS.tooMuch));
+    expect(words(await w.remove(ada, "mia"))).toEqual({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "This person owns too much to hand over in one go. Hand some of it over first." } } });
   });
 });
 
@@ -300,8 +303,11 @@ describe("finishing a stuck hand-over (DEC 254zzz101)", () => {
       const r = await finish(ada);
       expect(words(r)).toEqual(words(REMOVAL_WORDS.finishUnavailable)); expect(r.raw).not.toContain(SECRET);
     }
+    // Code's own sentence for a removal still being made is shown as sent (no list of Code's sentences is matched); a CODE that Cloud words itself (CHANGE_STALE) keeps Cloud's words.
+    w.setOverride({ status: 409, body: { error: { code: "HANDOVER_IN_PROGRESS", message: "this removal is still being made; try again in a few minutes" } } });
+    expect(words(await finish(ada))).toEqual({ status: 409, body: { error: { code: "HANDOVER_IN_PROGRESS", message: "this removal is still being made; try again in a few minutes" } } });
     w.setOverride({ status: 409, body: { error: { code: "CHANGE_STALE", message: "this removal is still being made; try again in a few minutes" } } });
-    expect(words(await finish(ada))).toEqual(words(REMOVAL_WORDS.inProgress));
+    expect(words(await finish(ada))).toEqual(words(REMOVAL_WORDS.stale));
     w.setOverride({ status: 200, body: { handovers: [{ personId: SECRET }] } });
     expect(words(await w.call(ada, "GET", "/org/members/handovers"))).toEqual(words(REMOVAL_WORDS.pendingUnavailable));
   });

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PROJECT_LIFECYCLE_SENTENCES, ReviewedProjectRestorePreviewReaderSchema, ReviewedProjectRestoreOutcomeReaderSchema, type ReviewedProjectRestorePreview, type ReviewedProjectRestoreOutcome } from "@agentx/contracts/web";
+import { ReviewedProjectRestorePreviewReaderSchema, ReviewedProjectRestoreOutcomeReaderSchema, type ReviewedProjectRestorePreview, type ReviewedProjectRestoreOutcome } from "@agentx/contracts/web";
 import { createApiClient } from "../../../api/client.js";
 import { ApiError } from "../../../api/errors.js";
+import { serverWords } from "../../../api/server-words.js";
 import { useAppHost } from "../../../host.js";
 import { Button } from "../../../design/Button.js";
 import { Dialog } from "../../../design/Dialog.js";
@@ -13,8 +14,8 @@ const refusalCodes = new Set(["AUTH_REQUIRED", "FORBIDDEN", "CSRF_STALE", "NOT_F
 // Guided onboarding PR 17: Cloud's fixed "not on Code yet" and "not on the engine" refusals also record nothing.
 const notServed = new Set(["NOT_ON_CODE_YET", "ARCHIVE_NOT_AVAILABLE"]);
 const definiteRefusal = (error: unknown) => error instanceof ApiError && ((error.status >= 400 && error.status < 500 && refusalCodes.has(error.code)) || ((error.status === 501 || error.status === 503) && notServed.has(error.code)));
-/** Cloud's fixed lifecycle sentence on a refusal (PROJECT_LIFECYCLE_WORDS), never any other text the answer carried. */
-const fixedWords = (error: unknown) => error instanceof ApiError && PROJECT_LIFECYCLE_SENTENCES.has(error.message) ? error.message : "";
+/** The sentence a refusal carried (Code's own, or Cloud's), as plain text; empty when it carried none. */
+const fixedWords = (error: unknown) => serverWords(error, "");
 // Code #839 answers "not_required": restoring needs no deployment check there (each new task still checks its own prerequisites).
 const prerequisitesOk = (preview: ReviewedProjectRestorePreview) => preview.prerequisites === "checked" || preview.prerequisites === "not_required";
 /** Code's impact, in plain words. */

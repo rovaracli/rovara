@@ -1,5 +1,2 @@
-import { z } from "zod";
-/** The AgentX name pattern, shared by modules that cannot import each other. */
-export const AGENTX_NAME_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
-
-export const AgentXNameSchema = z.string().regex(AGENTX_NAME_PATTERN);
+// Imported from Rovara Code, not copied: this module is Code's, from the vendored contracts package (docs/contracts-from-code.md). Do not edit it here.
+export * from "@preplabsai/rovara-contracts/names";

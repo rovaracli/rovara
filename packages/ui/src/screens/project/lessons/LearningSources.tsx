@@ -44,7 +44,7 @@ function SourceRow({ project, row, canPause, onExample }: { project: string; row
 }
 
 /** `onExample` takes the person to the lesson's card in the list (the section switches to the full list). */
-export function LearningSources({ project, onExample }: { project: string; onExample: (lessonId: string) => void }) {
+export function LearningSources({ project, onExample, bare = false }: { project: string; onExample: (lessonId: string) => void; /** Inside a fold that already names it: the list only, with no heading of its own. */ bare?: boolean }) {
  const read = useLearningSources(project);
  if (read.isPending) return <Skeleton label="Loading where Rovara learns from" />;
  if (read.isError) {
@@ -59,6 +59,7 @@ export function LearningSources({ project, onExample }: { project: string; onExa
   {read.data.partial === true && <p className="rv-muted rv-learned-note">Rovara counted what it could in the time it had, so these numbers are at least this much.</p>}
   {!read.data.canPause && <p className="rv-muted rv-learned-note">Only an admin of this project, or an owner or admin of the company, can pause a source.</p>}
  </>;
+ if (bare) return <section aria-label="Where Rovara learns from" data-testid="learning-sources">{list}</section>;
  return <section className="rv-sources" aria-labelledby="sources-title" data-testid="learning-sources">
   {quiet ? <details><summary><b id="sources-title">Where Rovara learns from</b> · Nothing yet in the last 30 days</summary>{list}</details> : <><h3 id="sources-title">Where Rovara learns from</h3>{list}</>}
  </section>;

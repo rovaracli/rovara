@@ -1,0 +1,30 @@
+/** Dollars as a person reads them in an estimate: two places ("$0.50", "$2.00"). */
+export declare const usdWords: (usd: number) => string;
+/**
+ * An estimate in the one wording every surface uses (the start box, the plan card, the plan tab, the tools; owner decision 1): "usually about $1.20, up to $2.80" (the typical task and the 9-in-10 task), or
+ * "about $3.00" when both are the same amount. The typical amount is rounded to the nearest cent and the up-to amount UP, so the words never promise less than the estimate. A card that knows only the up-to amount
+ * says that one; it is given the typical amount whenever the task's estimate has it.
+ */
+export declare const estimateWords: (typicalUsd: number | undefined, upToUsd: number) => string;
+/**
+ * What Start says of a Full task, which commits only to its planning stages (owner decision 2026-12-03, price each task from its own plan): "Planning: up to about $0.60". The up-to amount is rounded UP to the cent, so the
+ * words never promise less than the estimate. The rest of the task is priced from the plan once it exists (`planEstimateWords`).
+ */
+export declare const planningEstimateWords: (upToUsd: number) => string;
+/**
+ * What the plan card says once the plan exists, for the work still to do (build, test and review) priced from the plan itself: "This plan: usually about $1.20, up to $2.80", or "This plan: about $3.00" when both are the same amount.
+ * The task's limit is what is already spent plus the up-to amount.
+ */
+export declare const planEstimateWords: (typicalUsd: number | undefined, upToUsd: number) => string;
+/** A believable whole micro-dollar count (the same bound a stop's over-figure has: $1,000,000). */
+export declare const isMoneyMicros: (value: unknown) => value is number;
+/** What a task spent against its own limit, as one phrase: "$4.98 spent of $5.00" (both rounded UP to the cent). Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached). */
+export declare const spentOfLimitWords: (spentMicros: unknown, limitMicros: unknown) => string | undefined;
+/** Puts a phrase in brackets after the first sentence of a stop's words ("Stopped: this task reached its own spending limit ($4.98 spent of $5.00). A project admin..."). Words with no later sentence take it at the end. */
+export declare const withFigureWords: (words: string, figure: string | undefined) => string;
+/**
+ * The card a task waits on when its planning used what it was allowed before its plan was approved (owner decision 2026-12-03, "Ask to allow more"): the question names the amount for a person who may see money, and only
+ * says more is asked for to anyone else. The stop's own words (`budgetExhaustedWords("planning")`) name this card by its title.
+ */
+export declare const PLANNING_MORE_TITLE = "Planning needs more than expected";
+export declare const planningMoreQuestion: (moreUsd?: number) => string;

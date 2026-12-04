@@ -104,12 +104,10 @@ const asFixed = (answer: { status: number; body: any }) => ({ status: answer.sta
 describe("the fixed words and limits", () => {
   it("are the same in Cloud's server and in the app's contracts, and the contract mirrors Code's (J1 b40976f3e)", () => {
     expect({ ...ANSWERS_WORDS }).toEqual({ ...APP_WORDS });
-    expect(ANSWER_WORDS.notSetUp).toBe("Answers are not set up here yet.");
-    expect(ANSWER_WORDS.taskButton).toBe("Start a Quick task");
+    // Only Cloud's own words are kept: no copy of Code's sentences (Cloud shows whatever Code sends).
+    expect(Object.keys(ANSWER_WORDS).sort()).toEqual(["badRequest", "notFound", "notSetUp", "projectNotFound", "rate", "unavailable"]);
     expect(ANSWER_WORDS.projectNotFound).toBe("project not found");
-    expect(ANSWER_WORDS.limitReached).toBe("This project has reached its spending limit for now.");
     expect(ANSWER_WORDS.rate).toBe("You've asked a lot of questions lately. Try again a little later.");
-    expect(ANSWER_WORDS.paused).toBe("Answers are paused for this month.");
     expect(START_SUGGEST_WORDS.rate).toBe("You've asked for a lot of suggestions lately. Try again a little later.");
     expect(ANSWER_SOURCES_MAX).toBe(8);
     expect(Object.keys(START_SMALL_TALK_WORDS)).toEqual(["greeting", "thanks", "help", "ack"]);
@@ -196,7 +194,15 @@ describe("an answer that does not read is refused whole", () => {
   bad("sources not numbered 1..n", goodAnswer({ sources: [{ n: 2, repo: "web", path: "src/refund.ts", line: 3, commit: SHA }] }));
   bad("a source at a commit that is not one", goodAnswer({ sources: [{ n: 1, repo: "web", path: "src/refund.ts", line: 3, commit: "main" }] }));
   bad("a source path that climbs out", goodAnswer({ sources: [{ n: 1, repo: "web", path: "../etc/passwd", line: 3, commit: SHA }] }));
-  bad("a button whose words are the model's", goodAnswer({ action: { kind: "quick_task", label: "Delete everything CANARY", title: "x" } }));
+  bad("a button whose words are too long CANARY", goodAnswer({ action: { kind: "quick_task", label: "x".repeat(61) + "CANARY", title: "x" } }));
+  bad("a button whose words carry a control character CANARY", goodAnswer({ action: { kind: "quick_task", label: "Go\u0007CANARY", title: "x" } }));
+  bad("a button of another kind CANARY", goodAnswer({ action: { kind: "delete_everything", label: "Start", title: "x" } }));
+  it("shows a button's words as Code sent them (a reworded label reads)", async () => {
+    const w = setUp({ override: (call) => (/\/answers$/u.test(call.path) ? json(200, goodAnswer({ action: { kind: "quick_task", label: "Begin a quick task", title: "x" } })) : undefined) });
+    const res = await w.send("POST", ASK, await w.as("pam-token"), ask());
+    expect(res.status).toBe(200);
+    expect(res.body.action).toEqual({ kind: "quick_task", label: "Begin a quick task", title: "x" });
+  });
   bad("an action on 'not set up'", { ...NOT_SET_UP, action: { kind: "quick_task", label: "Start a Quick task", title: "x" } });
   bad("text on 'not found'", goodAnswer({ outcome: "not_found" }));
   bad("an unknown outcome", goodAnswer({ outcome: "certain" }));
@@ -221,8 +227,7 @@ describe("refusals are Cloud's fixed words", () => {
   });
   const refuse = (status: number, message: string, code = "X") => (call: CodeCall) => (/\/(answers|suggest)$/u.test(call.path) ? json(status, { error: { code, message } }) : undefined);
   it.each([
-    [404, "route not found", "NOT_FOUND", "notYet"], [404, "That is not on the core engine on this install yet.", "NOT_FOUND", "notYet"], [404, `project not found ${LEAK}`, "NOT_FOUND", "notFound"], [403, `no ${LEAK}`, "FORBIDDEN", "forbidden"], [400, `bad ${LEAK}`, "CONFIG_INVALID", "invalid"],
-    [429, ANSWER_WORDS.limitReached, "TOO_MANY_REQUESTS", "limitReached"], [429, ANSWER_WORDS.paused, "TOO_MANY_REQUESTS", "paused"], [429, `slow ${LEAK}`, "TOO_MANY_REQUESTS", "rate"], [500, `boom ${LEAK}`, "X", "unavailable"], [503, `down ${LEAK}`, "RUNTIME_UNAVAILABLE", "unavailable"],
+    [404, "route not found", "NOT_FOUND", "notYet"], [404, "That is not on the core engine on this install yet.", "NOT_FOUND", "notYet"], [404, `project not found ${LEAK}`, "NOT_FOUND", "notFound"], [500, `boom ${LEAK}`, "X", "unavailable"],
   ] as const)("Code %i %s becomes the fixed '%s'", async (status, message, code, key) => {
     const w = setUp({ override: refuse(status, message, code) });
     const res = await w.send("POST", ASK, await w.as("pam-token"), ask(), );
@@ -230,6 +235,24 @@ describe("refusals are Cloud's fixed words", () => {
     expect(res.text).not.toContain(LEAK);
     expect(res.text).not.toContain("request-0001");
     expect(res.text).not.toContain("refunds");
+  });
+  it.each([
+    [403, `no ${LEAK}`, "FORBIDDEN"], [400, `bad ${LEAK}`, "CONFIG_INVALID"], [429, "This project has reached its spending limit for now.", "TOO_MANY_REQUESTS"], [429, "Answers are paused for this month.", "TOO_MANY_REQUESTS"],
+    [429, `slow ${LEAK}`, "TOO_MANY_REQUESTS"], [503, `down ${LEAK}`, "RUNTIME_UNAVAILABLE"], [409, "A sentence only a newer Code knows.", "CONFLICT"],
+  ] as const)("Code %i %s is shown as Code sent it, with Code's status and code", async (status, message, code) => {
+    const w = setUp({ override: refuse(status, message, code) });
+    const res = await w.send("POST", ASK, await w.as("pam-token"), ask(), );
+    expect({ status: res.status, error: err(res) }).toEqual({ status, error: { code, message } });
+    expect(res.text).not.toContain("request-0001");
+    expect(res.text).not.toContain("refunds");
+  });
+  it("a refusal with no readable sentence, or a sign-in or step-up code, is Cloud's fixed words", async () => {
+    for (const [status, body, key] of [[403, { error: { code: "FORBIDDEN" } }, "forbidden"], [400, { error: { code: "CONFIG_INVALID", message: "" } }, "invalid"], [429, { error: { code: "X" } }, "rate"], [503, { error: {} }, "unavailable"], [403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }, "forbidden"]] as const) {
+      const w = setUp({ override: (call) => (/\/answers$/u.test(call.path) ? json(status, body) : undefined) });
+      const res = await w.send("POST", ASK, await w.as("pam-token"), ask());
+      expect(asFixed(res)).toEqual(fixed(key));
+      expect(res.text).not.toContain(LEAK);
+    }
   });
 });
 
@@ -245,7 +268,7 @@ it("distinguishes an unreadable answer from an upstream outage without exposing 
   const results = [];
   for (const [status, body, key, event] of [
     [200, goodAnswer({ text: `private ${LEAK}`, extra: LEAK }), "unreadable", { event: "cloud.answers_unreadable" }],
-    [503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }, "unavailable", { event: "cloud.answers_unavailable", status: 503 }],
+    [503, { error: { code: "RUNTIME_UNAVAILABLE" } }, "unavailable", { event: "cloud.answers_unavailable", status: 503 }],
   ] as const) {
     const w = setUp({ override: call => call.path.endsWith("/answers") ? json(status, body) : undefined });
     const res = await w.send("POST", ASK, await w.as("pam-token"), ask({ question: `private ${LEAK}` }));
@@ -299,20 +322,20 @@ describe("B8: the Ask box's edge cases", () => {
     }
   });
 
-  it("'answers paused this month' is its own fixed sentence, not 'you've asked a lot of questions'; the project limit and the real rate limit keep theirs", async () => {
-    for (const [message, key] of [[ANSWER_WORDS.paused, "paused"], [ANSWER_WORDS.limitReached, "limitReached"], [ANSWER_WORDS.rate, "rate"], [`Answers are paused for this month. ${LEAK}`, "rate"]] as const) {
+  it("Code's 429 sentences (the project's limit, the month paused, the real rate limit) are each shown as Code sent them, with a 429; a 429 with no sentence is the fixed rate words", async () => {
+    for (const message of ["Answers are paused for this month.", "This project has reached its spending limit for now.", ANSWER_WORDS.rate, `Answers are paused for this month. ${LEAK}`]) {
       const w = setUp({ override: (call) => (/\/answers$/u.test(call.path) ? json(429, { error: { code: "TOO_MANY_REQUESTS", message } }) : undefined) });
       const res = await w.send("POST", ASK, await w.as("pam-token"), ask());
-      expect(asFixed(res), message).toEqual(fixed(key));
-      expect(res.text).not.toContain(LEAK);
+      expect({ status: res.status, error: err(res) }, message).toEqual({ status: 429, error: { code: "TOO_MANY_REQUESTS", message } });
     }
-    expect(err({ body: { error: (ANSWERS_ANSWERS.paused.body as any).error } }).message).toBe("Answers are paused for this month.");
-    expect(ANSWERS_ANSWERS.paused.status).toBe(429);
+    const bare = setUp({ override: (call) => (/\/answers$/u.test(call.path) ? json(429, { error: { code: "TOO_MANY_REQUESTS" } }) : undefined) });
+    expect(asFixed(await bare.send("POST", ASK, await bare.as("pam-token"), ask()))).toEqual(fixed("rate"));
   });
 
-  it("the suggestion route never says 'paused': a 429 there is the suggestion's own words", async () => {
-    const w = setUp({ override: (call) => (/suggest$/u.test(call.path) ? json(429, { error: { code: "TOO_MANY_REQUESTS", message: ANSWER_WORDS.paused } }) : undefined) });
-    expect(asFixed(await w.send("POST", SUGGEST, await w.as("pam-token"), text()))).toEqual(fixed("suggestRate"));
+  it("the suggestion route shows Code's own 429 sentence as sent, whatever it says", async () => {
+    const w = setUp({ override: (call) => (/suggest$/u.test(call.path) ? json(429, { error: { code: "TOO_MANY_REQUESTS", message: "Answers are paused for this month." } }) : undefined) });
+    const res = await w.send("POST", SUGGEST, await w.as("pam-token"), text());
+    expect({ status: res.status, error: err(res) }).toEqual({ status: 429, error: { code: "TOO_MANY_REQUESTS", message: "Answers are paused for this month." } });
   });
 
   it("an answer whose text holds a plain number in brackets is still refused here (Code now neutralises them before it answers; this check stays as the guard)", () => {
@@ -340,9 +363,14 @@ describe("the start box's suggestion", () => {
     expect(w.codeCalls().length).toBe(before + 0);
   });
 
-  it("the 429 and 5xx of the suggestion are its own fixed words", async () => {
-    for (const [status, key] of [[429, "suggestRate"], [503, "suggestUnavailable"]] as const) {
-      const w = setUp({ override: (call) => (/suggest$/u.test(call.path) ? json(status, { error: { code: "X", message: LEAK } }) : undefined) });
+  it("the suggestion shows Code's own 429 and 503 sentences as sent; with no sentence, or a 5xx, it is its own fixed words", async () => {
+    for (const [status, code] of [[429, "TOO_MANY_REQUESTS"], [503, "RUNTIME_UNAVAILABLE"]] as const) {
+      const w = setUp({ override: (call) => (/suggest$/u.test(call.path) ? json(status, { error: { code, message: `Code says ${LEAK}` } }) : undefined) });
+      const res = await w.send("POST", SUGGEST, await w.as("pam-token"), text());
+      expect({ status: res.status, error: err(res) }).toEqual({ status, error: { code, message: `Code says ${LEAK}` } });
+    }
+    for (const [status, body, key] of [[429, { error: { code: "X" } }, "suggestRate"], [503, { error: { code: "X" } }, "suggestUnavailable"], [500, { error: { code: "X", message: LEAK } }, "suggestUnavailable"]] as const) {
+      const w = setUp({ override: (call) => (/suggest$/u.test(call.path) ? json(status, body) : undefined) });
       const res = await w.send("POST", SUGGEST, await w.as("pam-token"), text());
       expect(asFixed(res)).toEqual(fixed(key));
       expect(res.text).not.toContain(LEAK);
@@ -414,7 +442,7 @@ describe("Not right (lead 4 J5)", () => {
   });
 
   it("Code's refusals and a reply that does not read become fixed words", async () => {
-    for (const [reply, key] of [[json(403, { error: { code: "FORBIDDEN", message: LEAK } }), "forbidden"], [json(503, { error: { message: LEAK } }), "notRightFailed"], [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), "notYet"],
+    for (const [reply, key] of [[json(403, { error: { code: "FORBIDDEN" } }), "forbidden"], [json(503, { error: { message: LEAK } }), "notRightFailed"], [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), "notYet"],
       [json(200, { answerId: "a1234567890", state: "queued", claims: 1, extra: LEAK }), "notRightFailed"], [json(200, { answerId: "a1234567890", state: "hidden", claims: 1 }), "notRightFailed"], [json(200, { answerId: "a1234567890", state: "queued", claims: -1 }), "notRightFailed"]] as const) {
       const w = setUp({ override: (call) => (call.path.endsWith("/not-right") ? reply.clone() : undefined) });
       const res = await w.send("POST", NOT_RIGHT, await w.as("pam-token"), {});
@@ -457,9 +485,9 @@ describe("task-aware Ask deployment and history", () => {
   expect((await w.send("GET", HISTORY, await w.as("nob-token"))).status).toBeGreaterThanOrEqual(400);expect(w.codeCalls()).toEqual([]);
  });
  it.each([403, 404, 500])("a real %s history refusal cannot silently become a task-aware or title-only send", async status => {
-  const w = setUp({ override: c => c.method === "GET" && c.path.includes("/tasks/") ? json(status, { error: { code: "NOT_FOUND", message: "task inaccessible" } }) : undefined });
+  const w = setUp({ override: c => c.method === "GET" && c.path.includes("/tasks/") ? json(status, { error: { code: status === 403 ? "FORBIDDEN" : "NOT_FOUND", message: "task inaccessible" } }) : undefined });
   const response = await w.send("POST", ASK, await w.as("pam-token"), ask({ taskId: TASK }));
-  expect(asFixed(response)).toEqual(fixed(status === 403 ? "forbidden" : status === 404 ? "notFound" : "unavailable"));
+  expect(status === 403 ? { status: response.status, error: err(response) } : asFixed(response)).toEqual(status === 403 ? { status: 403, error: { code: "FORBIDDEN", message: "task inaccessible" } } : fixed(status === 404 ? "notFound" : "unavailable"));
   expect(w.codeCalls().filter(c => c.method === "POST")).toEqual([]);
  });
  it.each(["bad", "", OTHER_TASK + "x", null, 1])("invalid taskId %s is refused without any task read or send", async taskId => {

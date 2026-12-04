@@ -175,7 +175,9 @@ describe("disconnecting a GitHub account", () => {
     const nova = await w.signIn(NOVA);
     const cases: Array<[Response, number, string, string]> = [
       [respond(403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }), 403, "FORBIDDEN", GITHUB_WORDS.ownerOnly],
-      [respond(403, { error: { code: "FORBIDDEN", message: LEAK } }), 403, "FORBIDDEN", GITHUB_WORDS.ownerOnly],
+      [respond(403, { error: { code: "FORBIDDEN" } }), 403, "FORBIDDEN", GITHUB_WORDS.ownerOnly],
+      [respond(403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }), 403, "FORBIDDEN", GITHUB_WORDS.ownerOnly],
+      [respond(503, { error: { code: "RUNTIME_UNAVAILABLE" } }), 503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.disconnectUnavailable],
       [respond(404, { error: { code: "NOT_FOUND", message: "route not found" } }), 501, "NOT_ON_CODE_YET", GITHUB_WORDS.notAvailable],
       [respond(404, { error: { code: "SOMETHING_ELSE", message: LEAK } }), 501, "NOT_ON_CODE_YET", GITHUB_WORDS.notAvailable],
       [respond(500, { error: { code: "X", message: LEAK } }), 503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.disconnectUnavailable],

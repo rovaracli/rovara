@@ -1,6 +1,6 @@
 // Guided onboarding PR 17 (DEC 254n item 3): the fixed words Cloud answers for a project's archive and restore, and the one summary read the
 // project page uses to decide which control to show. Code decides who may archive or restore (PrepLabsAI/Rovara #839); Cloud only passes the
-// person's own token and turns Code's answer into these sentences, so nothing Code or the browser sent is ever echoed.
+// person's own token. These are Cloud's own words (said when Code sent no readable sentence, or for Cloud's own refusals); a refusal that carries Code's sentence is shown as Code sent it.
 import { z } from "zod";
 
 export const PROJECT_LIFECYCLE_WORDS = Object.freeze({
@@ -12,8 +12,6 @@ export const PROJECT_LIFECYCLE_WORDS = Object.freeze({
   notYet: "Archiving isn't available yet.",
   unavailable: "The project's state couldn't be checked just now. Try again.",
 });
-/** Every sentence a lifecycle refusal may carry: the app shows one of these, or its own words, never anything else. */
-export const PROJECT_LIFECYCLE_SENTENCES: ReadonlySet<string> = new Set(Object.values(PROJECT_LIFECYCLE_WORDS));
 
 /** `GET /v1/app/projects/{p}/lifecycle`: the project's archive state and what the person may do now, from Code's own previews. */
 export const AppProjectLifecycleSchema = z.object({
