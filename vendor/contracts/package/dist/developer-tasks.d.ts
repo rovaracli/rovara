@@ -2178,7 +2178,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     queueStopped: z.ZodOptional<z.ZodString>;
     limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
         at: z.ZodString;
-        limitMicros: z.ZodNumber;
+        limitMicros: z.ZodOptional<z.ZodNumber>;
         words: z.ZodString;
         cardWords: z.ZodString;
     }, z.core.$strict>>;

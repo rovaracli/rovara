@@ -2036,7 +2036,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
         queueStopped: z.ZodOptional<z.ZodString>;
         limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
             at: z.ZodString;
-            limitMicros: z.ZodNumber;
+            limitMicros: z.ZodOptional<z.ZodNumber>;
             words: z.ZodString;
             cardWords: z.ZodString;
         }, z.core.$strict>>;
@@ -5063,9 +5063,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         queueStopped?: string | undefined;
         limitLoweredWhileQueued?: ({
             at: string;
-            limitMicros: number;
             words: string;
             cardWords: string;
+            limitMicros?: number | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -7815,9 +7815,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         queueStopped?: string | undefined;
         limitLoweredWhileQueued?: ({
             at: string;
-            limitMicros: number;
             words: string;
             cardWords: string;
+            limitMicros?: number | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
