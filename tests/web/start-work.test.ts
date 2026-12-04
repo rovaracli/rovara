@@ -22,6 +22,8 @@ import { LAYER, howWeWorkView } from "./support/how-we-work-view.js";
 import { liveFixture } from "./support/live-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { pressWhenEnabled } from "./support/close-dialog.js";
+import { TOO_MANY_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { CANCEL_FAILED_WORDS } from "../../packages/ui/src/screens/session/QueuedTask.js";
 const id = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/code";
 const started = () => ({ status: 202, body: { task: taskFixture({ sessionId: id }), sessionId: id, sessionUrl: "https://cell.example/s/" + id } });
 // Match json-reply.ts, including gateway overwrite of a route's own requestId.
@@ -130,7 +132,7 @@ it("answers a full workspace limit with the person's open tasks as links with a 
   return request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles: open } } : undefined;
  } }), navigate = vi.spyOn(f.host, "navigate");
  fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
- expect((await screen.findByRole("alert")).textContent).toBe("You have too many open tasks to start more work. Close one of these, then start again.");
+ expect((await screen.findByRole("alert")).textContent).toBe(TOO_MANY_WORDS);
  expect(document.body.textContent).not.toContain("agentx_close_task");
  const list = await screen.findByRole("list", { name: "Your open tasks" });
  expect(within(list).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Open task 1", "/s/" + first], ["Open task 2", "/s/" + second]]);
@@ -148,6 +150,81 @@ it("answers a full workspace limit with the person's open tasks as links with a 
  // The refusal is gone, so the same text can be started again.
  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
+});
+const queuedStart = (position: number, aheadOf: string[]) => ({ status: 202, body: { task: taskFixture({ sessionId: id }), queued: true, position, aheadOf, sessionId: id, sessionUrl: "https://cell.example/s/" + id } });
+const stopped = () => ({ status: 200, body: { session: sessionFixture({ sessionId: id }) } });
+it("Code 1.21: a start that waits in line says Queued with its place and Cancel, does not open the task page, and Cancel frees the box for another start", async () => {
+ let waiting = true;
+ const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? (waiting ? queuedStart(2, ["First task"]) : started()) : request.path === "/v1/app/sessions/" + id + "/stop" ? stopped() : { status: 404, body: {} });
+ const f = setup(undefined, { send }), navigate = vi.spyOn(f.host, "navigate");
+ fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ expect((await screen.findByTestId("start-queued-line")).textContent).toBe("Queued, 2nd in line");
+ expect(screen.getByTestId("start-queued-ahead").textContent).toBe("Ahead of it: First task");
+ expect(screen.getByTestId("start-queued").textContent).toContain("It starts by itself when one of your tasks finishes. Nothing is spent while it waits.");
+ expect(navigate).not.toHaveBeenCalled();expect(screen.queryByText(/Work was accepted/u)).toBeNull();
+ expect(within(screen.getByTestId("start-queued")).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/s/" + id);
+ // Nothing was cancelled by showing it.
+ expect(send.mock.calls.some(([request]) => request.path.endsWith("/stop"))).toBe(false);
+ // The box is empty and ready for the next task while this one waits.
+ expect((await box() as HTMLTextAreaElement).value).toBe("");
+ expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(true);
+ waiting = false;
+ fireEvent.click(within(screen.getByTestId("start-queued")).getByRole("button", { name: "Cancel" }));
+ await waitFor(() => expect(screen.queryByTestId("start-queued")).toBeNull());
+ expect(send.mock.calls.filter(([request]) => request.path === "/v1/app/sessions/" + id + "/stop")).toHaveLength(1);
+ expect(send.mock.calls.find(([request]) => request.path.endsWith("/stop"))![0]).toMatchObject({ method: "POST", body: { requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
+ // Starting another task opens it.
+ fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });
+ await waitFor(() => expect((screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ })).disabled).toBe(false));
+ fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
+});
+it("Code 1.21: a start refused because the waiting line is full says so as a notice with the real number and lists only the waiting tasks, in order, each with Cancel", async () => {
+ const ids = ["ses_cccccccccccccccccccc", "ses_dddddddddddddddddddd", "ses_eeeeeeeeeeeeeeeeeeee"];
+ const tiles = [
+  liveFixture({ sessionId: ids[1]!, title: "Second in line", status: "waiting", statusWords: "Queued", queuePosition: 2, actions: ["watch", "stop"] }),
+  liveFixture({ sessionId: ids[0]!, title: "First in line", status: "waiting", statusWords: "Queued", queuePosition: 1, actions: ["watch", "stop"] }),
+  liveFixture({ sessionId: ids[2]!, title: "A finished one", actions: ["watch", "close"] }),
+ ];
+ const full = { status: 409, body: { error: { code: "WORKSPACE_LIMIT", message: "you already have 5 tasks waiting to start; cancel one, or wait for a task to finish" } } };
+ const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? full : { status: 404, body: { error: { code: "NOT_FOUND", message: "x" } } });
+ const f = setup(undefined, { send, get: request => request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles } } : undefined });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ const notice = await screen.findByTestId("start-work-error");
+ expect(notice.textContent).toBe("You already have 5 tasks waiting to start, the most allowed. Cancel one to queue this task.");
+ // A neutral notice, not an alert.
+ expect(notice.getAttribute("role")).toBe("status");expect(screen.queryByRole("alert")).toBeNull();
+ const list = await screen.findByRole("list", { name: "Your waiting tasks" });
+ expect(within(list).getAllByRole("link").map(link => link.textContent)).toEqual(["First in line", "Second in line"]);
+ expect(within(list).getAllByRole("button").map(button => button.textContent)).toEqual(["Cancel", "Cancel"]);f.close();
+});
+it("Code 1.21: a Cancel that does not go through says so and the task keeps waiting", async () => {
+ const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? queuedStart(1, []) : { status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } });
+ const f = setup(undefined, { send });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ expect((await screen.findByTestId("start-queued-line")).textContent).toBe("Queued, 1st in line");expect(screen.queryByTestId("start-queued-ahead")).toBeNull();
+ fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+ expect((await screen.findByTestId("queued-cancel-error")).textContent).toBe(CANCEL_FAILED_WORDS);expect(screen.getByTestId("start-queued")).toBeTruthy();f.close();
+});
+it("Code 1.21: when the line is full the refusal says so and lists the waiting tasks with Cancel beside the open ones with Close", async () => {
+ const waiting = "ses_cccccccccccccccccccc", open = "ses_dddddddddddddddddddd";
+ const tiles = [liveFixture({ sessionId: waiting, title: "Waiting task", status: "waiting", statusWords: "Queued", actions: ["watch", "stop"] }), liveFixture({ sessionId: open, title: "Open task", actions: ["watch", "close"] })];
+ const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? LIMIT : request.path === "/v1/app/sessions/" + waiting + "/stop" ? { status: 200, body: { session: sessionFixture({ sessionId: waiting }) } } : { status: 404, body: {} });
+ const f = setup(undefined, { send, get: request => request.path.startsWith("/v1/app/live") ? { status: 200, body: { tiles } } : undefined });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ expect((await screen.findByRole("alert")).textContent).toBe(TOO_MANY_WORDS);
+ const list = await screen.findByRole("list", { name: "Your open tasks" });
+ expect(within(list).getAllByRole("link").map(link => link.textContent)).toEqual(["Waiting task", "Open task"]);
+ expect(within(list).getAllByRole("button").map(button => button.textContent)).toEqual(["Cancel", "Close"]);
+ fireEvent.click(within(list).getByRole("button", { name: "Cancel" }));
+ await waitFor(() => expect(send.mock.calls.filter(([request]) => request.path === "/v1/app/sessions/" + waiting + "/stop")).toHaveLength(1));f.close();
+});
+it("G1203-49 when the open-task list cannot be read it says so with a link to Live, and asks for the person's own tasks", async () => {
+ const seen: string[] = [];
+ const f = setup(undefined, { send: async () => LIMIT, get: request => { if (request.path.startsWith("/v1/app/live")) { seen.push(request.path);return { status: 500, body: {} }; } return undefined; } });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
+ const failed = await screen.findByText(/Couldn't load your open tasks\./u);
+ expect(within(failed.closest("p")!).getByRole("link", { name: "Open Live" }).getAttribute("href")).toBe("/app/live");
+ expect(seen.length).toBeGreaterThan(0);expect(seen[0]).toContain("filter=mine");f.close();
 });
 it("a start refused because no model the company's AI sources offer can run it shows Code's words and a link to Change a model", async () => {
  const words = "This company's model isn't offered by its AI sources now. Choose another model.";
@@ -362,7 +439,11 @@ it("shows a Full task's planning price and says the rest is priced from the plan
   expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
   expect(region.textContent).not.toMatch(/Full: usually about|Full: about/);
   // The starting limit is shown where the box shows limits (the details), not as a whole-task figure.
-  expect(region.textContent).toContain("Planning allowance: $1.20 (the limit this task starts with)");
+  expect(region.textContent).toContain("Full: the task starts with a limit of $1.20 for planning. Once you approve the plan, its limit is set from the plan.");
+  // One explanation per path, from the quote's own numbers; the old "initial hold" figure is never told, and "Planning allowance" is not a second name for the limit.
+  expect(region.textContent).toContain("Quick: the task starts with a limit of $");
+  expect(region.textContent).toContain("for the whole run.");
+  expect(region.textContent).not.toMatch(/Initial hold|Planning allowance|\$0\.01/);
   expect(region.textContent).toContain("Building: priced from the plan");
   // Full has no whole-task up-to figure for the button; Quick keeps its own.
   fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
@@ -391,7 +472,7 @@ it("keeps the old shape working: a quote with every stage included reads as befo
   const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
   expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
   expect(region.textContent).not.toMatch(/Planning: up to|priced from the plan/);
-  expect(region.textContent).toContain("Planning allowance: $6.00.");
+  expect(region.textContent).toContain("Full: the task starts with a limit of $6.00 for planning.");
  } finally { f.close(); }
 });
 it("refreshes the quote when the request text changes (debounced), and does not call that a cost change to review", async () => {

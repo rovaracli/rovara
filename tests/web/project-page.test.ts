@@ -13,18 +13,19 @@ import { expectNoAxeViolations } from "./support/axe.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { projectFixture } from "./support/project-fixture.js";
+import { meFixture } from "./support/fixtures.js";
 import { taskFixture } from "./support/session-fixture.js";
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const id = "ses_bbbbbbbbbbbbbbbbbbbb";
 // The start box (StartComposer) asks POST .../start-preview only after the person starts typing (never on load); a project page that is not testing the spending stop answers it "disabled" and does not count it as a start or a write.
 function setup(value = projectFixture(), options: { path?: string; theme?: "light" | "dark" } = {}) {
  let body: unknown = value, status = 200;
- const f = fakeHost(async request => request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/start-preview") ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : request.method === "GET" ? { status, body } : { status: 202, body: { task: taskFixture({ sessionId: id }) } });
+ const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() } : request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/start-preview") ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : request.method === "GET" ? { status, body } : { status: 202, body: { task: taskFixture({ sessionId: id }) } });
  const query = createQueryClient(), ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [options.path ?? "/app/projects/payments"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme: options.theme ?? "light" });
  return { ...f, ...ui, query, answer(next: unknown, code = 200) { body = next;status = code; }, close() { ui.unmount();query.clear(); } };
 }
 it("shows the actual project, workflows, budget, running work and no visibility claim", async () => {
- const f = setup();await screen.findByRole("heading", { name: "payments" });expect(screen.getByText("Keep customer payments dependable.")).toBeTruthy();expect(screen.getByText("acme/payments")).toBeTruthy();expect(screen.queryByText("Setup checked")).toBeNull();expect(screen.queryByText(/can see its sessions/u)).toBeNull();expect(screen.queryByText(/Everyone on this project/u)).toBeNull();expect(screen.getByRole("heading", { name: "Your running tasks" })).toBeTruthy();expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();expect(screen.queryByRole("heading", { name: "Saved environment" })).toBeNull();expect(screen.getByText("$812.00")).toBeTruthy();expect(screen.getByText("$2,000.00")).toBeTruthy();expect(screen.getByText(/per merged pull request/u)).toBeTruthy();expect(screen.getByRole("heading", { name: "Fix duplicate refunds" })).toBeTruthy();expect(screen.getByRole("link", { name: "Payments expert" }).getAttribute("href")).toBe("/app/agents/agt_aaaaaaaaaaaaaaaaaaaa");f.close();
+ const f = setup();await screen.findByRole("heading", { name: "payments" });expect(screen.getByText("Keep customer payments dependable.")).toBeTruthy();expect(screen.getByText("acme/payments")).toBeTruthy();expect(screen.queryByText("Setup checked")).toBeNull();expect(screen.queryByText(/can see its sessions/u)).toBeNull();expect(screen.queryByText(/Everyone on this project/u)).toBeNull();expect(await screen.findByRole("heading", { name: "Your tasks" })).toBeTruthy();expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();expect(screen.queryByRole("heading", { name: "Saved environment" })).toBeNull();expect(screen.getByText("$812.00")).toBeTruthy();expect(screen.getByText("$2,000.00")).toBeTruthy();expect(screen.getByText(/per merged pull request/u)).toBeTruthy();expect(screen.getByRole("heading", { name: "Fix duplicate refunds" })).toBeTruthy();expect(screen.getByRole("link", { name: "Payments expert" }).getAttribute("href")).toBe("/app/agents/agt_aaaaaaaaaaaaaaaaaaaa");f.close();
 });
 it("offers reload through the host when its overview detects a newer app", async () => {
  const f = setup();await screen.findByRole("heading", { name: "payments" });
@@ -80,4 +81,19 @@ it("does not offer the Sources tab (no route anywhere), and ?tab=sources opens T
  expect(screen.queryByRole("tab", { name: "Sources" })).toBeNull();
  expect(screen.getByRole("tab", { name: "Tasks" }).getAttribute("aria-selected")).toBe("true");
  expect(f.request.mock.calls.some(([request]) => request.path.includes("/record/sources"))).toBe(false);f.close();
+});
+
+it("the running list says Tasks, not Your tasks, when it shows someone else's task (an admin reading the project)", async () => {
+ const mine = projectFixture();
+ const theirs = projectFixture({ running: mine.running.map((tile) => ({ ...tile, owner: { developerId: "b".repeat(64), name: "Sam" } })) });
+ const own = setup(mine);
+ expect(await screen.findByRole("heading", { name: "Your tasks" })).toBeTruthy();
+ own.close();
+ const other = setup(theirs);
+ expect(await screen.findByRole("heading", { name: "Tasks" })).toBeTruthy();
+ expect(screen.queryByRole("heading", { name: "Your tasks" })).toBeNull();
+ other.close();
+ const none = setup(projectFixture({ running: [] }));
+ expect(await screen.findByText("None of your tasks in this project are running right now.")).toBeTruthy();
+ none.close();
 });

@@ -210,6 +210,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
             merged: "merged";
+            queued: "queued";
             checking: "checking";
             planning: "planning";
             closed: "closed";
@@ -2066,6 +2067,14 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     client: z.ZodString;
     shared: z.ZodBoolean;
     closing: z.ZodOptional<z.ZodBoolean>;
+    queue: z.ZodOptional<z.ZodObject<{
+        position: z.ZodNumber;
+        aheadOf: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    queuedStart: z.ZodOptional<z.ZodObject<{
+        queuedAt: z.ZodString;
+    }, z.core.$strict>>;
+    queueStopped: z.ZodOptional<z.ZodString>;
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
     events: z.ZodArray<z.ZodObject<{

@@ -242,6 +242,8 @@ export const LiveTileSchema = z
     where: SessionWhereViewSchema,
     status: SessionSummarySchema.shape.status,
     statusWords: z.string().min(1),
+    /** Rovara Code 1.22: set while the task waits in its person's line (1 is next to start); the task holds no workspace and has spent nothing. */
+    queuePosition: z.number().int().min(1).max(1000).optional(),
     step: SessionSummarySchema.shape.step,
     peek: SessionSummarySchema.shape.peek,
     lastRunFailed: SessionSummarySchema.shape.lastRunFailed,

@@ -1,4 +1,4 @@
-import { mergeTaskMoney, parseTaskMoneyV1, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
@@ -40,6 +40,10 @@ export interface ReadTask {
  /** L4-U5: the one evidence line when Rovara re-checked the project's setup for this task (Code's fixed words); absent when there was no drift. */
  setupRecheck?: string | undefined;
  money?: TaskMoneyV1 | undefined;
+ /** The task waits in its person's line (Code 1.21), in Code's words with its place ("Queued: starts when one of your tasks finishes (2nd in line)"). Absent on every other task. */
+ queueLine?: string | undefined;
+ /** Its place in line (1 starts next), for ordering the waiting tasks. */
+ queuePosition?: number | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
  workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number } | undefined;
  pullRequests: Array<{ repository?: string; number?: number; url?: string; state?: string }>;
@@ -95,6 +99,13 @@ export function openRoundOf(task: Pick<ReadTask, "round" | "workflow" | "status"
 }
 /** Understand waits on the person but the row carries no round to answer (an older Code, or one that would not show it): the task's own page asks them. */
 export const asksOnItsPage = (task: Pick<ReadTask, "round" | "workflow" | "status">): boolean => task.round === undefined && task.workflow?.stage === "UNDERSTAND" && task.workflow.state === "WAITING" && !(task.status !== undefined && ENDED.has(task.status));
+/** The line a waiting task's row says: the list's own (`queueLine`) or one made from the task view's place in line. Undefined for a task that is not waiting. */
+function queueLineOf(raw: Record<string, unknown>): string | undefined {
+ const served = str(raw["queueLine"]);
+ if (served !== undefined && served.length > 0 && served.length <= 300 && !/[\p{Cc}\p{Cf}]/u.test(served)) return served;
+ const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined, position = queue === undefined ? undefined : num(queue["position"]);
+ return position !== undefined && Number.isInteger(position) && position >= 1 ? queuedLine(position) : undefined;
+}
 export function readTask(raw: unknown): ReadTask | undefined {
  if (!isRecord(raw)) return undefined;
  const taskId = str(raw["taskId"]), title = str(raw["title"]), project = str(raw["project"]), updatedAt = str(raw["updatedAt"]);
@@ -106,6 +117,8 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("setupRecheck", ((line) => (line !== undefined && line.length > 0 && line.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(line) ? line : undefined))(str(raw["setupRecheck"]))),
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),
+  ...opt("queueLine", queueLineOf(raw)),
+  ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])) },
   pullRequests: records(raw["pullRequests"]).map(pull => ({ ...opt("repository", str(pull["repository"])), ...opt("number", num(pull["number"])), ...opt("url", str(pull["url"])), ...opt("state", str(pull["state"])) })),
@@ -257,6 +270,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
+ // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
+ if (task.queueLine !== undefined && task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: "In the queue" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
@@ -285,7 +300,7 @@ export function involvedRows(tasks: readonly ReadTask[], now: Date): WorkRow[] {
   const row = workRow(task, undefined, now), idle = now.getTime() - Date.parse(row.updatedAt);
   // A row whose step the list could not read (it may be finished) leaves after a week, like finished work.
   if (idle >= STOPPED_DROPPED_DAYS * DAY_MS || ((row.group === "done" || task.detailUnread === true) && idle >= 7 * DAY_MS)) return [];
-  return [{ ...row, group: "involved" as const, need: undefined, stale: false, line: row.group === "you" && row.tone === "bad" ? "Stopped" : row.line }];
+  return [{ ...row, group: "involved" as const, need: undefined, stale: false, line: row.group === "you" && row.tone === "bad" ? "Stopped" : row.task.queueLine !== undefined && row.line === row.task.queueLine ? row.line.replace("one of your tasks finishes", "a place frees up") : row.line }];
  }).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 /** The row to select after a decision: the next one that needs you after this one, else the first, else nothing. */

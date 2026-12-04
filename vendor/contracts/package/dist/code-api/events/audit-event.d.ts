@@ -259,6 +259,9 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.planning_more_allowed": "task.planning_more_allowed";
         "task.pull_request": "task.pull_request";
         "task.questions_answered": "task.questions_answered";
+        "task.queue_cancelled": "task.queue_cancelled";
+        "task.queue_stopped": "task.queue_stopped";
+        "task.queued": "task.queued";
         "task.second_review_acknowledged": "task.second_review_acknowledged";
         "task.sent_back": "task.sent_back";
         "task.shared": "task.shared";

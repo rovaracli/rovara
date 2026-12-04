@@ -24,12 +24,29 @@ export function estimateRange(estimate: CostEstimate | undefined): string | unde
  * The one cost line on the task page: what the task has spent so far (the words every task screen uses), its limit, and the estimate Rovara gave when the plan was approved.
  * Only facts Rovara served are told; a part that was not served is left out. Undefined when nothing was served.
  */
-export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true): string | undefined {
+export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true, planning = false): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (money === undefined && limit === undefined && range === undefined) return undefined;
- const parts = [taskMoneyWords(money), ...(limit === undefined ? [] : [planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS])];
+ // While a Full task is still planning, the number Rovara holds is not the limit the task will work under, so the line says when the limit is set and never shows that number.
+ const limitPart = planning ? LIMIT_AFTER_PLANNING_WORDS : limit === undefined ? undefined : planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS;
+ const parts = [spentWords_(money), ...(limitPart === undefined ? [] : [limitPart])];
  return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
+/** What the line says while Code has not measured the spend. Code says "not measured" whenever it cannot prove nothing was spent (usage not booked yet, a total that moved during the read, an unreadable receipt), so it is never told as $0. */
+export const SPEND_UPDATING_WORDS = "Cost updating…";
+/** A spend Code proved to be zero (a real 0, not a missing figure). */
+export const NOTHING_SPENT_WORDS = "$0.00 so far";
+const spentWords_ = (money: TaskMoneyV1 | undefined): string => {
+ if (money?.state === "unavailable" && money.spentMicros.state === "unavailable" && money.spentMicros.reason === "not_measured") return SPEND_UPDATING_WORDS;
+ const words = taskMoneyWords(money);
+ return words === "No spend yet" ? NOTHING_SPENT_WORDS : words;
+};
+/** Said for a Full task's limit until its planning is done. */
+export const LIMIT_AFTER_PLANNING_WORDS = "Limit set after planning";
+const PLANNING_STAGES: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE"]);
+/** Whether the task is a Full one that is still planning (before its plan is ready for review; once a plan card waits, the line says the limit is set when the plan is approved): a Quick task has no plan to approve, and a task with no workflow has none. */
+export const stillPlanning = (workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined } | undefined): boolean =>
+ workflow?.stage !== undefined && PLANNING_STAGES.has(workflow.stage) && workflow.state !== "COMPLETE" && workflow.path !== "QUICK";
 /** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
 export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
@@ -65,7 +82,8 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean }) {
- const line = costLine(money, estimate, planApproved);
+export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.21): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean }) {
+ // A task that waits in line says "nothing is spent while it waits" in its own card, so the cost line is not said a second time.
+ const line = waiting ? undefined : costLine(money, estimate, planApproved, planning);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;
 }

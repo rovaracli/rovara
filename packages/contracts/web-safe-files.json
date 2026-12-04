@@ -100,6 +100,7 @@
   "packages/contracts/src/provenance.ts",
   "packages/contracts/src/public-suffix-rules.ts",
   "packages/contracts/src/public-suffix.ts",
+  "packages/contracts/src/queued-words.ts",
   "packages/contracts/src/realtime-readers.ts",
   "packages/contracts/src/realtime.ts",
   "packages/contracts/src/redaction.ts",

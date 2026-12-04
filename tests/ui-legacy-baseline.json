@@ -593,7 +593,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/ProjectScreen.tsx": {
-      "rvClassNames": 29,
+      "rvClassNames": 28,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/ProjectSettingsTab.tsx": {

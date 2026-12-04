@@ -17,6 +17,7 @@ export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsErro
  else if (row.group === "others") { title = "Waiting"; body = <>{row.line}. Rovara can't tell yet who will make the next move.</>; }
  else if (row.group === "done") { title = row.line; body = <>The latest task read reports this outcome.</>; }
  else if (row.group === "stopped") { title = "Stopped"; body = <>The latest task read reports that it stopped. Open the task to close it, or continue it in your tool.</>; }
+ else if (row.task.queueLine !== undefined && row.line === row.task.queueLine) { title = "Queued"; body = <>Rovara starts it by itself when one of your tasks finishes. Nothing is spent while it waits. Open the task to cancel it.</>; }
  else if (row.line === "In the queue") { title = "In the queue"; body = <>The task read shows it is queued. Rovara can't tell yet when it will start.</>; }
  else { title = "Rovara is working"; body = <>{row.line}. Rovara shows no decision waiting on you for this task.</>; }
  return <section className="rv-qp-step" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p>{body}</p></section>;

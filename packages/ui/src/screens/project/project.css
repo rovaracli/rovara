@@ -38,3 +38,5 @@
 .rv-mantine-project .rv-checklist-progress progress{width:72px;accent-color:var(--mantine-primary-color-filled)}
 .rv-mantine-project .rv-checklist-head h2{margin-bottom:0}
 .rv-mantine-project .rv-checklist-progress{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
+/* With no right-hand panel (no checklist, agents or spend to show), the tasks column takes the whole width. */
+.rv-project-overview-column:empty{display:none}

@@ -14,6 +14,10 @@ export interface CodeTask {
   title: string;
   project: string;
   status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
+  /** Code 1.21: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
+  queue?: { position: number; aheadOf: string[] };
+  /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
+  queueStopped?: string;
   workflow?: {
     designReview?: unknown;
     /** "QUICK" or "STANDARD" (Code's workflow path): a Quick task has no spec. */
@@ -40,7 +44,7 @@ export interface CodeTask {
  * T2 (DECOUPLE plan 9.10): "unknown" is the status of a task whose Code status this Cloud does not know (a newer Code adds one). The session still reads, with its data and no new action:
  * it is not running (no Stop, not on the Live board), offers no Retry and no Close, not waiting (no card), not ended (no end time); the page shows "Status unavailable". It is never read as failed, so nothing is retried or alarmed on a guess.
  */
-type SessionStatus = "starting" | "running" | "needs_person" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
+type SessionStatus = "starting" | "running" | "needs_person" | "waiting" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
 
 /**
  * Whether the task's workflow is still going. Code's task `status` is its worker's LAST RUN (deriveTaskStatus), so between steps (a plan
@@ -60,8 +64,13 @@ function advisoryFailureOnly(task: CodeTask): boolean {
   return failures.length > 0 && failures.every(operation => operation.kind === "task" && operation.workflowMode === "PLAN_CRITIQUE");
 }
 
+/** Whether the task waits in its person's queue (Code 1.21): its view carries `queue` and it has not been closed or cancelled since. */
+const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
+
 /** Code's task status in Cloud's words: a workflow waiting on a person, or blocked, needs a person; one between its own steps is still running. */
 export function sessionStatus(task: CodeTask): SessionStatus {
+  // A task that waits in its person's queue has no workspace and no step: it is waiting, never "starting" (the page must not say it is setting up a workspace).
+  if (waitingInQueue(task)) return "waiting";
   // An advisory plan check is not the task failing. Require served evidence and an open,
   // known workflow state; preserve failures from older servers and terminal tasks.
   if (task.status === "FAILED" && ["READY", "RUNNING", "WAITING", "BLOCKED"].includes(task.workflow?.state ?? "") && advisoryFailureOnly(task)) {
@@ -144,7 +153,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   // Code lets a task's readers read it and nothing else (take-over works only for tasks shared in Slack).
   // Anyone who can read the session can comment on it (Cloud keeps the comments, Rovara-cloud#24).
   // A session can remain open between steps; Stop only cancels work that is running now.
-  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...(owner && status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" ? ["close"] : [])];
+  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...(owner && ((status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING")) || status === "waiting") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" && status !== "waiting" ? ["close"] : [])];
   const follow = people ?? { ...followState(session, viewer.developerId), viewingNow: [] };
   return {
     contractVersion: 1,
@@ -179,7 +188,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
 }
 
 const STATUS_WORDS: Record<SessionStatus, string> = {
-  starting: "Starting", running: "Running", needs_person: "Waiting for you", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
+  starting: "Starting", running: "Running", needs_person: "Waiting for you", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
 };
 const STEP_WORDS: Record<string, string> = {
   PLAN: "Planning", PLAN_REVIEW: "Plan review", IMPLEMENT: "Coding", VERIFY: "Checking", REVIEW: "Reviewing", PULL_REQUEST: "Pull request",
@@ -209,6 +218,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     where: view.where,
     status: view.status,
     statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : STATUS_WORDS[view.status],
+    ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
     ...(step === undefined ? {} : { step }),
     ...(view.status === "failed" ? { lastRunFailed: true as const } : {}),
     ...(view.money === undefined ? {} : { money: view.money }),

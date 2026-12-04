@@ -374,6 +374,7 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
             merged: "merged";
+            queued: "queued";
             checking: "checking";
             planning: "planning";
             closed: "closed";
@@ -484,6 +485,7 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
             merged: "merged";
+            queued: "queued";
             checking: "checking";
             planning: "planning";
             closed: "closed";
@@ -594,6 +596,7 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
                 merged: "merged";
+                queued: "queued";
                 checking: "checking";
                 planning: "planning";
                 closed: "closed";

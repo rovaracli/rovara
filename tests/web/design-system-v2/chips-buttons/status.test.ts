@@ -9,7 +9,7 @@ import { StatusDot, StatusPill, ToneDot } from "../../../../packages/ui/src/desi
 import type { StatusChipProps } from "../../../../packages/ui/src/design/StatusChip.js";
 afterEach(cleanup);
 const cases = [
- ["queued", "Queued", "idle", "clock", "Accepted. Starts when a runner is free."],
+ ["queued", "Queued", "idle", "clock", "Waiting in line. Starts by itself when a place frees up."],
  ["setting_up", "Setting up", "running", "setup", "Preparing the workspace. No code changed yet."],
  ["needs_you", "Needs you", "attention", "alert", "Waiting for your decision or answer."],
  ["waiting_for", "Waiting for Ana", "idle", "person", "Someone else has to act. Quiet grey: amber is only for work you can resolve."],
@@ -25,6 +25,7 @@ const cases = [
  ["not_run", "Not run", "idle", "dash", "A required review that hasn't happened. Says who can run it."],
  ["unknown", "Unknown", "idle", "question", "Rovara can't confirm the state yet. It is checking."],
  ["didnt_finish", "Didn't finish", "idle", "dash", "A step started but stopped before it finished. It may have cost money. Not a pass and not a fail."],
+ ["didnt_start", "Didn't start", "idle", "dash", "Waited in line, then was stopped before it started. Nothing was spent."],
  ["not_confirmed", "Not confirmed", "idle", "question", "Rovara didn't hear back about a request. Check asks what was recorded; nothing is sent again."],
 ] as const;
 for (const [state, label, hue, icon, description] of cases) it(`${label}: names the state, icon and meaning without relying on colour`, async () => {

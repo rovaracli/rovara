@@ -2,13 +2,15 @@
 // teammates aside, opens Settings ("Also set up", Archive, Slack and Linear, spend), follows the old `?tab=setup` address to Settings, and sees "Finish setting up" on Home.
 // The Setup tab is gone (owner 2026-11-29); tasks run without a setup.
 import { expect, test } from "@playwright/test";
-import { AlsoSetUpPage, HomePage, PROJECT, ROUTES, SetupChecklistPage, setSetupRun } from "./pages/index.js";
+import { AlsoSetUpPage, FAKE_CODE_URL, HomePage, PROJECT, ROUTES, SetupChecklistPage, setSetupRun } from "./pages/index.js";
 
 // The checklist goes back to the pretend Code's default, so no spec depends on the order they run in (batch 12 review L3).
 test.afterEach(async ({ page }) => { await setSetupRun(page, PROJECT, "none"); });
 
 test("the owner sees the checklist without a setup run row, and Set up later sets Invite teammates aside", async ({ page }) => {
   const checklist = new SetupChecklistPage(page);
+  // Where a task is queued or running the "Start your first task" step is Done and a finished checklist leaves the page, so the tasks earlier specs started are taken away first.
+  expect((await page.request.post(`${FAKE_CODE_URL}/__fake/clear-started-tasks`)).status()).toBe(200);
   await checklist.open(PROJECT);
   await expect(checklist.row("setupRun")).toHaveCount(0);
   await expect(checklist.row("evalConfirm")).toHaveCount(0);

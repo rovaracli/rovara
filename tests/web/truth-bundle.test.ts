@@ -35,7 +35,7 @@ function project(options: { path?: string; slack?: (request: ApiRequest) => ApiR
 it("the project page does not say who can see its sessions, and its running list says whose tasks it holds", async () => {
  const f = project();
  await screen.findByRole("heading", { name: "payments" });
- expect(await screen.findByRole("heading", { name: "Your running tasks" })).toBeTruthy();
+ expect(await screen.findByRole("heading", { name: "Tasks" })).toBeTruthy();
  expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();
  expect(document.body.textContent).not.toMatch(/can see its sessions|Slack channel\./u);
  expect(document.querySelector(".rv-project-visibility")).toBeNull();

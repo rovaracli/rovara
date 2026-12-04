@@ -6,7 +6,9 @@ import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { cutAtWord } from "../../text/title-words.js";
-import { shortAge } from "./queue-preview.js";
+import { clockTime, shortAge } from "./queue-preview.js";
+/** The time a row shows: a task waiting in its person's line says when it was queued (its clock time today, else its age), never a running timer for work that has not started. */
+const whenOf = (row: WorkRow, now: number): string => (row.task.queueLine === undefined ? shortAge(row.updatedAt, now) : "Queued " + (now - Date.parse(row.task.createdAt) < 864e5 && clockTime(row.task.createdAt) !== "" ? clockTime(row.task.createdAt) : shortAge(row.task.createdAt, now)));
 import { WorkRowStatus } from "./WorkRowStatus.js";
 
 /** The list id of a project's lesson batch (`?task=lessons:<project>`). */
@@ -31,10 +33,10 @@ export function WorkPreviewList({ rows, selectedId, onSelect, onOpen, lessonBatc
  const entries: Entry[] = [...rows.map(row => ({ key: row.id, row })), ...lessonBatches.map(batch => ({ key: batchId(batch.project), batch }))];
  const columns: readonly Column<Entry>[] = [
   { key: "task", title: "Task", render: entry => entry.row !== undefined
-   ? <><button type="button" className="rv-qp-row" data-task-id={entry.row.id} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong title={entry.row.title}><VisibleText text={cutAtWord(entry.row.title)} /></strong><small><span className="rv-qp-proj"><VisibleText text={entry.row.project} /></span><span className="rv-qp-detail"><VisibleText text={rowDetail(entry.row, manyProjects)} /></span><span className="rv-qp-time-inline"> · {shortAge(entry.row.updatedAt, now)}</span></small></button>{current && <InlineQuestions task={entry.row.task} />}</>
+   ? <><button type="button" className="rv-qp-row" data-task-id={entry.row.id} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong title={entry.row.title}><VisibleText text={cutAtWord(entry.row.title)} /></strong><small><span className="rv-qp-proj"><VisibleText text={entry.row.project} /></span><span className="rv-qp-detail"><VisibleText text={rowDetail(entry.row, manyProjects)} /></span><span className="rv-qp-time-inline"> · {whenOf(entry.row, now)}</span></small></button>{current && <InlineQuestions task={entry.row.task} />}</>
    : <button type="button" className="rv-qp-row" data-batch={entry.batch.project} tabIndex={-1} aria-current={entry.key === selectedId ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();onSelect(entry.key); }}><strong>{batchTitle(entry.batch, now)}</strong><small><span className="rv-qp-proj"><VisibleText text={entry.batch.project} /></span><span className="rv-qp-detail">{soonCount(entry.batch, now) > 0 ? (soonCount(entry.batch, now) === 1 ? "1 lapses soon" : `${String(soonCount(entry.batch, now))} lapse soon`) : "Review lessons"} · {entry.batch.fromYou > 0 ? (entry.batch.fromYou === entry.batch.lessons.length ? "from your corrections" : `${String(entry.batch.fromYou)} from your corrections`) : "from your team's corrections"} · <VisibleText text={entry.batch.project} /></span></small></button> },
   { key: "status", title: "Status", render: entry => entry.row !== undefined ? <WorkRowStatus row={entry.row} /> : <StatusChip state="needs_you" /> },
-  { key: "updated", title: "Updated", render: entry => entry.row !== undefined ? <time dateTime={entry.row.updatedAt}>{shortAge(entry.row.updatedAt, now)}</time> : null },
+  { key: "updated", title: "Updated", render: entry => entry.row !== undefined ? <time dateTime={entry.row.updatedAt}>{whenOf(entry.row, now)}</time> : null },
  ];
  return <div className="rv-qp-table" onKeyDown={event => { if (event.metaKey || event.ctrlKey || event.altKey) return;if (event.target instanceof HTMLElement && event.target.closest("form, input, textarea, select, [contenteditable]") !== null) return;if (event.key.toLowerCase() === "o" && selectedId !== undefined && !selectedId.startsWith("lessons:")) { event.preventDefault();onOpen?.(selectedId); } }}><DataTable caption="Work tasks" columns={columns} rows={entries} rowKey={entry => entry.key} selection={{ ...(selectedId === undefined ? {} : { selectedKey: selectedId }), onSelect, onOpen: id => { if (!id.startsWith("lessons:")) onOpen?.(id); } }} /></div>;
 }

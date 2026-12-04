@@ -29,9 +29,10 @@ import { BackButton, ErrorBlock, readFailureTodo, readFailureWords, QueueEmpty, 
 import "./work.css";
 import "./work-preview.css";
 
-const FILTERS = [["all", "All"], ["running", "Running"], ["needs-someone", "Needs someone"], ["finished", "Finished"]] as const;
+const FILTERS = [["all", "All"], ["running", "Running"], ["waiting", "Waiting to start"], ["needs-someone", "Needs someone"], ["finished", "Finished"]] as const;
 const isRunning = (row: WorkRow) => row.group === "run" && row.task.detailUnread !== true && row.task.status !== "STARTING" && (row.task.workflow?.state === "RUNNING" || row.task.status === "RUNNING");
-const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
+const isWaiting = (row: WorkRow) => row.task.queueLine !== undefined && row.task.status === "STARTING";
+const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
 
 /**
  * Work (boards 2c and 2f): every task in one table, the selected task as a short peek beside it, and on a phone the full-width view with Back. After the list loads the
@@ -56,8 +57,8 @@ function WorkPreviewContent() {
  const wanted = params.get("task"), selectedBatch = batches.find(batch => batchId(batch.project) === wanted);
  const filter = params.get("filter") ?? "all", search = params.get("q") ?? "";
  const matches = (title: string, project: string) => (title + " " + project).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
- const visible = rows.filter(row => inFilter(filter, row) && matches(row.title, row.project));
- const visibleBatches = filter === "running" || filter === "finished" ? [] : batches.filter(batch => matches("Review lessons", batch.project));
+ const visible = rows.filter(row => inFilter(filter, row) && matches(row.title, row.project)).sort((a, b) => (filter === "waiting" ? (a.task.queuePosition ?? 0) - (b.task.queuePosition ?? 0) : 0));
+ const visibleBatches = filter === "running" || filter === "waiting" || filter === "finished" ? [] : batches.filter(batch => matches("Review lessons", batch.project));
  const selected = selectedBatch !== undefined ? undefined : wanted === null ? visible[0] : rows.find(row => row.id === wanted);
  const shownBatch = selectedBatch ?? (selected === undefined && !tasks.isPending && wanted === null ? visibleBatches[0] : undefined);
  const inboxFailed = inbox.isError && !lessonsOff(inbox.error) && !notServed(inbox.error);

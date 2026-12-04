@@ -7,7 +7,7 @@
 import { z } from "zod";
 /** The states the status serves today (a newer Code may add one: read `state` as a string). */
 export const TASK_STATUS_STATES = [
-    "understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run",
+    "understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run", "queued",
 ];
 /** The one human word of each state. `needs_you` and `failed` are followed by ": <reason>" (`taskStatusText`). */
 export const TASK_STATUS_WORDS = {
@@ -23,6 +23,7 @@ export const TASK_STATUS_WORDS = {
     closed: "Closed",
     failed: "Failed",
     finished_run: "Finished its run",
+    queued: "Queued",
 };
 export const TASK_STATUS_REASON_MAX = 200;
 export const TASK_STATUS_NEXT_MAX = 400;
@@ -33,7 +34,7 @@ export const TaskStatusReaderSchema = z.object({
     next: z.string().max(TASK_STATUS_NEXT_MAX * 2).optional(),
     nextOthers: z.string().max(TASK_STATUS_NEXT_MAX * 2).optional(),
 }).passthrough();
-const DEFAULT_REASON = { needs_you: "a person needs to decide what happens next", failed: "it stopped with an error" };
+const DEFAULT_REASON = { needs_you: "a person needs to decide what happens next", failed: "it stopped with an error", queued: "starts when one of your tasks finishes" };
 const lowerFirst = (value) => (/^[A-Z][a-z]/u.test(value) ? value[0].toLowerCase() + value.slice(1) : value);
 const noStop = (value) => value.replace(/[.\s]+$/u, "");
 /** "Needs you: the checks didn't pass", "Failed: the repository would not clone", "Building", ... The one line every surface shows. A state this build does not know reads "Status unavailable". */
@@ -41,7 +42,7 @@ export function taskStatusText(status) {
     const word = TASK_STATUS_WORDS[status.state];
     if (word === undefined)
         return "Status unavailable";
-    if (status.state !== "needs_you" && status.state !== "failed")
+    if (status.state !== "needs_you" && status.state !== "failed" && status.state !== "queued")
         return word;
     const reason = status.reason ?? DEFAULT_REASON[status.state];
     return `${word}: ${lowerFirst(noStop(reason))}`;

@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
-import { START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
+import { QUEUE_PER_PERSON_MAX, queueFullWords, START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
 import { useAgents } from "../../api/agents.js";
 import { fixedAnswerWords, useAnswersApi, type AnswerResponse, type StartSuggestPick } from "../../api/answers.js";
 import type { SendResult } from "../../api/client.js";
@@ -21,11 +22,16 @@ import { AnswerView } from "../answers/AnswerView.js";
 import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
 import { A, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
+import { QueuedStartNotice } from "./QueuedTask.js";
 import { StartEstimateComparison, quoteCostSummary, startHeldBack, startUpTo } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
 
+/** The start was refused because the person already has the most tasks that can wait in line (Code 1.21; before that, too many open tasks). Their tasks follow, each with Cancel (waiting) or Close. */
+export const TOO_MANY_WORDS = "You already have the most tasks that can wait to start. Cancel one of these or close a finished one, then start again.";
+/** Code refuses a start with its line full in these words (it names how many wait); a refusal for any other open-task limit does not. */
+const isLineFull = (message: string): boolean => /tasks waiting to start/u.test(message);
 const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
 type Path = "quick" | "full";
 const PATH_WORDS: Record<Path, { name: string; what: string }> = {
@@ -62,7 +68,7 @@ function AnswerPanel({ project, answer, canStart, repositories }: { project: str
  * Both carry the same behaviours: Quick or Full, the spending preview, asking before starting when the text is a question, the person's open tasks to close when the workspace
  * is full, the process line, and (only when the project has more than Rovara Code) the workflow picker. One request id per attempt at the same text, so a retry never starts twice.
  */
-export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
+export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID, initialText = "" }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string; /** Text to start with (a stopped queued task's "Start again"): the person reads it and sends it. */ initialText?: string }) {
  const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), pathName = useId(), page = variant === "page";
  const projects = useProjects(page);
@@ -86,8 +92,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const runsLine = useRunsLine(project, overview.data?.agents ?? []);
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
- const [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
- const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState(false), [opening, setOpening] = useState(false);
+ const cache = useQueryClient(), [text, setText] = useState(initialText), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
+ const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState<"line" | "limit">(), [opening, setOpening] = useState(false);
+ // The task was accepted into the person's line (every open-task place is taken): its place, kept until Cancel or until the page changes.
+ const [queued, setQueued] = useState<{ sessionId: string | undefined; position: number; aheadOf: string[] }>();
  const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
@@ -129,14 +137,14 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  /** What the last project or workflow left on screen belongs to it alone. */
  function forget() {
-  setError(undefined);setFull(false);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined;
+  setError(undefined);setFull(undefined);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined;
  }
  const changeProject = (value: string | null) => { setSelection(value);setAgent(initialAgent);forget(); };
  const changeAgent = (value: string) => { setAgent(value);forget(); };
 
  async function start(path?: Path) {
   if (sending.current || blocked || project === undefined) return;
-  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(false);setOpening(false);
+  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(undefined);setOpening(false);
   // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
   if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
   try {
@@ -161,13 +169,15 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    if (result.kind !== "done") { setPending({ project, result });return; }
    setAccepted(true);
    // A legacy answer can lack its session id: never guess one, and never send the work a second time.
-   const value = result.value as { sessionId?: unknown; task: { sessionId?: unknown } };
+   const value = result.value as { sessionId?: unknown; task: { sessionId?: unknown }; queued?: { position: number; aheadOf: string[] } };
    const session = SessionIdSchema.safeParse(value.sessionId ?? value.task.sessionId);
+   // Waiting in line: the box says where, with Cancel. The page does not open (nothing runs yet); the task is on the list and its page is one press away.
+   if (value.queued !== undefined) { setQueued({ sessionId: session.success ? session.data : undefined, position: value.queued.position, aheadOf: value.queued.aheadOf });setAccepted(false);setText("");intent.current = undefined;forget();void Promise.all([cache.invalidateQueries({ queryKey: ["project"] }), cache.invalidateQueries({ queryKey: ["live"] }), cache.invalidateQueries({ queryKey: ["work"] })]);return; }
    // The session opens here, in this tab: the box stays locked (the same text is never sent twice) until the page changes.
    if (session.success) { setOpening(true);openStartedSession(host, session.data); }
   } catch (failure) {
    // Too many open tasks: the broker's words name an AI-tool command, so the page says it in its own and offers the tasks to close.
-   if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { setFull(true);setError("You have too many open tasks to start more work. Close one of these, then start again."); }
+   if (failure instanceof ApiError && failure.code === "WORKSPACE_LIMIT") { const line = isLineFull(failure.message);setFull(line ? "line" : "limit");setError(line ? queueFullWords(QUEUE_PER_PERSON_MAX) : TOO_MANY_WORDS); }
    else setError(failure instanceof ApiError ? failure.message : "Couldn't start this work. Try again.");
    setModelRefused(failure instanceof ApiError && failure.code === MODEL_NOT_ALLOWED);
   } finally { sending.current = false;setBusy(false);setWorking(undefined); }
@@ -280,8 +290,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {cantStartHere && <Text size="sm" role="alert">You can't start a session on this project. Choose another project.</Text>}
   {projectAllowsStart && !isCode && roster.isError && <Text size="sm" role="alert">Couldn't check workflow availability. <Button variant="subtle" size="compact-sm" onClick={() => { void roster.refetch(); }}>Retry</Button></Text>}
   {workflowUnavailable && <Text size="sm" role="alert">This workflow isn't available on this project. Choose a different project or workflow.</Text>}
-  {error !== undefined && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} />{modelRefused && <ChangeModelLink />}</Text>}
-  {full && <OpenTasksToClose onClosed={() => { setFull(false);setError(undefined); }} />}
+  {error !== undefined && full === "line" && <Paper withBorder p="sm" radius="md" role="status" data-testid="start-work-error"><Text size="sm"><VisibleText text={error} /></Text></Paper>}
+  {error !== undefined && full !== "line" && <Text component="p" size="sm" role="alert" c="var(--rv-danger)" data-testid="start-work-error"><VisibleText text={error} />{modelRefused && <ChangeModelLink />}</Text>}
+  {queued !== undefined && <QueuedStartNotice sessionId={queued.sessionId} position={queued.position} aheadOf={queued.aheadOf} onCancelled={() => { setQueued(undefined);setAccepted(false);intent.current = undefined;forget(); }} />}
+  {full !== undefined && <OpenTasksToClose mode={full} onClosed={() => { setFull(undefined);setError(undefined); }} />}
   {suggesting ? <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text> : working !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="start-working">{working}</Text>}
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
   {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
@@ -295,7 +307,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   </Paper>}
   {project !== undefined && <AnswerPanel key={project + ":" + notesEpoch} project={project} answer={answer} canStart={canStart} repositories={repositories} />}
   {opening && !busy && <Text size="sm" role="status" data-testid="session-opening">{OPENING_TASK}</Text>}
-  {accepted && !opening && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
+  {accepted && !opening && queued === undefined && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
  </Stack>;
  return page
