@@ -1,4 +1,4 @@
-import { Box, Flex } from "@mantine/core";
+import { Box, Flex, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
@@ -6,7 +6,7 @@ import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { Suspense, lazy, useEffect, useRef } from "react";
 import { useHome } from "../../api/home.js";
-import { homeCardsToDraw, useNeedsYou } from "../../api/needs-you.js";
+import { homeCardsToDraw, tasksUnread, useNeedsYou } from "../../api/needs-you.js";
 import { ApiError } from "../../api/errors.js";
 import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
@@ -39,7 +39,7 @@ export function HomeScreen() {
 function HomeContent() {
  const host = useAppHost(), query = useQueryClient(), home = useHome(), announce = useAnnounce(), previous = useRef<Array<{ cardId: string; title: string }> | undefined>(undefined);
  const wide = useMediaQuery("(min-width: 1120px)", false, { getInitialValueInEffect: false });
- const { needs } = useNeedsYou(), sent = home.isError ? undefined : home.data?.cards;
+ const { needs, tasks } = useNeedsYou(), sent = home.isError ? undefined : home.data?.cards;
  // One count and one list for Home, Inbox and the sidebar (api/needs-you.ts): a task that has its own decision card or question is not drawn twice.
  const cards = sent === undefined ? undefined : needs === undefined ? sent : homeCardsToDraw(sent, needs.rows), total = needs?.count ?? home.data?.total ?? 0, hidden = needs?.hidden ?? 0, ready = cards !== undefined;
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
@@ -58,6 +58,7 @@ function HomeContent() {
     <Suspense fallback={null}><HomeQuestions /></Suspense>
     {home.isPending && <Skeleton label="Loading what needs you" />}
     {home.isError && <div className="rv-home-error" role="alert" data-testid="load-error"><p><VisibleText text={home.error instanceof ApiError ? home.error.message : "Couldn't load what needs you. Try again."} /></p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
+    {tasksUnread(tasks) && <Stack gap="xs" align="flex-start" role="alert" data-testid="tasks-load-error"><Text size="sm">Couldn't load your tasks, so this list may be missing some. It is not a confirmed all-clear.</Text><Button onClick={() => { void tasks.refetch(); }}>Try again</Button></Stack>}
     {cards !== undefined && needs !== undefined && total === 0 && <Suspense fallback={null}><NothingNeedsYou /></Suspense>}
     {cards !== undefined && cards.length > 0 && <ol className="rv-attention-list" aria-label="What needs you">{cards.map(card => <HomeCard key={card.cardId} card={card} />)}</ol>}
     {needs !== undefined && <Suspense fallback={null}><NeedsYouMore needs={needs} homeCards={sent ?? []} /></Suspense>}

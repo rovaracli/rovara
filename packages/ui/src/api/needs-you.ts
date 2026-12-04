@@ -11,6 +11,7 @@ import { useDecisions } from "./decisions-read.js";
 import { useLessonInbox } from "./learned-read.js";
 import { useWorkTasks, workRows, type ReadTask, type WorkRow } from "./work-read.js";
 import type { ReadDecision } from "./decisions.js";
+import { ApiError } from "./errors.js";
 
 export interface NeedsYou {
  /** The person's tasks that ask for them, in the Work page's order. */
@@ -43,6 +44,9 @@ export function homeCardsToDraw(cards: readonly ReadHomeCard[], rows: readonly W
 export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly ReadHomeCard[]): WorkRow[] {
  return rows.filter(row => row.decision === undefined && row.need !== "Answer questions" && !homeCards.some(card => card.sessionId !== undefined && card.sessionId === row.task.sessionId));
 }
+
+/** A task list that failed for a reason other than "this install does not serve it" (404, or Cloud's 501 NOT_ON_CODE_YET): that one is not an error the person can act on, any other is. */
+export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 
 /** The count and the lists, once the reads behind them have settled (a read that failed counts as empty, and its screen says so). `ready` is false until then, so a badge never flashes a partial number. */
 export function useNeedsYou(enabled = true) {

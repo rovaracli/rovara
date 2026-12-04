@@ -14,6 +14,7 @@ import { EmptyState } from "../../design/EmptyState.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useWorkTasks } from "../../api/work.js";
 import { tasksAsking } from "./HomeQuestions.js";
+import { tasksUnread } from "../../api/needs-you.js";
 
 /** The decisions could not be read: said plainly, with a way to try again. The older Home cards below still show. */
 function DecisionsError({ error, retry, showRetry = true }: { error: unknown; retry: () => void; showRetry?: boolean }) {
@@ -85,6 +86,6 @@ export function TaskDecisions({ taskId, design }: { taskId: string; /** The Desi
  */
 export function NothingNeedsYou() {
  const decisions = useDecisions(), tasks = useWorkTasks();
- if (decisions.isPending || tasks.isPending || (decisions.data ?? []).some(decision => decision.card.status === "pending") || tasksAsking(tasks.data).length > 0) return null;
+ if (decisions.isPending || tasks.isPending || decisions.isError || tasksUnread(tasks) || (decisions.data ?? []).some(decision => decision.card.status === "pending") || tasksAsking(tasks.data).length > 0) return null;
  return <EmptyState testId="home-empty" title="Nothing needs you right now" description="Your team's work can keep moving." action={<Link to="/app/live">See work in progress</Link>} />;
 }

@@ -20,7 +20,7 @@ async function serve(page: Page, path: string, body: unknown, status = 200): Pro
 test("the admin area has nine sections in a sidebar, with the pages of a section as tabs", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open();
-  await expect(admin.nav.getByRole("link")).toHaveText(["Overview", "Spending", "People and access", "Rules", "Company settings", "Connections", "AI your app uses (for testing)", "Audit log", "Data and privacy", "Agents"]);
+  await expect(admin.nav.getByRole("link")).toHaveText(["Overview", "Spending", "People and access", "Rules", "Company settings", "Connections", "Your app's AI", "Audit log", "Data and privacy", "Agents"]);
   await expect(admin.link("Overview")).toHaveAttribute("aria-current", "page");
   // The sidebar is a column beside the page, not a row of tabs above it.
   const nav = await admin.nav.boundingBox(), main = await page.locator(".rv-admin-surface").boundingBox();

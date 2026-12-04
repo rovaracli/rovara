@@ -192,9 +192,9 @@ describe('on a phone', () => {
 });
 
 describe('the two ways in', () => {
- it('AI your app uses (for testing) is its own Admin menu item, not a tab of Connections', () => {
+ it('Your app\'s AI is its own Admin menu item, not a tab of Connections', () => {
   const own = ADMIN_SECTIONS.find(section => section.id === 'product-ai')!;
-  expect(own.label).toBe('AI your app uses (for testing)');
+  expect(own.label).toBe("Your app's AI");
   expect(own.tabs.map(tab => tab.to)).toEqual(['/app/admin/product-ai']);
   expect(ADMIN_SECTIONS.find(section => section.id === 'connections')!.tabs.map(tab => tab.id)).not.toContain('product-ai');
   expect(visibleAdminSections('admin').some(section => section.id === 'product-ai')).toBe(true);

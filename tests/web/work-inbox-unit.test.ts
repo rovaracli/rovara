@@ -25,6 +25,7 @@ function mount(path = "/app/inbox", initial: Record<string, ApiResponse> = {}) {
   "/v1/app/sessions": { status: 200, body: { tasks: TASKS } },
   "/v1/app/decisions": { status: 200, body: decisionsView() },
   "/v1/app/involved": { status: 200, body: { tasks: [] } },
+  "/v1/app/home": { status: 200, body: { cards: [], total: 0 } },
   "/v1/app/lessons/inbox": { status: 200, body: { state: "on", batches: [], unavailable: [] } },
   "/v1/app/inbox": { status: 200, body: { items: [], unread: 0 } },
   "/v1/app/inbox/project-notices": { status: 200, body: { items: [] } },
@@ -319,6 +320,14 @@ it("Inbox with served rows has counts and no empty-updates footnote", async () =
   expect(screen.getByRole("button", { name: "Needs you · 4" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Waiting on others · 1" })).toBeTruthy();
   expect(screen.queryByTestId("inbox-empty")).toBeNull();expect(screen.getByTestId("inbox").textContent).not.toContain("No updates shown");
+ } finally { f.close(); }
+});
+it("Inbox does not show a count when Code's Home cards could not be read: not fully checked, with a note", async () => {
+ const f = mount("/app/inbox", { "/v1/app/home": fail() });
+ try {
+  await screen.findByRole("table", { name: "Attention items" });
+  expect(await screen.findByRole("button", { name: /^Needs you · not fully checked$/u })).toBeTruthy();
+  expect(screen.getByText(/Rovara's own cards could not be loaded/u)).toBeTruthy();
  } finally { f.close(); }
 });
 it("Inbox first day (no project) says so once, with no all-clear", async () => {

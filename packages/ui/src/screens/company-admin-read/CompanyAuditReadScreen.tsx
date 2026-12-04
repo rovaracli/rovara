@@ -24,7 +24,6 @@ function AuditWhat({ row }: { row: Row }) {
  if (words !== row.action) raw.push(["Event", row.action]);
  if (row.subject.trim() !== "" && row.subject.trim() !== about) raw.push(["About", row.subject]);
  if (row.via !== undefined) raw.push(["Through", row.via]);
- if (row.detail !== undefined) raw.push(["Note", row.detail]);
  raw.push(["Record", row.id]);
  return <span className="rv-car-what"><VisibleText text={words} />
   {(about !== undefined || row.project !== undefined) && <span className="rv-car-sub">{about !== undefined && <VisibleText text={about} />}{row.project !== undefined && <>{about !== undefined && " "}(<VisibleText text={row.project} />)</>}</span>}

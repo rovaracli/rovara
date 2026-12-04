@@ -62,7 +62,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const selected = attention.find(row => row.id === selectedId);
  const pending = tasks.isPending || decisions.isPending || lessons.isPending || home.isPending;
  // A count is shown only when the reads behind it are current; otherwise the tab says it was not fully checked, never "0".
- const checked = currentTasks && currentDecisions && lessons.isSuccess && lessons.failureCount === 0 && !noticesFailed;
+ const checked = currentTasks && currentDecisions && lessons.isSuccess && lessons.failureCount === 0 && home.isSuccess && home.failureCount === 0 && !noticesFailed;
  const needsCount = checked ? unified.count : undefined, waitingCount = currentTasks && currentDecisions ? waiting.length : undefined;
  const setupCount = navFresh && projects.length > 0 && checks.every(read => read.isSuccess && read.failureCount === 0) ? unfinished.length : undefined;
  const tabs: QueueTab[] = [
@@ -72,13 +72,13 @@ export function useInboxAttention(noticesFailed: boolean) {
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, unfinished, update, now, needsCount, params, setParams };
+ return { retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, unfinished, update, now, needsCount, params, setParams };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
 export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
- const { tasks, decisions, lessons, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, unfinished, update, now } = state;
+ const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, unfinished, update, now } = state;
  const navigate = useNavigate(), restore = useRef<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
  // Back (phone) puts focus on the row that was open.
@@ -97,6 +97,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   {tab !== "setup" && <>
    {tasks.isError && <ErrorBlock title="Rovara couldn't load your tasks." onRetry={() => { void tasks.refetch(); }} refCode="INBOX-TASKS-UNREAD" todo={readFailureTodo(tasks.error)} live="alert">The task list could not be read. {readFailureWords(tasks.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
    {decisions.isError && <ErrorBlock title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="INBOX-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}>Decisions could not be loaded, so this is not a confirmed empty queue. {readFailureWords(decisions.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
+   {home.isError && <QuietNote actionLabel="Reload" onAction={() => { void home.refetch(); }}>Rovara's own cards could not be loaded. This does not mean nothing else needs you.</QuietNote>}
    {lessons.isError && !lessonsOff(lessons.error) && !notServed(lessons.error) && <QuietNote actionLabel="Reload lessons" onAction={() => { void lessons.refetch(); }}>Lessons needing your review could not be loaded. This does not mean there are none.</QuietNote>}
    {lessons.isSuccess && lessons.data.unavailable.length > 0 && <QuietNote>Some projects' lessons could not be read. Rovara can't tell yet whether more lessons need review.</QuietNote>}
    {pending && <p className="rv-qp-note" role="status">Reading your attention items…</p>}

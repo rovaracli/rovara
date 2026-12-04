@@ -164,7 +164,7 @@ it("shows the budget banner only when the month's budget is used up, with the ra
 
 // ---- The screen ----
 function homeSetup(cards: ApiResponse) {
-  const f = fakeHost(async request => request.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : request.path === "/v1/app/decisions" ? cards : request.path === "/v1/app/me" ? { status: 200, body: { developer: { id: "a".repeat(64), name: "Member", orgRole: "owner" }, org: { orgId: "o-aaaaaaaaaaaaaaaaaaaa", name: "Example", plan: "starter" }, identities: [] } } : { status: 200, body: { notices: [], next: "settled" } });
+  const f = fakeHost(async request => request.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : request.path === "/v1/app/decisions" ? cards : request.path === "/v1/app/sessions" ? { status: 200, body: { tasks: [] } } : request.path === "/v1/app/me" ? { status: 200, body: { developer: { id: "a".repeat(64), name: "Member", orgRole: "owner" }, org: { orgId: "o-aaaaaaaaaaaaaaaaaaaa", name: "Example", plan: "starter" }, identities: [] } } : { status: 200, body: { notices: [], next: "settled" } });
   const query = createQueryClient();
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(Announcer, { children: h(HomeScreen, {}) }) }) }) }));
   return { ...ui, close() { ui.unmount();query.clear(); } };

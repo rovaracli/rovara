@@ -25,7 +25,7 @@ it("turns event names into sentences and keeps plain text as it was", () => {
  expect(auditResultWords("not confirmed")).toBe("Not confirmed");
 });
 it("the audit table shows the sentence, and the raw name and id only behind Details", async () => {
- const rows = [{ ...audit.records[0]!, id: "aud_0001", action: "company.engine_model_set", subject: "task:aae6b1c2", outcome: "— ok" }];
+ const rows = [{ ...audit.records[0]!, id: "aud_0001", action: "company.engine_model_set", subject: "task:aae6b1c2", outcome: "— ok", detail: "free text note from the server" }];
  await mountAdmin("/app/admin/audit", r => r.path.startsWith("/v1/app/company/audit") ? { status: 200, body: { ...audit, records: rows } } : adminReply(r));
  const table = await screen.findByRole("table");
  expect(within(table).getByText("Chose an AI model for the company")).toBeTruthy();
@@ -36,6 +36,8 @@ it("the audit table shows the sentence, and the raw name and id only behind Deta
  expect(details.textContent).toContain("company.engine_model_set");
  expect(details.textContent).toContain("task:aae6b1c2");
  expect(details.textContent).toContain("aud_0001");
+ // Free text notes were never shown on this page and are not now: Details holds the event name, what it was about and the record id.
+ expect(table.textContent).not.toContain("free text note from the server");
  // Nothing outside Details names the raw event.
  expect((table.textContent ?? "").replace(details.textContent ?? "", "")).not.toContain("company.engine_model_set");
 });
