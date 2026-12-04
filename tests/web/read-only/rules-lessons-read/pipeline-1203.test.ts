@@ -185,7 +185,7 @@ describe("noise removed", () => {
   const data = bodies();data.weekly.weekly.needLook = [];
   const view = mount(HOW, responder(data));
   await screen.findByTestId("learned");
-  await screen.findByRole("heading", { name: "History of these rules" });
+  await screen.findByRole("heading", { name: "History" });
   expect(view.container.textContent).not.toMatch(/Read at |Nothing new this week|\b0 in use|\b0 waiting|\b0 retired/);
  });
 });

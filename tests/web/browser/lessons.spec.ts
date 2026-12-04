@@ -35,10 +35,9 @@ test("Work shows one row for the week's lessons under Needs you, and its card ha
 test("How we work has a Learned section with the mode, the approved lessons and their honest counts", async ({ page }) => {
   const lessons = new LessonsPage(page);
   await lessons.openHowWeWork(PROJECT);
-  await expect(lessons.learned.getByRole("heading", { name: "Learned" })).toBeVisible();
+  await expect(lessons.learned.getByRole("heading", { level: 2, name: "What Rovara has learned here" })).toBeVisible();
   await expect(lessons.learned.getByRole("group", { name: "Learning" }).getByRole("radio", { name: "Suggest" })).toBeChecked();
-  // The Approved tab opens by code area (lead 4 L4-LP3W); the full list is one click away.
-  await lessons.learned.getByRole("button", { name: "All lessons" }).click();
+  // The In use column lists every approved lesson; the code-area tree is a fold under it (lead 4 L4-LP3W).
   await expect(lessons.learned).toContainText("Log request ids with every error");
   await expect(lessons.learned).toContainText("Loaded 14 times · 3 helpful · 1 not helpful · learned from 3 tasks");
   await expect(lessons.learned).not.toContainText(/used in \d+ tasks/u);
@@ -88,8 +87,7 @@ for (const scheme of ["light", "dark"] as const) {
     await lessons.openHowWeWork(PROJECT);
     await expect(lessons.learned).toContainText("Log request ids with every error");
     expect(await violations(page)).toEqual([]);
-    await lessons.learned.getByRole("tab", { name: "Proposed" }).click();
-    await expect(lessons.learned).toContainText("if nobody decides");
+    await expect(lessons.learned.getByRole("group", { name: /^Proposed/u })).toContainText("if nobody decides");
     expect(await violations(page)).toEqual([]);
     await lessons.openTask(PR_TASK);
     await expect(lessons.used).toContainText("Log request ids with every error");

@@ -557,7 +557,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/project/LearnedSection.tsx": {
-      "rvClassNames": 42,
+      "rvClassNames": 35,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/LearningCollecting.tsx": {

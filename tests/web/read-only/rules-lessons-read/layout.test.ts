@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { mount } from "./mount.js";
 import { bodies, responder } from "./fixtures.js";
 
 const pages = [["/app/admin/how-we-work", "Rules", ["Company"]], ["/app/admin/how-we-work/recipes", "Setup recipes", ["Company"]]] as const;
-const views = [["/app/projects/payments?tab=how-we-work", "How a task runs here"], ["/app/projects/payments?tab=lessons", "What Rovara has learned here"], ["/app/projects/payments?tab=how-we-work&view=models", "How a task runs here"], ["/app/projects/payments?tab=how-we-work&view=history", "History of these rules"]] as const;
+const views = [["/app/projects/payments?tab=how-we-work", "How a task runs here"], ["/app/projects/payments?tab=lessons", "What Rovara has learned here"], ["/app/projects/payments?tab=how-we-work&view=models", "How a task runs here"], ["/app/projects/payments?tab=how-we-work&view=history", "History"]] as const;
 describe("G4 layouts on the shared design system", () => {
  for (const [path, heading] of views) {
   it("fills the host's How we work tab with one page and no page title or pills of its own: " + path, async () => {
@@ -25,16 +25,21 @@ describe("G4 layouts on the shared design system", () => {
    expect(view.container.querySelector(".rv-page-breadcrumbs [aria-current=page]")?.textContent).toBe(crumbs[crumbs.length - 1]);
   });
  }
- it("lists the served rule versions as the page's History section, newest first, with no compare or roll back", async () => {
+ it("lists the served rule versions in the page's History section, newest first, with no compare or roll back", async () => {
   const data = bodies();
   data.history.versions.push({ version: 1, publishedBy: "Ana", publishedAt: "2026-10-21T14:05:00Z", note: "First rules" });
   const view = mount(undefined, responder(data));
-  const section = (await screen.findByRole("heading", { level: 2, name: "History of these rules" })).closest("section")!;
+  const section = (await screen.findByRole("heading", { level: 2, name: "History" })).closest("section")!;
   expect(section.id).toBe("history");
-  const list = await within(section).findByRole("list", { name: "Rule versions" });
-  expect(within(list).getAllByRole("listitem").map(item => item.textContent?.slice(0, 2))).toEqual(["v2", "v1"]);
-  expect(within(section).getByText(/Keep changes small/)).toBeTruthy();
-  expect(section.querySelectorAll("button")).toHaveLength(0);
+  // It stays folded until it is opened, and reads nothing before.
+  expect(within(section).queryByRole("list", { name: "What changed" })).toBeNull();
+  fireEvent.click(within(section).getByRole("button", { name: "Show history" }));
+  const list = await within(section).findByRole("list", { name: "What changed" });
+  const rules = within(list).getAllByRole("listitem").filter(item => item.textContent?.startsWith("Rules"));
+  expect(rules.map(item => item.textContent)).toEqual([expect.stringContaining("Keep changes small"), expect.stringContaining("First rules")]);
+  expect(rules[0]!.textContent).toContain("by Priya");
+  expect(within(rules[0]!).getByText("Live")).toBeTruthy();
+  expect(within(section).queryByRole("button", { name: /Compare|Roll back|Go back/ })).toBeNull();
   expect(view.container.textContent).not.toMatch(/Compare|Roll back|Edit rules/);
  });
  it("shows each step's model on its card and in the open step, read-only, with where it comes from", async () => {

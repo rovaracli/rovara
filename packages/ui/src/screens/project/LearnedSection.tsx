@@ -1,3 +1,4 @@
+// The lesson pieces of the How we work page: the learning mode, a lesson card and its lists, the code-area browser and the open retire requests. rules-lessons-read/LearningBand.tsx lays them out as the "What Rovara has learned here" band.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert, Badge, ColorSwatch, Fieldset, Group, Paper, Radio, Stack, Text, Title } from "@mantine/core";
@@ -6,7 +7,7 @@ import type { LessonRetireReason } from "@agentx/contracts/code-contract-v0";
 import { ApiError } from "../../api/errors.js";
 import { servedReadState } from "../../api/served-read.js";
 import {
- INBOX_KEY, MODES, OFF_TEXT, REJECT_REASONS, RETIRED_STATUS, RETIRE_REASONS, citationWords, expiryWords, fromWords, learnedKey, lessonsOff, modeLabel, notServed, reasonWords, usageWords,
+ INBOX_KEY, MODES, REJECT_REASONS, RETIRED_STATUS, RETIRE_REASONS, citationWords, expiryWords, fromWords, learnedKey, lessonsOff, modeLabel, notServed, reasonWords, stageWords, usageWords,
  relationWords, useLearnedApi, useLessonMode, useLessonPages, useRetireRequests, type LessonItem, type LessonList, type LessonMode,
 } from "../../api/learned.js";
 import { becameWords } from "../../api/graduation.js";
@@ -14,30 +15,22 @@ import { paths } from "../../paths.js";
 import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
 import { BothPlaces } from "./lessons/BothPlaces.js";
-import { TeamRules } from "./lessons/TeamRules.js";
-import { ThisWeek } from "./lessons/ThisWeek.js";
 import { RelativeTime } from "../../design/RelativeTime.js";
 import { Select } from "../../design/Select.js";
 import { Skeleton } from "../../design/Skeleton.js";
-import { Tabs } from "../../design/Tabs.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { areasAbsent, useLessonAreas, type AreaPick, type LessonAreaNode, type LessonAreaRepo } from "../../api/learned-areas.js";
-import { LearningSources } from "./lessons/LearningSources.js";
-import { TrialOfferCard } from "./lessons/TrialOfferCard.js";
-import { WeeklySummaryRow } from "./lessons/WeeklySummaryRow.js";
 import { WriteRegion, useIdentityFrozen } from "./write-freeze.js";
-import { LessonChecks } from "./lessons/LessonChecks.js";
-import { RepeatsLine } from "./lessons/RepeatsLine.js";
 import "../work/lessons.css";
 import "./lessons/areas.css";
 
 /** Lessons this week's summary named as new picks: their rows carry a "New" chip (the G4 Learned view supplies them from its own weekly read). */
-const NO_FRESH: ReadonlySet<string> = new Set();
-const FreshLessons = createContext<ReadonlySet<string>>(new Set());
+export const NO_FRESH: ReadonlySet<string> = new Set();
+export const FreshLessons = createContext<ReadonlySet<string>>(new Set());
 const failureWords = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
 /** The learning mode: off, suggest or auto, set by those Code says may; "Company locked" when the company's setting is the one in force. */
-function ModeRow({ project }: { project: string }) {
+export function ModeRow({ project }: { project: string }) {
  const read = useLessonMode(project), api = useLearnedApi(), query = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), frozen = useIdentityFrozen();
  if (read.isPending) return <Skeleton label="Loading the learning mode" />;
  if (read.isError) return lessonsOff(read.error) || notServed(read.error) ? null : <Text role="alert" size="sm" c="red"><VisibleText text={failureWords(read.error, "Couldn't load the learning mode.")} /></Text>;
@@ -66,7 +59,7 @@ function ModeRow({ project }: { project: string }) {
 type Action = { kind: "idle" } | { kind: "retiring"; reason: string } | { kind: "dropping"; reason: string } | { kind: "busy" } | { kind: "done"; text: string } | { kind: "error"; text: string };
 
 /** One lesson in a list: its text, where it came from, Code's counts, and what this person may do with it. */
-function LearnedLesson({ project, lesson, list }: { project: string; lesson: LessonItem; list: LessonList }) {
+export function LearnedLesson({ project, lesson, list }: { project: string; lesson: LessonItem; list: LessonList }) {
  const api = useLearnedApi(), query = useQueryClient(), announce = useAnnounce(), [action, setAction] = useState<Action>({ kind: "idle" }), [now] = useState(() => Date.now());
  const fresh = useContext(FreshLessons).has(lesson.id), from = fromWords(lesson), expiry = list === "proposed" ? expiryWords(lesson.expiresAt, now) : undefined;
  /** Sends one write once; what it came to is said in words (`write` answers them). */
@@ -94,6 +87,7 @@ function LearnedLesson({ project, lesson, list }: { project: string; lesson: Les
   </Group>;
  return <li><Paper component="article" withBorder p="md" radius="md" aria-labelledby={"learned-" + lesson.id} data-lesson-id={lesson.id}><Stack gap="xs">
   <Group gap="xs" align="baseline"><Title order={3} size="h5" id={"learned-" + lesson.id}><VisibleText text={lesson.title} /></Title>{fresh && <Badge variant="light" size="sm" leftSection={<svg viewBox="0 0 16 16" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>}>New</Badge>}{from !== undefined && <Badge variant="light" size="sm" color={lesson.from.some(person => person.you === true) ? "blue" : "gray"} tt="none">{from}</Badge>}</Group>
+  {(lesson.stages.length > 0 || lesson.scope.repos.length > 0) && <Group gap={4} aria-label="Where it applies">{lesson.stages.map(stage => <Badge key={stage} variant="light" size="sm" tt="none">{stageWords(stage)}</Badge>)}{lesson.scope.repos.map(name => <Badge key={name} variant="default" size="sm" tt="none"><VisibleText text={name} /></Badge>)}</Group>}
   {lesson.description !== "" && <Text size="sm"><VisibleText text={lesson.description} /></Text>}
   {lesson.body !== "" && lesson.body !== lesson.description && <details><summary>The full lesson</summary><Text size="sm" mt="xs"><VisibleText text={lesson.body} /></Text></details>}
   <Stack component="ul" gap={2} p={0} m={0} style={{ listStyle: "none" }}>
@@ -127,10 +121,10 @@ function useFocusLesson(focus: string | undefined, found: boolean, hasNext: bool
  }, [focus, found, hasNext, fetching, fetchNext]);
 }
 
-function LessonsList({ project, list, onOff, focus }: { project: string; list: LessonList; onOff: () => void; focus?: string | undefined }) {
+export function LessonsList({ project, list, onOff, focus, repo }: { project: string; list: LessonList; onOff: () => void; focus?: string | undefined; /** Only the lessons that apply to this repository (a lesson that names no repository applies to all). */ repo?: string | undefined }) {
  const read = useLessonPages(project, list), off = read.isError && lessonsOff(read.error);
  useEffect(() => { if (off) onOff(); }, [off, onOff]);
- const loaded = read.data?.pages.flatMap(one => one.lessons) ?? [], focusFound = focus !== undefined && loaded.some(lesson => lesson.id === focus);
+ const loaded = read.data?.pages.flatMap(one => one.lessons).filter(lesson => repo === undefined || lesson.scope.repos.length === 0 || lesson.scope.repos.includes(repo)) ?? [], focusFound = focus !== undefined && loaded.some(lesson => lesson.id === focus);
  const fetchNext = useCallback(() => { void read.fetchNextPage(); }, [read]);
  useFocusLesson(focus, focusFound, read.hasNextPage, read.isFetchingNextPage, fetchNext);
  if (read.isPending) return <Skeleton label="Loading lessons" />;
@@ -139,7 +133,7 @@ function LessonsList({ project, list, onOff, focus }: { project: string; list: L
   if (notServed(read.error)) return <Text size="sm" c="dimmed" data-testid="lessons-not-served"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Lessons aren't on Rovara Code yet."} /></Text>;
   return <Alert color="red" role="alert"><Stack gap="xs" align="flex-start"><Text size="sm"><VisibleText text={failureWords(read.error, "Couldn't load the lessons. Try again.")} /></Text><Button onClick={() => { void read.refetch(); }}>Try again</Button></Stack></Alert>;
  }
- const pages = read.data.pages, lessons = pages.flatMap(one => one.lessons), last = pages[pages.length - 1];
+ const pages = read.data.pages, lessons = loaded, last = pages[pages.length - 1];
  return <>
   {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <Text size="sm" c="dimmed">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</Text>}
   {lessons.length === 0 ? <Text size="sm" c="dimmed">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</Text>
@@ -202,24 +196,16 @@ function AreaBrowser({ project, tree }: { project: string; tree: ReturnType<type
  </div>;
 }
 
-/** The Approved tab: by code area (the default) or the flat list. A "Last suggestion" link opens the flat list at that lesson. */
-function ApprovedView({ project, onOff, view, setView, focus }: { project: string; onOff: () => void; view: "area" | "all"; setView: (view: "area" | "all") => void; focus: string | undefined }) {
+/** "Browse by code area": the approved lessons as a tree of repositories and folders, folded under the list. An install with no area read, or with lessons off, shows nothing here. */
+export function ByCodeArea({ project, onOff }: { project: string; onOff: () => void }) {
  const tree = useLessonAreas(project, undefined), off = tree.isError && lessonsOff(tree.error);
  useEffect(() => { if (off) onOff(); }, [off, onOff]);
- // An older Code (or one with lessons off for the company) has no area browse: the Approved tab is the full list, exactly as before.
- if (off) return null;
- if (tree.isError && areasAbsent(tree.error)) return <LessonsList project={project} list="approved" onOff={onOff} focus={focus} />;
- return <>
-  <div className="rv-areas-view" role="group" aria-label="How to browse approved lessons">
-   <Button variant={view === "area" ? "primary" : "quiet"} aria-pressed={view === "area"} onClick={() => setView("area")}>By code area</Button>
-   <Button variant={view === "all" ? "primary" : "quiet"} aria-pressed={view === "all"} onClick={() => setView("all")}>All lessons</Button>
-  </div>
-  {view === "area" ? <AreaBrowser project={project} tree={tree} /> : <LessonsList project={project} list="approved" onOff={onOff} focus={focus} />}
- </>;
+ if (off || (tree.isError && areasAbsent(tree.error))) return null;
+ return <details className="hww-fold"><summary>Browse by code area</summary><AreaBrowser project={project} tree={tree} /></details>;
 }
 
 /** The open retire requests, for the people who decide: each with who asked and a Retire with a reason. */
-function RetireRequests({ project }: { project: string }) {
+export function RetireRequests({ project }: { project: string }) {
  const approved = useLessonPages(project, "approved"), served = servedReadState(approved), canDecide = served.data?.pages[0]?.canDecide === true;
  const identityFrozen = useIdentityFrozen(), read = useRetireRequests(project, canDecide), requests = servedReadState(read), api = useLearnedApi(), query = useQueryClient(), announce = useAnnounce();
  const [reasons, setReasons] = useState<Record<string, string>>({}), [busy, setBusy] = useState<string>(), [error, setError] = useState<string>();
@@ -241,33 +227,4 @@ function RetireRequests({ project }: { project: string }) {
   {requests.data.more && <p className="rv-muted rv-learned-note">More requests wait than are shown here.</p>}
   {error !== undefined && <Text role="alert" size="sm" c="red"><VisibleText text={error} /></Text>}
  </section>;
-}
-
-/**
- * "Learned" (DEC 231c): the project's lessons inside How we work. The learning mode, the approved, proposed and retired lists (Code's pages), retiring with a reason or
- * asking to retire, and the open retire requests for the people who decide. When Code's lessons are off, the section says so calmly and shows nothing else.
- */
-export function LearnedSection({ project, embedded = false, fresh }: { project: string; embedded?: boolean; fresh?: ReadonlySet<string> | undefined }) {
- const [tab, setTab] = useState<LessonList>("approved"), [off, setOff] = useState(false), markOff = useCallback(() => setOff(true), [setOff]);
- const [view, setView] = useState<"area" | "all">("area"), [focus, setFocus] = useState<string>();
- const showExample = useCallback((lessonId: string) => { setTab("approved");setView("all");setFocus(lessonId); }, [setTab, setView, setFocus]);
- const mode = useLessonMode(project), isOff = off || (mode.isError && lessonsOff(mode.error));
- return <FreshLessons.Provider value={fresh ?? NO_FRESH}><section className={embedded ? "rv-learned rv-learned-embedded" : "rv-learned"} aria-labelledby="learned-title" data-testid="learned">
-  {embedded ? <h2 id="learned-title" className="rv-visually-hidden">Learned</h2> : <header><h2 id="learned-title">Learned</h2><p className="rv-muted">Lessons Rovara learned from this project's corrections. Approved lessons are given to future tasks where they fit.</p><RepeatsLine project={project} /></header>}
-  {isOff ? <p className="rv-learned-off" data-testid="lessons-off">{OFF_TEXT}</p> : <>
-   <ThisWeek project={project} />
-   <TeamRules project={project} />
-   <ModeRow project={project} />
-   <TrialOfferCard project={project} />
-   <WeeklySummaryRow project={project} mode={mode.data?.effective ?? "off"} />
-   <RetireRequests project={project} />
-   <Tabs label="Lessons" value={tab} onValueChange={value => setTab(value as LessonList)} items={[
-    { value: "approved", label: "Approved", content: <ApprovedView project={project} onOff={markOff} view={view} setView={next => { setView(next);setFocus(undefined); }} focus={focus} /> },
-    { value: "proposed", label: "Proposed", content: <LessonsList project={project} list="proposed" onOff={markOff} /> },
-    { value: "retired", label: "Retired", content: <LessonsList project={project} list="retired" onOff={markOff} /> },
-   ]} />
-   <LearningSources project={project} onExample={showExample} />
-   <LessonChecks project={project} />
-  </>}
- </section></FreshLessons.Provider>;
 }

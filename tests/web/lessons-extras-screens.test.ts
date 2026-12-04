@@ -10,7 +10,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
+import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
 import { CompanyRepeatsLine, companyRepeatWords, repeatWords } from "../../packages/ui/src/screens/project/lessons/RepeatsLine.js";
 import { WeeklySummaryReaderSchema, CompanyLessonRepeatsReaderSchema, LessonTuningReaderSchema } from "@agentx/contracts/web";
 import { renderUi } from "./support/render.js";
@@ -47,9 +47,11 @@ const answers = (options: Options) => (request: ApiRequest): ApiResponse => {
 function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request));
   const query = createQueryClient(), path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearningBand, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, calls: (method: string, suffix: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === method && new URL(request.path, "https://x.example").pathname.endsWith(suffix)) };
 }
+/** The weekly summary sits in a fold, drawn once it is opened. */
+const openSummary = async (f: { findByText: (text: string, options: { selector: string }) => Promise<HTMLElement>; findByTestId: (id: string) => Promise<HTMLElement> }) => { fireEvent.click(await f.findByText("Weekly summary in chat", { selector: "summary" }));return f.findByTestId("weekly-summary"); };
 const announced = () => document.querySelector(".rv-visually-hidden[aria-live]")?.textContent ?? "";
 afterEach(() => undefined);
 
@@ -126,7 +128,7 @@ it("draws nothing for a person who cannot decide, an empty list, a 403 or a Code
 
 it("shows the trial offer only when the mode read carries it, and says what happened after each answer", async () => {
   const none = mount();
-  await none.findByTestId("weekly-summary");
+  await none.findByText("Weekly summary in chat", { selector: "summary" });
   expect(none.queryByTestId("trial-offer")).toBeNull();
   none.close();
   const f = mount({ mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } } });
@@ -150,7 +152,7 @@ it("shows the trial offer only when the mode read carries it, and says what happ
 
 it("words the weekly summary by source, is read-only for a person who cannot change it, and puts the switch back when the save fails", async () => {
   const pilot = mount({ summary: ok({ project: "web", on: true, source: "pilot_default", canChange: false }) });
-  const row = await pilot.findByTestId("weekly-summary");
+  const row = await openSummary(pilot);
   expect(within(row).getByRole("heading", { name: "Weekly summary in chat" })).toBeTruthy();
   expect(within(row).getByText("On by default for your company. Turn it off here for this project.")).toBeTruthy();
   expect(within(row).getByText("Each person gets it in the chat they chose in their own notice settings.")).toBeTruthy();
@@ -158,7 +160,7 @@ it("words the weekly summary by source, is read-only for a person who cannot cha
   expect(within(row).getByText(/Only a project maintainer, or a company owner or admin, can change this/u)).toBeTruthy();
   pilot.close();
   const off = mount({ summary: ok({ project: "web", on: false, source: "default", canChange: true }), mode: { mode: "off", effective: "off" }, send: () => refuse(503, "AUDIT_UNAVAILABLE", "x") });
-  const offRow = await off.findByTestId("weekly-summary");
+  const offRow = await openSummary(off);
   expect(within(offRow).getByText("Off. Nobody gets a weekly message. Suggestions still wait here.")).toBeTruthy();
   expect(within(offRow).getByText("Off by default.")).toBeTruthy();
   const box = within(offRow).getByRole<HTMLInputElement>("checkbox");
@@ -266,7 +268,8 @@ it("hides the suggestions table when there is not enough data and when the read 
 
 it("draws the repeated-corrections line in Learned only when Code answers it", async () => {
   const f = mount({ repeats: ok({ project: "web", month: "2026-11", repeated: 3, corrections: 21, enoughData: true, split: { lessonLoaded: 2, lessonNotLoaded: 0, noLesson: 1 }, unjudged: 0, truncated: false }) });
-  expect((await f.findByTestId("lesson-repeats")).textContent).toBe("Corrections you had to repeat: 3 of 21 this month.");
+  // The Noticed column: this month's corrections as a number and how many came back (the one-line words are `repeatWords`, tested below).
+  expect((await f.findByTestId("lesson-repeats")).textContent).toBe("213 were repeats. Repeats become proposals.");
   f.close();
   const none = mount();
   await none.findByTestId("learned");

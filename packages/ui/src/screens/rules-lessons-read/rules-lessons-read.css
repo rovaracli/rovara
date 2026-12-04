@@ -342,3 +342,37 @@
 .hww-section{margin-top:var(--rv-space-7)}
 @media(max-width:1100px){.hww-rail{grid-template-columns:repeat(4,minmax(0,1fr))}.hww-step:nth-child(4)::after{display:none}}
 @media(max-width:640px){.hww-rail{grid-template-columns:minmax(0,1fr)}.hww-step::after{display:none}.hww-row{grid-template-columns:minmax(0,1fr);gap:var(--rv-space-2)}.hww-rule{grid-template-columns:minmax(0,1fr)}}
+
+/* How we work: what Rovara has learned here (a band of four columns), the skill cards and the history. Layout only, on the shared v2 tokens. */
+.hww-learned .hww-intro{margin-bottom:var(--rv-space-3)}
+.g4-page>.hww-learned,.g4-page>.hww-section,.hww-learned{max-width:1112px}
+.hww-learned{display:grid;gap:var(--rv-space-4)}
+.hww-life{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--rv-space-4);align-items:start}
+.hww-life-one{grid-template-columns:minmax(0,1fr)}
+.hww-col{display:grid;gap:var(--rv-space-3);align-content:start;min-width:0;border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised);padding:var(--rv-space-4)}
+.hww-col>h3{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2);font:600 var(--rv-font-md)/1.3 var(--rv-font-ui)}
+.hww-col>p{margin:0}
+.hww-col .rv-lesson,.hww-col article{min-width:0;overflow-wrap:anywhere}
+.hww-col .rv-learning h3,.hww-col .rv-learning-head h3{font:600 var(--rv-font-md)/1.35 var(--rv-font-ui);margin:0 0 var(--rv-space-2)}
+.hww-big{margin:0;font:600 var(--rv-font-xl)/1.2 var(--rv-font-ui)}
+.hww-tag-need{background:var(--rv-status-needs-you-bg,var(--rv-bg-sunken));color:var(--rv-status-needs-you,var(--rv-text))}
+.hww-link{background:none;border:0;padding:0;font:inherit;color:var(--rv-accent-text,var(--rv-accent));text-decoration:underline;cursor:pointer}
+.hww-cards{list-style:none;margin:0;padding:0;display:grid;gap:var(--rv-space-3)}
+.hww-card{border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);padding:var(--rv-space-3);display:grid;gap:var(--rv-space-2);min-width:0}
+.hww-card[data-need]{border-color:var(--rv-status-needs-you,var(--rv-border-strong))}
+.hww-card h4{margin:0;font:600 var(--rv-font-md)/1.35 var(--rv-font-ui);overflow-wrap:anywhere}
+.hww-card p{margin:0}
+.hww-tags{display:flex;flex-wrap:wrap;gap:4px}
+.hww-act{font-size:var(--rv-font-sm)}
+.hww-folds{display:grid;gap:var(--rv-space-2)}
+.hww-fold{font-size:var(--rv-font-sm)}
+.hww-fold>summary{cursor:pointer;color:var(--rv-text-muted);padding:var(--rv-space-1) 0}
+.hww-fold[open]>summary{margin-bottom:var(--rv-space-3)}
+.hww-back{margin:0 0 var(--rv-space-3);font-size:var(--rv-font-sm)}
+.hww-hist{list-style:none;margin:var(--rv-space-3) 0;padding:0;border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised)}
+.hww-hist-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:var(--rv-space-3);padding:var(--rv-space-3) var(--rv-space-4);align-items:start}
+.hww-hist-row+.hww-hist-row{border-top:1px solid var(--rv-border)}
+.hww-hist-row p{margin:0;overflow-wrap:anywhere}
+.hww-hist-row .hww-tag{justify-self:start}
+@media(max-width:1100px){.hww-life{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.hww-life{grid-template-columns:minmax(0,1fr)}.hww-hist-row{grid-template-columns:minmax(0,1fr);gap:var(--rv-space-1)}}

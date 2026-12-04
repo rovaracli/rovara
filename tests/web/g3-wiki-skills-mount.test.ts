@@ -153,7 +153,9 @@ describe("mounted on the real routes", () => {
  it("Skills is a section of the How we work page, with no pill, and the old ?view=skills address is rewritten to its #skills section", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=how-we-work" });
   try {
-   expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
+   // The Skills column of the learning band: a card per skill that opens the skill's own page below.
+   expect(await screen.findAllByRole("link", { name: "Read and approve add-queue" })).not.toHaveLength(0);
+   expect(screen.getAllByRole("link", { name: "Open log-ids" })).toHaveLength(1);
    expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
    expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
    expect(f.router.state.location.search).toBe("?tab=how-we-work");

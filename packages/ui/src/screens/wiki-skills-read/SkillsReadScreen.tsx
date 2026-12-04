@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useLocation } from "react-router";
+import { skillAsked } from "./skill-asked.js";
 import { SKILL_LIMITS, SkillsListReader, useRead, useScope } from "./read-model.js";
 import { ReadState } from "./ReadState.js";
 import { SkillDetailReadPanel } from "./SkillDetailReadPanel.js";
@@ -13,7 +15,9 @@ export function SkillName({ skill, onOpen }: { skill: Skill; onOpen: (name: stri
 }
 export function SkillsReadScreen() {
  const { project } = useScope();
- const read = useRead("skills", "skills", SkillsListReader), [open, setOpen] = useState<string>();
+ const read = useRead("skills", "skills", SkillsListReader), location = useLocation(), [picked, pick] = useState<{ key: string; name: string | undefined }>();
+ // A link from the learning band on How we work names the skill in the link's own state (never in the address); a choice made on this page wins until the address changes again.
+ const key = location.key, state: unknown = location.state, open = picked?.key === key ? picked.name : skillAsked(state), setOpen = (name: string | undefined) => { pick({ key, name }); };
  const rows: readonly Skill[] = read.data?.skills ?? [];
  const live = rows.filter(skill => !skill.retired), waiting = live.filter(skill => skill.activeVersion !== skill.currentVersion), inUse = live.filter(skill => skill.activeVersion !== undefined), gone = rows.filter(skill => skill.retired);
  const meta = (data: typeof read.data) => data === undefined || data.partial || rows.length === 0 ? undefined : [[inUse.length, "in use"], [waiting.length, "waiting"], [gone.length, "retired"]].filter(([count]) => count !== 0).map(([count, word]) => String(count) + " " + String(word)).join(" · ");

@@ -6,10 +6,19 @@ export class HowWeWorkPage {
   readonly rail: Locator;
   readonly steps: Locator;
   readonly heading: Locator;
+  /** What Rovara has learned here: the band under the pipeline, its four columns, and History. */
+  readonly learned: Locator;
+  readonly history: Locator;
   constructor(private readonly page: Page) {
     this.rail = page.getByRole("navigation", { name: "Steps of a task" });
     this.steps = this.rail.getByRole("listitem");
     this.heading = page.getByRole("heading", { level: 2, name: "How a task runs here" });
+    this.learned = page.getByTestId("learned");
+    this.history = page.getByTestId("history");
+  }
+  /** One of the band's columns: Noticed, Proposed, In use or Skills. */
+  column(name: "Noticed" | "Proposed" | "In use" | "Skills"): Locator {
+    return this.learned.getByRole("group", { name: new RegExp(`^${name}`, "u") });
   }
   step(name: string): Locator {
     return this.rail.getByRole("link", { name, exact: true });

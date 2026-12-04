@@ -153,7 +153,7 @@ function RuleRow({ rule, shared }: { rule: RuleView; shared: Shared }) {
 }
 
 /** "Suggested rules": what the team's repeated corrections turned into, to accept, edit, dismiss or remove. Sits above the stage cards of the How we work tab. */
-export function LearningSection({ project }: { project: string }) {
+export function LearningSection({ project, column = false }: { project: string; /** Inside a column of the How we work page: the heading is a step down and the review-comments setting sits last, folded. */ column?: boolean }) {
  const read = useLearning(project), how = useHowWeWork(project), query = useQueryClient(), identityFrozen = useIdentityFrozen(), frozenRef = useRef(false), [wrote, setWrote] = useState(false);
  // Rule 14: a suggested-rule write needs this list AND the identity read fresh. Kept facts after either failed re-read never grant it.
  const served = servedReadState(read), ownStale = served.data !== undefined && served.staleSince !== undefined;
@@ -175,14 +175,18 @@ export function LearningSection({ project }: { project: string }) {
  }
  const shared: Shared = { frozenRef, ownStale, project, stages, names, canDecide: data.canDecide, collecting: collecting !== undefined, confirmations, onConfirm: (id, confirmation) => setConfirmations(current => { const rest = { ...current };delete rest[id];return confirmation === undefined ? rest : { ...rest, [id]: confirmation }; }), onDone: done };
  const toggle = (key: "dismissed" | "rules", label: string) => <Button className="rv-learning-toggle" aria-expanded={show[key]} onClick={() => setShow(current => ({ ...current, [key]: !current[key] }))}>{label}</Button>;
+ const settings = <WriteRegion stale={ownStale}><LearningSettings project={project} settings={data.settings} canDecide={data.canDecide} skippedUnlinked={data.skippedUnlinked} frozenRef={frozenRef} /></WriteRegion>;
  return <section className="rv-learning" aria-label="Suggested rules">
   {ownStale && <StaleMark at={served.staleSince!} />}
-  <WriteRegion stale={ownStale}><LearningSettings project={project} settings={data.settings} canDecide={data.canDecide} skippedUnlinked={data.skippedUnlinked} frozenRef={frozenRef} /></WriteRegion>
-  <div className="rv-learning-head"><h2 id={SUGGESTED_RULES_ID} tabIndex={-1}>{headerText(open.length)}</h2><div className="rv-learning-links">{toggle("dismissed", dismissedToggle(data.dismissed.length))}{toggle("rules", addedToggle(data.rules.length))}</div></div>
+  {!column && settings}
+  {(!column || open.length > 0 || collecting !== undefined || data.dismissed.length > 0 || data.rules.length > 0) && <div className="rv-learning-head">
+   {(!column || open.length > 0 || collecting !== undefined) && (column ? <h3 id={SUGGESTED_RULES_ID} tabIndex={-1}>{headerText(open.length)}</h3> : <h2 id={SUGGESTED_RULES_ID} tabIndex={-1}>{headerText(open.length)}</h2>)}
+   <div className="rv-learning-links">{(!column || data.dismissed.length > 0) && toggle("dismissed", dismissedToggle(data.dismissed.length))}{(!column || data.rules.length > 0) && toggle("rules", addedToggle(data.rules.length))}</div></div>}
   {(notice !== undefined || (wrote && ownStale)) && <p role="status">{[notice, wrote && ownStale ? REFRESH_FAILED_TEXT : undefined].filter(part => part !== undefined).join(" ")}</p>}
-  {open.length === 0 ? collecting === undefined ? <p className="rv-muted">{T.EMPTY}</p> : <LearningCollecting corrections={collecting.corrections} /> : <ul className="rv-learning-cards" aria-label="Open suggestions">{open.map(item => <li key={item.id}><WriteRegion stale={ownStale}><SuggestionCard suggestion={item} shared={shared} /></WriteRegion></li>)}</ul>}
+  {open.length === 0 ? collecting === undefined ? (column ? null : <p className="rv-muted">{T.EMPTY}</p>) : <LearningCollecting corrections={collecting.corrections} /> : <ul className="rv-learning-cards" aria-label="Open suggestions">{open.map(item => <li key={item.id}><WriteRegion stale={ownStale}><SuggestionCard suggestion={item} shared={shared} /></WriteRegion></li>)}</ul>}
   {show.dismissed && <section aria-label={T.DISMISSED_LIST}>{data.dismissed.length === 0 ? <p className="rv-muted">Nothing has been dismissed.</p> : <ul className="rv-learning-list" aria-label={T.DISMISSED_LIST}>{data.dismissed.map(item => <DismissedRow key={item.id} item={item} shared={shared} />)}</ul>}{truncated.includes("dismissed") && <p className="rv-muted">{T.CUT_SHORT}</p>}</section>}
   {show.rules && <section aria-label={T.RULES_LIST}>{data.rules.length === 0 ? <p className="rv-muted">No rules have been added by suggestions.</p> : <ul className="rv-learning-list" aria-label={T.RULES_LIST}>{data.rules.map(item => <RuleRow key={item.id} rule={item} shared={shared} />)}</ul>}{truncated.includes("rules") && <p className="rv-muted">{T.CUT_SHORT}</p>}</section>}
+  {column && <details className="hww-fold"><summary>Suggestions from review comments</summary>{settings}</details>}
  </section>;
 }
 const YOUR_CHANGE_WENT_THROUGH = "Your change went through.";

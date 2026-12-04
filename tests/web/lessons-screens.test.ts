@@ -12,7 +12,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { InboxReader, batchTitle, citationWords, expiryWords, fromWords, resultWords, usageWords } from "../../packages/ui/src/api/learned.js";
-import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
+import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
 import { LessonsUsedCard } from "../../packages/ui/src/screens/session/LessonsUsedCard.js";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
@@ -86,9 +86,9 @@ const learnedAnswers = (options: { off?: boolean; mode?: Record<string, unknown>
 };
 it("shows the mode, the approved lessons with Code's counts, retire with a reason, and the retire requests", async () => {
   const sent: ApiRequest[] = [];
-  const f = mount(h(LearnedSection, { project: "web" }), learnedAnswers({ send: request => { sent.push(request);return request.method === "PUT" ? ok({ project: "web", mode: "auto", effective: "auto", lockedByCompany: false, canChange: true }) : ok({ project: "web", lessonId: "les_logs0001", status: "retired" }); } }), "/app/projects/web");
+  const f = mount(h(LearningBand, { project: "web" }), learnedAnswers({ send: request => { sent.push(request);return request.method === "PUT" ? ok({ project: "web", mode: "auto", effective: "auto", lockedByCompany: false, canChange: true }) : ok({ project: "web", lessonId: "les_logs0001", status: "retired" }); } }), "/app/projects/web");
   const section = await screen.findByTestId("learned");
-  expect(within(section).getByRole("heading", { name: "Learned" })).toBeTruthy();
+  expect(within(section).getByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();
   expect(await within(section).findByText("Loaded 14 times · 3 helpful · 1 not helpful · learned from 3 tasks")).toBeTruthy();
   expect(within(section).getByRole("button", { name: "Load more" })).toBeTruthy();
   const mode = within(section).getByRole("group", { name: "Learning" });
@@ -114,7 +114,7 @@ it("F4: the Asked-to-retire list hides Retire on its own failed re-read, shows t
   const sent: ApiRequest[] = [];
   let down = false;
   const answers = learnedAnswers({ send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001" }); } });
-  const f = mount(h(LearnedSection, { project: "web" }), request => down && request.path.endsWith("/lessons/retire-requests") ? { status: 503, body: { error: { code: "UNAVAILABLE", message: "Try later." } } } : answers(request));
+  const f = mount(h(LearningBand, { project: "web" }), request => down && request.path.endsWith("/lessons/retire-requests") ? { status: 503, body: { error: { code: "UNAVAILABLE", message: "Try later." } } } : answers(request));
   const section = await screen.findByTestId("learned");
   const requests = await within(section).findByTestId("retire-requests");
   expect(within(requests).getByRole("button", { name: "Retire lesson" })).toBeTruthy();
@@ -129,14 +129,11 @@ it("F4: the Asked-to-retire list hides Retire on its own failed re-read, shows t
   f.close();
 });
 it("shows proposed lessons with the expiry warning and a link to the inbox, and retired ones only in fixed words", async () => {
-  const f = mount(h(LearnedSection, { project: "web" }), learnedAnswers(), "/app/projects/web");
+  const f = mount(h(LearningBand, { project: "web" }), learnedAnswers(), "/app/projects/web");
   const section = await screen.findByTestId("learned");
-  fireEvent.mouseDown(within(section).getByRole("tab", { name: "Proposed" }), { button: 0 });
-  fireEvent.click(within(section).getByRole("tab", { name: "Proposed" }));
   expect(await within(section).findByText("Lapses in 3 hours if nobody decides")).toBeTruthy();
   expect(within(section).getByRole("link", { name: "your Work inbox" }).getAttribute("href")).toBe("/app/live?task=lessons%3Aweb");
-  fireEvent.mouseDown(within(section).getByRole("tab", { name: "Retired" }), { button: 0 });
-  fireEvent.click(within(section).getByRole("tab", { name: "Retired" }));
+  fireEvent.click(within(section).getByText("Retired and dropped lessons", { selector: "summary" }));
   expect(await within(section).findByText("Dropped: too narrow to be a rule")).toBeTruthy();
   expect(within(within(section).getByRole("list", { name: "Retired lessons" })).getByText("Retired")).toBeTruthy();
   expect(section.textContent).not.toContain("free text from a person");
@@ -144,7 +141,7 @@ it("shows proposed lessons with the expiry warning and a link to the inbox, and 
 });
 it("says Company locked, and offers Ask to retire to someone who cannot change or retire", async () => {
   const sent: ApiRequest[] = [];
-  const f = mount(h(LearnedSection, { project: "web" }), learnedAnswers({ canDecide: false, mode: { mode: "auto", effective: "suggest", lockedByCompany: true, canChange: false }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", requested: true }); } }), "/app/projects/web");
+  const f = mount(h(LearningBand, { project: "web" }), learnedAnswers({ canDecide: false, mode: { mode: "auto", effective: "suggest", lockedByCompany: true, canChange: false }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", requested: true }); } }), "/app/projects/web");
   const section = await screen.findByTestId("learned");
   expect((await within(section).findByTestId("company-locked")).textContent).toContain("The company's setting keeps this project at Suggest.");
   expect(within(section).getByTestId("learning-mode").textContent).toContain("Learning: Suggest.");
@@ -156,7 +153,7 @@ it("says Company locked, and offers Ask to retire to someone who cannot change o
   f.close();
 });
 it("shows a calm off state when Code says lessons are off", async () => {
-  const f = mount(h(LearnedSection, { project: "web" }), learnedAnswers({ off: true }), "/app/projects/web");
+  const f = mount(h(LearningBand, { project: "web" }), learnedAnswers({ off: true }), "/app/projects/web");
   const off = await screen.findByTestId("lessons-off");
   expect(off.textContent).toContain("Lessons are off.");
   expect(screen.queryByRole("alert")).toBeNull();

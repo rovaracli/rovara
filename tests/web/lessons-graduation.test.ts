@@ -14,7 +14,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { GraduationReader, SAME_CHOICE_WORDS, TARGET_BUTTON_WORDS, TARGET_WORDS, WAITING_WORDS, becameWords, bothPlacesWords, graduatedWords, needsWords, parsePaths, plainPath, provenWords, taskIdFrom, tidyUseWords, whereWords } from "../../packages/ui/src/api/graduation.js";
-import { LearnedSection } from "../../packages/ui/src/screens/project/LearnedSection.js";
+import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -52,7 +52,7 @@ function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
   const path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearnedSection, { project: "web" }) })) })) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearningBand, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, sends: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method !== "GET") };
 }
 const week = () => screen.findByTestId("this-week");
@@ -404,7 +404,6 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
   const sent: ApiRequest[] = [];
   const f = mount({ proposed: [CONFLICT, lesson("les_plain0001", { title: "No conflict here" }), lesson("les_nokeep001", { title: "Cannot keep", contradicts: "les_logs0001", canApprove: false })], approved: [OLDER],
     send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_new00001", otherId: "les_logs0001", cardPaths: ["tests/**"], otherPaths: ["src/**"], version: 1, status: "pending", needs: "second_person" }); } });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Proposed" }), { button: 0, ctrlKey: false });
   expect(await screen.findAllByRole("button", { name: /^Both, in different places:/u })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Both, in different places: Put tests in a tests folder" }));
   const form = await screen.findByRole("form", { name: "Both, in different places: Put tests in a tests folder" });
@@ -437,7 +436,6 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
 });
 it("names the older lesson plainly when it is not in view and shows Code's words when it refuses", async () => {
   const f = mount({ proposed: [CONFLICT], approved: [], send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "This lesson changed since you read it. Read it again and decide again." } } }) });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Proposed" }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("button", { name: /^Both, in different places:/u }));
   const form = await screen.findByRole("form", { name: /^Both, in different places:/u });
   expect(within(form).getByRole("textbox", { name: "Where the older lesson will apply from now on" })).toBeTruthy();
@@ -454,7 +452,7 @@ it("shows what a lesson became in the retired list instead of a plain Retired, a
     lesson("les_rule00001", { status: "retired", title: "R", became: { kind: "rule", ref: "rule_1", at: NOW - DAY } }), lesson("les_chk000001", { status: "retired", title: "C", became: { kind: "check", ref: "chk_0123456789abcdef", at: NOW } }),
     lesson("les_skill0001", { status: "retired", title: "S", became: { kind: "skill", ref: "s", at: 0 } }), lesson("les_other0001", { status: "retired", title: "O", became: { kind: "playbook" as never, ref: "p", at: NOW } }),
     lesson("les_plain0001", { status: "retired", title: "P", rejectedReason: "outdated" }) ] });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Retired" }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByText("Retired and dropped lessons", { selector: "summary" }));
   const items = await screen.findAllByTestId("lesson-became");
   expect(items.map(item => item.firstChild!.textContent)).toEqual(["Became a team rule", "Became a draft task to add a check", "Became a skill", "Made permanent"]);
   const plain = screen.getByRole("article", { name: "P" });
@@ -510,7 +508,7 @@ it("draws no team rules for a person who may not decide, nor when there are none
 // ---- What review found ----
 it("draws a retired lesson whose time no date can hold without a time, and never throws", async () => {
   const f = mount({ retired: [lesson("les_huge00001", { status: "retired", title: "H", became: { kind: "rule", ref: "r", at: 1e18 } })] });
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Retired" }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByText("Retired and dropped lessons", { selector: "summary" }));
   expect((await screen.findByTestId("lesson-became")).textContent).toBe("Became a team rule");
   f.close();
 });
