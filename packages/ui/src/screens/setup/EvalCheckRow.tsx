@@ -3,7 +3,6 @@
 // a person who may not sees what was chosen and no control. The row is not counted in the checklist's progress (Code computes that) and is absent while Code does not serve it.
 import { useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EVAL_CHECK_SENTENCES } from "@agentx/contracts/web";
 import { evalCheckAbsent, evalCheckKey, useEvalCheckApi, type EvalCheck, type EvalCheckProposal, type EvalCheckView } from "../../api/eval-check.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
@@ -34,6 +33,8 @@ export const EVAL_CHECK_ROW_WORDS = {
   retry: "Try again",
 } as const;
 const W = EVAL_CHECK_ROW_WORDS;
+/** The statuses of a refusal whose sentence is shown (the server passes Code's own sentence on for these only). */
+const SHOWN_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 409, 503]);
 
 const sameCheck = (left: EvalCheck, right: EvalCheck): boolean => left.name === right.name && left.source === right.source;
 
@@ -74,8 +75,8 @@ export function EvalCheckRow({ project, alone = false, bare = false }: { project
       query.setQueryData(evalCheckKey(project), answered);
       setSaved(true);
     } catch (caught) {
-      // Only the fixed words of this card reach the person; anything else is the one sentence above.
-      setError(caught instanceof ApiError && EVAL_CHECK_SENTENCES.has(caught.message) ? caught.message : W.sendError);
+      // The sentence of a refusal (Code's own, or Cloud's fixed words) is shown as it came; a 5xx fault, a client-made failure or an empty sentence is the one sentence above.
+      setError(caught instanceof ApiError && SHOWN_STATUSES.has(caught.status) && caught.code !== "INVALID_RESPONSE" && caught.message.trim() !== "" ? caught.message : W.sendError);
       if (caught instanceof ApiError && caught.status >= 400 && caught.status < 500) { ids.current.delete(key); void query.invalidateQueries({ queryKey: evalCheckKey(project) }); }
     } finally { sending.current = false; setBusy(false); }
   }

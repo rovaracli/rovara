@@ -19,13 +19,13 @@ describe("contract drift: text rules", () => {
   it("notes (advisory) an equality rule when Code rewords a refusal Cloud's selector matches exactly; the wiki sentences are no longer a rule at all", () => {
     const memberRules = TEXT_RULES.filter((rule) => rule.id === "member-refusal-words");
     const member = "packages/broker/src/aws/company-member-routes.ts";
-    const read = (own: string) => (file: string) => (file === member
-      ? `import { MEMBER_ONLY_OWNER } from "./company-member-contract.js";\nexport const OWN_MEMBERSHIP = ${JSON.stringify(own)};\nexport const OWNER_ONLY = MEMBER_ONLY_OWNER;\nexport const NOT_FOUND = "not found";\nexport const NO_PENDING_HANDOVER = "this person has no hand-over waiting to be finished";\nexport const HANDOVER_IN_PROGRESS = "this removal is still being made; try again in a few minutes";`
-      : file === "packages/broker/src/aws/company-member-contract.ts" ? `export const MEMBER_ONLY_OWNER = "only an owner can change or remove an owner";` : undefined);
-    expect(textDrifts(collectCodeText(read("you cannot change your own role or remove yourself here"), SOURCE, memberRules), memberRules)).toEqual([]);
-    const reworded = textDrifts(collectCodeText(read("you can not change your own role"), SOURCE, memberRules), memberRules);
+    const read = (pending: string) => (file: string) => (file === member
+      ? `export const NOT_FOUND = "not found";\nexport const NO_PENDING_HANDOVER = ${JSON.stringify(pending)};`
+      : undefined);
+    expect(textDrifts(collectCodeText(read("this person has no hand-over waiting to be finished"), SOURCE, memberRules), memberRules)).toEqual([]);
+    const reworded = textDrifts(collectCodeText(read("nobody has a hand-over waiting"), SOURCE, memberRules), memberRules);
     expect(reworded).toHaveLength(1);
-    expect(reworded[0]).toContain("member-refusal-words/own-membership");
+    expect(reworded[0]).toContain("member-refusal-words/no-pending-handover");
 
     // No rule asks Cloud to re-pin Code's wiki-build sentences or the upkeep consent words: a new Code sentence can never be a drift.
     expect(TEXT_RULES.map((rule) => rule.id)).toEqual(["member-refusal-words"]);
@@ -40,10 +40,10 @@ describe("contract drift: text rules", () => {
 
   it("Notes, naming the rule, when a Code refactor moves a constant out of the reader's reach, and when the pinned text lacks a value", () => {
     const gone = textDrifts(collectCodeText(() => undefined, SOURCE));
-    expect(gone.some((line) => line.includes("member-refusal-words/own-membership") && line.includes("could not be read"))).toBe(true);
+    expect(gone.some((line) => line.includes("member-refusal-words/no-pending-handover") && line.includes("could not be read"))).toBe(true);
     const pinned = readPinnedText();
-    const values = Object.fromEntries(Object.entries(pinned.values).filter(([key]) => !key.startsWith("member-refusal-words/own-membership")));
-    expect(textDrifts({ ...pinned, values }).filter((line) => line.includes("member-refusal-words/own-membership")).length).toBe(1);
+    const values = Object.fromEntries(Object.entries(pinned.values).filter(([key]) => !key.startsWith("member-refusal-words/no-pending-handover")));
+    expect(textDrifts({ ...pinned, values }).filter((line) => line.includes("member-refusal-words/no-pending-handover")).length).toBe(1);
   });
 
   it("every Cloud strict parser it covers is registered with a Code file and an expression, once", () => {

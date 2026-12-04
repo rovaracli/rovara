@@ -21,20 +21,18 @@
 //     company"). Cloud reads the project's settings as the person and writes back the same overrides with only that member changed, naming the
 //     revision it read; a revision that moved since the browser read it is refused before anything is written.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, isCompanyAdmin, refused, type CompanyCaller } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const AI_SPEND_WORDS = Object.freeze({
   notAdmin: "Only a company owner or admin can change the company's AI model.",
-  notOffered: "That model isn't offered to this company now. Pick one from the list.",
-  listUnreadable: "The AI models this company can use couldn't be read just now. Nothing was changed. Try again in a moment.",
   invalid: "Pick a model from the list.",
   notYet: "Choosing the company's AI model isn't available on this Rovara yet.",
   unavailable: "The company's AI model couldn't be read or saved just now. Try again.",
   projectNotFound: "project not found",
   projectNotAllowed: "Only this project's admins can change its spending limits.",
   projectInvalid: "The per-task limit must be an amount in dollars, like 5 or 12.50, up to 1,000,000. Or choose Same as company.",
-  projectAboveCompany: "That's above your company's per-task limit. Pick a lower amount.",
   projectStale: "This project's settings changed since you opened them. Refresh and try again.",
   projectUnavailable: "The project's spending limits couldn't be read or saved just now. Try again.",
 });
@@ -42,24 +40,18 @@ const W = AI_SPEND_WORDS;
 const answer = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
 export const AI_SPEND_ANSWERS = Object.freeze({
   notAdmin: answer(403, "FORBIDDEN", W.notAdmin),
-  notOffered: answer(400, "MODEL_NOT_OFFERED", W.notOffered),
-  listUnreadable: answer(503, "RUNTIME_UNAVAILABLE", W.listUnreadable),
   invalid: answer(400, "CONFIG_INVALID", W.invalid),
   notYet: answer(501, "NOT_ON_CODE_YET", W.notYet),
   unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
   projectNotFound: answer(404, "NOT_FOUND", W.projectNotFound),
   projectNotAllowed: answer(403, "FORBIDDEN", W.projectNotAllowed),
   projectInvalid: answer(400, "CONFIG_INVALID", W.projectInvalid),
-  projectAboveCompany: answer(403, "FORBIDDEN", W.projectAboveCompany),
   projectStale: answer(409, "CONFLICT", W.projectStale),
   projectUnavailable: answer(503, "RUNTIME_UNAVAILABLE", W.projectUnavailable),
 });
 const A = AI_SPEND_ANSWERS;
 
 /** Code's own sentences this module recognises (Code #835 company-engine-model-routes.ts, M4a project-settings.ts). Matched exactly; never shown. */
-const CODE_NOT_OFFERED = "That model isn't offered to this company now. Pick one from the list.";
-const CODE_LIST_UNAVAILABLE = "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment.";
-const CODE_ABOVE_COMPANY = "model_budget_usd: company limit cannot be crossed";
 
 export const ENGINE_MODEL_CODE_PATH = "/v1/dev/company/engine-model";
 const settingsPath = (project: string) => `/v1/dev/projects/${encodeURIComponent(project)}/settings`;
@@ -98,27 +90,27 @@ export function engineModelView(value: unknown): EngineModelAnswer | undefined {
   return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect };
 }
 
-const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);
-
 /** Code's refusal of the engine-model routes, in Cloud's fixed words. Code answers this path's 404 only when it doesn't serve it (no gateway, or not on Code yet): "not available yet". */
 export function engineModelRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  const said = errorOf(error);
   if (error.status === 404) return A.notYet;
+  // Code's own sentence for its 400/403/503 refusals (a model that is not offered, the model list could not be read) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return A.notAdmin;
-  if (error.status === 400) return said?.["message"] === CODE_NOT_OFFERED ? A.notOffered : A.invalid;
-  if (error.status === 503 && said?.["message"] === CODE_LIST_UNAVAILABLE) return A.listUnreadable;
+  if (error.status === 400) return A.invalid;
   return A.unavailable;
 }
 
 /** Code's refusal of the project settings routes, in Cloud's fixed words. Any 404 is "project not found", whoever asks. */
 export function projectSettingsRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  const said = errorOf(error);
   if (error.status === 404) return A.projectNotFound;
-  if (error.status === 403 && said?.["message"] === CODE_ABOVE_COMPANY) return A.projectAboveCompany;
-  if (error.status === 403) return A.projectNotAllowed;
+  // A 409 is a stale write: Cloud's fixed words and code (the page reloads on it). Code's own sentence for its 400/403/503 refusals (above the company's limit, not allowed, invalid) is shown as sent, with Code's status.
   if (error.status === 409) return A.projectStale;
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
+  if (error.status === 403) return A.projectNotAllowed;
   if (error.status === 400) return A.projectInvalid;
   return A.projectUnavailable;
 }

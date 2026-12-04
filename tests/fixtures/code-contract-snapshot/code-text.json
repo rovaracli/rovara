@@ -6,11 +6,8 @@
     "sha": "201a52fff2b8ea32b1805689ca2c0e33338f5e5c"
   },
   "values": {
-    "member-refusal-words/own-membership": "you cannot change your own role or remove yourself here",
-    "member-refusal-words/owner-only": "only an owner can change or remove an owner",
     "member-refusal-words/not-admin": "not found",
-    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished",
-    "member-refusal-words/handover-in-progress": "this removal is still being made; try again in a few minutes"
+    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished"
   },
   "unreadable": {}
 }

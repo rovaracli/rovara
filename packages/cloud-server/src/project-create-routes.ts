@@ -20,6 +20,7 @@
 // one place a future runner caps them) is not used on this path.
 import { createHash } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
+import { engineRefusal } from "./engine-text.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import type { CodeSession } from "./sessions.js";
@@ -37,17 +38,10 @@ export const REMEMBERED_CREATES_MAX = 50;
 export const REMEMBERED_BULK_MAX = 10;
 
 const refusal = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
-/** Code's fixed sentences, which Cloud shows as Code worded them (Code PR #837). */
-export const CODE_NOT_AVAILABLE = "one or more of these repositories is not available through your company's GitHub connection; nothing was created";
-export const CODE_UNREACHABLE = "GitHub could not be reached for these repositories just now; nothing was created, try again";
-/** Code's "a project named X already exists; choose another name": the one sentence that carries a name (the one the person gave, or the repository's). */
-const CODE_NAME_TAKEN = /^a project named [a-z][a-z0-9-]{0,62} already exists; choose another name$/u;
 
 /** Every answer these routes give other than success. */
 export const PICKER_WORDS = Object.freeze({
   notAdmin: refusal(403, "FORBIDDEN", "Only company owners and admins can create projects."),
-  notAvailable: refusal(400, "CONFIG_INVALID", CODE_NOT_AVAILABLE),
-  unreachable: refusal(503, "RUNTIME_UNAVAILABLE", CODE_UNREACHABLE),
   badBody: refusal(400, "CONFIG_INVALID", "Pick 1 to 32 different repositories, and give a project name only for one project."),
   badQuery: refusal(400, "CONFIG_INVALID", "That search isn't valid."),
   refused: refusal(400, "CONFIG_INVALID", "These repositories couldn't be used. Check them and try again."),
@@ -87,20 +81,14 @@ export function readCreateProjectsBody(body: unknown): CreateProjectsInput | und
 /** Whether a POST /projects body is the several-repository form (it names `repositories`, not `repository`). */
 export const isCreateProjectsBody = (body: unknown): boolean => plain(body) && Object.hasOwn(body, "repositories");
 
-function codeMessage(error: CodeError): string | undefined {
-  const failure = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
-  return typeof failure?.["message"] === "string" ? failure["message"] : undefined;
-}
-
-/** Code's refusal of a create or a picker read, as one of these fixed answers (or the one sentence that names a project's name). */
+/** Code's refusal of a create or a picker read, as Code's own sentence (shown as sent), else one of these fixed answers. */
 export function createRefusal(error: CodeError): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
+  // Code's own sentence for its 400/403/409/503 refusals (a repository not available through the GitHub connection, a name taken, GitHub unreachable) is shown as sent, with Code's status; a 403 stays a 403.
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (error.status === 403) return PICKER_WORDS.notAdmin;
-  const message = codeMessage(error);
-  if (error.status === 400 && message === CODE_NOT_AVAILABLE) return PICKER_WORDS.notAvailable;
-  if (error.status === 400 && message !== undefined && CODE_NAME_TAKEN.test(message)) return refusal(400, "CONFIG_INVALID", message);
   if (error.status === 400 || error.status === 409) return PICKER_WORDS.refused;
-  if (error.status === 503 && message === CODE_UNREACHABLE) return PICKER_WORDS.unreachable;
   return PICKER_WORDS.unavailable;
 }
 

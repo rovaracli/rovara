@@ -29,7 +29,7 @@
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
-import { ENGINE_CODE, ENGINE_WORD, engineText } from "./engine-text.js";
+import { ENGINE_WORD, engineRefusal, engineText } from "./engine-text.js";
 import { Unreadable, list, need, oneOf, plain, prose, rec, scope, text, when, whole } from "./wiki-routes.js";
 
 export const WIKI_SETUP_CODE_WORDS = Object.freeze({
@@ -103,11 +103,6 @@ export const WIKI_SETUP_ANSWERS = Object.freeze({
 });
 const A = WIKI_SETUP_ANSWERS;
 
-/**
- * The statuses of Code's refusals whose own sentence is shown. Kept as Cloud's own fixed words on purpose: a 404 (a project in another company, or one that is not there, must read the same: no sentence of Code's may tell
- * them apart), a 401 (a sign-in matter) and a 5xx other than 503 (it may carry an internal fault).
- */
-const PASS_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 409, 503]);
 /** Code's answer when it has no starter wired: not one of the sentences above, so it is named here and answered in Cloud's words. */
 const NOT_SET_UP = "building the wiki is not set up in this deployment";
 
@@ -132,8 +127,8 @@ export function wikiSetupRefusal(kind: Kind, error: CodeError): RouteAnswer {
   if (kind === "build" && error.status === 409 && code === "WORKSPACE_LIMIT") return A.workspaceLimit;
   // "Not set up in this deployment" is a state, not a refusal of the person: Code's 404 for it is answered 503 in Cloud's words so the page does not hide the row. This one sentence picks a STATUS only (a reworded sentence falls to Code's own words below, shown as sent).
   if (raw === NOT_SET_UP) return A.notSetUp;
-  const said = engineText(raw);
-  if (said !== undefined && code !== undefined && ENGINE_CODE.test(code) && PASS_STATUSES.has(error.status)) return answer(error.status, code, said);
+  const shown = engineRefusal(error);
+  if (shown !== undefined) return shown;
   if (kind === "upkeep") return error.status === 404 ? A.notFound : error.status === 400 ? A.invalid : error.status === 403 ? A.upkeepNotAllowed : A.upkeepUnavailable;
   if (error.status === 404) return A.notFound;
   if (error.status === 400) return A.invalid;

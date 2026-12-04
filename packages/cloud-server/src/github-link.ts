@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import { codeRefusal, isObject, sha256, type ConnectAnswer, connectRefusal } from "./connect-flow.js";
 import { GITHUB_CONNECT_TTL_MS, GITHUB_LINK_LANDING, githubConnectCookie, githubStateKey, sessionBinding } from "./github-connect.js";
+import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
 
 export { GITHUB_LINK_LANDING };
@@ -76,11 +77,12 @@ export function createGithubLink(deps: GithubLinkDeps) {
   /** Code's refusal in Cloud's fixed words, by status and code. */
   function refusalOf(error: CodeError, operation: "read" | "start" | "unlink"): ConnectAnswer {
     if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-    const { message } = codeRefusal(error.body);
     if (error.status === 401) return connectRefusal(401, "AUTH_REQUIRED", GITHUB_LINK_WORDS.signedOut);
-    if (error.status === 403) return connectRefusal(403, "FORBIDDEN", GITHUB_LINK_WORDS.startAgain);
+    // Code's own sentence for its 403/503 refusals is shown as sent, with Code's status; a 403 stays a 403.
+    const shown = engineRefusal(error);
+    if (error.status === 403) return shown ?? connectRefusal(403, "FORBIDDEN", GITHUB_LINK_WORDS.startAgain);
     if (NO_CODE_YET(error.status)) return connectRefusal(501, "NOT_ON_CODE_YET", GITHUB_LINK_WORDS.notAvailable);
-    if (error.status === 503 && operation === "start" && message === GITHUB_LINK_WORDS.notSetUp) return connectRefusal(503, "RUNTIME_UNAVAILABLE", GITHUB_LINK_WORDS.notSetUp);
+    if (shown !== undefined) return shown;
     return connectRefusal(503, "RUNTIME_UNAVAILABLE", operation === "read" ? GITHUB_LINK_WORDS.readUnavailable : operation === "unlink" ? GITHUB_LINK_WORDS.unlinkUnavailable : GITHUB_LINK_WORDS.unavailable);
   }
 

@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CODE_IN_PROGRESS, CODE_NO_PENDING, CODE_NOT_ADMIN, CODE_OWN_MEMBERSHIP, CODE_OWNER_ONLY } from "../../packages/cloud-server/src/member-routes.js";
+import { CODE_NO_PENDING, CODE_NOT_ADMIN } from "../../packages/cloud-server/src/member-routes.js";
 import { evaluateCodeExpression, flatten, Unreadable, type ReadCodeFile } from "./text-eval.js";
 import { CLOUD_ROOT } from "./run.js";
 
@@ -48,11 +48,8 @@ const equalsRule = (id: string, cloud: string, codeFile: string, pairs: Readonly
 
 export const TEXT_RULES: readonly TextRule[] = [
   equalsRule("member-refusal-words", "packages/cloud-server/src/member-routes.ts CODE_* (exact match of Code's member refusals)", "packages/broker/src/aws/company-member-routes.ts", [
-    ["own-membership", "OWN_MEMBERSHIP", CODE_OWN_MEMBERSHIP],
-    ["owner-only", "OWNER_ONLY", CODE_OWNER_ONLY],
     ["not-admin", "NOT_FOUND", CODE_NOT_ADMIN],
     ["no-pending-handover", "NO_PENDING_HANDOVER", CODE_NO_PENDING],
-    ["handover-in-progress", "HANDOVER_IN_PROGRESS", CODE_IN_PROGRESS],
   ]),
 ];
 

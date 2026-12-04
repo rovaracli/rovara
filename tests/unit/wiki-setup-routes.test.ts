@@ -518,13 +518,16 @@ const putCalls = (w: ReturnType<typeof setUp>) => w.codeCalls().filter((call) =>
 
 describe("the setup choice needs no step-up (L4-P3; owner DEC 254zzz73)", () => {
   const SIGN_IN = "Rovara's automatic runs are allowed right after you confirm it's you on the sign-in page: a tool that holds an API token cannot allow them. Confirm it's you, then try again within a few minutes.";
-  it("a 403 from Code on the setup PUT (whatever its code) shows Code's own sentence as sent", async () => {
-    for (const code of ["REAUTH_REQUIRED", "FORBIDDEN"]) {
-      for (const words of [SIGN_IN, "Code's other 403 sentence."]) {
-        const w = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, code, words) : undefined));
-        const res = await w.send("PUT", P("payments", "upkeep"), await w.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
-        expect(res.body.error).toEqual({ code, message: words });
-      }
+  it("a 403 from Code on the setup PUT shows Code's own sentence as sent; a step-up code is never passed on (Cloud's words answer)", async () => {
+    for (const words of [SIGN_IN, "Code's other 403 sentence."]) {
+      const w = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, "FORBIDDEN", words) : undefined));
+      const res = await w.send("PUT", P("payments", "upkeep"), await w.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
+      expect(res.body.error).toEqual({ code: "FORBIDDEN", message: words });
+      const stepUp = setUp((call) => (call.path.endsWith("/upkeep") && call.method === "PUT" ? err(403, "REAUTH_REQUIRED", words) : undefined));
+      const refused = await stepUp.send("PUT", P("payments", "upkeep"), await stepUp.as("ada-token"), { requestId: RID, on: true, allowSystemRuns: true });
+      expect(refused.status).toBe(403);
+      expect(refused.body.error?.code).toBe("FORBIDDEN");
+      expect(refused.body.error?.message).not.toBe(words);
     }
   });
 });

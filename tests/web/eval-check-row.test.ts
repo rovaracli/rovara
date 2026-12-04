@@ -103,7 +103,7 @@ describe("the row", () => {
 
   it("a second press while the first is still going sends nothing more; a retry after a failure repeats the SAME request id", async () => {
     let attempts = 0;
-    const f = mount({ put: () => { attempts += 1; return attempts === 1 ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } : { status: 200, body: view({ confirmed: { name: "evals", source: ACTIONS } }) }; } });
+    const f = mount({ put: () => { attempts += 1; return attempts === 1 ? { status: 500, body: { error: { code: "INTERNAL", message: "x" } } } : { status: 200, body: view({ confirmed: { name: "evals", source: ACTIONS } }) }; } });
     const r = await row();
     const button = within(r).getAllByRole("button", { name: W.use })[0]!;
     fireEvent.click(button); fireEvent.click(button);
@@ -116,10 +116,10 @@ describe("the row", () => {
     f.close();
   });
 
-  it("a refusal shows only Rovara's fixed sentence, never other text of the server's", async () => {
-    const f = mount({ put: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only company owners and admins, or this project's admins, can choose the eval check." } } }) });
+  it("a refusal shows the sentence the server sent (Code's own words, whatever they say); a 5xx or a refusal with no sentence shows the one fixed sentence", async () => {
+    const f = mount({ put: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "A sentence only a newer Code knows." } } }) });
     fireEvent.click(within(await row()).getAllByRole("button", { name: W.use })[0]!);
-    await waitFor(() => expect(screen.getByTestId("eval-check-error").textContent).toContain("can choose the eval check"));
+    await waitFor(() => expect(screen.getByTestId("eval-check-error").textContent).toBe("A sentence only a newer Code knows."));
     f.close(); cleanup();
     const g = mount({ put: () => ({ status: 500, body: { error: { code: "INTERNAL", message: "SECRET-SERVER-DETAIL" } } }) });
     fireEvent.click(within(await row()).getAllByRole("button", { name: W.use })[0]!);
