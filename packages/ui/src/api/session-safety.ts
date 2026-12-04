@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppMeResponseReaderSchema } from "@agentx/contracts/web";
 import type { AppHost } from "../host.js";
 import { createApiClient, type SendResult } from "./client.js";
+import { tolerantReader } from "./tolerant-reader.js";
 import { ApiError } from "./errors.js";
 import { isCsrfFailure } from "../safe-action.js";
 import { useTaskActionVersion } from "./task-action.js";
@@ -23,6 +24,7 @@ function put(host: AppHost, key: string, value: unknown, required: boolean) {
  catch { if (required) throw new ApiError(0, "PERSISTENCE_UNAVAILABLE", "This action can't be made safely in this browser. Browser storage is unavailable."); }
  notify(host);
 }
+const TolerantMe = tolerantReader(AppMeResponseReaderSchema);
 const identityReads = new WeakMap<AppHost, Promise<SessionIdentity>>();
 export function readSessionIdentity(host: AppHost): Promise<SessionIdentity> {
  const pending = identityReads.get(host);if (pending !== undefined) return pending;
@@ -31,7 +33,7 @@ export function readSessionIdentity(host: AppHost): Promise<SessionIdentity> {
 async function fetchIdentity(host: AppHost): Promise<SessionIdentity> {
  const state = store(host), issue = ++state.identityIssue;
  try {
-  const me = await createApiClient(host).get("/v1/app/me", AppMeResponseReaderSchema, undefined, { retry: "never" });
+  const me = await createApiClient(host).get("/v1/app/me", TolerantMe, undefined, { retry: "never" });
   if (issue !== state.identityIssue) throw new ApiError(0, "IDENTITY_CHANGED", "Identity changed. Check this page again.");
   const identity = { companyId: me.org.orgId, personId: me.developer.id };
   if (!identity.companyId || !identity.personId) throw new Error("Identity unavailable");
@@ -82,6 +84,8 @@ export function finishSessionRead(host: AppHost, scope: string, issue: number, e
  }
  saveFence(host, scope, { issued: current.issued, write: current.write });
 }
+/** True while the read that took `issue` is still the newest one and no write has been marked since: an overlapping caller may share its answer instead of starting (and so superseding) another read. */
+export function isLatestSessionRead(host: AppHost, scope: string, issue: number): boolean { const current = fence(host, scope);return current.issued === issue && issue > current.write; }
 export function sessionReadFailure(host: AppHost, scope: string) { return fence(host, scope).failure; }
 export const isSessionCsrf = (error: unknown): boolean => isCsrfFailure(error);
 // Only these route refusals are known to mean no request was accepted. 408/429/5xx and unknown codes remain locked.
@@ -101,8 +105,10 @@ export function quietRetry(failureCount: number, error: Error): boolean {
  if (error.status === 0) return true;
  return error.status >= 500 && error.status !== 501 || error.status === 408 || error.status === 429;
 }
-export function useSessionIdentity(host: AppHost, enabled = true) {
- const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: 0, refetchOnMount: "always" });
+/** Who you are changes rarely, and a change shows as a refusal on the reads: a page that only watches (the live stream) asks again only after this long. Components that open a composer still read it fresh on every mount. */
+export const IDENTITY_STALE_MS = 30_000;
+export function useSessionIdentity(host: AppHost, enabled = true, staleMs = 0) {
+ const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: staleMs, refetchOnMount: staleMs > 0 ? true : "always" });
  const snapshot = () => store(host).identity === undefined ? "" : identityKey(store(host).identity!);
  const value = useSyncExternalStore(listener => { store(host).listeners.add(listener);return () => { store(host).listeners.delete(listener); }; }, snapshot, snapshot);
  return { ...read, data: read.isError || value === "" ? undefined : store(host).identity };

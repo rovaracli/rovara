@@ -10,7 +10,7 @@ import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
 import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
-import { useSessionIdentity } from "../../../api/session-safety.js";
+import { IDENTITY_STALE_MS, useSessionIdentity } from "../../../api/session-safety.js";
 import { steerLookup, type SteerLookup } from "./steer-lines.js";
 import { hasPrFeedback } from "../../../api/pr-feedback.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
@@ -18,6 +18,7 @@ import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
 import { CodeSessionRedirect } from "./CodeSessionRedirect.js";
 import { Button } from "../../../design/Button.js";
 import { DecisionCard } from "../../../design/DecisionCard.js";
+import { useDropDecisionFocus, useFocusedDecisionId } from "../../../design/decision-focus.js";
 import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../../design/VisibleText.js";
 import { ConfirmationDialogScope } from "../../../design/ConfirmationDialog.js";
@@ -61,6 +62,9 @@ const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
 /** While the agent works, how often the stream asks for new lines in case a live notice is missed, and how often the session itself is read again. */
 export const STREAM_POLL_MS = 4_000;
 export const SESSION_POLL_MS = 15_000;
+/** The same asks while the live connection is up: a missed notice is then rare, so the page asks less often. */
+export const STREAM_LIVE_POLL_MS = 10_000;
+export const SESSION_LIVE_POLL_MS = 30_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 const WORKING = new Set(["starting", "running"]);
@@ -79,70 +83,80 @@ export function SessionStreamScreen() {
 export const detailsHref = (pathname: string) => pathname + "?view=details";
 
 function SessionStream({ id }: { id: string }) {
- const host = useAppHost(), query = useQueryClient(), visible = usePageVisible(), identity = useSessionIdentity(host), details = detailsHref(useLocation().pathname);
+ const host = useAppHost(), query = useQueryClient(), visible = usePageVisible(), identity = useSessionIdentity(host, true, IDENTITY_STALE_MS), details = detailsHref(useLocation().pathname);
  const scope = identity.data === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, id);
- const read = useSession(id, true, scope), session = read.isError ? undefined : read.data, ready = session !== undefined;
+ const read = useSession(id, true, scope, IDENTITY_STALE_MS), session = read.isError ? undefined : read.data;
+ // The last good read stays on screen, for display only, while a refresh of the task or of who you are fails: the full error block is for a page that was never read. `session` (what every control goes by) is empty meanwhile.
+ const who = identity.data === undefined ? undefined : identity.data.companyId + "/" + identity.data.personId, [lastGood, setLastGood] = useState<{ who: string | undefined; session: ReadSession }>();
+ if (session !== undefined && lastGood?.session !== session) setLastGood({ who, session });
+ const kept = session !== undefined ? undefined : read.retained ?? (who === undefined || lastGood?.who === who ? lastGood?.session : undefined), view = session ?? kept, ready = view !== undefined;
+ const drop = useDropDecisionFocus(), focusedCard = useFocusedDecisionId();
  const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
  const steers = useMemo(() => steerLookup(timeline.messages, identity.data?.personId), [timeline.messages, identity.data]);
  const [connection, setConnection] = useState("connecting"), [decided, setDecided] = useState<DecidedWhile>();
- const activity = useSessionActivity(id, visible && ready), [panel, setPanel] = useRailPanel();
+ const activity = useSessionActivity(id, visible && ready, connection === "online"), [panel, setPanel] = useRailPanel();
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const wide = useMediaQuery("(min-width: 1180px)", false, { getInitialValueInEffect: false });
- const active = session !== undefined && ACTIVE.has(session.status);
- useEffect(() => { if (session?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(session.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, session?.title]);
+ const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
+ useEffect(() => { if (view?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(view.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
  // A live notice can be missed: while the agent works and the page is in view, new lines and the session are asked for again now and then.
  useEffect(() => {
   if (!visible || !active) return;
-  const lines = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }, STREAM_POLL_MS);
-  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true });void query.invalidateQueries({ queryKey: ["decisions"] }); }, SESSION_POLL_MS);
+  // A read already in flight is not cancelled by these asks (that restarted a slow read each time): the new ask joins it.
+  const again = { cancelRefetch: false };
+  const lines = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id, "events"] }, again); }, online ? STREAM_LIVE_POLL_MS : STREAM_POLL_MS);
+  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true }, again);void query.invalidateQueries({ queryKey: ["decisions"] }, again); }, online ? SESSION_LIVE_POLL_MS : SESSION_POLL_MS);
   return () => { clearInterval(lines);clearInterval(whole); };
- }, [visible, active, id, query]);
+ }, [visible, active, online, id, query]);
+ // `?decision=<card>` names a card to look at; once that card is no longer waiting (decided, or gone), the address stops naming it.
+ useEffect(() => { if (focusedCard === undefined || !decisions.isSuccess || decisions.isFetching) return;if (!decisions.data.some(entry => entry.card.id === focusedCard && entry.card.status === "pending")) drop(); }, [focusedCard, decisions.isSuccess, decisions.isFetching, decisions.data, drop]);
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
  const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
- if (read.isPending) return <section className="rv-stream" data-testid="session-loading"><h1 tabIndex={-1}>{read.retained?.title === undefined ? "Session" : <VisibleText text={read.retained.title} />}</h1>
+ if (read.isPending && view === undefined) return <section className="rv-stream" data-testid="session-loading"><h1 tabIndex={-1}>{read.retained?.title === undefined ? "Session" : <VisibleText text={read.retained.title} />}</h1>
   <Text size="sm" c="dimmed" role="status">Loading this session. The task, its steps and what needs you appear in a moment.</Text>
   <Stack gap="xs" role="progressbar" aria-label="Loading the session"><MantineSkeleton height={18} width="45%" radius="sm" /><MantineSkeleton height={12} width="70%" radius="sm" /><MantineSkeleton height={120} radius="md" /></Stack></section>;
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
- if (session === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
+ if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
- const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
- const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
- const ending = taskEnding(session.status, task);
+ const task = workspaceTask(view), actionsOf = session?.you.actions ?? [], nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const card = session === undefined || task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
+ const ending = taskEnding(view.status, task);
  // A task that waits in its person's line (Code 1.21) is "waiting" with a place in line; any other waiting status has none.
- const queued = session.status === "waiting" ? task?.queue : undefined;
+ const queued = view.status === "waiting" ? task?.queue : undefined;
  const controls = <Group gap="xs">
-  <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
+  <SessionControls key={id} id={id} agent={view.agent?.name ?? "The agent"} actions={actionsOf} following={view.you.following} where={view.where} status={view.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
-  <StreamHeader session={session} controls={controls} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={session.stoppedBy === "limit"} />
-  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
-  {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
-  {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
+  <StreamHeader session={view} controls={controls} />
+  <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
+  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={actionsOf.includes("stop")} mine={view.you.owner} />}
+  {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
+  {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} limit={limitStopOf(session, madeChangesProofOrPullRequest(task))} />}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
    <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
     pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
     <ScrollArea.Autosize mah={wide ? "calc(100dvh - 48px)" : undefined} scrollbars="y" type="auto">
-     <SessionRail steers={steers} session={session} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
+     <SessionRail steers={steers} session={view} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
     </ScrollArea.Autosize>
    </Box>
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
+    {session === undefined && <p className="rv-muted rv-stream-connection" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch(); }}>Check again</Button></p>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-    <StreamLog session={session} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    <StreamLog session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     <div className="rv-stream-dock" data-testid="session-dock">
      {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
      <h2 className="rv-visually-hidden">What needs you</h2>
-     <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />
+     {session !== undefined && <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />}
     </div>
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>

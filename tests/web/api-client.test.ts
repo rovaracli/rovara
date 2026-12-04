@@ -254,7 +254,7 @@ it("never logs dynamic record keys or response values in schema diagnostics", as
  const f = fakeHost(async () => ({ status: 200, body: { privateValue: "response-value-canary" } }));
  const schema = { parse(): never { throw Object.assign(new Error("Invalid response"), { issues: [{ path: ["private_customer_key"] }, { path: ["project", "another_private_key"] }, { path: ["budget", "name"] }] }); } };
  await expect(createApiClient(f.host).get("/v1/app/home", schema)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
- expect(warning).toHaveBeenCalledWith("cloud.response_shape_failure", { fields: ["project", "budget"] });
+ expect(warning).toHaveBeenCalledWith("cloud.response_shape_failure", { fields: ["project", "budget"], paths: ["*", "project.*", "budget.name"] });
  expect(JSON.stringify(warning.mock.calls)).not.toMatch(/private|canary/);
 });
 for (const current of ["main-old.js", undefined]) it(`keeps an invalid overview retryable when the shell has no newer app (${String(current)})`, async () => {
