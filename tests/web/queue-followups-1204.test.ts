@@ -30,8 +30,10 @@ const sessionId = (n: number): string => "ses_bbbbbbbbbbbbbbbbbb" + letters(n);
 const running = (n: number) => liveFixture({ sessionId: sessionId(n), title: `Running task ${String(n)}`, status: "running", statusWords: "Running", actions: ["watch", "stop"] });
 const waiting = (n: number) => liveFixture({ sessionId: sessionId(100 + n), title: `Waiting task ${String(n)}`, status: "waiting", statusWords: "Queued", queuePosition: n, actions: ["watch", "stop"] });
 
-function mountProject(going: number, line: number) {
-  const body = projectFixture({ running: [...Array.from({ length: going }, (_, i) => running(i + 1)), ...Array.from({ length: line }, (_, i) => waiting(i + 1))] });
+const needsPerson = (n: number) => liveFixture({ sessionId: sessionId(200 + n), title: `Blocked task ${String(n)}`, status: "needs_person", statusWords: "Waiting for you", step: "Needs a person", actions: ["watch", "comment", "close"] });
+
+function mountProject(going: number, line: number, blocked = 0) {
+  const body = projectFixture({ running: [...Array.from({ length: going }, (_, i) => running(i + 1)), ...Array.from({ length: blocked }, (_, i) => needsPerson(i + 1)), ...Array.from({ length: line }, (_, i) => waiting(i + 1))] });
   const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() } : request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } } : request.path.endsWith("/start-preview") ? { status: 200, body: { state: "disabled" } } : { status: 200, body });
   const query = createQueryClient(), ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) })) }) }) }) }));
   return { close() { ui.unmount();query.clear(); } };
@@ -66,6 +68,20 @@ it("a group of more than six shows the first six and Show all N, opens in place,
   fireEvent.click(waiting8);
   expect(cards("tasks-waiting").map(card => within(card).getByRole("heading").textContent)).toEqual(Array.from({ length: 8 }, (_, i) => `Waiting task ${String(i + 1)}`));
   view.close();
+});
+
+it("a task that needs a person is listed under Needs a person, never under Running (G1204-80)", async () => {
+  const view = mountProject(1, 0, 2);
+  await screen.findByTestId("tasks-needs-person");
+  expect(cards("tasks-running").map(card => within(card).getByRole("heading").textContent)).toEqual(["Running task 1"]);
+  expect(cards("tasks-needs-person").map(card => within(card).getByRole("heading").textContent)).toEqual(["Blocked task 1", "Blocked task 2"]);
+  expect(within(screen.getByTestId("tasks-needs-person")).getAllByText("Needs a person").length).toBeGreaterThan(0);
+  view.close();
+  // With nothing running, the blocked tasks stand alone and no empty Running group is drawn.
+  const only = mountProject(0, 0, 1);
+  await screen.findByTestId("tasks-needs-person");
+  expect(screen.queryByTestId("tasks-running")).toBeNull();
+  only.close();
 });
 
 it("six or fewer tasks in a group have no button at all, and seven has one", async () => {
