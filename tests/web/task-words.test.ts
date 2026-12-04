@@ -25,7 +25,7 @@ const REASONS = Object.values(WORKFLOW_BLOCK_REASONS);
 const REVISE = WORKFLOW_BLOCK_REASONS.liveSteerReapprovalRevise, STALE = WORKFLOW_BLOCK_REASONS.checkRetryStale;
 const SLACKY = /slack|thread/iu;
 
-it("keeps Code's words exactly for a task that has a Slack thread (golden)", () => {
+it("keeps Code's words exactly, bar the old product name, for a task that has a Slack thread (golden)", () => {
   for (const reason of REASONS) expect(taskWords(reason, true)).toBe(rovaraWords(reason));
   expect(taskWords(REVISE, true)).toContain("(in the task's Slack thread or on the task page)");
   expect(taskWords(STALE, true)).toBe("This check run no longer matches the task's current step. Use the latest update in the thread.");

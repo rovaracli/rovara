@@ -12,6 +12,7 @@ import { useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
 import { useHome, type ReadHomeCard } from "../../api/home.js";
 import { needsYouOf } from "../../api/needs-you.js";
 import { plainEngineText } from "../../text/engine-words.js";
+import { rovaraWords } from "../../text/rovara-words.js";
 import { servedReadState } from "../../api/served-read.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
@@ -53,7 +54,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  // The same list Home and the sidebar badge count (api/needs-you.ts): Code's own Home cards about something that is not one of these tasks, and the cards Code's Home counted but did not send, are part of "Needs you" too.
  const unified = useMemo(() => needsYouOf({ tasks: keptTasks.data ?? [], decisions: keptDecisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0, batches, now: new Date() }), [keptTasks.data, keptDecisions.data, home.data, home.isError, batches]);
  const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 && checklistProgress(servedReadState(read).data!).next !== undefined ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
- const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? row.task.workflow?.blockReason ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
+ const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? (row.task.workflow?.blockReason === undefined ? undefined : rovaraWords(row.task.workflow.blockReason)) ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
 
  const many = new Set(rows.map(row => row.project)).size > 1;
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : needs).map(toItem);
