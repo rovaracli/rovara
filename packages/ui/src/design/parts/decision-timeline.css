@@ -43,6 +43,7 @@
 .rv-decision-scene-plan>.rv-decision-frame-body{gap:var(--rv-space-4)}
 .rv-decision-frame.rv-decision-scene-plan>.rv-decision-frame-header>.rv-decision-frame-title{font:600 var(--rv-font-xl)/1.3 var(--rv-font-ui)}
 .rv-task-timeline>li[data-state=needs_you]>.rv-task-timeline-marker{color:var(--rv-status-needs-you);background:var(--rv-status-needs-you-bg)}
+.rv-task-timeline>li[data-state=waiting]>.rv-task-timeline-marker{color:var(--rv-text-muted);background:var(--rv-bg-sunken)}
 .rv-task-timeline>li[data-state=attention]>.rv-task-timeline-marker{color:var(--rv-status-failed);background:var(--rv-status-failed-bg)}
 .rv-task-timeline>li[data-state=needs_you] .rv-task-timeline-elapsed{color:var(--rv-status-needs-you)}
 .rv-task-timeline-content>.rv-task-timeline-detail{margin:var(--rv-space-1) 0 0}

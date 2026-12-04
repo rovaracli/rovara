@@ -255,6 +255,8 @@ export function workPlan(raw: unknown): Record<string, unknown> {
     taskId: text(plan["taskId"], 80), document: text(plan["document"], 40), version: num(plan["version"]), approved: bool(plan["approved"]), current: bool(plan["current"]),
     summary: content === undefined && summary === undefined ? undefined : some({ headline: content === undefined ? undefined : text(content["title"], 300), checks: checks ?? [] }),
     requirements,
+    // What the plan says it leaves alone ("Not changing"), one sentence each, so the plan panels can show it beside the claims.
+    notChanging: ((items) => (items.length === 0 ? undefined : items))(content === undefined ? [] : list(content["notChanging"], 20).flatMap((item) => { const words = text(item, 300); return words === undefined ? [] : [words]; })),
     questions: content === undefined ? undefined : list(content["decisions"], 20).filter(isRecord).flatMap((decision) => {
       const questionId = planId(decision["id"]), question = text(decision["question"], 300);
       if (questionId === undefined || question === undefined) return [];

@@ -24,14 +24,14 @@ export function DetailsToggle({ label = "Details", children }: { label?: string;
 const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1_000 ? `${String(Math.round(ms))} ms` : `${(ms / 1_000).toFixed(1)} s`);
 
 /** One tool call as a person reads it: a plain line (what it did, and how long or whether it failed, with a failure's own words under it), with its arguments and result behind Details. */
-export function ToolCallLine({ item, retried = false, stepFailed = false }: { item: Extract<SessionActivityItem, { kind: "tool" }>; retried?: boolean; stepFailed?: boolean }) {
+export function ToolCallLine({ item, retried = false, stepFailed = false, times = 1 }: { item: Extract<SessionActivityItem, { kind: "tool" }>; retried?: boolean; stepFailed?: boolean; /** How many times the same slip (a tool that is not available, a call that was not accepted) happened in this step: the one line says so. */ times?: number }) {
  const repos = useContext(RepoNamesContext);
  // An exploration miss (nothing there), a failed try the agent later repeated successfully, or a misused tool (a name that does not exist here, arguments the tool did not accept) is not a task error: it reads grey and says what it was, with its text still there.
  // A misused tool in a step that itself failed stays as a failure.
  const miss = item.status === "failed" && item.result !== undefined && isNotFoundMiss(item.name, item.result);
  const misuse = item.status === "failed" && item.result !== undefined && !stepFailed ? toolMisuse(item.result) : undefined, muted = miss || misuse !== undefined || (item.status === "failed" && retried);
  const status = item.status === "failed" ? (miss ? "Not found" : misuse !== undefined ? "Not used" : retried ? "Failed, then retried" : "Failed") : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
- const internal = item.status === "failed" && item.result !== undefined ? internalFailureWords(item.result) ?? (misuse === undefined ? undefined : TOOL_MISUSE_WORDS[misuse]) : undefined;
+ const slip = item.status === "failed" && item.result !== undefined ? internalFailureWords(item.result) ?? (misuse === undefined ? undefined : TOOL_MISUSE_WORDS[misuse]) : undefined, internal = slip !== undefined && misuse !== undefined && times > 1 ? slip + " (" + String(times) + " times)" : slip;
  const hasDetails = item.args !== "" || (item.result !== undefined && item.result !== "");
  return <Stack gap={2}>
   <Group gap="xs" wrap="wrap" align="baseline">

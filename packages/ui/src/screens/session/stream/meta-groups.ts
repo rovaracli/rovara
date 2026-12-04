@@ -24,7 +24,7 @@ export const metaHeader = (count: number): string => "Behind the scenes (" + Str
  * The activity with its repeated labels folded: a stage that has two or more meta items (instructions, technical notes) keeps them under one header placed where the first one was, and a step
  * header that says what the one before it said ("Working on the task · done" again) is left out, since it is the same stage going on. A lone meta item stays as it was.
  */
-export function groupActivity(items: readonly SessionActivityItem[], critics: ReadonlySet<string>, steers?: SteerLookup): ActivityEntry[] {
+export function groupActivity(items: readonly SessionActivityItem[], critics: ReadonlySet<string>, steers?: SteerLookup, foldMeta = true): ActivityEntry[] {
  const metaOf = new Map<string, MetaItem[]>();
  for (const item of items) if (isMetaItem(item, critics.has(item.operationId), steers)) metaOf.set(item.operationId, [...(metaOf.get(item.operationId) ?? []), item]);
  const entries: ActivityEntry[] = [], placed = new Set<string>(), stale = staleStepItems(items);
@@ -33,7 +33,7 @@ export function groupActivity(items: readonly SessionActivityItem[], critics: Re
   if (stale.has(item)) continue;
   if (isMetaItem(item, critics.has(item.operationId), steers)) {
    const all = metaOf.get(item.operationId)!;
-   if (all.length < 2) entries.push({ kind: "item", item });
+   if (all.length < 2 || !foldMeta) entries.push({ kind: "item", item });
    else if (!placed.has(item.operationId)) { placed.add(item.operationId);entries.push({ kind: "meta", operationId: item.operationId, items: all }); }
    continue;
   }

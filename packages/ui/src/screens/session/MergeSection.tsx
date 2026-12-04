@@ -23,7 +23,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { isGithubUrl, safeExternalUrl } from "../../text/links.js";
 import { workspaceTask, type ReadTask } from "./workspace-types.js";
 import type { ReadSession } from "./SessionHeader.js";
-import { branchFact, changedSince, checksFact, lockOf, pressBound, pullKey, pullRowsOf, reviewFact, shortSha, shownOf, taskBasisOf, type PullRow, type Shown } from "./merge-facts.js";
+import { APPROVAL_WAIT_WORDS, approvalWaitOf, branchFact, changedSince, checksFact, lockOf, pressBound, pullKey, pullRowsOf, reviewFact, shortSha, shownOf, taskBasisOf, type PullRow, type Shown } from "./merge-facts.js";
 import { Clock, Facts, MergeChip, Sha, ThreeParts } from "./merge-parts.js";
 import { ConflictAsk } from "./ConflictAsk.js";
 import { BranchStatusLine } from "./BranchStatusLine.js";
@@ -340,12 +340,15 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const waiting = saved !== undefined && !recorded && !merged;
  const kind = waiting ? "accepted" : everyMerged ? "merged" : active !== undefined ? "unknown" : storageLock !== undefined && mayPress ? "storage" : partial ? "partial" : moved ? "changed" : readFailed ? "read_failed" : view?.mayMerge === true ? (view.ready ? "ready" : "not_ready") : merge === undefined ? "github" : merge.ready ? "github_ready" : "github_not_ready";
  const setChip = useRegisterTaskChip();
- useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind]);
+ 
  // Every open pull request is a draft: that alone locks Merge (nothing is blocked), so the page says so instead of talking of blocked results.
  const draftOnly = openRows.length > 0 && openRows.every(row => row.tracked?.draft === true);
  // The task is past its checks and reviews (the pull request step has begun) and nothing on the pull request is failing, waiting or asking for changes: only Rovara's own take-out-of-draft is left.
  const draftChecksPassed = draftOnly && (task.workflow?.stage === "PULL_REQUEST" || task.workflow?.stage === "WAIT_FOR_MERGE") && openRows.every(row => row.tracked !== undefined && row.tracked.ci !== "failing" && row.tracked.ci !== "pending" && row.tracked.review !== "changes_requested" && row.tracked.review !== "requested");
  const blockers = taskPage ? openRows.flatMap(row => (detailOf(row, true) ?? []).filter(fact => fact.tone === "bad").map(fact => ({ label: fact.label, words: fact.value, pull: row.label, url: row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url) }))) : [];
+ // The pull request waits on another person's approval (Code's fixed words for it): the page says so in its header and its tracker too, not "Needs you" (G1204-64).
+ const approvalWaitAsked = kind === "not_ready" ? approvalWaitOf(view?.message) : kind === "github_not_ready" ? approvalWaitOf(merge?.message) : undefined, approvalWait = blockers.length === 0 ? approvalWaitAsked : undefined;
+ useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : approvalWait !== undefined ? "waiting_for_approval" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind, approvalWait]);
  // A pull request Rovara has not finished reading from GitHub: no "try again" for the person; the page asks again by itself every few seconds, shows that it is reading, and says so when it takes long.
  const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
  const [slowReading, setSlowReading] = useState(false);
@@ -367,13 +370,13 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   changed: "The pull request changed after it was checked",
   read_failed: "Rovara couldn't read this from GitHub just now",
   ready: "Ready to merge",
-  not_ready: blockers.length > 0 ? "Not ready to merge: " + String(blockers.length) + (blockers.length === 1 ? " required result is blocked" : " required results are blocked") : "Not ready to merge" + (view?.message ? "." : ""),
+  not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : blockers.length > 0 ? "Not ready to merge: " + String(blockers.length) + (blockers.length === 1 ? " required result is blocked" : " required results are blocked") : "Not ready to merge" + (view?.message ? "." : ""),
   github: "Merge it on GitHub",
   github_ready: "Ready to merge on GitHub",
-  github_not_ready: "Not ready to merge.",
+  github_not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : "Not ready to merge.",
  } as Record<string, string>)[kind];
- const tone = ({ accepted: "wait", merged: "ok", ready: "ok", github_ready: "ok", unknown: "wait", storage: "wait", changed: "wait", partial: "wait", read_failed: "wait", not_ready: "wait", github_not_ready: "wait", github: "idle" } as Record<string, "ok" | "wait" | "idle">)[kind]!;
- const chipWords = ({ accepted: "Waiting for Rovara", merged: "Merged", ready: "Ready to merge", github_ready: "Ready to merge", unknown: "Unknown", storage: "Locked", changed: "Locked", partial: "Partly merged", read_failed: "Unknown", not_ready: "Blocked", github_not_ready: "Blocked", github: "Merge on GitHub" } as Record<string, string>)[kind]!;
+ const tone = ({ accepted: "wait", merged: "ok", ready: "ok", github_ready: "ok", unknown: "wait", storage: "wait", changed: "wait", partial: "wait", read_failed: "wait", not_ready: approvalWait !== undefined ? "idle" : "wait", github_not_ready: approvalWait !== undefined ? "idle" : "wait", github: "idle" } as Record<string, "ok" | "wait" | "idle">)[kind]!;
+ const chipWords = ({ accepted: "Waiting for Rovara", merged: "Merged", ready: "Ready to merge", github_ready: "Ready to merge", unknown: "Unknown", storage: "Locked", changed: "Locked", partial: "Partly merged", read_failed: "Unknown", not_ready: approvalWait !== undefined ? "Waiting for approval" : "Blocked", github_not_ready: approvalWait !== undefined ? "Waiting for approval" : "Blocked", github: "Merge on GitHub" } as Record<string, string>)[kind]!;
  const changedRow = openRows.find(row => row.drift);
  const lede = ({
   accepted: "Code answered that these are merged, and GitHub reports them merged. Rovara's tracking hasn't recorded it yet, so the pull request below can still show as open. Merge stays locked until it has. " + NOT_INCLUDED,
@@ -388,12 +391,15 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   github_ready: undefined,
   github_not_ready: merge?.message,
  } as Record<string, string | undefined>)[kind];
+ // The one thing the person can do while it waits: open the pull request on GitHub, to send the link or see who was asked.
+ const approvalUrl = approvalWait === undefined ? undefined : openRows.map(row => row.url).find(link => link !== undefined && isGithubUrl(link));
  const rowReady = view?.mayMerge === true ? view.ready : merge?.ready;
  const readAt = readiness.dataUpdatedAt > 0 ? new Date(readiness.dataUpdatedAt).toISOString() : undefined;
  return <DecisionFrame as="section" title={reading ? "Reading this pull request" : headline ?? "Merge"} titleClassName="rv-merge-state" actions={null} aria-label="Merge" aria-labelledby={undefined} className="rv-merge rv-merge-frame" data-state={kind} aria-busy={readiness.isFetching || undefined}>
   <header className="rv-merge-head">{!taskPage && <MergeChip tone={tone}>{chipWords}</MergeChip>}
    {reading ? <Group gap="xs" role="status" data-testid="merge-reading"><Loader size="xs" /><Text size="sm">{slowReading ? READING_SLOW_WORDS : READING_WORDS}</Text></Group>
     : lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
+   {approvalWait !== undefined && <p>{kind === "not_ready" ? "Ask a teammate to review it on GitHub. Merge unlocks here once it is approved." : "Ask a teammate to review it on GitHub."}{approvalUrl !== undefined && <> <a href={safeExternalUrl(approvalUrl)} target="_blank" rel="noopener noreferrer">Open on GitHub</a></>}</p>}
    {/* MARK-READY round 2: Rovara asked before changing the branch ("This pull request conflicts with develop. Fix it?"): the answer is one button, the existing Retry. */}
    {kind === "not_ready" && <ConflictAsk sessionId={sessionId} workflow={task.workflow} onDone={() => { void readiness.refetch(); }} />}
    {/* Only when Code says the checks could not be read (`ci_unreadable`): say how a repository's checks are made readable, the one reason a person can fix without asking us. Never beside "No CI on this repository" or any other sentence. */}

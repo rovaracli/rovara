@@ -294,14 +294,14 @@ describe("a person's message to the agent in Activity", () => {
 describe("G1204-12 the Activity summary counts what it lists", () => {
  const event = (seq: number, taskItemId?: string) => ({ seq, at: "2026-12-04T10:00:00.000Z", kind: "status", text: "line " + String(seq), taskItemId, attempt: undefined });
  it("counts the history lines (the events that belong to no plan task), and says when it lists the newest few", () => {
-  expect(activitySummary([])).toBe("Recorded events appear here");
-  expect(activitySummary([event(1), event(2, "t1"), event(3, "t1")])).toBe("1 recorded event");
-  expect(activitySummary([event(1), event(2), event(3, "t1")])).toBe("2 recorded events");
+  expect(activitySummary([])).toBe("Milestones appear here");
+  expect(activitySummary([event(1), event(2, "t1"), event(3, "t1")])).toBe("1 milestone");
+  expect(activitySummary([event(1), event(2), event(3, "t1")])).toBe("2 milestones");
   const many = Array.from({ length: 30 }, (_, index) => event(index));
-  expect(activitySummary(many)).toBe("Latest 8 of 30 recorded events");
+  expect(activitySummary(many)).toBe("Latest 8 of 30 milestones");
   expect(taskHistory(many).shown).toHaveLength(8);
   // Nothing is claimed for events that are drawn elsewhere.
-  expect(activitySummary([event(1, "t1"), event(2, "t1")])).toBe("Recorded events appear here");
+  expect(activitySummary([event(1, "t1"), event(2, "t1")])).toBe("Milestones appear here");
  });
 });
 

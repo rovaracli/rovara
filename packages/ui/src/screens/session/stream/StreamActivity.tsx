@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
@@ -19,7 +20,7 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  * its thinking and what it was given stay folded, and a tool call is one plain line ("Edited README.md") whose arguments and result sit behind a Details toggle. Every text came from the model or the
  * repository and is shown as text (markdown without HTML, no images, safe links only). The time is on hover, not on every line.
  */
-export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false, stepFailed = false, steers }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean; stepFailed?: boolean; /** Finds a person's own message to the agent among the user messages. */ steers?: SteerLookup }) {
+export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false, stepFailed = false, times = 1, steers }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean; stepFailed?: boolean; /** How many identical slips of a tool in this step this one line stands for. */ times?: number; /** Finds a person's own message to the agent among the user messages. */ steers?: SteerLookup }) {
  const time = clock(item.at), title = time === "" ? undefined : time, steer = item.kind === "message" && item.role === "user" ? steers?.(item.text) : undefined, folded = steer === undefined ? foldedText(item, critic) : undefined;
  if (steer !== undefined) return <li className={FOLD} data-kind="steer" title={title}><strong><VisibleText text={steerLead(steer)} /></strong> <span><VisibleText text={steer.text} /></span></li>;
  if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
@@ -34,7 +35,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
     {item.text !== "" && shownParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
      : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;
-  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} stepFailed={stepFailed} /></li>;
+  case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} stepFailed={stepFailed} times={times} /></li>;
   default: return item.kind === "note" && isTechnicalNote(item.text)
    ? <li className={FOLD} data-kind="note" title={title}><details><summary>Technical note</summary><pre><VisibleText text={item.text} /></pre></details></li>
    : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.text} /></li>;
@@ -45,5 +46,12 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
 export function StreamMetaGroup({ items }: { items: readonly MetaItem[] }) {
  return <li className={FOLD} data-kind="meta"><details><summary>{metaHeader(items.length)}</summary>
   {items.map((item, index) => <div key={item.sequence + ":" + item.kind}>{items.findIndex(other => metaLabel(other) === metaLabel(item)) === index && <Text size="xs" c="dimmed">{metaLabel(item)}</Text>}<pre><VisibleText text={item.kind === "message" ? plainAgentWords(item.text) : item.text} /></pre></div>)}
+ </details></li>;
+}
+
+/** A run of the agent's prose, tool calls and instructions under one quiet header, closed until pressed (G1204-69). */
+export function StreamBehindGroup({ count, children }: { count: number; children: ReactNode }) {
+ return <li className={FOLD} data-kind="behind"><details><summary>{metaHeader(count)}</summary>
+  <ol style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: "0 0 0 var(--rv-space-3)", borderInlineStart: "2px solid var(--rv-border)", display: "grid", gap: "var(--rv-space-2)" }}>{children}</ol>
  </details></li>;
 }

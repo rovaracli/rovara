@@ -13,10 +13,13 @@ export function taskHistory(events: readonly ReadEvent[]): { shown: ReadEvent[];
  const own = events.filter(event => event.taskItemId === undefined);
  return { shown: own.slice(-HISTORY_MAX), total: own.length };
 }
-/** The Activity section's one-line summary: the count of the lines it lists (or how many of the recorded ones it lists). */
+/**
+ * The Activity section's one-line summary. The section lists the task's milestones (the steps and results Rovara recorded), not every line of the agent's work, which is in "What the agent is doing": so it counts milestones, and a
+ * count never reads as the number of lines in that stream (G1204-73).
+ */
 export function activitySummary(events: readonly ReadEvent[]): string {
  const { shown, total } = taskHistory(events);
- return total === 0 ? "Recorded events appear here" : shown.length === total ? String(total) + (total === 1 ? " recorded event" : " recorded events") : "Latest " + String(shown.length) + " of " + String(total) + " recorded events";
+ return total === 0 ? "Milestones appear here" : shown.length === total ? String(total) + (total === 1 ? " milestone" : " milestones") : "Latest " + String(shown.length) + " of " + String(total) + " milestones";
 }
 
 /** The task's cost against its limit, and its history (the events that belong to no plan task). Each says nothing for what Code did not send. */
