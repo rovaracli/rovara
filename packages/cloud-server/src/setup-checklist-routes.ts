@@ -350,12 +350,14 @@ const journalRoute: Route = {
 
 /** Code's fixed sentences for an address decision's refusals (setup-run-routes.ts, setup-approval.ts). A Code message is passed on only when it is exactly one of these, and then as this file's copy of it. */
 export const SETUP_HOST_CODE_WORDS: readonly string[] = Object.freeze([
-  // Code's own sentence still names only a company owner or admin; since NETWORK-B a project's administrator may decide too, so it is said in Cloud's words below (the same for a Code on the older "website" words).
+  // An older Code's sentence names only a company owner or admin; since NETWORK-B a project's administrator may decide too, so it is said in Cloud's words below (the same for a Code on the older "website" words). The newest Code names both and is the last entry.
   "An address for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
   "A website for a setup run changes what the project's code can reach, so only a company owner or admin can allow or refuse it.",
   "That address is not waiting for a decision any more. Open the project's setup again.",
   "That website is not waiting for a decision any more. Open the project's setup again.",
   "Your approval could not be proved just now, so nothing was decided. Try again.",
+  // Code's sentence since queue-followups-1204: it names the project's administrator too (the rule `project.addresses.change`), word for word as Cloud says it below.
+  "An address for a setup run changes what the project's code can reach, so only a company owner or admin, or the project's administrator, can allow or refuse it.",
 ]);
 export const SETUP_HOST_WORDS = Object.freeze({
   cannotDecide: "An address for a setup run changes what the project's code can reach, so only a company owner or admin, or the project's administrator, can allow or refuse it.",
@@ -367,7 +369,7 @@ export const SETUP_HOST_WORDS = Object.freeze({
 });
 const HW = SETUP_HOST_WORDS;
 const HOST_SAID = new Map<string, string>([
-  [SETUP_HOST_CODE_WORDS[0]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[1]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[2]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[3]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[4]!, HW.notProved],
+  [SETUP_HOST_CODE_WORDS[0]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[1]!, HW.cannotDecide], [SETUP_HOST_CODE_WORDS[2]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[3]!, HW.notWaiting], [SETUP_HOST_CODE_WORDS[4]!, HW.notProved], [SETUP_HOST_CODE_WORDS[5]!, HW.cannotDecide],
 ]);
 
 export interface HostDecideBody { requestId: string; host: string; outcome: "approve" | "reject"; seen: { revision: number; artifactDigest: string }; reason?: string }
