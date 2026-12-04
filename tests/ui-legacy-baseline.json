@@ -45,7 +45,7 @@
       "cssImports": 1
     },
     "packages/ui/src/design/DecisionCard.tsx": {
-      "rvClassNames": 64,
+      "rvClassNames": 63,
       "cssImports": 0
     },
     "packages/ui/src/design/DecisionFrame.tsx": {

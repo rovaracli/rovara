@@ -15,7 +15,7 @@ export function PlanSections({ data, claimsTitle = "What it says" }: { data: Pla
  return <Stack gap="sm" data-testid="plan-sections">
   {data.title !== undefined && <Text size="sm" fw={600}><VisibleText text={data.title} /></Text>}
   {data.claims.length > 0 && <Stack gap="xs"><Text size="xs" c="dimmed">{claimsTitle}</Text>
-   {data.claims.map(claim => <Stack key={claim.id} gap={2}>
+   {data.claims.map((claim, at) => <Stack key={String(at) + ":" + claim.id} gap={2}>
     <Text size="sm" fw={500}><VisibleText text={claim.text} /></Text>
     {claim.how.length > 0 && <List size="xs" spacing={2} aria-label={"How " + claim.text}>{claim.how.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List>}
    </Stack>)}</Stack>}

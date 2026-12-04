@@ -236,7 +236,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    <Button busy={busy} pending={pending === "send-back"} pendingLabel="Sending back…" disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
  </div>;
  // On the task page the card's own link names this very page (it only reloaded the card, G1204-91), so a card that is decided here opens its details beside it instead.
- const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" /> : <Link className="rv-decision-open" to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ const openClass = "rv-decision-open";
+ const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {

@@ -53,11 +53,11 @@ export function DecisionDetailsBody({ decision }: { decision: ReadDecision }) {
  </Stack>;
 }
 
-/** "Open the details" on the task page: the page the card's own link names is this page, so it opens the details here, beside the card, and nothing reloads. */
-export function DecisionDetailsButton({ decision, label }: { decision: ReadDecision; label: string }) {
+/** "Open the details" on the task page (`className` is the card's own link style, so this file draws no legacy class of its own): the page the card's own link names is this page, so it opens the details here, beside the card, and nothing reloads. */
+export function DecisionDetailsButton({ decision, label, className }: { decision: ReadDecision; label: string; className?: string | undefined }) {
  const [open, setOpen] = useState(false);
  return <>
-  <Button variant="quiet" className="rv-decision-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen(true); }}>{label}</Button>
+  <Button variant="quiet" className={className} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen(true); }}>{label}</Button>
   {/* Mounted only while open: a card drawn without the app's theme around it (a list, a test) never needs it. */}
   {open && <Drawer opened onClose={() => { setOpen(false); }} position="right" size="lg" closeButtonProps={{ "aria-label": "Close the details" }} title={<VisibleText text={decision.card.title} />}>
    <DecisionDetailsBody decision={decision} />

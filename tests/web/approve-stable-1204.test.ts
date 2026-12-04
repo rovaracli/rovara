@@ -52,3 +52,22 @@ for (const [label, view, pane] of [["the stream's card", "approve_plan", false],
   ui.unmount();
  });
 }
+
+// Review of #499: a press that fails gives the card its Approve button back with the error beside it, and a second press while one is sending sends nothing more.
+it("G1204-105 a failed Approve is not a stuck 'Approving…': the button returns enabled with the error, and a second press while sending sends one request", async () => {
+ let sent = 0, fail: (reason: Error) => void = () => undefined;
+ const actions: DecisionCardActions = {
+  onOpenEvidence: async () => undefined, onReject: async () => ({ kind: "decided", outcome: "rejected" }), onStale: () => undefined, onRequestChanges: async () => ({ kind: "decided", outcome: "rejected" }),
+  onApprove: () => new Promise((_resolve, reject) => { sent += 1;fail = reject; }),
+ };
+ const ui = renderUi(h(AppHostProvider, { host: fakeHost(async () => ({ status: 200, body: {} })).host, children: h(MantineDesktopArea, { children: h(MemoryRouter, { children: h(TaskPageBoundary, { children: h(DecisionCard, { decision: cardOf("approve_plan"), actions, pane: {} }) }) }) }) }));
+ fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+ const approving = await screen.findByRole<HTMLButtonElement>("button", { name: "Approving…" });
+ fireEvent.click(approving);
+ expect(sent).toBe(1);
+ await act(async () => { fail(new Error("Rovara could not reach Code.")); });
+ await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(false));
+ expect(screen.getByText("Rovara could not reach Code.")).toBeTruthy();
+ expect(screen.queryByRole("button", { name: "Approving…" })).toBeNull();
+ ui.unmount();
+});

@@ -125,3 +125,25 @@ it("G1204-95 with neither a plan nor a design the draft is sections first and da
  expect(document.body.textContent).not.toContain("schemaVersion");
  view.unmount();query.clear();
 });
+
+// Review of #499: the Plan panel lists the parts in the card's and the details' order (files, then what stays), and two claims a model gave the same id are both drawn, with no duplicate-key warning.
+it("the Plan panel lists the files before what stays, as the card and the details do", async () => {
+ const { view, query } = drawPlan(served(), []);
+ await waitFor(() => expect(screen.getByTestId("plan-files")).toBeTruthy());
+ expect(screen.getByTestId("plan-files").compareDocumentPosition(screen.getByTestId("plan-not-changing")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ view.unmount();query.clear();
+});
+
+it("two claims with the same id are both shown, and React sees no duplicate key", async () => {
+ const same = JSON.stringify({ schemaVersion: 1, title: "T", claims: [{ id: "1", text: "First claim." }, { id: "1", text: "Second claim." }] }, null, 2);
+ const items = [{ kind: "message", role: "assistant", operationId: "op-1", sequence: 1, text: "Here is the plan.\n\n```agentx-plan\n" + same + "\n```", at: "2026-12-04T10:00:00.000Z" } as unknown as SessionActivityItem];
+ const errors: string[] = [], original = console.error;
+ console.error = (...args: unknown[]) => { errors.push(args.map(String).join(" ")); };
+ try {
+  const { view, query } = drawPlan(fakeHost(async () => ({ status: 404, body: {} })), items);
+  await waitFor(() => expect(screen.getByText("Second claim.")).toBeTruthy());
+  expect(screen.getByText("First claim.")).toBeTruthy();
+  expect(errors.filter(line => /same key|unique "key"/u.test(line))).toEqual([]);
+  view.unmount();query.clear();
+ } finally { console.error = original; }
+});

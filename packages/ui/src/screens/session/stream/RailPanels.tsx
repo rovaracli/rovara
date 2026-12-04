@@ -58,8 +58,8 @@ function PlanBody({ plan, label = "Plan" }: { plan: ReadPlan; label?: string }) 
    <Text size="sm" fw={500}><VisibleText text={requirement.title} /></Text>
    {lines.length > 0 && <List size="xs" spacing={2}>{lines.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
   </Stack>; })}
-  {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
   <PlanSection title="Files that change" items={plan.files ?? []} testId="plan-files" />
+  {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
   <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />
   <PlanSection title="Code it points to" items={plan.cited ?? []} testId="plan-cited" />
   {plan.requirements.length === 0 && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
