@@ -44,7 +44,7 @@ export function isQuietActivity(item: SessionActivityItem, context: QuietContext
 
 /**
  * The tool lines with the repeats taken out: two identical lines in a row (the same action on the same target, with the same outcome) show once, and every "tool isn't available" or "call wasn't accepted" slip of one
- * stage shows once, with how many times it happened. A tool call that failed for real is never merged. `times` says how many slips the kept line stands for.
+ * stage shows once, with how many times it happened (a slip of another tool, or a call with other arguments, is its own line, so no tool name or result is lost). A tool call that failed for real is never merged. `times` says how many slips the kept line stands for.
  */
 export function withoutRepeatedTools(items: readonly SessionActivityItem[], failedOps: ReadonlySet<string>, repos: RepoNames = NO_REPOS): { items: SessionActivityItem[]; times: ReadonlyMap<string, number> } {
  const kept: SessionActivityItem[] = [], times = new Map<string, number>(), slips = new Map<string, string>();
@@ -53,7 +53,7 @@ export function withoutRepeatedTools(items: readonly SessionActivityItem[], fail
   if (item.kind !== "tool") { before = undefined;kept.push(item);continue; }
   const misuse = item.status === "failed" && item.result !== undefined && !failedOps.has(item.operationId) ? toolMisuse(item.result) : undefined;
   if (misuse !== undefined) {
-   const slip = item.operationId + "\u0000" + misuse, first = slips.get(slip);
+   const slip = item.operationId + "\u0000" + misuse + "\u0000" + item.name + (misuse === "bad_arguments" ? "\u0000" + item.args : ""), first = slips.get(slip);
    if (first !== undefined) { times.set(first, (times.get(first) ?? 1) + 1);continue; }
    slips.set(slip, activityKey(item));times.set(activityKey(item), 1);
    kept.push(item);

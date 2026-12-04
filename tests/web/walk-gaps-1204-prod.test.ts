@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { SessionViewReaderSchema } from "@agentx/contracts/web";
+import { DecisionCardsViewReaderSchema, SessionViewReaderSchema } from "@agentx/contracts/web";
 import { workPlan } from "../../packages/cloud-server/src/work-reads.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -27,7 +27,10 @@ import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
-import { NOW, TASKS } from "./support/work-fixture.js";
+import { CARDS, ID, NOW, TASKS, decisionsView } from "./support/work-fixture.js";
+import { readDecisions } from "../../packages/ui/src/api/decisions.js";
+import { workRows as readOnlyRows } from "../../packages/ui/src/api/work-read.js";
+import { readFileSync } from "node:fs";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
@@ -259,6 +262,12 @@ describe("the stream tells a short story and keeps the rest one click away", () 
   expect(kept([tool(1, "a.md"), tool(2, "a.md", "failed")])).toBe(2);
   expect(kept([tool(1, "a.md", "done", "op-1"), tool(2, "a.md", "done", "op-2")])).toBe(2);
  });
+ it("G1204-69 collapses the same 'tool isn't available' slip, but keeps a slip of another tool so no tool name is lost", () => {
+  const slip = (sequence: number, name: string) => ({ kind: "tool" as const, operationId: "op-1", sequence, at: "2026-12-04T18:00:00.000Z", name, args: "{}", status: "failed" as const, result: "Tool " + name + " not found" }) as never;
+  const out = withoutRepeatedTools([slip(1, "submit_understanding"), slip(2, "submit_understanding"), slip(3, "other_tool")], new Set());
+  expect(out.items).toHaveLength(2);
+  expect([...out.times.values()].sort()).toEqual([1, 2]);
+ });
  it("G1204-71 words the review as on the change, finished or not", () => {
   expect(plainNote("Rovara is running the code review on this candidate.", false)).toBe("Rovara is running the code review on the change.");
   expect(plainEventText("AgentX is running the security review on this candidate.", true)).toBe("Rovara ran the security review on the change.");
@@ -311,5 +320,25 @@ describe("G1204-73 the Activity summary does not pose as the number of stream li
   expect(activitySummary([event(1)])).toBe("1 milestone");
   expect(activitySummary([])).toBe("Milestones appear here");
   expect(activitySummary(Array.from({ length: 30 }, (_, index) => event(index)))).toBe("Latest 8 of 30 milestones");
+ });
+});
+
+// ---- G1204-64 on the Work list: a row cannot say "Merge" when the list does not know the pull request is mergeable ----
+describe("G1204-64 the Work list row for a merge card says what is true either way", () => {
+ const decisions = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView(CARDS)));
+ it("says the pull request is open, not 'Merge' (the list does not read whether it waits on a teammate's approval)", () => {
+  for (const rows of [workRows(readTaskList({ tasks: TASKS }), decisions, NOW), readOnlyRows(readTaskList({ tasks: TASKS }) as never, decisions, NOW)]) {
+   const merge = rows.find(row => row.id === ID.merge)!;
+   expect(merge).toMatchObject({ group: "you", need: "Pull request open", step: "pull_request" });
+   expect(merge.need).not.toBe("Merge");
+  }
+ });
+});
+
+// ---- the waiting step of the tracker is drawn (readable in both colour modes: quiet muted text on the sunken surface, like the grey 'Waiting for' chip) ----
+describe("the tracker's waiting step has its own marker colours", () => {
+ it("styles data-state=waiting with theme tokens, not the faint 'next' circle colours", () => {
+  const css = readFileSync("packages/ui/src/design/parts/decision-timeline.css", "utf8");
+  expect(css).toMatch(/li\[data-state=waiting\]>\.rv-task-timeline-marker\{color:var\(--rv-text-muted\);background:var\(--rv-bg-sunken\)\}/u);
  });
 });

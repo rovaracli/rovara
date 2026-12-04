@@ -255,10 +255,12 @@ export function stepOf(task: ReadTask): Step {
  return task.status === "SUCCEEDED" ? "proof" : "build";
 }
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
+/** What a merge card's row says. The list does not read whether the pull request still waits on another person's approval (the task page does), so it says what is true either way: the pull request is open (G1204-64). */
+const MERGE_NEED = "Pull request open";
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
  const kind = decision.card.kind;
  if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick plan" : "Approve spec";
- return ({ merge: "Merge", answer_question: "Question", choose_checks: "Check failed twice", approve_spend: "Spend request" } as Record<string, string>)[kind] ?? "Decide";
+ return ({ merge: MERGE_NEED, answer_question: "Question", choose_checks: "Check failed twice", approve_spend: "Spend request" } as Record<string, string>)[kind] ?? "Decide";
 }
 export { endedWords } from "./ended-words.js";
 /** A pull request that is still open: the task is done on Rovara's side and waits for a person to review and merge it. */

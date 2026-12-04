@@ -35,7 +35,7 @@ const rowsOf = (tasks = TASKS, cards = CARDS) => workRows(readTaskList({ tasks }
 it("groups tasks by who owns the next move, in fixed words", () => {
   const byId = new Map(rowsOf().map(row => [row.id, row]));
   expect(byId.get(ID.plan)).toMatchObject({ group: "you", tone: "wait", need: "Approve quick plan", step: "spec", path: "Quick spec" });
-  expect(byId.get(ID.merge)).toMatchObject({ group: "you", tone: "ok", need: "Merge", step: "pull_request" });
+  expect(byId.get(ID.merge)).toMatchObject({ group: "you", tone: "ok", need: "Pull request open", step: "pull_request" });
   expect(byId.get(ID.question)).toMatchObject({ group: "you", need: "Question" });
   expect(byId.get(ID.checks)).toMatchObject({ group: "you", tone: "bad", need: "Check failed twice" });
   expect(byId.get(ID.running)).toMatchObject({ group: "run", tone: "run", line: "Building", step: "build" });
