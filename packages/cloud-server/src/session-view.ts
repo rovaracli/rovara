@@ -1,5 +1,5 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { WORKFLOW_BLOCK_REASONS, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
+import { WORKFLOW_BLOCK_REASONS, findingBlocks, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
@@ -22,7 +22,7 @@ export interface CodeTask {
     /** The code the reviews look at, and the checks that ran on it (Code's workflow snapshot). */
     candidate?: { digest?: string };
     verification?: { candidateDigest?: string; reviewOnly?: boolean; results?: Array<{ status?: string }> };
-    reviews?: Array<{ role?: string; status?: string; failureReason?: string; candidateDigest?: string; findings?: Array<{ advisory?: boolean; origin?: string; text?: string; file?: string; line?: number; severity?: string } | string> }>;
+    reviews?: Array<{ role?: string; status?: string; failureReason?: string; candidateDigest?: string; findings?: Array<{ advisory?: boolean; blocking?: boolean; origin?: string; text?: string; file?: string; line?: number; severity?: string } | string> }>;
     /** Findings the owner accepted, per candidate (Code's acceptedFindings): they no longer block that code. */
     acceptedFindings?: Array<{ candidateDigest?: string; role?: string; fingerprint?: string }>;
   };
@@ -256,7 +256,7 @@ export function blockedReview(task: CodeTask): { reason: string; unfinished: boo
   const digest = workflow.candidate?.digest;
   const reviews = (workflow.reviews ?? []).filter((review) => digest !== undefined && review.candidateDigest === digest);
   const unfinished = reviews.filter((review) => review.status === "UNKNOWN" || review.status === "FAILED" || review.status === "INTERRUPTED");
-  const issues = reviews.reduce((total, review) => total + (review.findings ?? []).filter((finding) => typeof finding !== "string" && finding.advisory !== true && finding.origin === "INTRODUCED").length, 0);
+  const issues = reviews.reduce((total, review) => total + (review.findings ?? []).filter((finding) => typeof finding !== "string" && finding.origin === "INTRODUCED" && findingBlocks(finding, review.role)).length, 0);
   const reason = unfinished.length > 0
     ? `A review couldn't finish (${unfinished.map((review) => `${review.role === "SECURITY" ? "security" : "code"} review: ${(review.failureReason === undefined ? undefined : REVIEW_FAILURES[review.failureReason]) ?? "it gave no usable answer"}`).join("; ")}). Nothing was sent to GitHub.`
     : issues > 0 ? `Reviews found ${String(issues)} ${issues === 1 ? "issue" : "issues"} in this change. Nothing was sent to GitHub.` : "The reviews couldn't finish. Nothing was sent to GitHub.";
@@ -277,7 +277,7 @@ export const RESOLVE_FINDINGS_MAX = 20;
 
 /**
  * The current code's blocking review findings, by Code's rules (openReviewFindings): from the reviews of the current candidate, a finding the change
- * introduced that is not advisory (a security finding always blocks), not already accepted for this code, each once, with the ID Code matches it by.
+ * introduced that is not advisory or a note (`findingBlocks`: a security finding and a HIGH finding always block), not already accepted for this code, each once, with the ID Code matches it by.
  */
 export function openFindings(task: CodeTask): OpenFinding[] {
   const workflow = task.workflow;
@@ -289,7 +289,7 @@ export function openFindings(task: CodeTask): OpenFinding[] {
     for (const review of (workflow?.reviews ?? []).filter((entry) => entry.role === role && entry.candidateDigest === digest)) {
       for (const raw of review.findings ?? []) {
         const finding = typeof raw === "string" ? { text: raw } : raw;
-        if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && (raw.advisory !== true || role === "SECURITY"))) continue;
+        if (typeof raw !== "string" && !(raw.origin === "INTRODUCED" && findingBlocks(raw, role))) continue;
         const text = finding.text ?? "";
         const findingId = createHash("sha256").update(JSON.stringify([role, text, finding.file ?? "", finding.line ?? 0])).digest("hex");
         if (accepted.some((entry) => entry.candidateDigest === digest && entry.role === role && entry.fingerprint === findingId) || open.has(findingId)) continue;

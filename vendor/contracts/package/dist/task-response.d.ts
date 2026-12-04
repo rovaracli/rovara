@@ -538,6 +538,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     file: z.ZodOptional<z.ZodString>;
                     line: z.ZodOptional<z.ZodNumber>;
                     advisory: z.ZodOptional<z.ZodBoolean>;
+                    blocking: z.ZodOptional<z.ZodBoolean>;
                     scale: z.ZodOptional<z.ZodEnum<{
                         must_fix: "must_fix";
                         should_fix: "should_fix";
@@ -552,6 +553,14 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     medium: "medium";
                     high: "high";
                 }>>;
+                earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    n: z.ZodNumber;
+                    status: z.ZodEnum<{
+                        fixed: "fixed";
+                        not_fixed: "not_fixed";
+                    }>;
+                    evidence: z.ZodString;
+                }, z.core.$strict>>>;
                 modelFailure: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
             acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -1048,6 +1057,17 @@ export declare const TaskResponseSchema: z.ZodObject<{
             }, z.core.$strict>>;
             programStepId: z.ZodOptional<z.ZodString>;
             programRounds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+            earlierReview: z.ZodOptional<z.ZodObject<{
+                findings: z.ZodArray<z.ZodObject<{
+                    role: z.ZodEnum<{
+                        CRITIC: "CRITIC";
+                        SECURITY: "SECURITY";
+                    }>;
+                    text: z.ZodString;
+                    file: z.ZodOptional<z.ZodString>;
+                    line: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
             intent: z.ZodOptional<z.ZodObject<{
                 rounds: z.ZodNumber;
                 pathFrom: z.ZodEnum<{
@@ -1728,6 +1748,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     findings: z.ZodNumber;
                     mustFix: z.ZodNumber;
                     changedCode: z.ZodNumber;
+                    rounds: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strict>>>;
             }, z.core.$strict>>;
             fixRounds: z.ZodOptional<z.ZodObject<{
@@ -3723,6 +3744,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     file?: string | undefined;
                     line?: number | undefined;
                     advisory?: boolean | undefined;
+                    blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
                 } & {
                     [other: string]: unknown;
@@ -3732,6 +3754,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 failureReason?: "unknown" | "TIMEOUT" | "RESPONSE_MISSING" | "RESPONSE_TOO_LARGE" | "INVALID_JSON" | "INVALID_SHAPE" | "INTERRUPTED" | "CANDIDATE_CHANGED" | "SESSION_FAILED" | "USAGE_UNAVAILABLE" | "BASE_UNAVAILABLE" | "DIFF_UNAVAILABLE" | undefined;
                 partialDiff?: true | undefined;
                 risk?: "unknown" | "low" | "medium" | "high" | undefined;
+                earlier?: ({
+                    n: number;
+                    status: "unknown" | "fixed" | "not_fixed";
+                    evidence: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 modelFailure?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -4177,6 +4206,18 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             programStepId?: string | undefined;
             programRounds?: ({
                 [x: string]: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            earlierReview?: ({
+                findings: ({
+                    role: "unknown" | "CRITIC" | "SECURITY";
+                    text: string;
+                    file?: string | undefined;
+                    line?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4677,6 +4718,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     findings: number;
                     mustFix: number;
                     changedCode: number;
+                    rounds?: number | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -6374,6 +6416,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     file?: string | undefined;
                     line?: number | undefined;
                     advisory?: boolean | undefined;
+                    blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
                 } & {
                     [other: string]: unknown;
@@ -6383,6 +6426,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 failureReason?: "unknown" | "TIMEOUT" | "RESPONSE_MISSING" | "RESPONSE_TOO_LARGE" | "INVALID_JSON" | "INVALID_SHAPE" | "INTERRUPTED" | "CANDIDATE_CHANGED" | "SESSION_FAILED" | "USAGE_UNAVAILABLE" | "BASE_UNAVAILABLE" | "DIFF_UNAVAILABLE" | undefined;
                 partialDiff?: true | undefined;
                 risk?: "unknown" | "low" | "medium" | "high" | undefined;
+                earlier?: ({
+                    n: number;
+                    status: "unknown" | "fixed" | "not_fixed";
+                    evidence: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 modelFailure?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -6828,6 +6878,18 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             programStepId?: string | undefined;
             programRounds?: ({
                 [x: string]: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            earlierReview?: ({
+                findings: ({
+                    role: "unknown" | "CRITIC" | "SECURITY";
+                    text: string;
+                    file?: string | undefined;
+                    line?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7328,6 +7390,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     findings: number;
                     mustFix: number;
                     changedCode: number;
+                    rounds?: number | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;

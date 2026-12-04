@@ -267,6 +267,8 @@ export const WorkflowOptionalCheckSchema = z.object({
     id: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
     label: z.string().trim().min(1).max(80),
     command: ProjectCommandSchema,
+    /** The project repository (by name) this check is for; absent: the whole project, as before. A save of the project refuses a name that is not one of its repositories (`checkProjectDefinition`). */
+    repo: AgentXNameSchema.optional(),
 }).strict();
 /** Spec 025 FR-014: how a project treats tasks started from an AI tool. Part of the revision. */
 export const DeveloperTaskPolicySchema = z
@@ -387,6 +389,14 @@ function projectDefinitionObject(connectorsSchema, registriesSchema = ProjectReg
     })
         .strict();
 }
+/** A listed check that names a repository must name one of the project's own. */
+function checkOptionalCheckRepositories(developerTasks, names, context) {
+    for (const [index, check] of (developerTasks?.optionalWorkflowChecks ?? []).entries()) {
+        if (check.repo !== undefined && !names.has(check.repo)) {
+            context.addIssue({ code: "custom", path: ["developerTasks", "optionalWorkflowChecks", index, "repo"], message: `check is for repository ${check.repo}, which is not one of the project's repositories` });
+        }
+    }
+}
 /**
  * Shared by `ProjectDefinitionSchema` and `StoredProjectDefinitionSchema`. A connector's `scopes`
  * is checked against registered repository names only for a `github` entry: an entry of a type
@@ -434,6 +444,7 @@ function checkProjectDefinition(project, context) {
             context.addIssue({ code: "custom", path: ["devcontainer", "repository"], message: "the devcontainer cannot be in a meta repository that is not also code" });
         }
     }
+    checkOptionalCheckRepositories(project.developerTasks, names, context);
     if (project.integrations?.githubMcp && project.integrations.connectors) {
         context.addIssue({ code: "custom", path: ["integrations"], message: "use either integrations.githubMcp or integrations.connectors, not both" });
     }

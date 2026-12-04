@@ -50,9 +50,13 @@ export const FlowQuickCheckSchema = z.object({
 }).strict();
 export const FlowCatchCounterSchema = z.object({
     step: z.string().min(1).max(FLOW_CATCH_STEP_MAX),
+    /** How many findings the review made: blocking and non-blocking together. */
     findings: Count,
+    /** How many of them are blocking (they send the work back); the rest are notes (`findings` minus `mustFix`). */
     mustFix: Count,
     changedCode: Count,
+    /** How many times this review step has run on the task (every round counts, a clean one too). Absent on a counter written before it. */
+    rounds: Count.optional(),
 }).strict();
 /** The bytes of JSON a `flow` record takes against `FLOW_MAX_BYTES`. One definition, so a writer can measure a record before adding it. */
 export function flowRecordBytes(flow) {

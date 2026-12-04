@@ -680,6 +680,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 file: z.ZodOptional<z.ZodString>;
                 line: z.ZodOptional<z.ZodNumber>;
                 advisory: z.ZodOptional<z.ZodBoolean>;
+                blocking: z.ZodOptional<z.ZodBoolean>;
                 scale: z.ZodOptional<z.ZodEnum<{
                     must_fix: "must_fix";
                     should_fix: "should_fix";
@@ -694,6 +695,14 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 medium: "medium";
                 high: "high";
             }>>;
+            earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                n: z.ZodNumber;
+                status: z.ZodEnum<{
+                    fixed: "fixed";
+                    not_fixed: "not_fixed";
+                }>;
+                evidence: z.ZodString;
+            }, z.core.$strict>>>;
             modelFailure: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -1190,6 +1199,17 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         programStepId: z.ZodOptional<z.ZodString>;
         programRounds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+        earlierReview: z.ZodOptional<z.ZodObject<{
+            findings: z.ZodArray<z.ZodObject<{
+                role: z.ZodEnum<{
+                    CRITIC: "CRITIC";
+                    SECURITY: "SECURITY";
+                }>;
+                text: z.ZodString;
+                file: z.ZodOptional<z.ZodString>;
+                line: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
         intent: z.ZodOptional<z.ZodObject<{
             rounds: z.ZodNumber;
             pathFrom: z.ZodEnum<{
@@ -1870,6 +1890,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 findings: z.ZodNumber;
                 mustFix: z.ZodNumber;
                 changedCode: z.ZodNumber;
+                rounds: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
         fixRounds: z.ZodOptional<z.ZodObject<{

@@ -139,6 +139,7 @@ export declare const WorkflowOptionalCheckSchema: z.ZodObject<{
         env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
         secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>;
+    repo: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type WorkflowOptionalCheck = z.infer<typeof WorkflowOptionalCheckSchema>;
 /** Spec 025 FR-014: how a project treats tasks started from an AI tool. Part of the revision. */
@@ -167,6 +168,7 @@ export declare const DeveloperTaskPolicySchema: z.ZodObject<{
             env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
             secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>;
+        repo: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>>;
     e2eBaselineRound: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
@@ -787,6 +789,7 @@ export declare const ProjectDefinitionSchema: z.ZodObject<{
                 env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
                 secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>;
+            repo: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         e2eBaselineRound: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
@@ -1482,6 +1485,7 @@ export declare const StoredProjectDefinitionSchema: z.ZodPreprocess<z.ZodObject<
                 env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
                 secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>;
+            repo: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         e2eBaselineRound: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
@@ -2172,6 +2176,7 @@ export declare const StoredProjectReadSchema: z.ZodPreprocess<z.ZodObject<{
                 env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
                 secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>;
+            repo: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         e2eBaselineRound: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;

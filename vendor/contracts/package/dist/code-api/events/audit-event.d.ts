@@ -187,6 +187,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "policy_hook.no_answer": "policy_hook.no_answer";
         "project.archived": "project.archived";
         "project.restored": "project.restored";
+        "project.rules_set": "project.rules_set";
         "project.second_review_narrowed": "project.second_review_narrowed";
         "project.settings_changed": "project.settings_changed";
         "project.setup_skip_changed": "project.setup_skip_changed";

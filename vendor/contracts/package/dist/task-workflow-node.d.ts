@@ -1125,6 +1125,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             file: z.ZodOptional<z.ZodString>;
             line: z.ZodOptional<z.ZodNumber>;
             advisory: z.ZodOptional<z.ZodBoolean>;
+            blocking: z.ZodOptional<z.ZodBoolean>;
             scale: z.ZodOptional<z.ZodEnum<{
                 must_fix: "must_fix";
                 should_fix: "should_fix";
@@ -1139,6 +1140,14 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             medium: "medium";
             high: "high";
         }>>;
+        earlier: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            n: z.ZodNumber;
+            status: z.ZodEnum<{
+                fixed: "fixed";
+                not_fixed: "not_fixed";
+            }>;
+            evidence: z.ZodString;
+        }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>>;
     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -1635,6 +1644,17 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     }, z.core.$strict>>;
     programStepId: z.ZodOptional<z.ZodString>;
     programRounds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+    earlierReview: z.ZodOptional<z.ZodObject<{
+        findings: z.ZodArray<z.ZodObject<{
+            role: z.ZodEnum<{
+                CRITIC: "CRITIC";
+                SECURITY: "SECURITY";
+            }>;
+            text: z.ZodString;
+            file: z.ZodOptional<z.ZodString>;
+            line: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     intent: z.ZodOptional<z.ZodObject<{
         rounds: z.ZodNumber;
         pathFrom: z.ZodEnum<{
@@ -2315,6 +2335,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             findings: z.ZodNumber;
             mustFix: z.ZodNumber;
             changedCode: z.ZodNumber;
+            rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>;
     fixRounds: z.ZodOptional<z.ZodObject<{
@@ -2395,6 +2416,8 @@ export type WorkflowDecisionRequest = z.infer<typeof WorkflowDecisionRequestSche
 export declare class WorkflowTransitionError extends Error {
     constructor(message: string);
 }
+/** The blocking findings (not accepted by the owner) of the reviews of the code the workflow holds, as the next review round is shown them; undefined when there are none. */
+export declare function earlierReviewOf(workflow: Pick<WorkflowSnapshot, "candidate" | "reviews" | "acceptedFindings">): WorkflowSnapshot["earlierReview"];
 export declare function recordWorkflowVerification(currentInput: unknown, input: {
     candidate: CandidateManifest;
     checks: WorkflowVerificationResults;
@@ -2877,6 +2900,8 @@ export declare function workflowSendBackOffered(workflow: {
             line?: number | undefined;
             origin?: string;
             advisory?: boolean | undefined;
+            blocking?: boolean | undefined;
+            severity?: string | undefined;
         } | string> | undefined;
     }> | undefined;
     acceptedFindings?: ReadonlyArray<{

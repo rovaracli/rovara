@@ -281,6 +281,11 @@ declare const ROWS: {
         readonly project: readonly ["project_admin"];
         readonly words: "Set, replace or delete a project's secrets";
     };
+    readonly "project.rules.set": {
+        readonly company: readonly ["owner", "admin"];
+        readonly project: readonly ["project_admin"];
+        readonly words: "Change a project's rules";
+    };
     readonly "project.known_failing": {
         readonly company: readonly ["owner", "admin"];
         readonly project: readonly ["project_admin"];

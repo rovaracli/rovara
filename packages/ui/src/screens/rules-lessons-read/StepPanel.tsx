@@ -1,17 +1,35 @@
 import { Link } from "react-router";
 import { VisibleText } from "../../design/VisibleText.js";
 import { RuleText } from "./RuleText.js";
-import { checkTotal, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
+import { checkTotal, type CheckedLine, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
+import { useRuleViewer } from "./rule-context.js";
 
 const MODELS_HREF = "/app/admin/ai-spending#ai-models", COMPANY_RULES_HREF = "/app/admin/how-we-work";
 const toneClass = (tone: RuleEntry["tag"]["tone"]) => "hww-tag hww-tag-" + tone;
 export const SourceTag = ({ tag }: { tag: RuleEntry["tag"] }) => <span className={toneClass(tag.tone)}>{tag.text}</span>;
 
-/** One rule: who set it, then its words (folded to a few lines with "Show all"). A company rule says it is locked and points owners and admins to where it is set. */
+export const READ_ONLY_HINT = "Change this in the repository.", CANNOT_EDIT_HINT = "Only a project admin or a company owner or admin can change this.", ALL_REPOS = "All repos";
+/** The address of a rule's row, so an overlap note can link to the other rule. */
+export const ruleAnchor = (key: string) => "hww-rule-" + key;
+/**
+ * One rule: where it is from (a company rule says it is locked and points owners and admins to where it is set; a project rule on a hosted project says the repository's file or Rovara), then its words (folded to a few
+ * lines with "Show all"). A rule of the repository's file is read only here, with the hint; a rule kept in Rovara can be changed by a project admin or a company owner or admin. A rule that overlaps one of the other
+ * home says so and links to it. A project with more than one repository says which one a rule is for.
+ */
 function RuleRow({ rule, admin }: { rule: RuleEntry; admin: boolean }) {
- return <li className="hww-rule"><span><SourceTag tag={rule.tag} /></span><div><RuleText text={rule.text} /></div>
-  <span className="hww-rule-act">{rule.source === "company" && (admin ? <Link to={COMPANY_RULES_HREF}>Company rules</Link> : <span className="hww-quiet">Set by your company</span>)}</span></li>;
+ const viewer = useRuleViewer(), repoLabel = viewer.multiRepo && rule.from !== undefined ? (rule.repo === undefined ? ALL_REPOS : "Repo: " + rule.repo) : undefined;
+ return <li className="hww-rule" id={ruleAnchor(rule.key)}><span><SourceTag tag={rule.tag} /></span><div><RuleText text={rule.text} />
+  {(repoLabel !== undefined || rule.overlap !== undefined || rule.from === "repo" || (rule.from === "app" && !viewer.canEdit)) && <p className="hww-rule-meta">
+   {repoLabel !== undefined && <span className="hww-repo" data-testid="rule-repo"><VisibleText text={repoLabel} /></span>}
+   {rule.overlap !== undefined && <span className="hww-overlap" data-testid="rule-overlap">{rule.overlap.text} <a href={"#" + ruleAnchor(rule.overlap.to)} onClick={event => { event.preventDefault();document.getElementById(ruleAnchor(rule.overlap!.to))?.scrollIntoView?.({ block: "center" }); }}>See it</a></span>}
+   {rule.from === "repo" && <span className="hww-quiet" data-testid="rule-readonly">{READ_ONLY_HINT}</span>}
+   {rule.from === "app" && !viewer.canEdit && <span className="hww-quiet" data-testid="rule-cannot-edit">{CANNOT_EDIT_HINT}</span>}
+  </p>}</div>
+  <span className="hww-rule-act">{rule.source === "company" && (admin ? <Link to={COMPANY_RULES_HREF}>Company rules</Link> : <span className="hww-quiet">Set by your company</span>)}
+   {rule.from === "app" && viewer.canEdit && <button type="button" className="hww-edit" onClick={viewer.edit} aria-label={"Edit rules kept in Rovara: " + visibleRuleName(rule)}>Edit</button>}</span></li>;
 }
+/** A short name of a rule for a button's label: its first words. */
+const visibleRuleName = (rule: RuleEntry): string => { const words = rule.text.trim().split(/\s+/u).slice(0, 6).join(" ");return words.length < rule.text.trim().length ? words + "..." : words; };
 /** Company and project rules show in full; Rovara's own defaults show the first, and the rest behind one line. */
 export function RuleList({ rules, admin, label }: { rules: readonly RuleEntry[]; admin: boolean; label: string }) {
  const defaults = rules.filter(rule => rule.source === "rovara"), shown = rules.filter(rule => rule.source !== "rovara"), first = defaults.slice(0, 1), more = defaults.slice(1);
@@ -35,7 +53,11 @@ function ModelRow({ step, admin, state }: { step: Step; admin: boolean; state: M
  </div></div>;
 }
 const projectRules = (rules: readonly RuleEntry[]) => rules.filter(rule => rule.source === "project" || /file|playbook/iu.test(rule.source));
-function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefined; step: Step }) {
+/** The checks the project's rules list, each with the repository it is for when the rule names one (and the project has more than one). */
+function CheckedList({ items, multiRepo }: { items: readonly CheckedLine[]; multiRepo: boolean }) {
+ return <ul>{items.map(line => <li key={(line.repo ?? "") + "|" + line.text}><VisibleText text={line.text} />{multiRepo && line.repo !== undefined && <> <span className="hww-repo" data-testid="check-repo"><VisibleText text={"Repo: " + line.repo} /></span></>}</li>)}</ul>;
+}
+function ChecksTable({ groups, step, multiRepo }: { groups: readonly CheckGroup[] | undefined; step: Step; multiRepo: boolean }) {
  const total = groups === undefined ? 0 : checkTotal(groups), repos = groups?.filter(group => group.checks.length > 0).length ?? 0, notReady = (groups?.length ?? 0) - repos;
  return <div className="hww-row"><h4>Checks<small>{groups === undefined ? "" : <>{total} required<br />in {repos} {repos === 1 ? "repo" : "repos"}{notReady > 0 && <><br />{notReady} {notReady === 1 ? "repo" : "repos"} not set up</>}</>}</small></h4><div>
   {groups !== undefined && groups.length > 0 && <table className="hww-checks"><caption className="hww-sr">Required checks, by repo</caption><thead><tr><th scope="col">Repo</th><th scope="col">Required checks</th><th scope="col">Found in</th></tr></thead><tbody>
@@ -44,7 +66,7 @@ function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefin
      : <span className="hww-quiet">{group.state === "not_set_up" ? "Not set up yet." : "No checks saved."} <Link to={{ search: "?tab=environment" }}>Open Environment</Link></span>}</td>
     <td>{group.checks.some(check => check.file !== undefined) ? [...new Set(group.checks.flatMap(check => check.file === undefined ? [] : [check.file]))].map(file => <code key={file}><VisibleText text={file} /></code>) : <span className="hww-quiet">Not recorded</span>}</td></tr>)}
   </tbody></table>}
-  {step.checked.length > 0 && <div className="hww-from-rules"><h5>From the project’s rules</h5><p className="hww-quiet">The rules do not say which repo each of these belongs to.</p><ul>{step.checked.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
+  {step.checked.length > 0 && <div className="hww-from-rules"><h5>From the project’s rules</h5>{step.checked.some(line => line.repo === undefined) && <p className="hww-quiet">{step.checked.every(line => line.repo === undefined) ? "The rules do not say which repo each of these belongs to." : "Where a line names no repo, the rules do not say which repo it belongs to."}</p>}<CheckedList items={step.checked} multiRepo={multiRepo} /></div>}
   {(groups === undefined || groups.length === 0) && step.checked.length === 0 && <p className="hww-quiet">No checks to show yet. <Link to={{ search: "?tab=environment" }}>Open Environment</Link></p>}
   {groups !== undefined && <p className="hww-quiet hww-hint">These are the checks saved for each repository on Environment. Known-failing checks are marked there.</p>}
  </div></div>;
@@ -52,19 +74,20 @@ function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefin
 const lines = (label: string, items: readonly string[]) => items.length === 0 ? null : <div className="hww-row"><h4>{label}</h4><ul className="hww-plain">{items.map(item => <li key={item}><VisibleText text={item} /></li>)}</ul></div>;
 /** The chosen step: its AI model (read-only; owners and admins get the link to change it), its rules by source, and what is specific to it (checks by repo, evidence, approvals). */
 export function StepPanel({ step, groups, admin, modelsState }: { step: Step; groups: readonly CheckGroup[] | undefined; admin: boolean; modelsState: ModelsState }) {
- const mine = projectRules(step.rules), others = step.rules.filter(rule => !mine.includes(rule)), id = "hww-step-" + step.id;
+ const viewer = useRuleViewer(), mine = projectRules(step.rules), others = step.rules.filter(rule => !mine.includes(rule)), id = "hww-step-" + step.id;
  return <section className="hww-panel" aria-labelledby={id + "-title"} id={id}>
   <header><h3 id={id + "-title"} tabIndex={-1}>{step.number} · {step.name}</h3><p>{step.line}</p></header>
   <ModelRow step={step} admin={admin} state={modelsState} />
-  {step.id === "check" && <ChecksTable groups={groups} step={step} />}
+  {step.id === "check" && <ChecksTable groups={groups} step={step} multiRepo={viewer.multiRepo} />}
   <div className="hww-row"><h4>Rules<small>{step.rules.length === 0 ? "none" : `${step.rules.length} in force`}</small></h4><div>
    {others.length === 0 ? <p className="hww-quiet">No company or Rovara rules for this step.</p> : <RuleList rules={others} admin={admin} label={`Rules for ${step.name}`} />}
    {step.reachNote && <p className="hww-quiet hww-reach">Project-wide rules don’t reach this step. Only a rule written for this step applies.</p>}
   </div></div>
   <div className="hww-row"><h4>Project rules<small>{mine.length === 0 ? "none yet" : `${mine.length} in force`}</small></h4><div>
    {mine.length === 0 ? <p className="hww-quiet">No project rules yet.</p> : <RuleList rules={mine} admin={admin} label={`Project rules for ${step.name}`} />}
+   {step.overlapNote !== undefined && mine.length > 0 && <p className="hww-quiet hww-overlap-note" data-testid="overlap-note"><VisibleText text={step.overlapNote} /></p>}
   </div></div>
-  {step.id !== "check" && lines("Checked", step.checked)}
+  {step.id !== "check" && step.checked.length > 0 && <div className="hww-row"><h4>Checked</h4><CheckedList items={step.checked} multiRepo={viewer.multiRepo} /></div>}
   {lines(step.id === "pull_request" ? "Evidence kept" : "Evidence", step.evidence)}
   {lines("Who approves", step.approves)}
  </section>;

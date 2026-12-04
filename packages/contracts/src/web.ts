@@ -177,6 +177,8 @@ export * from "./app-design-review-company.js";
 export * from "./app-known-failing.js";
 export * from "./app-saved-env.js";
 export * from "./app-environment.js";
+export * from "./app-project-rules.js";
+export { findingBlocks, findingAccepted } from "./task-workflow.js";
 export * from "./app-second-review.js";
 
 export * from "./task-stop-enrollment.js";
