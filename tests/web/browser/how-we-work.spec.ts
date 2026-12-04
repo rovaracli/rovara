@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import { HowWeWorkPage, PROJECT } from "./pages/index.js";
+import { agentModelsView } from "../../../packages/cloud-server/src/agent-models-routes.js";
 
 // How we work (lane 1): one page with the task pipeline on top, on the pretend Code (which serves a project that runs Rovara's built-in process with no rules of its own).
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -51,5 +52,36 @@ test("the page has no accessibility violations, in light and dark", async ({ pag
       return (await axe.run("main")).violations.map(violation => violation.id);
     });
     expect(found, colorScheme).toEqual([]);
+  }
+});
+
+// G1203-46: beta showed no AI model on any step. The pretend Code, like Code, says no model in its how-we-work view (stages carry none) and serves no per-project stage-models read, so
+// the page must take each step's model from the company's step models (Code's own page, as Cloud projects it) when the company made no choice.
+test("each AI step shows the model it runs on, tagged Rovara default, when the company made no choice", async ({ page }) => {
+  const stages = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
+  const codePage = {
+    state: { revision: 0, steps: stages.map((stage) => ({ stage, setting: null, effective: { model: { provider: "anthropic", modelId: "claude-opus-5-5" }, reason: "BUILTIN_DEFAULT" } })) },
+    offered: { version: 1, models: [{ model: "claude-opus-5-5" }, { model: "claude-sonnet-5" }] },
+  };
+  const projected = agentModelsView(codePage);
+  expect(projected).toBeDefined();
+  await page.route("**/v1/web/org/agent-models", (route) => route.request().method() === "GET"
+    ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...projected, canChange: true }) })
+    : route.fallback());
+  await page.addInitScript(() => { try { localStorage.setItem("rovara.theme", "light"); } catch { /* none */ } });
+  const hww = new HowWeWorkPage(page);
+  await hww.open(PROJECT);
+  await expect(hww.heading).toBeVisible();
+  const models = hww.rail.locator(".hww-step-model");
+  await expect(models).toHaveText(["Claude Opus 5.5", "Claude Opus 5.5", "Claude Opus 5.5", "Claude Opus 5.5", "Your commands", "Claude Opus 5.5"]);
+  const plan = hww.panel("2 · Plan");
+  await expect(plan.getByRole("heading", { name: "AI model" })).toBeVisible();
+  await expect(plan.locator(".hww-model")).toContainText("Rovara default");
+  await expect(plan.getByRole("link", { name: /Change in Administration/u })).toBeVisible();
+  const dir = process.env["HWW_MODELS_SHOT"];
+  if (dir !== undefined) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await hww.rail.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${dir}/how-we-work-models-1203.png` });
   }
 });
