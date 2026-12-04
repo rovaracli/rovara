@@ -30,7 +30,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
    // A message that is only the plan's JSON (the draft the Plan panel shows) has nothing left to say here.
    if (shownParts(item.text).length === 0 && (item.thinking === undefined || item.thinking === "")) return null;
    return <li className="rv-stream-say" data-kind="message" title={title}>
-    {item.thinking !== undefined && item.thinking !== "" && <details className={FOLD}><summary>Thought</summary><pre><VisibleText text={item.thinking} /></pre></details>}
+    {item.thinking !== undefined && item.thinking !== "" && <details className={FOLD}><summary>Thought</summary><pre><VisibleText text={plainAgentWords(item.thinking)} /></pre></details>}
     {item.text !== "" && shownParts(item.text).map((part, index) => part.kind === "prose" ? <SafeMarkdown key={index} markdown={part.text} />
      : <details key={index} className={FOLD}><summary>{part.label}</summary><pre><VisibleText text={part.text} /></pre></details>)}
    </li>;

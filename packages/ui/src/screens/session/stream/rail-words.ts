@@ -158,19 +158,23 @@ export function plainNote(text: string, finished = false): string {
  return read === null ? reviewNoteWords(rovaraWords(text), finished) : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
 }
 
+/** A fenced code block (its opening line included, an unclosed one to the end): code the person may need, so its words are never changed. */
+const FENCED_BLOCK = /(```[\s\S]*?(?:```|$))/u;
+/** The engine's block name (`agentx-plan`, plain or in single backticks) as a word of its own, not part of a path, a URL, a package or a file name, with the word "block" or "fence" that follows it. */
+const ENGINE_BLOCK_NAME = /(?<![\w./@:-])`?agentx-([a-z]+)`?(?![\w@/-]|\.\w)(?:\s+(?:fenced\s+|code\s+)?(?:block|fence))?/giu;
 /**
  * An agent's own words with the engine's names taken out: the agent repeats what it was told ("ending with the agentx-plan block"), and a person reads "the plan". The name of a plan block or any other
- * `agentx-` block, with its word "block" or "fence", reads as the plain word; "AgentX" reads "Rovara". Display only: the raw text stays under Technical detail.
+ * `agentx-` block, with its word "block" or "fence", reads as the plain word; "AgentX" reads "Rovara". Display only: the raw text stays under Technical detail. Fenced code is left exactly as it is.
  */
 export function plainAgentWords(text: string): string {
- return rovaraWords(text).replace(/`{0,3}agentx-([a-z]+)`{0,3}(?:\s+(?:fenced\s+|code\s+)?(?:block|fence))?/giu, (_all, name: string) => name.toLowerCase());
+ return text.split(FENCED_BLOCK).map((piece, index) => index % 2 === 1 ? piece : rovaraWords(piece.replace(ENGINE_BLOCK_NAME, (_all, name: string) => name.toLowerCase()))).join("");
 }
 
 /** The lines the plan step says when its answer was not in the shape Rovara needs, in the present words and the older ones (`plainNote` maps those). */
 const PLAN_RETRY_NOTE = /^The plan (?:still )?(?:could not be used|wasn't in the shape Rovara needs|could not be read)\b/u;
 /**
- * The activity with each plan-retry line once. The same step says "The plan could not be used: ..." for every attempt it makes (the plan, then the plan after its check), and a person reads one plain line
- * per kind of trouble, not the same sentence again in every step. A line that differs (another reason, "still could not be used") stays.
+ * The activity with a plan-retry line said once by the step that said it. A step that repeats the very same line (same words, same step) says nothing new the second time. A line from another step stays, because
+ * each step makes its own retry, and so does a line that differs (another reason, "still could not be used") or a later attempt; nothing distinct is hidden.
  */
 export function withoutRepeatedPlanNotes<T extends SessionActivityItem>(items: readonly T[]): T[] {
  const seen = new Set<string>();
@@ -178,8 +182,9 @@ export function withoutRepeatedPlanNotes<T extends SessionActivityItem>(items: r
   if (item.kind !== "note") return true;
   const words = plainNote(item.text);
   if (!PLAN_RETRY_NOTE.test(words)) return true;
-  if (seen.has(words)) return false;
-  seen.add(words);
+  const key = item.operationId + "\n" + words;
+  if (seen.has(key)) return false;
+  seen.add(key);
   return true;
  });
 }

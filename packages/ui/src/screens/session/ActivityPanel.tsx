@@ -8,7 +8,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
-import { isTechnicalNote, messageParts, plainNote, promptWords, stepWords, withoutRepeatedPlanNotes } from "./stream/rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, promptWords, plainAgentWords, stepWords, withoutRepeatedPlanNotes } from "./stream/rail-words.js";
 import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
@@ -83,7 +83,7 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
    // A person's own message to the agent is shown in their words, in the open; Rovara's own prompt is a plain line with its text folded.
    if (item.role === "user") return <div className="rv-activity-row" data-kind={steer === undefined ? "given" : "steer"}>{at}<Stack gap={2}>{steer === undefined ? <><Text size="sm"><VisibleText text={promptWords(item.text)} /></Text><Long label={TECHNICAL_DETAIL} text={item.text} folded preview={false} /></> : <Text size="sm"><strong><VisibleText text={steerLead(steer)} /></strong> <span><VisibleText text={steer.text} /></span></Text>}</Stack></div>;
    return <div className="rv-activity-row" data-kind="message">{at}<div className="rv-activity-body">
-    {item.thinking !== undefined && <details className="rv-activity-more rv-activity-thinking"><summary><span className="rv-muted">Thinking</span></summary><pre className="rv-activity-pre"><VisibleText text={item.thinking} /></pre></details>}
+    {item.thinking !== undefined && <details className="rv-activity-more rv-activity-thinking"><summary><span className="rv-muted">Thinking</span></summary><pre className="rv-activity-pre"><VisibleText text={plainAgentWords(item.thinking)} /></pre></details>}
     {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <p key={index} className="rv-activity-text"><VisibleText text={part.text} /></p> : <Long key={index} label={part.label} text={part.text} folded preview={false} />)}
    </div></div>;
   case "tool": return <div className="rv-activity-row" data-kind="tool" data-status={item.status}>{at}<div className="rv-activity-body">

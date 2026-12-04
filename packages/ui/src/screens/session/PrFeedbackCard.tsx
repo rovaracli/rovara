@@ -3,6 +3,7 @@
 // co-owner, bound to the exact revision, report and bundle set those reads agree on. Everything is checked again at the moment of the press against fresh
 // reads. A press persists its frozen request before anything is sent (no storage: nothing is sent), and an unanswered press stays locked for this
 // company, person and task, across tabs and reloads, until a read proves what happened; Check only reads and never sends again.
+import { rovaraWords } from "../../text/rovara-words.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { limitWords, taskMoneyValue } from "@agentx/contracts/web";
@@ -262,7 +263,7 @@ function FixStopped({ ctx, canRetry, onRetry }: { ctx: CardContext; canRetry: bo
   actions={decideStrip(ctx, limitHit ? <span id="prf-limit">The task limit is reached, so Retry fix can't start. Someone who can change the task limit has to raise it first.</span> : <>Retry fix is paid work, <VisibleText text={paidBy(ctx)} />, within the task limit.</>,
    <Button variant="primary" disabled={!canRetry || limitHit} aria-describedby={limitHit ? "prf-limit" : undefined} onClick={onRetry}>Retry fix</Button>, limitHit ? undefined : "Cost of a retry")}
   footer={limitHit ? undefined : <p>Retry fix starts the fix again with the same {count}. It is paid work, <VisibleText text={paidBy(ctx)} />, within the task limit. To end the task instead, use Close in Task actions.</p>}>
-  <p><strong>Reason:</strong> <VisibleText text={reason ?? "Rovara didn't record a reason."} /></p>
+  <p><strong>Reason:</strong> <VisibleText text={reason === undefined ? "Rovara didn't record a reason." : rovaraWords(reason)} /></p>
   <p>Nothing was pushed. The pull request is as it was before the fix.</p>
   <Message ctx={ctx} />
  </Card>;
@@ -321,7 +322,7 @@ function FailedReview({ ctx, canAct, limit, onRetry, onKeep, reason }: { ctx: Ca
   <Message ctx={ctx} />
  </Card>;
  return <Card testId="prf-failed" title="The review of the pull request comments didn't finish" chip={{ state: "didnt_finish" }} meta={ctx.pull} actions={strip} footer={footer}>
-  <p><strong>Reason:</strong> <VisibleText text={reason ?? "Rovara didn't record a reason."} /></p>
+  <p><strong>Reason:</strong> <VisibleText text={reason === undefined ? "Rovara didn't record a reason." : rovaraWords(reason)} /></p>
   <p>No fix was proposed and nothing in the code changed. Rovara keeps watching the pull request until it is merged.</p>
   <p>The review that didn't finish may still have cost money. Spent on this task includes what was recorded.</p>
   <Message ctx={ctx} />
