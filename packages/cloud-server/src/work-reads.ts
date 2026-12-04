@@ -18,6 +18,24 @@ export const WORK_TASKS_MAX = 100;
 export const EVENTS_MAX = 50;
 const COMMENTS_MAX = 100;
 const TEXT_MAX = 2000;
+/** The most per-requirement results the proof index passes on (the count itself is always Code's `total`). */
+export const PROOF_REQUIREMENTS_MAX = 200;
+
+/**
+ * Code API 1.24: the evidence index's `requirements` ({ total, proven, results }), counted by Code from the same table as the pull request description. Passed on as Code sent it, never recounted here. Read loosely: an
+ * unknown member is dropped, a malformed result row is left out, and a count that is not two whole numbers with proven no more than total is left out whole (an older Code sends none, and the page then says what it said before).
+ */
+function proofRequirements(value: unknown): { requirements?: { total: number; proven: number; results: Array<Record<string, string>> } } {
+  if (!isRecord(value)) return {};
+  const total = num(value["total"]), proven = num(value["proven"]);
+  if (total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total) return {};
+  const results = list(value["results"], PROOF_REQUIREMENTS_MAX).filter(isRecord).flatMap((row) => {
+    const id = text(row["id"], 40), result = text(row["result"], 40), basis = text(row["basis"], 40);
+    return id === undefined || result === undefined ? [] : [{ id, result, ...(basis === undefined ? {} : { basis }) }];
+  });
+  return { requirements: { total, proven, results } };
+}
+
 /** How many failing tests the proof index passes on (Code's own limit, TE-A6). The rest are counted, never dropped silently. */
 export const PROOF_FAILURES_MAX = 10;
 /** How many of the person's newest sessions the list matches to tasks (a bound on the store read, like Home's). */
@@ -352,7 +370,7 @@ const WORK_READS: Route[] = [
     // likely broke each, at most ten (plain text as Code worded it; the page draws it as text). Code's refusal, its 404 and 501 included, reaches the page as Code worded it.
     method: "GET", path: new RegExp(`^/tasks/${TASK_ID}/evidence$`, "iu"),
     answer: async ({ client, session, params }) => {
-      const answer = await client.json<{ taskId?: unknown; items?: unknown[]; failures?: unknown[]; failuresNotListed?: unknown }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/evidence`);
+      const answer = await client.json<{ taskId?: unknown; items?: unknown[]; failures?: unknown[]; failuresNotListed?: unknown; requirements?: unknown }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/evidence`);
       const failures = Array.isArray(answer.failures) ? answer.failures.filter(isRecord).flatMap((row) => {
         const check = text(row["check"], 200), test = text(row["test"], 300), cause = text(row["cause"], 500);
         return check === undefined || test === undefined || cause === undefined ? [] : [{ check, test, cause }];
@@ -369,6 +387,7 @@ const WORK_READS: Route[] = [
         })),
         ...(shown.length === 0 ? {} : { failures: shown }),
         ...(notListed === 0 ? {} : { failuresNotListed: notListed }),
+        ...proofRequirements(answer.requirements),
       });
     },
   },

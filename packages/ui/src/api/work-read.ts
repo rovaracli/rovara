@@ -204,7 +204,15 @@ export const PROOF_FAILURES_SHOWN = 10;
 /** One failing test as Code words it: its check, the test, and the change that likely broke it or "unknown (...)". Plain text only. */
 export interface ReadProofFailure { check: string; test: string; cause: string }
 /** The proof index: its items, and (TE-A6) the failing tests with their likely causes, at most ten, with how many more there are. A Code without the failures sends none. */
-export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number }
+export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements }
+/** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
+export interface ReadProofRequirements { total: number; proven: number }
+export function readProofRequirements(body: unknown): ReadProofRequirements | undefined {
+ const sent = isRecord(body) ? body["requirements"] : undefined;
+ if (!isRecord(sent)) return undefined;
+ const total = num(sent["total"]), proven = num(sent["proven"]);
+ return total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total ? undefined : { total, proven };
+}
 export function readProofIndex(body: unknown): ReadProofIndex {
  const items = readProof(body), raw = isRecord(body) && Array.isArray(body["failures"]) ? records(body["failures"]) : [];
  const failures = raw.flatMap(row => { const check = str(row["check"]), test = str(row["test"]), cause = str(row["cause"]);return check === undefined || test === undefined || cause === undefined ? [] : [{ check: check.slice(0, 200), test: test.slice(0, 300), cause: cause.slice(0, 500) }]; });
@@ -212,7 +220,8 @@ export function readProofIndex(body: unknown): ReadProofIndex {
  const shown = failures.slice(0, PROOF_FAILURES_SHOWN);
  // What Code did not list, plus anything past the limit here: the rest is always counted, never dropped silently.
  const notListed = (sent !== undefined && Number.isInteger(sent) && sent > 0 ? Math.min(sent, 100_000) : 0) + (failures.length - shown.length);
- return { items, failures: shown, failuresNotListed: notListed };
+ const requirements = readProofRequirements(body);
+ return { items, failures: shown, failuresNotListed: notListed, ...(requirements === undefined ? {} : { requirements }) };
 }
 
 export interface ReadEvent { seq: number; at: string; kind: string; text: string | undefined; taskItemId: string | undefined; attempt: number | undefined }

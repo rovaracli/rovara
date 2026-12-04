@@ -5,7 +5,7 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { provenCount, proofRows, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem } from "../../../api/work.js";
+import { checksStillRunning, provenCount, proofRows, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
@@ -135,12 +135,14 @@ export function RailChecks({ taskId }: { taskId: string }) {
  const proof = useTaskProof(taskId), plan = useTaskPlan(taskId);
  if (proof.isPending) return <Loading label="Loading the checks" />;
  if (proof.isError) return notThere(proof.error) ? <Quiet>No checks have run yet.</Quiet> : <ReadFailed words="Rovara couldn't read the checks." error={proof.error} retry={() => { void proof.refetch(); }} />;
- const { items, failures, failuresNotListed } = proof.data;
+ const { items, failures, failuresNotListed, requirements } = proof.data;
  if (items.length === 0) return <Quiet>No checks have run yet. Results appear here as they are recorded.</Quiet>;
- const [proven, total] = plan.data === undefined ? [0, 0] : provenCount(proofRows(plan.data.requirements, items, plan.data.tasks));
+ const rows = plan.data === undefined ? [] : proofRows(plan.data.requirements, items, plan.data.tasks), [proven, total] = provenCount(rows);
+ // Code's count of the requirements (the pull request description's) when it sends one; the page's own criteria count only for an older Code.
+ const counted = requirements !== undefined && requirements.total > 0 ? requirements : undefined;
  return <Stack gap="sm">
   <Text size="sm" fw={600}>{items.length === 1 ? "1 recorded result" : String(items.length) + " recorded results"}</Text>
-  {total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
+  {counted !== undefined ? <Quiet>{requirementsWords(counted)}{checksStillRunning(rows) ? ". Still running" : ""}</Quiet> : total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
   <List listStyleType="none" spacing={6}>{items.map(item => <CheckRow key={item.id} item={item} />)}</List>
   {(failures.length > 0 || failuresNotListed > 0) && <Stack gap={2}><Text size="xs" c="dimmed">Failing tests</Text>
    <List size="xs" spacing={2}>{failures.map((row, index) => <List.Item key={index}><VisibleText text={row.test + " (" + row.check + "): " + row.cause} /></List.Item>)}</List>
