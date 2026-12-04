@@ -32,3 +32,10 @@ it("G1203-47 a task is still planning only while a Full workflow is before its p
  expect(stillPlanning({ stage: "IMPLEMENT", state: "RUNNING", path: "FULL" })).toBe(false);
  expect(stillPlanning(undefined)).toBe(false);
 });
+
+it("review 479: never says $0.00 for a spend Code has not measured (Code returns not_measured for unbooked usage, a moving total and an unreadable receipt)", () => {
+ // Code's readTaskMoney (broker/src/core/cost/task-money.ts) returns spentMicros not_measured whenever it cannot prove no spend: a running or hosted task with no booked
+ // entry yet, a TOTAL that moved during the read, or a receipt that does not parse. Only "a terminal, idle local workspace with no ledger" is proven empty, and that comes back available 0.
+ const running = { ...(unmeasured as object), terminal: false } as never;
+ expect(costLine(running, undefined)).not.toContain("$0.00");
+});
