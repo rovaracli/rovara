@@ -19,14 +19,27 @@ export function statusWords(status: string): string {
  return STATUS_NAMES[lower] ?? lower.replace(/[_-]+/gu, " ");
 }
 
+/** What Rovara is doing at each stage of a task, as the end of "Now ..." / "Stopped while ...": "Now understanding the request", "Stopped while checking the change". Any other stage reads as its own name in lower case. */
+const STAGE_ACTIONS: Readonly<Record<string, string>> = {
+ UNDERSTAND: "understanding the request", PLAN: "writing the plan", PLAN_CRITIQUE: "checking the plan", PLAN_REVIEW: "waiting for the plan review", IMPLEMENT: "building the change", VERIFY: "checking the change",
+ REVIEW: "reviewing the change", PULL_REQUEST: "opening the pull request", WAIT_FOR_MERGE: "waiting for the merge", MERGED: "merging",
+};
+const stageAction = (stage: string): string => STAGE_ACTIONS[stage] ?? (stage.replace(/[_-]+/gu, " ").trim().toLowerCase() || "the task");
+/** Code's own progress line for a stage: "Now at UNDERSTAND". It is a stage code, not words. */
+const NOW_AT_STAGE = /^Now at ([A-Z][A-Z_]*)$/u;
+/** Whether a timeline line is Code's "Now at <STAGE>" line (the one that, on a stopped task, says where it stopped). */
+export const isNowAtStage = (text: string): boolean => NOW_AT_STAGE.test(text.trim());
+
 const STEP_STATUS = /^([A-Za-z][\w ]*?) · (accepted|queued|running|succeeded|failed|cancelled|canceled)$/iu;
 const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|canceled)\.$/iu;
 /**
  * A line of the task's own timeline in plain words: "Prepare · accepted" reads "Getting the project ready · waiting to start", "Task · succeeded" reads "Working on the task · done",
  * and "Step running." reads "This step is running." Any other line is returned as it was.
  */
-export function plainEventText(text: string, finished = false): string {
+export function plainEventText(text: string, finished = false, stoppedHere = false): string {
  if (REVIEW_NOTE.test(text.trim())) return reviewNoteWords(text, finished);
+ const stage = NOW_AT_STAGE.exec(text.trim());
+ if (stage !== null) return (stoppedHere ? "Stopped while " : "Now ") + stageAction(stage[1]!);
  if (/^dispatch(?:ing|ed)\b/iu.test(text.trim())) return "Handing the work to the agent.";
  const named = STEP_STATUS.exec(text.trim());
  if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!);

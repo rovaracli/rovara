@@ -113,7 +113,7 @@ it("says why a queued task was stopped before it started, and that a task starte
  // The header says it did not start, not that it was stopped; nothing was made, so no link to changes, proof or a pull request, and the rail's plan, changes and checks have nothing.
  expect(screen.getByTestId("session-status").textContent).toContain("Didn't start");
  expect(screen.queryByRole("link", { name: "See the changes, proof and pull request" })).toBeNull();
- expect(notice.textContent).toContain("A project admin, or a company owner or admin, can change the limit in Settings.");
+ expect(notice.textContent).toContain("A project admin, or a company owner or admin, can raise the limit in Settings.");
  const rail = screen.getByLabelText("About this session");
  for (const name of ["plan", "changes", "checks", "pull-request"]) expect([name, rail.querySelector(`[data-rail-item="${name}"]`)!.className.includes("rv-rail-unserved")]).toEqual([name, true]);
  stopped.close();

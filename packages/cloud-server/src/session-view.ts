@@ -22,7 +22,10 @@ export interface CodeTask {
     designReview?: unknown;
     /** "QUICK" or "STANDARD" (Code's workflow path): a Quick task has no spec. */
     path?: string;
-    stage?: string; state?: string; revision?: number; blockReason?: string; artifacts?: Array<{ type?: string; version?: number; sha256?: string }>;
+    stage?: string; state?: string; revision?: number; blockReason?: string;
+    /** The limit a spending stop blocked the workflow at (Code's typed `workflow.stop`, only while the step is blocked with that stop's own words): the limit's name, never read from the words. */
+    stop?: { limit?: string };
+    artifacts?: Array<{ type?: string; version?: number; sha256?: string }>;
     /** The code the reviews look at, and the checks that ran on it (Code's workflow snapshot). */
     candidate?: { digest?: string };
     verification?: { candidateDigest?: string; reviewOnly?: boolean; results?: Array<{ status?: string }> };
@@ -66,6 +69,12 @@ function advisoryFailureOnly(task: CodeTask): boolean {
 
 /** Whether the task waits in its person's queue (Code 1.21): its view carries `queue` and it has not been closed or cancelled since. */
 const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
+/**
+ * Whether a spending limit stopped this task for good: Code cancelled it (`CANCELLED`) and its workflow's typed stop names a limit (not `other`, a stop no customer-set limit explains). The word is read from the
+ * typed stop, never from the stop's sentence. A task a limit paused for a person's decision (an open workflow) is not stopped: it waits for them.
+ */
+export const limitStopped = (task: CodeTask): boolean =>
+  task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
 
 /** Code's task status in Cloud's words: a workflow waiting on a person, or blocked, needs a person; one between its own steps is still running. */
 export function sessionStatus(task: CodeTask): SessionStatus {
@@ -79,6 +88,8 @@ export function sessionStatus(task: CodeTask): SessionStatus {
   // A workflow state this build does not know (a newer Code adds one) is not "running": the task reads as unknown (no Stop, no Close, no Retry, off the Live board), never as Running or Done on a guess.
   if (workflowOpen(task) && typeof task.workflow!.state === "string" && !KNOWN_WORKFLOW_STATES.has(task.workflow!.state)) return "unknown";
   if (workflowOpen(task)) return task.workflow!.state === "WAITING" || task.workflow!.state === "BLOCKED" ? "needs_person" : "running";
+  // A limit stop is "stopped" with its reason (the session says `stoppedBy`), not "cancelled": nobody pressed Cancel.
+  if (limitStopped(task)) return "stopped";
   const statuses: Record<CodeTask["status"], SessionStatus> = {
     STARTING: "starting", RUNNING: "running", SUCCEEDED: "succeeded", FAILED: "failed", INTERRUPTED: "failed", CANCELLED: "cancelled", CLOSED: "stopped",
   };
@@ -168,6 +179,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
     where: { kind: "cloud" },
     status,
     ...(status === "failed" ? { lastRunFailed: true } : {}),
+    ...(limitStopped(task) ? { stoppedBy: "limit" as const } : {}),
     // Only figures Code actually sent for this viewer; missing spend is unknown.
     cost: { ...(spent === undefined ? {} : { spentUsd: spent }), ...(limit === undefined ? {} : { runLimitUsd: limit }), payer: { kind: "member", name: freshPerson(session.startedBy, viewer).name } },
     // Only the task's owner decides a plan in Code, so only the owner is shown it.
@@ -187,6 +199,8 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   };
 }
 
+/** The words of a task a spending limit stopped (the header, the Live tile). */
+export const LIMIT_STOPPED_WORDS = "Stopped: spending limit";
 const STATUS_WORDS: Record<SessionStatus, string> = {
   starting: "Starting", running: "Running", needs_person: "Waiting for you", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
 };
@@ -217,7 +231,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     owner: view.owner,
     where: view.where,
     status: view.status,
-    statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : STATUS_WORDS[view.status],
+    statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
     ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
     ...(step === undefined ? {} : { step }),
     ...(view.status === "failed" ? { lastRunFailed: true as const } : {}),

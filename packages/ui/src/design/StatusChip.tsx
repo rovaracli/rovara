@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { VisibleText, visibleText } from "./VisibleText.js";
 import "./parts/chips-buttons.css";
 
-export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "merged" | "stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
+export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
 export type StatusChipProps = { state: Exclude<StatusChipState, "waiting_for"> } | { state: "waiting_for"; waitingFor: string };
 const COPY = {
  queued: { label: "Queued", hue: "idle", icon: "clock", description: "Waiting in line. Starts by itself when a place frees up." },
@@ -15,6 +15,7 @@ const COPY = {
  done: { label: "Done", hue: "ok", icon: "circle-tick", description: "Finished without a merge: an answer, or no change needed." },
  merged: { label: "Merged", hue: "ok", icon: "merge", description: "The change is in the base branch. Deploying is separate." },
  stopped: { label: "Stopped", hue: "idle", icon: "stop", description: "Stopped by a person." },
+ limit_stopped: { label: "Stopped: spending limit", hue: "idle", icon: "prohibited", description: "This task reached its spending limit and was stopped. A project admin, or a company owner or admin, can raise the limit." },
  failed: { label: "Failed", hue: "bad", icon: "cross", description: "The task's own work failed, for example a test." },
  blocked: { label: "Blocked", hue: "bad", icon: "prohibited", description: "Can't continue until something changes, such as a limit." },
  could_not_run: { label: "Could not run", hue: "idle", icon: "dash", description: "A check or step never ran. Not a pass and not a fail." },

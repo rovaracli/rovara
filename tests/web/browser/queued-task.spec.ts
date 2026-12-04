@@ -166,7 +166,7 @@ test("a task stopped at the re-check says why, that nothing was spent, and Start
   await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
   await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
   await expect(page.getByText(/^Didn't start: the project's limit is now/u).first()).toBeVisible();
-  await expect(stopped).toContainText("A project admin, or a company owner or admin, can change the limit in Settings.");
+  await expect(stopped).toContainText("A project admin, or a company owner or admin, can raise the limit in Settings.");
   await expect(page.getByTestId("queue-settings-link")).toBeVisible();
   for (const name of ["Plan", "Changes", "Checks", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveClass(/rv-rail-unserved/u);
   await shot(page, "8-task-page-did-not-start");

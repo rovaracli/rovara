@@ -456,7 +456,7 @@ describe("the view schemas", () => {
     // Adding an optional key or a new enum value stays under version 1.
     expect(Object.keys(SessionViewSchema.shape).sort()).toEqual([
       "agent", "anchors", "approvals", "bindings", "body", "contractVersion", "cost", "createdAt", "endedAt", "errorRef", "followers", "kind", "lastRunFailed", "legs", "link", "mode",
-      "money", "owner", "peek", "project", "retryOf", "revision", "sessionId", "startedBy", "status", "step", "title", "updatedAt", "viewingNow", "where", "you",
+      "money", "owner", "peek", "project", "retryOf", "revision", "sessionId", "startedBy", "status", "step", "stoppedBy", "title", "updatedAt", "viewingNow", "where", "you",
     ]);
     expect(Object.keys(SessionTileSchema.shape).sort()).toEqual([
       "agent", "contractVersion", "createdAt", "endedAt", "kind", "level", "money", "owner", "ownerLeft", "project", "revision", "sessionId", "summary", "title", "updatedAt", "where",

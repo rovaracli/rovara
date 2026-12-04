@@ -128,13 +128,12 @@ describe("Project AI: the project's own OpenAI-compatible address (a company adm
     expect(huge.status).toBe(413);
   });
 
-  it("refuses an address that is not public https on 443, a model with no price or two, a Bedrock or OpenRouter catalog model, more than 20 models, and a bad price", async () => {
+  it("refuses an address that is not public https on 443, a model with a catalog pointer and a price both, more than 20 models, and a bad price (gateway-client 0.5 reads a catalog pointer's provider at call time, so a Bedrock or OpenRouter pointer is no longer refused here)", async () => {
     const w = world();
     const ada = await w.signIn("ada");
     const bad: Array<Record<string, unknown>> = [
       endpoint({ baseUrl: "http://litellm.example.com/v1" }), endpoint({ baseUrl: "https://litellm.example.com:4000/v1" }), endpoint({ baseUrl: "https://169.254.169.254/v1" }),
       endpoint({ models: [{ name: "m" }] }), endpoint({ models: [{ name: "m", catalog: { provider: "openai", modelId: "gpt-5-mini" }, price: { inputMicrosPerMTok: 1, outputMicrosPerMTok: 1 } }] }),
-      endpoint({ models: [{ name: "m", catalog: { provider: "openrouter", modelId: "x/y" } }] }), endpoint({ models: [{ name: "m", catalog: { provider: "bedrock", modelId: "x" } }] }),
       endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: -1, outputMicrosPerMTok: 1 } }] }), endpoint({ models: [{ name: "m", price: { inputMicrosPerMTok: 1.5, outputMicrosPerMTok: 1 } }] }),
       endpoint({ models: Array.from({ length: 21 }, (_, i) => ({ name: `m${String(i)}`, catalog: { provider: "openai", modelId: "gpt-5-mini" } })) }), endpoint({ models: [] }), endpoint({ key: "short" }),
     ];

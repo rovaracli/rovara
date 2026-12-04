@@ -492,3 +492,80 @@ it("refreshes the quote when the request text changes (debounced), and does not 
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
  } finally { f.close(); }
 });
+
+// LIMIT-001: a per-task limit below the task's estimate is said before Start, and Start becomes the deliberate "Start anyway".
+const withTaskLimit = async (limitMicros: number | undefined, restricted = false) => {
+ const { quoteFixture } = await import("./support/start-preview-fixture.js"); const quote = quoteFixture();
+ const av = (value: number) => ({ state: "available", value }), un = { state: "unavailable", reason: "not_measured" };
+ if (limitMicros !== undefined) for (const option of quote.options) Object.assign(option, { firstBindingLimit: av2({ scope: "project_task", appliesAt: "start", requiredMicros: av(Math.min(limitMicros, 2_000_000)), availableMicros: limitMicros, blocked: limitMicros === 0 ? true : false, reason: "tightest_known" }), limits: [{ scope: "project_task", maximumMicros: av(limitMicros), availableMicros: av(limitMicros), heldMicros: av(0), resetAt: un }] });
+ return restricted ? restrictPreviewV2(parsePreviewV2(quote)!) : quote;
+};
+const av2 = (value: unknown) => ({ state: "available", value });
+const LIMIT_WARNING = "This project's per-task limit is $1.00, below this task's estimate (up to $3.00). The task will likely stop early. A project admin, or a company owner or admin, can raise it in Settings.";
+const memberProject = () => projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } });
+const warned = async (body: unknown, project = projectFixture()) => {
+ const f = setup(project, { preview: async () => ({ status: 200, body: { ...(body as object), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
+ fireEvent.change(await box(), { target: { value: "Fix it" } });
+ await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+ return f;
+};
+
+it("warns before Start when the project's per-task limit is below the estimate: the limit, the estimate, 'stop early', who can raise it, a Settings link, and 'Start anyway'", async () => {
+ const f = await warned(await withTaskLimit(1_000_000));
+ try {
+  const notice = screen.getByTestId("start-limit-warning");
+  expect(notice.textContent).toBe(LIMIT_WARNING);
+  expect(within(notice).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/app/projects/payments?tab=settings");
+  expect(screen.getByRole("button", { name: "Start anyway" })).toBeTruthy();
+  // Inside the box, directly above the Start button, as an amber notice with the limit and the estimate in bold.
+  expect(notice.parentElement!.contains(screen.getByTestId("start-work-text"))).toBe(true);
+  expect(notice.compareDocumentPosition(screen.getByRole("button", { name: "Start anyway" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect([...notice.querySelectorAll("b")].map(bold => bold.textContent)).toEqual(["$1.00", "$3.00"]);
+  expect(screen.queryByRole("button", { name: /^Start, up to/ })).toBeNull();
+  expect(screen.queryByText("Fits the budget")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Start anyway" }));
+  await waitFor(() => expect(posts(f)).toHaveLength(1));
+ } finally { f.close(); }
+});
+it("Start anyway is the secondary button; a plain Start stays the primary one", async () => {
+ const below = await warned(await withTaskLimit(1_000_000));
+ const anyway = screen.getByRole("button", { name: "Start anyway" });
+ const classOf = anyway.className, variant = anyway.getAttribute("data-variant");
+ below.close();
+ const fits = await warned(await withTaskLimit(5_000_000));
+ try {
+  const start = screen.getByRole("button", { name: "Start, up to $3.00" });
+  expect(start.className !== classOf || start.getAttribute("data-variant") !== variant).toBe(true);
+  expect(variant).toBe("default");
+ } finally { fits.close(); }
+});
+it.each([[3_000_000, "equal to the estimate"], [3_000_001, "just above it"], [50_000_000, "far above it"], [0, "$0, which already blocks Start and says so"], [undefined, "unknown"]] as const)("does not warn when the limit is %s (%s)", async (...[limit]) => {
+ const f = await warned(await withTaskLimit(limit));
+ try {
+  expect(screen.queryByTestId("start-limit-warning")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start anyway" })).toBeNull();
+  expect(screen.queryByText("The task limit is below the estimate, so the task may stop early")).toBeNull();
+ } finally { f.close(); }
+});
+it("warns one micro below the estimate, never at it", async () => {
+ const f = await warned(await withTaskLimit(2_999_999));
+ try { expect(screen.getByTestId("start-limit-warning").textContent).toContain("below this task's estimate"); } finally { f.close(); }
+});
+it("a person who can't edit the project's settings reads the same words with no Settings link", async () => {
+ const f = await warned(await withTaskLimit(1_000_000), memberProject());
+ try {
+  const notice = screen.getByTestId("start-limit-warning");
+  expect(notice.textContent).toBe(LIMIT_WARNING);
+  expect(within(notice).queryByRole("link")).toBeNull();
+ } finally { f.close(); }
+});
+it("a member's restricted quote carries the limit, and the warning shows the same", async () => {
+ const f = await warned(await withTaskLimit(1_000_000, true), memberProject());
+ try {
+  expect(screen.getByTestId("start-limit-warning").textContent).toBe(LIMIT_WARNING);
+  expect(screen.getByRole("button", { name: "Start anyway" })).toBeTruthy();
+  // The restricted view's budget line no longer says the budget is fine.
+  expect(screen.getAllByText("The task limit is below the estimate, so the task may stop early")).toHaveLength(2);
+  expect(screen.queryByText("Fits the budget")).toBeNull();
+ } finally { f.close(); }
+});

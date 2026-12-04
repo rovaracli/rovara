@@ -9,6 +9,7 @@ import { createSessionActions } from "../../api/session-actions.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
+import { RAISE_LIMIT_WORDS } from "./TaskEndedNotice.js";
 
 /** The same line for someone reading another person's task (an admin): nothing says "your". */
 const queuedLineForOthers = (position: number): string => `Queued: starts when a place frees up (${placeInLine(position)} in line)`;
@@ -87,7 +88,7 @@ export function QueueStoppedNotice({ reason, project, title }: { reason: string;
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task did not start" data-testid="task-queue-stopped">
   <Stack gap="xs">
    <Text fw={600}>Didn't start: <VisibleText text={reason.replace(/[.\s]+$/u, "")} /></Text>
-   <Text size="sm" c="dimmed">Nothing was spent. The task was closed. A project admin, or a company owner or admin, can change the limit in {canEdit && project !== undefined ? <Link to={paths.project(project) + "?tab=settings"} data-testid="queue-settings-link">Settings</Link> : "Settings"}.</Text>
+   <Text size="sm" c="dimmed">Nothing was spent. The task was closed. {RAISE_LIMIT_WORDS}{canEdit && project !== undefined ? <Link to={paths.project(project) + "?tab=settings"} data-testid="queue-settings-link">Settings</Link> : "Settings"}.</Text>
    {project !== undefined && <Group gap="sm"><MantineButton component={Link} to={paths.project(project) + "?text=" + encodeURIComponent(title.slice(0, 300))} variant="default" data-testid="queue-start-again">Start again</MantineButton></Group>}
   </Stack>
  </Paper>;
