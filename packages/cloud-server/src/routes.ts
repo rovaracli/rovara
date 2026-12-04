@@ -342,8 +342,10 @@ async function listedTasks(context: RouteContext): Promise<Map<string, CodeTask>
 }
 
 /** Whether Home needs the task's whole view for this person's card: a plan waiting for its owner's review, or a review stop its owner moves on (the list row has neither's details). */
-const needsWholeTask = (task: CodeTask, owner: boolean): boolean => owner && sessionStatus(task) === "needs_person"
-  && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED"));
+/** A list row that says its task waits in its person's line (Code 1.22, `statusView` queued) but not its place: the task view carries the place, so the whole task is read. */
+const queuedWithoutPlace = (task: CodeTask): boolean => task.queue === undefined && (task as { statusView?: { state?: unknown } }).statusView?.state === "queued";
+const needsWholeTask = (task: CodeTask, owner: boolean): boolean => queuedWithoutPlace(task) || (owner && sessionStatus(task) === "needs_person"
+  && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED")));
 
 async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; total: number }> {
   const me = context.session.access.developerId;
@@ -416,6 +418,13 @@ async function liveWall(context: RouteContext, filter: string, project: string |
     .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
   const tiles = await Promise.all(open.map(async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task))));
   return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+}
+
+/** Code 1.22's start answer for a task that waits in line: `queued: true`, its place and the titles ahead of it. Anything Code did not send as exactly that is left out (the task started). */
+function queuedAnswerOf(started: { queued?: unknown; position?: unknown; aheadOf?: unknown }): { queued?: true; position?: number; aheadOf?: string[] } {
+  if (started.queued !== true || typeof started.position !== "number" || !Number.isInteger(started.position) || started.position < 1) return {};
+  const ahead = Array.isArray(started.aheadOf) ? started.aheadOf.filter((title): title is string => typeof title === "string").slice(0, 20).map((title) => title.slice(0, 320)) : [];
+  return { queued: true, position: started.position, aheadOf: ahead };
 }
 
 export const ROUTES: Route[] = [
@@ -738,16 +747,19 @@ export const ROUTES: Route[] = [
       const project = context.params[0]!;
       if (earlier !== undefined) {
         const task = await readTask(context, earlier.taskId);
-        return { status: 201, body: { task, sessionId: earlier.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${earlier.sessionId}` } };
+        // A retry of a start that queued answers the task's place in line as it is now.
+        const waiting = task.queue === undefined ? {} : queuedAnswerOf({ queued: true, position: task.queue.position, aheadOf: task.queue.aheadOf });
+        return { status: 201, body: { task, ...waiting, sessionId: earlier.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${earlier.sessionId}` } };
       }
-      const started = await context.client.json<{ task: CodeTask }>(context.session, "/v1/dev/tasks", {
+      const started = await context.client.json<{ task: CodeTask; queued?: unknown; position?: unknown; aheadOf?: unknown }>(context.session, "/v1/dev/tasks", {
         method: "POST", headers: TASK_VIEW,
         body: { requestId: input.requestId, project, instructions: text, workflow: true, workflowPath: path === "full" ? "FULL" : "QUICK", client: "Rovara Cloud" },
       });
       const person = { developerId: context.session.access.developerId, name: context.session.access.displayName };
       const record: WorkSession = { sessionId: newSessionId(), taskId: started.task.taskId, project, startedBy: person, owner: person, createdAt: context.now().toISOString(), revision: 1 };
       await context.work.put(record, input.requestId);
-      return { status: 201, body: { task: started.task, sessionId: record.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${record.sessionId}` } };
+      // Code 1.22: every open-task place of the person was taken, so the task waits in line (it has a session, so its page and its Cancel work). Only Code's place in line is passed on.
+      return { status: 201, body: { task: started.task, ...queuedAnswerOf(started), sessionId: record.sessionId, sessionUrl: `${context.origin.replace(/\/+$/u, "")}/s/${record.sessionId}` } };
     },
   },
   {
@@ -951,7 +963,15 @@ export const ROUTES: Route[] = [
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
       const { events } = await context.client.json<{ events: CodeTaskEvent[] }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/events?limit=50`);
-      return ok(timelinePage(timelineOf(events ?? []), context.query.get("after")));
+      // A task that waits in its person's line (Code 1.22) has no step and has not started: its first line says it was queued, in words that do not change with its place (the place is on the task page). One that waited and was
+      // stopped before it started says that last, with Code's reason; neither says "Task started".
+      const waited = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}`, { headers: TASK_VIEW }).then((body) => body?.task !== undefined && ((body.task.queue !== undefined && body.task.status !== "CLOSED" && body.task.status !== "CANCELLED") || body.task.queueStopped !== undefined) ? body.task : undefined, () => undefined);
+      const lines: CodeTaskEvent[] = waited === undefined ? (events ?? []) : [
+        { at: waited.createdAt, kind: "status", text: "Queued. Starts when one of your tasks finishes." },
+        ...(events ?? []).filter((event) => event.kind !== "status" || !/^Task started/u.test(String(event.text))),
+        ...(waited.queueStopped === undefined ? [] : [{ at: waited.updatedAt, kind: "status", text: `Didn't start: ${waited.queueStopped.replace(/[.\s]+$/u, "")}` }]),
+      ];
+      return ok(timelinePage(timelineOf(lines), context.query.get("after")));
     },
   },
   {

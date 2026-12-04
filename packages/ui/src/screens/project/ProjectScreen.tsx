@@ -1,5 +1,6 @@
+import { isQueuedTile } from "../session/QueuedTask.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Button, Flex, Group, Paper, SimpleGrid, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
@@ -98,6 +99,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
  const data = read.data, selected = address.tab;
+ // Tasks that wait in the person's line (Code 1.22) are listed apart from the running ones, in the order they will start.
+ const going = data.running.filter(tile => !isQueuedTile(tile)), waiting = data.running.filter(isQueuedTile).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [
@@ -130,12 +133,14 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="tasks" keepMounted className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
-      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
+      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} initialText={(params.get("text") ?? "").slice(0, 300)} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
-       <Title order={2}>Your running tasks</Title>
+       <Title order={2}>Your tasks</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
-       {data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p>
-        : <div className="rv-live-list">{data.running.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</div>}
+       {data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p> : <>
+        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">{going.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</SimpleGrid></section>}
+        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">{waiting.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</SimpleGrid></section>}
+       </>}
       </Paper>
      </Stack>
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>

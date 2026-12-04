@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+// Code 1.22 (queue, web): a task made while every one of the person's open-task places is taken waits in line. Its page says "Queued: starts when one of your tasks finishes (2nd in line)" with the
+// tasks ahead and Cancel, says nothing is spent while it waits (never "Setting up" and never a cost "updating"), its list row says the same, and a task that was stopped or started from the line says so.
+import { expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppHostProvider, type ApiRequest } from "../../packages/ui/src/host.js";
+import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { CANCEL_FAILED_WORDS, aheadWords } from "../../packages/ui/src/screens/session/QueuedTask.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { readTask, workRows } from "../../packages/ui/src/api/work.js";
+import { fakeHost } from "./support/fake-host.js";
+import { meFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID, sessionFixture } from "./support/session-fixture.js";
+import { workspaceFixture } from "./support/workspace-fixture.js";
+import { NOW, task } from "./support/work-fixture.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+type Session = ReturnType<typeof workspaceFixture>;
+const QUEUE = { position: 2, aheadOf: ["Add a retry", "Fix duplicate refunds"] };
+const waiting = (task: Record<string, unknown> = {}, actions = ["watch", "comment", "stop"]): Session => {
+ const base = workspaceFixture({ status: "waiting", step: undefined as never }, { status: "STARTING", workflow: undefined, queue: QUEUE, ...task });
+ return { ...base, you: { ...base.you, actions } } as Session;
+};
+
+function mount(session: Session, options: { stop?: (request: ApiRequest) => { status: number; body: unknown } } = {}) {
+ const f = fakeHost(async r => {
+  if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+  if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
+  if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
+  if (r.path.endsWith("/stop") && r.method === "POST") return options.stop?.(r) ?? { status: 200, body: { session: sessionFixture({ sessionId: SESSION_FIXTURE_ID }) } };
+  return { status: 200, body: { session } };
+ });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { ...f, query, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+
+it("shows Queued with the place in line, the tasks ahead and Cancel on the task page, and never says it is setting up", async () => {
+ const f = mount(waiting());
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+ expect(screen.getByTestId("task-queued-ahead").textContent).toBe("Ahead of it: Add a retry, Fix duplicate refunds");
+ expect(screen.getByTestId("session-status").textContent).toContain("Queued");
+ expect(screen.getByTestId("session-status").textContent).not.toMatch(/Setting up|Needs you|Waiting for you/u);
+ expect(screen.getByTestId("session-dock").textContent).toContain("Nothing needs you. It starts by itself.");
+ expect(document.body.textContent).not.toMatch(/Setting up the workspace/u);
+ f.close();
+});
+
+it("shows no cost line while it waits (the card says nothing is spent), never a cost Code has not measured", async () => {
+ const f = mount(waiting());
+ expect(screen.queryByTestId("session-cost-line")).toBeNull();
+ f.close();
+});
+
+it("Cancel on the task page sends the one stop press and the page reads the task again", async () => {
+ const stops: ApiRequest[] = [];
+ const f = mount(waiting(), { stop: request => { stops.push(request);return { status: 200, body: { session: sessionFixture({ sessionId: SESSION_FIXTURE_ID }) } }; } });
+ await screen.findByTestId("task-queued");
+ fireEvent.click(within(screen.getByTestId("task-queued")).getByRole("button", { name: "Cancel" }));
+ await waitFor(() => expect(stops).toHaveLength(1));
+ expect(stops[0]).toMatchObject({ method: "POST", path: "/v1/app/sessions/" + SESSION_FIXTURE_ID + "/stop", body: { requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
+ f.close();
+});
+
+it("a Cancel that does not go through says so and the task keeps its place", async () => {
+ const f = mount(waiting(), { stop: () => ({ status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } }) });
+ await screen.findByTestId("task-queued");
+ fireEvent.click(within(screen.getByTestId("task-queued")).getByRole("button", { name: "Cancel" }));
+ expect((await screen.findByTestId("queued-cancel-error")).textContent).toBe(CANCEL_FAILED_WORDS);
+ expect(screen.getByTestId("task-queued")).toBeTruthy();
+ f.close();
+});
+
+it("offers no Cancel to someone who may not stop the task, and shows no queue on a task that is not waiting", async () => {
+ const watcher = mount(waiting({}, ["watch", "comment"]));
+ await screen.findByTestId("task-queued");
+ expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+ watcher.close();
+ const running = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ await screen.findByTestId("session-stream");
+ expect(screen.queryByTestId("task-queued")).toBeNull();
+ running.close();
+});
+
+it("says why a queued task was stopped before it started, and that a task started from the line", async () => {
+ const stopped = mount(waiting({ queue: undefined, status: "CLOSED", queueStopped: "the project's spending limit is reached" }, ["watch", "comment"]));
+ const notice = await screen.findByTestId("task-queue-stopped");
+ expect(notice.textContent).toContain("Didn't start: the project's spending limit is reached");
+ expect(notice.textContent).toContain("Nothing was spent.");
+ // Start again opens the project's start box with the task's text.
+ expect(within(notice).getByRole("link", { name: "Start again" }).getAttribute("href")).toMatch(/^\/app\/projects\/[^?]+\?text=/u);
+ expect(screen.queryByTestId("task-queued")).toBeNull();
+ // The header says it did not start, not that it was stopped; nothing was made, so no link to changes, proof or a pull request, and the rail's plan, changes and checks have nothing.
+ expect(screen.getByTestId("session-status").textContent).toContain("Didn't start");
+ expect(screen.queryByRole("link", { name: "See the changes, proof and pull request" })).toBeNull();
+ expect(notice.textContent).toContain("A project admin, or a company owner or admin, can change the limit in Settings.");
+ const rail = screen.getByLabelText("About this session");
+ for (const name of ["plan", "changes", "checks", "pull-request"]) expect([name, rail.querySelector(`[data-rail-item="${name}"]`)!.className.includes("rv-rail-unserved")]).toEqual([name, true]);
+ stopped.close();
+ const started = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", queuedStart: { queuedAt: "2026-12-03T10:00:00.000Z" } }));
+ expect((await screen.findByTestId("task-queued-started")).textContent).toBe("Your queued task started. It waited in line for a free place.");
+ started.close();
+});
+
+it("names at most three tasks ahead and counts the rest", () => {
+ expect(aheadWords([])).toBeUndefined();
+ expect(aheadWords(["A", "B", "C", "D", "E"])).toBe("Ahead of it: A, B, C and 2 more");
+ expect(aheadWords(["x".repeat(80)])).toBe("Ahead of it: " + "x".repeat(57) + "...");
+});
+
+it("the task list says Queued with Code's own words and the place, in the running group, and never 'Starting'", () => {
+ const queued = readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 3, aheadOf: [] } })!;
+ expect(queued.queueLine).toBe("Queued: starts when one of your tasks finishes (3rd in line)");
+ expect(queued.queuePosition).toBe(3);
+ expect(readTask({ ...task("eeeeeeee-1111-4111-8111-eeeeeeeeeeee", "No place", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queuePosition: 0 })!.queuePosition).toBeUndefined();
+ const [row] = workRows([queued], [], NOW);
+ expect(row).toMatchObject({ group: "run", tone: "idle", line: "Queued: starts when one of your tasks finishes (3rd in line)" });
+ // A list row carries Code's own line.
+ const listed = readTask({ ...task("bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb", "Waits too", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queueLine: "Queued: starts when one of your tasks finishes (2nd in line)" })!;
+ expect(workRows([listed], [], NOW)[0]!.line).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+ // A task that is not waiting never reads queued, whatever else it carries.
+ const plain = readTask({ ...task("cccccccc-1111-4111-8111-cccccccccccc", "Starts", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined })!;
+ expect(plain.queueLine).toBeUndefined();
+ expect(workRows([plain], [], NOW)[0]!.line).toBe("Starting");
+ // A line that is not a plain sentence is not used.
+ expect(readTask({ ...task("dddddddd-1111-4111-8111-dddddddddddd", "Odd", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queueLine: "x‮y" })!.queueLine).toBeUndefined();
+});

@@ -10,14 +10,23 @@ export const CODE_TEXT_MAX = 4000;
 
 type Answer = ReturnType<typeof TaskResponseReaderSchema.parse>;
 /** What starting work answers: the task, and the session to open (absent only on a legacy answer that has no session). */
-export type StartedCode = Answer & { sessionId?: string; sessionUrl?: string };
+export type StartedCode = Answer & { sessionId?: string; sessionUrl?: string; /** Code 1.22: every open-task place of the person was taken, so the task waits in line: its place and the titles ahead of it. Absent when the task started. */ queued?: { position: number; aheadOf: string[] } };
+
+/** The place in line the start answered (`queued: true`, `position`, `aheadOf`), or nothing for a task that started. Only a whole, well-formed answer counts. */
+function queuedOf(value: unknown): { queued?: { position: number; aheadOf: string[] } } {
+ const body = value as { queued?: unknown; position?: unknown; aheadOf?: unknown };
+ if (body.queued !== true || typeof body.position !== "number" || !Number.isInteger(body.position) || body.position < 1) return {};
+ const ahead = Array.isArray(body.aheadOf) ? body.aheadOf.filter((title): title is string => typeof title === "string").slice(0, 20) : [];
+ return { queued: { position: body.position, aheadOf: ahead } };
+}
 
 /** The route's answer: the task, plus `sessionId` and `sessionUrl` beside it. A session id that is not one is left out, never guessed. */
 export const StartedCodeReader: Reader<StartedCode> = { parse(value: unknown): StartedCode {
  const answer = TaskResponseReaderSchema.parse(value), body = value as { sessionId?: unknown; sessionUrl?: unknown };
  const session = SessionIdSchema.safeParse(body.sessionId ?? (answer.task as { sessionId?: unknown }).sessionId);
- if (!session.success) return answer;
- return { ...answer, sessionId: session.data, ...(typeof body.sessionUrl === "string" && body.sessionUrl.length <= 2048 ? { sessionUrl: body.sessionUrl } : {}) };
+ const waiting = queuedOf(value);
+ if (!session.success) return { ...answer, ...waiting };
+ return { ...answer, ...waiting, sessionId: session.data, ...(typeof body.sessionUrl === "string" && body.sessionUrl.length <= 2048 ? { sessionUrl: body.sessionUrl } : {}) };
 } };
 
 /** Plain words for the route's fixed error codes. Anything else keeps the (already length-limited) message the server sent. */

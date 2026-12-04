@@ -1,4 +1,4 @@
-import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
 import type { SessionIdentity } from "./session-safety.js";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
@@ -49,6 +49,10 @@ export interface ReadTask {
  setupFailure?: NonNullable<z.infer<typeof DeveloperTaskViewSchema.shape.setupFailure>> | undefined;
  money?: TaskMoneyV1 | undefined;
  startupReason?: "own-machine-starting" | "unknown" | undefined;
+ /** The task waits in its person's line (Code 1.22), in Code's words with its place ("Queued: starts when one of your tasks finishes (2nd in line)"). Absent on every other task. */
+ queueLine?: string | undefined;
+ /** Its place in line (1 starts next), for ordering the waiting tasks. */
+ queuePosition?: number | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
  failedChecks?: true | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
@@ -127,6 +131,13 @@ function planWrittenOf(workflow: Record<string, unknown>): boolean | undefined {
  if (served !== undefined) return served;
  return Array.isArray(workflow["artifacts"]) ? records(workflow["artifacts"]).some(artifact => artifact["type"] === "plan") : undefined;
 }
+/** The line a waiting task's row says: the list's own (`queueLine`) or one made from the task view's place in line. Undefined for a task that is not waiting. */
+function queueLineOf(raw: Record<string, unknown>): string | undefined {
+ const served = str(raw["queueLine"]);
+ if (served !== undefined && served.length > 0 && served.length <= 300 && !/[\p{Cc}\p{Cf}]/u.test(served)) return served;
+ const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined, position = queue === undefined ? undefined : num(queue["position"]);
+ return position !== undefined && Number.isInteger(position) && position >= 1 ? queuedLine(position) : undefined;
+}
 export function readTask(raw: unknown): ReadTask | undefined {
  if (!isRecord(raw)) return undefined;
  const taskId = str(raw["taskId"]), title = str(raw["title"]), project = str(raw["project"]), updatedAt = str(raw["updatedAt"]);
@@ -143,6 +154,8 @@ export function readTask(raw: unknown): ReadTask | undefined {
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   ...opt("advisoryPlanFailure", advisoryPlanFailure(raw, workflow?.["state"])),
   startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
+  ...opt("queueLine", queueLineOf(raw)),
+  ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   ...(raw["failedChecks"] === true || records(raw["mergeTracking"]).some(trackedCheckFailing) ? { failedChecks: true as const } : {}),
   ...(run === undefined ? {} : { run }),
   workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])), ...opt("planWritten", planWrittenOf(workflow)), ...(workflow["program"] !== undefined || workflow["programmed"] === true ? { programmed: true as const } : {}) },
@@ -333,6 +346,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
+ // Waiting in the person's line (Code 1.22): nothing runs yet and nothing is spent; the row says where it stands.
+ if (task.queueLine !== undefined && task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }

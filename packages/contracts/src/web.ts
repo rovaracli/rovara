@@ -32,6 +32,7 @@ export { AppOrgMembersResponseSchema, AppOrgMembersResponseReaderSchema, SetMyNa
 export { SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema } from "./session-views.js";
 export { SessionMessageIdSchema, SessionAnchorInputSchema, type SessionAnchorInput, type SessionAnchorRef } from "./agent-sessions.js";
 export { DeveloperTaskViewSchema } from "./developer-tasks.js";
+export { QUEUED_REASON, QUEUED_PLAIN, QUEUE_PER_PERSON_MAX, placeInLine, queuedLine, queuedConfirmation, queueFullWords } from "./queued-words.js";
 
 export { TaskResponseSchema, TaskResponseReaderSchema } from "./task-response.js";
 

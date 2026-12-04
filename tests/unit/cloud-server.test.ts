@@ -46,6 +46,8 @@ function fakeCode() {
   const readers = new Map<string, { developerId: string; name: string; role: string; projectMember: boolean; grantedAt: string }>();
   const members = [{ developerId: ADA, name: "Ada", role: "administrator" }];
   const TASK_ID = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455";
+  // Code 1.22: what the start answers beside the task (`queued`, `position`, `aheadOf` for a task that waits in line).
+  let startExtra: Record<string, unknown> = {};
   let task: Record<string, unknown> = {
     taskId: TASK_ID, title: "Fix the README typo", project: "payments", status: "RUNNING", startingRevision: 1, client: "Rovara Cloud", shared: false,
     createdAt: "2026-11-14T10:00:00.000Z", updatedAt: "2026-11-14T10:05:00.000Z", events: [], changedFiles: [], artifacts: [], pullRequests: [], pageActions: [],
@@ -113,7 +115,7 @@ function fakeCode() {
     if (machineSize !== null && projectNames.includes(machineSize[1]!)) return respond(200, { project: machineSize[1], rows: [] });
     if (url.pathname.startsWith("/v1/dev/client/projects/") && url.pathname.endsWith("/members")) return respond(200, { project: "payments", members });
     if (url.pathname === "/v1/dev/client/projects" && call.method === "POST") return respond(200, { name: "web-app", latestRevision: 1, access: "administrator", repositories: [] });
-    if (url.pathname === "/v1/dev/tasks" && call.method === "POST") return respond(200, { task });
+    if (url.pathname === "/v1/dev/tasks" && call.method === "POST") return respond(200, { task, ...startExtra });
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}` && call.method === "GET") return respond(200, { task });
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}/cancel`) { task = { ...task, status: "CANCELLED" }; return respond(200, { task }); }
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}/close`) { task = { ...task, status: "CLOSED" }; return respond(200, { task, closed: true }); }
@@ -162,6 +164,7 @@ function fakeCode() {
     ownershipWrites: () => ownershipWrites,
     setProjectRevision: (revision: number) => { projectRevision = revision; },
     setTask: (change: Record<string, unknown>) => { task = { ...task, ...change }; },
+    setStartExtra: (extra: Record<string, unknown>) => { startExtra = extra; },
     /** Ada's name in Code from now on (her next sign-in reads it). */
     setAdaName: (name: string) => { adaName = name; },
     addProject: (name: string) => { projectNames = [...projectNames, name]; },
@@ -396,6 +399,42 @@ describe("the app's API, answered from Code as the person", () => {
     // Nothing in Acme's session changed.
     expect((await work.get(started.sessionId))?.followers ?? []).toEqual([]);
     expect((await work.get(started.sessionId))?.messages ?? []).toEqual([]);
+  });
+
+  it("Code 1.22: a start that waits in line is answered with its place and the titles ahead, keeps a session for the task, and a retry of the same request answers the place as it is now", async () => {
+    const { call, signIn, code, work } = setUp();
+    const ada = await signIn();
+    code.setTask({ status: "STARTING", queue: { position: 2, aheadOf: ["Add a retry"] } });
+    code.setStartExtra({ queued: true, position: 2, aheadOf: ["Add a retry"] });
+    const requestId = "88888888-8888-4888-8888-888888888888";
+    const started = JSON.parse((await call("POST", "/v1/web/projects/payments/code", { cookie: ada.cookie, csrf: ada.csrf, body: { requestId, input: { text: "Fix the typo" } } }))!.body) as { sessionId: string; queued?: boolean; position?: number; aheadOf?: string[] };
+    expect(started).toMatchObject({ queued: true, position: 2, aheadOf: ["Add a retry"] });
+    expect((await work.get(started.sessionId))?.companyId).toBe(ACME);
+    // A retry asks Code nothing again and answers the task's place as it reads now (moved up to first).
+    code.setTask({ queue: { position: 1, aheadOf: [] } });
+    const before = code.calls.filter((entry) => entry.path === "/v1/dev/tasks" && entry.method === "POST").length;
+    const retried = JSON.parse((await call("POST", "/v1/web/projects/payments/code", { cookie: ada.cookie, csrf: ada.csrf, body: { requestId, input: { text: "Fix the typo" } } }))!.body) as { sessionId: string; queued?: boolean; position?: number; aheadOf?: string[] };
+    expect(code.calls.filter((entry) => entry.path === "/v1/dev/tasks" && entry.method === "POST")).toHaveLength(before);
+    expect(retried).toMatchObject({ sessionId: started.sessionId, queued: true, position: 1, aheadOf: [] });
+    // The task's session says waiting, Queued, with Stop (the cancel) and no Close.
+    const read = JSON.parse((await call("GET", `/v1/web/sessions/${started.sessionId}`, { cookie: ada.cookie }))!.body) as { session: { status: string; you: { actions: string[] }; body: { task: { queue?: unknown } } } };
+    expect(read.session.status).toBe("waiting");
+    expect(read.session.you.actions).toContain("stop");
+    expect(read.session.you.actions).not.toContain("close");
+    expect(read.session.body.task.queue).toEqual({ position: 1, aheadOf: [] });
+  });
+
+  it("Code 1.22: a start that did not wait carries no place, and anything that is not a whole place answer is left out", async () => {
+    const { call, signIn, code } = setUp();
+    const ada = await signIn();
+    const body = (requestId: string) => ({ cookie: ada.cookie, csrf: ada.csrf, body: { requestId, input: { text: "Fix the typo" } } });
+    const plain = JSON.parse((await call("POST", "/v1/web/projects/payments/code", body("99999999-9999-4999-8999-999999999999")))!.body) as Record<string, unknown>;
+    expect(plain).not.toHaveProperty("queued");expect(plain).not.toHaveProperty("position");
+    for (const [index, extra] of [{ queued: true, position: 0 }, { queued: true, position: "2" }, { queued: "yes", position: 2 }, { position: 2, aheadOf: ["x"] }].entries()) {
+      code.setStartExtra(extra);
+      const answer = JSON.parse((await call("POST", "/v1/web/projects/payments/code", body(`aaaaaaa${String(index)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`)))!.body) as Record<string, unknown>;
+      expect(answer, JSON.stringify(extra)).not.toHaveProperty("queued");
+    }
   });
 
   it("starts no work for a person Code names no company for, and writes no session", async () => {

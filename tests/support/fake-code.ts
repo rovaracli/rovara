@@ -981,6 +981,24 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const involvedMade = new Set<string>();
   let involvedMode: "on" | "old" | "400" | "404" | "501" | "500" = "on";
   const startedByRequest = new Map<string, string>();
+  // Code 1.22 (queue): a start whose text begins "[queue]" is made while every open-task place is taken, so it waits in line: no workspace, nothing spent, its place in line and the titles ahead
+  // of it on the task (`queue`) and in the start answer. "[queue-full]" is a start made with five already waiting (Code refuses it with WORKSPACE_LIMIT). A cancel or close takes a task out of the line.
+  const waitingLine: string[] = [];
+  const queueOf = (task: TaskView): { position: number; aheadOf: string[] } | undefined => (task as unknown as { queue?: { position: number; aheadOf: string[] } }).queue;
+  const placeWords = (position: number): string => `${String(position)}${position % 100 >= 11 && position % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][position % 10] ?? "th")}`;
+  const refreshLine = (): void => {
+    waitingLine.forEach((taskId, index) => {
+      const entry = tasks.get(taskId);
+      if (entry !== undefined) (entry.task as unknown as { queue?: unknown }).queue = { position: index + 1, aheadOf: waitingLine.slice(0, index).map((earlier) => tasks.get(earlier)?.task.title ?? "") };
+    });
+  };
+  const leaveLine = (taskId: string): void => {
+    const at = waitingLine.indexOf(taskId);
+    if (at === -1) return;
+    waitingLine.splice(at, 1);
+    delete (tasks.get(taskId)?.task as unknown as { queue?: unknown } | undefined)?.queue;
+    refreshLine();
+  };
   const messages = new Map<string, TaskMessage[]>();
   const comments = new Map<string, PlanComment[]>();
   const playbooks = new Map<string, PlaybookView>();
@@ -1047,6 +1065,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       ...(workflow === undefined ? {} : { workflow: { stage: workflow.stage, state: workflow.state, revision: workflow.revision, path: workflow.path ?? "FULL", ...(workflow.blockReason === undefined ? {} : { blockReason: workflow.blockReason }) } }),
       ...(pulls.length === 0 ? {} : { pullRequests: pulls.map((pull) => ({ repository: pull.repository, number: pull.number, url: pull.url, state: (pull.state ?? "unknown").toUpperCase() })) }),
       ...(spent === undefined ? {} : { costUsd: spent }), ...(limit === undefined ? {} : { runLimitUsd: limit }),
+      // Code's list rows carry the task's status line (M1 STATUS): a task that waits in line says Queued, with its place, in Code's own words.
+      ...(queueOf(task) === undefined ? {} : { statusView: { state: "queued", reason: `starts when one of your tasks finishes (${placeWords(queueOf(task)!.position)} in line)` } }),
     };
   };
 
@@ -1386,6 +1406,27 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if (roleIn(person, body.project) === undefined) return notFound("project");
       const earlier = startedByRequest.get(body.requestId);
       if (earlier !== undefined) return { status: 200, body: { task: tasks.get(earlier)?.task as TaskView } };
+      // The line holds at most QUEUE_PER_PERSON_MAX tasks per person, as Code's does; a sixth start is refused in Code's words.
+      if (body.instructions.trim().startsWith("[queue]") && waitingLine.length >= 5) return failure(409, "WORKSPACE_LIMIT", "you already have 5 tasks waiting to start; cancel one, or wait for a task to finish");
+      // "[queue-stopped]": a task that waited and was stopped at the re-check (Code closed it, said why, spent nothing).
+      if (body.instructions.trim().startsWith("[queue-stopped]")) {
+        const stoppedId = randomUUID();
+        const stopped = base(stoppedId, person, { title: body.instructions.trim().replace(/^\[queue-stopped\]\s*/u, "").slice(0, 80), project: body.project, status: "CLOSED", createdAt: iso(), updatedAt: iso() });
+        (stopped.task as unknown as { queueStopped?: string }).queueStopped = "the project's limit is now $0.50 per task, below the $0.72 estimate you queued with";
+        tasks.set(stoppedId, stopped);
+        startedByRequest.set(body.requestId, stoppedId);
+        return { status: 201, body: { task: stopped.task } };
+      }
+      if (body.instructions.trim().startsWith("[queue]")) {
+        const waitingId = randomUUID();
+        const waiting = base(waitingId, person, { title: body.instructions.trim().replace(/^\[queue\]\s*/u, "").slice(0, 80), project: body.project, status: "STARTING", createdAt: iso(), updatedAt: iso() });
+        tasks.set(waitingId, waiting);
+        startedByRequest.set(body.requestId, waitingId);
+        const aheadOf = waitingLine.map((earlier) => tasks.get(earlier)?.task.title ?? "");
+        waitingLine.push(waitingId);
+        refreshLine();
+        return { status: 201, body: { task: waiting.task, queued: true, position: waitingLine.length, aheadOf } as never };
+      }
       const taskId = randomUUID();
       const entry = base(taskId, person, { title: body.instructions.trim().slice(0, 80), project: body.project, status: "RUNNING", createdAt: iso(), updatedAt: iso(), workflow: workflowOf(taskId, person, { stage: "UNDERSTAND", state: "RUNNING", revision: 1 }, { createdAt: iso(), updatedAt: iso() }) });
       tasks.set(taskId, entry);
@@ -1405,10 +1446,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     },
     "tasks.get": (context) => taskOr404(context, ({ task }) => ({ body: { task } })),
     // Code's own bound (packages/broker/src/aws/developer-tasks.ts taskEvents): the task is read first (its 404), then a limit outside 1..DEVELOPER_EVENTS_MAX is a 400.
-    "tasks.events": (context) => taskOr404(context, ({ task }) => eventsLimitRefused(context.query) ?? ({ body: { events: [{ seq: 1, at: task.createdAt, kind: "status", text: "Task started" }, { seq: 2, at: task.updatedAt, kind: "progress", text: `Now at ${task.workflow?.stage ?? "start"}`, taskItemId: "T2", attempt: 1 }] } })),
+    "tasks.events": (context) => taskOr404(context, ({ task }) => eventsLimitRefused(context.query) ?? ({ body: { events: queueOf(task) !== undefined || (task as unknown as { queueStopped?: string }).queueStopped !== undefined ? [] : [{ seq: 1, at: task.createdAt, kind: "status", text: "Task started" }, { seq: 2, at: task.updatedAt, kind: "progress", text: `Now at ${task.workflow?.stage ?? "start"}`, taskItemId: "T2", attempt: 1 }] } })),
     "tasks.plan": (context) => taskOr404(context, ({ task }) => ({ body: planOf(task) })),
-    "tasks.cancel": (context) => ownerTask(context, ({ task }) => { touch(task, { status: "CANCELLED" }); return { body: { task } }; }),
-    "tasks.close": (context) => ownerTask(context, ({ task }) => { touch(task, { status: "CLOSED" }); return { body: { task, closed: true } }; }),
+    "tasks.cancel": (context) => ownerTask(context, ({ task }) => { const waiting = waitingLine.includes(task.taskId);leaveLine(task.taskId);touch(task, { status: waiting ? "CLOSED" : "CANCELLED" }); return { body: { task } }; }),
+    "tasks.close": (context) => ownerTask(context, ({ task }) => { leaveLine(task.taskId);touch(task, { status: "CLOSED" }); return { body: { task, closed: true } }; }),
     "tasks.continue": (context) => ownerTask(context, ({ task }) => ({ body: { task } })),
     "tasks.pullRequests.open": (context) => ownerTask(context, ({ task }) => { touch(task, { pullRequests: [{ repository: "example/web", number: 43, url: "https://github.com/example/web/pull/43", state: "open" }] }); return { body: { task } }; }),
     "tasks.share": (context) => ownerTask(context, ({ task }) => ({ body: { task } })),

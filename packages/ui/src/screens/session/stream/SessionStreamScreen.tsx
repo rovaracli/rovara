@@ -25,6 +25,7 @@ import { useDecisionActions } from "../../home/NeedsYou.js";
 import { SessionScreen } from "../SessionScreen.js";
 import { SessionHeader, statusWords, type ReadSession } from "../SessionHeader.js";
 import { SessionControls } from "../SessionControls.js";
+import { QueueStoppedNotice, QueuedStartedNotice, QueuedTaskNotice } from "../QueuedTask.js";
 import { TaskPageBoundary } from "../task-page-policy.js";
 import { TaskSlotsProvider } from "../task-slots.js";
 import { TaskSetupOverlay, useTaskSetup } from "../TaskSetupOverlay.js";
@@ -107,14 +108,19 @@ function SessionStream({ id }: { id: string }) {
  const task = workspaceTask(session), nav = query.getQueryData<ReadAppNav>(["nav"]);
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(session.status, task);
+ // A task that waits in its person's line (Code 1.22) is "waiting" with a place in line; any other waiting status has none.
+ const queued = session.status === "waiting" ? task?.queue : undefined;
  const controls = <Group gap="xs">
-  <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
+  <SessionControls key={id} id={id} agent={session.agent?.name ?? "The agent"} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} />
+  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} />}
+  {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
+  {task?.queuedStart !== undefined && <QueuedStartedNotice />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
@@ -251,7 +257,9 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  const ended = ENDED_WORDS[session.status];
  return <div className="rv-stream-status" data-prompt="status" role="status">
-  {ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
+  {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
+   : ended !== undefined ? <p><VisibleText text={ended} /> <Link to={detailsHref}>See the changes, proof and pull request</Link></p>
+   : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
    : WORKING.has(session.status) ? <p>{session.status === "starting" ? "Setting up the workspace. " : ""}Nothing needs you right now.</p>
    : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
  </div>;
