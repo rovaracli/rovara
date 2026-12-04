@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { TESTING_REASON_TEXT, TESTING_RESULT_LABELS, agentRerunOutcome, agentRerunSentence } from "@agentx/contracts/web";
 import { StatusPill } from "../../design/StatusDot.js";
+import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadTask } from "./workspace-types.js";
 
@@ -32,7 +33,7 @@ export function TaskCheckOutcomeView({ task, showProof = true, testingDetails }:
    <StatusPill tone={tone} label={earlier ? "Earlier code" : noChecks ? "Not verified" : rerun === "partly" ? "Partly verified" : rerun === "failed" ? "Not verified" : result === undefined ? "Status unavailable" : result === "blocked_by_environment" ? "Could not run" : TESTING_RESULT_LABELS[result]} />
   </div>
   {earlier ? <p className="rv-muted">These check results are for an earlier candidate and are not matched to the current code.</p>
-   : noChecks ? <p style={{ paddingLeft: "var(--rv-space-3)", borderLeft: "3px solid var(--rv-border-strong)" }} role="note" data-testid="task-not-verified"><b>Not verified.</b> Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.</p>
+   : noChecks ? <AmberNotice testId="task-not-verified"><p style={{ margin: 0, fontSize: "var(--mantine-font-size-md, 1rem)" }}><b>Not verified.</b> Rovara found no tests or checks it could run for this change and the builder ran none, so nothing was run automatically. Review the code with that in mind.</p></AmberNotice>
    : rerunDone ? <p data-testid="task-rerun"><VisibleText text={rerunWords ?? ""} /></p>
    : result !== undefined ? <p>{RESULT_SUMMARY[result]}</p>
    : testing !== undefined ? <p>The check result is not available in a format this screen recognizes.</p>

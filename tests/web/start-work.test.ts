@@ -116,8 +116,11 @@ it("says which process runs when How we work is loaded, and says nothing of it w
 it("warns before Start, in the owner's words, when the project has no tests or checks Rovara can run, and only then (never quietly unverified)", async () => {
  const seeded = (coverage?: { runnable?: boolean; unread: string[] }) => { const view = howWeWorkView();return { ...view, stages: view.stages.map(stage => stage.id !== "check" ? stage : { ...stage, ...(coverage === undefined ? {} : { checkCoverage: coverage }) }) }; };
  const none = setup(undefined, { seed: seeded({ runnable: false, unread: [] }) });
- expect((await screen.findByTestId("start-no-checks")).textContent).toBe("This project has no tests or checks Rovara can run, so results won't be verified automatically. Rovara will try to find and run tests during the task.");
+ expect((await screen.findByTestId("start-no-checks")).textContent).toContain("No checks are set up for this project, so Rovara can't verify results automatically. During the task it will look for the repo's tests and run them, and add tests for the change if there are none.");
+ expect(screen.getByTestId("start-set-up-checks").getAttribute("href")).toBe("/app/projects/payments?tab=environment");
  expect(screen.getByRole("button", { name: /^Start(,|$)/ })).toBeTruthy();none.close();
+ const viewer = setup(projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }), { seed: seeded({ runnable: false, unread: [] }) });
+ expect((await screen.findByTestId("start-no-checks")).textContent).toContain("No checks are set up for this project");expect(screen.queryByTestId("start-set-up-checks")).toBeNull();viewer.close();
  for (const coverage of [{ runnable: true, unread: [] }, { unread: [] }, undefined]) {
   const quiet = setup(undefined, { seed: seeded(coverage) });await box();expect(screen.queryByTestId("start-no-checks")).toBeNull();quiet.close();
  }

@@ -938,6 +938,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     task: { taskId, status: "RUNNING", startingRevision: 1, client: "Rovara Cloud", shared: false, events: [], changedFiles: [], artifacts: [], pullRequests: [], createdAt: "2026-11-14T10:00:00.000Z", updatedAt: "2026-11-14T10:05:00.000Z", ...patch },
   });
   const blockedCandidate = candidateOf();
+  const unverifiedOriginals = new Map<string, NonNullable<TaskWorkflow["verification"]>>();
   const tasks = new Map<string, { owner: Person; task: TaskView }>([
     [TASK_IDS.planReview, base(TASK_IDS.planReview, PRIYA, { title: "Add a retry to the billing webhook", project: "web", workflow: workflowOf(TASK_IDS.planReview, PRIYA, { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, artifacts: [planArtifact(TASK_IDS.planReview)] }) })],
     [TASK_IDS.running, base(TASK_IDS.running, PRIYA, { title: "Speed up the search index", project: "api", workflow: workflowOf(TASK_IDS.running, PRIYA, { stage: "IMPLEMENT", state: "RUNNING", revision: 7, artifacts: [planArtifact(TASK_IDS.running)] }) })],
@@ -2267,6 +2268,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (given["paused"] === "no_budget" || given["paused"] === "monthly_limit" || given["paused"] === "cost_too_high") one.paused = given["paused"];
           if (given["setupCheckOff"] === true) one.setupCheckOff = true;
           return send(200, { project: given["project"] });
+        }
+        // Never quietly unverified: a task whose change was not checked (no check selected, no test rerun), or back to its checked self (`on: false`). The spec sets it and takes it away again.
+        if (method === "POST" && url.pathname === "/__fake/task-unverified") {
+          const given = JSON.parse(await readBody(request)) as { taskId?: unknown; on?: unknown };
+          const entry = typeof given.taskId === "string" ? tasks.get(given.taskId) : undefined;
+          const workflow = entry?.task.workflow;
+          if (entry === undefined || workflow?.verification === undefined) return send(404, { error: { code: "NOT_FOUND", message: "no such checked task" } });
+          const saved = unverifiedOriginals.get(entry.task.taskId);
+          if (given.on === true && saved === undefined) { unverifiedOriginals.set(entry.task.taskId, workflow.verification); workflow.verification = { ...workflow.verification, reviewOnly: true, results: [] }; }
+          if (given.on !== true && saved !== undefined) { workflow.verification = saved; unverifiedOriginals.delete(entry.task.taskId); }
+          return send(200, { on: given.on === true });
         }
         if (method === "POST" && url.pathname === "/__fake/how-we-work") {
           const given = JSON.parse(await readBody(request)) as { project?: unknown; mode?: unknown; coverage?: unknown };

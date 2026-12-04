@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
-import { ArrowUp, FolderGit2, TriangleAlert, Workflow } from "lucide-react";
+import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
 import { HOW_WE_WORK_NO_CHECKS_WORDS, START_SMALL_TALK_WORDS, ProjectOverviewProjectSchema, ROVARA_CODE_AGENT_ID, SessionIdSchema, limitWords, projectAllows, type PreviewV2 } from "@agentx/contracts/web";
 import { useAgents } from "../../api/agents.js";
@@ -13,6 +13,7 @@ import { useHasNoRunnableChecks, useHowWeWork } from "../../api/how-we-work.js";
 import { useProject, useProjects } from "../../api/projects.js";
 import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
+import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
@@ -257,6 +258,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      </Radio.Group>
      {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
     </Fieldset>}
+    {/* Before Start, inside the box: with no check Rovara can run, the result will not be verified automatically. People who may edit the project get the way to set checks up. */}
+    {!noProject && isCode && projectAllowsStart && noChecks && <AmberNotice testId="start-no-checks"><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} />{overview.data?.you.canEditSettings === true && project !== undefined && <> <Link to={paths.project(project) + "?tab=environment"} data-testid="start-set-up-checks">Set up checks</Link></>}</Text></AmberNotice>}
     <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
@@ -270,7 +273,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    </Stack>
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
-  {!noProject && isCode && projectAllowsStart && noChecks && <Group gap={6} align="flex-start" wrap="nowrap" role="note" data-testid="start-no-checks"><TriangleAlert size={15} strokeWidth={1.7} aria-hidden="true" style={{ flex: "none", marginTop: 3 }} /><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} /></Text></Group>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />

@@ -169,7 +169,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
    </Suspense></Tabs.Panel>
    <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
-    <HowWeWorkViews project={project} repository={data.project.repositories[0]} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
+    <HowWeWorkViews project={project} repository={data.project.repositories[0]} canEditSettings={data.you.canEditSettings} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
    </Suspense></Tabs.Panel>
    {sourcesTabOffered && <Tabs.Panel value="sources" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading sources" />}>
     <SourcesTab project={project} />

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { HOW_WE_WORK_NO_CHECKS_WORDS } from "@agentx/contracts/web";
+import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { RuleText } from "./RuleText.js";
 import { checkTotal, type CheckGroup, type ModelFact, type RuleEntry, type Step } from "./pipeline-model.js";
@@ -36,7 +37,7 @@ function ModelRow({ step, admin, state }: { step: Step; admin: boolean; state: M
  </div></div>;
 }
 const projectRules = (rules: readonly RuleEntry[]) => rules.filter(rule => rule.source === "project" || /file|playbook/iu.test(rule.source));
-function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefined; step: Step }) {
+function ChecksTable({ groups, step, setUpChecks }: { groups: readonly CheckGroup[] | undefined; step: Step; setUpChecks: boolean }) {
  const total = groups === undefined ? 0 : checkTotal(groups), repos = groups?.filter(group => group.checks.length > 0).length ?? 0, notReady = (groups?.length ?? 0) - repos;
  return <div className="hww-row"><h4>Checks<small>{groups === undefined ? "" : <>{total} required<br />in {repos} {repos === 1 ? "repo" : "repos"}{notReady > 0 && <><br />{notReady} {notReady === 1 ? "repo" : "repos"} not set up</>}</>}</small></h4><div>
   {groups !== undefined && groups.length > 0 && <table className="hww-checks"><caption className="hww-sr">Required checks, by repo</caption><thead><tr><th scope="col">Repo</th><th scope="col">Required checks</th><th scope="col">Found in</th></tr></thead><tbody>
@@ -48,18 +49,18 @@ function ChecksTable({ groups, step }: { groups: readonly CheckGroup[] | undefin
   {step.checked.length > 0 && <div className="hww-from-rules"><h5>From the project’s rules</h5><p className="hww-quiet">The rules do not say which repo each of these belongs to.</p><ul>{step.checked.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
   {(groups === undefined || groups.length === 0) && step.checked.length === 0 && <p className="hww-quiet">No checks to show yet. <Link to={{ search: "?tab=environment" }}>Open Environment</Link></p>}
   {groups !== undefined && <p className="hww-quiet hww-hint">These are the checks saved for each repository on Environment. Known-failing checks are marked there.</p>}
-  {step.coverage?.runnable === false && <p className="hww-not-verified" role="note" data-testid="check-no-checks"><b>Not verified automatically.</b> <VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} /></p>}
+  {step.coverage?.runnable === false && <div style={{ marginTop: "var(--rv-space-3)" }}><AmberNotice testId="check-no-checks"><p style={{ margin: 0 }}><b>Not verified automatically.</b> <VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} />{setUpChecks && <> <Link to={{ search: "?tab=environment" }} data-testid="check-set-up-checks">Set up checks</Link></>}</p></AmberNotice></div>}
   {step.coverage !== undefined && step.coverage.unread.length > 0 && <div className="hww-from-rules" data-testid="check-unread"><h5>CI steps Rovara could not read</h5><p className="hww-quiet">Rovara does not run these, so no check comes from them.</p><ul>{step.coverage.unread.map(line => <li key={line}><VisibleText text={line} /></li>)}</ul></div>}
  </div></div>;
 }
 const lines = (label: string, items: readonly string[]) => items.length === 0 ? null : <div className="hww-row"><h4>{label}</h4><ul className="hww-plain">{items.map(item => <li key={item}><VisibleText text={item} /></li>)}</ul></div>;
 /** The chosen step: its AI model (read-only; owners and admins get the link to change it), its rules by source, and what is specific to it (checks by repo, evidence, approvals). */
-export function StepPanel({ step, groups, admin, modelsState }: { step: Step; groups: readonly CheckGroup[] | undefined; admin: boolean; modelsState: ModelsState }) {
+export function StepPanel({ step, groups, admin, modelsState, canSetUpChecks = false }: { step: Step; groups: readonly CheckGroup[] | undefined; admin: boolean; modelsState: ModelsState; /** The person may edit the project, so the Check step offers the way to set checks up. */ canSetUpChecks?: boolean }) {
  const mine = projectRules(step.rules), others = step.rules.filter(rule => !mine.includes(rule)), id = "hww-step-" + step.id;
  return <section className="hww-panel" aria-labelledby={id + "-title"} id={id}>
   <header><h3 id={id + "-title"} tabIndex={-1}>{step.number} · {step.name}</h3><p>{step.line}</p></header>
   <ModelRow step={step} admin={admin} state={modelsState} />
-  {step.id === "check" && <ChecksTable groups={groups} step={step} />}
+  {step.id === "check" && <ChecksTable groups={groups} step={step} setUpChecks={canSetUpChecks} />}
   <div className="hww-row"><h4>Rules<small>{step.rules.length === 0 ? "none" : `${step.rules.length} in force`}</small></h4><div>
    {others.length === 0 ? <p className="hww-quiet">No company or Rovara rules for this step.</p> : <RuleList rules={others} admin={admin} label={`Rules for ${step.name}`} />}
    {step.reachNote && <p className="hww-quiet hww-reach">Project-wide rules don’t reach this step. Only a rule written for this step applies.</p>}
