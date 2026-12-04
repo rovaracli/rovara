@@ -308,9 +308,27 @@ jobs:
       - run: npm ci
       - run: npm run gateway-client:verify
 
+  # The vendored contracts (vendor/contracts, docs/contracts-from-code.md): the same check for the shared contracts package of Rovara Code (@preplabsai/rovara-contracts): rebuild its tarball from
+  # a PUBLIC clone of Code at the commit the record names (it must be on mainline), unpack it and compare every file byte for byte with the committed tree. Needs the network.
+  contracts:
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run contracts:verify
+
   # The one check a pull request needs. It runs even when a job before it failed or was cancelled.
   local:
-    needs: [scope, checks, gitleaks, lint, test, release, browser, gateway-client]
+    needs: [scope, checks, gitleaks, lint, test, release, browser, gateway-client, contracts]
     if: >-
       always() && github.event.pull_request.draft != true && (
       (github.repository != 'PrepLabsAI/Rovara-cloud' && (github.event_name != 'push' || github.repository == 'rovaracli/rovara'))

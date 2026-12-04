@@ -15,7 +15,8 @@
     "@rovara/audit-verifier": "0.1.0",
     "typescript": "5.9.3",
     "zod": "4.6.6",
-    "@aws-crypto/sha256-js": "5.2.0"
+    "@aws-crypto/sha256-js": "5.2.0",
+    "@preplabsai/rovara-contracts": "file:../../vendor/contracts/package"
   },
   "sideEffects": [
     "./dist/web-init.js"

@@ -1,0 +1,272 @@
+import type { TaskActionId } from "./task-actions.js";
+/** The five phases, in the order a task moves through them (DEC 462). The pipeline editor validates order with the same keys. */
+export declare const PHASE_KEYS: readonly ["prepare", "spec", "build", "verify", "deliver"];
+export type PhaseKey = (typeof PHASE_KEYS)[number];
+export declare const PHASES: Readonly<Record<PhaseKey, string>>;
+/** One step of the strip: its title, its phase and the engine stages it covers (none: the redesign's step the engine does not run yet). Team-added steps carry their own title from the pipeline config, not from here. */
+export interface StepRow {
+    key: string;
+    title: string;
+    phase: PhaseKey;
+    stages: readonly string[]; /** The title on the Quick path, when it differs. */
+    quickTitle?: string;
+}
+/** The mock's built-in steps, in strip order within each phase. Today's engine runs the rows that name stages. */
+export declare const STEPS: readonly StepRow[];
+export declare const stepRowOf: (key: string) => StepRow | undefined;
+/** The state of a step on the strip (the mock's PSIC keys) and its screen-reader word. */
+export declare const STEP_STATE_KEYS: readonly ["done", "doing", "needs", "failed", "todo", "off", "stopped"];
+export type StepStateKey = (typeof STEP_STATE_KEYS)[number];
+export declare const STEP_STATE_WORDS: Readonly<Record<StepStateKey, string>>;
+export declare const PILL_TONES: readonly ["attention", "running", "ok", "idle"];
+export type PillTone = (typeof PILL_TONES)[number];
+/** The pill keys. `needs_role` is the owner's addition: "Needs the task owner" for a person who cannot act, "Needs a company admin" when an admin is the one needed. There is no `retrying` key: a retry is `working`; every wait is `waiting`. */
+export declare const PILL_KEYS: readonly ["needs_you", "needs_role", "working", "fixing", "waiting", "in_review", "stopped", "merged", "closed"];
+export type PillKey = (typeof PILL_KEYS)[number];
+/** Who a decision waits on, when the reader is not that person. The role words are the one fixed set. */
+export declare const ROLE_KEYS: readonly ["task_owner", "co_owner", "project_admin", "company_admin"];
+export type RoleKey = (typeof ROLE_KEYS)[number];
+export declare const ROLE_WORDS: Readonly<Record<RoleKey, string>>;
+/** The words of the `needs_role` pill, by the role that is needed. */
+export declare const NEEDS_ROLE_WORDS: Readonly<Partial<Record<RoleKey, string>>>;
+/** The pill rows: words (the `needs_role` row's are in `NEEDS_ROLE_WORDS`), the tone a surface colours it by and the icon key it draws. A surface never maps a key to words: it draws the words Code serves. */
+export declare const PILLS: Readonly<Record<PillKey, {
+    words: string;
+    tone: PillTone;
+    icon: string;
+}>>;
+/** The one pill a surface draws: its key, its words and its tone. */
+export interface PillView {
+    key: PillKey;
+    words: string;
+    tone: PillTone;
+    icon: string;
+}
+export declare function pillOf(key: PillKey, role?: RoleKey): PillView;
+/** The one sentence a state's `reason` or `next` says, where the pill alone does not. Fixed words: never task content. */
+export declare const REASON_WORDS: {
+    readonly fullerPlan: "Rovara is asking for a fuller plan";
+    readonly fixCi: "Rovara is fixing the failing checks";
+    readonly fixConflict: "Rovara is resolving a conflict with the base branch";
+    readonly fixFeedback: "Rovara is fixing the review comments";
+    readonly fixReview: "Rovara is fixing what the review found";
+    readonly waitMachine: "No machine is free; Rovara will try again";
+    readonly waitRateLimit: "The AI provider is limiting requests; Rovara will try again";
+    readonly waitAllowance: "The daily allowance is used up; the work goes on when it resets";
+    readonly waitStartReviews: "Starting the reviews, trying again";
+    readonly waitStartStep: "Starting the next step, trying again";
+    readonly waitSlack: "Rovara is waiting for Slack to answer the access check";
+    readonly stoppedFinished: "the run finished and nothing is running; the work is kept";
+    readonly unavailable: "Status unavailable";
+    readonly spendEstimated: "Part of this task's spend is an estimate until the exact figure is in";
+};
+/** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
+export declare const STATUS_LINES: {
+    readonly merged: {
+        readonly next: "Nothing; this task is complete.";
+    };
+    readonly answered: {
+        readonly reason: "Answered: no code change was needed";
+        readonly next: "Nothing; no code change was needed.";
+    };
+    readonly prepareFailed: {
+        readonly reason: "the repository could not be prepared for the task";
+        readonly next: "Close the task and start it again.";
+    };
+    readonly endedFailed: {
+        readonly next: "Start a new task.";
+    };
+    readonly endedClosed: {
+        readonly next: "Nothing; this task is closed.";
+    };
+    readonly spendStopped: {
+        readonly reason: "it reached its spending limit";
+        readonly next: "The work goes on once the limit is raised or the allowance changes.";
+    };
+    readonly stoppedByPerson: {
+        readonly reason: "it was stopped before it finished";
+        readonly next: "Retry it, or close the task.";
+    };
+    readonly decisionWaiting: {
+        readonly reason: "a decision is waiting";
+        readonly next: "Review it and decide.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly blocked: {
+        readonly reason: "the task is blocked";
+        readonly next: "Retry it, or ask for changes.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly planWaiting: {
+        readonly reason: "the plan is waiting for approval";
+        readonly next: "Review it and approve, or ask for changes.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly questionsWaiting: {
+        readonly reason: "questions about the request need answers";
+        readonly next: "Answer them.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly readyToMerge: {
+        readonly next: "Ready to merge: review the pull request and merge it.";
+        readonly nextOthers: "The pull request is in review.";
+    };
+    readonly pullRequestChecking: {
+        readonly reason: "the pull request is not ready to merge yet";
+        readonly next: "Rovara keeps watching; it tells you when the pull request is ready to merge.";
+        readonly nextOthers: "The pull request is in review.";
+    };
+    readonly pullRequestChecksFailing: {
+        readonly reason: "the pull request's checks are failing";
+        readonly next: "Rovara keeps watching; it tells you when the pull request is ready to merge.";
+        readonly nextOthers: "The pull request is in review.";
+    };
+    readonly reviewFoundProblems: {
+        readonly reason: "the review found problems with the change";
+        readonly next: "Accept or fix each problem, or send it back to coding.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly reviewsCouldNotStart: {
+        readonly reason: "Rovara could not start the reviews";
+        readonly next: "Press Retry.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly reviewCouldNotFinish: {
+        readonly reason: "the review could not finish";
+        readonly next: "Retry the review.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly understanding: {
+        readonly next: "A plan follows once the request is understood.";
+    };
+    readonly planning: {
+        readonly next: "You review the plan when it is ready.";
+    };
+    readonly building: {
+        readonly next: "Checks and a pull request follow.";
+    };
+    readonly buildingAfterPullRequest: {
+        readonly next: "Checks follow.";
+    };
+    readonly checking: {
+        readonly next: "A pull request is opened once the checks pass.";
+    };
+    readonly spendUnreadable: {
+        readonly reason: "Rovara could not read this task's spend yet";
+        readonly next: "Rovara settles the spend on its own. Try again in a little while.";
+    };
+    readonly runLost: {
+        readonly reason: "the run was lost, through no fault of yours";
+        readonly next: "Choose Retry to run it again.";
+    };
+};
+/**
+ * The ONE "no owner" sentence: what a task says when nobody who owns it still has access to its project (its starter was removed from the project, every co-owner is gone, or the People list names no owner who passes the
+ * live proof), so the next step was refused and nobody can decide for it. It is the reason the workflow is blocked with (the step's own refusal) and what an admin who can still see the task reads on the session view and the
+ * work list; it reads as "Needs a project admin" (`NEEDS_ROLE_WORDS.project_admin`). A surface never words it itself. Whoever is listed on the task's People may take it over; nobody is left to decide it otherwise.
+ */
+export declare const OWNER_LEFT_PROJECT_WORDS = "The owner of this task no longer has access to this project, so nobody can decide it for them. A project admin or company admin can stop it, or merge its pull request.";
+/** The step's refusal when who owns the task could not be read just now (a People or proof read failed): a retry asks again. Never "no owner": nobody has been found to lack access. */
+export declare const OWNER_UNREADABLE_WORDS = "Rovara could not check who owns this task just now, so it did not start the next step. Press Retry in a moment.";
+/**
+ * ARCH RULING (b), DEC 254zzz523: a task OWNER needs an INDIVIDUAL project grant (the owner is the step's requester, the one the model gateway charges). Someone who reaches the project only through its Slack
+ * channel may be a commenter or a viewer, never an owner. The one refusal sentence for every place that would make such a person an owner: a role change, a take-over, a hand-over, and what People shows.
+ */
+export declare const OWNER_NEEDS_GRANT_WORDS = "Only someone added to this project can own a task. A project admin can add them to the project first.";
+/** The task page's history line for a read's demotion of an owner who holds no grant of their own (nobody did it, so no actor is named; they keep the channel, so it is never "lost access"). */
+export declare const ownerNeedsGrantHistoryWords: (name: string) => string;
+/**
+ * The rest of a revoke-access plan's effect when the project lets its Slack channel's members in: what that channel access still gives the person, and what it never does (it never makes them an owner).
+ * True as the channel-only person's tests show it (tests/contract/channel-only-person-new-engine.test.ts): they read the plan comments and the code changes of a task SHARED into the channel, and comment; they cannot open,
+ * start or own a task. The ONE place the sentence lives, so an owner's answer on shares changes it here.
+ */
+export declare const CHANNEL_ACCESS_AFTER_REVOKE_WORDS = " Through the project's Slack channel they can still read the plan comments and code changes of tasks shared there, and comment. They cannot open, start or own tasks.";
+/** Who pays for the task's next step, as the session view says it (the name is the current owner's display name, cut and made safe by the caller). The one sentence every surface shows for it. */
+export declare const chargedToWords: (name: string) => string;
+/** The one-line notices that are not a status (nobody is asked): a company admin who is not the task's owner stopped the owner's task. The name is the admin's display name, cut and made safe by the caller. */
+export declare const NOTICE_WORDS: {
+    readonly stoppedByAdmin: (name: string) => string;
+};
+/** The words for a change whose diff rates above the level its plan was made at: it can merge only once the code and security reviews of the higher level ran on the version that would be merged. `level` is "standard" or "risky". */
+export declare const GROWTH_WORDS: {
+    /** The reviews are being run (or are about to be): the fixed sentence the person reads. */
+    readonly running: (level: string) => string;
+    /** The short reason a pill or status line carries while they run. */
+    readonly runningReason: (level: string) => string;
+    /** They ran and found something that must be fixed. */
+    readonly foundProblems: (level: string) => string;
+    /** They could not run (no reviewer, an answer that could not be read, a change too large to put to them). */
+    readonly couldNotRun: (level: string, why?: string) => string;
+    /** A pass of the reviews could not run (it stopped with an error, or the reviewer did not answer) and is asked again by itself: the true state, with the reason, never "is running". */
+    readonly retrying: (level: string, why: string) => string;
+    readonly retryingReason: (level: string) => string;
+    readonly nextTryingAgain: "Rovara tries again by itself and tells you when the reviews are done. Sending the change back to coding also starts new reviews.";
+    /** Why a pass of the reviews could not run, by where it stopped (one fixed phrase each; the error's own words are in the log, never on the card). */
+    readonly why: Readonly<Record<string, string>>;
+    /**
+     * A spending limit, or a spend that could not be read, stopped them. Each cause has its own sentence, so the person knows who can lift it: the task's own limit (the default), its project's per-task limit, the company's limit
+     * for the day, a spend Rovara could not read, a task with no room left, a task whose room is less than the reviews could cost.
+     */
+    readonly cap: (level: string, limit?: "task" | "project" | "day" | "spend_unknown" | "no_room" | "room_short") => string;
+    /** The change is smaller now but grew earlier: a change never goes back down a level, so the higher reviews are owed on this version. */
+    readonly earlier: (level: string) => string;
+    /** This install has no reviewer to run them (no model gateway wired): sending the change back cannot help. */
+    readonly noReviewer: (level: string) => string;
+    /** The gateway cannot serve the checking model's reviews (its refusal is not the spending limit). */
+    readonly unsupported: (level: string) => string;
+    readonly nextRunning: "Rovara tells you when the reviews are done.";
+    /** Found problems, or could not run on this version: a new version gets new reviews. */
+    readonly nextNeedsYou: "Send the change back to coding, or close the task.";
+    /** Could not run: a retry asks for the reviews again on this version. */
+    readonly nextRetry: "Retry the reviews, send the change back to coding for a new version, or close the task.";
+    readonly nextUnsupported: "Choose another model for the checking steps, then retry the reviews, or close the task.";
+    readonly nextRaiseLimit: "Raise the task's spending limit, or close the task.";
+    /** The project's per-task limit stopped them: a project admin, or a company owner or admin, raises it in the project's settings. */
+    readonly nextRaiseProjectLimit: "Ask a project admin to raise the project's per-task limit, or close the task.";
+    /** Rovara could not read what the task has spent: it looks again by itself; a person can ask whoever runs the install. */
+    readonly nextSpendUnknown: "Rovara looks again by itself. If this stays, ask whoever runs the install, or close the task.";
+    /** The company's limit for the day stopped them: it resets by itself, or an owner raises it. */
+    readonly nextDayLimit: "Wait for the company's daily limit to reset, or ask an owner to raise it, or close the task.";
+    readonly nextNoReviewer: "Merge it on the code host after your own review, or close the task.";
+};
+/** The one sentence a card refusal for the spend that could not be read says: the reason, then what happens next. Served by every surface that refuses on it (the decision card and, from F2-B, the task standing). */
+export declare const spendUnreadableWords: () => string;
+/** "<sentence> (round 2 of 3)". */
+export declare const roundWords: (sentence: string, round: number, max: number) => string;
+/**
+ * The codes of a worker dispatch that was tried until it gave up (`aws/dispatcher.ts`), with the words a person reads for each. The text of the error behind it (an SDK message, a worker's HTTP body) goes to the
+ * dispatcher's log only. `WORKER_REFUSED` carries the broker's own refusal words with it (a worker too old for the step) when it has them; the words here are the fallback.
+ */
+export declare const DISPATCH_GAVE_UP_CODES: readonly ["WORKER_REFUSED", "WORKER_ANSWERED_ERROR", "WORKER_NOT_REACHED", "WORKER_START_FAILED"];
+export type DispatchGaveUpCode = (typeof DISPATCH_GAVE_UP_CODES)[number];
+export declare const DISPATCH_GAVE_UP_WORDS: Readonly<Record<DispatchGaveUpCode, string>>;
+/** The action ids that make the pill "Needs you" for a person who is offered one. NOT `task.merge` (a pull request that waits is "In review"), `task.stop`, `task.close`, `task.continue`, `people.*` or `pull-request.keep`. */
+export declare const DECISION_MOVES: readonly string[];
+/** The states, in the order a task moves through them. `needs_you` and `failed` always carry a reason sentence. */
+export declare const TASK_STATUS_STATES: readonly ["understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run"];
+export type TaskStatusState = (typeof TASK_STATUS_STATES)[number];
+/** The one human word of each legacy state. `needs_you` and `failed` are followed by ": <reason>" (`taskStatusText`). The `failed` word is legacy: the pill never says it. */
+export declare const TASK_STATUS_WORDS: Record<TaskStatusState, string>;
+/**
+ * One label per action id. The mock's where the mock has the action ("Approve", "Send back with instructions", "Stop here and keep the work", "Close task"), the registry's where it does not. `done` is the one line a card shows once
+ * the move was taken ("Done in Slack: ..." is the surface's). No Slack or web markup. `label` may depend on the step (a retry's label names the step: `stepRetryLabel`).
+ */
+export declare const ACTION_WORDS: Readonly<Record<TaskActionId, {
+    label: string;
+    done: string;
+}>>;
+/** The retry's label, by the step that stopped. */
+export declare function stepRetryLabel(stage: string): string;
+/** LOST-RUN-ACTUAL-SPEND: the stable code of a run that was lost (its machine stopped, or it was stopped before its usage arrived), through no fault of the person. */
+export declare const RUN_LOST_CODE = "run_lost";
+/** The one sentence a lost run's status says: the reason, then the next step. Served by every surface that tells it (the task standing, Slack, the web). */
+export declare const runLostWords: () => string;
+/** The card's heading and its lead line (the board's "read the code" is wrong: Rovara read the plan). */
+export declare const QUICK_SIZE_HEADING = "This looks bigger than Quick";
+export declare const QUICK_SIZE_LEAD = "Rovara read the plan and found reasons to take more care:";
+/** A code this release does not know (written by a newer Code). */
+export declare const QUICK_SIZE_UNKNOWN_WORD = "Rovara found another reason to take more care.";
+/** The most reason lines shown; the rest become "and N more reasons". */
+export declare const QUICK_SIZE_LINES_MAX = 4;
+/** Code to sentence. `{paths}` is up to three planned paths and "and N more"; `{count}` the code files counted; `{service}` the outside service; `{design}` the fixed phrase of Understand's reading. Never the word "risky". */
+export declare const QUICK_SIZE_WORDS: Readonly<Record<string, string>>;

@@ -1,0 +1,309 @@
+import { z } from "zod";
+import { type WorkflowCheck } from "./task-workflow.js";
+import { type WorkflowCheckProposal } from "./task-workflow-node.js";
+import { type TaskGraphV1 } from "./workflow-dependencies-node.js";
+import { type E2EApplicationPlanIntent } from "./e2e-application.js";
+import type { E2EFeaturePlanIntent } from "./e2e-node.js";
+import { type NoChangeNeeded } from "./rovara-code.js";
+import { type PlanSetupChanges } from "./plan-setup-changes.js";
+/** The info string of the fenced block that holds a plan document. */
+export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
+export declare const PLAN_CLAIMS_MAX = 50;
+export declare const PLAN_DECISIONS_MAX = 20;
+/** Matches `WorkflowArtifact.type`. */
+export type PlanDocumentKind = "requirements" | "design" | "plan";
+/** The plan's e2e intent: the v1 portable intent or the v2 application intent, told apart only by their explicit `schemaVersion`. */
+export type WorkflowFeatureE2EIntent = E2EFeaturePlanIntent | E2EApplicationPlanIntent;
+export type PlanEvidenceInput = {
+    kind: "code";
+    path: string;
+    startLine: number;
+    endLine: number;
+    anchor?: string;
+    note?: string;
+} | {
+    kind: "sketch";
+    language: string;
+    code: string;
+    note?: string;
+} | {
+    kind: "flow";
+    participants: string[];
+    steps: Array<{
+        from: string;
+        to: string;
+        label: string;
+    }>;
+} | {
+    kind: "schema";
+    entities: Array<{
+        name: string;
+        fields: Array<{
+            name: string;
+            type: string;
+            note?: string;
+        }>;
+    }>;
+    relations: Array<{
+        from: string;
+        to: string;
+        label: string;
+    }>;
+} | {
+    kind: "stateMachine";
+    states: string[];
+    initial?: string;
+    transitions: Array<{
+        from: string;
+        to: string;
+        label: string;
+    }>;
+} | {
+    kind: "quote";
+    text: string;
+    author: string;
+};
+export interface PlanClaim {
+    id: string;
+    text: string;
+    evidence?: PlanEvidenceInput[];
+    children?: PlanClaim[];
+}
+export interface PlanDecision {
+    id: string;
+    claimId: string;
+    question: string;
+    options: Array<{
+        id: string;
+        label: string;
+        consequence: string;
+    }>;
+    recommended: string;
+}
+export interface PlanDocument {
+    schemaVersion: 1;
+    title: string;
+    why: Array<{
+        text: string;
+        author: string;
+    }>;
+    claims: PlanClaim[];
+    notChanging: string[];
+    /**
+     * Coding plans only. The files this plan changes, by workspace path, as the planner names them (up to 50). The approval card lists and counts exactly these and the risk tier reads them. Absent (a plan written before
+     * this member, or one that did not name them): the readers work the files out from the claims and work items (`planChangedFiles`).
+     */
+    filesChanged?: string[] | undefined;
+    risks: string[];
+    decisions: PlanDecision[];
+    /** Optional strict ordered work breakdown for coding plans only. */
+    workBreakdown?: TaskGraphV1 | undefined;
+    /** Coding plans only. The validated checks the owner's approval covers, and the claims each proves. */
+    checks?: {
+        proposed: WorkflowCheck[];
+        noneReason?: string | undefined;
+        proposalNote?: string | undefined;
+        proves: Record<string, string[]>;
+        /** Rovara Code version 2: the project's own checks, which always run. The Checks section lists them beside the proposed ones, so a check the plan didn't need to propose is not missing from it. */
+        alsoRun?: WorkflowCheck[] | undefined;
+        /** What the planner predicted each proposed check does on the unchanged code; a check with no prediction is not listed. */
+        expectOnBase?: Record<string, "pass" | "fail">;
+    };
+    /** Untrusted feature E2E intent, approved only as part of the canonical workflow artifact. */
+    e2e?: WorkflowFeatureE2EIntent | undefined;
+    /** Rovara Code version 2: the request needs no code change. The answer is a model's words (plain text, bounded); the owner closes the task as answered or asks for the change anyway. */
+    noChangeNeeded?: NoChangeNeeded | undefined;
+    /** Coding plans only. The claims (or `nc<N>` Not changing entries) each E2E scenario proves; kept outside `e2e` so the E2E intent digest does not move. */
+    scenarioProves?: Record<string, string[]> | undefined;
+    /** Coding plans only (L4-SC, DEC 254z c). The setup changes the task makes (a mock, a command, a variable name, a dependency), proposed by the planner and approved with the plan. Absent: the task changes no setup. */
+    setupChanges?: PlanSetupChanges | undefined;
+    /** Coding plans only. What the request asked for that this plan does not do, each as "<what was asked>: <why not>". Shown on the plan card as "Not in this plan". Absent: the plan covers every ask. */
+    notInPlan?: string[] | undefined;
+}
+/** The most "Not in this plan" entries a plan lists (the one-screen plan shows all of them). */
+export declare const PLAN_NOT_IN_PLAN_MAX = 5;
+/**
+ * A planner that quotes the lines it cites (a range ends in blank lines, or the file's last lines are the place to append to) sends an anchor with line breaks. The anchor is the FIRST cited line, so the first line
+ * that has text is what was meant: it is kept, and the citation check still has to find that exact line in the file, so nothing a wrong anchor would catch goes unchecked. An anchor with no line break is kept as written,
+ * and one that is only line breaks and spaces becomes empty, which the schema refuses. Control characters other than line breaks are still refused.
+ */
+export declare function singleLineAnchor(value: string): string;
+/**
+ * A planner that read a file through the file tools saw it as `/mnt/workspace/repo/<name>/README.md` and cites it that way, though a citation names the file relative to the workspace (`repo/<name>/README.md`).
+ * The workspace's own folder is dropped from the front, which names the same file; any other absolute path, and any path that leaves the workspace, is still refused by the relative-path rule.
+ */
+export declare function workspaceRelativePath(value: string): string;
+/** The most files a plan names in `filesChanged`. */
+export declare const PLAN_FILES_CHANGED_MAX = 50;
+/** The stored, canonical form of a plan document: `checks`, when present, is the validated shape. */
+/** What AgentX stores in a plan's first "why" entry: the owner's own request, which may be longer than a planner's entry. */
+export declare const PLAN_WHY_REQUEST_MAX_CHARS = 4000;
+export declare const PlanDocumentSchema: z.ZodType<PlanDocument>;
+/** The code a plan cites, fetched from GitHub at the base commit; `index` is the item's place in that claim's `evidence`. */
+export interface PlanEvidenceBundle {
+    schemaVersion: 1;
+    excerpts: Array<{
+        claimId: string;
+        index: number;
+        path: string;
+        startLine: number;
+        endLine: number;
+        status: "ok" | "not_found" | "unavailable" | "skipped";
+        commit?: string;
+        lines?: string[];
+        cut?: boolean;
+    }>;
+}
+export declare const PlanEvidenceBundleSchema: z.ZodType<PlanEvidenceBundle>;
+export type PlanParseResult = {
+    ok: true;
+    plan: PlanDocument;
+    proposal?: WorkflowCheckProposal;
+} | {
+    ok: false;
+    errors: string[];
+};
+export declare function planClaimIds(plan: PlanDocument): string[];
+/** IDs of claims that an earlier version had and the latest earlier version dropped: they must not come back. `earlier` is in creation order. */
+export declare function retiredClaimIds(earlier: PlanDocument[]): Set<string>;
+/** The bytes that are hashed and stored: keys in alphabetical order at every level, no whitespace. */
+export declare function canonicalPlanJson(plan: PlanDocument): string;
+/**
+ * Reads the planner's answer: prose around the last `agentx-plan` fence is ignored, and the JSON inside must be a plan
+ * document. Every problem found is reported (at most 20, in plain English) so the planner can fix them in one go.
+ *
+ * A coding plan's `checks` member is read only when `input.checks` is given (the proposed-checks way, all or nothing:
+ * unreadable checks leave a note and do not fail the plan); without it the member is only checked to be an object and
+ * left out of the result. On a requirements or design document a `checks` member is always an error.
+ */
+export declare function parsePlanDocument(answer: string, input: {
+    kind: PlanDocumentKind;
+    /** `listRequired` (Rovara Code version 2): the plan's Checks section also lists the project's required checks, which always run. */
+    checks?: {
+        repositoryPaths: string[];
+        required: WorkflowCheck[];
+        optionalCount?: number;
+        listRequired?: boolean;
+    };
+    retiredClaimIds?: ReadonlySet<string>;
+    /** The task's repositories, for a reader that does not read the checks itself (`checks` absent): each proposed check's folder must be one of them, or inside one. */
+    repositoryPaths?: readonly string[];
+}): PlanParseResult;
+/** Reads a stored plan document back (the JSON `canonicalPlanJson` wrote); undefined when it is not a valid plan document. */
+export declare function readCanonicalPlan(json: string): PlanDocument | undefined;
+export declare function planClaimCount(plan: PlanDocument): number;
+export declare const PLAN_MISSING_CHANGE = "The plan must say what changes.";
+export declare const PLAN_MISSING_FILES = "The plan must say which files change.";
+export declare const PLAN_MISSING_TESTS = "The plan must say how the change will be tested.";
+/**
+ * What a version 2 coding plan's prompt adds, and the marker the worker looks for to hold the planner's answer to the same rule (the worker asks once more when a part is
+ * missing; the broker blocks the plan when it still is). Requirements and design documents are not coding plans and are not asked for it.
+ */
+export declare const PLAN_PARTS_SENTENCE = "A coding plan must name three things: what changes (the claims), which files change (cite each existing file in a `code` item, or name each file, such as src/charge.ts, in a claim), and how the change will be tested (a claim that names a test, or a proposed check).";
+/** Whether a planner's prompt asks for the three parts of a version 2 coding plan. */
+export declare const asksForPlanParts: (prompt: string) => boolean;
+/**
+ * The parts of a coding plan that are missing, in the words to ask for them: the change (at least one claim), the files (a `code` item on some claim, or a file named in a claim's words:
+ * a sketch alone names none) and how it will be tested (a claim that names a test and doesn't say there is none, or a proposed check). `checksProposed` says the planner's answer proposes
+ * a check (`planAnswerProposesChecks`); callers use `planAnswerMissingParts`, so the worker and the broker read a plan the same way. Empty for a plan that has all three.
+ */
+export declare function planMissingParts(plan: PlanDocument, extra?: {
+    checksProposed?: boolean;
+}): string[];
+/**
+ * The one reading of a planner's answer that the worker (to decide whether to ask once more) and the broker (to decide whether to block the plan) both use, so a plan the worker let
+ * through is never blocked. A proposed check is counted from the answer as written, not as the broker later validates it.
+ */
+export declare function planAnswerMissingParts(answer: string, plan: PlanDocument): string[];
+/**
+ * Whether a planner's answer proposes at least one check in its `checks` member, read without validating them. The worker reads a plan without the checks input (it does not
+ * know the repositories' check rules), so both it and the broker count a check from the answer as written (`planAnswerMissingParts`).
+ */
+export declare function planAnswerProposesChecks(answer: string): boolean;
+/** A check read from a repository's CI configuration, in the form a plan proposes it. */
+export interface CiCheckInput {
+    label: string;
+    cwd: string;
+    executable: string;
+    args: readonly string[];
+    timeoutSeconds?: number;
+}
+/**
+ * A planner's answer with the checks the repository's CI requires added to its `checks` member (Rovara Code version 2). The planner's own checks come first and keep their labels and claims;
+ * a CI check that runs the same command in the same folder is not repeated, one the rules for a proposed check would refuse is left out (a refused check would make every check unreadable),
+ * and the member never holds more than the most a plan may propose. An answer with nothing to add, or one that can't be read, is returned exactly as it was.
+ */
+export declare function withCiChecks(answer: string, ci: readonly CiCheckInput[]): string;
+/**
+ * How a planner credits a page comment in a quote's author. It writes the comment's ref in the words "comment c1"; when
+ * the plan is stored AgentX swaps that for `comment:<comment ID>`, which stays true in every later version (a ref only
+ * means something in the step that gave it). Neither form is ever shown to a person.
+ */
+export declare const COMMENT_AUTHOR_PREFIX = "comment:";
+/** The ref ("c1") a quote's author names in the words "comment c1": "owner (comment c1)", "comment c1". Undefined without the word "comment". */
+export declare function commentRefInAuthor(author: string): string | undefined;
+/** The comment ID a stored quote's author names (`comment:<ID>`). */
+export declare function commentIdInAuthor(author: string): string | undefined;
+/** What AgentX writes in a quote's author for a comment reference it cannot place (one its step never gave the planner). */
+export declare const UNPLACED_COMMENT_AUTHOR = "a comment";
+/** Whether a quote's author credits a page comment, in either form or as one that could not be placed. */
+export declare const creditsPageComment: (author: string) => boolean;
+/** A quote's author as plain words for a Markdown copy: a page comment is "a comment", never its ref or ID. */
+export declare const plainQuoteAuthor: (author: string) => string;
+/**
+ * A proposed check's command as the Markdown copy shows it. A built-in file check (AgentX wrote its `sh -c` script) reads as
+ * what it does, never as the script; any other command shows its program and arguments and the folder it runs in.
+ */
+export declare function plainCheckCommand(command: {
+    cwd: string;
+    executable: string;
+    args: readonly string[];
+}): string;
+/** The words that describe a flow, schema or state machine: the Markdown copy's evidence line, and the text next to its diagram. */
+export declare function planDiagramText(evidence: Extract<PlanEvidenceInput, {
+    kind: "flow" | "schema" | "stateMachine";
+}>): string;
+/**
+ * What the owner decided on the task page: an answer for any decision (a decision left out uses AgentX's recommended
+ * answer), and the comments they sent along, oldest first. `author` and `on` are short labels ("Priya (owner)",
+ * "claim 2.1"); every field is untrusted text.
+ */
+export interface PlanOwnerAnswers {
+    chosen: Array<{
+        decisionId: string;
+        optionId: string;
+    }>;
+    comments: Array<{
+        author: string;
+        on: string;
+        text: string;
+    }>;
+}
+/**
+ * The Markdown copy of a plan document: what the coding worker, the reviewers and the pull request critic read. It is
+ * derived from the structured form, never stored on its own. All text is redacted and kept to one line per field. The
+ * Decisions section is left out when the plan has no decisions, and Checks when it has nothing to say about checks.
+ */
+export declare function planDocumentMarkdown(plan: PlanDocument, input: {
+    kind: PlanDocumentKind;
+    version: number;
+    sha256: string;
+    /**
+     * "recommended": the owner approved with AgentX's recommended answers (a Slack or MCP approval). The owner's answers
+     * and included comments add "Owner chose" lines under the claims and a quoted comments section.
+     */
+    answers?: "recommended" | PlanOwnerAnswers;
+}): string;
+/** The text of the top-level claims in ranked order, one line each, for Slack cards and prompts. */
+export declare function planSummaryLines(plan: PlanDocument, max?: number): string[];
+/** What changed between two versions of a plan: claim and decision IDs, in document order. */
+export interface PlanDiff {
+    added: string[];
+    removed: string[];
+    changed: string[];
+    decisionsAdded: string[];
+    decisionsRemoved: string[];
+    decisionsChanged: string[];
+}
+/** Compares two versions of a plan by ID. A claim is "changed" when its text or evidence differs; its children are compared as claims of their own. */
+export declare function diffPlanDocuments(previous: PlanDocument, next: PlanDocument): PlanDiff;

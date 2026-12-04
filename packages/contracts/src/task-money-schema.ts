@@ -1,3 +1,2 @@
-import { z } from "zod";
-import { parseTaskMoneyV1, type TaskMoneyV1 } from "./task-money.js";
-export const TaskMoneyV1Schema = z.custom<TaskMoneyV1>(value => parseTaskMoneyV1(value) !== undefined);
+// Imported from Rovara Code, not copied: this module is Code's, from the vendored contracts package (docs/contracts-from-code.md). Do not edit it here.
+export * from "@preplabsai/rovara-contracts/task-money-schema";

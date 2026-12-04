@@ -31,7 +31,11 @@
     "gateway-client:check": "node scripts/gateway-client-vendor.ts check",
     "gateway-client:verify": "node scripts/gateway-client-vendor.ts verify",
     "gateway-client:update": "node scripts/gateway-client-vendor.ts update",
-    "gateway-client:link": "node scripts/gateway-client-vendor.ts link"
+    "gateway-client:link": "node scripts/gateway-client-vendor.ts link",
+    "contracts:vendor": "node scripts/contracts-vendor.ts update",
+    "contracts:check": "node scripts/contracts-vendor.ts check",
+    "contracts:verify": "node scripts/contracts-vendor.ts verify",
+    "contracts:link": "node scripts/contracts-vendor.ts link"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

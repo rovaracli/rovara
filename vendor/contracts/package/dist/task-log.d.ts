@@ -1,0 +1,212 @@
+import { z } from "zod";
+/** The kinds of entry, closed: a new kind is a contract change. */
+export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr"];
+export type TaskLogKind = (typeof TASK_LOG_KINDS)[number];
+/** Where an answer or an approval was given. */
+export declare const TASK_LOG_SURFACES: readonly ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
+export declare const TaskLogSurfaceSchema: z.ZodEnum<{
+    slack: "slack";
+    github: "github";
+    jira: "jira";
+    linear: "linear";
+    mcp: "mcp";
+    web: "web";
+    cli: "cli";
+}>;
+export type TaskLogSurface = z.infer<typeof TaskLogSurfaceSchema>;
+/** How a surface is named in a sentence: "Ana Ruiz, in Slack". */
+export declare const TASK_LOG_SURFACE_WORDS: Readonly<Record<TaskLogSurface, string>>;
+/** The most entries a task's log holds and a reader reads. */
+export declare const TASK_LOG_ENTRIES_MAX = 200;
+/** The most characters of a question or an answer in the log (design B2). */
+export declare const TASK_LOG_TEXT_MAX = 500;
+export declare const TASK_LOG_PLAN_LINES_MAX = 5;
+export declare const TASK_LOG_PLAN_LINE_MAX = 200;
+export declare const TASK_LOG_PLAN_NEEDED_MAX = 300;
+export declare const TASK_LOG_PERSON_MAX = 80;
+export declare const TASK_LOG_CHOICES_MAX = 4;
+export declare const TASK_LOG_PULL_REQUESTS_MAX = 5;
+/** An entry's key: made from what happened (a moment, a question, a request id), so the same event is the same entry. */
+export declare const TaskLogEntryKeySchema: z.ZodString;
+export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"status">;
+    moment: z.ZodEnum<{
+        started: "started";
+        merged: "merged";
+        closed: "closed";
+        plan_ready: "plan_ready";
+        pr_opened: "pr_opened";
+    }>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"plan_summary">;
+    revision: z.ZodNumber;
+    needed: z.ZodString;
+    lines: z.ZodArray<z.ZodString>;
+    risk: z.ZodEnum<{
+        low: "low";
+        medium: "medium";
+        high: "high";
+    }>;
+    estimate: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"question">;
+    questionId: z.ZodString;
+    round: z.ZodNumber;
+    text: z.ZodString;
+    choices: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"answer">;
+    questionId: z.ZodString;
+    round: z.ZodNumber;
+    text: z.ZodString;
+    by: z.ZodString;
+    surface: z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        jira: "jira";
+        linear: "linear";
+        mcp: "mcp";
+        web: "web";
+        cli: "cli";
+    }>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"approval">;
+    what: z.ZodEnum<{
+        plan: "plan";
+        pull_request: "pull_request";
+        design: "design";
+        requirements: "requirements";
+    }>;
+    outcome: z.ZodEnum<{
+        approved: "approved";
+        rejected: "rejected";
+        changes_requested: "changes_requested";
+    }>;
+    code: z.ZodOptional<z.ZodString>;
+    revision: z.ZodOptional<z.ZodNumber>;
+    by: z.ZodString;
+    surface: z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        jira: "jira";
+        linear: "linear";
+        mcp: "mcp";
+        web: "web";
+        cli: "cli";
+    }>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"pr">;
+    urls: z.ZodArray<z.ZodString>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>], "kind">;
+export type TaskLogEntry = z.infer<typeof TaskLogEntrySchema>;
+export type TaskLogEntryOf<Kind extends TaskLogKind> = Extract<TaskLogEntry, {
+    kind: Kind;
+}>;
+/** The row of one entry in the task's partition (the same layout as the task's other rows: `DEVTASK#<task>`). */
+export declare function taskLogKey(taskId: string, entryKey: string): {
+    pk: string;
+    sk: string;
+};
+/** The prefix every entry of the task has under its partition. */
+export declare const TASK_LOG_SORT_PREFIX = "TASKLOG#";
+/**
+ * What a reader gets from `GET /v1/app/sessions/<session>/log` (B5): the task's log, oldest first, at most `TASK_LOG_ENTRIES_MAX` entries, each one as it was written (redacted, bounded, one line) and nothing else of the
+ * rows (no company, no task id). Who may read it is who may read the task's session (`core/sessions/access.ts`); anyone else gets the missing session's answer.
+ */
+export declare const TaskLogViewSchema: z.ZodObject<{
+    entries: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"status">;
+        moment: z.ZodEnum<{
+            started: "started";
+            merged: "merged";
+            closed: "closed";
+            plan_ready: "plan_ready";
+            pr_opened: "pr_opened";
+        }>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"plan_summary">;
+        revision: z.ZodNumber;
+        needed: z.ZodString;
+        lines: z.ZodArray<z.ZodString>;
+        risk: z.ZodEnum<{
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>;
+        estimate: z.ZodOptional<z.ZodString>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"question">;
+        questionId: z.ZodString;
+        round: z.ZodNumber;
+        text: z.ZodString;
+        choices: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"answer">;
+        questionId: z.ZodString;
+        round: z.ZodNumber;
+        text: z.ZodString;
+        by: z.ZodString;
+        surface: z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"approval">;
+        what: z.ZodEnum<{
+            plan: "plan";
+            pull_request: "pull_request";
+            design: "design";
+            requirements: "requirements";
+        }>;
+        outcome: z.ZodEnum<{
+            approved: "approved";
+            rejected: "rejected";
+            changes_requested: "changes_requested";
+        }>;
+        code: z.ZodOptional<z.ZodString>;
+        revision: z.ZodOptional<z.ZodNumber>;
+        by: z.ZodString;
+        surface: z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"pr">;
+        urls: z.ZodArray<z.ZodString>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>], "kind">>;
+}, z.core.$strict>;
+export type TaskLogView = z.infer<typeof TaskLogViewSchema>;
