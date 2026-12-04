@@ -43,8 +43,8 @@ it("G1204-94 the design card lists what it covers, how it works, the files and w
  await waitFor(() => expect(screen.getByRole("list", { name: "What you are approving" })).toBeTruthy());
  expect(within(screen.getByRole("list", { name: "What you are approving" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Payments that time out are retried.", "A payment is never charged twice."]);
  expect(within(screen.getByRole("list", { name: "How it will work" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["The retry waits longer each time.", "Three tries at most, then the failure is shown."]);
- expect(within(screen.getByRole("list", { name: "Files that change" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["src/retry.ts", "src/charge.ts"]);
- expect(within(screen.getByRole("list", { name: "Not changing" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["The refund flow stays as it is."]);
+ expect(screen.getByRole("group", { name: "Files that change" }).textContent).toBe("src/retry.ts, src/charge.ts");
+ expect(screen.getByRole("group", { name: "Not changing" }).textContent).toBe("The refund flow stays as it is.");
  expect(document.body.textContent).not.toContain("schemaVersion");
  view.unmount();query.clear();
 });
@@ -52,8 +52,8 @@ it("G1204-94 the design card lists what it covers, how it works, the files and w
 it("G1204-94 a design that names no files uses the files Code's own card lists", async () => {
  const f = served({ ...DESIGN, files: undefined }), query = createQueryClient();
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId: TASK, runEstimate: undefined } as never, decision: designCard() }) }) }) }));
- await waitFor(() => expect(screen.getByRole("list", { name: "Files that change" })).toBeTruthy());
- expect(within(screen.getByRole("list", { name: "Files that change" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["src/retry.ts"]);
+ await waitFor(() => expect(screen.getByRole("group", { name: "Files that change" })).toBeTruthy());
+ expect(screen.getByRole("group", { name: "Files that change" }).textContent).toBe("src/retry.ts");
  view.unmount();query.clear();
 });
 
@@ -72,12 +72,56 @@ it("G1204-91 on the task page Open the details opens the design and its checks b
  expect(screen.queryByRole("link", { name: "Open the details" })).toBeNull();
  fireEvent.click(await screen.findByRole("button", { name: "Open the details" }));
  const details = await screen.findByTestId("decision-details");
- await waitFor(() => expect(within(details).getByText("Retry failed payments")).toBeTruthy());
- for (const text of ["The design", "Payments that time out are retried.", "The retry waits longer each time.", "src/retry.ts", "The refund flow stays as it is.", "A slow gateway could hold a retry open.", "src/charge.ts:10-24", "Checks and evidence", "Files named: 1 file", "Why this needs a look"]) expect(details.textContent).toContain(text);
+ await waitFor(() => expect(within(details).getByText("Payments that time out are retried.")).toBeTruthy());
+ for (const text of ["The design", "Payments that time out are retried.", "The retry waits longer each time.", "src/retry.ts", "The refund flow stays as it is.", "A slow gateway could hold a retry open.", "src/charge.ts:10-24"]) expect(details.textContent).toContain(text);
+ // G1204-94 review: the task's name is said once (the drawer's header), not again as the document's headline.
+ expect(within(screen.getByRole("dialog")).getAllByText("Retry failed payments")).toHaveLength(1);
+ // Code's "Files named: 1 file" chip and its "always gets a look first" line say nothing the details do not already say better, so they are not repeated here.
+ expect(details.textContent).not.toContain("Files named");
+ expect(details.textContent).not.toContain("Checks and evidence");
+ expect(details.textContent).not.toContain("always gets a look first");
+ expect(details.textContent).not.toContain("Why this needs a look");
  // The document lists the files, so Code's card group of the same name is not drawn a second time.
  expect(within(details).getAllByText("Files that change")).toHaveLength(1);
  expect(details.textContent).not.toContain("schemaVersion");
  expect(router.state.location.pathname + router.state.location.search).toBe("/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa");
+ view.unmount();query.clear();router.dispose();
+});
+
+it("G1204-94 when the document names no files Code's own chip stays, and a reason Code does give is shown", async () => {
+ const base = designCard(), decision = { ...base, details: [...base.details, { title: "Why this needs a look", lines: ["The design touches the payments path."] }] };
+ const f = served({ ...DESIGN, files: undefined, headline: undefined }), query = createQueryClient();
+ const router = createMemoryRouter([{ path: "*", element: h(TaskPageBoundary, { children: h(DecisionCard, { decision, actions: noActions }) }) }], { initialEntries: ["/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa"] });
+ const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(RouterProvider, { router }) }) }) }));
+ fireEvent.click(await screen.findByRole("button", { name: "Open the details" }));
+ const details = await screen.findByTestId("decision-details");
+ await waitFor(() => expect(details.textContent).toContain("Files named: 1 file"));
+ expect(details.textContent).toContain("The design touches the payments path.");
+ view.unmount();query.clear();router.dispose();
+});
+
+it("G1204-94 the design sits INSIDE the card, under its question and above its buttons, with real headings, three lines a part and a link to the rest", async () => {
+ const many = { ...DESIGN, files: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"] };
+ const f = served(many), query = createQueryClient(), decision = designCard();
+ const router = createMemoryRouter([{ path: "*", element: h(TaskPageBoundary, { children: h(DecisionCard, { decision, actions: { ...noActions, onRequestChanges: async () => ({ kind: "decided" as const, outcome: "rejected" as const }) }, context: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId: TASK, runEstimate: undefined } as never, decision }) }) }) }], { initialEntries: ["/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa"] });
+ const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(RouterProvider, { router }) }) }) }));
+ const context = await screen.findByTestId("approval-context");
+ const frame = context.closest("[data-risk]")!;
+ expect(frame).not.toBeNull();
+ expect(frame.textContent).toContain("Approve this design?");
+ // Order inside the card: the question, then the design, then the buttons.
+ const approve = within(frame as HTMLElement).getByRole("button", { name: "Approve" });
+ expect(frame.querySelector(".rv-decision-question")!.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(context.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(within(frame as HTMLElement).getByRole("button", { name: /Request changes/ })).toBeTruthy();
+ expect(within(context).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["What you are approving", "How it will work", "Files that change", "Not changing"]);
+ expect(screen.getByRole("group", { name: "Files that change" }).textContent).toContain("a.ts, b.ts, c.ts");
+ expect(screen.getByRole("group", { name: "Files that change" }).textContent).not.toContain("d.ts");
+ // Code's own "Files named" chip is not drawn a second time under the files.
+ expect(frame.textContent).not.toContain("Files named");
+ fireEvent.click(within(context).getByRole("button", { name: "and 2 more" }));
+ const details = await screen.findByTestId("decision-details");
+ await waitFor(() => expect(within(details).getByText("e.ts")).toBeTruthy());
  view.unmount();query.clear();router.dispose();
 });
 

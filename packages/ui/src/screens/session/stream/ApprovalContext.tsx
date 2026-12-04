@@ -1,4 +1,7 @@
-import { List, Stack, Text } from "@mantine/core";
+import { useState } from "react";
+import { Group, List, Stack, Text } from "@mantine/core";
+import { Button } from "../../../design/Button.js";
+import { DecisionDetailsDrawer } from "../../../design/DecisionDetails.js";
 import { useTaskDocument } from "../../../api/work.js";
 import type { ReadDecision } from "../../../api/decisions.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -23,16 +26,32 @@ export function claimLines(titles: readonly string[]): string[] {
 
 /** The files Code's card itself lists ("Files that change"), for a design whose document could not be read or names none. */
 function cardFiles(decision: ReadDecision): string[] { return decision.details.find(group => group.tab === undefined && group.title === "Files that change")?.lines ?? []; }
-/** What the design card says about the design: the claims it covers, how they work, the files and what stays. Each part appears only when the design has it; long parts are cut with "and N more". */
-function designFaceOf(sections: ReturnType<typeof sectionsOfPlan>, decision: ReadDecision): Array<{ title: string; testId: string; lines: string[] }> {
+type FacePart = { title: string; testId: string; lines: string[]; more: number; /** One comma-separated line (short names), not a list: the card stays short enough to show its buttons. */ inline?: boolean };
+const faceLines = (titles: readonly string[]): { lines: string[]; more: number } => ({ lines: titles.slice(0, CLAIMS_SHOWN).map(cut), more: Math.max(0, titles.length - CLAIMS_SHOWN) });
+/** What the design card says about the design: the claims it covers, how they work, the files and what stays. Each part appears only when the design has it; the first three lines show, the rest are "and N more" (the details view lists them). */
+function designFaceOf(sections: ReturnType<typeof sectionsOfPlan>, decision: ReadDecision): FacePart[] {
  const files = sections.files.length > 0 ? sections.files : cardFiles(decision);
  const parts = [
-  { title: "What you are approving", testId: "design-covers", lines: claimLines(sections.claims.map(claim => claim.text)) },
-  { title: "How it will work", testId: "design-how", lines: claimLines(sections.claims.flatMap(claim => claim.how)) },
-  { title: "Files that change", testId: "design-files", lines: claimLines(files) },
-  { title: "Not changing", testId: "design-not-changing", lines: claimLines(sections.notChanging) },
+  { title: "What you are approving", testId: "design-covers", ...faceLines(sections.claims.map(claim => claim.text)) },
+  { title: "How it will work", testId: "design-how", ...faceLines(sections.claims.flatMap(claim => claim.how)) },
+  { title: "Files that change", testId: "design-files", inline: true, ...faceLines(files) },
+  { title: "Not changing", testId: "design-not-changing", inline: true, ...faceLines(sections.notChanging) },
  ];
  return parts.filter(part => part.lines.length > 0);
+}
+/** The design inside the decision card: a small heading and up to three lines per part, and "and N more" opens the details. */
+function DesignFace({ parts, decision }: { parts: FacePart[]; decision: ReadDecision }) {
+ const [open, setOpen] = useState(false);
+ return <>
+  {parts.map(part => {
+   const more = part.more > 0 && <Button variant="quiet" aria-haspopup="dialog" onClick={() => { setOpen(true); }}>{"and " + String(part.more) + " more"}</Button>;
+   return <Stack key={part.title} gap={2} data-testid={part.testId}><Text component="h4" size="xs" fw={600} m={0}>{part.title}</Text>
+    {part.inline === true
+     ? <Group gap={4} wrap="wrap" role="group" aria-label={part.title}><Text size="sm"><VisibleText text={part.lines.join(part.lines.every(line => /[.!?]$/u.test(line)) ? " " : ", ")} /></Text>{more}</Group>
+     : <><List size="sm" spacing={0} aria-label={part.title}>{part.lines.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List>{more}</>}</Stack>;
+  })}
+  {open && <DecisionDetailsDrawer decision={decision} onClose={() => { setOpen(false); }} />}
+ </>;
 }
 
 /**
@@ -47,7 +66,9 @@ export function ApprovalContext({ session, task, decision }: { session: ReadSess
  // A design card is approved on the design itself: what it covers, how it works, the files it changes and what it leaves alone (G1204-94). Code serves the design document; the card's own "Files that change" group stands in until it is read.
  const design = useTaskDocument(kind === "approve_design" && decision.tabs === undefined ? taskId : undefined, "design");
  if (!APPROVALS.has(kind)) return null;
- const designFace = design.data === undefined ? undefined : designFaceOf(sectionsOfPlan(design.data), decision);
+ // A design that could not be read still gives the files Code's own card lists (the card hides its "Files named" chip because this block says it).
+ const face = design.data !== undefined ? designFaceOf(sectionsOfPlan(design.data), decision) : design.isError ? designFaceOf({ title: undefined, claims: [], files: [], notChanging: [], risks: [], cited: [], checks: [] }, decision) : undefined;
+ const designFace = face === undefined || face.length === 0 ? undefined : face;
  const claims = wantsClaims && plan.data !== undefined ? claimLines(plan.data.requirements.map(requirement => requirement.title)) : [];
  // A plan priced from its own plan is the task's `runEstimateFromPlan` (its card's words, "This plan: ...", say the same for a Code that does not serve the field yet). Both shapes work: an older Code's card keeps the one "Estimate" line.
  // The card's own choices already state the limit when it has one (`PlanChoices`), so this block adds it only when the card has none: one limit line, never two.
@@ -56,11 +77,10 @@ export function ApprovalContext({ session, task, decision }: { session: ReadSess
  const planLines = fromPlan ? planPricedCostLines(task?.runEstimate, { highUsd: decision.card.next.costUsd, omitLimit: runLimitOf(decision.card) !== undefined }) : [];
  const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate);
  if (claims.length === 0 && cost === undefined && planLines.length === 0 && designFace === undefined) return null;
- return <Stack gap={4} mb="sm" data-testid="approval-context">
-  {claims.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">What you are approving</Text>
-   <List size="sm" spacing={2} aria-label="What you are approving">{claims.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></Stack>}
-  {designFace?.map(part => <Stack key={part.title} gap={2} data-testid={part.testId}><Text size="xs" c="dimmed">{part.title}</Text>
-   <List size="sm" spacing={2} aria-label={part.title}>{part.lines.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></Stack>)}
+ return <Stack gap="xs" my="xs" data-testid="approval-context">
+  {claims.length > 0 && <Stack gap={2}><Text component="h4" size="xs" fw={600} m={0}>What you are approving</Text>
+   <List size="sm" spacing={0} aria-label="What you are approving">{claims.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></Stack>}
+  {designFace !== undefined && <DesignFace parts={designFace} decision={decision} />}
   {cost !== undefined && <Text size="xs" c="dimmed" data-testid="approval-cost"><VisibleText text={cost} /></Text>}
   {planLines.length > 0 && <Stack gap={0} data-testid="approval-cost">{planLines.map((line, index) => <Text key={index} size="xs" c="dimmed"><VisibleText text={line} /></Text>)}</Stack>}
  </Stack>;

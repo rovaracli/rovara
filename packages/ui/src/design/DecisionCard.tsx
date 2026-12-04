@@ -98,6 +98,7 @@ export function chipWords(chip: ReadDecision["card"]["evidence"][number]): { lab
  return /^files named$/iu.test(chip.label.trim()) && /^0 files?$/iu.test(chip.value.trim()) ? { label: "Files", value: "No files named yet" } : { label: chip.label, value: chip.value };
 }
 function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
+ if (chips.length === 0) return null;
  return <dl className="rv-decision-evidence">{chips.map((chip, index) => { const words = chipWords(chip);return <div key={index} data-state={chip.state}><dt><VisibleText text={words.label} /></dt><dd><VisibleText text={words.value + (STATE_WORDS[chip.state] ?? "")} /></dd></div>; })}</dl>;
 }
 
@@ -109,7 +110,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
-export function DecisionCard({ decision, actions, pane }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined }) {
+export function DecisionCard({ decision, actions, pane, context }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode }) {
  const page = useTaskPagePolicy();
  const { card, tabs, details, digest } = decision, host = useAppHost(), actionsRef = useRef(actions);
  useEffect(() => { actionsRef.current = actions; }, [actions]);
@@ -360,8 +361,9 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
   <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>
+  {context}
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
-  {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+  {tabs === undefined ? <><Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}
