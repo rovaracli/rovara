@@ -49,10 +49,13 @@ export function withEveryStep(items: readonly SessionActivityItem[], operations:
 }
 
 /** How long to wait before the next read: at once after a full page, soon after new events, then less often while nothing happens. */
-export function nextWait(page: Pick<ActivityPage, "events" | "full">, wait: number): number {
+export function nextWait(page: Pick<ActivityPage, "events" | "full">, wait: number, live = false): number {
  if (page.full) return 0;
- return page.events.length > 0 ? SESSION_ACTIVITY_POLL_MIN_MS : Math.min(SESSION_ACTIVITY_POLL_MAX_MS, Math.round(wait * 1.5));
+ const least = live ? SESSION_ACTIVITY_LIVE_POLL_MIN_MS : SESSION_ACTIVITY_POLL_MIN_MS;
+ return page.events.length > 0 ? least : Math.min(SESSION_ACTIVITY_POLL_MAX_MS, Math.max(least, Math.round(wait * 1.5)));
 }
+/** The shortest wait between two activity reads while the live connection is up (a notice then says when something new came in); without it the contract's own 1 s floor stands. */
+export const SESSION_ACTIVITY_LIVE_POLL_MIN_MS = 3_000;
 
 /** Code (or Cloud) with no activity route yet. */
 const notServed = (error: unknown): boolean => error instanceof ApiError && ((error.status === 501 && error.code === "NOT_ON_CODE_YET") || (error.status === 404 && error.code === "NOT_FOUND" && error.message === "route not found"));
@@ -100,10 +103,11 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
  * The session's activity as it comes in: polls Rovara Code's activity route a page at a time after the last cursor while `visible`, stops when the session has ended or the route
  * refuses, and says how the reading is going. The task page's panel and the session stream both draw from it.
  */
-export function useSessionActivity(id: string, visible: boolean) {
+export function useSessionActivity(id: string, visible: boolean, live = false) {
  const host = useAppHost(), api = useMemo(() => createSessionActivityApi(host), [host]);
  const [state, setState] = useState<State>({ operations: [], events: [], active: true, load: "loading", trouble: "none" });
- const cursor = useRef<string | undefined>(undefined), [retry, setRetry] = useState(0);
+ const cursor = useRef<string | undefined>(undefined), [retry, setRetry] = useState(0), liveNow = useRef(live);
+ useEffect(() => { liveNow.current = live; }, [live]);
  const ended = !state.active, stopped = state.load === "unavailable" || state.load === "hidden" || state.trouble === "stopped";
  useEffect(() => {
   if (!visible || ended || stopped) return;
@@ -116,7 +120,7 @@ export function useSessionActivity(id: string, visible: boolean) {
     // A full page means more is waiting, so the panel reads on even when the session has ended.
     setState(old => ({ operations: page.operations.length > 0 ? page.operations : old.operations, events: keepEvents(old.events, page.events), active: page.active || page.full, load: "ready", trouble: "none" }));
     if (!page.active && !page.full) return;
-    wait = nextWait(page, wait);
+    wait = nextWait(page, wait, liveNow.current);
    } catch (error) {
     if (gone) return;
     if (notServed(error)) { setState(old => ({ ...old, load: "unavailable" })); return; }
