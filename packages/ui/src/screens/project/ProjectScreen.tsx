@@ -1,6 +1,6 @@
 import { isQueuedTile } from "../session/QueuedTask.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button, Flex, Group, Paper, SimpleGrid, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Box, Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
@@ -23,6 +23,7 @@ import { PROJECT_WAITING_WORDS_MS, ProjectLoading } from "./ProjectLoading.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { NotFound } from "../../shell/NotFound.js";
 import { SessionTile } from "../live/SessionTile.js";
+import type { ReadLiveTile } from "../../api/live.js";
 import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
@@ -48,6 +49,11 @@ import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
 const PROJECT_SLOW_MS = 12_000;
 const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Ask and follow work.", environment: "How Rovara installs and tests each repository.", wiki: "What Rovara understands about the code.", "how-we-work": "What happens to a task here: the AI model, the rules and the checks of each step, and what Rovara has learned.", sources: "Where Rovara's knowledge of this project comes from.", settings: "Rules for this project." };
+/** A group of task tiles, two to a row where there is room. Mantine's SimpleGrid writes a style tag as HTML, which Cloud's content security policy blocks, so this is a wrapping row of boxes. */
+function TileGrid({ tiles, onChanged }: { tiles: ReadLiveTile[]; onChanged: () => Promise<unknown> }) {
+ return <Flex gap="lg" wrap="wrap">{tiles.map((tile) => <Box key={tile.sessionId} style={{ flex: "0 1 calc(50% - var(--mantine-spacing-lg) / 2)", minWidth: 220 }}><SessionTile tile={tile} onChanged={onChanged} /></Box>)}</Flex>;
+}
+
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
@@ -138,8 +144,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
        <Title order={2}>Your tasks</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
        {data.running.length === 0 ? <p className="rv-muted">None of your tasks in this project are running right now.</p> : <>
-        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">{going.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</SimpleGrid></section>}
-        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">{waiting.map(tile => <SessionTile key={tile.sessionId} tile={tile} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} />)}</SimpleGrid></section>}
+        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><TileGrid tiles={going} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
+        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><TileGrid tiles={waiting} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
        </>}
       </Paper>
      </Stack>

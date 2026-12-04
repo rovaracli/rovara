@@ -105,6 +105,22 @@ test("two waiting tasks: 2nd in line says who is ahead, the project lists them i
   await shot(page, "6-project-tasks-after-cancel");
 });
 
+test("the project page lists what is running and what is waiting as two groups, side by side where there is room", async ({ page }) => {
+  const project = new ProjectPage(page);
+  await project.open(PROJECT);
+  await project.startWork(`Speed up the export ${stamp()}`);
+  await queue(page, `Fix the refund rounding ${stamp()}`);
+  await queue(page, `Retry failed refunds ${stamp()}`);
+  const running = page.getByTestId("tasks-running"), waiting = page.getByTestId("tasks-waiting");
+  await expect(running.getByRole("heading", { name: "Running" })).toBeVisible();
+  await expect(running.locator("article").first()).toBeVisible();
+  await expect(waiting.locator("article")).toHaveCount(2);
+  // Two to a row where there is room: the two waiting cards share a row.
+  const boxes = await waiting.locator("article").evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+  expect(boxes[0]).toBe(boxes[1]);
+  await shot(page, "11-project-running-and-waiting");
+});
+
 test("a full line says so in a neutral notice with the real number and lists every waiting task to cancel", async ({ page }) => {
   for (let n = 1; n <= 5; n += 1) await queue(page, `Waiting task ${String(n)} ${stamp()}`);
   const project = new ProjectPage(page);
