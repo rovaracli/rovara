@@ -220,6 +220,14 @@ describe("task action refusal codes", () => {
   });
 });
 
+describe("project lifecycle refusal code", () => {
+  it("accepts PROJECT_NOT_ON_ENGINE with Code's status 503 (Code API 1.23): the project is not set up on the engine", () => {
+    expect(AgentXErrorCodeSchema.safeParse("PROJECT_NOT_ON_ENGINE").success).toBe(true);
+    expect(errorStatus(AgentXErrorCodeSchema.parse("PROJECT_NOT_ON_ENGINE"))).toBe(503);
+    for (const code of ["PROJECT_NOT_ON_ENGINE ", "project_not_on_engine", "PROJECT_NOT_ON_THE_ENGINE"]) expect(AgentXErrorCodeSchema.safeParse(code).success, code).toBe(false);
+  });
+});
+
 describe("read rule refusal code", () => {
   it("accepts TASK_PART_NOT_SHOWN with Code's status 403 (Code packages/code-api errors.ts at the read rule, c0525a98a): a share may read the summary but not this part", () => {
     expect(AgentXErrorCodeSchema.safeParse("TASK_PART_NOT_SHOWN").success).toBe(true);

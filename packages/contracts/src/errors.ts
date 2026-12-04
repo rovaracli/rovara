@@ -131,6 +131,8 @@ export const AgentXErrorCodeSchema = z.enum([
   "TASK_PART_NOT_SHOWN",
   // Code API 1.18 (409): linking a channel shared with people outside the company needs an owner or admin to confirm it first. Cloud already answers it with its own sentence. Appended: no code changes meaning.
   "SLACK_CHANNEL_SHARED_CONFIRM",
+  // Code API 1.23 (503): the project is not set up on the engine, so an archive is refused. The lifecycle route answers it by this code with its own sentence ("This project isn't set up on Rovara yet."). Appended: no code changes meaning.
+  "PROJECT_NOT_ON_ENGINE",
 ]);
 
 export const CSRF_STALE_MESSAGE = "Your sign-in changed in another tab. Trying again.";
@@ -187,7 +189,7 @@ export function errorStatus(code: AgentXErrorCode): number {
   if (code === "CONFIG_INVALID" || code === "PROCESS_UNAVAILABLE" || code === "AUDIT_RANGE_INVALID" || code === "AUDIT_REASON_REQUIRED" || code === "AUDIT_FILTER_TOO_WIDE" || code === "TASK_ACTION_NEEDS_INPUT") return 400;
   if (code === "TOO_MANY_REQUESTS") return 429;
   if (code === "TRASH_EXPIRED") return 410;
-  if (code === "RUNTIME_UNAVAILABLE" || code === "SLACK_UNAVAILABLE" || code === "MODEL_PROXY_UNAVAILABLE" || code === "AUDIT_UNAVAILABLE") return 503;
+  if (code === "RUNTIME_UNAVAILABLE" || code === "SLACK_UNAVAILABLE" || code === "MODEL_PROXY_UNAVAILABLE" || code === "AUDIT_UNAVAILABLE" || code === "PROJECT_NOT_ON_ENGINE") return 503;
   return 409;
 }
 

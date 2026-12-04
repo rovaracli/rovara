@@ -8,7 +8,7 @@ export const PROJECT_LIFECYCLE_WORDS = Object.freeze({
   notAllowed: "Only company owners and admins, or this project's admins, can archive or restore it.",
   invalid: "the request is not valid",
   stale: "The project changed. Review it again before you archive or restore it.",
-  notOnEngine: "Archiving isn't available for this company yet: its tasks don't run on the engine that stops work on an archived project.",
+  notOnEngine: "This project isn't set up on Rovara yet.",
   notYet: "Archiving isn't available yet.",
   unavailable: "The project's state couldn't be checked just now. Try again.",
 });
