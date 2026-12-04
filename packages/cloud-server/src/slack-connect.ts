@@ -157,14 +157,18 @@ function channelView(value: unknown): { id: string; name: string; isPrivate: boo
 }
 
 /** A linked channel as the project's read keeps it: the id, and for a shared one who confirmed it (a display name) and when (a timestamp). A mark that does not read is dropped, never passed on. */
-function linkedChannelView(row: unknown): { id: string; name?: string; shared?: true; confirmedAt?: string; confirmedByName?: string } | undefined {
+function linkedChannelView(row: unknown): { id: string; name?: string; shared?: true; confirmedAt?: string; confirmedByName?: string; paused?: true; pausedReason?: string; pausedAt?: string } | undefined {
   if (!isObject(row) || typeof row.channelId !== "string" || !SLACK_CHANNEL.test(row.channelId)) return undefined;
   // The channel's own name too, once Code's read sends it (the same words check as the channel list's); a name that does not read is dropped.
   const channelName = typeof row.name === "string" && CHANNEL_NAME.test(row.name) ? { name: row.name } : {};
-  if (row.shared !== true) return { id: row.channelId, ...channelName };
+  // A paused link (Code API 1.19: the channel became shared after it was linked) keeps its pause fields; a reason or time that does not read is dropped, the pause stays.
+  const pausedReason = displayName(row.pausedReason, 100);
+  const pausedAt = typeof row.pausedAt === "string" && ISO_TIME.test(row.pausedAt) && Number.isFinite(Date.parse(row.pausedAt)) ? row.pausedAt : undefined;
+  const pause = row.paused === true ? { paused: true as const, ...(pausedReason === undefined ? {} : { pausedReason }), ...(pausedAt === undefined ? {} : { pausedAt }) } : {};
+  if (row.shared !== true) return { id: row.channelId, ...channelName, ...pause };
   const name = displayName(row.confirmedByName, 100);
   const at = typeof row.confirmedAt === "string" && ISO_TIME.test(row.confirmedAt) && Number.isFinite(Date.parse(row.confirmedAt)) ? row.confirmedAt : undefined;
-  return { id: row.channelId, ...channelName, shared: true, ...(at === undefined ? {} : { confirmedAt: at }), ...(name === undefined ? {} : { confirmedByName: name }) };
+  return { id: row.channelId, ...channelName, shared: true, ...(at === undefined ? {} : { confirmedAt: at }), ...(name === undefined ? {} : { confirmedByName: name }), ...pause };
 }
 
 const unreadable = () => connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.channelUnavailable);

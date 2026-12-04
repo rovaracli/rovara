@@ -129,6 +129,8 @@ export const AgentXErrorCodeSchema = z.enum([
   // Code's read rule (RD-2.0, Code packages/code-api/src/errors.ts, 403): the person is shown the task but not this part of it (a task shared with them for its summary: the plan, the checks and the code
   // changes are not shown). The response carries Code's own sentence. It is NOT "access lost": a client keeps the rest of the page and shows that sentence on that one part (ui served-read.ts). Appended.
   "TASK_PART_NOT_SHOWN",
+  // Code API 1.18 (409): linking a channel shared with people outside the company needs an owner or admin to confirm it first. Cloud already answers it with its own sentence. Appended: no code changes meaning.
+  "SLACK_CHANNEL_SHARED_CONFIRM",
 ]);
 
 export const CSRF_STALE_MESSAGE = "Your sign-in changed in another tab. Trying again.";

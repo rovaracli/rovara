@@ -310,6 +310,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "SlackChannelsResponseReaderSchema.channels[].shared": "warning",
   "SlackLinkResponseReaderSchema.channel.shared": "warning",
   "SlackLinkResponseReaderSchema.shared": "warning",
+  "SlackProjectChannelResponseReaderSchema.channels[].paused": "strict",
   "SlackProjectChannelResponseReaderSchema.channels[].shared": "warning",
   "SourceOptionsViewReaderSchema.truncated": "warning",
   "SourcesAdminViewReaderSchema.notesSwitch": "grant",

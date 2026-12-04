@@ -409,7 +409,7 @@ export type SlackInstallComplete = { status: "connected"; alreadyConnected: bool
 export interface SlackWorkspaceRead { workspace: null | { teamId: string; teamName?: string; state: string; connectedAt: Iso; connectedBy: { kind: string; personId?: string; name?: string } } }
 export interface SlackDisconnected { status: "disconnected"; workspace: { teamId: string; teamName?: string }; projectsLosingChannel: string[] }
 export interface SlackChannelsPage { workspace: { teamId: string }; channels: Array<{ id: string; name: string; isPrivate: boolean; linked?: true; linkedProject?: string }>; nextCursor?: string }
-export interface SlackProjectChannel { workspace: null | { teamId: string }; channels: Array<{ channelId: string }> }
+export interface SlackProjectChannel { workspace: null | { teamId: string }; channels: Array<{ channelId: string; name?: string; shared?: boolean; confirmedAt?: string; confirmedByName?: string; paused?: boolean; pausedReason?: string; pausedAt?: string }> }
 export type SlackChannelLinked = { status: "linked"; workspace: { teamId: string }; channel: { id: string; name: string; isPrivate: boolean }; alreadyLinked: boolean; replaced: string[] } | { status: "invite_needed"; workspace: { teamId: string }; channel: { id: string }; message: string };
 export interface SlackChannelUnlinked { status: "unlinked"; teamId: string; channels: string[] }
 export interface LinearConnectStart { state: string; expiresAt: Iso; authorizeUrl: string }
