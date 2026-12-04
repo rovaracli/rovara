@@ -6,17 +6,18 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { MantineAppearance } from "../../../../packages/ui/src/design/MantineAppearance.js";
 import { AppHostProvider } from "../../../../packages/ui/src/host.js";
 import { useParams } from "react-router";
+import type { ReactNode } from "react";
 import ProjectHowWeWorkPage, { CompanyRulesPage, SetupRecipesPage } from "../../../../packages/ui/src/screens/rules-lessons-read/LazyPages.js";
 import { fakeHost } from "../../support/fake-host.js";
 import { responder } from "./fixtures.js";
 // The live tools inside the views (checkboxes, tabs) measure with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class { observe(): void { /* none */ } unobserve(): void { /* none */ } disconnect(): void { /* none */ } };
 /** The project tab entry as ProjectScreen mounts it (the name is the route param). */
-function ProjectTab() { const { name } = useParams();return h(ProjectHowWeWorkPage, { project: name ?? "" }); }
-export function mount(path = "/app/projects/payments?tab=how-we-work", answer = responder()) {
+function ProjectTab({ skills }: { skills?: ReactNode }) { const { name } = useParams();return h(ProjectHowWeWorkPage, { project: name ?? "", ...(skills === undefined ? {} : { skills }) }); }
+export function mount(path = "/app/projects/payments?tab=how-we-work", answer = responder(), skills?: ReactNode) {
  const cell = fakeHost(answer), query = createQueryClient();
  query.setDefaultOptions({ queries: { retry: false, gcTime: 0, staleTime: 0 } });
- const router = createMemoryRouter([{ path: "/app/admin/how-we-work", element: h(CompanyRulesPage) }, { path: "/app/admin/how-we-work/recipes", element: h(SetupRecipesPage) }, { path: "/app/projects/:name", element: h(ProjectTab) }], { initialEntries: [path] });
+ const router = createMemoryRouter([{ path: "/app/admin/how-we-work", element: h(CompanyRulesPage) }, { path: "/app/admin/how-we-work/recipes", element: h(SetupRecipesPage) }, { path: "/app/projects/:name", element: h(ProjectTab, { skills }) }], { initialEntries: [path] });
  const view = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query }, h(MantineAppearance, null, h(RouterProvider, { router }))) }));
  return { ...cell, ...view, query, router };
 }

@@ -12,8 +12,8 @@ describe("REVIEW-1 server lesson compatibility", () => {
    if (new URL(request.path, "https://fixture.invalid").pathname !== ROOT + "/lessons") return answer(request);
    return { status: 200, body: { project: "payments", list: "approved", canDecide: true, lessons: [lessonItem(lesson)] } };
   });
-  expect(await screen.findByRole("heading", { name: "Retry only idempotent calls" })).toBeTruthy();
-  expect(screen.getByText(/Bound retries to three attempts/)).toBeTruthy();
+  expect((await screen.findAllByRole("heading", { name: "Retry only idempotent calls" })).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Bound retries to three attempts/).length).toBeGreaterThan(0);
  });
 });
 
