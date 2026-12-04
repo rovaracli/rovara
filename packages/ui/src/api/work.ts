@@ -239,12 +239,17 @@ export interface ReadProofFailure { check: string; test: string; cause: string }
 /** The proof index: its items, and (TE-A6) the failing tests with their likely causes, at most ten, with how many more there are. A Code without the failures sends none. */
 export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements }
 /** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
-export interface ReadProofRequirements { total: number; proven: number }
+export interface ReadProofRequirements { total: number; proven: number; results: ReadRequirementResult[] }
+/** One requirement's result as Code's table words it: `proven`, `passed` (passed its checks, not proven), `failed`, `partly_tested`, `not_tested`. `basis: "file_content"` marks one proven by reading the file. */
+export interface ReadRequirementResult { id: string; result: string; basis?: string }
 export function readProofRequirements(body: unknown): ReadProofRequirements | undefined {
  const sent = isRecord(body) ? body["requirements"] : undefined;
  if (!isRecord(sent)) return undefined;
  const total = num(sent["total"]), proven = num(sent["proven"]);
- return total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total ? undefined : { total, proven };
+ if (total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total) return undefined;
+ // Each requirement's result as Code sent it; a row with no id or result is left out (the page then says how many are not listed).
+ const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }) }]; });
+ return { total, proven, results };
 }
 export function readProofIndex(body: unknown): ReadProofIndex {
  const items = readProof(body), raw = isRecord(body) && Array.isArray(body["failures"]) ? records(body["failures"]) : [];
@@ -492,6 +497,29 @@ export function proofRows(requirements: readonly ReadRequirement[], items: reado
  });
 }
 export function provenCount(rows: readonly ProofRowModel[]): [number, number] { return [rows.filter(row => row.state === "pass").length, rows.length]; }
+/** Code's count is shown only with the list of requirements it counted (no list means no way to show which is which, so the page keeps its own criteria table and words). */
+export const countedRequirements = (requirements: ReadProofRequirements | undefined): ReadProofRequirements | undefined => (requirements !== undefined && requirements.total > 0 && requirements.results.length > 0 ? requirements : undefined);
+/** What a requirement's result says in plain words: a short label, its tone, and why (a result that is not "proven" always says why, and a passing check is never called a pass here). */
+export interface RequirementWords { tone: "ok" | "idle" | "bad" | "wait"; label: string; why: string }
+export function requirementResultWords(result: ReadRequirementResult): RequirementWords {
+ switch (result.result) {
+  case "proven": return { tone: "ok", label: "Proven", why: result.basis === "file_content" ? "Proven by reading the file." : "Proven by its checks." };
+  case "passed": return { tone: "idle", label: "Not proven", why: "Checked, but this kind of check can't prove it." };
+  case "failed": return { tone: "bad", label: "Failed", why: "A check of it failed." };
+  case "partly_tested": return { tone: "wait", label: "Partly tested", why: "Part of it was not checked." };
+  case "not_tested": return { tone: "idle", label: "Not proven", why: "No check covered it." };
+  default: return { tone: "idle", label: "Not proven", why: "Rovara's checks did not show it proven." };
+ }
+}
+/** One row for every requirement Code counted: its words from the plan (the requirement's title, or a criterion's sentence; "Requirement <id>" when the plan shown does not name it), the checks that spoke to it, and Code's result. */
+export interface RequirementRowModel { id: string; text: string; items: ReadProofItem[]; result: ReadRequirementResult; words: RequirementWords }
+export function requirementRows(requirements: ReadProofRequirements, plan: readonly ReadRequirement[], items: readonly ReadProofItem[]): RequirementRowModel[] {
+ const text = new Map<string, string>();
+ for (const requirement of plan) { text.set(requirement.id, requirement.title); for (const criterion of requirement.criteria) if (!text.has(criterion.id)) text.set(criterion.id, criterion.then); }
+ return requirements.results.map(result => ({ id: result.id, text: text.get(result.id) ?? "Requirement " + result.id, items: items.filter(item => item.criterionIds.includes(result.id)), result, words: requirementResultWords(result) }));
+}
+/** How many requirements Code counted that its list does not show (the count never silently disagrees with the rows). */
+export const requirementsNotListed = (requirements: ReadProofRequirements): number => Math.max(0, requirements.total - requirements.results.length);
 /** The requirements line, with Code's own count (the pull request description's): "1 of 3 requirements proven by Rovara's checks". */
 export function requirementsWords(requirements: ReadProofRequirements): string { return String(requirements.proven) + " of " + String(requirements.total) + " requirements proven by Rovara's checks"; }
 /** A check is in progress: a criterion nothing has checked yet, whose plan item is running. Code's count does not move while it runs, so the page says so beside it. */

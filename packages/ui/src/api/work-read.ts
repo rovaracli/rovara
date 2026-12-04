@@ -206,12 +206,17 @@ export interface ReadProofFailure { check: string; test: string; cause: string }
 /** The proof index: its items, and (TE-A6) the failing tests with their likely causes, at most ten, with how many more there are. A Code without the failures sends none. */
 export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements }
 /** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
-export interface ReadProofRequirements { total: number; proven: number }
+export interface ReadProofRequirements { total: number; proven: number; results: ReadRequirementResult[] }
+/** One requirement's result as Code's table words it: `proven`, `passed` (passed its checks, not proven), `failed`, `partly_tested`, `not_tested`. `basis: "file_content"` marks one proven by reading the file. */
+export interface ReadRequirementResult { id: string; result: string; basis?: string }
 export function readProofRequirements(body: unknown): ReadProofRequirements | undefined {
  const sent = isRecord(body) ? body["requirements"] : undefined;
  if (!isRecord(sent)) return undefined;
  const total = num(sent["total"]), proven = num(sent["proven"]);
- return total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total ? undefined : { total, proven };
+ if (total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total) return undefined;
+ // Each requirement's result as Code sent it; a row with no id or result is left out (the page then says how many are not listed).
+ const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }) }]; });
+ return { total, proven, results };
 }
 export function readProofIndex(body: unknown): ReadProofIndex {
  const items = readProof(body), raw = isRecord(body) && Array.isArray(body["failures"]) ? records(body["failures"]) : [];
