@@ -17,7 +17,7 @@ import { workspaceTask } from "../../packages/ui/src/screens/session/workspace-t
 import { createCandidateManifest } from "@agentx/contracts";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
 import { TaskPageBoundary } from "../../packages/ui/src/screens/session/task-page-policy.js";
-import { approvalWaitOf, lockOf } from "../../packages/ui/src/screens/session/merge-facts.js";
+import { APPROVAL_WAIT_WORDS, approvalWaitOf, lockOf } from "../../packages/ui/src/screens/session/merge-facts.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { distinctProblems, sentenceKey } from "../../packages/ui/src/design/DecisionProblems.js";
 import { plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
@@ -62,16 +62,18 @@ const APPROVAL = "This pull request needs an approval from someone other than An
 const HEAD = "a".repeat(40);
 const heads = [{ repositoryId: "acme/payments", number: 23, headSha: HEAD }];
 function Chip() { const chip = useTaskChip(); return h("span", { "data-testid": "chip" }, chip ?? "none"); }
+/** A task whose pull request is open and waiting at WAIT_FOR_MERGE. */
+const waitingForMergeSession = (id: string) => {
+ const candidate = createCandidateManifest([{ repositoryId: "payments", commitSha: "c".repeat(40), treeSha: "d".repeat(40), baseCommitSha: "e".repeat(40) }]);
+ const base = { ...workspaceWorkflow(), stage: "WAIT_FOR_MERGE", state: "WAITING", revision: 9, candidate, verification: { candidateDigest: candidate.digest, producer: "check-runner", environmentId: "fixture-worker", recordedAt: "2026-10-23T12:00:00.000Z", results: [{ checkId: "unit", status: "PASS" }] },
+  reviews: (["CRITIC", "SECURITY"] as const).map((role, index) => ({ operationId: `7777777${String(index)}-7777-4777-8777-777777777777`, candidateDigest: candidate.digest, role, provider: "fixture", version: "1", status: "PASS", findings: [], readOnly: true, recordedAt: "2026-10-23T12:00:00.000Z" })),
+  pullRequests: [{ repositoryId: "payments", number: 23, url: PR.url, headSha: HEAD, candidateDigest: candidate.digest, required: true, state: "OPEN" }], pullRequestUpdatedAt: "2026-10-23T12:00:00.000Z" };
+ return SessionViewReaderSchema.parse(workspaceFixture({ sessionId: id }, { status: "SUCCEEDED", workflow: base, pullRequests: [PR] }));
+};
 function mountMerge(readiness: unknown) {
  localStorage.clear();
  const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32);
- const session = () => {
-  const candidate = createCandidateManifest([{ repositoryId: "payments", commitSha: "c".repeat(40), treeSha: "d".repeat(40), baseCommitSha: "e".repeat(40) }]);
-  const base = { ...workspaceWorkflow(), stage: "WAIT_FOR_MERGE", state: "WAITING", revision: 9, candidate, verification: { candidateDigest: candidate.digest, producer: "check-runner", environmentId: "fixture-worker", recordedAt: "2026-10-23T12:00:00.000Z", results: [{ checkId: "unit", status: "PASS" }] },
-   reviews: (["CRITIC", "SECURITY"] as const).map((role, index) => ({ operationId: `7777777${String(index)}-7777-4777-8777-777777777777`, candidateDigest: candidate.digest, role, provider: "fixture", version: "1", status: "PASS", findings: [], readOnly: true, recordedAt: "2026-10-23T12:00:00.000Z" })),
-   pullRequests: [{ repositoryId: "payments", number: 23, url: PR.url, headSha: HEAD, candidateDigest: candidate.digest, required: true, state: "OPEN" }], pullRequestUpdatedAt: "2026-10-23T12:00:00.000Z" };
-  return SessionViewReaderSchema.parse(workspaceFixture({ sessionId: id }, { status: "SUCCEEDED", workflow: base, pullRequests: [PR] }));
- };
+ const session = () => waitingForMergeSession(id);
  const f = fakeHost(async request => {
   if (request.path === "/v1/app/me") return { status: 200, body: { developer: { id: person, name: "Ana", orgRole: "owner" }, org: { orgId: org, name: "Acme", plan: "team" }, identities: [] } };
   if (request.path.endsWith("/merge")) return { status: 200, body: readiness };
@@ -149,6 +151,53 @@ describe("G1204-64 and G1204-65 the merge card, the header and the tracker agree
   const asked = within(plain).getAllByRole("listitem").at(-1)!;
   expect(asked.dataset.state).toBe("needs_you");
   expect(asked.textContent).toContain("Waiting for your merge decision");
+ });
+});
+
+// ---- G1204-76: the owner approved it themselves, so a teammate must press Merge ----
+const PRESSER_APPROVED = "You approved this pull request, so someone else must press Merge.";
+describe("G1204-76 a pull request the owner approved says a teammate must merge it, everywhere", () => {
+ const view = (message: string) => ({ mayMerge: true, ready: false, message, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 23 }] });
+ it("recognises Code's fixed words, and the lock and the sentence follow", () => {
+  expect(approvalWaitOf(PRESSER_APPROVED)).toBe("merger");
+  expect(APPROVAL_WAIT_WORDS.merger).toBe("Waiting for a teammate to merge");
+  const readiness = { mayMerge: true, ready: false, pullRequests: [], message: PRESSER_APPROVED } as never;
+  expect(lockOf({ unresolved: false, rows: [], readiness })?.words).toBe("Locked until a teammate merges.");
+ });
+ it("the merge card says a teammate must merge and tells the page to say the same", async () => {
+  mountMerge(view(PRESSER_APPROVED));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("Waiting for a teammate to merge"));
+  const region = screen.getByRole("region", { name: "Merge" });
+  expect(region.textContent).not.toContain("Not ready to merge");
+  expect(region.textContent).not.toContain("Waiting for a teammate to approve");
+  await waitFor(() => expect(screen.getByTestId("chip").textContent).toBe("waiting_for_merger"));
+ });
+ it("the page header says Waiting for a teammate to merge, not Needs you", () => {
+  const session = SessionViewReaderSchema.parse(workspaceFixture({ status: "needs_person" }, { status: "SUCCEEDED" }));
+  const header = (chipState?: "waiting_for_merger") => { const ui = renderUi(h(MemoryRouter, {}, h(SessionHeader, { session, onAction: () => undefined, ...(chipState === undefined ? {} : { chipState }) })));const text = screen.getByTestId("session-status").textContent ?? "";ui.unmount();return text; };
+  expect(header()).toContain("Needs you");
+  const said = header("waiting_for_merger");
+  expect(said).toContain("Waiting for a teammate to merge");
+  expect(said).not.toContain("Needs you");
+  expect(said).not.toContain("Needs a person");
+ });
+ it("the tracker says the same and gives the person nothing to decide", async () => {
+  const row = workRows(readTaskList({ tasks: [{ ...TASKS[2]!, workflow: { ...(TASKS[2]!.workflow as object), programmed: true, path: "QUICK" } }] }), [], NOW)[0]!;
+  function Probe() { const set = useRegisterTaskChip(); useEffect(() => { set?.("waiting_for_merger"); }, [set]); return null; }
+  const f = fakeHost(async request => {
+   const path = request.path.split("?")[0]!;
+   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
+   if (path.endsWith("/comments")) return { status: 200, body: { comments: [] } };
+   return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+  }), query = createQueryClient();
+  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, {}, h(TaskSlotsProvider, { children: h(Fragment, {}, h(Probe), h(TaskPane, { row, wide: true, decisionsError: undefined, onDecided: () => undefined })) })) }) }));
+  const list = await screen.findByRole("list", { name: "Where this task is", hidden: true });
+  await waitFor(() => expect(within(list).getAllByRole("listitem").at(-1)!.dataset.state).toBe("waiting"));
+  const last = within(list).getAllByRole("listitem").at(-1)!;
+  expect(last.textContent).toContain("Waiting for a teammate to merge");
+  expect(last.textContent).not.toContain("your merge decision");
+  expect(last.textContent).not.toContain("Needs you");
  });
 });
 
@@ -340,5 +389,43 @@ describe("the tracker's waiting step has its own marker colours", () => {
  it("styles data-state=waiting with theme tokens, not the faint 'next' circle colours", () => {
   const css = readFileSync("packages/ui/src/design/parts/decision-timeline.css", "utf8");
   expect(css).toMatch(/li\[data-state=waiting\]>\.rv-task-timeline-marker\{color:var\(--rv-text-muted\);background:var\(--rv-bg-sunken\)\}/u);
+ });
+});
+
+// ---- G1204-64 and G1204-76 on the stream page: its header reads the chip the merge card registers ----
+describe("G1204-64 and G1204-76 the stream page's header says who must act on the pull request", () => {
+ const view = (message: string) => ({ mayMerge: true, ready: false, message, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 23 }] });
+ async function streamHeader(readiness: unknown): Promise<string> {
+  const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32);
+  const f = fakeHost(async r => {
+   const path = r.path.split("?", 1)[0]!;
+   if (path === "/v1/app/me") return { status: 200, body: { developer: { id: person, name: "Ana", orgRole: "owner" }, org: { orgId: org, name: "Acme", plan: "team" }, identities: [] } };
+   if (path.endsWith("/merge")) return { status: 200, body: readiness };
+   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+   if (path.endsWith("/activity") || path.endsWith("/messages")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
+   if (path === "/v1/app/decisions") return { status: 404, body: {} };
+   return { status: 200, body: { session: waitingForMergeSession(id) } };
+  });
+  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + id] });
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+  try {
+   await screen.findByRole("region", { name: "Merge" });
+   await waitFor(() => expect(screen.getByTestId("session-status").textContent).toMatch(/Waiting for a teammate|Ready to merge|Needs you|Not ready/u));
+   await new Promise(resolve => setTimeout(resolve, 30));
+   return screen.getByTestId("session-status").textContent ?? "";
+  } finally { ui.unmount();router.dispose();query.clear(); }
+ }
+ it("G1204-64: a pull request waiting on a teammate's approval says so in the header, not Needs you", async () => {
+  const said = await streamHeader(view(APPROVAL));
+  expect(said).toContain("Waiting for a teammate's approval");
+  expect(said).not.toContain("Needs you");
+  expect(said).not.toContain("to merge");
+ });
+ it("G1204-76: a pull request the owner approved says a teammate must merge it, not approve it and not Needs you", async () => {
+  const said = await streamHeader(view(PRESSER_APPROVED));
+  expect(said).toContain("Waiting for a teammate to merge");
+  expect(said).not.toContain("approve");
+  expect(said).not.toContain("Needs you");
  });
 });

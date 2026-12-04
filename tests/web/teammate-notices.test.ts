@@ -12,7 +12,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { TeammateWelcome } from "../../packages/ui/src/screens/home/TeammateWelcome.js";
-import { IntegrationBanner, IntegrationNoticeCards } from "../../packages/ui/src/screens/connect/integration-notices.js";
+import { IntegrationBanner, IntegrationNoticeCards, REPO_NOTICE_PACING } from "../../packages/ui/src/screens/connect/integration-notices.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -205,10 +205,33 @@ describe("repository notices (DEC 254zc(1))", () => {
 
   it("asks about no more than twenty projects", async () => {
     const names = Array.from({ length: 25 }, (_, index) => `p${String(index)}`);
-    const f = mount(h(IntegrationNoticeCards, { admin: true }), { projects: names });
-    await waitFor(() => expect(asked(f, "/v1/app/nav")).toBe(true));
-    await new Promise((done) => setTimeout(done, 50));
-    expect(f.request.mock.calls.filter(([request]) => String(request.path).endsWith("/setup-status")).length).toBe(20);
-    f.close();
+    const pacing = { ...REPO_NOTICE_PACING };
+    Object.assign(REPO_NOTICE_PACING, { firstDelayMs: 5, stepMs: 5, atOnce: 5 });
+    try {
+      const f = mount(h(IntegrationNoticeCards, { admin: true }), { projects: names });
+      await waitFor(() => expect(asked(f, "/v1/app/nav")).toBe(true));
+      await new Promise((done) => setTimeout(done, 150));
+      expect(f.request.mock.calls.filter(([request]) => String(request.path).endsWith("/setup-status")).length).toBe(20);
+      f.close();
+    } finally { Object.assign(REPO_NOTICE_PACING, pacing); }
+  });
+
+  // Beta 2026-12-04: the banner asked for all 7 sidebar projects' checklists the moment a page opened (7 Code reads of 2.5 to 3.7 s each, next to the page's own). It now waits for the page to settle and asks two at a time.
+  it("G1204-75 does not ask for the projects' checklists while the page opens, then asks two at a time, each project once", async () => {
+    const names = Array.from({ length: 7 }, (_, index) => `p${String(index)}`);
+    const pacing = { ...REPO_NOTICE_PACING };
+    Object.assign(REPO_NOTICE_PACING, { firstDelayMs: 300, stepMs: 200, atOnce: 2 });
+    try {
+      const f = mount(h(IntegrationBanner, { admin: true }), { projects: names });
+      const setups = () => f.request.mock.calls.map(([request]) => String(request.path)).filter((path) => path.endsWith("/setup-status"));
+      await waitFor(() => expect(asked(f, "/v1/app/nav")).toBe(true));
+      await new Promise((done) => setTimeout(done, 120));
+      expect(setups()).toHaveLength(0);
+      await waitFor(() => expect(setups().length).toBeGreaterThan(0), { timeout: 2000 });
+      expect(setups().length).toBeLessThanOrEqual(2);
+      await waitFor(() => expect(setups()).toHaveLength(7), { timeout: 3000 });
+      expect(new Set(setups()).size).toBe(7);
+      f.close();
+    } finally { Object.assign(REPO_NOTICE_PACING, pacing); }
   });
 });

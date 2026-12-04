@@ -9,7 +9,8 @@ export function useInboxReadActions(unreadIds: string[], current: boolean) {
  const host = useAppHost(), api = useMemo(() => createInboxApi(host), [host]), query = useQueryClient();
  const [marking, setMarking] = useState(false), [failure, setFailure] = useState<string>();
  const sending = useRef(false), opened = useRef(new Set<string>());
- const refresh = () => Promise.all([query.invalidateQueries({ queryKey: ["inbox", "list"] }), query.invalidateQueries({ queryKey: ["inbox", "badge"] })]);
+ // The accepted read mark already asked the badge to read fresh (inbox-changed.ts); a badge read in flight is not restarted, so it is asked once.
+ const refresh = () => Promise.all([query.invalidateQueries({ queryKey: ["inbox", "list"] }), query.invalidateQueries({ queryKey: ["inbox", "badge"] }, { cancelRefetch: false })]);
  const markOne = (id: string) => {
   if (!current || opened.current.has(id)) return;
   opened.current.add(id);

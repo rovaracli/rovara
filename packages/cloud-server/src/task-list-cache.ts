@@ -43,6 +43,11 @@ export class TaskListCache {
     this.entries.clear();
   }
 
+  /** Forget one key (the person's own fresh read of it); every other key stays. */
+  forget(key: string): void {
+    this.entries.delete(key);
+  }
+
   /** How many entries are held (tests and memory checks). */
   get size(): number { return this.entries.size; }
 
@@ -65,6 +70,12 @@ export function taskListKey(session: Pick<CodeSession, "access" | "csrf">, path:
 export function cachedTaskList<T>(client: { taskLists?: TaskListCache }, session: Pick<CodeSession, "access" | "csrf">, path: string, load: () => Promise<T>): Promise<T> {
   const key = taskListKey(session, path);
   return client.taskLists === undefined || key === undefined ? load() : client.taskLists.read(key, load);
+}
+
+/** Drops this login's own entry for `path`, so its next read asks Code (the browser says it has just changed something, and another Cloud instance may hold the old answer). Nobody else's entry is touched. */
+export function forgetTaskList(client: { taskLists?: TaskListCache }, session: Pick<CodeSession, "access" | "csrf">, path: string): void {
+  const key = taskListKey(session, path);
+  if (client.taskLists !== undefined && key !== undefined) client.taskLists.forget(key);
 }
 
 /** `fn` over `items`, at most `limit` at a time, results in the items' order. The first failure is thrown once the running ones finish. */

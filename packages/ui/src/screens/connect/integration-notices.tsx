@@ -2,6 +2,7 @@
 // only as failed tasks. Now company owners and admins see one banner on every page and a card on Home, each pointing to Company settings, Connections. Read from
 // the same real-state reads the Connections page uses (Code's GitHub health from #832, the company's Slack workspace, the Linear connection); nothing is stored. DEC 254zc(1): and a
 // repository GitHub says moved to another owner or left the app's list, read from each project's checklist (Code's repos row `access`).
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../api/onboarding.js";
@@ -17,6 +18,27 @@ export interface BrokenIntegration { key: string; words: string }
 
 /** How many of the company's projects are asked about their repositories (each asks once, then again only when its answer is a minute old and the page remounts; not on window focus). */
 export const REPO_NOTICE_PROJECTS = 20;
+/**
+ * Beta 2026-12-04: the banner is on every page, and it asked for every project's checklist the moment the page opened (7 reads of 2.5 to 3.7 s together, next to Home's own reads). It needs them only to
+ * say a repository moved, which no first paint waits for, so it asks after the page has settled and two projects at a time. A project Home's "Finish setting up" card already read (same query key) is not asked again.
+ */
+export const REPO_NOTICE_PACING = { firstDelayMs: 2_000, stepMs: 1_000, atOnce: 2 };
+/** How many of `total` projects may be asked about by now: none until the first delay, then `atOnce` more every step (the pacing is an object so tests can shorten it). Nothing is asked while `enabled` is false. */
+function useStagedCount(total: number, enabled: boolean): number {
+ const [count, setCount] = useState(0);
+ useEffect(() => {
+  if (!enabled || total === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined, now = 0;
+  const grow = (): void => {
+   now = Math.min(total, now + REPO_NOTICE_PACING.atOnce);
+   setCount(now);
+   if (now < total) timer = setTimeout(grow, REPO_NOTICE_PACING.stepMs);
+  };
+  timer = setTimeout(grow, REPO_NOTICE_PACING.firstDelayMs);
+  return () => { if (timer !== undefined) clearTimeout(timer); };
+ }, [enabled, total]);
+ return enabled ? Math.min(count, total) : 0;
+}
 /**
  * DEC 254zc(1): the one fixed line for a repository GitHub says is gone from a project's reach, by Code's access word (from its signed webhooks: moved to another owner, or taken off the
  * Rovara app's repository list). The repository and project names are shown as quoted text; nothing else from Code is used.
@@ -35,7 +57,8 @@ export function useBrokenIntegrations(admin: boolean): BrokenIntegration[] {
  const linear = useQuery({ queryKey: ["linear", "status"], queryFn: integrations.linearStatus, ...options });
  const nav = useNav(), checklist = useSetupChecklistApi();
  const projects = admin ? (nav?.projects ?? []).slice(0, REPO_NOTICE_PROJECTS).map(project => project.name) : [];
- const repositories = useQueries({ queries: projects.map(project => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, refetchOnWindowFocus: false, enabled: admin })) });
+ const asked = useStagedCount(projects.length, admin);
+ const repositories = useQueries({ queries: projects.map((project, index) => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, refetchOnWindowFocus: false, enabled: admin && index < asked })) });
  if (!admin) return [];
  const broken: BrokenIntegration[] = [];
  for (const item of github.data?.installations ?? []) {
