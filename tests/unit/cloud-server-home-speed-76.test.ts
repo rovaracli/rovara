@@ -131,6 +131,41 @@ describe("G1204-75 the nav badge's inbox read is shared, not asked again by ever
     expect(w.to("/v1/app/inbox")).toHaveLength(2);
   });
 
+  it("a badge read that starts while a read mark is still being sent (and so sees the old count) is not kept past the write", async () => {
+    const unread = { ada: 3 };
+    const base = inboxCode(unread);
+    const w = setUp(async (call) => {
+      if (call.method === "POST" && call.path === "/v1/app/inbox/read") { await sleep(40); unread.ada = 2; return { status: 200, body: { marked: 1 } }; }
+      return base(call);
+    });
+    const ada = await w.signIn("ada");
+    const marking = w.send("POST", "/v1/web/inbox/read", ada, { requestId: "11111111-1111-4111-8111-111111111111", ids: [inboxRow.id] });
+    await sleep(10);
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", ada)).body.unread).toBe(3);
+    expect((await marking).status).toBe(200);
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", ada)).body.unread).toBe(2);
+  });
+
+  it("fresh=1 (the page has just marked a row read) drops only that login's own entry: another Cloud instance's older answer is never shown after the person's own action", async () => {
+    const unread = { ada: 3, sam: 5 };
+    const w = setUp(inboxCode(unread));
+    const ada = await w.signIn("ada"), sam = await w.signIn("sam");
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", ada)).body.unread).toBe(3);
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", sam)).body.unread).toBe(5);
+    // A write made on ANOTHER instance changed Code's count; this instance's memory was not cleared by it.
+    unread.ada = 2;
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", ada)).body.unread).toBe(3);
+    expect((await w.send("GET", "/v1/web/inbox?limit=1&fresh=1", ada)).body.unread).toBe(2);
+    // The fresh answer is kept for the next plain read, and Sam's entry was never touched.
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", ada)).body.unread).toBe(2);
+    expect((await w.send("GET", "/v1/web/inbox?limit=1", sam)).body.unread).toBe(5);
+    expect(w.to("/v1/app/inbox").map((call) => call.who)).toEqual(["ada", "sam", "ada"]);
+    // Anything but fresh=1 is the fixed refusal, and nothing reaches Code.
+    const refused = await w.send("GET", "/v1/web/inbox?limit=1&fresh=yes", ada);
+    expect(refused.status).toBe(400);
+    expect(w.to("/v1/app/inbox")).toHaveLength(3);
+  });
+
   it("the inbox screen's own pages (another size, or a cursor) are always read fresh, so a row marked read never comes back unread there", async () => {
     const w = setUp(inboxCode({ ada: 3 }));
     const ada = await w.signIn("ada");
@@ -196,6 +231,15 @@ describe("G1204-75 a project's setup-status asks Code for its checklist and its 
     const answers = await Promise.all(names.map((name) => w.send("GET", `/v1/web/projects/${name}/setup-status`, ada)));
     expect(answers.map((answer) => answer.status)).toEqual(Array(7).fill(200));
     expect(w.calls.filter((call) => call.path.endsWith("/setup-status") || call.path.endsWith("/environment") || call.path === "/v1/dev/access")).toHaveLength(21);
+  });
+
+  it("an Environment or AI read that fails never breaks the checklist, and a checklist that is read still answers 200", async () => {
+    const w = setUp(async (call) => (/\/environment$/u.test(call.path) ? { status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "down" } } } : setupCode(0)(call)));
+    const ada = await w.signIn("ada");
+    const answer = await w.send("GET", "/v1/web/projects/payments/setup-status", ada);
+    expect(answer.status).toBe(200);
+    expect(answer.body["project"]).toBe("payments");
+    expect(w.to("/v1/dev/projects/payments/environment")).toHaveLength(1);
   });
 
   it("a checklist Code refuses is still the same fixed refusal, and the Environment answer never changes it", async () => {

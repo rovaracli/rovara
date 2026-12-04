@@ -82,6 +82,17 @@ it("marks a row read when it is opened, once, naming only the row", async () => 
  expect((post.body as { ids: string[] }).ids).toEqual([id(1)]);expect((post.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);f.close();
 });
 
+it("after a row is marked read the badge's next read says fresh (another Cloud instance may hold an older shared count), and it asks plainly otherwise", async () => {
+ const f = mount({ inbox: request => request.method === "POST" ? { status: 200, body: { marked: 1 } } : { status: 200, body: PAGE } });const rows = await screen.findAllByTestId("inbox-row");
+ await waitFor(() => expect(f.inboxCalls().some(call => call.path === "/v1/app/inbox?limit=1")).toBe(true));
+ expect(f.inboxCalls().some(call => call.path.includes("fresh"))).toBe(false);
+ fireEvent.click(rows[0]!.querySelector("a")!);
+ await waitFor(() => expect(f.inboxCalls().some(call => call.path === "/v1/app/inbox?limit=1&fresh=1")).toBe(true));
+ const calls = f.inboxCalls(), post = calls.findIndex(call => call.method === "POST");
+ expect(calls.findIndex(call => call.path.includes("fresh"))).toBeGreaterThan(post);
+ expect(calls.filter(call => call.path.includes("fresh"))).toHaveLength(1);f.close();
+});
+
 it("marks every unread row at once, 50 ids at most per request, and refreshes", async () => {
  const first = Array.from({ length: 50 }, (_, n) => item(n + 1)), second = Array.from({ length: 10 }, (_, n) => item(n + 51)), done = new Set<string>();
  // The rebuilt page confirms each batch from a fresh read, so the pretend Code records what was marked.

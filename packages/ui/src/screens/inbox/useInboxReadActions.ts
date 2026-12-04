@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { INBOX_READ_IDS_MAX } from "@agentx/contracts/web";
 import { createInboxApi } from "../../api/inbox.js";
+import { askInboxBadgeFresh } from "../../api/inbox-read.js";
 import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
 /** Shared live handlers: exact read route, ids, batching and badge invalidation. */
@@ -9,7 +10,7 @@ export function useInboxReadActions(unreadIds: string[], current: boolean) {
  const host = useAppHost(), api = useMemo(() => createInboxApi(host), [host]), query = useQueryClient();
  const [marking, setMarking] = useState(false), [failure, setFailure] = useState<string>();
  const sending = useRef(false), opened = useRef(new Set<string>());
- const refresh = () => Promise.all([query.invalidateQueries({ queryKey: ["inbox", "list"] }), query.invalidateQueries({ queryKey: ["inbox", "badge"] })]);
+ const refresh = () => { askInboxBadgeFresh();return Promise.all([query.invalidateQueries({ queryKey: ["inbox", "list"] }), query.invalidateQueries({ queryKey: ["inbox", "badge"] })]); };
  const markOne = (id: string) => {
   if (!current || opened.current.has(id)) return;
   opened.current.add(id);

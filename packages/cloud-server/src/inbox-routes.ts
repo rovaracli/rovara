@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { softenSetupRepairWords } from "@agentx/contracts/web";
 import { CodeError } from "./code-client.js";
-import { cachedTaskList } from "./task-list-cache.js";
+import { cachedTaskList, forgetTaskList } from "./task-list-cache.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const INBOX_NOT_AVAILABLE = "Your inbox isn't available on this install yet.";
@@ -32,6 +32,7 @@ const READS_AT_ONCE = 5;
  * the Code client, a read mark included, clears it); the inbox screen's own pages (other sizes, any cursor) are always read fresh, so a row marked read never comes back unread there.
  */
 const BADGE_LIMIT = 1;
+const BADGE_PATH = `cloud:inbox?limit=${String(BADGE_LIMIT)}`;
 /** An answer that is not a 200: handed to its caller but never kept for the next one. */
 class NotKept extends Error { constructor(readonly answer: RouteAnswer) { super("not kept"); } }
 /** A session of Code never changes its task, so a placed row is remembered (per company, person and session; bounded) and the next poll does not read the session again. */
@@ -120,13 +121,16 @@ async function placeSessions(context: RouteContext, sessionIds: string[]): Promi
 }
 
 /** `limit` and `cursor`, the only things the browser may send; undefined when either is not what the page sends. */
-function readQuery(query: URLSearchParams): { limit: number; cursor?: string } | undefined {
+function readQuery(query: URLSearchParams): { limit: number; cursor?: string; fresh?: true } | undefined {
   const limitText = query.get("limit");
   const limit = limitText === null ? PAGE_DEFAULT : /^[0-9]{1,2}$/u.test(limitText) ? Number(limitText) : Number.NaN;
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_MAX) return undefined;
   const cursor = query.get("cursor");
   if (cursor !== null && !CURSOR.test(cursor)) return undefined;
-  return { limit, ...(cursor === null ? {} : { cursor }) };
+  // `fresh=1`: the page has just marked a row read and wants the badge's count now. Another Cloud instance may hold an older shared answer that this instance's write never cleared (task-list-cache.ts), so the person's own entry is dropped first.
+  const fresh = query.get("fresh");
+  if (fresh !== null && fresh !== "1") return undefined;
+  return { limit, ...(cursor === null ? {} : { cursor }), ...(fresh === null ? {} : { fresh: true as const }) };
 }
 
 /** L4-U5b: one of Code's project notices, in the shape Cloud expects (only the named fields are kept), or undefined. */
@@ -208,8 +212,9 @@ export const INBOX_ROUTES: Route[] = [
       if (asked === undefined) return badRequest;
       const read = () => inboxPage(context, asked);
       if (asked.limit !== BADGE_LIMIT || asked.cursor !== undefined) return read();
+      if (asked.fresh === true) forgetTaskList(context.client, context.session, BADGE_PATH);
       try {
-        return await cachedTaskList(context.client, context.session, `cloud:inbox?limit=${String(BADGE_LIMIT)}`, async () => {
+        return await cachedTaskList(context.client, context.session, BADGE_PATH, async () => {
           const answered = await read();
           if (answered.status !== 200) throw new NotKept(answered);
           return answered;
