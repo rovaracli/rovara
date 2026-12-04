@@ -11,6 +11,8 @@ import { accessEndedCode, servedReadState } from "../../api/served-read.js";
 import { StaleReads } from "../work/StaleReads.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
+import { CountChip } from "../../design/CountChip.js";
+import { inboxCountWords } from "../../shell/count-words.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -51,9 +53,9 @@ function InboxPreviewContent() {
  const noticesFailed = notices.isError;
  const { needsCount, tasks, now, selected, attention } = state;
  const updated = tasks.isSuccess && tasks.failureCount === 0 && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
- const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item needs" : "items need"} you` : "", noticesFailed ? "" : updated, fresh && unread > 0 ? `${String(unread)} unread ${unread === 1 ? "update" : "updates"}` : ""].filter(part => part !== "").join(" · ");
+ const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item needs" : "items need"} you` : "", noticesFailed ? "" : updated].filter(part => part !== "").join(" · ");
  const heading = <div className="rv-qp-heading">
-   <PageHeader title="Inbox" actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
+   <PageHeader title="Inbox" {...(fresh && unread > 0 ? { meta: <CountChip words={inboxCountWords(unread)} testId="inbox-count-label" /> } : {})} actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
  </div>;
  return <QueueLayout page="inbox" heading={heading} detailOpen={selected !== undefined}
   preview={selected === undefined ? null : <InboxPeek state={state} />}>

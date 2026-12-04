@@ -19,6 +19,9 @@ test("the inbox lists the person's rows with a badge, opens a task, and marks ro
   await expect(inbox.rows).toHaveCount(2);
   await expect(inbox.navLink).toHaveAccessibleName("Inbox, 2 unread");
   await expect(inbox.badge).toHaveText("2");
+  // G1204-114: the number says what it counts without a hover: the badge by its accessible name, the page by the same words in view.
+  await expect(inbox.badge).toHaveAccessibleName("2 unread updates");
+  await expect(page.getByTestId("inbox-count-label")).toHaveText("2 unread updates");
   await expect(inbox.rows.first()).toContainText(title);
   await expect(inbox.rows.first()).toContainText("Needs you");
   // The task started here opens on its session; the other one opens by its task id.

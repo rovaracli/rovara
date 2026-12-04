@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useMemo, useState, type ReactNode } f
 import { Box, Button, Code, Group, Stack, Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { VisibleText } from "../../../design/VisibleText.js";
-import { internalFailureWords, isNotFoundMiss, TECHNICAL_DETAIL, TOOL_MISUSE_WORDS, toolMisuse } from "./critic-text.js";
+import { internalFailureWords, isNotFoundMiss, isNothingFound, NOTHING_FOUND_WORDS, TECHNICAL_DETAIL, TOOL_MISUSE_WORDS, toolMisuse } from "./critic-text.js";
 import { failureLine, NO_REPOS, repoNamesOf, toolSummary, type RepoNames } from "./rail-words.js";
 
 /** The repositories the session's task works in, so a path in a tool call reads relative to its repository. */
@@ -28,9 +28,9 @@ export function ToolCallLine({ item, retried = false, stepFailed = false, times 
  const repos = useContext(RepoNamesContext);
  // An exploration miss (nothing there), a failed try the agent later repeated successfully, or a misused tool (a name that does not exist here, arguments the tool did not accept) is not a task error: it reads grey and says what it was, with its text still there.
  // A misused tool in a step that itself failed stays as a failure.
- const miss = item.status === "failed" && item.result !== undefined && isNotFoundMiss(item.name, item.result, item.args);
+ const miss = item.status === "failed" && item.result !== undefined && isNotFoundMiss(item.name, item.result, item.args), nothing = miss && isNothingFound(item.name, item.result ?? "", item.args);
  const misuse = item.status === "failed" && item.result !== undefined && !stepFailed ? toolMisuse(item.result) : undefined, muted = miss || misuse !== undefined || (item.status === "failed" && retried);
- const status = item.status === "failed" ? (miss ? "Not found" : misuse !== undefined ? "Not used" : retried ? "Failed, then retried" : "Failed") : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
+ const status = item.status === "failed" ? (nothing ? NOTHING_FOUND_WORDS : miss ? "Not found" : misuse !== undefined ? "Not used" : retried ? "Failed, then retried" : "Failed") : item.status === "running" ? "Running" : "", meta = [status, took(item.durationMs)].filter(part => part !== "").join(" · ");
  const slip = item.status === "failed" && item.result !== undefined ? internalFailureWords(item.result) ?? (misuse === undefined ? undefined : TOOL_MISUSE_WORDS[misuse]) : undefined, internal = slip !== undefined && misuse !== undefined && times > 1 ? slip + " (" + String(times) + " times)" : slip;
  const hasDetails = item.args !== "" || (item.result !== undefined && item.result !== "");
  return <Stack gap={2}>
@@ -38,10 +38,10 @@ export function ToolCallLine({ item, retried = false, stepFailed = false, times 
    <Text size="sm" component="span"><VisibleText text={toolSummary(item.name, item.args, repos)} /></Text>
    {meta !== "" && <Text size="xs" c="dimmed" component="span">{meta}</Text>}
   </Group>
-  {item.status === "failed" && item.result !== undefined && item.result !== "" && <Text size="xs" c={muted ? "dimmed" : "red"}><VisibleText text={internal ?? failureLine(item.result)} /></Text>}
+  {item.status === "failed" && !nothing && item.result !== undefined && item.result !== "" && <Text size="xs" c={muted ? "dimmed" : "red"}><VisibleText text={internal ?? failureLine(item.result)} /></Text>}
   {hasDetails && <DetailsToggle label={internal === undefined ? "Details" : TECHNICAL_DETAIL}>
    {item.args !== "" && <><Text size="xs" c="dimmed">Arguments</Text><Code block><VisibleText text={item.args} /></Code></>}
-   {item.result !== undefined && item.result !== "" && <><Text size="xs" c="dimmed">{item.status === "failed" ? "Error" : "Result"}</Text><Code block><VisibleText text={item.result} /></Code></>}
+   {item.result !== undefined && item.result !== "" && <><Text size="xs" c="dimmed">{item.status === "failed" && !nothing ? "Error" : "Result"}</Text><Code block><VisibleText text={item.result} /></Code></>}
   </DetailsToggle>}
  </Stack>;
 }

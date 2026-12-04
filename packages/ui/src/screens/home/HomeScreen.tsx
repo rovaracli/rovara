@@ -15,6 +15,8 @@ import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { CountChip } from "../../design/CountChip.js";
+import { homeCountWords } from "../../shell/count-words.js";
 import { HomeCard } from "./HomeCard.js";
 import { useNav } from "../account/use-nav.js";
 // Decision cards load after the first paint: they bring the cards, the tabs and their contracts, which no other first-page view needs.
@@ -50,7 +52,7 @@ function HomeContent() {
  previous.current = cards;
  }, [cards, announce]);
  return <section className="rv-home" data-testid="home">
-  <PageHeader title="Home" {...(cards !== undefined && needs !== undefined && total > 0 ? { description: `${total} ${total === 1 ? "thing needs" : "things need"} you` } : {})} />
+  <PageHeader title="Home" {...(cards !== undefined && needs !== undefined && total > 0 ? { meta: <CountChip words={homeCountWords(total)} testId="home-count-label" /> } : {})} />
   <Suspense fallback={null}><TeammateWelcome /></Suspense>
   <Suspense fallback={null}><HomeNotices /></Suspense>
   <Flex direction={wide ? "row" : "column"} gap="xl" align="flex-start">

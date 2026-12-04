@@ -52,9 +52,22 @@ const lookingCommand = (tool: string, args: string): boolean => {
   if (command === undefined || command === "" || SHELL_SYNTAX.test(command) || ACTING_OPTION.test(command)) return false;
   return LOOKING_PROGRAMS.has(command.split(/\s+/u)[0]!);
 };
+/** The words for a look-up that matched nothing. */
+export const NOTHING_FOUND_WORDS = "Nothing found";
+/**
+ * The whole result of a shell call that exited 1 with nothing printed, exactly as Code's shell tool (Pi's bash tool, `appendStatus(outputText, "Command exited with code N")`) writes it: the output, or "(no output)" when
+ * there is none, a blank line, then "Command exited with code 1". Code's structured `exit_code` is stripped from the timeline event (Ruling E), so this text is the only exit code Cloud sees. Nothing else matches: not another
+ * wording, not another number, not any text before the status line.
+ */
+const NO_MATCH_RESULT = /^(?:\(no output\)\n\n)?Command exited with code 1$/u;
+/**
+ * A search that matched nothing (G1204-115): `grep`, `rg`, `find` and the like exit 1 with no output when they find nothing, which is an answer and not a failure. Only when the command is the strict
+ * one-plain-read-only-command check above and the result is exactly Code's "no output, exit 1" text (any error text, even a warning, or any other code stays a failure).
+ */
+export const isNothingFound = (tool: string, result: string, args = ""): boolean => NO_MATCH_RESULT.test(result.trim()) && lookingCommand(tool, args);
 /** A failed look-up that only found nothing there (a file or folder that is not in the project, a path inside the agent's machine): an exploration miss, not a task error. */
 export const isNotFoundMiss = (tool: string, result: string, args = ""): boolean =>
-  INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result)) || (MISSING.test(result) && !PROGRAM_MISSING.test(result) && lookingCommand(tool, args));
+  isNothingFound(tool, result, args) || INTERNAL_PATH.test(result) || (LOOKUP_TOOLS.has(tool.trim().toLowerCase()) && MISSING.test(result)) || (MISSING.test(result) && !PROGRAM_MISSING.test(result) && lookingCommand(tool, args));
 const UNKNOWN_TOOL = /^\s*(?:Error:\s*)?Tool\s+\S+\s+not found\b/iu;
 const BAD_ARGUMENTS = /\bvalidation failed\b|\bvalidation error\b|\binvalid (?:arguments|parameters|input)\b/iu;
 /**

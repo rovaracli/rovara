@@ -73,10 +73,11 @@ it("G1204-77, G1204-78: Inbox stays in the menu while its count is read, and eac
  const inbox = await within(sidebar()).findByRole("link", { name: "Inbox" });
  expect(inbox.getAttribute("href")).toBe("/app/inbox");expect(screen.getByTestId("inbox-badge").textContent).toBe("");
  const home = await within(sidebar()).findByRole("link", { name: "Home, 4 waiting" });
- expect(home.getAttribute("title")).toBe("4 things are waiting for you");
+ // The badge says what it counts as its own accessible name (no hover, no title): a touch screen reads it the same way.
+ expect(home.getAttribute("title")).toBeNull();expect(within(home).getByRole("img", { name: "4 things need you" }).textContent).toBe("4");
  release({ status: 200, body: { items: [], unread: 6 } });
  const counted = await within(sidebar()).findByRole("link", { name: "Inbox, 6 unread" });
- expect(counted.getAttribute("title")).toBe("6 unread updates");expect(screen.getByTestId("inbox-badge").textContent).toBe("6");f.close();
+ expect(counted.getAttribute("title")).toBeNull();expect(within(counted).getByRole("img", { name: "6 unread updates" })).toBe(screen.getByTestId("inbox-badge"));expect(screen.getByTestId("inbox-badge").textContent).toBe("6");f.close();
 });
 it("shows a neutral marker, not a blank, when the reads behind the Home badge fail", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;

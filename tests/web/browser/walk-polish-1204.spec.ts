@@ -10,8 +10,9 @@ const numberIn = (text: string | null) => Number(/(\d+)/.exec(text ?? "")?.[1] ?
 
 test("Home, Inbox and the sidebar badge count the same things that need the person", async ({ page }) => {
   await open(page, "/app");
-  const header = page.getByTestId("home").locator("p").filter({ hasText: /things? needs? you/ }).first();
+  const header = page.getByTestId("home-count-label");
   await expect(header).toBeVisible();
+  await expect(header).toHaveText(/^\d+ things? needs? you$/);
   const homeCount = numberIn(await header.textContent());
   const badge = page.getByRole("link", { name: /^Home, \d+ waiting/ });
   await expect(badge).toBeVisible();
