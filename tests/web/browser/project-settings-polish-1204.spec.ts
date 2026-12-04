@@ -75,9 +75,9 @@ test("Project Settings, light and dark", async ({ page }) => {
 test("the company page for the app's own AI is named apart from the company's AI and spending", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(ROUTES.admin.home);
-  await expect(page.getByRole("link", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Your app's AI" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "AI for this app" })).toHaveCount(0);
-  await page.getByRole("link", { name: "AI your app uses (for testing)" }).first().click();
+  await page.getByRole("link", { name: "Your app's AI" }).first().click();
   await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
   await shot(page, "admin-ai-your-app-uses-light");
 });
