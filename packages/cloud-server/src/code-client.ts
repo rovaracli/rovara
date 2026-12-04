@@ -7,6 +7,7 @@ import type { CodeSession, RefreshGuard } from "./sessions.js";
 import type { GithubPending } from "./github-connect.js";
 import type { ConnectPending } from "./connect-flow.js";
 import type { LinkPending } from "./sign-in-links.js";
+import { TaskListCache } from "./task-list-cache.js";
 
 /** L4-SIGNIN: a Slack workspace id as Slack names one (a "T", then 6 to 15 capital letters or digits). The one shape the hint may have, here, in Code and in the browser. */
 const SLACK_WORKSPACE_HINT = /^T[A-Z0-9]{6,15}$/u;
@@ -23,6 +24,8 @@ export interface CodeClientOptions {
   /** What Cloud asks to do as the person (spec 065); Code keeps only what the registration allows. */
   scopes: string;
   fetch?: typeof fetch;
+  /** How long a read waits before its one retry after Code (or the gateway in front of it) answered 429, in milliseconds. Default 300 to 800, so calls made together do not retry together. */
+  busyBackoffMs?: () => number;
 }
 
 /** Who the person is and what they can use (Code's access check, spec 063 FR-004). */
@@ -69,6 +72,11 @@ export function mayResendOnRequestId(method: string, path: string, body: unknown
   const id = body !== null && typeof body === "object" ? (body as { requestId?: unknown }).requestId : undefined;
   return typeof id === "string" && UUID_REQUEST_ID.test(id);
 }
+const isRead = (method: string | undefined): boolean => (method ?? "GET").toUpperCase() === "GET";
+/** What a read that stayed throttled says: the same words whatever Code or the gateway said, never "couldn't load". */
+const BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
+/** Whether a 429 body is the gateway's throttle (`{ "message": "Too Many Requests" }`, or nothing) and not a refusal Code worded itself (`error` or `code`): only the first is "busy, ask again". */
+const gatewayThrottle = (body: unknown): boolean => body === undefined || body === null || typeof body !== "object" || (!("error" in body) && !("code" in body));
 const writesSent = new WeakMap<CodeSession, number>();
 export const codeWritesSent = (session: CodeSession): number => writesSent.get(session) ?? 0;
 /** Internal evidence only: a dispatched write answered 2xx, before its body is decoded.
@@ -208,6 +216,8 @@ export class CodeClient {
   /** One refresh at a time per session: calls made together that all get a 401 share it, so a rotated refresh token is used once. */
   private readonly refreshing = new WeakMap<CodeSession, Promise<"ok" | "ended" | "busy">>();
   private guard: RefreshGuard | undefined;
+  /** The short per-person memory of Code's task list (task-list-cache.ts). Every write made through `json` clears it. */
+  readonly taskLists = new TaskListCache();
 
   constructor(private readonly options: CodeClientOptions) {
     this.base = options.baseUrl.replace(/\/+$/u, "");
@@ -336,6 +346,13 @@ export class CodeClient {
 
   /** A JSON call to Code as the person. Throws CodeError for Code's refusals and SignInEnded when no refresh is possible. */
   async json<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } } = {}): Promise<T> {
+    if (mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) return this.exchange<T>(session, path, init);
+    // A write: no list answer taken before it may be shown after it, so the memory is cleared before it is sent and again once it has answered (or failed, its outcome then unknown).
+    this.taskLists.invalidate();
+    try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate(); }
+  }
+
+  private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }): Promise<T> {
     const deadline = init.boundedRead === undefined ? undefined : Date.now() + init.boundedRead.deadlineMs;
     const response = await this.call(session, path, init, deadline);
     let body: unknown;
@@ -352,6 +369,7 @@ export class CodeClient {
     // successful response into a confirmed action. The write is never replayed.
     if (response.ok && body === undefined && !mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) throw codeOutcomeUnknown();
     if (init.expectedStatus !== undefined && response.status !== init.expectedStatus) throw new CodeError(response.status, body);
+    if (response.status === 429 && isRead(init.method) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
     if (!response.ok) throw new CodeError(response.status, body);
     return withoutTraceId(path, body, init.method) as T;
   }
@@ -371,7 +389,16 @@ export class CodeClient {
     const used = session.accessToken;
     if (!mayResend) writesSent.set(session, codeWritesSent(session) + 1);
     const firstWork = send(used);
-    const first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
+    let first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
+    if (first.status === 429 && isRead(method) && gatewayThrottle(await first.clone().json().catch(() => undefined))) {
+      // Busy, not broken: API Gateway's throttle in front of Code asked for a moment. A read waits a little and asks once more; a second 429 reaches the caller as "busy". A 429 Code worded itself is its own refusal, shown as sent and not asked again.
+      const wait = this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500);
+      if (deadline === undefined || deadline - Date.now() > wait + 1_000) {
+        await new Promise<void>((resolve) => { setTimeout(resolve, wait); });
+        const again = send(used);
+        first = deadline === undefined ? await again : await beforeDeadline(again, deadline);
+      }
+    }
     if (!mayResend && first.ok) writesAnswered.set(session, codeWritesAnswered(session) + 1);
     if (first.status !== 401) return first;
     try {

@@ -7,6 +7,7 @@ import { DeveloperTaskViewSchema, QUEUED_PLAIN, queuedLine } from "@agentx/contr
 // writes, and nothing is invented: a field Code did not send is left out.
 import { CodeError } from "./code-client.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
+import { TASK_READ_CONCURRENCY, cachedTaskList, mapLimit } from "./task-list-cache.js";
 
 /** Code's task view, version 2. */
 const TASK_VIEW = { "x-agentx-task-view": "2" };
@@ -27,9 +28,10 @@ const INVOLVED_PAGE = 50;
 const INVOLVED_NOT_YET: ReadonlySet<number> = new Set([400, 404, 501]);
 const TASK_ID = "([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})";
 
-/** Code's list page (DEVELOPER_TASK_LIST_MAX) and how many pages one list read follows: WORK_TASKS_MAX tasks at most. */
+/** Code's list page (DEVELOPER_TASK_LIST_MAX). The Work page reads ONE page per request and passes Code's cursor on as `next` for "Show more": following it here made every Work read wait for a second slow page (about 20 s on beta, 2026-12-04). */
 export const LIST_PAGE = 50;
-const LIST_PAGES_MAX = 2;
+/** The longest cursor Cloud passes to Code or back to the app. */
+const CURSOR_MAX = 2_000;
 /** A closed or cancelled task needs no stage: the list says what it is from its status alone. */
 const NO_DETAIL: ReadonlySet<string> = new Set(["CLOSED", "CANCELLED"]);
 /** The fields `GET /v1/dev/tasks?detail=1` adds to a row (Code #1045, contracts DeveloperTaskListDetailSchema). */
@@ -54,19 +56,23 @@ export function detailedRow(raw: unknown): unknown {
 
 /**
  * The person's own tasks, newest first, from Code's detailed list (`GET /v1/dev/tasks?detail=1`, Code #1045): each row with its workflow stage, pull requests, cost and run limit,
- * so no task is read one by one. Up to `pages` pages of LIST_PAGE. `served` is false when no row carries any detail at all (a Code without the detail list answers its plain rows).
+ * so no task is read one by one. Up to `pages` pages of LIST_PAGE (every caller asks for one), starting after `cursor` when it is given; `next` is Code's cursor when it says there are more.
+ * `served` is false when no row carries any detail at all (a Code without the detail list answers its plain rows). Each page read is shared per person for a few seconds (task-list-cache.ts).
  */
-export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number): Promise<{ rows: unknown[]; served: boolean }> {
+export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number, from?: string): Promise<{ rows: unknown[]; served: boolean; next?: string }> {
   const rows: unknown[] = [];
-  let cursor: string | undefined;
+  let cursor = from;
+  let next: string | undefined;
   for (let page = 0; page < pages && rows.length < max; page += 1) {
     const query = new URLSearchParams({ detail: "1", limit: String(LIST_PAGE), ...(cursor === undefined ? {} : { cursor }) });
-    const answer = await client.json<{ tasks?: unknown[]; nextCursor?: unknown }>(session, `/v1/dev/tasks?${query.toString()}`, { headers: TASK_VIEW });
+    const path = `/v1/dev/tasks?${query.toString()}`;
+    const answer = await cachedTaskList(client, session, path, () => client.json<{ tasks?: unknown[]; nextCursor?: unknown }>(session, path, { headers: TASK_VIEW }));
     rows.push(...list(answer.tasks, max - rows.length));
-    cursor = typeof answer.nextCursor === "string" && answer.nextCursor !== "" && answer.nextCursor.length <= 2_000 ? answer.nextCursor : undefined;
+    cursor = typeof answer.nextCursor === "string" && answer.nextCursor !== "" && answer.nextCursor.length <= CURSOR_MAX ? answer.nextCursor : undefined;
+    next = cursor;
     if (cursor === undefined) break;
   }
-  return { rows: rows.map(detailedRow), served: rows.some((row) => isRecord(row) && DETAIL_FIELDS.some((field) => row[field] !== undefined)) };
+  return { rows: rows.map(detailedRow), served: rows.some((row) => isRecord(row) && DETAIL_FIELDS.some((field) => row[field] !== undefined)), ...(next === undefined ? {} : { next }) };
 }
 
 const ok = (body: unknown): RouteAnswer => ({ status: 200, body });
@@ -262,33 +268,29 @@ export function workPlan(raw: unknown): Record<string, unknown> {
 const WORK_READS: Route[] = [
   {
     // GET /v1/app/sessions (contract v0 `tasks.list`): the person's tasks, newest first, for the Work page's list.
-    // Code's detailed list (`?detail=1`, Code #1045) gives each row its workflow stage, pull requests, cost and run limit, up to WORK_TASKS_MAX tasks in pages of 50. A running row
+    // Code's detailed list (`?detail=1`, Code #1045) gives each row its workflow stage, pull requests, cost and run limit, one page of 50 per request (`next` and `?cursor=` for more). A running row
     // without its optional run then uses Code's task reader. A Code without list detail answers plain rows: an open row is marked `detail: "unread"` (never called finished).
     method: "GET", path: /^\/sessions$/u,
-    answer: async ({ client, session, work }) => {
-      const { rows, served } = await detailedTasks(client, session, LIST_PAGES_MAX, WORK_TASKS_MAX);
+    answer: async ({ client, session, work, query }) => {
+      // One page per request (no automatic cursor-following): `?cursor=` asks for the page after `next`, which the app sends for "Show more".
+      const from = query.get("cursor") ?? undefined;
+      if (from !== undefined && (from === "" || from.length > CURSOR_MAX)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "cursor: not a cursor this list gave." } } };
+      const { rows, served, next } = await detailedTasks(client, session, 1, LIST_PAGE, from);
       // A SUCCEEDED row that carries no detail at all (no workflow, pull request, cost or limit) may be a task between steps whose detail Code could not read: never "Finished".
       const bare = (view: Record<string, unknown>) => view["status"] === "SUCCEEDED" && ["workflow", "pullRequests", "spent", "runLimit"].every((key) => view[key] === undefined || (Array.isArray(view[key]) && (view[key] as unknown[]).length === 0));
       const views = rows.flatMap((task) => { const view = workTask(task); return view === undefined ? [] : [NO_DETAIL.has(String(view["status"])) || (served && !bare(view)) ? view : { ...view, detail: "unread" }]; });
       // The detailed list does not promise a run. Reuse Code's existing authenticated task reader for running rows only; it re-checks this same person's access.
-      // Six workers share this load's queue; indexed slots retain the list's order.
-      const withRuns: Record<string, unknown>[] = new Array<Record<string, unknown>>(views.length);
-      let next = 0;
-      await Promise.all(Array.from({ length: Math.min(6, views.length) }, async () => {
-       while (next < views.length) {
-        const index = next++, view = views[index]!;
-        withRuns[index] = await (async () => {
-          if (view["status"] !== "RUNNING" || view["run"] !== undefined) return view;
-          const run = await runningTaskRun(client, session, String(view["taskId"]));
-          return run === undefined ? view : { ...view, run };
-        })();
-       }
-      }));
+      // At most TASK_READ_CONCURRENCY reads are out at once; results keep the list's order.
+      const withRuns = await mapLimit(views, TASK_READ_CONCURRENCY, async (view) => {
+        if (view["status"] !== "RUNNING" || view["run"] !== undefined) return view;
+        const run = await runningTaskRun(client, session, String(view["taskId"]));
+        return run === undefined ? view : { ...view, run };
+      });
       // The tasks the person started in Cloud carry Cloud's session id: the task page's steer, stop and comment routes are the session's. A task started elsewhere has none.
       // A session store that cannot be read costs the page those links, never the list.
       const sessions = new Map<string, string>();
       try { for (const record of (await work.startedBy(session.access.developerId)).slice(0, SESSIONS_LOOKED_AT)) if (!sessions.has(record.taskId)) sessions.set(record.taskId, record.sessionId); } catch { /* the list still answers */ }
-      return ok({ tasks: withRuns.map((view) => ({ ...view, ...(sessions.has(view["taskId"] as string) ? { sessionId: sessions.get(view["taskId"] as string) } : {}) })) });
+      return ok({ tasks: withRuns.map((view) => ({ ...view, ...(sessions.has(view["taskId"] as string) ? { sessionId: sessions.get(view["taskId"] as string) } : {}) })), ...(next === undefined ? {} : { next }) });
     },
   },
   {
