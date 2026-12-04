@@ -18,7 +18,10 @@ export declare const planningEstimateWords: (upToUsd: number) => string;
 export declare const planEstimateWords: (typicalUsd: number | undefined, upToUsd: number) => string;
 /** A believable whole micro-dollar count (the same bound a stop's over-figure has: $1,000,000). */
 export declare const isMoneyMicros: (value: unknown) => value is number;
-/** What a task spent against its own limit, as one phrase: "$4.98 spent of $5.00" (both rounded UP to the cent). Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached). */
+/**
+ * What a task spent against its own limit, as one phrase: "about $4.98 spent of $5.00". Both are to the nearest cent (a task that spent $0.0228 against a $0.01 limit says "about $0.02 spent of $0.01", never $0.03), and
+ * the spend is always "about": the cent is a rounding of the real figure. Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached).
+ */
 export declare const spentOfLimitWords: (spentMicros: unknown, limitMicros: unknown) => string | undefined;
 /** Puts a phrase in brackets after the first sentence of a stop's words ("Stopped: this task reached its own spending limit ($4.98 spent of $5.00). A project admin..."). Words with no later sentence take it at the end. */
 export declare const withFigureWords: (words: string, figure: string | undefined) => string;

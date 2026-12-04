@@ -7,8 +7,9 @@
 //   node scripts/gateway-client-vendor.ts check                              offline: the tree, its record, the dependency line, the lockfile and the installed copy agree
 //   node scripts/gateway-client-vendor.ts verify                             needs the network (public CI): rebuild the tarball from a PUBLIC clone of Code at the commit the
 //                                                                            record names, unpack it, and compare the tarball's sha256 and every file, byte for byte, with the tree
-//   node scripts/gateway-client-vendor.ts update --code-ref <sha> --code-repo <clone>
+//   node scripts/gateway-client-vendor.ts update --code-ref <sha> --code-repo <clone> [--unmerged]
 //                                                                            replace the tree and the record with the package built from <sha> of a local Code clone
+//                                                                            (--unmerged: a commit of an open Code pull request; `verify` fails until the merged commit is vendored)
 //   node scripts/gateway-client-vendor.ts link <code clone>                  dev only: install the clone's package into node_modules (the lockfile is untouched);
 //                                                                            `check` then fails, so a linked build can never be committed or released
 //
@@ -202,12 +203,14 @@ export function hoistLockEntry(lockPath: string, packageName = PACKAGE_NAME, wor
   return true;
 }
 
-function update(root: string, codeRef: string, codeRepo: string): void {
+function update(root: string, codeRef: string, codeRepo: string, unmerged = false): void {
   if (!SHA.test(codeRef)) throw new VendorError("--code-ref is the full 40-character commit sha");
   const clone = resolve(codeRepo);
   if (run("git", ["-C", clone, "cat-file", "-t", codeRef], root).trim() !== "commit") throw new VendorError("that clone does not hold the commit");
-  // Only reviewed mainline code is vendored (the same rule `verify` enforces in CI).
-  try { run("git", ["-C", clone, "merge-base", "--is-ancestor", codeRef, "origin/mainline"], root); } catch { throw new VendorError(`commit ${codeRef} is not on origin/mainline of that clone (fetch it first, and vendor only reviewed mainline code)`); }
+  // Only reviewed mainline code is vendored (the same rule `verify` enforces in CI), unless the commit is named as the open pull request it is (`--unmerged`: `verify` then fails until the tree is updated to the merged commit).
+  if (!unmerged) {
+    try { run("git", ["-C", clone, "merge-base", "--is-ancestor", codeRef, "origin/mainline"], root); } catch { throw new VendorError(`commit ${codeRef} is not on origin/mainline of that clone (fetch it first, and vendor only reviewed mainline code)`); }
+  }
   // Build from a clean checkout of the commit (a worktree), so the clone's own state never changes the bytes.
   const tree = mkdtempSync(join(tmpdir(), "gateway-client-update-"));
   try {
@@ -258,9 +261,9 @@ if (process.argv[1]?.endsWith("gateway-client-vendor.ts")) {
     let problems: string[] = [];
     if (command === "check") problems = checkVendored(root);
     else if (command === "verify") problems = [...checkVendored(root), ...verify(root)];
-    else if (command === "update") update(root, flag("--code-ref"), flag("--code-repo"));
+    else if (command === "update") update(root, flag("--code-ref"), flag("--code-repo"), rest.includes("--unmerged"));
     else if (command === "link") link(root, rest[0] ?? "");
-    else throw new VendorError("usage: gateway-client-vendor.ts check | verify | update --code-ref <sha> --code-repo <clone> | link <code clone>");
+    else throw new VendorError("usage: gateway-client-vendor.ts check | verify | update --code-ref <sha> --code-repo <clone> [--unmerged] | link <code clone>");
     for (const problem of problems) console.error(`gateway client: ${problem}`);
     console.log(problems.length === 0 ? `gateway client: ${command} ok` : `gateway client: ${command} FAILED`);
     process.exitCode = problems.length === 0 ? 0 : 1;
