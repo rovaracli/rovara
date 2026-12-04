@@ -32,9 +32,15 @@ export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate 
  const parts = [spentWords_(money), ...(limitPart === undefined ? [] : [limitPart])];
  return "Cost: " + parts.join(" · ") + (range === undefined ? "" : " (estimate " + range + ")");
 }
-/** What the line says before any spend is recorded: nothing has been spent yet, so it says so rather than "Cost unavailable" (a spend that could not be read stays "Cost unavailable"). */
+/** What the line says while Code has not measured the spend. Code says "not measured" whenever it cannot prove nothing was spent (usage not booked yet, a total that moved during the read, an unreadable receipt), so it is never told as $0. */
+export const SPEND_UPDATING_WORDS = "Cost updating…";
+/** A spend Code proved to be zero (a real 0, not a missing figure). */
 export const NOTHING_SPENT_WORDS = "$0.00 so far";
-const spentWords_ = (money: TaskMoneyV1 | undefined): string => money?.state === "unavailable" && money.spentMicros.state === "unavailable" && money.spentMicros.reason === "not_measured" ? NOTHING_SPENT_WORDS : taskMoneyWords(money);
+const spentWords_ = (money: TaskMoneyV1 | undefined): string => {
+ if (money?.state === "unavailable" && money.spentMicros.state === "unavailable" && money.spentMicros.reason === "not_measured") return SPEND_UPDATING_WORDS;
+ const words = taskMoneyWords(money);
+ return words === "No spend yet" ? NOTHING_SPENT_WORDS : words;
+};
 /** Said for a Full task's limit until its planning is done. */
 export const LIMIT_AFTER_PLANNING_WORDS = "Limit set after planning";
 const PLANNING_STAGES: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE"]);
