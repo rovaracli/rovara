@@ -335,7 +335,8 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
   const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
   let state: SectionState;
   if (done) state = entry.id === "check" && failed?.has("proof") === true ? "attention" : "done";
-  else if (own(entry)) state = sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");
+  // A closed or cancelled task is at no step, whatever workflow state it kept (a blocked step of a task someone closed is not waiting on anyone).
+  else if (own(entry)) state = task.status === "CLOSED" || task.status === "CANCELLED" ? "todo" : sectionState(task, STAGE_STEP[stage ?? ""] ?? "request");
   else state = "todo";
   rows.push({ id: entry.id, name: entry.name, state, ...(state === "done" && ["requirements", "design", "plan_approval"].includes(entry.id) ? { approved: true as const } : {}) });
  }

@@ -97,6 +97,28 @@ describe("G1204-10 the steps a task went through", () => {
  });
 });
 
+describe("G1204-10 the steps of a task that did not finish", () => {
+ it("ticks only the steps before the stage a failed or stopped task reached, and ticks nothing it cannot prove", () => {
+  expect(rowsOf(raw({ stage: "IMPLEMENT", state: "FAILED", artifacts: art("plan"), definitionVersion: "1.1.0" }, "FAILED")))
+   .toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:done", "Plan approval:done:approved", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  expect(rowsOf(raw({ stage: "IMPLEMENT", state: "RUNNING", artifacts: art("plan") }, "STOPPED"))).toEqual(["Request:done", "Plan:done", "Plan approval:done:approved", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  // A task that failed while planning has no finished step but its request.
+  expect(rowsOf(raw({ stage: "PLAN", state: "FAILED" }, "FAILED")).filter(row => row.endsWith(":done"))).toEqual(["Request:done"]);
+ });
+ it("marks no step of a closed or cancelled task as current, waiting or blocked, whatever workflow state it kept", () => {
+  for (const status of ["CLOSED", "CANCELLED"]) {
+   const rows = taskStepRows(readTask(raw({ stage: "IMPLEMENT", state: "BLOCKED", artifacts: art("plan") }, status)));
+   expect(rows.filter(row => ["current", "waiting", "blocked"].includes(row.state))).toEqual([]);
+   expect(rows.find(row => row.name === "Build")!.state).toBe("todo");
+  }
+  // A closed task's stage reads CLOSED: nothing but the request is ticked.
+  expect(rowsOf(raw({ stage: "CLOSED", state: "COMPLETE", artifacts: art("plan") }, "CLOSED")).filter(row => row.endsWith(":done"))).toEqual(["Request:done"]);
+ });
+ it("lists no Understand or Plan check for a task whose full read names an older workflow definition", () => {
+  expect(rowsOf(raw({ stage: "VERIFY", state: "RUNNING", definitionVersion: "1.0.0", artifacts: art("plan") }), undefined).map(row => row.split(":")[0])).toEqual(["Request", "Plan", "Plan approval", "Build", "Check", "Review", "Pull request"]);
+ });
+});
+
 // ---- G1204-10: no "Plan decision" header without a decision ----
 const planOf = () => ({ version: 2, approved: false, headline: "Retry failed payments", checks: [], estimate: undefined, runLimitUsd: undefined, requirements: [], tasks: [], questions: [] });
 describe("G1204-10 the Plan decision header", () => {

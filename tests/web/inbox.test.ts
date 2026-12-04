@@ -160,6 +160,14 @@ it("keeps the Inbox link, with no number, when the read fails for a passing reas
  const link = await screen.findByRole("link", { name: "Inbox" });expect(link.getAttribute("href")).toBe("/app/inbox");expect(screen.getByTestId("inbox-badge").textContent).toBe("");f.close();
 });
 
+it("does not keep the Inbox link when the read is refused (signed out, or access to the inbox ended)", async () => {
+ for (const status of [401, 403]) {
+  const f = mount({ path: "/app", inbox: () => ERROR(status, status === 401 ? "SIGN_IN_REQUIRED" : "FORBIDDEN", "no") });
+  await waitFor(() => expect(f.inboxCalls().length).toBeGreaterThan(0));await new Promise(resolve => setTimeout(resolve, 30));
+  expect(screen.queryByRole("link", { name: /^Inbox/u })).toBeNull();expect(screen.queryByTestId("inbox-badge")).toBeNull();f.close();
+ }
+});
+
 it("reads the badge and the screen again every 30 seconds while the inbox is available", async () => {
  const f = mount({ path: "/app/inbox" });await screen.findAllByTestId("inbox-row");
  const interval = (key: string[]) => f.query.getQueryCache().find({ queryKey: key })!.observers[0]!.options.refetchInterval as (query: unknown) => number | false;
