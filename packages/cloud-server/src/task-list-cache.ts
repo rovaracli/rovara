@@ -1,7 +1,7 @@
 // A short per-person memory of Code's task-list answer, and the one bound on per-task fan-out (beta slow-diagnosis 2026-12-04).
 // Home, Work and the sidebar open together and each asked Code for the same list, which is Code's slowest read, so they now share one upstream call.
 // Safety: an entry is keyed by the company AND the person (both from Code's own access check on the signed-in session) AND the login itself (a digest of its csrf token), so
-// one login's failure (an ended sign-in) is never handed to the same person's other login; a session that names any of the three is not cached at all, so an answer is never handed to anyone else. An entry lives TASK_LIST_TTL_MS. Any write Cloud sends to Code through its client
+// one login's failure (an ended sign-in) is never handed to the same person's other login; a session that does not name all three is not cached at all, so an answer is never handed to anyone else. An entry lives TASK_LIST_TTL_MS. Any write Cloud sends to Code through its client
 // (approve, close, stop, steer, ...) clears every entry and drops any read that was in flight, so a read that began before the write cannot put its older
 // answer back. Another Cloud instance does not see this write: its entry is at most TASK_LIST_TTL_MS old.
 import { createHash } from "node:crypto";
@@ -11,7 +11,8 @@ import type { CodeSession } from "./sessions.js";
 export const TASK_LIST_TTL_MS = 12_000;
 /** The most per-task reads that may be out to Code at once for one request (API Gateway throttles /v1/dev at 20 per second, burst 50). */
 export const TASK_READ_CONCURRENCY = 4;
-const ENTRIES_MAX = 500;
+/** The most entries kept at once (live ones and reads in flight); expired entries are dropped on every new read, so memory follows the people active in the last TASK_LIST_TTL_MS. */
+export const TASK_LIST_ENTRIES_MAX = 200;
 
 interface Entry { expires: number; answer: Promise<unknown> }
 
@@ -42,11 +43,14 @@ export class TaskListCache {
     this.entries.clear();
   }
 
+  /** How many entries are held (tests and memory checks). */
+  get size(): number { return this.entries.size; }
+
   private prune(): void {
-    if (this.entries.size < ENTRIES_MAX) return;
     const now = this.now();
     for (const [key, entry] of this.entries) if (entry.expires <= now) this.entries.delete(key);
-    if (this.entries.size >= ENTRIES_MAX) this.entries.clear();
+    // Still full of live entries: the oldest go first (a Map keeps insertion order). A read whose entry goes still answers its own callers.
+    for (const key of this.entries.keys()) { if (this.entries.size < TASK_LIST_ENTRIES_MAX) break; this.entries.delete(key); }
   }
 }
 

@@ -77,6 +77,15 @@ const isRead = (method: string | undefined): boolean => (method ?? "GET").toUppe
 const BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
 /** Whether a 429 body is the gateway's throttle (`{ "message": "Too Many Requests" }`, or nothing) and not a refusal Code worded itself (`error` or `code`): only the first is "busy, ask again". */
 const gatewayThrottle = (body: unknown): boolean => body === undefined || body === null || typeof body !== "object" || (!("error" in body) && !("code" in body));
+/** The longest Retry-After a read's one retry waits out: a longer one is not waited out inside a page load, and the read is answered "busy" at once. */
+const BUSY_RETRY_AFTER_MAX_MS = 2_000;
+/** A Retry-After header in milliseconds from `now` (delta seconds, or an HTTP date), or undefined when there is none or it is not one of those. */
+export function retryAfterMs(value: string | null, now: number): number | undefined {
+  const text = value?.trim() ?? "";
+  if (/^\d{1,9}$/u.test(text)) return Number(text) * 1_000;
+  const at = /^[A-Za-z]{3}, /u.test(text) ? Date.parse(text) : Number.NaN;
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
 const writesSent = new WeakMap<CodeSession, number>();
 export const codeWritesSent = (session: CodeSession): number => writesSent.get(session) ?? 0;
 /** Internal evidence only: a dispatched write answered 2xx, before its body is decoded.
@@ -392,8 +401,11 @@ export class CodeClient {
     let first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
     if (first.status === 429 && isRead(method) && gatewayThrottle(await first.clone().json().catch(() => undefined))) {
       // Busy, not broken: API Gateway's throttle in front of Code asked for a moment. A read waits a little and asks once more; a second 429 reaches the caller as "busy". A 429 Code worded itself is its own refusal, shown as sent and not asked again.
-      const wait = this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500);
-      if (deadline === undefined || deadline - Date.now() > wait + 1_000) {
+      // A Retry-After the gateway sent is honoured: never asked sooner, and not asked again at all when it is longer than BUSY_RETRY_AFTER_MAX_MS.
+      const asked = retryAfterMs(first.headers.get("retry-after"), Date.now());
+      const wait = Math.max(this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500), asked ?? 0);
+      if ((asked === undefined || asked <= BUSY_RETRY_AFTER_MAX_MS) && (deadline === undefined || deadline - Date.now() > wait + 1_000)) {
+        await first.body?.cancel().catch(() => undefined);
         await new Promise<void>((resolve) => { setTimeout(resolve, wait); });
         const again = send(used);
         first = deadline === undefined ? await again : await beforeDeadline(again, deadline);

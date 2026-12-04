@@ -154,3 +154,18 @@ it.each([false, true])("saved %s decision identity comes from the wire when the 
  expect(source.pending?.({ status: 202, body: { cardId: "merge:" + ID.merge, outcome: "needs_confirmation", confirmUrl } })).toBe(false);
  expect(source.pending?.({ status: 202, body: { status: "NEEDS_CONFIRMATION", changes: ["Confirm"], confirmUrl } })).toBe(spend);query.clear();
 });
+it("answering a task that Work's \"Show more\" loaded checks and re-reads that page, not the first one (PR #494)", async () => {
+ const query = createQueryClient(), asked: string[] = [];
+ const later = readTaskList({ tasks: [task(ID.plan, "Question", { round: { round: 2, questions: [{ id: "q1", text: "What?", answered: false }] }, workflow: { stage: "UNDERSTAND", state: "WAITING", revision: 2 } })] });
+ query.setQueryData(["work", "tasks"], readTaskList({ tasks: [task("00000000-0000-4000-8000-000000000001", "Newer")] }));
+ query.setQueryData(["work", "tasks-page", "cur-2"], later);
+ const host = fakeHost(async request => { asked.push(request.path);return { status: 200, body: { tasks: [task(ID.plan, "Question", { round: { round: 2, questions: [{ id: "q1", text: "What?", answered: false }] }, workflow: { stage: "UNDERSTAND", state: "WAITING", revision: 2 } })] } }; }).host;
+ const source = queueActionReads(host, query, { method: "POST", path: "/v1/app/tasks/" + ID.plan + "/answers", body: { revision: 2, round: 2 } })[0]!;
+ expect(source.key).toEqual(["work", "tasks-page", "cur-2"]);
+ expect(source.permitted()).toBe(true);
+ await source.read();
+ expect(asked).toEqual(["/v1/app/sessions?cursor=cur-2"]);
+ // A task on no loaded page is still refused.
+ expect(queueActionReads(host, query, { method: "POST", path: "/v1/app/tasks/00000000-0000-4000-8000-000000000099/answers", body: { revision: 2, round: 2 } })[0]!.permitted()).toBe(false);
+ query.clear();
+});

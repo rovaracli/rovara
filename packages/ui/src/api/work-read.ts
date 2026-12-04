@@ -3,7 +3,7 @@ import { mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProofItem, TaskView } from "@agentx/contracts/code-contract-v0";
 import { useAppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
@@ -391,6 +391,8 @@ export function acceptWorkTasks(previous: readonly ReadTask[] | undefined, next:
 }
 /** Where the first page's cursor is kept for `useWorkMoreTasks` (null: Code had no more). */
 const NEXT_KEY = ["work", "tasks-next"] as const;
+/** Where each page "Show more" loaded is kept, by the cursor that asked for it: a queue action on one of its tasks (queue-action-reads.ts) checks and re-reads that page, as it does the first page under ["work", "tasks"]. */
+export const workTasksPageKey = (cursor: string) => ["work", "tasks-page", cursor] as const;
 export function useWorkTasks(enabled = true) {
  const api = useWorkReads(), query = useQueryClient();
  return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
@@ -400,12 +402,14 @@ export function useWorkTasks(enabled = true) {
  * Pages asked for are dropped when the first page's tasks change (a new task moves every later page), so no task is skipped; the person asks again. `hasMore` says Code has more than is loaded, so the list never claims a total.
  */
 export function useWorkMoreTasks(first: readonly ReadTask[] | undefined) {
- const api = useWorkReads();
+ const api = useWorkReads(), query = useQueryClient();
  const pageNext = useQuery({ queryKey: NEXT_KEY, enabled: false, staleTime: Infinity, gcTime: Infinity, queryFn: () => null as string | null }).data ?? undefined;
  const base = useMemo(() => (first ?? []).map(task => task.taskId).join(","), [first]);
- const [loaded, setLoaded] = useState<{ base: string; rows: ReadTask[]; next: string | undefined } | undefined>(undefined);
+ const [loaded, setLoaded] = useState<{ base: string; rows: ReadTask[]; next: string | undefined; cursors: string[] } | undefined>(undefined);
  const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
  const mine = loaded?.base === base ? loaded : undefined;
+ // The loaded pages stay in the query cache while the list shows them (never fetched on their own: a refresh of everything leaves them as loaded).
+ useQueries({ queries: (mine?.cursors ?? []).map(at => ({ queryKey: workTasksPageKey(at), enabled: false, staleTime: Infinity, retry: false, queryFn: async () => (await api.tasksPage(at)).tasks })) });
  const cursor = mine === undefined ? pageNext : mine.next;
  const tasks = useMemo(() => {
   if (first === undefined) return undefined;
@@ -417,10 +421,11 @@ export function useWorkMoreTasks(first: readonly ReadTask[] | undefined) {
   setState("loading");
   try {
    const page = await api.tasksPage(cursor);
-   setLoaded(previous => ({ base, rows: [...(previous?.base === base ? previous.rows : []), ...page.tasks], next: page.next }));
+   query.setQueryData(workTasksPageKey(cursor), page.tasks);
+   setLoaded(previous => ({ base, rows: [...(previous?.base === base ? previous.rows : []), ...page.tasks], next: page.next, cursors: [...(previous?.base === base ? previous.cursors : []), cursor] }));
    setState("idle");
   } catch { setState("failed"); }
- }, [api, base, cursor, state]);
+ }, [api, base, cursor, query, state]);
  return { tasks, hasMore: cursor !== undefined, loading: state === "loading", failed: state === "failed", loadMore };
 }
 /** The tasks the person is involved in. Its own read, so a failure here never takes the person's own list with it. */

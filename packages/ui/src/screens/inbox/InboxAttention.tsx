@@ -60,6 +60,9 @@ export function useInboxAttention(noticesFailed: boolean) {
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : needs).map(toItem);
  if (tab === "needs") for (const card of unified.cards) attention.push(cardItem(card, keptTasks.data ?? []));
  if (tab === "needs" && unified.hidden > 0) attention.push({ detail: `${String(unified.hidden)} more waiting for you, shown in Home`, next: undefined, id: "home-more", title: `${String(unified.hidden)} more ${unified.hidden === 1 ? "item" : "items"} waiting`, project: "", status: "Needs you", summary: "Home lists what Rovara could not show here.", at: "", work: undefined, href: paths.home });
+ // Decision cards about a task beyond the loaded task list (or about no task) are counted in the tab, so they are listed too: Home draws each card.
+ const unpaired = unified.decisions.length;
+ if (tab === "needs" && unpaired > 0 && keptTasks.data !== undefined) attention.push({ detail: `${String(unpaired)} ${unpaired === 1 ? "decision" : "decisions"} waiting for you, shown in Home`, next: undefined, id: "home-decisions", title: `${String(unpaired)} ${unpaired === 1 ? "decision" : "decisions"} waiting`, project: "", status: "Needs you", summary: "Home shows every decision waiting for you.", at: "", work: undefined, href: paths.home });
  if (tab === "needs") for (const batch of batches) attention.push({ detail: `${lessonCount(batch.lessons.length)} proposed · Open them in Work to keep or drop each one`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${lessonCount(batch.lessons.length)} proposed`, summary: "Open them in Work to keep or drop each one.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
  const selected = attention.find(row => row.id === selectedId);
  const pending = tasks.isPending || decisions.isPending || lessons.isPending || home.isPending;

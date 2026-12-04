@@ -58,6 +58,8 @@ it("shows 'Show more' when the answer has `next`, adds the next page's rows afte
   expect(f.asked).toEqual(["", "cur-2"]);
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   expect(screen.getByRole("button", { name: "All · 5" })).toBeTruthy();
+  // The loaded page is kept by its cursor, so a queue action on one of its tasks can check and re-read it (queue-action-reads.ts).
+  expect((f.query.getQueryData(["work", "tasks-page", "cur-2"]) as Array<{ taskId: string }>).map(item => item.taskId)).toEqual([id(4), id(5)]);
  } finally { f.close(); }
 });
 

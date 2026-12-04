@@ -8,10 +8,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
-import { TASK_LIST_TTL_MS, TASK_READ_CONCURRENCY, TaskListCache, mapLimit, taskListKey } from "../../packages/cloud-server/src/task-list-cache.js";
+import { TASK_LIST_ENTRIES_MAX, TASK_LIST_TTL_MS, TASK_READ_CONCURRENCY, TaskListCache, mapLimit, taskListKey } from "../../packages/cloud-server/src/task-list-cache.js";
+import { retryAfterMs } from "../../packages/cloud-server/src/code-client.js";
 
 type Obj = Record<string, unknown>;
-interface Answer { status: number; body: unknown }
+interface Answer { status: number; body: unknown; headers?: Record<string, string> }
 interface Call { method: string; path: string; search: string; who: string }
 type Code = (call: Call) => Answer | Promise<Answer> | undefined;
 
@@ -23,7 +24,7 @@ const CO_A = "org_aaaaaaaaaaaaaaaaaaaa", CO_B = "org_bbbbbbbbbbbbbbbbbbbb";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sid = (n: number) => `ses_${String(n).padStart(20, "0")}`;
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-const reply = (answer: Answer) => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json" } });
+const reply = (answer: Answer) => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json", ...answer.headers } });
 const row = (n: number, over: Obj = {}) => ({ taskId: uuid(n), title: `Task ${String(n)}`, project: "payments", status: "SUCCEEDED", shared: false, createdAt: "2026-12-04T10:00:00.000Z", updatedAt: "2026-12-04T11:00:00.000Z", workflow: { stage: "REVIEW", state: "WAITING", revision: 1, path: "QUICK" }, ...over });
 
 function setUp(code: Code, sessions = 0) {
@@ -322,4 +323,68 @@ describe("a 429 from Code is busy, not broken (item 5)", () => {
     expect(work.body.error).toEqual(own.error);
     expect(w.lists()).toHaveLength(1);
   });
+
+  it("a Retry-After the gateway sends is waited out before the one retry", async () => {
+    const at: number[] = [];
+    let n = 0;
+    const w = setUp((call) => { if (call.path !== "/v1/dev/tasks") return undefined; at.push(performance.now()); return n++ === 0 ? { ...throttled, headers: { "retry-after": "1" } } : { status: 200, body: { tasks: [row(1)] } }; });
+    const work = await w.send("GET", "/v1/web/sessions", await w.signIn("ada"));
+    expect(work.status).toBe(200);
+    expect(at).toHaveLength(2);
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(950);
+  });
+
+  it("a Retry-After longer than a page load can wait is not asked again: the app is told busy at once", async () => {
+    const w = setUp((call) => call.path === "/v1/dev/tasks" ? { ...throttled, headers: { "retry-after": "30" } } : undefined);
+    const work = await w.send("GET", "/v1/web/sessions", await w.signIn("ada"));
+    expect(work.status).toBe(429);
+    expect(work.body.error?.code).toBe("TOO_MANY_REQUESTS");
+    expect(w.lists()).toHaveLength(1);
+  });
+
+  it("Retry-After is read as seconds or as an HTTP date; anything else is ignored", () => {
+    expect(retryAfterMs("2", 0)).toBe(2_000);
+    expect(retryAfterMs(" 0 ", 0)).toBe(0);
+    expect(retryAfterMs(new Date(NOW + 1_500).toUTCString(), NOW)).toBe(1_000);
+    expect(retryAfterMs(new Date(NOW - 5_000).toUTCString(), NOW)).toBe(0);
+    expect(retryAfterMs(null, NOW)).toBeUndefined();
+    expect(retryAfterMs("soon", NOW)).toBeUndefined();
+    expect(retryAfterMs("-1", NOW)).toBeUndefined();
+  });
+
+  it("a 429 on a write is never retried, even with a short Retry-After", async () => {
+    const w = setUp((call) => call.path.startsWith("/v1/app/decisions/") ? { ...throttled, headers: { "retry-after": "0" } } : undefined);
+    const answer = await w.send("POST", "/v1/web/decisions/approve_plan/subject-1/approve", await w.signIn("ada"), { requestId: randomUUID() });
+    expect(answer.status).toBe(429);
+    expect(w.calls.filter((call) => call.path.startsWith("/v1/app/decisions/"))).toHaveLength(1);
+  });
 });
+
+describe("the cache stays small (memory)", () => {
+  it("expired entries are dropped on the next read, not kept until the cache is full", async () => {
+    let now = 0;
+    const cache = new TaskListCache(() => now);
+    for (let n = 0; n < 10; n += 1) await cache.read(`k${String(n)}`, async () => n);
+    expect(cache.size).toBe(10);
+    now = TASK_LIST_TTL_MS + 1;
+    await cache.read("fresh", async () => "x");
+    expect(cache.size).toBe(1);
+  });
+
+  it("never holds more than TASK_LIST_ENTRIES_MAX entries; the oldest go first", async () => {
+    const cache = new TaskListCache(() => 0);
+    for (let n = 0; n < TASK_LIST_ENTRIES_MAX + 25; n += 1) await cache.read(`k${String(n)}`, async () => n);
+    expect(cache.size).toBeLessThanOrEqual(TASK_LIST_ENTRIES_MAX);
+    let loads = 0;
+    expect(await cache.read(`k${String(TASK_LIST_ENTRIES_MAX + 24)}`, async () => { loads += 1; return -1; })).toBe(TASK_LIST_ENTRIES_MAX + 24);
+    expect(await cache.read("k0", async () => { loads += 1; return -1; })).toBe(-1);
+    expect(loads).toBe(1);
+  });
+
+  it("the key holds no token or csrf in plain text", () => {
+    const key = taskListKey({ access: { developerId: ADA, companyId: CO_A } as CodeSession["access"], csrf: "csrf-secret-value" }, "/v1/dev/tasks?detail=1")!;
+    expect(key).not.toContain("csrf-secret-value");
+    expect(key).toContain(CO_A);
+  });
+});
+
