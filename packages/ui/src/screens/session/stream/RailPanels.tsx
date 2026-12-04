@@ -17,6 +17,7 @@ import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechn
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
+import { withoutRepeatedTools } from "./behind-scenes.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 import { stageWords } from "../../../api/learned.js";
 
@@ -37,16 +38,25 @@ export function criterionLine(when: string, then: string): string {
  const condition = when.trim();
  return condition === "" ? then : "When " + condition + ", " + then;
 }
+/**
+ * The criteria to list under a claim's heading. A claim with no sub-claims is its own one criterion (Cloud serves it so), whose words are the heading's: it shows once, as the heading, not again as a bullet (G1204-72).
+ * A criterion that repeats the heading is left out; the others stay.
+ */
+export function ownCriteria(requirement: ReadPlan["requirements"][number]): ReadPlan["requirements"][number]["criteria"] {
+ const same = (criterion: { when: string; then: string }): boolean => criterionLine(criterion.when, criterion.then).trim() === requirement.title.trim();
+ return requirement.criteria.filter(criterion => !same(criterion));
+}
 const ITEM_WORDS = { todo: "Not started", running: "Working", done: "Done", blocked: "Blocked" } as const;
 function PlanBody({ plan }: { plan: ReadPlan }) {
  return <Stack gap="sm">
   <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? "Plan" : "Plan v" + String(plan.version)}</Text>
    {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
-  {plan.requirements.map(requirement => <Stack key={requirement.id} gap={2}>
+  {plan.requirements.map(requirement => { const lines = ownCriteria(requirement); return <Stack key={requirement.id} gap={2}>
    <Text size="sm" fw={500}><VisibleText text={requirement.title} /></Text>
-   {requirement.criteria.length > 0 && <List size="xs" spacing={2}>{requirement.criteria.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
-  </Stack>)}
+   {lines.length > 0 && <List size="xs" spacing={2}>{lines.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
+  </Stack>; })}
+  {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
   {plan.requirements.length === 0 && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
   {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Plan items</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
   {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
@@ -146,13 +156,15 @@ export function RailPeople({ session }: { session: ReadSession }) {
 
 /** The agent's activity: each step, its words and tool calls as plain lines, with the raw arguments and results behind Details. */
 export function RailActivity({ activity, steers }: { activity: ReturnType<typeof useSessionActivity>; steers?: SteerLookup | undefined }) {
- const { state, items, ended, retry } = activity, critics = criticOperations(items), retried = retriedFailures(items), failedOps = failedSteps(items), reviewed = finishedReviewItems(items, ended);
+ const { state, items, ended, retry } = activity, repos = useContext(RepoNamesContext), critics = criticOperations(items), retried = retriedFailures(items), failedOps = failedSteps(items), reviewed = finishedReviewItems(items, ended);
+ // The same tool line twice in a row is said once (G1204-74); a repeated "tool isn't available" slip is one line that says how many times.
+ const once = withoutRepeatedTools(items, failedOps, repos);
  if (state.load === "hidden" || state.load === "unavailable") return <Quiet>Live activity isn't available for this session.</Quiet>;
  if (state.load === "loading") return state.trouble === "stopped" ? <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} /> : <Loading label="Loading the agent's activity" />;
  return <Stack gap="xs">
   {items.length === 0
    ? <Quiet>{ended ? "No activity was recorded for this session. Rovara keeps it for 14 days." : "Nothing yet. The agent's steps, messages and tool calls appear here as it works."}</Quiet>
-   : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(items, critics, steers).map(entry => {
+   : <Stack gap={6} role="log" aria-label="Agent activity">{groupActivity(once.items, critics, steers).map(entry => {
     if (entry.kind === "meta") return <Stack key={"m:" + entry.operationId} gap={2}><Text size="sm" c="dimmed">{metaHeader(entry.items.length)}</Text><DetailsToggle label="Show">{entry.items.map(meta => <Stack key={meta.sequence + ":" + meta.kind} gap={2}><Text size="xs" c="dimmed">{metaLabel(meta)}</Text><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={meta.kind === "message" ? plainAgentWords(meta.text) : meta.text} /></Text></Stack>)}</DetailsToggle></Stack>;
     const item = entry.item, key = activityKey(item), folded = foldedText(item, critics.has(item.operationId));
     if (folded !== undefined) return <Stack key={key} gap={2}><Text size="sm" c="dimmed"><VisibleText text={folded.summary} /></Text><DetailsToggle label={TECHNICAL_DETAIL}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={folded.detail} /></Text></DetailsToggle></Stack>;
@@ -165,7 +177,7 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
        ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>; }
-     case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} />;
+     case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} times={once.times.get(key) ?? 1} />;
      case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
      default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;

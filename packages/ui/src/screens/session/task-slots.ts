@@ -3,7 +3,7 @@ import { createContext, createElement, useContext, useEffect, useRef, useState, 
 // Where the task page's own composition wants the Stop control: inside the current-step card (1a). The control itself stays
 // owned by SessionControls (its request, lock and dialog); this only says where its trigger is drawn. Without a provider
 // (the unchanged live page) there is no slot and Stop stays among the page's controls.
-type TaskChip = "ready_to_merge" | "checking" | undefined;
+type TaskChip = "ready_to_merge" | "checking" | "waiting_for_approval" | undefined;
 /** "Continue in my tool" is a task-level action drawn inside "Task actions" (mock 4d). TaskActions owns its guarded handler; this only carries the menu entry to the menu. */
 export type TaskContinueEntry = { disabled: boolean; onSelect: () => void; /** A short visible reason the entry is blocked (DEC 254zzz374: a plan waiting at plan review says "approve the plan first"). */ reason?: string };
 /** "Retry" is a task-level action SessionControls owns (its pins, saved request and lock). This only carries a handle to it, so a notice on the page can offer "Try again" with the same handler. */

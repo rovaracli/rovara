@@ -25,16 +25,16 @@ it("GAP-3 leaves the When prefix off an acceptance line whose condition is empty
 });
 
 it("GAP-1 shows the product as Rovara in progress lines, old saved ones included", () => {
- expect(plainNote("AgentX is running the security review on this candidate.", false)).toBe("Rovara is running the security review on this candidate.");
+ expect(plainNote("AgentX is running the security review on this candidate.", false)).toBe("Rovara is running the security review on the change.");
  expect(plainNote("Remote AgentX worker is running (3 progress events received).")).toBe("Remote Rovara worker is running (3 progress events received).");
- expect(plainEventText("AgentX is running the code review on this candidate.")).toBe("Rovara is running the code review on this candidate.");
+ expect(plainEventText("AgentX is running the code review on this candidate.")).toBe("Rovara is running the code review on the change.");
 });
 
 it("GAP-2 tells a review's progress line as over once the review is over, and keeps it live while it runs", () => {
  const code = "Rovara is running the code review on this candidate.", security = "AgentX is running the security review on this candidate.";
- expect(plainNote(code, false)).toBe(code);
- expect(plainNote(code, true)).toBe("Rovara ran the code review on this candidate.");
- expect(plainEventText(security, true)).toBe("Rovara ran the security review on this candidate.");
+ expect(plainNote(code, false)).toBe("Rovara is running the code review on the change.");
+ expect(plainNote(code, true)).toBe("Rovara ran the code review on the change.");
+ expect(plainEventText(security, true)).toBe("Rovara ran the security review on the change.");
  // Running: the only milestone is the open step, so the newest review line stays live.
  const running = [step("op-1", "RUNNING"), note(1, code), tool(2, "read", "done")];
  expect(finishedReviewItems(running, false).size).toBe(0);
@@ -125,7 +125,7 @@ it("GAP-2 GAP-4 the session page shows the cost line and a finished review's lin
  const cost = await screen.findByTestId("session-cost-line");
  expect(cost.textContent).toMatch(/^Cost: .* · limit \$6\.00 \(estimate usually about \$0\.50, up to \$2\.00\)$/u);
  const log = await screen.findByTestId("session-stream-log");
- await vi.waitFor(() => { expect(log.textContent).toContain("Rovara ran the code review on this candidate."); });
+ await vi.waitFor(() => { expect(log.textContent).toContain("Rovara ran the code review on the change."); });
  expect(log.textContent).not.toContain("AgentX");
  ui.unmount(); router.dispose(); query.clear();
 });

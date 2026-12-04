@@ -152,12 +152,15 @@ export interface ReadQuestion { questionId: string; text: string; options: Array
 export interface ReadPlan {
  version: number | undefined; approved: boolean | undefined; headline: string | undefined; checks: string[]; estimate: string | undefined; runLimitUsd: number | undefined;
  requirements: ReadRequirement[]; tasks: ReadSpecTask[]; questions: ReadQuestion[];
+ /** What the plan says it leaves alone ("Not changing"), one sentence each; absent when Code's plan names none. */
+ notChanging?: string[] | undefined;
 }
 const TASK_STATES = ["todo", "running", "done", "blocked"] as const;
 export function readPlan(body: unknown): ReadPlan {
  if (!isRecord(body)) throw new Error("not a plan");
  const summary = isRecord(body["summary"]) ? body["summary"] : {};
  return {
+  notChanging: ((items) => (items.length === 0 ? undefined : items))(strings(body["notChanging"])),
   version: num(body["version"]), approved: bool(body["approved"]), headline: str(summary["headline"]), checks: strings(summary["checks"]), estimate: str(body["estimate"]), runLimitUsd: num(body["runLimitUsd"]),
   requirements: records(body["requirements"]).flatMap(requirement => {
    const id = str(requirement["id"]), title = str(requirement["title"]);

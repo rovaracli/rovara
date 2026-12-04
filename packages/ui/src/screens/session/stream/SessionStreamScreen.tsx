@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Code, Flex, Group, Paper, ScrollArea, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
@@ -28,7 +28,7 @@ import { SessionHeader, statusWords, type ReadSession } from "../SessionHeader.j
 import { SessionControls } from "../SessionControls.js";
 import { LimitLoweredNotice, QueueStoppedNotice, QueuedStartedNotice, QueuedTaskNotice } from "../QueuedTask.js";
 import { TaskPageBoundary } from "../task-page-policy.js";
-import { TaskSlotsProvider } from "../task-slots.js";
+import { TaskSlotsProvider, useTaskChip } from "../task-slots.js";
 import { TaskSetupOverlay, useTaskSetup } from "../TaskSetupOverlay.js";
 import { TaskSessionEntryReadRecoveryView } from "../TaskSessionEntryReadRecoveryView.js";
 import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js";
@@ -40,8 +40,9 @@ import { clockTime } from "../task-time.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { ApprovalContext } from "./ApprovalContext.js";
-import { StreamActivityItem, StreamMetaGroup } from "./StreamActivity.js";
+import { StreamActivityItem, StreamBehindGroup } from "./StreamActivity.js";
 import { groupActivity } from "./meta-groups.js";
+import { isHashLine, isQuietActivity, isResultLine, withoutRepeatedTools } from "./behind-scenes.js";
 import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
 import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
@@ -120,7 +121,7 @@ function SessionStream({ id }: { id: string }) {
  // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
-  <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
+  <StreamHeader session={session} controls={controls} />
   <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={session.stoppedBy === "limit"} />
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
@@ -147,6 +148,12 @@ function SessionStream({ id }: { id: string }) {
    </Stack>
   </Flex>
  </Stack></SetupFailedContext.Provider></RepoNamesProvider>;
+}
+
+/** The page header. It reads the page's chip itself, so a chip a card registers (a pull request waiting on someone else's approval) redraws only the header, never the whole stream and its dock. */
+function StreamHeader({ session, controls }: { session: ReadSession; controls: ReactNode }) {
+ const chip = useTaskChip();
+ return <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(chip === "waiting_for_approval" ? { chipState: "waiting_for_approval" as const } : {})} />;
 }
 
 /** The repositories the task names (its pull requests and its changed files). */
@@ -202,8 +209,8 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, approval
  if (parts !== undefined && parts.length === 0) return null;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
-  {parts === undefined ? <p><VisibleText text={summary} />{time}</p>
-   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time}</p>
+  {parts === undefined ? <p><VisibleText text={summary} />{time !== null && " "}{time}</p>
+   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time !== null && " "}{index === 0 && time}</p>
     : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
   {details !== undefined && <DetailsToggle {...(internal ? { label: TECHNICAL_DETAIL } : {})}><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
@@ -215,26 +222,34 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
  // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
  const approvals = useQuery({ queryKey: ["session", session.sessionId, "log"], queryFn: () => logApi.read(session.sessionId), retry: false }).data?.entries ?? [];
- const critics = criticOperations(activity);
+ const repos = useContext(RepoNamesContext), critics = criticOperations(activity), failedOps = failedSteps(activity);
  const visible = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  // A step line that a later line of the same step has replaced ("waiting to start" above its own "done") is out of date and is left out.
  const outOfDate = supersededStepLines(visible.map(event => (lineKind(event) === "tool" || lineKind(event) === "message" ? "" : event.text))), shown = visible.filter((_, index) => !outOfDate.has(index));
  // A review's "is running" line reads as a finished one once the review is over: the session is no longer working, or something later was recorded.
- const over = !WORKING.has(session.status), retried = retriedFailures(activity), failedOps = failedSteps(activity), reviewed = finishedReviewItems(activity, over);
+ const over = !WORKING.has(session.status), retried = retriedFailures(activity), reviewed = finishedReviewItems(activity, over);
  const timelineOver = finishedReviewLines(shown.map(event => ({ text: lineKind(event) === "progress" ? event.text : undefined, milestone: ["progress", "status", "error"].includes(lineKind(event)) })), over);
  // A task that stopped says where: the last "Now at <stage>" line reads "Stopped while understanding the request".
  const stoppedAt = session.status === "stopped" || session.status === "cancelled" ? shown.findLastIndex(event => isNowAtStage(event.text)) : -1;
- const lines = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} approvals={approvals} /> })),
-  ...groupActivity(activity, critics, steers).map((entry, index) => entry.kind === "meta"
-   ? { at: Date.parse(entry.items[0]!.at), order: index, key: "m:" + entry.operationId, node: <StreamMetaGroup key={"m:" + entry.operationId} items={entry.items} /> }
-   : { at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} /> }),
+ // The same tool line twice in a row, or the same "tool isn't available" slip again in a step, is said once (G1204-74, G1204-69).
+ const once = withoutRepeatedTools(activity, failedOps, repos), quietContext = { critics, steers, retried, failedOps };
+ const lines: Array<{ at: number; order: number; key: string; node: ReactNode; quiet: boolean; text: string | undefined }> = [
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} approvals={approvals} /> })),
+  ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [{ at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), quiet: isQuietActivity(entry.item, quietContext), text: "text" in entry.item ? entry.item.text : undefined, node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} times={once.times.get(activityKey(entry.item)) ?? 1} /> }]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
+ // "Rovara result: done" is said once in the open; a repeat of it goes behind the scenes with the rest.
+ const results = new Set<string>(), plain = lines.map(line => { if (line.text === undefined || !isResultLine(line.text)) return line; const key = line.text.trim().toLowerCase(); if (results.has(key)) return { ...line, quiet: true }; results.add(key);return line; });
+ // The agent's prose, its tool calls, its instructions and the hash lines sit behind ONE "Behind the scenes" header for each run of them between two lines in the open: the stage heading and its outcome stay visible.
+ const shownLines: ReactNode[] = [];
+ let run: typeof plain = [];
+ const flush = (): void => { if (run.length === 0) return; shownLines.push(<StreamBehindGroup key={"q:" + run[0]!.key} count={run.length}>{run.map(line => line.node)}</StreamBehindGroup>); run = []; };
+ for (const line of plain) { if (line.quiet) run.push(line);else { flush();shownLines.push(line.node); } }
+ flush();
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>
   <div role="log" aria-label="What the agent is doing" data-testid="session-stream-log"><ol className="rv-stream-log">
    <li className="rv-stream-line" data-kind="request"><span className="rv-visually-hidden">{session.you.owner ? "You asked: " : visibleText(session.owner.name) + " asked: "}</span><p><VisibleText text={session.title} /></p></li>
-   {lines.map(line => line.node)}
+   {shownLines}
   </ol></div>
   {loading && <Skeleton label="Loading the agent's activity" />}
   {failed && <p role="alert" className="rv-stream-note">Rovara couldn't read the agent's activity. <Button variant="quiet" onClick={onReload}>Try again</Button></p>}

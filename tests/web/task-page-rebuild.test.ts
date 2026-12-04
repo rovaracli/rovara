@@ -72,7 +72,7 @@ it("keeps the independent Talk entry outside a plan-comment lock while plan cont
 it("R4: does not turn a pending Activity read into zero recorded events", () => {
  const ui = pane(0);
  expect(screen.getByText("Loading activity")).toBeTruthy();
- expect(screen.queryByText("0 recorded events")).toBeNull();
+ expect(screen.queryByText("0 milestones")).toBeNull();
  ui.close();
 });
 

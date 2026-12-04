@@ -31,6 +31,7 @@ import { SteerBox } from "../session/SteerBox.js";
 import { TaskMark } from "../session/task-marks.js";
 import { clockTime } from "../session/task-time.js";
 import { useRegisterTaskStopSlot, useTaskChip } from "../session/task-slots.js";
+import { APPROVAL_WAIT_WORDS } from "../session/merge-facts.js";
 import { useTaskPagePolicy } from "../session/task-page-policy.js";
 import { HeldState } from "../../design/HeldState.js";
 import { PlanChangeRail, type PlanChangeFrameFacts } from "../session/PlanChangeFrame.js";
@@ -184,7 +185,7 @@ export interface TaskPaneProps {
 export function TaskPane({ compact = false, readOnly = false, row, decisionsError, onDecided, wide = false, conversationOpen = false, fullPage, steer, onComment, design, pageProjection, sessionEntry, primary, pageLocked = false, aboutSummary, aboutExtra, planChange, retryOffered = false, railOverride, onMac = false }: TaskPaneProps) {
  const desktop = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const split = desktop && !conversationOpen;
- const registerStop = useRegisterTaskStopSlot(), approvalReceipt = useTaskChip() === "checking";
+ const registerStop = useRegisterTaskStopSlot(), taskChip = useTaskChip(), approvalReceipt = taskChip === "checking";
  const [shown, setShown] = useState<Stage>(), stage = shown ?? stageOf(row.step), query = useQueryClient(), host = useAppHost();
  const answerAction = useTaskAction(host, "plan-answers:" + row.id);
  const planRead = useTaskPlan(row.id);
@@ -288,7 +289,9 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   // A list group is not a workflow observation. Never infer progress from it.
   const hasDecision = decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan);
   const planVersion = currentPlan?.version, guard = (body: ReactNode) => <fieldset className="rv-task-content-guard" disabled={pageLocked}>{body}</fieldset>;
-  const waitWords = row.step === "pull_request" ? "Waiting for your merge decision" : decision?.card.kind === "approve_plan" && planVersion !== undefined ? "Waiting for your decision on v" + String(planVersion) : "Waiting for your decision";
+  // The pull request waits on someone else's approval: the tracker says that, not "your merge decision" (the merge card and the header say the same, G1204-64).
+  const approvalWait = taskChip === "waiting_for_approval" && row.step === "pull_request";
+  const waitWords = approvalWait ? APPROVAL_WAIT_WORDS.teammate : row.step === "pull_request" ? "Waiting for your merge decision" : decision?.card.kind === "approve_plan" && planVersion !== undefined ? "Waiting for your decision on v" + String(planVersion) : "Waiting for your decision";
   const failed = failedSections(row.task, proof.data?.items);
   // Every step the task went through, in the project's How we work words, each as its own row: the finished ones ticked, the current one marked, the rest still ahead. Only served facts decide (api/work.ts `taskStepRows`).
   const stepRows = taskStepRows(row.task, failed, planVersion);
@@ -297,7 +300,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
    // The primary card's own word (the PR feedback card) names the current step: the first step not yet finished, from the same read as the card.
    if (index === firstOpen && railOverride !== undefined) return { id: item.id, title: item.name, state: railOverride.state, detail: railOverride.detail };
    return { id: item.id, title: item.name,
-    state: item.state === "current" ? "running" : item.state === "attention" ? "attention" : item.state === "blocked" || item.state === "waiting" ? "needs_you" : item.state === "done" ? "done" : "next",
+    state: item.state === "current" ? "running" : item.state === "attention" ? "attention" : item.state === "blocked" || item.state === "waiting" ? (approvalWait && item.id === "pull_request" ? "waiting" : "needs_you") : item.state === "done" ? "done" : "next",
     detail: item.state === "attention" ? (item.reason === undefined ? "Needs attention" : "Needs attention: " + item.reason) : item.state === "current" ? "Current step" : item.state === "blocked" ? "Blocked" : item.state === "waiting" ? waitWords : item.state === "done" ? (item.id === "request" ? "Submitted" : item.approved === true ? "Approved" : undefined) : undefined,
    };
   });

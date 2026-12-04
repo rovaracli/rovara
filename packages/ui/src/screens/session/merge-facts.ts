@@ -101,6 +101,22 @@ export function changedSince(shown: Shown, rows: readonly PullRow[], readiness: 
  return !sameItems(shown.tracked, now, item => JSON.stringify([item.key, item.head, item.digest]));
 }
 
+/**
+ * Whether Code's reason for "not ready" is that the pull request needs an approval from another person (its fixed words `MERGE_NOT_READY_MESSAGES.needsOtherApproval` and `needsWriteApproval`): then the person who asked
+ * for the task can do nothing here but ask someone, so every place on the page says that, plainly, instead of "Needs you" (G1204-64).
+ */
+export type ApprovalWait = "teammate" | "writer";
+export function approvalWaitOf(message: string | undefined): ApprovalWait | undefined {
+ if (message === undefined) return undefined;
+ if (/\bneeds an approval from someone other than\b/iu.test(message)) return "teammate";
+ return /\bneeds an approval on GitHub from someone who can write\b/iu.test(message) ? "writer" : undefined;
+}
+/** The one sentence for what the pull request waits on, and what the person can do about it. */
+export const APPROVAL_WAIT_WORDS: Readonly<Record<ApprovalWait, string>> = {
+ teammate: "Waiting for a teammate to approve the pull request on GitHub",
+ writer: "Waiting for someone who can write to the repository to approve the pull request on GitHub",
+};
+
 /** Why Merge is locked, in the words the board gives, or undefined when nothing here locks it (Code's own answer still decides whether it may be pressed). */
 export interface Lock { kind: LockKind; words: string }
 export function lockOf(input: { unresolved: boolean; identityUnread?: boolean; storage?: "unavailable" | "unreadable"; rows: readonly PullRow[]; readiness: MergeReadiness | undefined }): Lock | undefined {
@@ -109,7 +125,7 @@ export function lockOf(input: { unresolved: boolean; identityUnread?: boolean; s
  if (kind === "storage") return { kind: "storage", words: input.storage === "unreadable" ? "Locked: a saved merge request in this browser can't be read. Merge it on GitHub." : "Locked: this browser's storage can't be read, so Rovara can't be sure an earlier merge wasn't sent. Merge it on GitHub, or allow site storage and reload." };
  if (kind === "unresolved") return { kind: "unresolved", words: "Locked: the result of your earlier merge isn't confirmed. Rovara won't send another one until it is answered." };
  if (kind === "drift") return { kind: "drift", words: "Locked: Rovara's latest read shows a different head than the one that was checked." };
- if (kind === "not_ready") return { kind: "not_ready", words: "Locked until Code says this is ready to merge." };
+ if (kind === "not_ready") return { kind: "not_ready", words: approvalWaitOf(input.readiness?.message) === undefined ? "Locked until the pull request is ready to merge." : "Locked until the pull request is approved." };
  return undefined;
 }
 

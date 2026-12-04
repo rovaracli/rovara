@@ -26,10 +26,13 @@ export function problemGroup(details: readonly DecisionDetailGroup[], tab: Decis
  return undefined;
 }
 
+/** The claim a Note line points at ("x (claim 2: the file ends with ...)"): the same sentence without that suffix, and without its closing full stop, is what two lines are compared by (G1204-62). */
+const CLAIM_SUFFIX = /\s*\(claims?\s+[\w.,&\s-]*:.*\)\s*\.?\s*$/iu;
+export const sentenceKey = (text: string): string => text.trim().replace(CLAIM_SUFFIX, "").replace(/[.\s]+$/u, "").trim();
 const LABEL = /^(must fix|blocking|worth a look|note)\s*:\s*/iu;
 const STRENGTH: Record<string, number> = { note: 1, "worth a look": 2, "must fix": 3, blocking: 3 };
 /** A line without its label ("Note: x" and "Worth a look: x" are the same sentence), and how strong the label said it was (0 when it had none). */
-const unlabelled = (line: string): { text: string; strength: number } => { const label = LABEL.exec(line.trim()); return { text: (label === null ? line : line.trim().slice(label[0].length)).trim(), strength: label === null ? 0 : STRENGTH[label[1]!.toLowerCase()] ?? 0 }; };
+const unlabelled = (line: string): { text: string; strength: number } => { const label = LABEL.exec(line.trim()); return { text: sentenceKey((label === null ? line : line.trim().slice(label[0].length)).trim()), strength: label === null ? 0 : STRENGTH[label[1]!.toLowerCase()] ?? 0 }; };
 const pointStrength = (point: PlanCheckPoint): number => (planCheckSeverityWords(point.severity) === "Must fix" ? 3 : 2);
 /**
  * The same sentence is said once: two plan-check points with the same text show one (the stronger label), and a reason line Code served that repeats a point ("Note: x" beside "Worth a look: x")
@@ -37,10 +40,10 @@ const pointStrength = (point: PlanCheckPoint): number => (planCheckSeverityWords
  */
 export function distinctProblems(lines: readonly string[], points: readonly PlanCheckPoint[]): { lines: string[]; points: PlanCheckPoint[] } {
  const kept = new Map<string, PlanCheckPoint>();
- for (const point of points) { const key = point.text.trim(), held = kept.get(key); if (held === undefined || pointStrength(point) > pointStrength(held)) kept.set(key, held === undefined ? point : { ...point, ...(point.claim === undefined && held.claim !== undefined ? { claim: held.claim } : {}) }); }
+ for (const point of points) { const key = sentenceKey(point.text), held = kept.get(key); if (held === undefined || pointStrength(point) > pointStrength(held)) kept.set(key, held === undefined ? point : { ...point, ...(point.claim === undefined && held.claim !== undefined ? { claim: held.claim } : {}) }); }
  // A point keeps the place its first copy had.
- const order = [...new Set(points.map(point => point.text.trim()))], distinct = order.map(key => kept.get(key)!);
- const strongest = new Map(distinct.map(point => [point.text.trim(), pointStrength(point)] as const));
+ const order = [...new Set(points.map(point => sentenceKey(point.text)))], distinct = order.map(key => kept.get(key)!);
+ const strongest = new Map(distinct.map(point => [sentenceKey(point.text), pointStrength(point)] as const));
  const best = new Map<string, number>(), left: string[] = [];
  for (const line of lines) { const { text, strength } = unlabelled(line); if (strength > (best.get(text) ?? -1)) best.set(text, strength); }
  const placed = new Set<string>();
@@ -52,7 +55,7 @@ export function distinctProblems(lines: readonly string[], points: readonly Plan
  }
  // A reason line with a stronger label than the point wins: the point of the same sentence is dropped.
  const lineText = new Map(left.map(line => [unlabelled(line).text, unlabelled(line).strength] as const));
- return { lines: left, points: distinct.filter(point => (lineText.get(point.text.trim()) ?? 0) <= pointStrength(point)) };
+ return { lines: left, points: distinct.filter(point => (lineText.get(sentenceKey(point.text)) ?? 0) <= pointStrength(point)) };
 }
 
 /**

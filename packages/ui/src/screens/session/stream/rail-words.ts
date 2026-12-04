@@ -81,7 +81,7 @@ export function supersededStepLines(lines: readonly string[]): ReadonlySet<numbe
  return gone;
 }
 
-/** Rovara's own progress line for a review: "Rovara is running the code review on this candidate." (saved activity from before the rename says "AgentX"). */
+/** Rovara's own progress line for a review: "Rovara is running the code review on this candidate." (saved activity from before the rename says "AgentX"). A person reads "the change", never "candidate" (G1204-71). */
 const REVIEW_NOTE = /^(?:Rovara|AgentX) is running the (code|security) review on this candidate\.$/u;
 const REVIEW_OPEN = new Set(["accepted", "queued", "starting", "pending", "running"]);
 /** A line Rovara wrote about its own work, with the old product name in it ("AgentX is running ...") read as Rovara. The agent's own words are never passed through this. */
@@ -92,7 +92,7 @@ export { rovaraWords };
  */
 export function reviewNoteWords(text: string, finished: boolean): string {
  const review = REVIEW_NOTE.exec(text.trim());
- return review === null ? text : finished ? `Rovara ran the ${review[1]!} review on this candidate.` : `Rovara is running the ${review[1]!} review on this candidate.`;
+ return review === null ? text : finished ? `Rovara ran the ${review[1]!} review on the change.` : `Rovara is running the ${review[1]!} review on the change.`;
 }
 /**
  * Which review progress lines in a run of lines are over: a line is over when the run is over (`over`), or when a later line says something else happened

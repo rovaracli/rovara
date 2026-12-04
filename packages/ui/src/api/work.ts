@@ -185,12 +185,15 @@ export interface ReadQuestion { questionId: string; text: string; options: Array
 export interface ReadPlan {
  version: number | undefined; approved: boolean | undefined; headline: string | undefined; checks: string[]; estimate: string | undefined; runLimitUsd: number | undefined;
  requirements: ReadRequirement[]; tasks: ReadSpecTask[]; questions: ReadQuestion[];
+ /** What the plan says it leaves alone ("Not changing"), one sentence each; absent when Code's plan names none. */
+ notChanging?: string[] | undefined;
 }
 const TASK_STATES = ["todo", "running", "done", "blocked"] as const;
 export function readPlan(body: unknown): ReadPlan {
  if (!isRecord(body)) throw new Error("not a plan");
  const summary = isRecord(body["summary"]) ? body["summary"] : {};
  return {
+  notChanging: ((items) => (items.length === 0 ? undefined : items))(strings(body["notChanging"])),
   version: num(body["version"]), approved: bool(body["approved"]), headline: str(summary["headline"]), checks: strings(summary["checks"]), estimate: str(body["estimate"]), runLimitUsd: num(body["runLimitUsd"]),
   requirements: records(body["requirements"]).flatMap(requirement => {
    const id = str(requirement["id"]), title = str(requirement["title"]);
@@ -305,6 +308,8 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
  const started = workflow !== undefined && task.status !== "STARTING" && task.queueLine === undefined && task.queuePosition === undefined;
  // Done is only claimed where the served stage and the fixed order prove it (as `sectionFinished` does): never for a custom program, an unknown stage or a task that has not started.
  const reliable = order >= 0 && started && workflow.programmed !== true;
+ // A pull request that was opened proves the build, the checks and the review ran before it, even for a row that cannot prove its stage order (a list row, or a Quick task whose definition the read omits): the task is at or past the pull request step and a pull request exists (G1204-63).
+ const pullIndex = STAGE_ORDER.findIndex(name => name === "PULL_REQUEST"), prOpened = started && task.pullRequests.length > 0 && (order >= pullIndex || order < 0);
  const phase = workflow?.reviewPhase, phaseAt = PLAN_PHASES.findIndex(name => name === phase);
  const types = workflow?.artifactTypes ?? [];
  // Requirements and Design are steps of a Full task's planning, listed once made or being made.
@@ -331,13 +336,13 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
   return entry.phase === undefined || entry.stages[0] !== "PLAN" ? last : last + entry.phase / 10;
  };
  // Where the task is now, on the same scale: a Full task's planning stage is split by its approval phase.
- const nowAt = order < 0 ? -1 : stage === "PLAN" && phaseAt >= 0 ? order + phaseAt / 10 : stage === "PLAN" ? order + 0.2 : order;
+ const nowAt = order < 0 ? (prOpened ? pullIndex : -1) : stage === "PLAN" && phaseAt >= 0 ? order + phaseAt / 10 : stage === "PLAN" ? order + 0.2 : order;
  const own = (entry: (typeof entries)[number]): boolean => entry.stages.includes(stage ?? "") && (entry.phase === undefined || stage !== "PLAN" || (phaseAt >= 0 ? entry.phase === phaseAt : entry.phase === 2));
  const rows: TaskStepRow[] = [{ id: "request", name: "Request", state: started ? "done" : "todo" }];
  // A failed task stopped at its current step: that step needs attention (a failed task whose only trouble was an advisory plan check keeps following its open workflow).
  const failedHere = task.status === "FAILED" && task.advisoryPlanFailure === undefined, blocked = workflow?.blockReason === undefined ? undefined : rovaraWords(workflow.blockReason.trim().split(/\r?\n/u)[0] ?? ""), reason = blocked === undefined || blocked === "" ? undefined : blocked.length > 160 ? blocked.slice(0, 157) + "..." : blocked;
  for (const entry of entries) {
-  const at = position(entry), done = (reliable || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
+  const at = position(entry), done = (reliable || prOpened || (planServed && started && at <= STAGE_ORDER.findIndex(name => name === "PLAN_REVIEW"))) && (nowAt > at || stage === "MERGED");
   let state: SectionState;
   if (done) state = entry.id === "check" && failed?.has("proof") === true ? "attention" : "done";
   // A closed or cancelled task is at no step, whatever workflow state it kept (a blocked step of a task someone closed is not waiting on anyone).

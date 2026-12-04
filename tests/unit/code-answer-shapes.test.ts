@@ -122,6 +122,7 @@ describe("the Plan/Spec tab reads Code's {plan:{...}} answer (audit item 5)", ()
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
       taskId: TASK, document: "plan", version: 1, approved: false, current: true,
+      notChanging: ["The refund flow stays as it is."],
       summary: { headline: "Retry failed payments", checks: ["Unit tests"] },
       requirements: [
         { id: "1", title: "Payments that fail with a timeout are retried.", criteria: [{ id: "1.1", when: "", then: "The retry waits longer each time.", taskIds: [] }] },
