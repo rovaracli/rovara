@@ -51,7 +51,7 @@ export const stillPlanning = (workflow: { stage?: string | undefined; state?: st
  * A task a spending limit stopped passed its limit by what its last call cost, and the cost is booked a moment later: the spend is told as "about $0.02", at cent precision, beside a limit of "$0.01" so the figures
  * are never rounded into agreeing. Words that already say "about", "under", or that no cost is known are left as they are.
  */
-export const aboutSpentWords = (words: string): string => (/^(about|under|cost unavailable|cost updating|no spend|\$0\.00 so far)/iu.test(words) ? words : "about " + words);
+export const aboutSpentWords = (words: string): string => (/^(about|under|cost unavailable|cost updating|no spend)/iu.test(words) ? words : "about " + words);
 /** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
 export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
@@ -87,7 +87,7 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
 }
 
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false, limitStopped = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.21): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean; /** A spending limit stopped the task: the spend is told as "about". */ limitStopped?: boolean }) {
+export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false, limitStopped = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** A spending limit stopped the task: the spend is told as "about". */ limitStopped?: boolean; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.21): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean }) {
  // A task that waits in line says "nothing is spent while it waits" in its own card, so the cost line is not said a second time.
  const line = waiting ? undefined : costLine(money, estimate, planApproved, planning, limitStopped);
  return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;

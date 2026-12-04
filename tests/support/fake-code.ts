@@ -1439,7 +1439,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
         return { status: 201, body: { task: waiting.task, queued: true, position: waitingLine.length, aheadOf } as never };
       }
       const taskId = randomUUID();
-      const entry = base(taskId, person, { title: body.instructions.trim().slice(0, 80), project: body.project, status: "RUNNING", createdAt: iso(), updatedAt: iso(), workflow: workflowOf(taskId, person, { stage: "UNDERSTAND", state: "RUNNING", revision: 1 }, { createdAt: iso(), updatedAt: iso() }) });
+      const entry = base(taskId, person, { title: body.instructions.trim().replace(/^\[lowered\]\s*/u, "").slice(0, 80), project: body.project, status: "RUNNING", createdAt: iso(), updatedAt: iso(), workflow: workflowOf(taskId, person, { stage: "UNDERSTAND", state: "RUNNING", revision: 1 }, { createdAt: iso(), updatedAt: iso() }) });
+      // "[lowered]": a task that waited in line and started under a per-task limit lowered while it waited (Code's `limitLoweredWhileQueued`, with its two sentences).
+      if (body.instructions.trim().startsWith("[lowered]")) {
+        const extra = entry.task as unknown as { queuedStart?: unknown; limitLoweredWhileQueued?: unknown };
+        extra.queuedStart = { queuedAt: iso() };
+        extra.limitLoweredWhileQueued = { at: iso(), limitMicros: 2_500_000, words: "The limit changed to $2.50 while it waited; it runs under $2.50.", cardWords: "Limit lowered to $2.50 while it waited" };
+      }
       tasks.set(taskId, entry);
       startedByRequest.set(body.requestId, taskId);
       return { status: 201, body: { task: entry.task } };

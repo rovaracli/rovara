@@ -25,7 +25,7 @@ import { useDecisionActions } from "../../home/NeedsYou.js";
 import { SessionScreen } from "../SessionScreen.js";
 import { SessionHeader, statusWords, type ReadSession } from "../SessionHeader.js";
 import { SessionControls } from "../SessionControls.js";
-import { QueueStoppedNotice, QueuedStartedNotice, QueuedTaskNotice } from "../QueuedTask.js";
+import { LimitLoweredNotice, QueueStoppedNotice, QueuedStartedNotice, QueuedTaskNotice } from "../QueuedTask.js";
 import { TaskPageBoundary } from "../task-page-policy.js";
 import { TaskSlotsProvider } from "../task-slots.js";
 import { TaskSetupOverlay, useTaskSetup } from "../TaskSetupOverlay.js";
@@ -123,6 +123,7 @@ function SessionStream({ id }: { id: string }) {
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
+  {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={session.you.actions} limit={limitStopOf(session, madeChangesProofOrPullRequest(task))} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}
   <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
