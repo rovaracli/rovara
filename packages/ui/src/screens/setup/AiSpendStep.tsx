@@ -108,7 +108,7 @@ function AiSpendScope({ role, developerId, orgId, company, onSaved, onContinue, 
    ? <Form orgId={orgId} developerId={developerId} role={role} model={model.data} source={source.data} settings={settings.data} setNotice={setNotice} onSaved={async confirmed => {
     const persisted = await reload();
     if (active() && !persisted) setNotice({ ok: false, check: true, text: "Rovara didn't confirm this yet. Couldn't re-read AI and spending. Check the current settings before saving again." });
-    if (active() && confirmed && persisted?.ready) onSaved?.();
+    if (active() && confirmed && persisted !== undefined && (persisted.ready || spending)) onSaved?.();
     return persisted;
    }} ready={ready} onContinue={onContinue} compact={compact} spending={spending} />
    : <>
@@ -205,6 +205,8 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
    await query.invalidateQueries({ queryKey: ["step-models", orgId, developerId, role] });
    if (!active()) return;
    const next = await onSaved(!resetModel && !pending);
+   // The AI and spending page reads who pays, the limit and the step models under its own keys: re-read them so the saved change shows without a reload.
+   void query.invalidateQueries({ queryKey: ["company-money-ai-read", orgId, developerId] });
    if (active() && next) {
     setNotice({ ok: true, text: `${pending ? `${W.pending} ` : ""}${observedSettings(next)}`, reads: next });
     setLoaded(next); setPicked(initialPick(next.model)); setModelInteracted(false);
@@ -229,7 +231,8 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   <fieldset disabled={busy} aria-label="Who pays for the AI"><legend>Who pays for the AI</legend>
    <p><label data-testid="ai-spend-rovara"><input type="radio" name="ai-spend-source" value="rovara" checked={displayChoice === "rovara"} disabled={!source.available.rovara} onChange={() => { setSourceInteracted(true); setChoice("rovara"); }} /> <b>{W.rovara}</b>: {W.rovaraText}</label></p>
    <p><label data-testid="ai-spend-own"><input type="radio" name="ai-spend-source" value="own" checked={displayChoice === "own"} onChange={() => { setSourceInteracted(true); setChoice("own"); }} /> <b>{W.own}</b>: {W.ownText}</label></p>
-   {displayChoice === "own" && <div className="rv-ai-spend-own" data-testid="ai-spend-own-choices">
+   {/* In the Change spending dialog the block keeps its room (hidden, not removed) while Rovara's AI is chosen, so Save does not move under the cursor when the choice changes. */}
+   {(displayChoice === "own" || spending) && <div className="rv-ai-spend-own" data-testid="ai-spend-own-choices" {...(displayChoice === "own" ? {} : { "aria-hidden": true, style: { visibility: "hidden" as const } })}>
     {displayOwn !== "anthropic_key" && displayOwn !== "bedrock_byo" && !(displayOwn === "openai_key" && source.listed.includes("openai_key")) ? <p data-testid="ai-spend-source-read-only">Saved source: <b>{sourceLabel(displayOwn)}</b>. {spending ? "Change it with Connect company AI or Change order on this page." : <Link className="rv-admin-b1-link" to="#ai-connections">{W.manageSource}</Link>}</p> : <>
      <p><label><input type="radio" name="ai-spend-own" value="anthropic_key" checked={displayOwn === "anthropic_key"} disabled={!source.available.anthropic_key} onChange={() => { setSourceInteracted(true); setChoice("own"); setOwn("anthropic_key"); }} /> {W.anthropic}{source.anthropicKeyConnected === false && <> <span data-testid="ai-spend-no-key">(not connected yet)</span></>}</label></p>
      {source.listed.includes("openai_key") && <p><label data-testid="ai-spend-openai"><input type="radio" name="ai-spend-own" value="openai_key" checked={displayOwn === "openai_key"} disabled={!source.available.openai_key} onChange={() => { setSourceInteracted(true); setChoice("own"); setOwn("openai_key"); }} /> {W.openai}{source.openaiKeyConnected === false && <> <span data-testid="ai-spend-no-openai-key">(not connected yet)</span></>}</label></p>}

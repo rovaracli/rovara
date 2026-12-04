@@ -5,8 +5,8 @@ export const AGENT_MODELS_PATH = "/v1/app/org/agent-models";
 export const STEP_GROUPS = [
  { stage: "plan", label: "Understand and plan" },
  { stage: "plan_check", label: "Plan check" },
- { stage: "build", label: "Coding" },
- { stage: "code_review", label: "Code and security review" },
+ { stage: "build", label: "Build" },
+ { stage: "code_review", label: "Review (code and security)" },
  { stage: "pull_request", label: "Pull request feedback" },
 ] as const;
 export type StepStage = "understand" | "plan" | "plan_check" | "build" | "code_review" | "security_review" | "pull_request";

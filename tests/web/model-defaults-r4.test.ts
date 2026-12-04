@@ -184,7 +184,7 @@ it("cancels a pending old-company model read without caching or applying its lat
  } finally { f.close(); }
 });
 
-for (const [path, label, saved] of [["/v1/app/org/learning-model", "Learning model", "learning-model-saved"], ["/v1/app/org/agent-models", "Coding", "step-models-saved"]] as const) it(`drops the late ${label} save receipt after a scope change`, async () => {
+for (const [path, label, saved] of [["/v1/app/org/learning-model", "Learning model", "learning-model-saved"], ["/v1/app/org/agent-models", "Build", "step-models-saved"]] as const) it(`drops the late ${label} save receipt after a scope change`, async () => {
  let finish: ((r: ApiResponse) => void) | undefined;
  const f = mount(r => r.path === path && r.method !== "GET" ? new Promise(resolve => { finish = resolve; }) : undefined);
  try {

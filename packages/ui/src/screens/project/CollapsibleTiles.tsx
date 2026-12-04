@@ -11,7 +11,7 @@ export const TILE_GROUP_VISIBLE = 6;
  * `TILE_GROUP_VISIBLE` cards and a "Show all N" button that opens the rest in place; "Show fewer" folds it back. The button stays the one element (its words change), so keyboard focus stays on it, and folding scrolls it back
  * into view when the page got shorter under it.
  */
-export function CollapsibleTiles({ tiles, onChanged }: { tiles: ReadLiveTile[]; onChanged: () => Promise<unknown> }) {
+export function CollapsibleTiles({ tiles, onChanged, onClosed }: { tiles: ReadLiveTile[]; onChanged: () => Promise<unknown>; onClosed?: (sessionId: string) => void }) {
  const [open, setOpen] = useState(false), list = useId(), toggle = useRef<HTMLButtonElement>(null);
  const long = tiles.length > TILE_GROUP_VISIBLE, shown = long && !open ? tiles.slice(0, TILE_GROUP_VISIBLE) : tiles;
  const flip = () => {
@@ -20,7 +20,7 @@ export function CollapsibleTiles({ tiles, onChanged }: { tiles: ReadLiveTile[]; 
   if (!next) requestAnimationFrame(() => toggle.current?.scrollIntoView({ block: "nearest" }));
  };
  return <>
-  <Flex id={list} gap="lg" wrap="wrap">{shown.map((tile) => <Box key={tile.sessionId} style={{ flex: "0 1 calc(50% - var(--mantine-spacing-lg) / 2)", minWidth: 220 }}><SessionTile tile={tile} onChanged={onChanged} projectCard /></Box>)}</Flex>
+  <Flex id={list} gap="lg" wrap="wrap">{shown.map((tile) => <Box key={tile.sessionId} style={{ flex: "0 1 calc(50% - var(--mantine-spacing-lg) / 2)", minWidth: 220 }}><SessionTile tile={tile} onChanged={onChanged} {...(onClosed === undefined ? {} : { onClosed })} projectCard /></Box>)}</Flex>
   {long && <Button ref={toggle} variant="subtle" mt="sm" aria-expanded={open} aria-controls={list} data-testid="tiles-toggle" onClick={flip}>{open ? "Show fewer" : `Show all ${String(tiles.length)}`}</Button>}
  </>;
 }

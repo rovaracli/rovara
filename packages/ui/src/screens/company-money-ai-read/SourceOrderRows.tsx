@@ -2,14 +2,27 @@ import { OWN_KEY_CHECKED_AFTER, sourceLabel, type SourceOrderId } from '../admin
 import { FactChip, HeldLine, Row, RowList, Unknown } from './Parts.js';
 type SourceFact = { source: SourceOrderId; available: boolean; connected: boolean | null };
 const chip = (connected: boolean | null) => connected === null ? <Unknown /> : connected ? <FactChip icon="tick">Connected</FactChip> : <FactChip dashed>Not connected</FactChip>;
-/** The saved order as numbered rows: the source, whether it is connected (a fact, never "Working": that needs a call), and whether it is available. */
+/** Connected company sources the saved order leaves out (or every connected one when no order is saved), as their own short list: the count in the status chip then matches the rows on the page. */
+export function ConnectedOutsideOrder({ order, sources }: { order: readonly SourceOrderId[]; sources: readonly SourceFact[] }) {
+ const leftOut = sources.filter(item => item.source !== 'rovara' && item.connected === true && !order.includes(item.source));
+ if (leftOut.length === 0) return null;
+ const saved = order.length > 0;
+ return <>
+  <HeldLine role="status">{saved ? (leftOut.length === 1 ? 'Connected, but not in the order above. Rovara does not try it until you add it with Change order.' : 'Connected, but not in the order above. Rovara does not try these until you add them with Change order.') : 'Connected company sources:'}</HeldLine>
+  <RowList label="Connected sources not in the order">{leftOut.map(item => <Row key={item.source} title={sourceLabel(item.source)} chip={<FactChip icon="tick">Connected</FactChip>} meta={saved ? 'Not in the order' : undefined} />)}</RowList>
+ </>;
+}
+/** The saved order as numbered rows: the source, whether it is connected (a fact, never "Working": that needs a call), and whether it is available. A connected company source left out of the order is listed below it, so the "N company sources connected" count always matches the rows on the page. */
 export function SourceOrderRows({ order, sources }: { order: readonly SourceOrderId[]; sources: readonly SourceFact[] }) {
- return <RowList ordered label="Sources in order">{order.map((id, index) => {
-  const fact = sources.find(source => source.source === id);
-  // A source that is not available is a known fact: one dashed chip, no second line that could contradict it.
-  return <Row key={id} lead={<span className="g2-num" aria-hidden="true">{index + 1}</span>} title={sourceLabel(id)} chip={fact === undefined ? <Unknown /> : !fact.available ? <FactChip dashed>Not available</FactChip> : chip(fact.connected)}
-   {...(fact?.available === true ? { meta: fact.connected === true && id !== 'rovara' ? <>Available to this company. {OWN_KEY_CHECKED_AFTER}</> : 'Available to this company' } : {})} />;
- })}</RowList>;
+ return <>
+  <RowList ordered label="Sources in order">{order.map((id, index) => {
+   const fact = sources.find(source => source.source === id);
+   // A source that is not available is a known fact: one dashed chip, no second line that could contradict it.
+   return <Row key={id} lead={<span className="g2-num" aria-hidden="true">{index + 1}</span>} title={sourceLabel(id)} chip={fact === undefined ? <Unknown /> : !fact.available ? <FactChip dashed>Not available</FactChip> : chip(fact.connected)}
+    {...(fact?.available === true ? { meta: fact.connected === true && id !== 'rovara' ? <>Available to this company. {OWN_KEY_CHECKED_AFTER}</> : 'Available to this company' } : {})} />;
+  })}</RowList>
+  <ConnectedOutsideOrder order={order} sources={sources} />
+ </>;
 }
 
 /** What the one model-sources read says about who serves the company's AI. Every field is a served fact; `null` means the read does not say. */
@@ -41,7 +54,8 @@ export function sourceStatus(snapshot: { order: readonly SourceOrderId[]; source
  return { chip: null, summary: 'No order served', line: null, saved, rovaraDefault: false };
 }
 /** An empty saved order, said as the fact it is. Only a read that served nothing to say it from keeps the shared Unknown. */
-export function EmptyOrderLine({ status, unservedText }: { status: SourceStatus; unservedText: string }) {
+export function EmptyOrderLine({ status, unservedText, sources = [] }: { status: SourceStatus; unservedText: string; sources?: readonly SourceFact[] }) {
+ if (status.line !== null && sources.length > 0) return <><div className="g2-held-row"><FactChip icon={status.rovaraDefault ? 'tick' : 'dash'} dashed={!status.rovaraDefault}>{status.rovaraDefault ? 'Default' : 'Not saved'}</FactChip><HeldLine role="status">{status.line}</HeldLine></div><ConnectedOutsideOrder order={[]} sources={sources} /></>;
  return status.line === null
   ? <div className="g2-held-row"><Unknown /><HeldLine role="status">{unservedText}</HeldLine></div>
   : <div className="g2-held-row"><FactChip icon={status.rovaraDefault ? 'tick' : 'dash'} dashed={!status.rovaraDefault}>{status.rovaraDefault ? 'Default' : 'Not saved'}</FactChip><HeldLine role="status">{status.line}</HeldLine></div>;

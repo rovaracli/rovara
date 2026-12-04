@@ -36,6 +36,16 @@ async function openSpending() {
  const dialog = await screen.findByRole('dialog');
  return { dialog, limit: await within(dialog).findByLabelText<HTMLInputElement>(/Company monthly limit/u) };
 }
+describe('Unavailable steps on the AI and spending page', () => {
+ const refusedModels = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'security_review'].map(stage => ({ stage, setting: null, effective: null, refused: true })) } };
+ it('says what is wrong in plain words, with How we work step names, and offers a way to choose a model', async () => {
+  spendingPage({ agentModels: refusedModels });
+  const table = await screen.findByRole('table', { name: 'Effective step models' });
+  await waitFor(() => expect(within(table).getAllByText(/Unavailable: no model your AI source offers can run this step/u).length).toBeGreaterThan(0));
+  for (const name of ['Understand', 'Plan', 'Security review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
+  expect(within(table).getAllByRole('button', { name: 'Choose a model' }).length).toBe(3);
+ });
+});
 describe('Change spending (the monthly limit and who pays)', () => {
  it('shows Loading while the dialog reads its settings', async () => {
   let finish: ((answer: ApiResponse) => void) | undefined;
@@ -70,8 +80,22 @@ describe('Change spending (the monthly limit and who pays)', () => {
   const sent = writes(f.requests)[0]!;
   expect(sent.method).toBe('PUT'); expect(sent.path).toBe('/v1/app/org/settings');
   expect(sent.body).toMatchObject({ expectedVersion: 1, settings: { budgets: { companyMonthlyUsdMicros: 600_000_000 } } });
-  expect(await screen.findByText(/Company monthly limit: \$600/u)).toBeTruthy();
+  // A save closes the dialog and the page behind it shows the new limit without a reload.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const section = await screen.findByRole('region', { name: 'Spending' });
+  expect(await within(section).findByText('$600.00')).toBeTruthy();
   expect(writes(f.requests)).toHaveLength(1);
+ });
+ it('choosing Rovara\'s AI keeps the own-provider block in place (hidden), so Save does not move under the cursor', async () => {
+  spendingPage();
+  const { dialog } = await openSpending();
+  const own = within(dialog).getByTestId('ai-spend-own-choices');
+  expect(own.getAttribute('aria-hidden')).toBeNull();
+  fireEvent.click(within(dialog).getByTestId('ai-spend-rovara').querySelector('input')!);
+  const after = within(dialog).getByTestId('ai-spend-own-choices');
+  expect(after).toBe(own); expect(after.getAttribute('aria-hidden')).toBe('true'); expect(after.style.visibility).toBe('hidden');
+  fireEvent.click(within(dialog).getByTestId('ai-spend-own').querySelector('input')!);
+  expect(within(dialog).getByTestId('ai-spend-own-choices').getAttribute('aria-hidden')).toBeNull();
  });
  it('allowed: choosing Rovara\'s AI sends exactly one PUT to agent-ai and no settings write', async () => {
   const f = spendingPage();

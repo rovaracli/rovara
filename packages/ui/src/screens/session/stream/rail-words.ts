@@ -38,6 +38,8 @@ const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|ca
  */
 export function plainEventText(text: string, finished = false, stoppedHere = false): string {
  if (REVIEW_NOTE.test(text.trim())) return reviewNoteWords(text, finished);
+ const switched = routeSwitchWords(text);
+ if (switched !== undefined) return switched;
  const stage = NOW_AT_STAGE.exec(text.trim());
  if (stage !== null) return (stoppedHere ? "Stopped while " : "Now ") + stageAction(stage[1]!);
  if (/^dispatch(?:ing|ed)\b/iu.test(text.trim())) return "Handing the work to the agent.";
@@ -102,6 +104,34 @@ export function finishedReviewItems(items: readonly SessionActivityItem[], over:
 /** One activity item's key: its operation, its sequence and its kind. */
 export const activityKey = (item: SessionActivityItem): string => item.operationId + ":" + String(item.sequence) + ":" + item.kind;
 
+/** Names that stay in capitals ("gpt-5" reads "GPT 5", "zai.glm-4.7" reads "GLM 4.7"). */
+const ACRONYMS: ReadonlySet<string> = new Set(["gpt", "glm", "llm", "ai"]);
+/**
+ * A routed model id as the person reads it: "rovara-route/zai.glm-4.7" is "GLM 4.7", "rovara-route/gpt-5" is "GPT 5", "claude-opus-5-5" is "Claude Opus 5.5". The route prefix and the provider before a dot are
+ * the machine's; numbers that follow each other join with a dot.
+ */
+export function routedModelName(id: string): string {
+ const last = id.trim().split("/").pop() ?? id;
+ const bare = /^[a-z][a-z0-9]*\.([a-z].*)$/iu.exec(last)?.[1] ?? last;
+ const words: string[] = [];
+ for (const part of bare.split(/[-_\s]+/u).filter(Boolean)) {
+  const previous = words[words.length - 1];
+  if (/^\d+(?:\.\d+)*$/u.test(part) && previous !== undefined && /^\d+(?:\.\d+)*$/u.test(previous)) words[words.length - 1] = previous + "." + part;
+  else words.push(ACRONYMS.has(part.toLowerCase()) ? part.toUpperCase() : /^\d/u.test(part) ? part : part.charAt(0).toUpperCase() + part.slice(1));
+ }
+ return words.join(" ");
+}
+/** Code's model-route line ("... built on rovara-route/gpt-5 and continues on rovara-route/zai.glm-4.7"): the engineer's ids, said as a switch of AI model. Undefined for any other line. */
+const ROUTE_SWITCH = /\bbuilt on ([\w./:-]*\w) and continues on ([\w./:-]*\w)/iu;
+export function routeSwitchWords(text: string): string | undefined {
+ const match = ROUTE_SWITCH.exec(text);
+ return match === null ? undefined : "Switched AI model to " + routedModelName(match[2]!) + ".";
+}
+/** What Rovara said to the agent, in one plain line: the prompt itself (the request, the plan format, the rules) is for engineers and stays behind "Technical detail". */
+export function promptWords(text: string): string {
+ return /\bcould not be read as an? (?:AgentX|Rovara) plan\b/iu.test(text) ? "Rovara asked the agent to fix the plan's format." : "Rovara gave the agent its instructions.";
+}
+
 /** A note Rovara wrote for its engineers (what it could or could not read of the repository), not for the person: it stays behind a "Technical note" fold. */
 export const isTechnicalNote = (text: string): boolean => /\bbase commit\b|\bcontext file\b|\brule files\b/iu.test(text);
 
@@ -109,6 +139,8 @@ export const isTechnicalNote = (text: string): boolean => /\bbase commit\b|\bcon
  * A note as the person reads it. Rovara Code before the plain wording said "The plan could not be read; the agent is asked to answer again." with no reason; saved activity still has those lines.
  */
 export function plainNote(text: string, finished = false): string {
+ const switched = routeSwitchWords(text);
+ if (switched !== undefined) return switched;
  const read = /^The (plan check|plan|diagnosis|proposal|spec) could not be read; the agent is asked to answer again\.$/u.exec(text.trim());
  return read === null ? reviewNoteWords(rovaraWords(text), finished) : `The ${read[1]!} wasn't in the shape Rovara needs, so the agent is asked to write it again.`;
 }

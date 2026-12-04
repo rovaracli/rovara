@@ -13,14 +13,14 @@ const provenZero = { ...(unmeasured as object), state: "current", finality: "pro
 it("G1203-47 says $0.00 so far only for a spend Code proved to be zero; a spend it has not measured says the cost is updating, and an unreadable one stays unavailable", () => {
  expect(NOTHING_SPENT_WORDS).toBe("$0.00 so far");
  expect(costLine(provenZero, undefined)).toBe("Cost: $0.00 so far · limit $0.01");
- expect(costLine(unmeasured, undefined)).toBe("Cost: " + SPEND_UPDATING_WORDS + " · limit $0.01");
+ expect(costLine(unmeasured, undefined)).toBe(SPEND_UPDATING_WORDS + " · limit $0.01");
  expect(costLine(unmeasured, undefined)).not.toContain("$0.00");
- expect(costLine(unreadable, undefined)).toBe("Cost: Cost unavailable · limit $0.01");
+ expect(costLine(unreadable, undefined)).toBe("Cost unavailable · limit $0.01");
 });
 
 it("G1203-47 never shows a number as the limit while a Full task is still planning", () => {
  const line = costLine(unmeasured, undefined, true, true);
- expect(line).toBe("Cost: " + SPEND_UPDATING_WORDS + " · " + LIMIT_AFTER_PLANNING_WORDS);
+ expect(line).toBe(SPEND_UPDATING_WORDS + " · " + LIMIT_AFTER_PLANNING_WORDS);
  expect(line).not.toContain("$0.01");
  expect(costLine(unmeasured, { lowUsd: 0.5, highUsd: 0.72, runLimitUsd: 0.01 }, true, true)).not.toMatch(/limit \$|\$0\.01/);
  // Once planning is over the server's own limit is shown, exactly.

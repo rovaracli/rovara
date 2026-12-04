@@ -30,7 +30,8 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  const primary = [
   { name: "Home", label: `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
-  ...(inbox.data?.available === true ? [{ name: "Inbox", label: `Inbox, ${unread} unread`, to: paths.inbox, icon: Inbox, count: unread }] : []),
+  // A read that failed for a passing reason (a slow or busy Code, as on a task page) keeps the link: only Code saying it has no inbox removes it.
+ ...(inbox.data?.available === true || inbox.isError ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}

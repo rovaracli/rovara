@@ -154,10 +154,10 @@ it("hides the Inbox link and the badge when Code has no inbox, and does not ask 
  }
 });
 
-it("shows no badge when the read fails for any other reason", async () => {
+it("keeps the Inbox link, with no number, when the read fails for a passing reason", async () => {
  const f = mount({ path: "/app", inbox: () => ERROR(500, "RUNTIME_UNAVAILABLE", "down") });
- await waitFor(() => expect(f.inboxCalls().length).toBeGreaterThan(0));await new Promise(resolve => setTimeout(resolve, 30));
- expect(screen.queryByRole("link", { name: /^Inbox/u })).toBeNull();f.close();
+ await waitFor(() => expect(f.inboxCalls().length).toBeGreaterThan(0));
+ const link = await screen.findByRole("link", { name: "Inbox" });expect(link.getAttribute("href")).toBe("/app/inbox");expect(screen.getByTestId("inbox-badge").textContent).toBe("");f.close();
 });
 
 it("reads the badge and the screen again every 30 seconds while the inbox is available", async () => {

@@ -119,7 +119,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} />
-  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={session.stoppedBy === "limit"} />
+  <StreamCostLine money={session.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={session.stoppedBy === "limit"} />
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={session.you.actions.includes("stop")} mine={session.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={session.project} title={session.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={session.you.owner} />}
@@ -151,9 +151,12 @@ function SessionStream({ id }: { id: string }) {
 export const repositoriesOf = (task: ReadTask | undefined): (string | undefined)[] => [...(task?.pullRequests ?? []).map(pull => pull.repository), ...(task?.changedFiles ?? []).map(file => file.repository)];
 
 /** Whether the task's plan is approved, as far as the page can tell: not while a requirements, design or plan card still waits for the person. */
-export function planApproved(card: ReadDecision | undefined): boolean {
+export function planApproved(card: ReadDecision | undefined, workflow?: { stage?: string | undefined }): boolean {
+ // A task that is already building (or past it) has an approved plan, whatever a not-yet-refreshed list of decisions still shows: the limit it works under is then the real one.
+ if (workflow?.stage !== undefined && AFTER_APPROVAL.has(workflow.stage)) return true;
  return card === undefined || !["approve_requirements", "approve_design", "approve_plan"].includes(card.card.kind);
 }
+const AFTER_APPROVAL: ReadonlySet<string> = new Set(["IMPLEMENT", "VERIFY", "REVIEW", "PULL_REQUEST", "WAIT_FOR_MERGE", "MERGED"]);
 
 type StreamEvent = ReturnType<typeof useSessionTimeline>["events"][number];
 /** How a line of the stream looks: a tool call, the agent's own words, a progress note, a status change or an error. */

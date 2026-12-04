@@ -3,7 +3,7 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { viewerTime } from "../../../design/viewer-time.js";
-import { isTechnicalNote, plainNote, shownParts, stepWords } from "./rail-words.js";
+import { isTechnicalNote, plainNote, promptWords, shownParts, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 import { foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
@@ -24,7 +24,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
  switch (item.kind) {
   case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}</li>;
   case "message":
-   if (item.role === "user") return <li className={FOLD} data-kind="given" title={title}><details><summary>Instructions given to the agent</summary><pre><VisibleText text={item.text} /></pre></details></li>;
+   if (item.role === "user") return <li className={FOLD} data-kind="given" title={title}><VisibleText text={promptWords(item.text)} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={item.text} /></pre></details></li>;
    // A message that is only the plan's JSON (the draft the Plan panel shows) has nothing left to say here.
    if (shownParts(item.text).length === 0 && (item.thinking === undefined || item.thinking === "")) return null;
    return <li className="rv-stream-say" data-kind="message" title={title}>

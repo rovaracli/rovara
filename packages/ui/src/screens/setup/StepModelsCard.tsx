@@ -25,11 +25,13 @@ export const STEP_MODELS_WORDS = Object.freeze({
  priceUnknown: "Price unknown - not counted against limits until reported",
  free: "Free, rate-limited, and the provider may keep or use your prompts.",
  tested: "Tested",
- refused: "No offered model can run this step now. Pick another model for it.",
+ refused: "Unavailable: no model your AI source offers can run this step now. Pick another model for it.",
 });
 const W = STEP_MODELS_WORDS;
 // Not a model name (the gateway names never hold "@"), so it can never stand for one.
 const SAME = "@company";
+/** The two steps that sit under another step's picker: the same names as the project's How we work page. */
+const COMPANION_LABEL: Record<string, string> = { understand: "Understand", security_review: "Security review" };
 
 /** `compact` (G2's "Change a model" dialog): only the choices, no intro, no read-only notes for answers or design review. Every handler is the same. */
 export function StepModelsCard({ developerId, role, companyModel, orgId = "", compact = false }: { developerId: string; role: "owner" | "admin" | "member"; companyModel?: ReactNode; orgId?: string; compact?: boolean }) {
@@ -93,7 +95,13 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
     {data.canChange && step.setting !== null && <Button disabled={busy} onClick={() => { void change(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
     {(!compact || step.refused || runs === null || facts !== undefined) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
      : <>Runs on <VisibleText text={names(runs.model)} />{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
-    {results.filter(result => result.stage !== group.stage && (result.refused || result.effective?.model !== runs?.model)).map(result => <p key={result.stage}>{result.stage === "understand" ? "Understand" : "Security review"}: {result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <><VisibleText text={names(result.effective.model)} />. {data.facts?.[result.effective.model]?.priceKnown === false ? W.priceUnknown : priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>)}
+    {results.filter(result => result.stage !== group.stage && (result.refused || result.effective?.model !== runs?.model)).map(result => <div key={result.stage} data-testid={`step-model-${result.stage}`}>
+     {data.canChange
+      ? <Select label={COMPANION_LABEL[result.stage] ?? result.stage} value={result.setting ?? SAME} disabled={busy} onValueChange={value => { void change(result.stage, value); }}
+         options={[{ value: SAME, label: defaultModelText(result.setting === null && !result.refused && result.effective !== null ? names(result.effective.model) : null) }, ...data.offered.map(id => ({ value: id, label: names(id) })), ...(result.setting !== null && !data.offered.includes(result.setting) ? [{ value: result.setting, label: `${names(result.setting)} (no longer offered)`, disabled: true }] : [])]} />
+      : <p><b>{COMPANION_LABEL[result.stage] ?? result.stage}</b></p>}
+     <p className="rv-muted">{result.refused || result.effective === null ? <span role="alert">{W.refused}</span> : <>Runs on <VisibleText text={names(result.effective.model)} />. {data.facts?.[result.effective.model]?.priceKnown === false ? W.priceUnknown : priceText(result.effective.priceUsdPerMillion) ?? W.noPrice}</>}</p>
+    </div>)}
     {!compact && <p className="rv-muted">Serving source is checked when the task runs. Changes apply at the next model selection, not during a call.</p>}
    </li>{automatic}</Fragment>;
   })}</ul>

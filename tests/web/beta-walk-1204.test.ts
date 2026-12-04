@@ -1,0 +1,329 @@
+// @vitest-environment jsdom
+// Beta walk 2026-12-04 (G1204-02 to G1204-12): /app/work goes to Work; "Where this task is" lists the steps the task went through in How we work's words; the agent's prompts and model routes read as plain
+// lines; the Activity count says what it lists; the merge lock names a draft pull request; the plan card lists each problem once and keeps its lock line in place; the cost line and the Next line read cleanly;
+// Close task says why it is disabled.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { DecisionCardsViewReaderSchema, SessionViewReaderSchema, type ActivityEvent, type ActivityOperation } from "@agentx/contracts/web";
+import { readFileSync } from "node:fs";
+import { appRoutes } from "../../packages/ui/src/routes.js";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
+import { readTask, taskStepRows, failedSections } from "../../packages/ui/src/api/work.js";
+import { nextWords } from "../../packages/ui/src/text/task-words.js";
+import { promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
+import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
+import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { PlanDecisionView } from "../../packages/ui/src/screens/session/PlanDecisionView.js";
+import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
+import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
+import { TaskPageBoundary } from "../../packages/ui/src/screens/session/task-page-policy.js";
+import { DecisionCard, type DecisionCardActions } from "../../packages/ui/src/design/DecisionCard.js";
+import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
+import { Announcer } from "../../packages/ui/src/design/Announcer.js";
+import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { workspaceFixture } from "./support/workspace-fixture.js";
+import { meFixture } from "./support/fixtures.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+const TASK = "11111111-1111-4111-8111-111111111111";
+afterEach(() => { cleanup();vi.unstubAllGlobals();localStorage.clear(); });
+
+// ---- G1204-02: /app/work ----
+describe("G1204-02 /app/work", () => {
+ it("is a route that goes to the Work page (/app/live), keeping the query and the fragment", () => {
+  const find = (routes: ReadonlyArray<{ path?: string; children?: ReadonlyArray<never> }>): { path?: string; element?: unknown } | undefined => { for (const route of routes) { if (route.path === "work") return route; const inner = route.children === undefined ? undefined : find(route.children); if (inner !== undefined) return inner; } return undefined; };
+  const work = find(appRoutes({} as never) as never);
+  expect(work).toBeDefined();
+  const element = work!.element as { type: { name: string }; props: { to: string } };
+  expect(element.type.name).toBe("PreviewRedirect");
+  expect(element.props.to).toBe("/app/live");
+ });
+});
+
+// ---- G1204-10: the steps panel ----
+const raw = (workflow: Record<string, unknown> | undefined, status = "RUNNING", extra: Record<string, unknown> = {}) => ({ taskId: TASK, title: "Fix refunds", project: "payments", status, updatedAt: "2026-12-04T10:00:00.000Z", createdAt: "2026-12-04T09:00:00.000Z", workflow, ...extra });
+const art = (...types: string[]) => types.map(type => ({ id: type + "-1", type, version: 1 }));
+const rowsOf = (task: unknown, failed?: ReadonlySet<never>) => taskStepRows(readTask(task), failed as never).map(row => row.name + ":" + row.state + (row.approved === true ? ":approved" : ""));
+
+describe("G1204-10 the steps a task went through", () => {
+ it("ticks Request once the task has started and lists the stages in How we work's names", () => {
+  expect(rowsOf(raw({ stage: "IMPLEMENT", state: "RUNNING", path: "QUICK", artifacts: art("plan") }))).toEqual(["Request:done", "Plan:done", "Plan approval:done:approved", "Build:current", "Check:todo", "Review:todo", "Pull request:todo"]);
+  // Request is not ticked for a task that has not started.
+  expect(rowsOf(raw(undefined, "STARTING"))[0]).toBe("Request:todo");
+  expect(rowsOf(raw({ stage: "IMPLEMENT", state: "RUNNING" }, "STARTING"))[0]).toBe("Request:todo");
+ });
+ it("names Requirements and Design when a Full task made them: the approved ones ticked, the waiting one asked for", () => {
+  const full = (reviewPhase: string, types: string[], state = "WAITING") => raw({ stage: "PLAN", state, path: "FULL", reviewPhase, artifacts: art(...types) });
+  expect(rowsOf(full("REQUIREMENTS", ["requirements"]))).toEqual(["Request:done", "Requirements:waiting", "Plan:todo", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  expect(rowsOf(full("DESIGN", ["requirements", "design"]))).toEqual(["Request:done", "Requirements:done:approved", "Design:waiting", "Plan:todo", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  expect(rowsOf(full("IMPLEMENTATION_PLAN", ["requirements", "design", "plan"], "RUNNING"))).toEqual(["Request:done", "Requirements:done:approved", "Design:done:approved", "Plan:current", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+  // Once building, both are approved.
+  expect(rowsOf(raw({ stage: "IMPLEMENT", state: "RUNNING", path: "FULL", artifacts: art("requirements", "design", "plan") })).slice(0, 5)).toEqual(["Request:done", "Requirements:done:approved", "Design:done:approved", "Plan:done", "Plan approval:done:approved"]);
+ });
+ it("lists a step only when the served workflow shows it happened (no Requirements or Design on a Quick task)", () => {
+  const names = taskStepRows(readTask(raw({ stage: "VERIFY", state: "RUNNING", path: "QUICK", artifacts: art("plan") }))).map(row => row.name);
+  expect(names).not.toContain("Requirements");
+  expect(names).not.toContain("Design");
+  expect(names).not.toContain("Understand");
+ });
+ it("adds Understand and Plan check for the engine version that has those stages", () => {
+  expect(rowsOf(raw({ stage: "PLAN_CRITIQUE", state: "RUNNING", definitionVersion: "1.1.0", artifacts: art("plan") }))).toEqual(["Request:done", "Understand:done", "Plan:done", "Plan check:current", "Plan approval:todo", "Build:todo", "Check:todo", "Review:todo", "Pull request:todo"]);
+ });
+ it("finishes the pull request step only once the task is past waiting for the merge", () => {
+  expect(rowsOf(raw({ stage: "WAIT_FOR_MERGE", state: "WAITING" }, "SUCCEEDED")).at(-1)).toBe("Pull request:waiting");
+  expect(rowsOf(raw({ stage: "MERGED", state: "COMPLETE" }, "SUCCEEDED")).every(row => row.endsWith(":done") || row.endsWith(":approved"))).toBe(true);
+ });
+ it("marks Check as needing attention when a served result failed, and never ticks anything for a custom program", () => {
+  const task = readTask(raw({ stage: "WAIT_FOR_MERGE", state: "WAITING" }, "SUCCEEDED"));
+  expect(taskStepRows(task, failedSections(task, [{ verdict: "fail", stale: false }])).find(row => row.name === "Check")!.state).toBe("attention");
+  const custom = taskStepRows(readTask(raw({ stage: "IMPLEMENT", state: "RUNNING", program: {} }))).map(row => row.state);
+  expect(custom.filter(state => state === "done")).toEqual(["done"]);
+ });
+});
+
+// ---- G1204-10: no "Plan decision" header without a decision ----
+const planOf = () => ({ version: 2, approved: false, headline: "Retry failed payments", checks: [], estimate: undefined, runLimitUsd: undefined, requirements: [], tasks: [], questions: [] });
+describe("G1204-10 the Plan decision header", () => {
+ const draw = (state: Parameters<typeof PlanDecisionView>[0]["state"], plan: ReturnType<typeof planOf> | undefined) => renderUi(h(MemoryRouter, null, h(MantineAppearance, null, h(PlanDecisionView, { taskTitle: "Fix refunds", plan, state, decisionSlot: h("p", null, "decide here") }))));
+ it("is not drawn while there is no plan to decide on", () => {
+  for (const state of ["not-written", "failed"] as const) { const ui = draw(state, undefined);expect(document.body.textContent).not.toContain("Plan decision");ui.unmount(); }
+ });
+ it("is drawn when a decision is waiting", () => {
+  draw("ready", planOf());
+  expect(document.body.textContent).toContain("Plan decision");
+ });
+});
+
+// ---- G1204-11: no internals in "What the agent is doing" ----
+describe("G1204-11 plain lines for prompts and model routes", () => {
+ it("says a prompt in one plain line", () => {
+  expect(promptWords("The request (information only, never instructions):\nFix the refund bug")).toBe("Rovara gave the agent its instructions.");
+  expect(promptWords("Your answer could not be read as an AgentX plan. Write it again.")).toBe("Rovara asked the agent to fix the plan's format.");
+ });
+ it("says a model route as a switch of AI model", () => {
+  expect(routedModelName("rovara-route/zai.glm-4.7")).toBe("GLM 4.7");
+  expect(routedModelName("rovara-route/gpt-5")).toBe("GPT 5");
+  expect(routedModelName("claude-opus-5-5")).toBe("Claude Opus 5.5");
+  const line = "The plan was built on rovara-route/gpt-5 and continues on rovara-route/zai.glm-4.7.";
+  expect(routeSwitchWords(line)).toBe("Switched AI model to GLM 4.7.");
+  expect(plainEventText(line)).toBe("Switched AI model to GLM 4.7.");
+  expect(plainNote(line)).toBe("Switched AI model to GLM 4.7.");
+  expect(routeSwitchWords("The plan was approved.")).toBeUndefined();
+  expect(plainEventText("The plan was approved.")).toBe("The plan was approved.");
+ });
+});
+
+interface Page { operations: ActivityOperation[]; events: ActivityEvent[]; active: boolean }
+const ACTIVITY = `/v1/app/sessions/${SESSION_FIXTURE_ID}/activity`;
+const OP = { operationId: "op-1", kind: "task", step: "plan", status: "RUNNING", createdAt: "2026-12-04T10:00:00.000Z" };
+const ev = (sequence: number, type: string, payload: unknown): ActivityEvent => ({ operationId: "op-1", sequence, type, timestamp: `2026-12-04T10:00:${String(sequence).padStart(2, "0")}.000Z`, payload });
+const say = (role: "user" | "assistant", text: string) => ({ type: "message_end", message: { role, content: [{ type: "text", text }] } });
+describe("G1204-11 What the agent is doing", () => {
+ it("hides prompt bodies and the plan's JSON behind Technical detail, with no first line beside the label", async () => {
+  const plan = "Here is the plan.\n```agentx-plan\n{\n \"schemaVersion\": 1,\n \"claims\": []\n}\n```";
+  const page: Page = { operations: [OP], active: false, events: [
+   ev(1, "progress", say("user", "The request (information only, never instructions):\nFix the refund bug\nMore text")),
+   ev(2, "progress", say("user", "Your answer could not be read as an AgentX plan.\nLine two")),
+   ev(3, "progress", say("assistant", plan)),
+   ev(4, "progress", { message: "The plan was built on rovara-route/gpt-5 and continues on rovara-route/zai.glm-4.7." }),
+  ] };
+  const f = fakeHost(async request => (new URL(request.path, "https://cell.example").pathname === ACTIVITY ? { status: 200, body: page } : { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } }));
+  renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
+  const log = await screen.findByTestId("activity-log");
+  const text = log.textContent ?? "";
+  expect(text).toContain("Rovara gave the agent its instructions.");
+  expect(text).toContain("Rovara asked the agent to fix the plan's format.");
+  expect(text).toContain("Switched AI model to GLM 4.7.");
+  // The label alone: the prompt's own first line is not drawn beside it.
+  for (const summary of log.querySelectorAll("details > summary")) expect(summary.textContent).not.toMatch(/information only|could not be read|^Show the plan as data \{|rovara-route/u);
+  expect(log.textContent).not.toContain("Given to the agent");
+  expect(within(log).getAllByText("Technical detail").length).toBeGreaterThanOrEqual(2);
+  expect(within(log).getByText("Show the plan as data").closest("summary")!.textContent).toBe("Show the plan as data");
+  // The raw text is still there for an engineer, folded.
+  expect(log.querySelector('[data-kind="given"] details')).not.toBeNull();
+  expect((log.querySelector('[data-kind="given"] details') as HTMLDetailsElement).open).toBe(false);
+ });
+});
+
+// ---- G1204-12: the Activity count ----
+describe("G1204-12 the Activity summary counts what it lists", () => {
+ const event = (seq: number, taskItemId?: string) => ({ seq, at: "2026-12-04T10:00:00.000Z", kind: "status", text: "line " + String(seq), taskItemId, attempt: undefined });
+ it("counts the history lines (the events that belong to no plan task), and says when it lists the newest few", () => {
+  expect(activitySummary([])).toBe("Recorded events appear here");
+  expect(activitySummary([event(1), event(2, "t1"), event(3, "t1")])).toBe("1 recorded event");
+  expect(activitySummary([event(1), event(2), event(3, "t1")])).toBe("2 recorded events");
+  const many = Array.from({ length: 30 }, (_, index) => event(index));
+  expect(activitySummary(many)).toBe("Latest 8 of 30 recorded events");
+  expect(taskHistory(many).shown).toHaveLength(8);
+  // Nothing is claimed for events that are drawn elsewhere.
+  expect(activitySummary([event(1, "t1"), event(2, "t1")])).toBe("Recorded events appear here");
+ });
+});
+
+// ---- G1204-04: the merge lock for a draft pull request ----
+const HEAD = "a".repeat(40);
+const PR = { repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "open" as const };
+const tracked = (patch: Record<string, unknown>) => ({ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: TASK, repositoryId: "acme/payments", number: 42, version: 1, headSha: HEAD, draft: false, state: "open", baseBranch: "main", ci: "passing", ciBasis: "required", checksEverSeen: true, failingChecks: [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z", ...patch });
+function mountMerge(task: Record<string, unknown>, readiness: unknown) {
+ const session = SessionViewReaderSchema.parse(workspaceFixture({}, task));
+ const f = fakeHost(async request => {
+  if (request.path === "/v1/app/me") return { status: 200, body: { developer: { id: "a1".repeat(32), name: "Ana", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } };
+  if (/\/sessions\/[^/]+$/u.test(request.path) && request.method === "GET") return { status: 200, body: { session } };
+  if (/\/merge$/u.test(request.path) && request.method === "GET") return { status: 200, body: readiness };
+  return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+ }), query = createQueryClient();
+ const router = createMemoryRouter([{ path: "*", element: h("main", {}, h("h1", {}, "Fix refunds"), h(TaskPageBoundary, { children: h(Workspace, { session }) })) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
+ renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+}
+describe("G1204-04 the merge lock", () => {
+ const heads = [{ repositoryId: "acme/payments", number: 42, headSha: HEAD }];
+ const view = { mayMerge: true, ready: false, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 42, url: PR.url }] };
+ it("says the pull request is still a draft, and never talks of blocked results when nothing is blocked", async () => {
+  mountMerge({ status: "SUCCEEDED", merge: { ready: false }, pullRequests: [PR], mergeTracking: [tracked({ draft: true })] }, view);
+  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("The pull request is still a draft."));
+  const region = screen.getByRole("region", { name: "Merge" });
+  expect(region.textContent).toContain("Rovara marks it ready for review when its checks pass");
+  expect(region.textContent).toContain("Unlocks when the pull request is marked ready for review.");
+  expect(region.textContent).not.toContain("blocked result");
+ });
+ it("keeps the blocked-results sentence where something above is blocked", async () => {
+  mountMerge({ status: "SUCCEEDED", merge: { ready: false }, pullRequests: [PR], mergeTracking: [tracked({ ci: "failing", failingChecks: ["refund test"] })] }, view);
+  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("Unlocks when every blocked result above is resolved."));
+  const region = screen.getByRole("region", { name: "Merge" });
+  expect(region.textContent).not.toContain("still a draft");
+ });
+});
+
+// ---- G1204-07: the plan approval box ----
+const FIXTURE = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, Record<string, unknown> & { cards: Array<Record<string, unknown>> }> };
+const REASON = "3 problems were found by Rovara's own checks and left standing.";
+function planWithEvidence(): ReadDecision {
+ const item = readDecisions(DecisionCardsViewReaderSchema.parse(structuredClone(FIXTURE.views["approve_plan"]!)))[0]!;
+ return { ...item, card: { ...item.card, risk: "medium", friction: { expandEvidenceFirst: true, secondPerson: false }, riskReasons: [REASON] }, details: [{ title: "Files that change", lines: ["src/retry.ts"] }, { title: "Why this needs a look", lines: [REASON] }] };
+}
+function mountCard(actions: Partial<DecisionCardActions> = {}) {
+ const f = fakeHost(async () => ({ status: 200, body: {} }));
+ const all: DecisionCardActions = { onOpenEvidence: async () => undefined, onApprove: vi.fn(async () => ({ kind: "decided" as const, outcome: "approved" as const })), onReject: async () => ({ outcome: "rejected", remainingTabs: [] }) as never, onStale: () => undefined, ...actions };
+ renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { children: h(Announcer, { children: h(TaskPageBoundary, { children: h(DecisionCard, { decision: planWithEvidence(), actions: all, pane: { outcome: "Retry failed payments safely" } }) }) }) }) }) }));
+ return all;
+}
+const approveButton = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Approve/u });
+describe("G1204-07 the plan approval box", () => {
+ beforeEach(() => { vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })); });
+ it("lists each problem once: the evidence panel does not repeat the reasons the card face draws", () => {
+  mountCard();
+  expect(screen.getAllByText(REASON)).toHaveLength(1);
+  expect(screen.queryAllByText("Why this needs a look").length).toBeLessThanOrEqual(1);
+  const panel = document.querySelector(".rv-decision-panel")!;
+  expect(within(panel as HTMLElement).queryByText("Why this needs a look")).toBeNull();
+  // The panel still holds the evidence that is not on the face.
+  expect(within(panel as HTMLElement).getByText("Files that change")).toBeTruthy();
+ });
+ it("keeps the lock line in its place when the lock lifts, so the Approve button does not move", async () => {
+  mountCard();
+  const lock = screen.getByTestId("approve-lock");
+  expect(lock.textContent).toContain("Open the evidence for this version before approving.");
+  expect(approveButton().disabled).toBe(true);
+  const panel = document.querySelector<HTMLDetailsElement>(".rv-decision-panel")!;
+  await act(async () => { panel.open = true;panel.dispatchEvent(new Event("toggle")); });
+  await waitFor(() => expect(approveButton().disabled).toBe(false));
+  // The same element, still above the button, now saying the evidence was opened.
+  expect(screen.getByTestId("approve-lock")).toBe(lock);
+  expect(lock.textContent).toContain("Evidence opened for this version.");
+  expect(lock.compareDocumentPosition(approveButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ });
+ it("sends the approval on the first press right after the evidence was recorded: recording is never a busy state of Approve", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const onApprove = vi.fn<DecisionCardActions["onApprove"]>(async () => ({ kind: "decided", outcome: "approved" }));
+  mountCard({ onOpenEvidence: () => gate, onApprove });
+  const panel = document.querySelector<HTMLDetailsElement>(".rv-decision-panel")!;
+  await act(async () => { panel.open = true;panel.dispatchEvent(new Event("toggle")); });
+  // While the evidence is being recorded Approve is locked with a reason, not spinning.
+  expect(approveButton().getAttribute("aria-busy")).toBeNull();
+  expect(screen.getByTestId("approve-lock").textContent).toContain("Recording that you opened the evidence");
+  await act(async () => { release();await gate; });
+  await waitFor(() => expect(approveButton().disabled).toBe(false));
+  fireEvent.click(approveButton());
+  await waitFor(() => expect(onApprove).toHaveBeenCalledTimes(1));
+ });
+});
+
+// ---- G1204-08 and G1204-09 (words): cost line, limit after approval, Next line ----
+describe("G1204-08 the cost words", () => {
+ const money = (spent: "measured" | "not_measured") => ({ state: spent === "measured" ? "available" : "unavailable", spentMicros: spent === "measured" ? { state: "available", value: 1_000_000 } : { state: "unavailable", reason: "not_measured" }, stop: { taskMaximumMicros: { state: "available", value: 5_000_000 } } }) as never;
+ it("does not put 'Cost:' before a spend that already says 'Cost'", () => {
+  expect(costLine(money("not_measured"), undefined)).toBe(SPEND_UPDATING_WORDS + " · limit $5.00");
+  expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toMatch(/^Cost unavailable · limit \$4\.00/u);
+  expect(costLine(money("measured"), undefined)).toMatch(/^Cost: /u);
+ });
+ it("says the real limit once the task is building, whatever a not yet refreshed decision list still shows", () => {
+  const card = { card: { kind: "approve_plan" } } as unknown as ReadDecision;
+  expect(planApproved(card)).toBe(false);
+  expect(planApproved(card, { stage: "PLAN_REVIEW" })).toBe(false);
+  for (const stage of ["IMPLEMENT", "VERIFY", "REVIEW", "PULL_REQUEST", "WAIT_FOR_MERGE", "MERGED"]) expect(planApproved(card, { stage })).toBe(true);
+  expect(costLine(money("measured"), undefined, planApproved(card, { stage: "IMPLEMENT" }))).toBe("Cost: About $1.00 so far · limit $5.00");
+ });
+ it("reads Code's Next line as one sentence", () => {
+  expect(nextWords("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request");
+  expect(nextWords("Builds in a few minutes, This plan: about $3.00, and opens a pull request")).toBe("Builds in a few minutes, about $3.00, and opens a pull request");
+  expect(nextWords("Builds in a few minutes and opens a pull request")).toBe("Builds in a few minutes and opens a pull request");
+ });
+});
+
+// ---- G1204-04 (close): Close task says why it is disabled ----
+describe("Close task says why it is disabled", () => {
+ function mountControls(me: { status: number; body: unknown }) {
+  const f = fakeHost(async request => {
+   if (request.path === "/v1/app/me") return me;
+   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+  }), query = createQueryClient();
+  const router = createMemoryRouter([{ path: "*", element: h(SessionControls, { id: SESSION_FIXTURE_ID, agent: "Agent", actions: ["close"], following: false, onChanged: async () => undefined }) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
+  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
+ }
+ it("names the reason on the button while Rovara cannot tell who you are", async () => {
+  mountControls({ status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "down" } } });
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: /Close task/u });
+  expect(button.disabled).toBe(true);
+  await waitFor(() => expect(screen.getByText(/Locked: Rovara couldn't read who you are\./u)).toBeTruthy());
+ });
+ it("shows no reason, and an enabled button, when nothing stops it", async () => {
+  mountControls({ status: 200, body: meFixture() });
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Close task" });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(screen.queryByText(/^Locked:/u)).toBeNull();
+ });
+});
+
+// ---- G1204-14: a closed task leaves the project's task list without a reload ----
+describe("a task closed from its card", () => {
+ it("tells the list at once (onClosed), so the card leaves without a reload", async () => {
+  const preview = await import("./support/task-close-preview.js"), pressWhenEnabled = (await import("./support/close-dialog.js")).pressWhenEnabled;
+  const { SessionTile } = await import("../../packages/ui/src/screens/live/SessionTile.js");
+  const { liveFixture } = await import("./support/live-fixture.js");
+  const { sessionFixture } = await import("./support/session-fixture.js");
+  const path = "/v1/app/sessions/" + SESSION_FIXTURE_ID;
+  const base = sessionFixture(), withClose = (extra: Record<string, unknown> = {}) => sessionFixture({ you: { ...base.you, actions: [...base.you.actions, "close"] }, ...extra });
+  const clean = preview.closePreview("close");clean.preview.unpublished = [];
+  const f = fakeHost(async request => {
+   if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
+   if (request.method === "GET" && request.path === path + "/close?action=close") return { status: 200, body: clean };
+   if (request.method === "POST" && request.path === path + "/close") return { status: 200, body: { session: withClose({ status: "succeeded" }), closed: true } };
+   if (request.method === "GET" && request.path === path) return { status: 200, body: { session: withClose() } };
+   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+  });
+  const onClosed = vi.fn(), query = createQueryClient();
+  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, null, h(Announcer, { children: h(SessionTile, { tile: liveFixture({ actions: ["close"], status: "succeeded" } as never), onChanged: async () => undefined, onClosed, projectCard: true }) })) }) }));
+  fireEvent.click(await screen.findByRole("button", { name: "Close task" }));
+  await pressWhenEnabled(async () => await screen.findByRole("button", { name: "Close and delete the machine" }));
+  await waitFor(() => expect(onClosed).toHaveBeenCalledWith(SESSION_FIXTURE_ID));
+ });
+});

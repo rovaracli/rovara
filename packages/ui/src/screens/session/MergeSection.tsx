@@ -48,6 +48,8 @@ export const hasMergeSection = (task: ReadTask): boolean => task.merge !== undef
 const ACCEPTED_WORDS = "Code has already answered that these are merged, or Merge isn't available right now. Nothing was sent.";
 const STORAGE_WORDS = "Rovara couldn't save this merge request in this browser, so it wasn't sent. Allow site storage for Rovara and reload, or merge it on GitHub.";
 
+/** Why Merge is locked when the pull request is a draft (what an agent's level of autonomy does with drafts: "Suggest only" leaves it to a person, "Prepare" marks it ready when the checks pass). */
+const draftWords = (count: number): string => (count === 1 ? "The pull request is still a draft." : String(count) + " pull requests are still drafts.") + " Rovara marks " + (count === 1 ? "it" : "them") + " ready for review when its checks pass, unless the company's agents are set to Suggest only: then a person marks " + (count === 1 ? "it" : "them") + " ready on GitHub.";
 const NOT_INCLUDED = "Merging puts the code in main. It doesn't deploy it.";
 
 /** A read that did not answer (network, throttle, server fault) is "could not read", not "not allowed": only the route being absent or refused leaves the plain GitHub links. */
@@ -337,6 +339,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const kind = waiting ? "accepted" : everyMerged ? "merged" : active !== undefined ? "unknown" : storageLock !== undefined && mayPress ? "storage" : partial ? "partial" : moved ? "changed" : readFailed ? "read_failed" : view?.mayMerge === true ? (view.ready ? "ready" : "not_ready") : merge === undefined ? "github" : merge.ready ? "github_ready" : "github_not_ready";
  const setChip = useRegisterTaskChip();
  useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind]);
+ // Every open pull request is a draft: that alone locks Merge (nothing is blocked), so the page says so instead of talking of blocked results.
+ const draftOnly = openRows.length > 0 && openRows.every(row => row.tracked?.draft === true);
  const blockers = taskPage ? openRows.flatMap(row => (detailOf(row, true) ?? []).filter(fact => fact.tone === "bad").map(fact => ({ label: fact.label, words: fact.value, pull: row.label, url: row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url) }))) : [];
  // A pull request Rovara has not finished reading from GitHub: no "try again" for the person; the page asks again by itself every few seconds, shows that it is reading, and says so when it takes long.
  const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
@@ -375,7 +379,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   changed: taskPage && changedRow?.githubHead !== undefined ? "The pull request has a new head, " + shortSha(changedRow.githubHead) + ". Every check and review below ran on " + shortSha(changedRow.checkedHead ?? "") + " and does not count for the new head." : "Rovara's latest read shows a different head than the one every check and review below covered. Merge stays locked until Rovara has checked the new head.",
   read_failed: "That is not a pass and not a failure. Merge stays locked until Rovara can read it.",
   ready: "Everything required is in for the head Rovara has checked.",
-  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : view?.message,
+  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? draftWords(openRows.length) : view?.message,
   github: "You can't merge this here. Open the pull request on GitHub to merge it.",
   github_ready: undefined,
   github_not_ready: merge?.message,
@@ -419,7 +423,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
    {inertWhy !== undefined && <p role="alert" className="rv-merge-stale"><VisibleText text={inertWhy} /></p>}
    <div className="rv-actions"><Button disabled={busy} onClick={() => setOpen(false)}>Not now</Button><Button variant="primary" busy={busy} disabled={inertWhy !== undefined} onClick={() => { void press(); }}>{taskPage ? buttonWords : "Press Merge"}</Button></div>
   </Dialog>
-   {lock !== undefined && <p id={reasonId} className="rv-merge-muted rv-merge-lock-reason"><VisibleText text={taskPage && lock.kind === "not_ready" ? "Unlocks when every blocked result above is resolved." : taskPage && lock.kind === "drift" ? "Unlocks when Rovara has checked the new head." : lock.words} /></p>}
+   {lock !== undefined && <p id={reasonId} className="rv-merge-muted rv-merge-lock-reason"><VisibleText text={taskPage && lock.kind === "not_ready" && blockers.length > 0 ? "Unlocks when every blocked result above is resolved." : taskPage && lock.kind === "not_ready" && draftOnly ? "Unlocks when the pull request is marked ready for review." : taskPage && lock.kind === "drift" ? "Unlocks when Rovara has checked the new head." : lock.words} /></p>}
    {lock?.kind === "drift" && !taskPage && <Button busy={readiness.isFetching} onClick={() => { void readiness.refetch(); }}>Read again</Button>}</div>}
   {receipt && <div className="rv-merge-receipt-actions"><CopyReceiptLink /></div>}
   {taskPage && blockers.length > 0 && <p className="rv-merge-footnote">Want a code change instead? Sending a pull request back with a note isn't available here yet.</p>}

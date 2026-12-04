@@ -9,6 +9,7 @@ import { useAppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
 import { ApiError } from "./errors.js";
 import type { ReadDecision } from "./decisions.js";
+import { nextWords } from "../text/task-words.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
@@ -255,7 +256,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  const waitingSince = decision?.card.createdAt ?? task.updatedAt, stale = now.getTime() - Date.parse(waitingSince) >= DAY_MS;
  if (decision !== undefined) {
   const kind = decision.card.kind;
-  return { ...base, group: "you", tone: kind === "merge" ? "ok" : kind === "choose_checks" || kind === "approve_spend" ? "bad" : "wait", need: needWords(decision, path), line: decision.card.next.text, waitingSince, stale };
+  return { ...base, group: "you", tone: kind === "merge" ? "ok" : kind === "choose_checks" || kind === "approve_spend" ? "bad" : "wait", need: needWords(decision, path), line: nextWords(decision.card.next.text), waitingSince, stale };
  }
  const none = { need: undefined, waitingSince, stale: false };
  // Understand asked the person questions (Code #1057's round on the row, one still unanswered): the row asks for them, and the list answers them inline.

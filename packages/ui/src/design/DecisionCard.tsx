@@ -16,7 +16,8 @@ import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
 import { PlanFeatureLine } from "./PlanFeatureLine.js";
-import { DecisionProblems } from "./DecisionProblems.js";
+import { nextWords } from "../text/task-words.js";
+import { DecisionProblems, RISK_REASONS_TITLE } from "./DecisionProblems.js";
 import { planCheckPointsOf } from "./plan-check-points.js";
 import { TaskMark } from "../screens/session/task-marks.js";
 import { useRegisterTaskPlanNoteSlot, useRegisterTaskChip } from "../screens/session/task-slots.js";
@@ -116,7 +117,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const rowBelowFold = useBelowTheFold(actionRow);
  const registerChip = useRegisterTaskChip();
  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [approvalUnknown, setApprovalUnknown] = useState(false), [authorityRefused, setAuthorityRefused] = useState(() => actions.onAuthorityRefused?.() === true), [opened, setOpened] = useState<Record<string, string>>({}), [tab, setTab] = useState<DecisionTabId>("requirements");
- const [closeAsking, setCloseAsking] = useState(false);
+ const [closeAsking, setCloseAsking] = useState(false), [recordingEvidence, setRecordingEvidence] = useState(false);
  const [note, setNote] = useState<ReactNode>(null), [confirming, setConfirming] = useState<Confirming>(), [reason, setReason] = useState(""), [changes, setChanges] = useState(""), [changesOpen, setChangesOpen] = useState(false);
  // What this person decided on this version of the card, kept here so the card settles at once, before Code's next read stops listing it, and cannot be decided twice. A changed card (new digest) is a new decision.
  const [settled, setSettled] = useState<{ digest: string; outcome: SettledOutcome; at: number }>();
@@ -161,6 +162,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const planExtras = decision.choices !== undefined || runLimitOf(card) !== undefined;
  const canRequestChanges = (onCard ? mayRequestChangesOnTaskPage(card) : mayRequestChangesHere(card)) && actions.onRequestChanges !== undefined;
  const canReject = card.actions.some(action => action.kind === "reject") && card.risk !== "high" && (page === undefined || card.kind === "fix_setup");
+ const faceDrawsReasons = pane !== undefined && page !== undefined && card.kind === "approve_plan" && tabs === undefined;
  const needsEvidence = card.friction.expandEvidenceFirst && (card.risk === "medium" || onCard) && !decision.detailsUnreadable;
  const evidenceError = decision.detailsUnreadable && <p role="alert">The exact test evidence could not be read. Refresh before marking tests as already failing.</p>;
  const activeTab = tabs === undefined ? undefined : tab;
@@ -168,8 +170,10 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  const designBlocked = (which: DecisionTabId | undefined) => which === "design" && tabs?.some(item => item.id === "requirements" && !item.approved) === true;
  const isOpened = (which: DecisionTabId | undefined) => opened[which ?? "card"] === digest;
  async function run(work: () => Promise<void>, evidence = false) {
-  if (busy) return;
-  setBusy(true);setError(undefined);setNote(null);setConfirming(undefined);
+  // Recording that the evidence was opened is not an action on the decision: it never turns every button busy, so an Approve pressed just after it is not swallowed by a spinner it did not cause.
+  if (evidence ? recordingEvidence : busy) return;
+  if (evidence) setRecordingEvidence(true); else setBusy(true);
+  setError(undefined);setNote(null);setConfirming(undefined);
   try { await work(); } catch (failure) {
   // Opening the evidence is not an approval: a failure to record it is its own plain error, and never turns Approve into Check.
   if (evidence && failure instanceof ApiError && failure.code === "APPROVAL_UNKNOWN") setError(EVIDENCE_NOT_RECORDED_WORDS);
@@ -178,7 +182,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
    else if (failure instanceof ApiError && failure.code === "CHANGE_STALE") { setOpened({});actions.onStale();setError(failure.message); }
    else if (adminOnly && failure instanceof ApiError && (failure.code === "FORBIDDEN" || failure.status === 403)) setError(PLAN_NEEDS_ADMIN_WORDS);
    else setError(failure instanceof Error && failure.message !== "" ? failure.message : "Couldn't complete this. Try again.");
-  } finally { setBusy(false); }
+  } finally { if (evidence) setRecordingEvidence(false); else setBusy(false); }
  }
  const settle = (result: DecisionResult) => {
   // A card with tabs is several approvals (requirements, then design): it stays for the next one; the page that holds it reads the cards again.
@@ -236,7 +240,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   },
  } : {};
  const evidencePanel = (which: DecisionTabId | undefined) => {
-  const groups = details.filter(group => group.tab === which);
+  // The plan card's face already lists the risk reasons and the plan check's problems: the panel does not draw them a second time under the same heading.
+  const groups = details.filter(group => group.tab === which && !(faceDrawsReasons && group.title === RISK_REASONS_TITLE));
   return <details className="rv-decision-panel" onToggle={event => { if ((event.currentTarget).open && needsEvidence && !isOpened(which)) void open(which); }}>
    <summary>{needsEvidence ? (onCard ? "Open the evidence" : "Open the evidence to approve") : "More evidence"}</summary>
    {groups.map((group, index) => <section key={index} aria-label={group.title}><h3>{group.title}</h3><ul>{group.lines.map((line, at) => <li key={at}><VisibleText text={line} /></li>)}</ul></section>)}
@@ -244,7 +249,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   </details>;
  };
  const reasonField = (which: DecisionTabId | undefined) => canApprove && blockers(which) > 0 && <div className="rv-decision-reason"><label htmlFor={"reason-" + card.id}>Why approve with an open blocker?</label><input id={"reason-" + card.id} type="text" maxLength={200} value={reason} onChange={event => setReason(event.target.value)} aria-describedby={"reason-hint-" + card.id} /><p id={"reason-hint-" + card.id} className="rv-muted">{APPROVE_REASON_HINT}</p></div>;
- const approvalLockReason = (which: DecisionTabId | undefined) => needsEvidence && !isOpened(which) ? "Open the evidence for this version before approving."
+ const approvalLockReason = (which: DecisionTabId | undefined) => needsEvidence && !isOpened(which) ? (recordingEvidence ? "Recording that you opened the evidence..." : "Open the evidence for this version before approving.")
   : designBlocked(which) ? "Approve the requirements before approving the design."
   : approveWaitsForLeftOut(card, pick) ? "Accept that the parts left out of this plan are left out before approving."
   : approveWaitsForLimit(card, pick) ? "Agree to the shown run limit before approving."
@@ -272,7 +277,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
   </DecisionFrame>;
  }
  if (pane !== undefined) {
-  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : planning ? PLANNING_MORE_TITLE : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", card.next.text] as const];
+  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : planning ? PLANNING_MORE_TITLE : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", nextWords(card.next.text)] as const];
   const taskPlan = page !== undefined && card.kind === "approve_plan";
   const answers = pane.answers, bad = card.kind === "choose_checks" || card.kind === "approve_spend" ? "bad" : undefined;
   const answerButtons = answers !== undefined && answers.options.map(option => <Button key={option.id} busy={busy} disabled={approvalUnknown} onClick={() => { void run(async () => { await answers.onAnswer(option.id);setNote(<p role="status">Answer saved. Rovara goes on from here.</p>); }); }}>{option.label}</Button>);
@@ -321,7 +326,8 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
     : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
    {tabs === undefined && <DecisionProblems details={details} tab={undefined} skipReasons points={pointsOnCard} />}
    {tabs === undefined && needsEvidence && evidencePanel(undefined)}
-   {taskPlan && tabs === undefined && approvalLockReason(undefined) !== undefined && <p className="rv-ds-meta rv-ds-plan-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p>}
+   {/* The line keeps its place when the lock lifts (it says the evidence was read), so the Approve button below it does not move up while the person is reaching for it. */}
+   {taskPlan && tabs === undefined && (approvalLockReason(undefined) !== undefined ? <p className="rv-ds-meta rv-ds-plan-lock" data-testid="approve-lock"><TaskMark kind="lock" />{approvalLockReason(undefined)}</p> : needsEvidence && isOpened(undefined) ? <p className="rv-ds-meta rv-ds-plan-lock" data-testid="approve-lock"><TaskMark kind="done" />Evidence opened for this version.</p> : null)}
    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
    {taskPlan && <div className="rv-decision-actions-above" ref={setActionRow}>
    <div className="rv-decision-actions">
@@ -347,7 +353,7 @@ export function DecisionCard({ decision, actions, pane }: { decision: ReadDecisi
  return <DecisionFrame title={card.title} meta={RISK_WORDS[card.risk] ?? "Risk unknown"} actions={null} className="rv-decision" data-risk={card.risk} {...swipe} {...focusProps}>
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
   <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
-  <p className="rv-decision-next">Next: <VisibleText text={card.next.text} /></p>
+  <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
   {tabs === undefined ? <><Chips chips={card.evidence} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}

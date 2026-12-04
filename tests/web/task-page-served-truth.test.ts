@@ -132,6 +132,8 @@ it("a core task's open PR is shown once on its page, including when opened from 
  }
 });
 
+// Every step of "Where this task is" is its own row (no "N steps finished" fold): its title and its state.
+const stepRows = (timeline: HTMLElement) => within(timeline).getAllByRole("listitem", { hidden: true }).map(item => ({ title: item.querySelector(".rv-task-timeline-title")?.textContent ?? "", state: item.dataset.state ?? "", text: item.textContent ?? "" }));
 // R4: section order is navigation, never evidence of a completed workflow step.
 it.each([
  [undefined, "Starting"],
@@ -179,7 +181,6 @@ it.each([
   expect(build.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe(mark);
   expect(rail.textContent?.match(/●/gu) ?? []).toHaveLength(mark === "●" ? 1 : 0);
   expect(rail.textContent?.match(/!/gu) ?? []).toHaveLength(mark === "!" ? 1 : 0);
-  expect(screen.queryByText(/2 steps finished/u) !== null).toBe(ticks === 2);
   expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Blocked" : status === "STARTING" ? "Setting up" : "");
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   // A step with no served progress says nothing under its name (its "next" state is the claim), rather than repeating "Progress not confirmed" on every row.
@@ -187,7 +188,12 @@ it.each([
   if (mark === "●" || state === "BLOCKED" || state === "WAITING") expect(buildRow).toContain(mark === "●" ? "Current step" : state === "BLOCKED" ? "Blocked" : "Waiting for your decision");
   else expect(buildRow).not.toMatch(/Progress|Current step|Blocked|Waiting/u);
   const buildState = mark === "●" ? "running" : state === "BLOCKED" || state === "WAITING" ? "needs_you" : "next";
-  expect(within(timeline).getAllByRole("listitem", { hidden: true }).map(item => item.dataset.state)).toEqual(ticks === 2 ? ["done", buildState, "next", "next"] : ["next", "next", buildState, "next", "next"]);
+  const rows = stepRows(timeline), at = rows.findIndex(row => row.title === "Build");
+  expect(rows[0]!.title).toBe("Request");
+  expect(rows.slice(0, at).every(row => row.state === (ticks === 2 ? "done" : "next"))).toBe(true);
+  expect(rows[at]!.state).toBe(buildState);
+  expect(rows.slice(at + 1).every(row => row.state === "next")).toBe(true);
+  expect(rows.slice(at + 1).map(row => row.title)).toEqual(["Check", "Review", "Pull request"]);
  } finally { ui.close(); }
 });
 
@@ -353,9 +359,11 @@ it("a task at WAIT_FOR_MERGE shows Request, Spec, Build and Proof finished on th
   expect(within(rail).getByRole("button", { name: /^Pull request, needs you/u }).textContent).not.toContain("✓");
   expect(rail.textContent?.match(/✓/gu) ?? []).toHaveLength(4);
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
-  expect(within(timeline).getAllByRole("listitem")[0]!.textContent).toContain("4 steps finished");
-  expect(within(timeline).getAllByRole("listitem")[0]!.textContent).toContain("Request, Plan, Build, Checks and review");
-  expect(within(timeline).getAllByRole("listitem", { hidden: true }).map(item => item.dataset.state)).toEqual(["done", "needs_you"]);
+  const rows = stepRows(timeline);
+  expect(rows.map(row => row.title)).toEqual(expect.arrayContaining(["Request", "Plan", "Build", "Check", "Review", "Pull request"]));
+  expect(rows.slice(0, -1).every(row => row.state === "done")).toBe(true);
+  expect(rows.at(-1)).toMatchObject({ title: "Pull request", state: "needs_you" });
+  expect(rows[0]!.text).toContain("Submitted");
  } finally { ui.close(); }
 });
 it("a running task shows ticks only on the sections before its served stage", async () => {
@@ -447,7 +455,7 @@ it.each([21, 32])("the full bounded tracking array preserves a failure at entry 
 it.each([
  ["failed proof results", AT_MERGE, PROOF],
  ["a served failing check on the pull request", { ...AT_MERGE, mergeTracking: tracking({ ci: "failing", failingChecks: ["Refund idempotency"] }) }, PROOF_CLEAN],
-] as const)("WAIT_FOR_MERGE with %s: 3 steps finished, Proof needs attention", async (_name, patch, proofBody) => {
+] as const)("WAIT_FOR_MERGE with %s: Check needs attention and is not ticked", async (_name, patch, proofBody) => {
  const ui = await mount(coreTask(patch), false, false, false, proofBody);
  try {
   await screen.findByTestId("session-title", {}, { timeout: 15_000 });
@@ -456,24 +464,24 @@ it.each([
   expect(rail.textContent?.match(/✓/gu) ?? []).toHaveLength(3);
   expect(within(rail).getByRole("button", { name: /^Proof, needs attention/u }).closest("li")?.classList.contains("bad")).toBe(true);
   expect(within(rail).getByRole("button", { name: /^Proof, needs attention/u }).closest("li")?.classList.contains("ok")).toBe(false);
-  const timeline = screen.getByRole("list", { name: "Where this task is" }), items = within(timeline).getAllByRole("listitem");
-  expect(items[0]!.textContent).toContain("3 steps finished");
-  expect(items[0]!.textContent).toContain("Request, Plan, Build");
-  expect(items[0]!.textContent).not.toContain("Checks and review");
-  expect(items.map(item => item.dataset.state)).toEqual(["done", "attention", "needs_you"]);
-  expect(items[1]!.textContent).toContain("Checks and review");
-  expect(items[1]!.textContent).toContain("Needs attention");
-  expect(within(items[1]!).getByText("Needs attention", { selector: "p" })).toBeTruthy();
-  expect(items[1]!.getAttribute("aria-current")).toBeNull();
+  const timeline = screen.getByRole("list", { name: "Where this task is" }), rows = stepRows(timeline), items = within(timeline).getAllByRole("listitem");
+  expect(rows.filter(row => row.state === "attention").map(row => row.title)).toEqual(["Check"]);
+  expect(rows.filter(row => row.state === "done").map(row => row.title)).not.toContain("Check");
+  expect(rows.at(-1)).toMatchObject({ title: "Pull request", state: "needs_you" });
+  const check = items[rows.findIndex(row => row.title === "Check")]!;
+  expect(check.textContent).toContain("Needs attention");
+  expect(within(check).getByText("Needs attention", { selector: "p" })).toBeTruthy();
+  expect(check.getAttribute("aria-current")).toBeNull();
+  expect(timeline.textContent).not.toContain("Checks and review");
  } finally { ui.close(); }
 });
-it("WAIT_FOR_MERGE with clean results still shows 4 steps finished and nothing needing attention", async () => {
+it("WAIT_FOR_MERGE with clean results shows every step before the pull request finished and nothing needing attention", async () => {
  const ui = await mount(coreTask(AT_MERGE), false, false, false, PROOF_CLEAN);
  try {
   await screen.findByTestId("session-title", {}, { timeout: 15_000 });
-  const timeline = screen.getByRole("list", { name: "Where this task is" }), items = within(timeline).getAllByRole("listitem");
-  expect(items[0]!.textContent).toContain("4 steps finished");
-  expect(items.map(item => item.dataset.state)).toEqual(["done", "needs_you"]);
+  const timeline = screen.getByRole("list", { name: "Where this task is" }), rows = stepRows(timeline);
+  expect(rows.slice(0, -1).every(row => row.state === "done")).toBe(true);
+  expect(rows.at(-1)).toMatchObject({ title: "Pull request", state: "needs_you" });
   expect(document.body.textContent).not.toMatch(/Needs attention|needs attention/u);
  } finally { ui.close(); }
 });

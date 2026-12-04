@@ -14,14 +14,13 @@ import type { ReadDecision } from "../../api/decisions.js";
 import { ApiError } from "../../api/errors.js";
 import { plainFailure } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
-import { failedSections, finishedSections, proofRows, sectionState, stageOf, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
+import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { DecisionCard, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { DecisionFrame } from "../../design/DecisionFrame.js";
 import { TaskTimeline, type TaskTimelineItem } from "../../design/TaskTimeline.js";
-import { STEPS } from "../../api/work.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { StepRail } from "../../design/StepRail.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -40,7 +39,7 @@ import type { Steer } from "../session/SteerBox.js";
 import { ProofStep } from "../session/ProofStep.js";
 import { PullRequestCard } from "../session/PullRequestCard.js";
 import { SpecStep } from "../session/SpecStep.js";
-import { TaskSideCards } from "../session/TaskSideCards.js";
+import { activitySummary, TaskSideCards } from "../session/TaskSideCards.js";
 import { LessonsUsedCard } from "../session/LessonsUsedCard.js";
 import { TaskHeldStatesView } from "../session/TaskHeldStatesView.js";
 import { TaskRunningProgressView } from "../session/TaskRunningProgressView.js";
@@ -52,7 +51,6 @@ import { STOP_KEEPS_FILES_NOTE } from "../session/stop-note.js";
 import "./work.css";
 import "../session/task-page.css";
 
-const TIMELINE_LABEL: Record<string, string> = { request: "Request", spec: "Plan", build: "Build", proof: "Checks and review", pull_request: "Merge", closed: "Closed" };
 const TASK_WORDS = { todo: "Planned", running: "Running", done: "Done", blocked: "Stopped" } as const;
 const LIVE_LINES = 3;
 
@@ -285,20 +283,18 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   const hasDecision = decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan);
   const planVersion = currentPlan?.version, guard = (body: ReactNode) => <fieldset className="rv-task-content-guard" disabled={pageLocked}>{body}</fieldset>;
   const waitWords = row.step === "pull_request" ? "Waiting for your merge decision" : decision?.card.kind === "approve_plan" && planVersion !== undefined ? "Waiting for your decision on v" + String(planVersion) : "Waiting for your decision";
-  const failed = failedSections(row.task, proof.data?.items), finished = finishedSections(row.task, failed);
-  const railItems: TaskTimelineItem[] = [
-   // The finished sections are the served stage's proof (the fixed order), never a guess from the list group; none are claimed for a task that has not started or whose stage is not known.
-   ...(finished.length === 0 ? [] : [{ id: "finished", title: finished.length === 1 ? "1 step finished" : String(finished.length) + " steps finished", state: "done" as const, detail: finished.map(item => TIMELINE_LABEL[item.step] ?? item.label).join(", ") }]),
-   ...STEPS.filter(item => sectionState(row.task, item.step, failed) !== "done").map((item, index): TaskTimelineItem => {
-    const state = sectionState(row.task, item.step, failed);
-    // The primary card's own word (the PR feedback card) names the current step: the first step not yet finished, from the same read as the card.
-    if (index === 0 && railOverride !== undefined) return { id: item.step, title: TIMELINE_LABEL[item.step] ?? item.label, state: railOverride.state, detail: railOverride.detail };
-    return { id: item.step, title: TIMELINE_LABEL[item.step] ?? item.label,
-     state: state === "current" ? "running" : state === "attention" ? "attention" : state === "blocked" || state === "waiting" ? "needs_you" : "next",
-     detail: state === "attention" ? "Needs attention" : state === "current" ? "Current step" : state === "blocked" ? "Blocked" : state === "waiting" ? waitWords : item.step === "request" ? "Submitted" : undefined,
-    };
-   }),
-  ];
+  const failed = failedSections(row.task, proof.data?.items);
+  // Every step the task went through, in the project's How we work words, each as its own row: the finished ones ticked, the current one marked, the rest still ahead. Only served facts decide (api/work.ts `taskStepRows`).
+  const stepRows = taskStepRows(row.task, failed);
+  const firstOpen = stepRows.findIndex(item => item.state !== "done");
+  const railItems: TaskTimelineItem[] = stepRows.map((item, index): TaskTimelineItem => {
+   // The primary card's own word (the PR feedback card) names the current step: the first step not yet finished, from the same read as the card.
+   if (index === firstOpen && railOverride !== undefined) return { id: item.id, title: item.name, state: railOverride.state, detail: railOverride.detail };
+   return { id: item.id, title: item.name,
+    state: item.state === "current" ? "running" : item.state === "attention" ? "attention" : item.state === "blocked" || item.state === "waiting" ? "needs_you" : item.state === "done" ? "done" : "next",
+    detail: item.state === "attention" ? "Needs attention" : item.state === "current" ? "Current step" : item.state === "blocked" ? "Blocked" : item.state === "waiting" ? waitWords : item.state === "done" ? (item.id === "request" ? "Submitted" : item.approved === true ? "Approved" : undefined) : undefined,
+   };
+  });
   const headline = currentPlan?.headline;
   const context = progress ?? (hasDecision && decision?.card.kind === "approve_plan" && planChange !== undefined ? <PlanChangeRail facts={planChange} /> : <aside className="rv-task-context" aria-label="Where this task is">{primary !== undefined && headline !== undefined && <section className="rv-task-change-summary" aria-label="What this change does"><h2>What this change does</h2><p><VisibleText text={headline} /></p></section>}<h2>Where this task is</h2><TaskTimeline items={railItems} /></aside>);
   const section = (label: string, summary: ReactNode, body: ReactNode, open = false) => <details className="rv-task-section" open={open || undefined}><summary><TaskMark kind="chevron" /><strong>{label}</strong><span className="rv-task-section-summary">{summary}</span></summary><div className="rv-task-section-body">{body}</div></details>;
@@ -329,7 +325,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
     {shown !== undefined && stage !== "spec" && stage !== "request" && !currentCard && (hasDecision || primary !== undefined) && <div className="rv-task-selected-section">{stageBody()}</div>}
     {section("Plan and changes", plan.isError ? (planPending ? (taskEndedWithoutPlan(row.task) ? "No plan" : "Plan not written yet") : "Plan unavailable") : currentPlan === undefined ? "Loading plan" : (planVersion === undefined ? "Plan" : "Plan v" + String(planVersion)) + (tasks.length === 0 ? "" : " · " + String(tasks.length) + (tasks.length === 1 ? " item" : " items")), <>{row.task.advisoryPlanFailure !== undefined && <p className="rv-muted rv-task-step-note"><VisibleText text={"The plan review didn't run: " + row.task.advisoryPlanFailure} /></p>}{(hasDecision || primary !== undefined && shown !== undefined) && (stage === "spec" || stage === "request") && stageBody()}{(stage !== "spec" && stage !== "request" || currentCard) && (planNote ?? (currentPlan === undefined ? null : <SpecStep plan={currentPlan} comments={comments.data ?? []} onAnswer={openAnswers} onComment={onComment} />))}{sections}<TaskHeldStatesView page="plan" onCheck={retryPlan} /></>, hasDecision && !approvalReceipt && (stage === "spec" || stage === "request"))}
     {section("Checks and reviews", proof.isError ? "Proof unavailable" : proof.data === undefined ? "Loading proof" : proof.data.items.length === 0 ? "Recorded results appear here" : String(proof.data.items.length) + " recorded results", (primary === undefined || shown !== undefined) && (stage === "proof" || stage === "pull_request") ? <p className="rv-muted">Recorded proof is shown above.</p> : proofBody ?? <ProofStep rows={rows} items={proof.data?.items ?? []} failures={proof.data?.failures} failuresNotListed={proof.data?.failuresNotListed} />)}
-    {section("Activity", events.isError ? "Activity unavailable" : events.data === undefined ? "Loading activity" : events.data.length === 0 ? "Recorded events appear here" : String(events.data.length) + " recorded events", <>{events.isError && !currentCard && <SectionError error={events.error} label="the activity" retry={() => { void events.refetch(); }} />}<TaskSideCards task={row.task} plan={currentPlan} events={events.data ?? []} /></>)}
+    {section("Activity", events.isError ? "Activity unavailable" : events.data === undefined ? "Loading activity" : activitySummary(events.data), <>{events.isError && !currentCard && <SectionError error={events.error} label="the activity" retry={() => { void events.refetch(); }} />}<TaskSideCards task={row.task} plan={currentPlan} events={events.data ?? []} /></>)}
     {section("About this task", aboutSummary ?? row.project, <>{aboutExtra}<LessonsUsedCard project={row.project} taskId={row.id} /></>)}
     </>)}
    </Box>

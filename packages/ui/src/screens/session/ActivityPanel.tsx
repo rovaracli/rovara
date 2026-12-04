@@ -8,7 +8,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
-import { isTechnicalNote, messageParts, plainNote, stepWords } from "./stream/rail-words.js";
+import { isTechnicalNote, messageParts, plainNote, promptWords, stepWords } from "./stream/rail-words.js";
 import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
@@ -67,29 +67,29 @@ const took = (ms: number | undefined): string => (ms === undefined ? "" : ms < 1
 const TOOL_WORDS = { running: "Running", done: "Done", failed: "Failed" } as const;
 
 /** A text that may be long: inline when short, else collapsed behind its label. Always text, never markup. */
-export function Long({ label, text, className, folded = false }: { label: string; text: string; className?: string; folded?: boolean }) {
+export function Long({ label, text, className, folded = false, preview = true }: { label: string; text: string; className?: string; folded?: boolean; /** Draw the text's first line beside the label. Off for technical detail: its first line is what a person should not have to read. */ preview?: boolean }) {
  if (text === "") return null;
  if (short(text) && !folded) return <div className={"rv-activity-inline " + (className ?? "")}><span className="rv-muted">{label}</span> <code><VisibleText text={text} /></code></div>;
- return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
+ return <details className={"rv-activity-more " + (className ?? "")}><summary><span className="rv-muted">{label}</span>{preview && <> <span className="rv-activity-preview"><VisibleText text={firstLine(text)} /></span></>}</summary><pre className="rv-activity-pre"><VisibleText text={text} /></pre></details>;
 }
 
 function Item({ item, critic }: { item: SessionActivityItem; critic: boolean }) {
  const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, folded = foldedText(item, critic);
- if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded /></Stack>;
+ if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded preview={false} /></Stack>;
  switch (item.kind) {
   case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":
-   if (item.role === "user") return <div className="rv-activity-row" data-kind="given">{at}<Long label="Given to the agent" text={item.text} /></div>;
+   if (item.role === "user") return <div className="rv-activity-row" data-kind="given">{at}<Stack gap={2}><Text size="sm"><VisibleText text={promptWords(item.text)} /></Text><Long label={TECHNICAL_DETAIL} text={item.text} folded preview={false} /></Stack></div>;
    return <div className="rv-activity-row" data-kind="message">{at}<div className="rv-activity-body">
     {item.thinking !== undefined && <details className="rv-activity-more rv-activity-thinking"><summary><span className="rv-muted">Thinking</span></summary><pre className="rv-activity-pre"><VisibleText text={item.thinking} /></pre></details>}
-    {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <p key={index} className="rv-activity-text"><VisibleText text={part.text} /></p> : <Long key={index} label={part.label} text={part.text} />)}
+    {item.text !== "" && messageParts(item.text).map((part, index) => part.kind === "prose" ? <p key={index} className="rv-activity-text"><VisibleText text={part.text} /></p> : <Long key={index} label={part.label} text={part.text} folded preview={false} />)}
    </div></div>;
   case "tool": return <div className="rv-activity-row" data-kind="tool" data-status={item.status}>{at}<div className="rv-activity-body">
    <div className="rv-activity-tool"><code><VisibleText text={item.name} /></code> <span className="rv-activity-tool-status">{TOOL_WORDS[item.status]}{item.durationMs === undefined ? "" : ` · ${took(item.durationMs)}`}</span></div>
    <Long label="Arguments" text={item.args} />
    {item.result !== undefined && <Long label={item.status === "failed" ? "Error" : "Result"} text={item.result} />}
   </div></div>;
-  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label="Technical note" text={item.text} folded />
+  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label="Technical note" text={item.text} folded preview={false} />
    : <p className="rv-activity-text"><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></p>}</div>;
  }
 }
