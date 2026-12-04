@@ -436,6 +436,10 @@ it("warns before Start when the project's per-task limit is below the estimate: 
   expect(notice.textContent).toBe(LIMIT_WARNING);
   expect(within(notice).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/app/projects/payments?tab=settings");
   expect(screen.getByRole("button", { name: "Start anyway" })).toBeTruthy();
+  // Inside the box, directly above the Start button, as an amber notice with the limit and the estimate in bold.
+  expect(notice.parentElement!.contains(screen.getByTestId("start-work-text"))).toBe(true);
+  expect(notice.compareDocumentPosition(screen.getByRole("button", { name: "Start anyway" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect([...notice.querySelectorAll("b")].map(bold => bold.textContent)).toEqual(["$1.00", "$3.00"]);
   expect(screen.queryByRole("button", { name: /^Start, up to/ })).toBeNull();
   expect(screen.queryByText("Fits the budget")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Start anyway" }));

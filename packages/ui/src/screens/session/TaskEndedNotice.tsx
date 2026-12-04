@@ -1,9 +1,12 @@
 // A task that stopped or failed says so at the top of its page ("This task stopped" / "This task failed"), with the reason in plain words and what to do next,
 // so a person does not have to scroll to the bottom to find out. Drawn on both views (the live stream and the full task page) from the same facts.
 import { Alert, Code, Group, Stack, Text } from "@mantine/core";
+import { Link, useNavigate } from "react-router";
+import { limitWords, spentWords, taskMoneyValue, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { paths } from "../../paths.js";
 import { plainFailure } from "../../text/failure-words.js";
 import { Button } from "../../design/Button.js";
-import { useTaskRetryEntry } from "./task-slots.js";
+import { useTaskCloseEntry, useTaskRetryEntry } from "./task-slots.js";
 import { taskWords } from "../../text/task-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 
@@ -46,7 +49,41 @@ function nextWords(actions: readonly string[] | undefined, tryAgain: boolean, ch
  return "Start a new task if you still need this done.";
 }
 
-export function TaskEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
+/** What a spending limit stop says: the spend and the limit as served, whether the task made anything, and the project (for "Start again" and "Settings"). */
+export interface LimitStop { spent: string | undefined; limit: string | undefined; made: boolean; project: string | undefined }
+
+/**
+ * The limit stop of a session, when its spending limit stopped it (`stoppedBy: "limit"`, read from Code's typed stop, never from its sentence). The spend reads "about $0.02" (a stopped task passes its limit by what its last call
+ * cost, booked a moment later) and the limit "$0.01", each to the cent as served; a figure that was not served is left out.
+ */
+export function limitStopOf(session: { stoppedBy?: "limit" | "unknown" | undefined; money?: TaskMoneyV1 | undefined; project?: string | undefined }, made: boolean): LimitStop | undefined {
+ if (session.stoppedBy !== "limit") return undefined;
+ const spent = session.money === undefined ? undefined : taskMoneyValue(session.money.spentMicros), limit = session.money === undefined ? undefined : taskMoneyValue(session.money.stop.taskMaximumMicros);
+ const project = session.project === undefined || session.project === "" ? undefined : session.project;
+ return { spent: spent === undefined ? undefined : (/^under/u.test(spentWords(spent)) ? "" : "about ") + spentWords(spent), limit: limit === undefined ? undefined : limitWords(limit), made, project };
+}
+/** "Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit, before making any changes." The last clause is left out once the task changed anything. */
+export const limitStopWords = (stop: LimitStop): string =>
+ "Stopped at this task's spending limit." + (stop.spent === undefined ? "" : " It spent " + stop.spent + (stop.limit === undefined ? "" : " of its " + stop.limit + " limit")) + (stop.made ? "" : stop.spent === undefined ? " It stopped before making any changes" : ", before making any changes") + ".";
+export const RAISE_LIMIT_WORDS = "A project admin, or a company owner or admin, can raise the limit in ";
+
+function LimitStopNotice({ stop }: { stop: LimitStop }) {
+ const close = useTaskCloseEntry(), navigate = useNavigate();
+ return <Alert color="orange" role="status" title="This task stopped" data-testid="task-ended-notice" my="xs">
+  <Text size="sm" data-testid="task-limit-reason">{limitStopWords(stop)}</Text>
+  <Text size="sm" mt={4}>{RAISE_LIMIT_WORDS}{stop.project === undefined ? "Settings" : <Link to={paths.project(stop.project) + "?tab=settings"}>Settings</Link>}.</Text>
+  <Group mt="xs" gap="xs">
+   <Button variant="primary" onClick={() => { void navigate(paths.newSession(stop.project === undefined ? {} : { project: stop.project })); }}>Start again</Button>
+   {close !== undefined && <Button variant="secondary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
+  </Group>
+ </Alert>;
+}
+
+export function TaskEndedNotice({ ending, hasThread, actions, limit }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined }) {
+ return limit !== undefined && ending.kind === "stopped" ? <LimitStopNotice stop={limit} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
+}
+
+function PlainEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
  const failed = ending.kind === "failed", retry = useTaskRetryEntry(), tryAgain = retry !== undefined && actions?.includes("retry") === true;
  const why = ending.reason === undefined ? undefined : plainFailure(taskWords(ending.reason, hasThread));
  return <Alert color={failed ? "red" : "orange"} role="status" title={failed ? "This task failed" : "This task stopped"} data-testid="task-ended-notice" my="xs">

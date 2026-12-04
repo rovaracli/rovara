@@ -257,6 +257,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      </Radio.Group>
      {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
     </Fieldset>}
+    {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
     <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
@@ -271,7 +272,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
-  {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}

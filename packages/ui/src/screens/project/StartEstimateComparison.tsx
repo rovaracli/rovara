@@ -1,3 +1,4 @@
+import { Alert, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { PLANNING_REST_LINE, estimateWords, limitWords, planningEstimateWords, plannedOnly, type PathQuote, type PreviewV2, type QuoteField, type QuoteRange, type RestrictedPathQuote } from "@agentx/contracts/web";
 import { paths } from "../../paths.js";
@@ -43,16 +44,26 @@ export function limitBelowEstimate(quote: PreviewV2, path: "quick" | "full"): Li
  const limitMicros = field.value, upToMicros = option.range.value.highMicros;
  return limitMicros > 0 && limitMicros < upToMicros ? { limitMicros, upToMicros } : undefined;
 }
+/** The warning's pieces, so the box can show the limit and the estimate in bold: "This project's per-task limit is [limit], below this task's estimate (up to [up to]). The task will likely stop early. ... Settings." */
+const limitBelowPieces = (below: LimitBelowEstimate) => ({
+ limit: limitWords(below.limitMicros), upTo: estimateWords(below.upToMicros, below.upToMicros).replace(/^about /u, ""),
+ head: "This project's per-task limit is ", middle: ", below this task's estimate (up to ", tail: "). The task will likely stop early. A project admin, or a company owner or admin, can raise it in ",
+});
 /** The warning in the start box words, before Start: the limit, the estimate, what will probably happen, and who can change it. */
-export const limitBelowEstimateWords = (below: LimitBelowEstimate): string =>
- "This project's per-task limit is " + limitWords(below.limitMicros) + ", below this task's estimate (up to " + estimateWords(below.upToMicros, below.upToMicros).replace(/^about /u, "") + "). The task will likely stop early. A project admin, or a company owner or admin, can raise it in Settings.";
+export const limitBelowEstimateWords = (below: LimitBelowEstimate): string => {
+ const piece = limitBelowPieces(below);
+ return piece.head + piece.limit + piece.middle + piece.upTo + piece.tail + "Settings.";
+};
 export const START_ANYWAY_WORDS = "Start anyway";
-/** The warning, with "Settings" a link for a person who can edit the project's settings (anyone else reads the same words, without the link). */
+/**
+ * The warning, drawn inside the start box directly above Start as an amber notice, the limit and the estimate in bold. "Settings" is a link for a person who can edit the project's settings (anyone else reads the same
+ * words, without the link).
+ */
 export function LimitBelowEstimateNotice({ below, project, canEdit }: { below: LimitBelowEstimate; project: string; canEdit: boolean }) {
- const words = limitBelowEstimateWords(below);
- if (!canEdit) return <p role="status" data-testid="start-limit-warning">{words}</p>;
- const before = words.slice(0, words.length - "Settings.".length);
- return <p role="status" data-testid="start-limit-warning">{before}<Link to={paths.project(project) + "?tab=settings"}>Settings</Link>.</p>;
+ const piece = limitBelowPieces(below);
+ return <Alert color="yellow" variant="light" role="status" p="xs" data-testid="start-limit-warning">
+  <Text size="sm">{piece.head}<b>{piece.limit}</b>{piece.middle}<b>{piece.upTo}</b>{piece.tail}{canEdit ? <Link to={paths.project(project) + "?tab=settings"}>Settings</Link> : "Settings"}.</Text>
+ </Alert>;
 }
 /** What the quote says of the budget when no limit blocks Start: it fits only when the task's limit is not below its estimate (the quote's own `blocked: false` says only that the first hold fits). */
 const budgetWords = (q: PathQuote | RestrictedPathQuote): string => {
