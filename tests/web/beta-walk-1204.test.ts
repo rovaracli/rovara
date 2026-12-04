@@ -468,12 +468,15 @@ describe("a task closed from its card", () => {
 describe("a failed task says it failed, in the row, the card and the header", () => {
  const rowFor = (status: string, workflow: Record<string, unknown>) => workRow(readTask(raw(workflow, status))!, undefined, new Date("2026-12-24T10:00:00.000Z"));
  it("words the row and the card as Failed for a failed task and as Stopped for a stopped one", () => {
-  const failed = rowFor("FAILED", { stage: "IMPLEMENT", state: "BLOCKED" }), stopped = rowFor("RUNNING", { stage: "IMPLEMENT", state: "BLOCKED" });
+  // Walk polish 1204 words a blocked workflow as Blocked (a third word beside Failed and Stopped): a stopped task here is an interrupted one.
+  const failed = rowFor("FAILED", { stage: "IMPLEMENT", state: "BLOCKED" }), stopped = rowFor("INTERRUPTED", { stage: "IMPLEMENT", state: "RUNNING" }), blocked = rowFor("RUNNING", { stage: "IMPLEMENT", state: "BLOCKED" });
   expect(failed).toMatchObject({ group: "stopped", line: "Failed 20d ago" });
   expect(stopped).toMatchObject({ group: "stopped", line: "Stopped 20d ago" });
-  const fresh = (status: string) => workRow(readTask(raw({ stage: "IMPLEMENT", state: "BLOCKED" }, status))!, undefined, new Date("2026-12-04T11:00:00.000Z"));
-  expect(fresh("FAILED")).toMatchObject({ group: "you", need: "Failed", line: "Rovara could not finish this task" });
-  expect(fresh("RUNNING")).toMatchObject({ group: "you", need: "Stopped", line: "Rovara stopped before it finished" });
+  expect(blocked).toMatchObject({ group: "stopped", line: "Blocked 20d ago" });
+  const fresh = (status: string, state = "BLOCKED") => workRow(readTask(raw({ stage: "IMPLEMENT", state }, status))!, undefined, new Date("2026-12-04T11:00:00.000Z"));
+  expect(fresh("FAILED")).toMatchObject({ group: "you", need: "Failed", line: "Open it to see what failed" });
+  expect(fresh("INTERRUPTED", "RUNNING")).toMatchObject({ group: "you", need: "Stopped", line: "Open it to continue or close it" });
+  expect(fresh("RUNNING")).toMatchObject({ group: "you", need: "Blocked" });
  });
  it("gives a failed card the page notice's next step, with no promise of a continue button", () => {
   const row = rowFor("FAILED", { stage: "IMPLEMENT", state: "BLOCKED" });
