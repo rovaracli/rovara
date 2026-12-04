@@ -11,6 +11,8 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 type Tool = Extract<SessionActivityItem, { kind: "tool" }>;
+// Code's real text, from Pi's bash tool (node_modules/@earendil-works/pi-coding-agent dist/core/tools/bash.js: appendStatus(outputText, `Command exited with code ${exitCode}`), outputText "(no output)" when empty),
+// as Code's own tests carry it (tests/unit/worker-command-recorder.test.ts, tests/integration/worker-verification.test.ts). The structured exit_code is stripped from the timeline event, so this text is all Cloud sees.
 const NONE = "(no output)\n\nCommand exited with code 1";
 const run = (command: string, result: string, name = "bash") => ({ name, args: JSON.stringify({ command }), result });
 const tool = (command: string, result: string, name = "bash"): Tool => ({ kind: "tool", operationId: "op-1", sequence: 1, at: "2026-12-04T10:00:00.000Z", toolCallId: "c1", name, status: "failed", args: JSON.stringify({ command }), result });
