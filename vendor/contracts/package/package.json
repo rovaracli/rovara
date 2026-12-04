@@ -1,0 +1,81 @@
+{
+  "name": "@preplabsai/rovara-contracts",
+  "version": "0.1.0",
+  "rovaraCodeSha": "c2fa5d032b21156332f40a864e6100b3f645d30f",
+  "description": "The shared contracts of Rovara Code and Rovara Cloud: the schemas, constants and sentences both read, one module per file, with the Code API package's own contracts under code-api.",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://rovara-dev.github.io/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PrepLabsAI/Rovara-Code.git",
+    "directory": "packages/contracts"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dns-helper": {
+      "types": "./dist/dns-helper.d.ts",
+      "default": "./dist/dns-helper.js"
+    },
+    "./egress-gateway-source": {
+      "types": "./dist/egress-gateway-source.d.ts",
+      "default": "./dist/egress-gateway-source.js"
+    },
+    "./model-helper": {
+      "types": "./dist/model-helper-entry.d.ts",
+      "default": "./dist/model-helper-entry.js"
+    },
+    "./general-fakes-helper": {
+      "types": "./dist/general-fakes-helper-entry.d.ts",
+      "default": "./dist/general-fakes-helper-entry.js"
+    },
+    "./eval-standin-helper": {
+      "types": "./dist/eval-standin-helper-entry.d.ts",
+      "default": "./dist/eval-standin-helper-entry.js"
+    },
+    "./audit-record-v1": {
+      "types": "./dist/audit-record-v1.d.ts",
+      "default": "./dist/audit-record-v1.js"
+    },
+    "./public-suffix": {
+      "types": "./dist/public-suffix.d.ts",
+      "default": "./dist/public-suffix.js"
+    },
+    "./e2e-execution-plan": {
+      "types": "./dist/e2e-execution-plan-entry.d.ts",
+      "default": "./dist/e2e-execution-plan-entry.js"
+    },
+    "./code-api": {
+      "types": "./dist/code-api/index.d.ts",
+      "default": "./dist/code-api/index.js"
+    },
+    "./code-api/errors": {
+      "types": "./dist/code-api/errors.d.ts",
+      "default": "./dist/code-api/errors.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "peerDependencies": {
+    "zod": "^4.6.6",
+    "@aws-crypto/sha256-js": "^5.2.0",
+    "typescript": "^5.9.3"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  }
+}

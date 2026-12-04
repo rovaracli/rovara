@@ -1,0 +1,296 @@
+import { z } from "zod";
+import type { ModelIdentifier } from "./models-node.js";
+/** A gateway model name: legacy Claude/Bedrock names or an exact OpenRouter vendor/model ID. No URL, spaces or separators. */
+export declare const AGENT_MODEL_NAME: RegExp;
+/** The most models one company's list may hold: OpenRouter's live list is several hundred. */
+export declare const OFFERED_AGENT_MODELS_MAX = 512;
+/**
+ * The most bytes the offered list's JSON may take, from the schema's own worst case: one entry is at most about 1.7 KiB (a 160-character model and identity id, two 512-character identity
+ * strings, every optional fact), so 512 entries plus 64 reviewer rows and the envelope fit under this. The readers (broker, CLI) read up to it and a test builds the worst case.
+ */
+export declare const OFFERED_AGENT_MODELS_BODY_MAX_BYTES: number;
+/** The most hosted reviewer models one list may name (a review reserves its whole ceiling up front, so this stays the short curated cap). */
+export declare const REVIEWER_ACCESS_MODELS_MAX = 64;
+/** The most a model's list price may be, in US dollars per million tokens. */
+export declare const OFFERED_PRICE_USD_MAX = 10000;
+/**
+ * DEC 254zzz96 (2): the gateway may say a model's list price (US dollars per million input and output tokens), for display on the company's
+ * step models card only. Optional: a gateway that does not publish prices answers exactly as before. Nothing in the engine chooses or limits by it,
+ * and the broker never stores it (stored-agent-model-choice.ts keeps the names only).
+ */
+export declare const OfferedModelPriceSchema: z.ZodObject<{
+    inputUsdPerMillion: z.ZodNumber;
+    outputUsdPerMillion: z.ZodNumber;
+}, z.core.$strict>;
+/** The model's own limits, from the live OpenRouter list: its context window and its longest answer, in tokens. Code prefers them to its built-in guesses for a model it does not know. */
+export declare const OfferedModelLimitsSchema: z.ZodObject<{
+    contextWindow: z.ZodNumber;
+    maxOutputTokens: z.ZodNumber;
+}, z.core.$strict>;
+/**
+ * Optional facts about a live OpenRouter model (all additive; a gateway that sends none answers exactly as before): `priceKnown: false` in place of `price` (OpenRouter lists no price, as for a router),
+ * `free` (a `:free` model: rate-limited, and the provider may keep prompts), `tested` (one of the models Rovara proved by hand), `limits`.
+ */
+export declare const OfferedAgentModelSchema: z.ZodObject<{
+    model: z.ZodString;
+    price: z.ZodOptional<z.ZodObject<{
+        inputUsdPerMillion: z.ZodNumber;
+        outputUsdPerMillion: z.ZodNumber;
+    }, z.core.$strict>>;
+    identity: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodLiteral<"openrouter">;
+        sourceId: z.ZodString;
+        connectionRevision: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    priceKnown: z.ZodOptional<z.ZodLiteral<false>>;
+    free: z.ZodOptional<z.ZodLiteral<true>>;
+    tested: z.ZodOptional<z.ZodLiteral<true>>;
+    limits: z.ZodOptional<z.ZodObject<{
+        contextWindow: z.ZodNumber;
+        maxOutputTokens: z.ZodNumber;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type OfferedAgentModel = z.infer<typeof OfferedAgentModelSchema>;
+/** What the gateway offers one company's agents. Never empty (a gateway that offers none answers a refusal instead), and a model is listed once. */
+export declare const OfferedAgentModelsSchema: z.ZodObject<{
+    version: z.ZodLiteral<1>;
+    models: z.ZodArray<z.ZodObject<{
+        model: z.ZodString;
+        price: z.ZodOptional<z.ZodObject<{
+            inputUsdPerMillion: z.ZodNumber;
+            outputUsdPerMillion: z.ZodNumber;
+        }, z.core.$strict>>;
+        identity: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodLiteral<"openrouter">;
+            sourceId: z.ZodString;
+            connectionRevision: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        priceKnown: z.ZodOptional<z.ZodLiteral<false>>;
+        free: z.ZodOptional<z.ZodLiteral<true>>;
+        tested: z.ZodOptional<z.ZodLiteral<true>>;
+        limits: z.ZodOptional<z.ZodObject<{
+            contextWindow: z.ZodNumber;
+            maxOutputTokens: z.ZodNumber;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    reviewerAccess: z.ZodOptional<z.ZodObject<{
+        companyId: z.ZodString;
+        companyLimitUsd: z.ZodNumber;
+        models: z.ZodArray<z.ZodObject<{
+            model: z.ZodString;
+            provider: z.ZodString;
+            ownKey: z.ZodOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type OfferedAgentModels = z.infer<typeof OfferedAgentModelsSchema>;
+/** Claude uses its engine name; slash IDs are OpenRouter; OpenAI's own names are a company's OpenAI key; the remaining legacy names are Bedrock IDs. */
+export declare const isClaudeAgentModel: (name: string) => boolean;
+/**
+ * #1389: an OpenAI model by OpenAI's own name (`gpt-5`, `gpt-5.4-mini`, `o4-mini`), which the gateway serves only on a company's own OpenAI key
+ * (its `openai_key` source, through Chat Completions). A Bedrock id is never one: Bedrock names a vendor first (`openai.gpt-oss-120b-1:0`).
+ */
+export declare const isOpenAiAgentModel: (name: string) => boolean;
+/** The model identity Code's model catalog and per-step rule know a gateway name by. */
+export declare function agentModelIdentity(name: string): ModelIdentifier;
+/** The gateway name of a model identity, or undefined when the identity is not one the gateway names (another provider, or a name that is not valid). */
+export declare function agentModelName(model: ModelIdentifier): string | undefined;
+/** What the company's page reads: its per-step model setting, and every model the gateway offers it now (the picker's whole list). */
+export declare const AgentModelPageSchema: z.ZodObject<{
+    state: z.ZodObject<{
+        version: z.ZodLiteral<1>;
+        revision: z.ZodNumber;
+        reviewDefault: z.ZodEnum<{
+            "install-model": "install-model";
+            "different-company": "different-company";
+        }>;
+        runLimit: z.ZodObject<{
+            enforced: z.ZodBoolean;
+        }, z.core.$strict>;
+        install: z.ZodNullable<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        steps: z.ZodArray<z.ZodObject<{
+            stage: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                pull_request: "pull_request";
+                plan_check: "plan_check";
+                understand: "understand";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            setting: z.ZodNullable<z.ZodObject<{
+                model: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                    off: "off";
+                    minimal: "minimal";
+                    low: "low";
+                    medium: "medium";
+                    high: "high";
+                }>>>;
+                fallbackModel: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                differentFrom: z.ZodOptional<z.ZodObject<{
+                    stage: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        pull_request: "pull_request";
+                        plan_check: "plan_check";
+                        understand: "understand";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    level: z.ZodEnum<{
+                        vendor: "vendor";
+                        model: "model";
+                    }>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            effective: z.ZodOptional<z.ZodObject<{
+                model: z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>;
+                thinkingLevel: z.ZodNullable<z.ZodEnum<{
+                    off: "off";
+                    minimal: "minimal";
+                    low: "low";
+                    medium: "medium";
+                    high: "high";
+                    xhigh: "xhigh";
+                }>>;
+                reason: z.ZodEnum<{
+                    COMPANY_LOCK: "COMPANY_LOCK";
+                    PROJECT_CHOICE: "PROJECT_CHOICE";
+                    COMPANY_DEFAULT: "COMPANY_DEFAULT";
+                    BUILTIN_DEFAULT: "BUILTIN_DEFAULT";
+                    PROJECT_SELECTION: "PROJECT_SELECTION";
+                    PROJECT_DEFAULT: "PROJECT_DEFAULT";
+                    PERSONAL_PLAN_DEFAULT: "PERSONAL_PLAN_DEFAULT";
+                    RECIPE_DEFAULT: "RECIPE_DEFAULT";
+                    APPROVED_SAME_MODEL: "APPROVED_SAME_MODEL";
+                    DEFAULT_DIFFERENT_COMPANY: "DEFAULT_DIFFERENT_COMPANY";
+                    INSTALL_MODEL: "INSTALL_MODEL";
+                }>;
+                sameModelAsChecked: z.ZodBoolean;
+                fallback: z.ZodOptional<z.ZodObject<{
+                    stage: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        pull_request: "pull_request";
+                        plan_check: "plan_check";
+                        understand: "understand";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    used: z.ZodString;
+                    wanted: z.ZodNullable<z.ZodString>;
+                    reasonCode: z.ZodEnum<{
+                        POLICY_STALE: "POLICY_STALE";
+                        DRAFT_STALE: "DRAFT_STALE";
+                        MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+                        MODEL_STALE: "MODEL_STALE";
+                        MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+                        MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+                        STAGE_LOCKED: "STAGE_LOCKED";
+                        DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+                        LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+                        NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+                        NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+                        DEFAULT_MODEL_UNAVAILABLE: "DEFAULT_MODEL_UNAVAILABLE";
+                        CHATGPT_PLAN_UNAVAILABLE: "CHATGPT_PLAN_UNAVAILABLE";
+                        MODEL_CALL_REFUSED: "MODEL_CALL_REFUSED";
+                        CONFIGURED_FALLBACK: "CONFIGURED_FALLBACK";
+                    }>;
+                }, z.core.$strict>>;
+                priceUsdPerMillion: z.ZodOptional<z.ZodObject<{
+                    input: z.ZodNumber;
+                    output: z.ZodNumber;
+                    source: z.ZodEnum<{
+                        provider: "provider";
+                        catalog: "catalog";
+                        "built-in": "built-in";
+                    }>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            refusal: z.ZodOptional<z.ZodObject<{
+                code: z.ZodEnum<{
+                    POLICY_STALE: "POLICY_STALE";
+                    DRAFT_STALE: "DRAFT_STALE";
+                    MODEL_NOT_VERIFIED: "MODEL_NOT_VERIFIED";
+                    MODEL_STALE: "MODEL_STALE";
+                    MODEL_FORBIDDEN: "MODEL_FORBIDDEN";
+                    MODEL_NOT_ALLOWED_IN_PROJECT: "MODEL_NOT_ALLOWED_IN_PROJECT";
+                    STAGE_LOCKED: "STAGE_LOCKED";
+                    DIFFERENT_FROM_UNSATISFIABLE: "DIFFERENT_FROM_UNSATISFIABLE";
+                    LOCK_UNSATISFIABLE: "LOCK_UNSATISFIABLE";
+                    NO_VERIFIED_CANDIDATE: "NO_VERIFIED_CANDIDATE";
+                    NEEDS_CONFIRMATION: "NEEDS_CONFIRMATION";
+                    NO_MODEL: "NO_MODEL";
+                }>;
+                words: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        models: z.ZodArray<z.ZodObject<{
+            model: z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>;
+            company: z.ZodString;
+            label: z.ZodString;
+            priced: z.ZodBoolean;
+            priceUsdPerMillion: z.ZodOptional<z.ZodObject<{
+                input: z.ZodNumber;
+                output: z.ZodNumber;
+                source: z.ZodEnum<{
+                    provider: "provider";
+                    catalog: "catalog";
+                    "built-in": "built-in";
+                }>;
+            }, z.core.$strict>>;
+            usable: z.ZodBoolean;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    offered: z.ZodObject<{
+        version: z.ZodLiteral<1>;
+        models: z.ZodArray<z.ZodObject<{
+            model: z.ZodString;
+            price: z.ZodOptional<z.ZodObject<{
+                inputUsdPerMillion: z.ZodNumber;
+                outputUsdPerMillion: z.ZodNumber;
+            }, z.core.$strict>>;
+            identity: z.ZodOptional<z.ZodObject<{
+                provider: z.ZodLiteral<"openrouter">;
+                sourceId: z.ZodString;
+                connectionRevision: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>>;
+            priceKnown: z.ZodOptional<z.ZodLiteral<false>>;
+            free: z.ZodOptional<z.ZodLiteral<true>>;
+            tested: z.ZodOptional<z.ZodLiteral<true>>;
+            limits: z.ZodOptional<z.ZodObject<{
+                contextWindow: z.ZodNumber;
+                maxOutputTokens: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        reviewerAccess: z.ZodOptional<z.ZodObject<{
+            companyId: z.ZodString;
+            companyLimitUsd: z.ZodNumber;
+            models: z.ZodArray<z.ZodObject<{
+                model: z.ZodString;
+                provider: z.ZodString;
+                ownKey: z.ZodOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export type AgentModelPage = z.infer<typeof AgentModelPageSchema>;

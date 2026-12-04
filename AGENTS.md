@@ -13,7 +13,7 @@ feature the app needs that Code's API cannot do yet starts as a Rovara Code issu
 ## Names
 
 - Packages are `@agentx/*` (for example `@agentx/contracts`) except `@rovara/cloud-server` and `@rovara/audit-verifier`.
-- `packages/contracts` still holds schemas of the Code engine it was copied from. Leave them until contracts is trimmed.
+- `packages/contracts` still holds schemas of the Code engine it was copied from. Leave them until contracts is trimmed. The modules that are exactly Code's are one-line shims (`export * from "@preplabsai/rovara-contracts/<name>"`) of Code's package, vendored as an unpacked tree in `vendor/contracts/package/` (never an archive; `docs/contracts-from-code.md`, `npm run contracts:check`). Never edit a shim or the tree: change Code's module, then `npm run contracts:vendor`.
 
 ## Layout
 

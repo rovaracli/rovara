@@ -1,0 +1,361 @@
+// Spec 025 phase 25a: the developer sign-in's shared names and wire shapes. The CLI parses server
+// responses with the non-strict schemas here, so a newer control plane can add fields.
+import { z } from "zod";
+import { CODE_API_VERSION } from "./code-api/index.js";
+import { OrgIdSchema } from "./browser-ids.js";
+import { ProjectRoleSchema } from "./app-projects.js";
+import { EnvironmentNameSchema } from "./environments.js";
+export { normalizeEmail } from "./email.js";
+import { looseCopy } from "./loose.js";
+import { OrgRoleNameSchema } from "./company-scope.js";
+import { DeveloperTaskPolicySchema } from "./project-node.js";
+import { SlackChannelIdSchema, SlackTeamIdSchema, SlackUserIdSchema } from "./slack.js";
+import { WorkspaceStatusSchema } from "./workspace.js";
+/** The Code API's version: one number, defined in @preplabsai/rovara-code-api (version.ts) and kept here under its old name. */
+export const DEVELOPER_API_VERSION = CODE_API_VERSION;
+export const AGENTX_CLI_CLIENT_ID = "agentx-cli";
+export const DEVELOPER_TOKEN_AUDIENCE = "agentx-developer";
+export const DEVELOPER_ACCESS_TOKEN_SECONDS = 3600;
+export const DEVELOPER_SESSION_SECONDS = 7 * 24 * 3600;
+export const DEVELOPER_CODE_SECONDS = 300;
+export const DEVELOPER_AUTH_REQUEST_SECONDS = 600;
+export const SLACK_OIDC_ISSUER = "https://slack.com";
+export { DeveloperSignInMethodSchema } from "./developer-web.js";
+import { ExternalAccountRefSchema, SignInMethodIdSchema, readExternalAccount } from "./outside-account.js";
+const LOOPBACK_REDIRECT = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/callback$/;
+/** FR-001: the only redirect URIs agentx-cli may use. */
+export function isLoopbackRedirectUri(value) {
+    const match = LOOPBACK_REDIRECT.exec(value);
+    return match !== null && Number(match[1]) <= 65_535;
+}
+export function developerIssuer(apiEndpoint) {
+    return `${apiEndpoint.replace(/\/+$/, "")}/v1/auth`;
+}
+/** FR-048: a different major refuses; a newer server minor shows an upgrade notice. */
+export function apiVersionCompatible(server, client) {
+    const parse = (value) => /^(\d+)\.(\d+)$/.exec(value);
+    const s = parse(server);
+    const c = parse(client);
+    if (!s || !c)
+        return { compatible: false, upgradeNotice: true };
+    if (s[1] !== c[1])
+        return { compatible: false, upgradeNotice: true };
+    return { compatible: true, upgradeNotice: Number(s[2]) > Number(c[2]) };
+}
+export const AgentXConfigurationSchema = z.object({
+    env: EnvironmentNameSchema,
+    apiVersion: z.string().regex(/^\d+\.\d+$/),
+    issuer: z.string().url(),
+    authorizationEndpoint: z.string().url(),
+    tokenEndpoint: z.string().url(),
+    revocationEndpoint: z.string().url(),
+    clientId: z.literal(AGENTX_CLI_CLIENT_ID),
+    methods: z.object({
+        slack: z.boolean(),
+        oidc: z.object({ displayName: z.string().min(1).max(40) }).nullable(),
+        /** SAML single sign-on, on installs whose administrator saved and enabled the identity provider's settings; absent from an older server. */
+        saml: z.object({ displayName: z.string().min(1).max(40) }).nullable().optional(),
+        /** The hosted Rovara sign-in, which creates an org on first sign-in; absent from an older server. */
+        cloud: z.object({ displayName: z.string().min(1).max(40) }).nullable().optional(),
+        /** Sign up and sign in with GitHub, on cloud installs that configured a GitHub OAuth app; absent from an older server. */
+        github: z.object({ displayName: z.string().min(1).max(40) }).nullable().optional(),
+    }),
+});
+export const DeveloperTokenResponseSchema = z.object({
+    access_token: z.string().min(1),
+    token_type: z.literal("Bearer"),
+    expires_in: z.number().int().positive(),
+    refresh_token: z.string().regex(/^agxr_[A-Za-z0-9_-]{43}$/),
+});
+export const DeveloperSummarySchema = z.object({
+    id: z.string().regex(/^[a-f0-9]{64}$/),
+    name: z.string().min(1).max(200),
+    provider: SignInMethodIdSchema,
+    /** Legacy alias of `account` for a Slack-linked developer: read with `readExternalAccount`; new code writes `account`. */
+    slackUserId: SlackUserIdSchema.optional(),
+    /** The developer's outside account in the neutral shape (lane P3, item I2). */
+    account: ExternalAccountRefSchema.optional(),
+    email: z.string().email().optional(),
+    /** The developer's role in their org; absent from a control plane that predates it. */
+    orgRole: OrgRoleNameSchema.optional(),
+}).refine((summary) => (summary.account === undefined || summary.slackUserId === undefined) || readExternalAccount(summary) !== undefined, {
+    // The neutral account and the legacy id must name one account: a reader never has to guess which of two was meant (lane P3, review L6).
+    message: "account and slackUserId name different accounts", path: ["account"],
+});
+export { LinkedIdentitySchema, AppMeResponseSchema } from "./developer-web.js";
+import { LinkedIdentitySchema } from "./developer-web.js";
+/** `DELETE /v1/app/me/identities/{provider}`: the sign-in methods still linked after one was removed (Plan 2, Task 8). */
+export const UnlinkIdentityAppResponseSchema = z.object({ identities: z.array(LinkedIdentitySchema) });
+/** `POST /v1/app/me/identities/{provider}`: the sign-in link that adds a method the person removed earlier back to their account (Plan 2, Task 8b). */
+export const StartIdentityLinkAppResponseSchema = z.object({ authorizeUrl: z.string().url().max(2048) });
+/**
+ * F6: a non-strict copy of `DeveloperTaskPolicySchema` (`project.ts`), used only to parse a
+ * project's task policy inside this response. A strict schema embedded here would make an old MCP
+ * server fail the whole `projects()` response (`whoami`, `agentx_list_projects`) as soon as a
+ * newer control plane added one field to the policy, at any nesting level (including inside
+ * `shareMode`). The field list stays defined once, in Task 1's schema.
+ */
+const DeveloperProjectTaskPolicySchema = looseCopy(DeveloperTaskPolicySchema);
+export const DeveloperProjectSchema = z.object({
+    name: z.string().min(1),
+    latestRevision: z.number().int().positive(),
+    access: z.enum(["granted", "channel"]),
+    channels: z.array(z.object({ channelId: SlackChannelIdSchema, name: z.string().optional(), isPrivate: z.boolean().optional() })),
+    // Absent from a 1.0 control plane.
+    tasks: DeveloperProjectTaskPolicySchema.optional(),
+    // Plan 2, Task 21: the caller's role in the project, where it comes from, and who added them (absent for the operator console's grants).
+    // Absent from an older control plane.
+    role: ProjectRoleSchema.optional(),
+    roleSource: z.enum(["grant", "org_role", "channel"]).optional(),
+    addedBy: z.object({ developerId: z.string(), name: z.string() }).optional(),
+});
+export const DeveloperProjectsResponseSchema = z.object({
+    developer: DeveloperSummarySchema,
+    projects: z.array(DeveloperProjectSchema),
+    notices: z.array(z.enum(["slack_unavailable"])),
+});
+/** POST /v1/dev/projects (ruling R55): what the CLI reads of the answer; the rest of the registration is the broker's. */
+export const DeveloperCreateProjectResponseSchema = z.object({
+    duplicate: z.boolean(),
+    project: z.object({ definition: z.object({ name: z.string().min(1), revision: z.number().int().positive() }) }),
+});
+/**
+ * Spec 041: one workspace as a developer may see it. It names what the workspace is and how it is
+ * doing, and nothing about how it runs: no owner key, no instance, no ARN, no manifest.
+ */
+export const DeveloperWorkspaceSchema = z.object({
+    id: z.string().uuid(),
+    projectName: z.string().min(1),
+    projectRevision: z.number().int().positive(),
+    status: WorkspaceStatusSchema,
+    /** True while a coding task holds the workspace, so the page can say "working" rather than "busy". */
+    busy: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+/** The projects the caller may use, each with the workspaces that exist in it, newest first. */
+export const DeveloperWorkspacesResponseSchema = z.object({
+    developer: DeveloperSummarySchema,
+    projects: z.array(DeveloperProjectSchema),
+    workspaces: z.array(DeveloperWorkspaceSchema),
+    notices: z.array(z.enum(["slack_unavailable"])),
+});
+/** The most workspaces one listing returns per project, newest first. */
+export const DEVELOPER_WORKSPACES_PER_PROJECT = 200;
+/** The most channels one channel-members request may name; callers split longer lists. The
+ * DeveloperIdentity function allows twice this many Slack calls per request, so a full batch of
+ * cold channels fits, with room for a second page of members each. */
+export const CHANNEL_MEMBERS_MAX_CHANNELS = 50;
+/** Internal Slack authority context. Receivers recheck the workspace binding before credentials. */
+export const SlackWorkspaceScopeSchema = z.object({
+    companyId: OrgIdSchema,
+    teamId: SlackTeamIdSchema.refine((team) => team.startsWith("T")),
+}).strict();
+export const ChannelMembersRequestSchema = z
+    .object({
+    kind: z.literal("channel-members"), workspace: SlackWorkspaceScopeSchema.optional(),
+    slackUserId: SlackUserIdSchema,
+    channelIds: z.array(SlackChannelIdSchema).max(CHANNEL_MEMBERS_MAX_CHANNELS),
+})
+    .strict();
+/** Internal, fresh identity and membership proof for a task person. It is never an HTTP route. */
+export const TaskPersonProofRequestSchema = z
+    .object({
+    kind: z.literal("task-person-proof"), workspace: SlackWorkspaceScopeSchema.optional(),
+    slackUserId: SlackUserIdSchema,
+    channelIds: z.array(SlackChannelIdSchema).max(CHANNEL_MEMBERS_MAX_CHANNELS),
+})
+    .strict();
+export const TaskPersonProofResponseSchema = z.discriminatedUnion("ok", [
+    z.object({
+        ok: z.literal(true),
+        user: z.object({ id: SlackUserIdSchema, teamId: SlackTeamIdSchema, name: z.string().min(1).max(1024) }).strict(),
+        memberOf: z.array(SlackChannelIdSchema).max(CHANNEL_MEMBERS_MAX_CHANNELS),
+    }).strict(),
+    z.object({ ok: z.literal(false), error: z.enum(["invalid_request", "slack_unavailable", "ineligible"]) }).strict(),
+]);
+const TaskPersonInviteAdmissionSchema = z.object({
+    version: z.literal(1),
+    id: z.string().uuid(),
+    deadlineAt: z.number().int().nonnegative(),
+    remainingMs: z.number().int().min(1).max(12_000),
+    authorityRemainingMs: z.number().int().min(1).max(6_000),
+    slackCallsLimit: z.number().int().min(1).max(100),
+    stateReadsLimit: z.number().int().min(1).max(128),
+}).strict();
+/** Claim-only internal request for the separately deployed invitation endpoint. */
+export const TaskPersonInviteClaimRequestSchema = z.object({
+    kind: z.literal("task-person-invite-claimed"),
+    taskId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    claimDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    admission: TaskPersonInviteAdmissionSchema,
+}).strict().superRefine((value, context) => {
+    if (value.admission.authorityRemainingMs > value.admission.remainingMs) {
+        context.addIssue({ code: "custom", path: ["admission", "authorityRemainingMs"], message: "authority budget cannot exceed request budget" });
+    }
+});
+export const TaskPersonInviteReasonSchema = z.enum([
+    "disabled", "scope_unavailable", "claim_refused", "authorization_refused", "capability_refused",
+    "effect_rejected", "effect_unknown", "transport_unknown", "receipt_conflict",
+]);
+/** Internal result binds any effect outcome to the claim and the endpoint's durable receipt. */
+export const TaskPersonInviteOutcomeSchema = z.object({
+    taskId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    claimDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    admissionId: z.string().uuid(),
+    status: z.enum(["accepted", "failed", "unknown"]),
+    executionReceiptId: z.string().uuid().optional(),
+    reason: TaskPersonInviteReasonSchema.optional(),
+}).strict().superRefine((value, context) => {
+    if (value.status === "accepted" && (value.executionReceiptId === undefined || value.reason !== undefined)) {
+        context.addIssue({ code: "custom", message: "accepted outcomes require a receipt and cannot include a failure reason" });
+    }
+    if (value.status === "failed" && value.reason === undefined) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "failed outcomes require a definite no-effect reason" });
+    }
+    if (value.status === "failed" && value.reason !== undefined
+        && !["disabled", "scope_unavailable", "claim_refused", "authorization_refused", "capability_refused", "effect_rejected", "receipt_conflict"].includes(value.reason)) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "uncertain effects cannot be reported as definite failures" });
+    }
+    if (value.status === "unknown" && value.reason === undefined) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "unknown outcomes require an uncertainty reason" });
+    }
+});
+/** Storage-neutral retained execution receipt shape. No Slack credentials or tokens are permitted. */
+export const TaskPersonInviteExecutionReceiptSchema = z.object({
+    pk: z.string().min(1),
+    sk: z.literal("META"),
+    entityType: z.literal("TASK_PERSON_INVITE_EXECUTION"),
+    executionReceiptId: z.string().uuid(),
+    taskId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    claimDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    actorDeveloperId: z.string().regex(/^[a-f0-9]{64}$/),
+    targetDeveloperId: z.string().regex(/^[a-f0-9]{64}$/),
+    teamId: SlackTeamIdSchema,
+    channelId: SlackChannelIdSchema,
+    slackUserId: SlackUserIdSchema,
+    admissionId: z.string().uuid(),
+    attempt: z.literal(1),
+    status: z.enum(["STARTED", "ACCEPTED", "FAILED", "UNKNOWN"]),
+    startedAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+    reason: TaskPersonInviteReasonSchema.optional(),
+}).strict().superRefine((value, context) => {
+    if (value.status === "STARTED" && value.reason !== undefined) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "started receipts cannot have a result reason" });
+    }
+    if (value.status === "ACCEPTED" && value.reason !== undefined) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "accepted receipts cannot have a failure reason" });
+    }
+    if (value.status === "FAILED" && (value.reason === undefined
+        || ["effect_unknown", "transport_unknown"].includes(value.reason))) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "failed receipts require a definite no-effect reason" });
+    }
+    if (value.status === "UNKNOWN" && value.reason === undefined) {
+        context.addIssue({ code: "custom", path: ["reason"], message: "unknown receipts require an uncertainty reason" });
+    }
+});
+/** Internal complete fresh channel directory for Task People. It is never an HTTP route. */
+export const TaskChannelPeopleRequestSchema = z.object({
+    kind: z.literal("task-channel-people"), workspace: SlackWorkspaceScopeSchema.optional(),
+    channelIds: z.array(SlackChannelIdSchema).min(1).max(CHANNEL_MEMBERS_MAX_CHANNELS),
+}).strict();
+export const TaskChannelPeopleResponseSchema = z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), users: z.array(z.object({ id: SlackUserIdSchema, teamId: SlackTeamIdSchema, name: z.string().min(1).max(80), memberOf: z.array(SlackChannelIdSchema).max(CHANNEL_MEMBERS_MAX_CHANNELS) }).strict()).max(100) }).strict(),
+    z.object({ ok: z.literal(false), error: z.enum(["invalid_request", "slack_unavailable", "capacity_exceeded"]) }).strict(),
+]);
+/** E display admission: a strict, read-only metered envelope over the unchanged proof/list contracts. */
+const TaskPeopleDisplayAdmissionSchema = z.object({
+    version: z.literal(1),
+    deadlineAt: z.number().int().nonnegative(),
+    slackCallsLimit: z.number().int().min(1).max(100),
+}).strict();
+export const TaskPeopleDisplayReadRequestSchema = z.discriminatedUnion("operation", [
+    z.object({
+        kind: z.literal("task-people-display-read"), operation: z.literal("proof"),
+        admission: TaskPeopleDisplayAdmissionSchema,
+        request: TaskPersonProofRequestSchema,
+    }).strict(),
+    z.object({
+        kind: z.literal("task-people-display-read"), operation: z.literal("directory"),
+        admission: TaskPeopleDisplayAdmissionSchema,
+        request: TaskChannelPeopleRequestSchema,
+        remainingNewIdentities: z.number().int().min(0).max(100),
+        knownNativeSlackUserIds: z.array(SlackUserIdSchema).max(100).refine((items) => new Set(items).size === items.length),
+    }).strict(),
+]);
+const TaskPeopleDisplayUsageSchema = z.object({ version: z.literal(1), slackCallsUsed: z.number().int().min(0).max(100) }).strict();
+export const TaskPeopleDisplayReadResponseSchema = z.discriminatedUnion("operation", [
+    z.object({ operation: z.literal("proof"), admission: TaskPeopleDisplayUsageSchema, result: TaskPersonProofResponseSchema }).strict(),
+    z.object({ operation: z.literal("directory"), admission: TaskPeopleDisplayUsageSchema, result: TaskChannelPeopleResponseSchema }).strict(),
+]);
+/** R10: the names and privacy of bound channels, read by DeveloperIdentity with the bot token. */
+export const ChannelInfoRequestSchema = z
+    .object({
+    kind: z.literal("channel-info"), workspace: SlackWorkspaceScopeSchema.optional(),
+    channelIds: z.array(SlackChannelIdSchema).max(CHANNEL_MEMBERS_MAX_CHANNELS),
+})
+    .strict();
+/**
+ * Team record source rows (lane task 7): what Slack says a channel IS, read fresh (never cached) by DeveloperIdentity with the bot token. Unlike `channel-info` it also answers for a DM and a group DM
+ * (ids starting with D), says whether another organisation shares the channel (Slack Connect), and only answers for the team the bot token belongs to. `{ ok: true }` without a channel: Slack does not know it.
+ */
+export const ChannelClassRequestSchema = z.object({ kind: z.literal("channel-class"), teamId: SlackTeamIdSchema, channelId: z.string().regex(/^[CGD][A-Z0-9]{2,31}$/) }).strict();
+/**
+ * Team record source pickers (lane task 10): the channels the bot can see, one page of `conversations.list` at a time, read fresh with the same bot token. Only for the team the bot token belongs to.
+ * Public channels only: private channels (their names would reach people who are not in them), direct messages and group messages are never listed; they are added by typing the ID. `private` stays in the type so a reply
+ * that carries one can be read and dropped on the broker side. `joined` says whether the bot is in the
+ * channel (`is_member`; missing is not joined). `cursor` is Slack's own, passed back as Slack gave it.
+ * `missing_scope`: the Slack app was installed without the scopes that listing needs (the broker says so in one fixed sentence).
+ */
+export const ChannelListRequestSchema = z.object({
+    kind: z.literal("channel-list"), teamId: SlackTeamIdSchema, cursor: z.string().regex(/^[A-Za-z0-9+/=_%.-]{1,300}$/).optional(),
+}).strict();
+/**
+ * Team record source pickers (lane task 11): "your private channels". One Slack user's private channels that the bot is also in: `users.conversations` with `user` and `types=private_channel` (with a bot token Slack returns
+ * only the private channels the bot shares with that user). The user id is the editor's own linked Slack id, chosen by the broker from its sign-in store, never from a request. Only for the install's own team. The reply is a
+ * `ChannelListResponse` whose entries are private channels only. A Slack user who is not in this workspace has no channels here (an empty list).
+ */
+export const MemberChannelsRequestSchema = z.object({
+    kind: z.literal("member-channels"), teamId: SlackTeamIdSchema, userId: SlackUserIdSchema, cursor: z.string().regex(/^[A-Za-z0-9+/=_%.-]{1,300}$/).optional(),
+}).strict();
+/** Spec 025 A12: the broker asks DeveloperIdentity which Slack user owns a verified email (FR-012's lookup). */
+export const SlackUserByEmailRequestSchema = z.object({ kind: z.literal("slack-user-by-email"), workspace: SlackWorkspaceScopeSchema.optional(), email: z.string().email().max(254) }).strict();
+/** Spec 025 A13: the health route's Slack token check (auth.test), through DeveloperIdentity. */
+export const SlackAuthCheckRequestSchema = z.object({ kind: z.literal("slack-auth-check"), workspace: SlackWorkspaceScopeSchema.optional() }).strict();
+/** Spec 025 E9 (Q3): an admin ends every sign-in session a developer has; they may sign in again. */
+export const EndDeveloperSessionsRequestSchema = z.object({ kind: z.literal("end-developer-sessions"), developerId: z.string().regex(/^[a-f0-9]{64}$/), at: z.string().datetime() }).strict();
+/**
+ * ERASE-NAME-1: a person's erase clears the name their sign-in record holds (the broker has no write on that table, so it asks DeveloperIdentity). The record then holds the placeholder name, and a later sign-in
+ * leaves it alone. Not found is an answer (the person never signed in).
+ */
+export const EraseDeveloperNameRequestSchema = z.object({ kind: z.literal("erase-developer-name"), developerId: z.string().regex(/^[a-f0-9]{64}$/), at: z.string().datetime() }).strict();
+/**
+ * The sign-in methods a person may unlink from their account (Plan 2, Task 8): the two that cloud installs link by verified email, and Slack, which a signed-in web user links
+ * to their own account by signing in with Slack (owner decision, 2026-11-05).
+ */
+export const UnlinkableSignInMethodSchema = z.enum(["cloud", "github", "slack"]);
+/** The id of a sign-in session (a UUID), which the broker names from the verified token. */
+const SessionIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+/**
+ * Plan 2, Task 8 and 8b: unlinks one sign-in method from the caller's own developer, through DeveloperIdentity (the broker may not write
+ * the sign-in table). `developerId` and `sessionId` are the caller's verified token's, never body values of the public route. The session
+ * is what proves the person signed in freshly with a method that is not the one being removed.
+ */
+export const UnlinkIdentityRequestSchema = z.object({ kind: z.literal("unlink-identity"), developerId: z.string().regex(/^[a-f0-9]{64}$/), sessionId: SessionIdSchema, provider: UnlinkableSignInMethodSchema }).strict();
+/**
+ * Plan 2, Task 8b: starts adding a sign-in method the person removed earlier back to their own account. It is made under a fresh session
+ * of the caller, which must be fresh again when the person finishes at the provider. The result is the sign-in link to open.
+ */
+export const StartIdentityLinkRequestSchema = z.object({
+    kind: z.literal("start-identity-link"), developerId: z.string().regex(/^[a-f0-9]{64}$/), sessionId: SessionIdSchema, provider: UnlinkableSignInMethodSchema,
+    /** The web app started it, from a live browser session: the link then has to be finished in the browser that holds that session. The Slack link is made only this way. */
+    browser: z.literal(true).optional(),
+    /** UX1: where a browser link of GitHub sends the person back (the account menu, or the onboarding step it was started from). Fixed choices only. */
+    returnTo: z.enum(["/app", "/app/onboard", "/app/admin/connections"]).optional(),
+}).strict();
+/** Spec 025 E12 (Q8): a public channel of the environment's team, by its name. */
+export const ChannelByNameRequestSchema = z.object({ kind: z.literal("channel-by-name"), workspace: SlackWorkspaceScopeSchema.optional(), name: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/) }).strict();

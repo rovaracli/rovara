@@ -1,2 +1,2 @@
-/** The broker-minted confirmation ticket shape, shared by its issuer and browser link validation. */
-export const TICKET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+// Imported from Rovara Code, not copied: this module is Code's, from the vendored contracts package (docs/contracts-from-code.md). Do not edit it here.
+export * from "@preplabsai/rovara-contracts/confirmation";

@@ -1,0 +1,109 @@
+import { z } from "zod";
+import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
+/**
+ * Plan quality findings: what the broker's plan self-check says is wrong, or missing, in a coding plan that parsed.
+ * A finding is fixed codes and IDs only; both of its sentences are built here from fixed text and those IDs, so model
+ * text (a label, a command, an expected value) can never reach Slack or the next planner prompt through a finding.
+ */
+export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "plan-too-big"];
+export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
+/** The forms of command `check-command-lint` knows. */
+export declare const PLAN_QUALITY_LINTS: readonly ["grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "script-escaped-quote", "exit-ignores-match", "quoted-literal"];
+export type PlanQualityLint = (typeof PLAN_QUALITY_LINTS)[number];
+/** Why a target cannot run application scenarios, as the planning context names it (anything else reads as `runtime-unavailable`). */
+export declare const PLAN_QUALITY_TARGET_REASONS: readonly ["runtime-unavailable", "no-launch-recipe", "needs-project-contract", "runtime-not-ready", "no-source-identity", "no-account-definition", "not-offered", "no-browser-runner"];
+export type PlanQualityTargetReason = (typeof PLAN_QUALITY_TARGET_REASONS)[number];
+export declare const PlanQualityFindingSchema: z.ZodObject<{
+    code: z.ZodEnum<{
+        "mock-missing-for-target": "mock-missing-for-target";
+        "real-component-mocked": "real-component-mocked";
+        "agent-budget-exceeded": "agent-budget-exceeded";
+        "hidden-assertion-missing": "hidden-assertion-missing";
+        "checks-waived": "checks-waived";
+        "claim-not-covered": "claim-not-covered";
+        "claim-static-only": "claim-static-only";
+        "e2e-kind-unavailable": "e2e-kind-unavailable";
+        "e2e-target-unavailable": "e2e-target-unavailable";
+        "check-command-lint": "check-command-lint";
+        "check-broken-on-base": "check-broken-on-base";
+        "check-base-mismatch": "check-base-mismatch";
+        "scenario-base-mismatch": "scenario-base-mismatch";
+        "plan-too-big": "plan-too-big";
+    }>;
+    revisable: z.ZodBoolean;
+    scenarioIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    targetIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    checkIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    fixtureIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    kinds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    lint: z.ZodOptional<z.ZodEnum<{
+        "grep-files-without-match-count": "grep-files-without-match-count";
+        "grep-files-without-match": "grep-files-without-match";
+        "grep-count-absence": "grep-count-absence";
+        "grep-absence": "grep-absence";
+        "grep-invert-match": "grep-invert-match";
+        "grep-count": "grep-count";
+        "wc-line-count": "wc-line-count";
+        "git-worktree-state": "git-worktree-state";
+        "script-escaped-quote": "script-escaped-quote";
+        "exit-ignores-match": "exit-ignores-match";
+        "quoted-literal": "quoted-literal";
+    }>>;
+    limit: z.ZodOptional<z.ZodNumber>;
+    count: z.ZodOptional<z.ZodNumber>;
+    targetReason: z.ZodOptional<z.ZodEnum<{
+        "needs-project-contract": "needs-project-contract";
+        "runtime-unavailable": "runtime-unavailable";
+        "no-launch-recipe": "no-launch-recipe";
+        "runtime-not-ready": "runtime-not-ready";
+        "no-source-identity": "no-source-identity";
+        "no-account-definition": "no-account-definition";
+        "not-offered": "not-offered";
+        "no-browser-runner": "no-browser-runner";
+    }>>;
+    steps: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        scenarioId: z.ZodString;
+        assertionKind: z.ZodEnum<{
+            file: "file";
+            text: "text";
+            state: "state";
+            json: "json";
+            visible: "visible";
+            csv: "csv";
+            "http-status": "http-status";
+        }>;
+        stepIndex: z.ZodOptional<z.ZodNumber>;
+        expected: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
+    ownerSentence: z.ZodString;
+    plannerLine: z.ZodString;
+}, z.core.$strict>;
+export type PlanQualityFinding = z.infer<typeof PlanQualityFindingSchema>;
+export type PlanQualityFindingInput = {
+    code: PlanQualityCode;
+    scenarioIds?: readonly string[];
+    targetIds?: readonly string[];
+    claimIds?: readonly string[];
+    checkIds?: readonly string[];
+    fixtureIds?: readonly string[];
+    kinds?: readonly string[];
+    lint?: PlanQualityLint;
+    limit?: number;
+    count?: number;
+    targetReason?: PlanQualityTargetReason;
+    /** `check-base-mismatch` only, and only in the planner's line (never stored as a member): what each check gave on the unchanged code, so the planner can tell which of its two statements is wrong. */
+    observed?: Readonly<Record<string, "passed" | "failed">>;
+    steps?: ReadonlyArray<{
+        scenarioId: string;
+        assertionKind: (typeof E2E_DISPLAY_ASSERTION_KINDS)[number];
+        stepIndex?: number;
+        expected?: string;
+    }>;
+};
+/** The reason string the planning context gives, as one this module has a sentence for. */
+export declare function planQualityTargetReason(reason: string | undefined): PlanQualityTargetReason;
+/** A finding for the given code and IDs, with its two sentences. */
+export declare function planQualityFinding(input: PlanQualityFindingInput): PlanQualityFinding;
+/** The findings the planner can fix by writing the plan again. */
+export declare function revisablePlanQualityFindings(findings: readonly PlanQualityFinding[]): PlanQualityFinding[];
