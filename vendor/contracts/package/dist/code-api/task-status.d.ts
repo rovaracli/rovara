@@ -1,6 +1,6 @@
 import { z } from "zod";
 /** The states the status serves today (a newer Code may add one: read `state` as a string). */
-export declare const TASK_STATUS_STATES: readonly ["understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run"];
+export declare const TASK_STATUS_STATES: readonly ["understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed", "finished_run", "queued"];
 export type TaskStatusState = (typeof TASK_STATUS_STATES)[number];
 /** The one human word of each state. `needs_you` and `failed` are followed by ": <reason>" (`taskStatusText`). */
 export declare const TASK_STATUS_WORDS: Readonly<Record<TaskStatusState, string>>;

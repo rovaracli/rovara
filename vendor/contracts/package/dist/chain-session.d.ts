@@ -322,6 +322,7 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
                 merged: "merged";
+                queued: "queued";
                 checking: "checking";
                 planning: "planning";
                 closed: "closed";
@@ -2178,6 +2179,14 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
         client: z.ZodString;
         shared: z.ZodBoolean;
         closing: z.ZodOptional<z.ZodBoolean>;
+        queue: z.ZodOptional<z.ZodObject<{
+            position: z.ZodNumber;
+            aheadOf: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>>;
+        queuedStart: z.ZodOptional<z.ZodObject<{
+            queuedAt: z.ZodString;
+        }, z.core.$strict>>;
+        queueStopped: z.ZodOptional<z.ZodString>;
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
         events: z.ZodArray<z.ZodObject<{
@@ -4020,7 +4029,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -5589,6 +5598,18 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
         closing?: boolean | undefined;
+        queue?: ({
+            position: number;
+            aheadOf: string[];
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        queuedStart?: ({
+            queuedAt: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        queueStopped?: string | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;
@@ -6674,7 +6695,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -8243,6 +8264,18 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
         closing?: boolean | undefined;
+        queue?: ({
+            position: number;
+            aheadOf: string[];
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        queuedStart?: ({
+            queuedAt: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        queueStopped?: string | undefined;
         summary?: string | undefined;
         changedFiles?: ({
             repository: string;

@@ -262,6 +262,7 @@ export declare const AgentSessionRecordSchema: z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
                 merged: "merged";
+                queued: "queued";
                 checking: "checking";
                 planning: "planning";
                 closed: "closed";

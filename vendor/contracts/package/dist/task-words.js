@@ -77,6 +77,7 @@ export const REASON_WORDS = {
 };
 /** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
 export const STATUS_LINES = {
+    queued: { reason: "starts when one of your tasks finishes", next: "Nothing to do: it starts by itself. You can cancel it any time.", nextOthers: "Waiting for a place to free up for the task owner." },
     merged: { next: "Nothing; this task is complete." },
     answered: { reason: "Answered: no code change was needed", next: "Nothing; no code change was needed." },
     prepareFailed: { reason: "the repository could not be prepared for the task", next: "Close the task and start it again." },
@@ -205,6 +206,14 @@ export const GROWTH_WORDS = {
     nextDayLimit: "Wait for the company's daily limit to reset, or ask an owner to raise it, or close the task.",
     nextNoReviewer: "Merge it on the code host after your own review, or close the task.",
 };
+/** "1st", "2nd", "3rd", "11th": a place in line, in words. */
+export function placeInLine(position) {
+    const rest = position % 100;
+    const suffix = rest >= 11 && rest <= 13 ? "th" : (["th", "st", "nd", "rd"][position % 10] ?? "th");
+    return `${String(position)}${suffix}`;
+}
+/** What a queued task says it waits for, with its place in line: "starts when one of your tasks finishes (2nd in line)". */
+export const queuedReasonWords = (position) => `${STATUS_LINES.queued.reason} (${placeInLine(position)} in line)`;
 /** The one sentence a card refusal for the spend that could not be read says: the reason, then what happens next. Served by every surface that refuses on it (the decision card and, from F2-B, the task standing). */
 export const spendUnreadableWords = () => `${STATUS_LINES.spendUnreadable.reason}, so it cannot start more work on this task. ${STATUS_LINES.spendUnreadable.next}`;
 /** "<sentence> (round 2 of 3)". */
@@ -233,6 +242,8 @@ export const TASK_STATUS_STATES = [
     "understanding", "planning", "reviewing_design", "building", "checking", "needs_you", "paused_budget", "ready_to_merge", "merged", "closed", "failed",
     // Review I4: a task with no workflow whose run finished waits for its owner's next request; that is not a block, so it is not "Needs you".
     "finished_run",
+    // A task made while every one of its person's open-task places was taken: it waits in line, holds nothing and spends nothing, and starts by itself when a place frees. It is followed by ": <reason>" (`taskStatusText`).
+    "queued",
 ];
 /** The one human word of each legacy state. `needs_you` and `failed` are followed by ": <reason>" (`taskStatusText`). The `failed` word is legacy: the pill never says it. */
 export const TASK_STATUS_WORDS = {
@@ -248,6 +259,7 @@ export const TASK_STATUS_WORDS = {
     closed: "Closed",
     failed: "Failed",
     finished_run: "Finished its run",
+    queued: "Queued",
 };
 // ---- the actions (moved from `task-actions.ts`: one place)
 /**
