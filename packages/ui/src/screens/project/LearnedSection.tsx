@@ -1,7 +1,7 @@
 // The lesson pieces of the How we work page: the learning mode, a lesson card and its lists, the code-area browser and the open retire requests. rules-lessons-read/LearningBand.tsx lays them out as the "What Rovara has learned here" band.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Alert, Badge, ColorSwatch, Fieldset, Group, Paper, Radio, Stack, Text, Title } from "@mantine/core";
+import { Alert, Stack, Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { LessonRetireReason } from "@agentx/contracts/code-contract-v0";
 import { ApiError } from "../../api/errors.js";
@@ -10,11 +10,13 @@ import {
  INBOX_KEY, MODES, REJECT_REASONS, RETIRED_STATUS, RETIRE_REASONS, citationWords, expiryWords, fromWords, learnedKey, lessonsOff, modeLabel, notServed, reasonWords, stageWords, usageWords,
  relationWords, useLearnedApi, useLessonMode, useLessonPages, useRetireRequests, type LessonItem, type LessonList, type LessonMode,
 } from "../../api/learned.js";
-import { becameWords } from "../../api/graduation.js";
+import { becameWords, type GraduationCard } from "../../api/graduation.js";
 import { paths } from "../../paths.js";
 import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
 import { BothPlaces } from "./lessons/BothPlaces.js";
+import { GraduationCardView } from "./lessons/GraduationCardView.js";
+import { useBandState, useWeekRead } from "./lessons/band-state.js";
 import { RelativeTime } from "../../design/RelativeTime.js";
 import { Select } from "../../design/Select.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -42,26 +44,31 @@ export function ModeRow({ project }: { project: string }) {
   catch (failure) { setError(failureWords(failure, "Couldn't change the mode. Reload to check where it stands.")); }
   finally { setBusy(false); }
  }
- const locked = mode.lockedByCompany && <Text size="sm" data-testid="company-locked"><Badge variant="light" color="gray" size="sm" mr={6}>Company locked</Badge>The company's setting keeps this project at {modeLabel(mode.effective)}.</Text>;
- if (!mode.canChange) return <Stack gap="xs" data-testid="learning-mode"><Text><b>Learning: {modeLabel(mode.effective)}.</b> {MODES.find(entry => entry.value === mode.effective)?.hint}</Text>{locked}<Text size="sm" c="dimmed">Only an admin of this project, or an owner or admin of the company, can change it.</Text></Stack>;
- return <Fieldset legend="Learning" variant="unstyled" p={0} m={0} data-testid="learning-mode" disabled={busy || frozen}>
-  <Stack gap="xs">
-   <Radio.Group name={"learning-mode-" + project} value={mode.mode} onChange={value => { const next = MODES.find(entry => entry.value === value);if (next !== undefined) void change(next.value); }}>
-    <Group gap="md">{MODES.map(entry => <Radio key={entry.value} value={entry.value} label={entry.label} />)}</Group>
-   </Radio.Group>
-   <Text size="sm" c="dimmed" aria-live="polite">{MODES.find(entry => entry.value === mode.mode)?.hint}</Text>
-   {locked}
-   {error !== undefined && <Text role="alert" size="sm" c="red"><VisibleText text={error} /></Text>}
-  </Stack>
- </Fieldset>;
+ const hint = MODES.find(entry => entry.value === (mode.canChange ? mode.mode : mode.effective))?.hint;
+ const locked = mode.lockedByCompany && <p className="hww-quiet hww-limit" data-testid="company-locked">Company limit: the company's setting keeps this project at {modeLabel(mode.effective)}. <Link to="/app/admin/ai-spending">Admin</Link></p>;
+ if (!mode.canChange) return <div className="hww-mode" data-testid="learning-mode"><p><b>Learning: {modeLabel(mode.effective)}.</b> <span className="hww-quiet">{hint}</span></p>{locked}<p className="hww-quiet">Only an admin of this project, or an owner or admin of the company, can change it.</p></div>;
+ return <fieldset className="hww-mode" data-testid="learning-mode" disabled={busy || frozen}>
+  <legend>Learning</legend>
+  <div className="hww-seg">{MODES.map(entry => <label key={entry.value}><input type="radio" name={"learning-mode-" + project} value={entry.value} checked={mode.mode === entry.value} onChange={() => { void change(entry.value); }} /><span>{entry.label}</span></label>)}</div>
+  <p className="hww-quiet hww-hint-line" aria-live="polite">{hint}</p>
+  {locked}
+  {error !== undefined && <p role="alert" className="hww-quiet hww-bad"><VisibleText text={error} /></p>}
+ </fieldset>;
 }
 
 type Action = { kind: "idle" } | { kind: "retiring"; reason: string } | { kind: "dropping"; reason: string } | { kind: "busy" } | { kind: "done"; text: string } | { kind: "error"; text: string };
+/** The first sentence of a longer note: the card shows it as one small line; the whole note is under Details. */
+const shortExpiry = (text: string) => text.replace(/ if nobody decides$/u, "");
+const firstSentence = (text: string) => text.split(/(?<=\.) /u)[0] ?? text;
 
-/** One lesson in a list: its text, where it came from, Code's counts, and what this person may do with it. */
+/**
+ * One lesson as a compact card: its title, the rule in a sentence or two, one row of chips (the step and the repositories), one line of facts, and what this person may do with it.
+ * Everything else (the full lesson, where it came from in the code, why it needs a look) is under one "Details" fold. Code still says who may keep, drop or retire.
+ */
 export function LearnedLesson({ project, lesson, list }: { project: string; lesson: LessonItem; list: LessonList }) {
  const api = useLearnedApi(), query = useQueryClient(), announce = useAnnounce(), [action, setAction] = useState<Action>({ kind: "idle" }), [now] = useState(() => Date.now());
  const fresh = useContext(FreshLessons).has(lesson.id), from = fromWords(lesson), expiry = list === "proposed" ? expiryWords(lesson.expiresAt, now) : undefined;
+ const week = useWeekRead(project), band = useBandState(), permanent = list === "approved" && week.card?.lessonId === lesson.id ? week.card : undefined;
  /** Sends one write once; what it came to is said in words (`write` answers them). */
  async function run(write: () => Promise<string>) {
   setAction({ kind: "busy" });
@@ -69,41 +76,59 @@ export function LearnedLesson({ project, lesson, list }: { project: string; less
   try { const text = await write();setAction({ kind: "done", text });announce(`${lesson.title}: ${text}`);void query.invalidateQueries({ queryKey: learnedKey(project) });void query.invalidateQueries({ queryKey: INBOX_KEY }); }
   catch (failure) { setAction({ kind: "error", text: failureWords(failure, "That didn't go through. Reload to check where it stands.") }); }
  }
- const busy = action.kind === "busy";
- const actions = action.kind === "done" ? <Text role="status" size="sm" c="dimmed">{action.text}</Text>
-  : action.kind === "retiring" ? <Stack gap="xs">
+ const busy = action.kind === "busy", relations = list === "proposed" ? relationWords(lesson, () => undefined) : [];
+ const needsMore = lesson.needs !== undefined && lesson.needs.required === 2 && list === "proposed" ? (lesson.needs.have === 1 ? "One person kept it; needs one more" : "Needs two people to keep it") : undefined;
+ const warnings = [...relations.map(firstSentence), ...(needsMore === undefined ? [] : [needsMore]), ...(expiry?.soon === true ? [shortExpiry(expiry.text)] : [])];
+ const facts = list === "retired" ? (lesson.became !== undefined ? [becameWords(lesson.became.kind)] : [`${RETIRED_STATUS[lesson.status] ?? "No longer used"}${reasonWords(lesson.rejectedReason) === undefined ? "" : `: ${reasonWords(lesson.rejectedReason)!.toLowerCase()}`}`])
+  : list === "proposed" ? [...(from === undefined ? [] : [from]), ...(lesson.supportTasks > 0 ? [`Learned from ${lesson.supportTasks === 1 ? "1 task" : `${String(lesson.supportTasks)} tasks`}`] : []), ...(lesson.trial === "trial" ? ["On trial"] : []), ...(expiry !== undefined && !expiry.soon ? [shortExpiry(expiry.text)] : [])]
+  : [usageWords(lesson), ...(lesson.trial === "trial" ? ["On trial"] : [])];
+ const corrected = list === "proposed" && lesson.supportTasks > 0 ? `Rovara was corrected on this ${lesson.supportTasks === 1 ? "once" : `${lesson.supportTasks} times`}.` : undefined;
+ const hasDetails = list === "proposed" || (lesson.body !== "" && lesson.body !== lesson.description) || corrected !== undefined || relations.length > 0 || lesson.citations.length > 0 || (lesson.canApprove && lesson.contradicts !== undefined);
+ const actions = action.kind === "done" ? <p role="status" className="hww-quiet">{action.text}</p>
+  : action.kind === "retiring" ? <div className="hww-form">
    <Select label={`Why retire "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={RETIRE_REASONS} onValueChange={reason => setAction({ kind: "retiring", reason })} />
-   <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = RETIRE_REASONS.find(entry => entry.value === action.reason)?.value as LessonRetireReason;void run(async () => { await api.retire(project, lesson.id, reason);return "Retired. Rovara no longer gives it to tasks."; }); }}>Retire lesson</Button>
-   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></Stack>
-  : action.kind === "dropping" ? <Stack gap="xs">
+   <div className="hww-act"><Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button>
+   <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = RETIRE_REASONS.find(entry => entry.value === action.reason)?.value as LessonRetireReason;void run(async () => { await api.retire(project, lesson.id, reason);return "Retired. Rovara no longer gives it to tasks."; }); }}>Retire lesson</Button></div></div>
+  : action.kind === "dropping" ? <div className="hww-form">
    <Select label={`Why drop "${lesson.title}"`} value={action.reason} placeholder="Choose a reason" options={REJECT_REASONS} onValueChange={reason => setAction({ kind: "dropping", reason })} />
-   <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = REJECT_REASONS.find(entry => entry.value === action.reason)!.value;void run(async () => { await api.drop(project, lesson.id, lesson.version, reason);return "Dropped."; }); }}>Drop lesson</Button>
-   <Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button></Stack>
-  : <Group gap="xs">
-   {list === "proposed" && lesson.canApprove && <Button busy={busy} aria-label={`Keep: ${lesson.title}`} onClick={() => { void run(async () => (await api.keep(project, lesson.id, lesson.version)).status === "pending" ? "Kept. It waits for one more person before Rovara uses it." : "Kept. Rovara uses it in tasks from now on."); }}>Keep</Button>}
-   {list === "proposed" && lesson.canReject && <Button variant="quiet" disabled={busy} aria-label={`Drop: ${lesson.title}`} onClick={() => setAction({ kind: "dropping", reason: "" })}>Drop</Button>}
+   <div className="hww-act"><Button variant="quiet" onClick={() => setAction({ kind: "idle" })}>Cancel</Button>
+   <Button variant="danger" disabled={action.reason === ""} onClick={() => { const reason = REJECT_REASONS.find(entry => entry.value === action.reason)!.value;void run(async () => { await api.drop(project, lesson.id, lesson.version, reason);return "Dropped."; }); }}>Drop lesson</Button></div></div>
+  : <div className="hww-act">
+   {permanent !== undefined && <Button variant="quiet" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent?</Button>}
    {list === "approved" && lesson.canRetire && <Button variant="quiet" disabled={busy} aria-label={`Retire: ${lesson.title}`} onClick={() => setAction({ kind: "retiring", reason: "" })}>Retire</Button>}
    {list === "approved" && !lesson.canRetire && <Button variant="quiet" busy={busy} aria-label={`Ask to retire: ${lesson.title}`} onClick={() => { void run(async () => { await api.askRetire(project, lesson.id);return "Asked. The people who decide lessons will see your request."; }); }}>Ask to retire</Button>}
-  </Group>;
- return <li><Paper component="article" withBorder p="md" radius="md" aria-labelledby={"learned-" + lesson.id} data-lesson-id={lesson.id}><Stack gap="xs">
-  <Group gap="xs" align="baseline"><Title order={3} size="h5" id={"learned-" + lesson.id}><VisibleText text={lesson.title} /></Title>{fresh && <Badge variant="light" size="sm" leftSection={<svg viewBox="0 0 16 16" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>}>New</Badge>}{from !== undefined && <Badge variant="light" size="sm" color={lesson.from.some(person => person.you === true) ? "blue" : "gray"} tt="none">{from}</Badge>}</Group>
-  {(lesson.stages.length > 0 || lesson.scope.repos.length > 0) && <Group gap={4} aria-label="Where it applies">{lesson.stages.map(stage => <Badge key={stage} variant="light" size="sm" tt="none">{stageWords(stage)}</Badge>)}{lesson.scope.repos.map(name => <Badge key={name} variant="default" size="sm" tt="none"><VisibleText text={name} /></Badge>)}</Group>}
-  {lesson.description !== "" && <Text size="sm"><VisibleText text={lesson.description} /></Text>}
-  {lesson.body !== "" && lesson.body !== lesson.description && <details><summary>The full lesson</summary><Text size="sm" mt="xs"><VisibleText text={lesson.body} /></Text></details>}
-  <Stack component="ul" gap={2} p={0} m={0} style={{ listStyle: "none" }}>
-   {list === "retired" && lesson.became !== undefined ? <Text component="li" size="sm" data-testid="lesson-became">{becameWords(lesson.became.kind)}{lesson.became.at > 0 && <> <Text span size="sm" c="dimmed"><RelativeTime at={new Date(lesson.became.at).toISOString()} /></Text></>}</Text>
-    : list === "retired" ? <Text component="li" size="sm">{RETIRED_STATUS[lesson.status] ?? "No longer used"}{reasonWords(lesson.rejectedReason) === undefined ? "" : `: ${reasonWords(lesson.rejectedReason)!.toLowerCase()}`}</Text> : <Text component="li" size="sm">{usageWords(lesson)}</Text>}
-   {list === "proposed" && lesson.supportTasks > 0 && <Text component="li" size="sm" c="dimmed">Rovara was corrected on this {lesson.supportTasks === 1 ? "once" : `${lesson.supportTasks} times`}.</Text>}
-   {lesson.trial === "trial" && <Text component="li" size="sm">On trial</Text>}
-   {lesson.needs !== undefined && lesson.needs.required === 2 && list === "proposed" && <Text component="li" size="sm">{lesson.needs.have === 1 ? "One person kept it; needs one more" : "Needs two people to keep it"}</Text>}
-   {lesson.citations.slice(0, 3).map((one, index) => { const words = citationWords(one); return <Text component="li" size="sm" key={index}>{words.href === undefined ? <span className="mono"><VisibleText text={words.text} /></span> : <a href={words.href} target="_blank" rel="noreferrer">{words.text}</a>}</Text>; })}
-  </Stack>
-  {list === "proposed" && relationWords(lesson, () => undefined).map(words => <Text key={words} size="sm" c="dimmed"><VisibleText text={words} /></Text>)}
-  {expiry !== undefined && <Group gap={6} wrap="nowrap">{expiry.soon && <ColorSwatch size={8} color="var(--rv-status-needs-you)" aria-hidden="true" />}<Text size="sm" {...(expiry.soon ? { fw: 600 } : { c: "dimmed" })}>{expiry.text}</Text></Group>}
+   {list === "proposed" && lesson.canReject && <Button variant="secondary" disabled={busy} aria-label={`Drop: ${lesson.title}`} onClick={() => setAction({ kind: "dropping", reason: "" })}>Drop</Button>}
+   {list === "proposed" && lesson.canApprove && <Button variant="primary" busy={busy} aria-label={`Keep: ${lesson.title}`} onClick={() => { void run(async () => (await api.keep(project, lesson.id, lesson.version)).status === "pending" ? "Kept. It waits for one more person before Rovara uses it." : "Kept. Rovara uses it in tasks from now on."); }}>Keep</Button>}
+  </div>;
+ return <li><article className="hww-lc" aria-labelledby={"learned-" + lesson.id} data-lesson-id={lesson.id}>
+  <h4 id={"learned-" + lesson.id} className="hww-lc-title" title={lesson.title}><VisibleText text={lesson.title} /></h4>
+  {lesson.description !== "" && <p className="hww-lc-rule"><VisibleText text={lesson.description} /></p>}
+  {(lesson.stages.length > 0 || lesson.scope.repos.length > 0 || fresh) && <p className="hww-tags" aria-label="Where it applies">{fresh && <span className="hww-tag hww-tag-project">New</span>}{lesson.stages.map(stage => <span key={stage} className="hww-tag">{stageWords(stage)}</span>)}{lesson.scope.repos.map(name => <span key={name} className="hww-tag hww-tag-line"><VisibleText text={name} /></span>)}</p>}
+  <p className="hww-quiet hww-meta">{facts.map((fact, index) => <span key={index} {...(list === "retired" && lesson.became !== undefined && index === 0 ? { "data-testid": "lesson-became" } : {})}>{index > 0 && " · "}<VisibleText text={fact} /></span>)}{list === "retired" && lesson.became !== undefined && lesson.became.at > 0 && Number.isFinite(new Date(lesson.became.at).getTime()) && <> · <RelativeTime at={new Date(lesson.became.at).toISOString()} /></>}</p>
+  {warnings.length > 0 && <p className="hww-warn">{warnings.map((warning, index) => <span key={index}>{index > 0 && " · "}<VisibleText text={warning} /></span>)}</p>}
   <WriteRegion>{actions}</WriteRegion>
-  {list === "proposed" && lesson.canApprove && lesson.contradicts !== undefined && action.kind === "idle" && <WriteRegion><BothPlaces project={project} lesson={lesson} /></WriteRegion>}
-  {action.kind === "error" && <Text role="alert" size="sm" c="red"><VisibleText text={action.text} /></Text>}
- </Stack></Paper></li>;
+  {action.kind === "error" && <p role="alert" className="hww-quiet hww-bad"><VisibleText text={action.text} /></p>}
+  {hasDetails && <details className="hww-details"><summary>Details</summary><div>
+   {lesson.body !== "" && lesson.body !== lesson.description && <p><VisibleText text={lesson.body} /></p>}
+   {corrected !== undefined && <p>{corrected}</p>}
+   {list === "proposed" && lesson.counters.loaded === 0 && <p>Not loaded by a task yet.</p>}
+   {expiry !== undefined && <p>{expiry.text}</p>}
+   {relations.map(words => <p key={words}><VisibleText text={words} /></p>)}
+   {lesson.citations.slice(0, 3).map((one, index) => { const words = citationWords(one); return <p key={index}>{words.href === undefined ? <span className="mono"><VisibleText text={words.text} /></span> : <a href={words.href} target="_blank" rel="noreferrer">{words.text}</a>}</p>; })}
+   {list === "proposed" && lesson.canApprove && lesson.contradicts !== undefined && action.kind === "idle" && <WriteRegion><BothPlaces project={project} lesson={lesson} /></WriteRegion>}
+  </div></details>}
+  {permanent !== undefined && band.permanentOpen && <div id="hww-permanent" className="hww-slot" data-testid="this-week"><WriteRegion><GraduationCardView key={permanent.lessonId + ":" + String(permanent.version) + ":" + permanent.target + ":" + String(permanent.needs.have)} project={project} card={permanent} /></WriteRegion></div>}
+ </article></li>;
+}
+
+/** The "Make permanent?" prompt for a lesson that is not in the approved list now (it was kept elsewhere): a bare card with the same button and the same card. */
+function PermanentStub({ project, card }: { project: string; card: GraduationCard }) {
+ const band = useBandState();
+ return <ul className="hww-lc-list"><li><article className="hww-lc" aria-label={card.title}>
+  <h4 className="hww-lc-title" title={card.title}><VisibleText text={card.title} /></h4>
+  <WriteRegion><div className="hww-act"><Button variant="quiet" aria-expanded={band.permanentOpen} aria-controls="hww-permanent" onClick={() => { band.setPermanentOpen(!band.permanentOpen); }}>Make permanent?</Button></div></WriteRegion>
+  {band.permanentOpen && <div id="hww-permanent" className="hww-slot" data-testid="this-week"><WriteRegion><GraduationCardView project={project} card={card} /></WriteRegion></div>}
+ </article></li></ul>;
 }
 
 const EMPTY: Record<LessonList, string> = {
@@ -121,10 +146,11 @@ function useFocusLesson(focus: string | undefined, found: boolean, hasNext: bool
  }, [focus, found, hasNext, fetching, fetchNext]);
 }
 
-export function LessonsList({ project, list, onOff, focus, repo }: { project: string; list: LessonList; onOff: () => void; focus?: string | undefined; /** Only the lessons that apply to this repository (a lesson that names no repository applies to all). */ repo?: string | undefined }) {
- const read = useLessonPages(project, list), off = read.isError && lessonsOff(read.error);
+export function LessonsList({ project, list, onOff, focus, repo, limit }: { project: string; list: LessonList; onOff: () => void; focus?: string | undefined; /** Only the lessons that apply to this repository (a lesson that names no repository applies to all). */ repo?: string | undefined; /** Show this many, then "Show all N". The lesson that waits on "Make permanent?" is always among them, first. */ limit?: number | undefined }) {
+ const read = useLessonPages(project, list), off = read.isError && lessonsOff(read.error), week = useWeekRead(project), [all, setAll] = useState(false);
  useEffect(() => { if (off) onOff(); }, [off, onOff]);
- const loaded = read.data?.pages.flatMap(one => one.lessons).filter(lesson => repo === undefined || lesson.scope.repos.length === 0 || lesson.scope.repos.includes(repo)) ?? [], focusFound = focus !== undefined && loaded.some(lesson => lesson.id === focus);
+ const named = list === "approved" ? week.card?.lessonId : undefined;
+ const loaded = (read.data?.pages.flatMap(one => one.lessons).filter(lesson => repo === undefined || lesson.scope.repos.length === 0 || lesson.scope.repos.includes(repo)) ?? []).sort((a, b) => Number(b.id === named) - Number(a.id === named)), focusFound = focus !== undefined && loaded.some(lesson => lesson.id === focus);
  const fetchNext = useCallback(() => { void read.fetchNextPage(); }, [read]);
  useFocusLesson(focus, focusFound, read.hasNextPage, read.isFetchingNextPage, fetchNext);
  if (read.isPending) return <Skeleton label="Loading lessons" />;
@@ -137,10 +163,12 @@ export function LessonsList({ project, list, onOff, focus, repo }: { project: st
  return <>
   {list === "proposed" && lessons.length > 0 && pages[0]?.canDecide && <Text size="sm" c="dimmed">Decide them all at once from <Link to={paths.live + "?task=" + encodeURIComponent("lessons:" + project)}>your Work inbox</Link>.</Text>}
   {lessons.length === 0 ? <Text size="sm" c="dimmed">{list === "proposed" && pages[0]?.canDecide === false ? "Only a maintainer of this project, or an admin, decides proposed lessons." : EMPTY[list]}</Text>
-   : <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: "none" }} aria-label={list === "approved" ? "Approved lessons" : list === "proposed" ? "Proposed lessons" : "Retired lessons"}>{lessons.map(lesson => <LearnedLesson key={lesson.id} project={project} lesson={lesson} list={list} />)}</Stack>}
+   : <ul className="hww-lc-list" aria-label={list === "approved" ? "Approved lessons" : list === "proposed" ? "Proposed lessons" : "Retired lessons"}>{(limit === undefined || all || focus !== undefined ? lessons : lessons.slice(0, limit)).map(lesson => <LearnedLesson key={lesson.id} project={project} lesson={lesson} list={list} />)}</ul>}
+  {limit !== undefined && !all && lessons.length > limit && <p className="hww-more-row"><button type="button" className="hww-link" onClick={() => { setAll(true); }}>Show all {lessons.length}{read.hasNextPage ? "+" : ""}</button></p>}
+  {named !== undefined && week.card !== undefined && !lessons.some(lesson => lesson.id === named) && !read.hasNextPage && repo === undefined && <PermanentStub project={project} card={week.card} />}
   {focus !== undefined && !focusFound && !read.hasNextPage && <Text role="status" size="sm" c="dimmed" data-testid="focus-missing">That lesson isn't in the approved list now. It may be waiting for a decision, or retired or dropped.</Text>}
   {last?.partial && <Text size="sm" c="dimmed">Some lessons took too long to read. Load more to see the rest.</Text>}
-  {read.hasNextPage && <Button busy={read.isFetchingNextPage} onClick={() => { void read.fetchNextPage(); }}>Load more</Button>}
+  {read.hasNextPage && (limit === undefined || all || lessons.length <= limit) && <Button busy={read.isFetchingNextPage} onClick={() => { void read.fetchNextPage(); }}>Load more</Button>}
  </>;
 }
 

@@ -669,7 +669,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/ThisWeek.tsx": {
-      "rvClassNames": 3,
+      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/TidyCardView.tsx": {

@@ -133,7 +133,7 @@ it("shows proposed lessons with the expiry warning and a link to the inbox, and 
   const section = await screen.findByTestId("learned");
   expect(await within(section).findByText("Lapses in 3 hours if nobody decides")).toBeTruthy();
   expect(within(section).getByRole("link", { name: "your Work inbox" }).getAttribute("href")).toBe("/app/live?task=lessons%3Aweb");
-  fireEvent.click(within(section).getByText("Retired and dropped lessons", { selector: "summary" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Retired and dropped lessons" }));
   expect(await within(section).findByText("Dropped: too narrow to be a rule")).toBeTruthy();
   expect(within(within(section).getByRole("list", { name: "Retired lessons" })).getByText("Retired")).toBeTruthy();
   expect(section.textContent).not.toContain("free text from a person");
@@ -143,7 +143,7 @@ it("says Company locked, and offers Ask to retire to someone who cannot change o
   const sent: ApiRequest[] = [];
   const f = mount(h(LearningBand, { project: "web" }), learnedAnswers({ canDecide: false, mode: { mode: "auto", effective: "suggest", lockedByCompany: true, canChange: false }, send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", requested: true }); } }), "/app/projects/web");
   const section = await screen.findByTestId("learned");
-  expect((await within(section).findByTestId("company-locked")).textContent).toContain("The company's setting keeps this project at Suggest.");
+  expect((await within(section).findByTestId("company-locked")).textContent).toContain("the company's setting keeps this project at Suggest.");
   expect(within(section).getByTestId("learning-mode").textContent).toContain("Learning: Suggest.");
   expect(within(section).queryByRole("radio")).toBeNull();
   await act(async () => { fireEvent.click(await within(section).findByRole("button", { name: "Ask to retire: Log request ids" })); });

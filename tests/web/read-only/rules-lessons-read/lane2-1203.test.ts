@@ -19,7 +19,10 @@ function lesson(id: string, patch: Partial<LessonItem> = {}): LessonItem {
 }
 const skillRow = (name: string, patch: Record<string, unknown> = {}) => ({ name, description: `About ${name}`, currentVersion: 1, approvals: 0, approvedByYou: false, retired: false, bytes: 400, ...patch });
 const SOURCES = { project: "payments", windowDays: 30, canPause: true, sources: LEARNING_SOURCE_KEYS.map(key => ({ key, ...LEARNING_SOURCE_WORDS[key], seen: key === "pr_edits" ? 12 : 0, suggested: key === "pr_edits" ? 5 : 0, kept: key === "pr_edits" ? 3 : 0, paused: false })) };
-interface World { approved?: LessonItem[]; proposed?: LessonItem[]; retired?: LessonItem[]; skills?: Record<string, unknown>[]; canDecide?: boolean; off?: boolean; mode?: Record<string, unknown>; repeats?: unknown; extra?: (path: string) => ApiResponse | undefined }
+const CARD = { lessonId: "les_a", version: 1, title: "Use the Money helper", description: "d", type: "convention", tier: 1, target: "rule", targets: ["rule", "check", "skill"], paths: ["src/money/**"], proof: { tasks: 12, days: 41 }, needs: { required: 1, have: 0, you: false } };
+const TIDY = { period: 30, lessons: [{ lessonId: "les_old1", version: 1, title: "Old A", type: "fact", tasks: 1, days: 20 }, { lessonId: "les_old2", version: 1, title: "Old B", type: "fact", tasks: 0, days: 25 }] };
+const DRAFT = { id: "chk_0123456789abcdef", lessonId: "les_old1", title: "Check semicolons", request: "Add a check.", paths: ["scripts/**"], createdAt: NOW };
+interface World { approved?: LessonItem[]; proposed?: LessonItem[]; retired?: LessonItem[]; skills?: Record<string, unknown>[]; canDecide?: boolean; off?: boolean; graduation?: Record<string, unknown>; mode?: Record<string, unknown>; repeats?: unknown; extra?: (path: string) => ApiResponse | undefined }
 /** The pretend Code for the page: the base fixture, plus lessons by list, the mode, the sources and the skills. Reads only. */
 function world(options: World = {}) {
  const base = responder(bodies()), canDecide = options.canDecide ?? true;
@@ -35,7 +38,7 @@ function world(options: World = {}) {
   if (path === ROOT + "/lessons/mode") return ok({ project: "payments", mode: "suggest", effective: "suggest", lockedByCompany: false, canChange: true, ...options.mode });
   if (path === ROOT + "/lessons/learning-sources") return ok(SOURCES);
   if (path === ROOT + "/lessons/retire-requests") return ok({ project: "payments", requests: [], more: false });
-  if (path === ROOT + "/lessons/graduation") return ok({ project: "payments", canDecide, drafts: [], rules: [] });
+  if (path === ROOT + "/lessons/graduation") return ok({ project: "payments", canDecide, drafts: [], rules: [], ...options.graduation });
   if (path === ROOT + "/lessons/weekly-summary") return miss;
   if (path === ROOT + "/skills") return options.skills === undefined ? miss : ok({ project: "payments", canDecide, skills: options.skills });
   return base(request);
@@ -58,8 +61,8 @@ describe("the learning band", () => {
  it("Noticed shows this month's corrections and how many came back, and the sources as one link that opens them", async () => {
   mount(HOW, world());
   const noticed = column(await band(), "Noticed");
-  expect(await noticed.findByText("12")).toBeTruthy();
-  expect(noticed.getByText("2 were repeats. Repeats become proposals.")).toBeTruthy();
+  expect((await noticed.findByTestId("lesson-repeats")).textContent).toBe("12 corrections this month · 2 repeated");
+  expect(noticed.getByText("Corrections this month. Repeats become proposals.")).toBeTruthy();
   fireEvent.click(await noticed.findByRole("button", { name: `${LEARNING_SOURCE_KEYS.length} sources` }));
   expect(await screen.findByTestId("learning-sources")).toBeTruthy();
  });
@@ -121,14 +124,102 @@ describe("the learning band", () => {
   expect(text).not.toMatch(/Read at |Nothing new this week|\b0 (in use|waiting|retired|proposed)\b/u);
   expect(text).not.toMatch(/playbook\.yaml|\.rovara|rules file|your repo/iu);
  });
- it("folds the retired lessons, the sources and the weekly summary until they are opened, and reads them only then", async () => {
+ it("keeps the retired lessons and the sources as quiet links that read only when opened, and leaves the weekly summary to Settings", async () => {
   const f = mount(HOW, world({ retired: [lesson("les_r", { status: "retired", title: "Old habit", rejectedReason: "outdated" })], extra: path => path === ROOT + "/lessons/weekly-summary" ? ok({ project: "payments", on: true, source: "chosen", canChange: false }) : undefined }));
   const view = await band();
   await view.findByText("Retired and dropped lessons");
   expect(f.request.mock.calls.some(([request]) => String(request.path).includes("list=retired"))).toBe(false);
-  fireEvent.click(view.getByText("Retired and dropped lessons"));
+  fireEvent.click(view.getByRole("button", { name: "Retired and dropped lessons" }));
   expect(await view.findByText("Retired: out of date")).toBeTruthy();
-  expect(await view.findByText("Weekly summary in chat")).toBeTruthy();
+  expect(view.queryByText("Weekly summary in chat")).toBeNull();
+ });
+});
+
+describe("the redesigned band", () => {
+ it("is one framed card with ONE learning control, no old decision panel, and no loose block above the columns", async () => {
+  mount(HOW, world({ approved: [lesson("les_a")], graduation: { card: CARD, tidy: TIDY, drafts: [DRAFT] } }));
+  const view = await band();
+  await view.findByRole("group", { name: "Learning" });
+  expect(view.getAllByRole("radio")).toHaveLength(3);
+  expect(view.queryByRole("heading", { name: "Lessons waiting for a decision" })).toBeNull();
+  expect(view.queryByRole("heading", { name: "Make this permanent?" })).toBeNull();
+  expect(view.queryByRole("heading", { name: "Draft tasks" })).toBeNull();
+  expect(screen.getByTestId("learned").querySelector(".hww-lhead")).not.toBeNull();
+ });
+ it("shows a banner only when something waits, and each part points at its column", async () => {
+  mount(HOW, world({ approved: [lesson("les_a")], proposed: [lesson("les_p", { status: "candidate" })], graduation: { card: CARD } }));
+  const banner = await screen.findByTestId("needs-you");
+  expect(within(banner).getByRole("button", { name: "1 proposed lesson" })).toBeTruthy();
+  expect(within(banner).getByRole("button", { name: "1 lesson can be made permanent" })).toBeTruthy();
+ });
+ it("draws no banner when nothing waits, and none for a person who cannot decide", async () => {
+  const quiet = mount(HOW, world({ approved: [lesson("les_a")], extra: path => path === ROOT + "/lessons/weekly" ? ok({ project: "payments", weekly: { needLook: [], picks: [] } }) : undefined }));
+  await (await band()).findByRole("group", { name: "Learning" });
+  expect(screen.queryByTestId("needs-you")).toBeNull();
+  quiet.unmount();
+  mount(HOW, world({ canDecide: false, proposed: [lesson("les_p", { status: "candidate" })], graduation: { canDecide: false } }));
+  await (await band()).findByRole("group", { name: "Proposed" });
+  expect(screen.queryByTestId("needs-you")).toBeNull();
+ });
+ it("puts Make permanent? on the lesson's own card in In use, and opens the same choices there", async () => {
+  mount(HOW, world({ approved: [lesson("les_a", { title: "Use the Money helper" }), lesson("les_b", { title: "Other" })], graduation: { card: CARD } }));
+  const inUse = column(await band(), "In use");
+  const card = (await inUse.findByRole("heading", { name: "Use the Money helper" })).closest("article")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Make permanent?" }));
+  const choices = await within(card).findByTestId("permanent-card");
+  expect(within(choices).getByRole("button", { name: "Make it a rule" })).toBeTruthy();
+  expect(inUse.getAllByRole("button", { name: "Make permanent?" })).toHaveLength(1);
+ });
+ it("puts '2 used least: review' in the In use header and opens the same checklist in place", async () => {
+  mount(HOW, world({ approved: [lesson("les_a")], graduation: { tidy: TIDY } }));
+  const inUse = column(await band(), "In use");
+  fireEvent.click(await inUse.findByRole("button", { name: /2 least used: retire\? Review/u }));
+  const checklist = await inUse.findByTestId("tidy-card");
+  expect(within(checklist).getAllByRole("checkbox")).toHaveLength(2);
+ });
+ it("keeps the draft tasks as one quiet link under Proposed", async () => {
+  mount(HOW, world({ graduation: { drafts: [DRAFT] } }));
+  const proposed = column(await band(), "Proposed");
+  fireEvent.click(await proposed.findByText("Draft tasks Rovara wrote (1)"));
+  expect(await proposed.findByRole("button", { name: `Copy the request: ${DRAFT.title}` })).toBeTruthy();
+ });
+ it("shows at most three cards in a column, with Show all N", async () => {
+  mount(HOW, world({ approved: [1, 2, 3, 4, 5].map(n => lesson("les_" + String(n), { title: "Lesson number " + String(n) })) }));
+  const inUse = column(await band(), "In use");
+  await inUse.findByRole("heading", { name: "Lesson number 1" });
+  expect(inUse.getAllByRole("article")).toHaveLength(3);
+  fireEvent.click(inUse.getByRole("button", { name: "Show all 5" }));
+  expect(inUse.getAllByRole("article")).toHaveLength(5);
+ });
+ it("is a compact card: a title, the rule, one row of chips, one line of facts, one amber line, actions, and the rest under Details", async () => {
+  mount(HOW, world({ proposed: [lesson("les_p", { status: "candidate", title: "Pin the client", description: "Pin it.", body: "The long version of the lesson.", contradicts: "les_x", supportTasks: 2 })] }));
+  const card = (await column(await band(), "Proposed").findByRole("heading", { name: "Pin the client" })).closest("article")!;
+  const view = within(card);
+  expect(card.querySelectorAll(".hww-tags")).toHaveLength(1);
+  expect(card.querySelectorAll(".hww-meta")).toHaveLength(1);
+  expect(card.querySelector(".hww-meta")!.textContent).toContain("Learned from 2 tasks");
+  expect(card.querySelector(".hww-warn")!.textContent).toBe("Contradicts another lesson.");
+  expect(view.getByRole("button", { name: "Keep: Pin the client" }).className).toContain("primary");
+  expect(view.getByRole("button", { name: "Drop: Pin the client" }).className).not.toContain("primary");
+  const details = card.querySelector("details")!;
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain("The long version of the lesson.");
+  expect(details.textContent).toContain("Contradicts another lesson. Keep only the one that is right.");
+  expect(card.textContent?.split("Keep only the one that is right.").length).toBe(2);
+ });
+ it("shows each lesson once in the band", async () => {
+  mount(HOW, world({ approved: [lesson("les_a", { title: "Use the Money helper" })], graduation: { card: CARD, tidy: { period: 30, lessons: [{ lessonId: "les_a", version: 1, title: "Use the Money helper", type: "fact", tasks: 1, days: 3 }] } }, skills: [] }));
+  const view = await band();
+  await view.findByRole("heading", { name: "Use the Money helper" });
+  expect(view.getAllByText("Use the Money helper")).toHaveLength(1);
+ });
+ it("leaves the weekly summary to Settings and puts Retired, Sources and lesson health in a quiet footer", async () => {
+  mount(HOW, world({}));
+  const view = await band();
+  const foot = view.getByRole("contentinfo");
+  expect(within(foot).getByRole("button", { name: "Retired and dropped lessons" })).toBeTruthy();
+  expect(await within(foot).findByRole("button", { name: /^Where Rovara learns from/u })).toBeTruthy();
+  expect(view.queryByText("Weekly summary in chat")).toBeNull();
  });
 });
 

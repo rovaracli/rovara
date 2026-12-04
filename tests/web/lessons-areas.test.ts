@@ -170,7 +170,7 @@ it("folds the sources list under one line, quiet or not, and opening it shows ev
   const f = mount(h(LearningBand, { project: "web" }), answers({ sources: ok(quiet) }));
   await learned();
   const summary = await screen.findByText(/^Where Rovara learns from/u);
-  expect(summary.closest("details")!.open).toBe(false);
+  expect(summary.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByTestId("learning-sources")).toBeNull();
   const sources = await openSources();
   expect(within(sources).getAllByRole("listitem").filter(li => li.getAttribute("data-source") !== null)).toHaveLength(LEARNING_SOURCE_KEYS.length);

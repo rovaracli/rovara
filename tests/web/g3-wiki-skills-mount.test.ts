@@ -438,7 +438,7 @@ describe("Skills: approve, edit, retire", () => {
    await waitFor(() => expect(screen.getAllByText(/Reconnecting/)).toHaveLength(1));
    expect(screen.getByTestId("skill-done").textContent).toContain("Approved");
    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
-   expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)/ })).toBeNull();
+   expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)\b/ })).toBeNull();
    expect(f.sends).toHaveLength(1);
    failing = 403;
    await act(async () => { await f.query.refetchQueries({ queryKey: ["g3"] }); });
@@ -472,7 +472,7 @@ describe("Skills: approve, edit, retire", () => {
     await open("add-queue");
     await waitFor(() => expect(f.query.isFetching()).toBe(0));
     await screen.findByRole("heading", { name: "Versions" });
-    expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)\b/ })).toBeNull();
     expect(f.sends).toHaveLength(0);
    } finally { f.close(); }
   }
@@ -487,7 +487,7 @@ describe("Skills: approve, edit, retire", () => {
    await screen.findByRole("button", { name: "Edit add-queue" });
    failing = true;
    await act(async () => { await f.query.refetchQueries({ queryKey: ["g3"] }); });
-   await waitFor(() => expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)/ })).toBeNull());
+   await waitFor(() => expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)\b/ })).toBeNull());
    expect(f.sends).toHaveLength(0);
   } finally { f.close(); }
  });
@@ -507,7 +507,7 @@ describe("Skills: approve, edit, retire", () => {
   try {
    await open("add-queue");
    await waitFor(() => expect(f.query.isFetching()).toBe(0));
-   expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)/ })).toBeNull();
+   expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)\b/ })).toBeNull();
    expect(f.sends).toHaveLength(0);
   } finally { f.close(); }
   let failing = false;
@@ -517,7 +517,7 @@ describe("Skills: approve, edit, retire", () => {
    await screen.findByRole("button", { name: "Edit add-queue" });
    failing = true;
    await act(async () => { await g.query.refetchQueries({ queryKey: ["g3"] }); });
-   await waitFor(() => expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)/ })).toBeNull());
+   await waitFor(() => expect(screen.queryByRole("button", { name: /^(Approve|Edit|Retire)\b/ })).toBeNull());
    expect(g.sends).toHaveLength(0);
   } finally { g.close(); }
  });

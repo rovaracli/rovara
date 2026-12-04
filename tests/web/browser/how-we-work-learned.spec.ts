@@ -18,13 +18,28 @@ test("the learning band reads left to right and keeps every control: the mode, k
   const hww = new HowWeWorkPage(page);
   await hww.open(PROJECT);
   await expect(hww.learned.getByRole("heading", { level: 2, name: "What Rovara has learned here" })).toBeVisible();
-  await expect(hww.learned.locator(".hww-life > .hww-col > h3")).toHaveText([/^Noticed/u, /^Proposed/u, /^In use/u, /^Skills/u]);
+  await expect(hww.learned.locator(".hww-board > .hww-col h3")).toHaveText([/^Noticed/u, /^Proposed/u, /^In use/u, /^Skills/u]);
   await expect(hww.learned.getByRole("group", { name: "Learning" }).getByRole("radio", { name: "Suggest" })).toBeChecked();
   await expect(hww.column("In use")).toContainText("Log request ids with every error");
   await expect(hww.column("Proposed").getByRole("button", { name: /^Keep:/u }).first()).toBeVisible();
-  await expect(hww.learned.getByText("Retired and dropped lessons")).toBeVisible();
-  await expect(hww.learned.getByText(/^Where Rovara learns from/u)).toBeVisible();
+  await expect(hww.learned.getByRole("button", { name: "Retired and dropped lessons" })).toBeVisible();
+  await expect(hww.learned.getByRole("button", { name: /^Where Rovara learns from/u })).toBeVisible();
+  // The decisions sit on the cards and in the column headers, and a banner says what waits; there is no panel of its own above the columns.
+  await expect(hww.learned.getByTestId("needs-you")).toBeVisible();
+  await expect(hww.learned.getByRole("heading", { name: "Lessons waiting for a decision" })).toHaveCount(0);
+  await expect(hww.column("In use").getByRole("button", { name: "Make permanent?" })).toBeVisible();
+  await expect(hww.column("In use").getByRole("button", { name: /least used: retire\? Review$/u })).toBeVisible();
+  await expect(hww.column("Proposed").getByText(/^Draft tasks Rovara wrote/u)).toBeVisible();
+  await expect(hww.column("Proposed").getByRole("article")).toHaveCount(3);
   await expect(page.getByRole("main")).not.toContainText(/playbook\.yaml|\.rovara|Read at |Nothing new this week/u);
+});
+
+test("the weekly summary of lessons is a control in Settings, under Notifications", async ({ page }) => {
+  await page.goto(`/app/projects/${PROJECT}?tab=settings`);
+  await expect(page.getByRole("heading", { level: 2, name: "Notifications" })).toBeVisible();
+  await expect(page.getByTestId("weekly-summary")).toContainText("Weekly summary in chat");
+  await new HowWeWorkPage(page).open(PROJECT);
+  await expect(page.getByText("Weekly summary in chat")).toHaveCount(0);
 });
 
 test("a skill's card opens its page below the band, and the way back is one link", async ({ page }) => {

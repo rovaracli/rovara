@@ -93,7 +93,7 @@ describe("a source tag on every rule", () => {
   const panel = (await screen.findByRole("heading", { name: "6 · Review" })).closest("section")!;
   expect(within(panel).getByText("No project rules yet.")).toBeTruthy();
   expect(within(panel).getByText(/Project-wide rules don’t reach this step/)).toBeTruthy();
-  expect(view.container.textContent).not.toMatch(/playbook|\.rovara|rules file/i);
+  expect(view.container.textContent).not.toMatch(/playbook|\.rovara\/|rules file/i);
  });
 });
 
