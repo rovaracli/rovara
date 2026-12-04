@@ -111,11 +111,14 @@ export function taskEndedWithoutPlan(task: ReadTask): boolean {
 export const planAbsentLine = (task: ReadTask): string => taskEndedWithoutPlan(task) ? PLAN_NONE_WRITTEN_LINE : task.status !== "STARTING" && task.workflow?.planWritten !== true && task.workflow?.stage === "PLAN" && task.workflow.state === "RUNNING" ? PLAN_WRITING_LINE : PLAN_NOT_YET_LINE;
 const PLAN_NOT_WRITTEN_ERROR = new ApiError(404, "NOT_FOUND", "this task has no plan document yet");
 
+/** What a stopped or failed task without a session says to do (the task page offers no actions for it): the same sentence as the page's notice. */
+const ENDED_NO_ACTIONS = "Start a new task if you still need this done.";
 /** The quiet card: a task that asks nothing of the person says why, in fixed words. */
 export function QuietCard({ row, decisionsError, wide = false, retryOffered = false }: { row: WorkRow; decisionsError: unknown; retryOffered?: boolean; /** On the task's own page "the full page" is where the person already is. */ wide?: boolean }) {
  const { Panel } = useDesktopControls();
  const page = useTaskPagePolicy() !== undefined;
  let title: string, body: ReactNode;
+ const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined;
  if (row.group === "you") {
   title = row.need ?? "Needs you";
   // Understand's questions (Code #1057's round on the row) are answered under the row in the list, or on the task's page: no decision card is coming for them.
@@ -124,14 +127,14 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  } else if (row.group === "involved") { title = "You're involved in this task"; body = <>Someone added you to it. Its owner answers the agent's questions and decides. You can follow it here.</>; }
  else if (row.group === "others") { title = "Waiting on someone else"; body = <>{row.line}. It moves on when they act.</>; }
  else if (row.group === "done") { title = row.line; body = <>Nothing more to do here.</>; }
- else if (row.group === "stopped") { title = row.line; body = <>Rovara stopped before it finished and nobody has picked it up since. {wide ? (row.task.sessionId === undefined ? "Continue it in your tool from the button above." : "Close it or continue it in your tool, from the actions above.") : "Open the full page to close it, or continue it in your tool."}</>; }
+ else if (row.group === "stopped") { title = row.line; body = failedRow ? <>Rovara could not finish this task. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or start a new task, from the actions above." : "Open the full page to close it, or start a new task."}</> : <>Rovara stopped before it finished and nobody has picked it up since. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or continue it in your tool, from the actions above." : "Open the full page to close it, or continue it in your tool."}</>; }
  else if (row.task.status === "STARTING") { title = row.line; body = <>Nothing needed from you.</>; }
  else { title = "Nothing needed from you"; body = <>Last recorded status: working. Rovara hasn't confirmed current activity. You get a card here when a decision is needed.</>; }
  if (retryOffered && row.task.workflow?.state === "BLOCKED" && row.task.workflow.stage !== "REVIEW") {
   const stages: Record<string, string> = { UNDERSTAND: "understanding the request", PLAN: "planning", PLAN_CRITIQUE: "checking the plan", IMPLEMENT: "coding", VERIFY: "checking the code", PULL_REQUEST: "opening the pull request", WAIT_FOR_MERGE: "updating the pull request" };
   const workflow = row.task.workflow, planWritten = workflow.stage === "PLAN" && isPlanUnreadable(workflow.blockReason);
   // Planning FINISHED when its plan could not be read (Code's fixed reason, matched exactly): say that, never "stopped while planning". Any other reason is shown as a proper sentence.
-  body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={plainFailure(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread)).words} /></>}{row.group === "stopped" && <> You can retry this step from Task actions above, close it, or continue it in your tool.</>}</>;
+  body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={plainFailure(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread)).words} /></>}{row.group === "stopped" && <> {failedRow ? "You can retry this step from Task actions above, or close it." : "You can retry this step from Task actions above, close it, or continue it in your tool."}</>}</>;
  }
  return <Panel className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p></Panel>;
 }

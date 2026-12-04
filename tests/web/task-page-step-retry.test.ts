@@ -160,7 +160,7 @@ for (const retryOffered of [true, false]) for (const withSession of [true, false
   expect(quiet.textContent).toContain("Stopped 10d ago");
   expect(quiet.querySelector("p")?.textContent).toBe(retryOffered
    ? `Rovara stopped while planning. ${reason} You can retry this step from Task actions above, close it, or continue it in your tool.`
-   : `Rovara stopped before it finished and nobody has picked it up since. ${withSession ? "Close it or continue it in your tool, from the actions above." : "Continue it in your tool from the button above."}`);
+   : `Rovara stopped before it finished and nobody has picked it up since. ${withSession ? "Close it or continue it in your tool, from the actions above." : "Start a new task if you still need this done."}`);
  } finally { ui.unmount(); }
 });
 
@@ -186,13 +186,14 @@ for (const path of ["/s/" + id, "/app/sessions/" + id]) for (const retryOffered 
   if (!retryOffered) {
    const quiet = await screen.findByTestId("decision-quiet");
    expect(quiet.textContent).not.toContain("Rovara stopped while");
-   expect(quiet.querySelector("p")?.textContent).toBe("Rovara stopped before it finished and nobody has picked it up since. Close it or continue it in your tool, from the actions above.");
+   // The fixture's task failed (status FAILED): one story everywhere, and the next step the page's notice gives (no "continue" action exists for it).
+   expect(quiet.querySelector("p")?.textContent).toBe("Rovara could not finish this task. Close it or start a new task, from the actions above.");
    expect(screen.queryByRole("button", { name: "Retry the step" })).toBeNull();
    expect(f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith("/retry"))).toHaveLength(0);
    return;
   }
   const retry = await screen.findByRole<HTMLButtonElement>("button", { name: "Retry the step" });await waitFor(() => expect(retry.disabled).toBe(false));
-  expect(screen.getByTestId("decision-quiet").querySelector("p")?.textContent).toBe("Rovara stopped while planning. The planner could not finish. You can retry this step from Task actions above, close it, or continue it in your tool.");fireEvent.click(retry);
+  expect(screen.getByTestId("decision-quiet").querySelector("p")?.textContent).toBe("Rovara stopped while planning. The planner could not finish. You can retry this step from Task actions above, or close it.");fireEvent.click(retry);
   await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method === "POST" && r.path.endsWith("/retry"))).toHaveLength(1));
   expect(f.request.mock.calls.find(([r]) => r.path.endsWith("/retry"))![0].body).toMatchObject({ expectedRevision: 16 });
  } finally { ui.unmount();router.dispose();query.clear(); }

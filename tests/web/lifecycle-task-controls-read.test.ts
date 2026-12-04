@@ -15,7 +15,7 @@ for (const theme of ["light", "dark"] as const) it(`keeps readable task content 
  expect(screen.getByRole("heading", { name: task.title })).toBeTruthy();
  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
  expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
- expect(screen.queryByRole("button", { name: "Talk to this session" })).toBeNull();
+ expect(screen.queryByRole("button", { name: "Talk to this task" })).toBeNull();
  fireEvent.click(screen.getByRole("button", { name: "Reload the controls" }));
  expect(reloadControls).toHaveBeenCalledTimes(1);
  await expectNoAxeViolations(view.container);

@@ -1,0 +1,20 @@
+import { expect, test } from "@playwright/test";
+import { SessionPage, WorkPage } from "./pages/index.js";
+
+// A failed task says one thing everywhere: the header chip, the card, the footer line and the step panel.
+test("a failed task reads Failed in the header and the card, gives the notice's next step, and marks its step Needs attention", async ({ page }) => {
+  const work = new WorkPage(page);
+  await work.open();
+  await work.select("Upgrade the date library");
+  await work.fullPage.click();
+  const task = new SessionPage(page);
+  await expect(task.title).toHaveText("Upgrade the date library");
+  await expect(page.getByTestId("session-status")).toContainText("Failed");
+  await expect(page.getByTestId("session-status")).not.toContainText("Blocked");
+  const card = page.getByTestId("decision-quiet");
+  await expect(card).toContainText(/Failed \d+d ago/u);
+  await expect(card).toContainText("Start a new task if you still need this done.");
+  await expect(page.getByText("This task failed")).toBeVisible();
+  await expect(page.getByText(/continue it in your tool|nobody has picked it up/u)).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Where this task is" }).getByRole("listitem").filter({ hasText: "Build" })).toContainText("Needs attention");
+});

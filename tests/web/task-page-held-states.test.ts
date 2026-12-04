@@ -32,7 +32,7 @@ for (const page of Object.keys(states) as (keyof typeof states)[]) it(`R4: real 
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  await screen.findByTestId("session-title");
- if (page === "talk") fireEvent.click(screen.getByRole("button", { name: "Talk to this session" }));
+ if (page === "talk") fireEvent.click(screen.getByRole("button", { name: "Talk to this task" }));
  if (page === "proof") fireEvent.click(await screen.findByRole("tab", { name: "Evidence" }));
  const notice = await screen.findByTestId("held-" + page);
  const region = notice;
@@ -65,7 +65,7 @@ it("R3: a restored Session message lock also disables the joined Talk sender", a
  f.storage.set(key, frozen);
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const submit = await screen.findByRole<HTMLButtonElement>("button", { name: "Send comment" });
  await waitFor(() => expect(submit.disabled).toBe(true));
  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }).disabled).toBe(true);

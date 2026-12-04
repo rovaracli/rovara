@@ -58,7 +58,7 @@ function setup(initialMessages: ReturnType<typeof messageFixture>[] = [], cursor
  return { ...f, ...ui, query, router, setSession(next: ReturnType<typeof sessionFixture>) { session = next; }, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 it("opens conversation on demand, keeps the task in place and restores the opener focus", async () => {
- const f = setup(), heading = await screen.findByRole("heading", { name: "Fix duplicate refunds" });expect(document.activeElement).toBe(heading);expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();const opener = screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" });opener.focus();fireEvent.click(opener);expect(await screen.findByRole("dialog", { name: "Talk to this session" })).toBeTruthy();expect(heading.isConnected).toBe(true);fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Close dialog" }));await waitFor(() => expect(document.activeElement).toBe(opener));f.close();
+ const f = setup(), heading = await screen.findByRole("heading", { name: "Fix duplicate refunds" });expect(document.activeElement).toBe(heading);expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();const opener = screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" });opener.focus();fireEvent.click(opener);expect(await screen.findByRole("dialog", { name: "Talk to this task" })).toBeTruthy();expect(heading.isConnected).toBe(true);fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Close dialog" }));await waitFor(() => expect(document.activeElement).toBe(opener));f.close();
 });
 it("keeps the served session status and exact task return link on a narrow task arrival", async () => {
  const old = "2020-01-01T00:00:00.000Z";
@@ -86,29 +86,29 @@ it("keeps task details collapsed when a decision is pending even at the merge st
  f.close();
 });
 it("follows through the real API wrapper and refreshes the server view", async () => { const f = setup();fireEvent.click(await screen.findByRole<HTMLButtonElement>("button", { name: "Follow" }));expect(await screen.findByRole<HTMLButtonElement>("button", { name: "Following" })).toBeTruthy();expect(f.request.mock.calls.some(([request]) => request.method === "POST" && request.path.endsWith("/follow"))).toBe(true);f.close(); });
-it("does not fetch the conversation before the reader opens it", async () => { const f = setup();await screen.findByRole("heading", { name: "Fix duplicate refunds" });expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/messages"))).toBe(false);fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/messages"))).toBe(true));f.close(); });
+it("does not fetch the conversation before the reader opens it", async () => { const f = setup();await screen.findByRole("heading", { name: "Fix duplicate refunds" });expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/messages"))).toBe(false);fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/messages"))).toBe(true));f.close(); });
 
 it("preserves an unsent comment when the conversation tray closes", async () => {
  const f = setup();await screen.findByRole("heading", { name: "Fix duplicate refunds" });
- fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));
+ fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));
  fireEvent.change(await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }), { target: { value: "Keep this question while I inspect the work" } });
  fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Close dialog" }));
- fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));
+ fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));
  expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" })).value).toBe("Keep this question while I inspect the work");f.close();
 });
 
 it("retains an unsaved comment edit when inspecting the task outside the tray", async () => {
  const f = setup([messageFixture()]);f.query.setQueryData(["nav"], navFixture());
- await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));
  fireEvent.click(await screen.findByRole<HTMLButtonElement>("button", { name: "Edit comment" }));fireEvent.change(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Edit comment" }), { target: { value: "Keep my revised explanation" } });
- fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Close dialog" }));fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));
+ fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Close dialog" }));fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));
  fireEvent.click(await screen.findByRole<HTMLButtonElement>("button", { name: "Edit comment" }));
  expect((screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Edit comment" })).value).toBe("Keep my revised explanation");f.close();
 });
 
 it("stops offering more conversation when the endpoint returns its unchanged cursor", async () => {
  const f = setup([messageFixture()], "2026-10-23T12:00:00.000Z#msg_aaaaaaaaaaaaaaaaaaaa");
- await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this session" }));
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "Talk to this task" }));
  fireEvent.click(await screen.findByRole<HTMLButtonElement>("button", { name: "Load more conversation" }));
  await waitFor(() => expect(screen.queryByRole("button", { name: "Load more conversation" })).toBeNull());
  expect(screen.getAllByText("Check refunds before retrying.")).toHaveLength(1);f.close();
@@ -141,7 +141,7 @@ it("replaces inaccessible cached session details with the common NotFound screen
  const f = setup();await screen.findByRole("heading", { name: "Fix duplicate refunds" });
  f.request.mockResolvedValue({ status: 404, body: { error: { code: "NOT_FOUND", message: "not found" } } });
  await f.query.invalidateQueries({ queryKey: ["session", SESSION_FIXTURE_ID] });
- expect(await screen.findByRole("heading", { name: "Not found" })).toBeTruthy();expect(screen.queryByRole("heading", { name: "Fix duplicate refunds" })).toBeNull();expect(screen.queryByRole("button", { name: "Talk to this session" })).toBeNull();f.close();
+ expect(await screen.findByRole("heading", { name: "Not found" })).toBeTruthy();expect(screen.queryByRole("heading", { name: "Fix duplicate refunds" })).toBeNull();expect(screen.queryByRole("button", { name: "Talk to this task" })).toBeNull();f.close();
 });
 
 it("drops cached task content and Continue when the latest task read is refused", async () => {

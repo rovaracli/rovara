@@ -38,7 +38,7 @@ it("a multi-repository task closed with one pull request merged and another clos
 it("a stopped task with one of two pull requests merged stays stopped", () => {
  for (const row of rows(make("FAILED", "IMPLEMENT", [pull(1, "merged"), pull(2, "open", "acme/web")]))) {
   expect(row.line).not.toBe("Merged");
-  expect(row).toMatchObject({ group: "you", need: "Stopped" });
+  expect(row).toMatchObject({ group: "you", need: "Failed" });
  }
 });
 

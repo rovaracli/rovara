@@ -12,7 +12,8 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
-import { readTask, taskStepRows, failedSections } from "../../packages/ui/src/api/work.js";
+import { readTask, taskStepRows, failedSections, workRow } from "../../packages/ui/src/api/work.js";
+import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
@@ -460,5 +461,31 @@ describe("a task closed from its card", () => {
   fireEvent.click(await screen.findByRole("button", { name: "Close task" }));
   await pressWhenEnabled(async () => await screen.findByRole("button", { name: "Close and delete the machine" }));
   await waitFor(() => expect(onClosed).toHaveBeenCalledWith(SESSION_FIXTURE_ID));
+ });
+});
+
+// ---- A failed task says one thing everywhere ----
+describe("a failed task says it failed, in the row, the card and the header", () => {
+ const rowFor = (status: string, workflow: Record<string, unknown>) => workRow(readTask(raw(workflow, status))!, undefined, new Date("2026-12-24T10:00:00.000Z"));
+ it("words the row and the card as Failed for a failed task and as Stopped for a stopped one", () => {
+  const failed = rowFor("FAILED", { stage: "IMPLEMENT", state: "BLOCKED" }), stopped = rowFor("RUNNING", { stage: "IMPLEMENT", state: "BLOCKED" });
+  expect(failed).toMatchObject({ group: "stopped", line: "Failed 20d ago" });
+  expect(stopped).toMatchObject({ group: "stopped", line: "Stopped 20d ago" });
+  const fresh = (status: string) => workRow(readTask(raw({ stage: "IMPLEMENT", state: "BLOCKED" }, status))!, undefined, new Date("2026-12-04T11:00:00.000Z"));
+  expect(fresh("FAILED")).toMatchObject({ group: "you", need: "Failed", line: "Rovara could not finish this task" });
+  expect(fresh("RUNNING")).toMatchObject({ group: "you", need: "Stopped", line: "Rovara stopped before it finished" });
+ });
+ it("gives a failed card the page notice's next step, with no promise of a continue button", () => {
+  const row = rowFor("FAILED", { stage: "IMPLEMENT", state: "BLOCKED" });
+  const text = (withSession: boolean, wide: boolean) => { const view = renderUi(h(QuietCard, { row: { ...row, task: { ...row.task, sessionId: withSession ? "ses_aaaaaaaaaaaaaaaaaaaa" : undefined } }, decisionsError: undefined, wide })); const out = screen.getByTestId("decision-quiet").textContent ?? ""; view.unmount(); return out; };
+  expect(text(false, true)).toContain("Failed 20d ago");
+  expect(text(false, true)).toContain("Rovara could not finish this task. Start a new task if you still need this done.");
+  expect(text(true, true)).toContain("Close it or start a new task, from the actions above.");
+  for (const out of [text(false, true), text(true, true), text(true, false)]) expect(out).not.toMatch(/continue it in your tool|nobody has picked it up/u);
+  // A stopped task without a session offers no button either; with a session it keeps its wording.
+  const stopped = rowFor("RUNNING", { stage: "IMPLEMENT", state: "BLOCKED" });
+  const stoppedText = (sessionId: string | undefined) => { const view = renderUi(h(QuietCard, { row: { ...stopped, task: { ...stopped.task, sessionId } }, decisionsError: undefined, wide: true })); const out = screen.getByTestId("decision-quiet").textContent ?? ""; view.unmount(); return out; };
+  expect(stoppedText(undefined)).toContain("Start a new task if you still need this done.");
+  expect(stoppedText("ses_aaaaaaaaaaaaaaaaaaaa")).toContain("Close it or continue it in your tool, from the actions above.");
  });
 });

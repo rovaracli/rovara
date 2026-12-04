@@ -32,11 +32,11 @@ it("R3: an in-flight conversation draft becomes a frozen unknown after unmount a
   return () => { ui.unmount();router.dispose();query.clear(); };
  };
  let close = mount();
- fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  fireEvent.change(await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comment" }), { target: { value: "Keep this note" } });
  fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
  await screen.findByText("Sending");await started;close();
- close = mount();fireEvent.click(await screen.findByRole("button", { name: "Talk to this session" }));
+ close = mount();fireEvent.click(await screen.findByRole("button", { name: "Talk to this task" }));
  const draft = await screen.findByRole("region", { name: "Task draft" });
  expect(draft.textContent).toContain("Not confirmed");expect(draft.textContent).toContain("Keep this note");
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send comment" }).disabled).toBe(true);
