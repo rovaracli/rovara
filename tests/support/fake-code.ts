@@ -6,6 +6,7 @@
 // a bearer token on every /v1/dev call), and it answers a task the person may not read with 404. Everything resets when it stops.
 // Its handler table is typed against the contract, so a route added to CODE_ROUTES that the fake does not answer fails to compile.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -1057,6 +1058,9 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     return { plan: { ...answer.plan, sha256: PLAN_DIGEST, approved: task.workflow?.stage !== "PLAN_REVIEW" } };
   };
 
+  /** A valid money record (Code's `TaskMoneyV1`, the shared contract's own example) for one task: a detailed row carries it only where Code allows the caller to see the task's money. */
+  const moneyOf = (taskId: string): Record<string, unknown> => ({ ...(JSON.parse(readFileSync(new URL("../../contracts/shared/task-money.v1.json", import.meta.url), "utf8")) as { examples: Array<Record<string, unknown>> }).examples[0]!, taskId });
+
   /** One task as Code's detailed list row says it (aws/developer-tasks.ts listRowDetail): the workflow's own upper-case pull request states, the cost and limit as numbers. */
   const detailedRowOf = (task: TaskView): Record<string, unknown> => {
     const workflow = task.workflow as (TaskWorkflow & { path?: string; blockReason?: string }) | undefined;
@@ -1067,6 +1071,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       ...(workflow === undefined ? {} : { workflow: { stage: workflow.stage, state: workflow.state, revision: workflow.revision, path: workflow.path ?? "FULL", ...(workflow.blockReason === undefined ? {} : { blockReason: workflow.blockReason }) } }),
       ...(pulls.length === 0 ? {} : { pullRequests: pulls.map((pull) => ({ repository: pull.repository, number: pull.number, url: pull.url, state: (pull.state ?? "unknown").toUpperCase() })) }),
       ...(spent === undefined ? {} : { costUsd: spent }), ...(limit === undefined ? {} : { runLimitUsd: limit }),
+      // A task that started from the line under a limit lowered while it waited: its row carries the lowered-limit line, with the amount (and the row's `money`) for the owner, as Code's list does.
+      ...((task as unknown as { limitLoweredWhileQueued?: unknown }).limitLoweredWhileQueued === undefined ? {} : { limitLoweredWhileQueued: (task as unknown as { limitLoweredWhileQueued: unknown }).limitLoweredWhileQueued, money: moneyOf(task.taskId) }),
       // Code's list rows carry the task's status line (M1 STATUS): a task that waits in line says Queued, with its place, in Code's own words.
       ...(queueOf(task) === undefined ? {} : { statusView: { state: "queued", reason: `starts when one of your tasks finishes (${placeWords(queueOf(task)!.position)} in line)` } }),
     };

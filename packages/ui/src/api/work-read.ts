@@ -44,6 +44,8 @@ export interface ReadTask {
  queueLine?: string | undefined;
  /** Its place in line (1 starts next), for ordering the waiting tasks. */
  queuePosition?: number | undefined;
+ /** The task started from the line under a limit lowered while it waited: Code's short line, as the project card shows it ("Limit lowered to $2.50 while it waited"; without the amount for a reader who may not see money). Absent on every other task. */
+ limitLoweredWords?: string | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
  workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number } | undefined;
  pullRequests: Array<{ repository?: string; number?: number; url?: string; state?: string }>;
@@ -118,6 +120,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),
   ...opt("queueLine", queueLineOf(raw)),
+ ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])) },

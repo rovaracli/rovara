@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { PROJECT, ProjectPage } from "./pages/index.js";
+import { PROJECT, ProjectPage, WorkPage } from "./pages/index.js";
 
 // Queue follow-ups, on the pretend Code: a project page with many running tasks shows the first six and "Show all N" (it opens in place, "Show fewer" folds it back, focus stays on the button), and a task that waited in line
 // and started under a lowered limit says so on its page and on its card in Code's own words. The pretend Code starts a task whose text begins "[lowered]" that way. Set QUEUE_SHOTS_DIR to save a screenshot of each state there.
@@ -57,4 +57,20 @@ test("a task that started under a limit lowered while it waited says so on its p
   await shot(page, "15-project-card-limit-lowered");
   // The other cards say nothing of a lowered limit.
   await expect(running.getByTestId("tile-limit-lowered")).toHaveCount(1);
+});
+
+test("a task that started under a limit lowered while it waited says so on its row in the Work list", async ({ page }) => {
+  const project = new ProjectPage(page);
+  await project.open(PROJECT);
+  const title = `Lowered limit row ${stamp()}`;
+  await project.startWork(`[lowered] ${title}`);
+  await expect(page.getByTestId("task-limit-lowered")).toBeVisible();
+  const work = new WorkPage(page);
+  await work.open();
+  const row = work.rowByTitle(title);
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Limit lowered to $2.50 while it waited");
+  // Only tasks that started under a lowered limit carry the line: the list has more rows than lines.
+  expect(await work.rows.count()).toBeGreaterThan(await work.list.getByText(/Limit lowered/u).count());
+  await shot(page, "16-work-list-limit-lowered");
 });

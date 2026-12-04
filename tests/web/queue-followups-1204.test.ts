@@ -20,6 +20,9 @@ import { liveFixture } from "./support/live-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
+import { readTask, workRows } from "../../packages/ui/src/api/work.js";
+import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
+import { NOW, task as workTaskFixture } from "./support/work-fixture.js";
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const letters = (n: number): string => String.fromCharCode(97 + Math.floor(n / 26) % 26) + String.fromCharCode(97 + (n % 26));
@@ -127,4 +130,16 @@ it("the task page says nothing about a lowered limit when Code sent no sentence 
   await screen.findByTestId("task-queued-started");
   expect(screen.queryByTestId("task-limit-lowered")).toBeNull();
   bare.close();
+});
+
+it("a Work list row of a task that started under a lowered limit says so under its title: with the amount as Code sent it, without one for a reader who may not see money, and nothing otherwise", () => {
+  const id = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa";
+  const rowOf = (extra: Record<string, unknown>) => workRows([readTask({ ...workTaskFixture(id, "Retry", {}, "IMPLEMENT", "RUNNING"), ...extra })!], [], NOW)[0]!;
+  expect(rowDetail(rowOf({ limitLoweredWords: "Limit lowered to $2.50 while it waited" }), false)).toContain("Limit lowered to $2.50 while it waited");
+  const plain = rowDetail(rowOf({ limitLoweredWords: "Limit lowered while it waited" }), false);
+  expect(plain).toContain("Limit lowered while it waited");
+  expect(plain).not.toMatch(/\$|\d/u);
+  expect(rowDetail(rowOf({}), false)).not.toContain("Limit lowered");
+  // A line that is not a plain sentence is not used.
+  expect(readTask({ ...workTaskFixture(id, "Odd", {}, "IMPLEMENT", "RUNNING"), limitLoweredWords: "x\u202ey" })!.limitLoweredWords).toBeUndefined();
 });
