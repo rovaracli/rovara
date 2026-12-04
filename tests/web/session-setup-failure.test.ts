@@ -16,7 +16,7 @@ const failure = { stage: "setup", step: 9, reason: "exited", exitCode: 2, comman
 it("says the step, the command and how it ended, with the output in a block that starts closed", () => {
  draw(failure);
  const notice = screen.getByTestId("task-setup-failure");
- expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync (exit code 2)");
  expect(notice.querySelector("code")!.textContent).toBe("uv sync");
  const details = notice.querySelector("details")!;
  expect(details.open).toBe(false);

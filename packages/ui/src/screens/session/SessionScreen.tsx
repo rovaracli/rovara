@@ -156,7 +156,7 @@ function TaskPageContents() {
  }, [visible, sessionId, ready, hasRow, query]);
  // A task that is not set up yet covers the page until its workspace is ready (or setup fails); the session read is asked again meanwhile.
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
- const setup = useTaskSetup({ status: read.data?.status, createdAt: read.data?.createdAt, readFailed: read.isError, visible, refresh: refreshSetup });
+ const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
  const resources = ["session", "messages:" + (anchorKey ?? "all"), ...(anchorKey === undefined ? ["events"] : [])];
  const writable = lifecycle?.lock === undefined && talk.request === undefined && talk.storageError === undefined && scope !== undefined && !read.isError && !timeline.error && talkWritable(host, scope, resources);
@@ -205,7 +205,7 @@ function TaskPageContents() {
  if (session === undefined && kept === undefined && row === undefined) return <NotFound />;
  const fullTask = session === undefined ? undefined : workspaceTask(session), hasAnswer = answeredOf(fullTask) !== undefined;
  const agent = session?.agent?.name ?? "The agent", nav = query.getQueryData<ReadAppNav>(["nav"]), orgName = nav?.org.name ?? "your company";
- const owner = session?.you.owner === true, controlsFailed = !bySession && sessionId !== undefined && read.isError, refreshNote = !gone && (kept !== undefined && (read.isError || read.failureCount > 0) || byTask && tasks.isError && tasks.data !== undefined);
+ const owner = session?.you.owner === true, controlsFailed = !bySession && sessionId !== undefined && read.isError, refreshNote = !gone && !(setup.shown && setup.kind === "running") && (kept !== undefined && (read.isError || read.failureCount > 0) || byTask && tasks.isError && tasks.data !== undefined);
  // The steer box under the running task: a steering message on the task's session. Cloud answers for itself (today it says messages to the agent are not available in Cloud yet).
  const steer: Steer = sessionId === undefined ? { kind: "unavailable", why: "Stop and steering are only for tasks started in Rovara Cloud. This task started in another tool." }
   : talk.request !== undefined || talk.storageError !== undefined ? { kind: "unavailable", why: "A previous message is unconfirmed. Open Conversation to check before sending another." }
@@ -276,7 +276,7 @@ function TaskPageContents() {
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
   {session?.status === "starting" && row !== undefined && <TaskStartReceiptView outcome={{ kind: "confirmed", request: { id: row.id, text: row.title, textKind: "task-title" }, currentPhase: "accepted", phases: [{ kind: "accepted" }] }} />}
   {session !== undefined && task !== undefined && <TalkPlanChangeHandoffView onPage={row?.decision?.card.kind === "approve_plan" && row.decision.card.status === "pending"} hideNote={planChange !== undefined} session={session} decision={!decisions.isError ? decisions.data?.find(entry => entry.card.taskId === task.taskId && entry.card.kind === "approve_plan") : undefined} origin={host.origin} read={decisions.isError || decisions.failureCount > 0 ? "unavailable" : "current"} onReload={() => { void decisions.refetch(); }} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={task?.hasThread === true} actions={session?.you.actions} limit={session === undefined ? undefined : limitStopOf(session, madeChangesProofOrPullRequest(task))} />}{session !== undefined && <MoneyBanners session={session} />}{task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} />}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={task?.hasThread === true} actions={session?.you.actions} limit={session === undefined ? undefined : limitStopOf(session, madeChangesProofOrPullRequest(task))} />}{session !== undefined && <MoneyBanners session={session} />}{task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
   {(row === undefined || hasAnswer) && conversation !== false && <div className="rv-task-bar">{conversation}</div>}
   {designTask !== undefined && <DesignActions task={designTask} sessionKey={designKey} />}
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}

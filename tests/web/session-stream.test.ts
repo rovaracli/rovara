@@ -167,7 +167,7 @@ it("SETUP-NOTICE-STREAM-1202 shows the setup-failure notice once near the top of
  const f = mount(failedSetup(), { events: [line(1, "message", "Working on it")] });
  const notice = await screen.findByTestId("task-setup-failure");
  expect(screen.getAllByTestId("task-setup-failure")).toHaveLength(1);
- expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync, exit 2");
+ expect(notice.querySelector("p")!.textContent).toBe("Project setup failed at step 9: uv sync (exit code 2)");
  expect(notice.querySelector("details")!.open).toBe(false);
  expect(screen.getByTestId("task-setup-evidence").textContent).toBe("Rovara checked the project's setup again.");
  const log = await screen.findByRole("log", { name: "What the agent is doing" });

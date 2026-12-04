@@ -18,7 +18,7 @@ import { h } from "./support/h.js";
 type Session = ReturnType<typeof workspaceFixture>;
 const starting = () => workspaceFixture({ status: "starting", createdAt: new Date(Date.now() - 90_000).toISOString() }, { status: "STARTING" });
 
-function mount(first: Session) {
+function mount(first: Session | "unreadable") {
  let live: Session | "unreadable" = first;
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
@@ -88,18 +88,48 @@ it("turns into an error when setup fails, with a way back to the task and no Ret
  f.close();
 });
 
-it("shows an error with Retry when the task can't be read during setup; Retry reads it again", async () => {
+it("G1204-41 keeps the last setup state when a read fails: no \"Stopped\", no full-page error, one automatic retry, then a quiet notice with Check again", async () => {
+ const f = mount(starting());
+ await screen.findByRole("region", { name: SETUP_TITLE });
+ const reads = () => f.request.mock.calls.filter(([r]) => r.method === "GET" && r.path.split("?", 1)[0] === "/v1/app/sessions/" + SESSION_FIXTURE_ID).length;
+ f.set("unreadable");
+ await f.reread();
+ // Right after the first failure the page says nothing yet: the automatic retry comes first.
+ expect(screen.queryByTestId("blocking-progress-unread")).toBeNull();
+ const afterFirst = reads();
+ const notice = await screen.findByTestId("blocking-progress-unread", {}, { timeout: 15_000 });
+ expect(reads()).toBeGreaterThan(afterFirst);
+ expect(notice.textContent).toContain(SETUP_UNREAD);
+ const panel = screen.getByRole("region", { name: SETUP_TITLE });
+ expect(panel.textContent).toContain(SETUP_STEP);
+ expect(panel.textContent).not.toContain("Stopped");
+ expect(screen.queryByTestId("blocking-progress-error")).toBeNull();
+ expect(screen.queryByText("Rovara couldn't load this task")).toBeNull();
+ f.set(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+ await waitFor(() => expect(screen.queryByRole("region", { name: SETUP_TITLE })).toBeNull());
+ expect(await screen.findByRole("heading", { name: "Fix duplicate refunds" })).toBeTruthy();
+ f.close();
+}, 40_000);
+
+it("G1204-41 retries a failed setup read once on its own, and a read that then works shows no notice", async () => {
  const f = mount(starting());
  await screen.findByRole("region", { name: SETUP_TITLE });
  f.set("unreadable");
  await f.reread();
- expect((await screen.findByTestId("blocking-progress-error")).textContent).toBe(SETUP_UNREAD);
- f.set(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
- fireEvent.click(screen.getByRole("button", { name: "Retry" }));
- await waitFor(() => expect(screen.queryByRole("region", { name: SETUP_TITLE })).toBeNull());
- expect(await screen.findByRole("heading", { name: "Fix duplicate refunds" })).toBeTruthy();
+ f.set(starting());
+ await waitFor(() => expect(screen.getByRole("region", { name: SETUP_TITLE }).getAttribute("aria-busy")).toBe("true"), { timeout: 10_000 });
+ await new Promise(resolve => setTimeout(resolve, 500));
+ expect(screen.queryByTestId("blocking-progress-unread")).toBeNull();
  f.close();
-});
+}, 40_000);
+
+it("G1204-41 shows the full-page error only when no earlier task state exists", async () => {
+ const f = mount("unreadable");
+ expect(await screen.findByText("Rovara couldn't load this task", {}, { timeout: 15_000 })).toBeTruthy();
+ expect(screen.queryByTestId("blocking-progress-unread")).toBeNull();
+ f.close();
+}, 40_000);
 
 it("does not cover a task that had already failed when the page opened", async () => {
  const f = mount(workspaceFixture({ status: "failed" }, { status: "FAILED" }));

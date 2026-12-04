@@ -37,13 +37,26 @@ it("shows the result in fixed words with one row per check and its command", () 
  expect(screen.getByRole("heading", { name: "Couldn't run" })).toBeTruthy();
  expect(screen.getByText("Result: 1 check could not give a result because of the test environment.")).toBeTruthy();
  const table = screen.getByRole("table", { name: "Checks and their results" });
- expect(within(table).getAllByRole("columnheader").map(cell => cell.textContent)).toEqual(["Check", "Command", "Result"]);
+ expect(within(table).getAllByRole("columnheader").map(cell => cell.textContent)).toEqual(["Check", "Result"]);
  const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent));
  expect(rows).toEqual([
-  ["Unit tests", "pytest -q", "passed (37 tests)"],
-  ["Integration", "pytest tests/integration", "blocked: the check runner failed"],
-  ["Full test suite", "all tests", "pending: the full suite has not finished yet"],
+  ["Unit testsCommandpytest -q", "passed (37 tests)"],
+  ["IntegrationCommandpytest tests/integration", "blocked: the check runner failed"],
+  ["Full test suiteCommandall tests", "pending: the full suite has not finished yet"],
  ]);
+ f.close();
+});
+
+it("G1204-54 shows a file check by its label and what it does, with the raw command behind a Command disclosure", () => {
+ const raw = 'sh -c test ! -L "$2" && grep -qF -e "$1" -- "$2" sh Beta check README.md';
+ const f = setup(withTesting(testing({ rows: [{ label: "README contains the new line", what: "Looks for the text Beta check in README.md", command: raw, status: "passed" }] })));
+ const table = screen.getByRole("table", { name: "Checks and their results" });
+ expect(within(table).getByText("README contains the new line")).toBeTruthy();
+ expect(within(table).getByTestId("check-what").textContent).toBe("Looks for the text Beta check in README.md");
+ const disclosure = table.querySelector("details")!;
+ expect(disclosure.open).toBe(false);
+ expect(disclosure.querySelector("summary")!.textContent).toBe("Command");
+ expect(disclosure.querySelector("code")!.textContent).toBe(raw);
  f.close();
 });
 

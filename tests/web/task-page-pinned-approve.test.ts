@@ -210,8 +210,8 @@ it("a pinned click while in-flow approval is in flight hits the busy lock and se
  const onApprove = vi.fn<DecisionCardActions["onApprove"]>(() => pending);
  mount(onApprove, {}, () => decision("approve_plan"));reportRow("below");
  fireEvent.click(inFlow());
- for (const button of [inFlow(), pinned()]) { expect(button.disabled).toBe(true);expect(button.getAttribute("aria-busy")).toBe("true"); }
- fireEvent.click(pinned());expect(onApprove).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
+ for (const button of [inFlow("Approving…"), pinned("Approving…")]) { expect(button.disabled).toBe(true);expect(button.getAttribute("aria-busy")).toBe("true"); }
+ fireEvent.click(pinned("Approving…"));expect(onApprove).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
  await act(async () => { finish({ kind: "decided", outcome: "approved" }); });
  // Decided: the card settles at once, so neither Approve is left to press a second time.
  expect(screen.getByTestId("decision-settled").textContent).toMatch(/^Approved by you/u);

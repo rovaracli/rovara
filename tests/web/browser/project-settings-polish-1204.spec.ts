@@ -81,3 +81,16 @@ test("the company page for the app's own AI is named apart from the company's AI
   await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
   await shot(page, "admin-ai-your-app-uses-light");
 });
+
+test("G1204-50 the provider table keeps the Project column wide enough to read at 1280px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(ROUTES.admin.home);
+  await page.getByRole("link", { name: "Your app's AI" }).first().click();
+  await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
+  const cell = page.locator("[data-testid^='project-cell-']").first();
+  await expect(cell).toBeVisible();
+  const box = await cell.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(160);
+  // A project's name is never broken letter by letter: its cell holds the whole name on a line, or breaks at hyphens.
+  expect(await cell.evaluate(element => getComputedStyle(element).wordBreak)).toBe("normal");
+});

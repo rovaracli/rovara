@@ -22,7 +22,7 @@ export function AiForAppCard({ project, companyAdmin }: { project: string; compa
       <Title order={2} size="h4">AI your app uses (for testing)</Title>
       <Text size="sm" data-testid="ai-for-app-line">{connected.length === 0 ? "No AI provider is connected yet." : `${String(connected.length)} connected: ${connected.map(providerName).join(", ")}.`}{latest === undefined ? "" : ` Last tested ${when(latest.at)}.`}</Text>
       {refused.length > 0 && <Text size="sm" c="red" role="status">Needs attention: {refused.map(providerName).join(" and ")} refused the connection.</Text>}
-      <Text size="sm" c="dimmed">The AI your own app calls while Rovara runs or tests it. It is not the AI Rovara's agents use to do the work: that is set for the company under {companyAdmin ? <Link to="/app/admin/ai-spending">AI and spending</Link> : "AI and spending"}.</Text>
+      <Text size="sm" c="dimmed">The AI your own app calls while Rovara runs or tests it. It is not the AI Rovara's agents use to do the work: that is set for the company under {companyAdmin ? <Link to="/app/admin/ai-spending">Connections › AI and spending</Link> : "Connections › AI and spending"}.</Text>
       <Group>{companyAdmin ? <Button component={Link} to={`/app/admin/product-ai?project=${encodeURIComponent(project)}&manage=1`} variant="default">Manage providers</Button>
         : <Text size="sm" c="dimmed">A company admin manages the providers.</Text>}</Group>
     </Stack>

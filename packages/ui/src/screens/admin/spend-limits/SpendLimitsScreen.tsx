@@ -66,7 +66,7 @@ function Limits({ limits, reload }: { limits: SpendLimitsRead; reload: () => voi
  const d = limits.defaults;
  return <>
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
-  <AdminSection title="Company defaults" note={<>Change the company monthly limit in <Link to="/app/admin/ai-spending">AI and spending</Link>. Other defaults apply unless overridden below.</>}>
+  <AdminSection title="Company defaults" note={<>Change the company monthly limit in <Link to="/app/admin/ai-spending">Connections › AI and spending</Link>. Other defaults apply unless overridden below.</>}>
    <ul data-testid="spend-defaults">
     <li>Company, each month: {companyLimit(d.companyMonthlyUsd)}</li>
     <li>Each person, each month: {usdOrNone(d.memberMonthlyUsd)}</li>

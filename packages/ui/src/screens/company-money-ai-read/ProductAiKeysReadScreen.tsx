@@ -47,6 +47,8 @@ function actionOf(summary: Summary): { label: string; primary: boolean; mode: 'a
  return summary.kind === 'unread' ? undefined : summary.kind === 'none' ? { label: 'Add a provider', primary: true, mode: 'add' } : summary.kind === 'refused' ? { label: 'Fix', primary: false, mode: 'manage' } : { label: 'Manage', primary: false, mode: 'manage' };
 }
 
+/** The Project column never gets narrower than this: names and the lines under them ("No provider yet", "1 connected") wrap at hyphens and spaces, never letter by letter. The table scrolls sideways instead. */
+export const PROJECT_COLUMN_MIN = 200;
 interface RowProps { name: string; read: UseQueryResult<Product>; note?: string | undefined; wide: boolean; onOpen: (project: string, mode: 'add' | 'manage') => void; panel?: ReactNode }
 function ProjectRow({ name, read, note, wide, onOpen, panel }: RowProps) {
  const item = freshFacts(read), summary = summaryOf(item), action = actionOf(summary);
@@ -66,7 +68,7 @@ function ProjectRow({ name, read, note, wide, onOpen, panel }: RowProps) {
  const button = action === undefined ? undefined : <Button size="sm" variant={action.primary ? 'filled' : 'default'} aria-label={`${action.label}: ${name}`} onClick={() => { onOpen(name, action.mode); }}>{action.label}</Button>;
  if (wide) return <>
   <Table.Tr id={`ai-row-${name}`} tabIndex={-1} data-testid={`row-${name}`}>
-   <Table.Td>{title}</Table.Td>
+   <Table.Td miw={PROJECT_COLUMN_MIN} data-testid={`project-cell-${name}`} style={{ overflowWrap: 'break-word', wordBreak: 'normal' }}>{title}</Table.Td>
    {AI_PROVIDERS.map(p => <Table.Td key={p.id} ta="center">{item === undefined ? <VisuallyHidden>not read</VisuallyHidden> : <Status state={item.states[p.id]} />}</Table.Td>)}
    <Table.Td ta="right">{button}</Table.Td>
   </Table.Tr>
@@ -86,8 +88,8 @@ function ProjectRow({ name, read, note, wide, onOpen, panel }: RowProps) {
 function ProjectList({ names, reads, notes, wide, open, onOpen, panel, label }: { names: string[]; reads: UseQueryResult<Product>[]; notes?: (string | undefined)[]; wide: boolean; open: string; onOpen: RowProps['onOpen']; panel: ReactNode; label: string }) {
  const rows = names.map((name, index) => <ProjectRow key={name} name={name} read={reads[index]!} note={notes?.[index]} wide={wide} onOpen={onOpen} panel={open === name ? panel : undefined} />);
  return wide
-  ? <Table.ScrollContainer minWidth={760}><Table verticalSpacing="sm" aria-label={label}>
-   <Table.Thead><Table.Tr><Table.Th>Project</Table.Th>{AI_PROVIDERS.map(p => <Table.Th key={p.id} ta="center">{COLUMN_NAME[p.id]}</Table.Th>)}<Table.Th><VisuallyHidden>Action</VisuallyHidden></Table.Th></Table.Tr></Table.Thead>
+  ? <Table.ScrollContainer minWidth={PROJECT_COLUMN_MIN + 700}><Table verticalSpacing="sm" aria-label={label}>
+   <Table.Thead><Table.Tr><Table.Th miw={PROJECT_COLUMN_MIN}>Project</Table.Th>{AI_PROVIDERS.map(p => <Table.Th key={p.id} ta="center">{COLUMN_NAME[p.id]}</Table.Th>)}<Table.Th><VisuallyHidden>Action</VisuallyHidden></Table.Th></Table.Tr></Table.Thead>
    <Table.Tbody>{rows}</Table.Tbody></Table></Table.ScrollContainer>
   : <Stack gap="sm" aria-label={label}>{rows}</Stack>;
 }

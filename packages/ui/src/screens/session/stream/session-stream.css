@@ -105,3 +105,10 @@
 .rv-stream .rv-session-header h1.rv-mantine-heading{font-size:clamp(21px,2.2vw,28px);overflow-wrap:anywhere}
 @media(min-width:1024px){.rv-stream .rv-session-header h1.rv-mantine-heading{font-size:var(--rv-page-title-size)}}
 @media(max-width:600px){.rv-stream-body.mantine-Paper-root{padding:14px 12px}}
+
+/* The rail sits in a scroll area whose content is as wide as its widest unbreakable line, so a long project name or a row's value pushed past the rail and was cut off on the right.
+   Lines that can be cut with an ellipsis ask for no width of their own (width 0, then fill the rail), and a row's value keeps its place at the end. */
+.rv-rail-where{width:0;min-width:100%;box-sizing:border-box}
+.rv-rail-list>li{min-width:0}
+.rv-rail-list .mantine-NavLink-section[data-position=right]{flex:0 0 auto}
+@media(min-width:1180px){.rv-stream:not([data-panel]) .rv-rail-list .mantine-NavLink-body{width:0;min-width:0}}

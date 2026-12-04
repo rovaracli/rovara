@@ -49,7 +49,9 @@ const ACCEPTED_WORDS = "Code has already answered that these are merged, or Merg
 const STORAGE_WORDS = "Rovara couldn't save this merge request in this browser, so it wasn't sent. Allow site storage for Rovara and reload, or merge it on GitHub.";
 
 /** Why Merge is locked when the pull request is a draft (what an agent's level of autonomy does with drafts: "Suggest only" leaves it to a person, "Prepare" marks it ready when the checks pass). */
-const draftWords = (count: number): string => (count === 1 ? "The pull request is still a draft." : String(count) + " pull requests are still drafts.") + " Rovara marks " + (count === 1 ? "it" : "them") + " ready for review when its checks pass, unless the company's agents are set to Suggest only: then a person marks " + (count === 1 ? "it" : "them") + " ready on GitHub.";
+/** Rovara's own last step: with the task's checks and reviews all passed it takes the pull request out of draft once its final checks are recorded, which takes a few minutes. */
+const DRAFT_SOON_WORDS = "Rovara takes it out of draft in a few minutes, once its final checks are recorded.";
+export const draftWords = (count: number, passed = false): string => passed ? (count === 1 ? "The pull request is still a draft. " : String(count) + " pull requests are still drafts. ") + (count === 1 ? DRAFT_SOON_WORDS : DRAFT_SOON_WORDS.replace("takes it out", "takes them out")) : (count === 1 ? "The pull request is still a draft." : String(count) + " pull requests are still drafts.") + " Rovara marks " + (count === 1 ? "it" : "them") + " ready for review when its checks pass, unless the company's agents are set to Suggest only: then a person marks " + (count === 1 ? "it" : "them") + " ready on GitHub.";
 const NOT_INCLUDED = "Merging puts the code in main. It doesn't deploy it.";
 
 /** A read that did not answer (network, throttle, server fault) is "could not read", not "not allowed": only the route being absent or refused leaves the plain GitHub links. */
@@ -341,6 +343,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind]);
  // Every open pull request is a draft: that alone locks Merge (nothing is blocked), so the page says so instead of talking of blocked results.
  const draftOnly = openRows.length > 0 && openRows.every(row => row.tracked?.draft === true);
+ // The task is past its checks and reviews (the pull request step has begun) and nothing on the pull request is failing, waiting or asking for changes: only Rovara's own take-out-of-draft is left.
+ const draftChecksPassed = draftOnly && (task.workflow?.stage === "PULL_REQUEST" || task.workflow?.stage === "WAIT_FOR_MERGE") && openRows.every(row => row.tracked !== undefined && row.tracked.ci !== "failing" && row.tracked.ci !== "pending" && row.tracked.review !== "changes_requested" && row.tracked.review !== "requested");
  const blockers = taskPage ? openRows.flatMap(row => (detailOf(row, true) ?? []).filter(fact => fact.tone === "bad").map(fact => ({ label: fact.label, words: fact.value, pull: row.label, url: row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url) }))) : [];
  // A pull request Rovara has not finished reading from GitHub: no "try again" for the person; the page asks again by itself every few seconds, shows that it is reading, and says so when it takes long.
  const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
@@ -379,7 +383,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   changed: taskPage && changedRow?.githubHead !== undefined ? "The pull request has a new head, " + shortSha(changedRow.githubHead) + ". Every check and review below ran on " + shortSha(changedRow.checkedHead ?? "") + " and does not count for the new head." : "Rovara's latest read shows a different head than the one every check and review below covered. Merge stays locked until Rovara has checked the new head.",
   read_failed: "That is not a pass and not a failure. Merge stays locked until Rovara can read it.",
   ready: "Everything required is in for the head Rovara has checked.",
-  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? draftWords(openRows.length) : view?.message,
+  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? draftWords(openRows.length, draftChecksPassed) : view?.message,
   github: "You can't merge this here. Open the pull request on GitHub to merge it.",
   github_ready: undefined,
   github_not_ready: merge?.message,

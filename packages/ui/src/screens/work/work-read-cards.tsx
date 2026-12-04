@@ -1,13 +1,32 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../../api/errors.js";
-import type { WorkRow } from "../../api/work-read.js";
+import { endedWords, type WorkRow } from "../../api/work-read.js";
+import type { ReadTask } from "../../api/work.js";
+import { stageLineWords } from "../session/stream/rail-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { taskWords } from "../../text/task-words.js";
+
+/** The engine's own line for an operation that ended badly: "implementation operation ended failed", "the prepare operation ended CANCELLED". */
+const ENGINE_LINE = /\boperation ended\b/iu;
+/**
+ * What a task that FAILED says in the Work list's panel, with the same words as the task page: "Failed", then "Failed at <the step's plain name>" when the task read names the step, and what to do next.
+ * A failed task is never "needs you" and never shows the engine's own sentence. Undefined for any other task.
+ */
+export function failedTaskWords(row: WorkRow): { title: string; next: string; reason?: string } | undefined {
+ const task = row.task;
+ if (task.detailUnread === true || task.status !== "FAILED" || (task as ReadTask).advisoryPlanFailure !== undefined || endedWords(task).word !== "Failed") return undefined;
+ const stage = task.workflow?.stage;
+ // Code's own sentence about why is kept when it is a real one ("Choose Revise the plan"); the engine's operation line ("implementation operation ended failed") says nothing a person can use.
+ const why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : taskWords(why, task.hasThread);
+ return { title: stage === undefined ? endedWords(task).word : stageLineWords("Now at " + stage, "failed"), next: "Open the task to try again or close it.", ...(reason === undefined ? {} : { reason }) };
+}
 
 /** The quiet step of the peek: a task that asks nothing of the person says why, in fixed words. */
 export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsError: unknown }) {
  let title: string, body: ReactNode;
- if (row.task.detailUnread === true) { title = "Task details aren't available"; body = <>Rovara can't tell yet which step this task is in. Open the task to check.</>; }
+ const failed = failedTaskWords(row);
+ if (failed !== undefined) { title = failed.title; body = <>{failed.reason !== undefined && <><VisibleText text={failed.reason} /> </>}{failed.next}</>; }
+ else if (row.task.detailUnread === true) { title = "Task details aren't available"; body = <>Rovara can't tell yet which step this task is in. Open the task to check.</>; }
  else if (row.group === "you") {
   title = row.need ?? "Needs you";
   // Understand's questions (Code #1057's round on the row) are answered on the task's page: no decision card is coming for them.

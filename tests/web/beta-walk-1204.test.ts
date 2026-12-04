@@ -31,6 +31,7 @@ import { DecisionCard, type DecisionCardActions } from "../../packages/ui/src/de
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { draftWords } from "../../packages/ui/src/screens/session/MergeSection.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { messageFixture } from "./support/session-fixture.js";
@@ -329,6 +330,11 @@ describe("G1204-04 the merge lock", () => {
   expect(region.textContent).toContain("Rovara marks it ready for review when its checks pass");
   expect(region.textContent).toContain("Unlocks when the pull request is marked ready for review.");
   expect(region.textContent).not.toContain("blocked result");
+ });
+ it("G1204-53 says Rovara takes the pull request out of draft soon once the checks and reviews have passed, and keeps the old words otherwise", () => {
+  expect(draftWords(1, true)).toBe("The pull request is still a draft. Rovara takes it out of draft in a few minutes, once its final checks are recorded.");
+  expect(draftWords(2, true)).toBe("2 pull requests are still drafts. Rovara takes them out of draft in a few minutes, once its final checks are recorded.");
+  expect(draftWords(1)).toContain("Rovara marks it ready for review when its checks pass");
  });
  it("keeps the blocked-results sentence where something above is blocked", async () => {
   mountMerge({ status: "SUCCEEDED", merge: { ready: false }, pullRequests: [PR], mergeTracking: [tracked({ ci: "failing", failingChecks: ["refund test"] })] }, view);
