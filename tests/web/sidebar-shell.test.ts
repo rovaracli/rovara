@@ -63,6 +63,13 @@ it("opens on a nav with no Home count, then shows how many things wait from Home
  // Code's Home counts 2 cards; two of the person's tasks (a stopped one and a plan to review) ask for them too, so Home, Inbox and this badge all say 4.
  expect(await within(sidebar()).findByRole("link", { name: "Home, 4 waiting" })).toBeTruthy();f.close();
 });
+it("shows a neutral marker, not a blank, when the reads behind the Home badge fail", async () => {
+ const bare: AppNav = { ...nav };delete bare.homeCount;
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : { status: 200, body: { tasks: [] } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByRole("link", { name: "Home, couldn't check what needs you" })).toBeTruthy();
+ expect(within(sidebar()).getByRole("img", { name: "Couldn't check what needs you" })).toBeTruthy();f.close();
+});
 it("keeps Workspace quiet when Code does not serve the task list", async () => {
  const f = shell({ respond: r => r.path === "/v1/app/sessions" ? { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "Not available yet." } } } : { status: 200, body: nav } });
  await screen.findByRole("navigation", { name: "Workspace" });await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/sessions")).toBe(true));

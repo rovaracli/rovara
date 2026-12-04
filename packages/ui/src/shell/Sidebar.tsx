@@ -10,7 +10,7 @@ import { StatusDot, ToneDot } from "../design/StatusDot.js";
 import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
-import { useNeedsYou } from "../api/needs-you.js";
+import { tasksUnread, useNeedsYou } from "../api/needs-you.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
@@ -26,11 +26,12 @@ export function Sidebar(props: SidebarProps) {
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
  // The same count Home and Inbox say (api/needs-you.ts); until its reads settle, Code's own total.
- const { needs } = useNeedsYou(host.kind === "web"), homeCount = needs?.count ?? home.data?.total ?? nav.homeCount ?? 0;
+ const { needs, tasks: needTasks, decisions: needDecisions, home: needHome } = useNeedsYou(host.kind === "web"), homeCount = needs?.count ?? home.data?.total ?? nav.homeCount ?? 0;
+ const unchecked = tasksUnread(needTasks) || needDecisions.isError || needHome.isError;
  const unread = inbox.data?.unread ?? 0;
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
-  { name: "Home", label: `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
+  { name: "Home", label: unchecked && homeCount === 0 ? "Home, couldn't check what needs you" : `Home, ${homeCount} waiting`, to: paths.home, icon: House, count: homeCount },
   { name: "Work", label: "Work", to: paths.live, icon: ListTodo, count: 0 },
   ...(inbox.data?.available === true ? [{ name: "Inbox", label: `Inbox, ${unread} unread`, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
@@ -44,7 +45,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
+      rightSection={item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        aria-hidden="true" {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
      {inbox.isLoading && <Box mih={34} aria-hidden="true" />}
     </Stack>

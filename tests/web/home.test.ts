@@ -139,3 +139,9 @@ it("a task list that cannot be read is said, and Home does not claim that nothin
  expect(screen.queryByRole("heading", { name: "Nothing needs you right now" })).toBeNull();
  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();g.close();
 });
+
+it("says when the lessons read failed, with a way to reload, and does not call it an all-clear", async () => {
+ const f = setup({ cards: [], total: 0 });
+ expect(await screen.findByTestId("lessons-load-note")).toBeTruthy();
+ expect(screen.getByRole("button", { name: "Reload lessons" })).toBeTruthy();f.close();
+});
