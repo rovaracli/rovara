@@ -24,7 +24,7 @@ function mount(path: string, role: "owner" | "admin" | "member", respond: (r: Ap
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...f, router, close: () => { view.unmount(); router.dispose(); query.clear(); } };
 }
-const SECTIONS = ["Overview", "Spending", "People and access", "Rules", "Connections", "AI for this app", "Audit log", "Data and privacy"];
+const SECTIONS = ["Overview", "Spending", "People and access", "Rules", "Connections", "AI your app uses (for testing)", "Audit log", "Data and privacy"];
 
 describe("Admin shell", () => {
  it("an owner sees the eight sections in order, and each opens its pages as tabs", async () => {

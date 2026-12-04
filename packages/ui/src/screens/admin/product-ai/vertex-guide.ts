@@ -13,7 +13,7 @@
 import { VERTEX_FORM, type ProductAiRead } from "../../../api/admin-product-ai.js";
 
 export type VertexStepNumber = 1 | 2 | 3;
-/** Whose Vertex AI the guide connects: one project's app (AI for this app) or the company's Coding AI (lessons and answers). The three commands are the same; the words around them are not. */
+/** Whose Vertex AI the guide connects: one project's app (AI your app uses (for testing)) or the company's Coding AI (lessons and answers). The three commands are the same; the words around them are not. */
 export type VertexPurpose = "project" | "coding";
 export const VERTEX_GUIDE_WORDS: Readonly<Record<VertexPurpose, { title: string; intro: string; after: string; notConnected: string }>> = Object.freeze({
   project: {
@@ -25,7 +25,7 @@ export const VERTEX_GUIDE_WORDS: Readonly<Record<VertexPurpose, { title: string;
   coding: {
     title: "Connect Vertex AI for Coding AI in three steps",
     intro: "This is the company's own Vertex AI, used for lessons and answers across every project, so use a Google Cloud project for your company's coding AI, not one of your apps' projects. Someone who can edit IAM in it runs these in Cloud Shell or any terminal signed in to gcloud (about 10 minutes). Rovara never gets a key: Google trusts a Rovara identity that carries your company's id.",
-    after: "Rovara's agents can't run on Vertex AI yet: this connection serves lessons and answers only. Your apps' own Vertex AI is set on each project, under AI for this app.",
+    after: "Rovara's agents can't run on Vertex AI yet: this connection serves lessons and answers only. Your apps' own Vertex AI is set on each project, under AI your app uses (for testing).",
     notConnected: "Rovara's lessons can't use Vertex AI until it is.",
   },
 });

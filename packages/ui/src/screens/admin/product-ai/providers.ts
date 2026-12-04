@@ -1,4 +1,4 @@
-// "AI for this app": the seven providers a project can connect, in the order the picker and the list show them, and what a project's read says about each.
+// "AI your app uses (for testing)": the seven providers a project can connect, in the order the picker and the list show them, and what a project's read says about each.
 // One table drives the list's columns, the picker's choices and the last-tested line, so the three can't disagree.
 import type { KeyTest, ProductAiRead, TestedProvider } from "../../../api/admin-product-ai.js";
 

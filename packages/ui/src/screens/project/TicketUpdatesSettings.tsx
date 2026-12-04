@@ -29,10 +29,12 @@ export function TicketUpdatesSettings({ project }: { project: string }) {
   <p>Linear comments are visible to everyone who can see the ticket.</p>
   {view.access.filter(access => access.state === "needs_write_access").map(access => <p key={access.tracker} className="rv-muted">{TICKET_WRITE_ACCESS_WORDS[access.tracker]}</p>)}
   {!view.canEdit && <p className="rv-muted">Only company owners and admins, or this project's admins, can change these settings.</p>}
-  <fieldset disabled={!view.canEdit || busy}>
+  <fieldset className="rv-project-fieldset" disabled={!view.canEdit || busy}>
    <legend>What Rovara can write on Linear tickets</legend>
-   {TICKET_UPDATE_LEVELS.map(value => <label key={value} className="rv-choice"><input type="radio" name={`ticket-update-level-${project}`} value={value} checked={currentLevel === value} onChange={() => { setLevel(value);setSaved(false); }} /><span><strong>{labels[value]}</strong><br />{TICKET_UPDATE_LEVEL_WORDS[value]}</span></label>)}
-   <label className="rv-choice"><input type="checkbox" checked={currentComments} onChange={event => { setComments(event.target.checked);setSaved(false); }} /><span><strong>Post comments</strong><br />Turn this off to stop all ticket comments.</span></label>
+   <div className="rv-ticket-levels">
+    {TICKET_UPDATE_LEVELS.map(value => <label key={value} className="rv-choice rv-ticket-level"><input type="radio" name={`ticket-update-level-${project}`} value={value} checked={currentLevel === value} onChange={() => { setLevel(value);setSaved(false); }} /><span><strong>{labels[value]}</strong><br />{TICKET_UPDATE_LEVEL_WORDS[value]}</span></label>)}
+   </div>
+   <label className="rv-ticket-comments"><input type="checkbox" checked={currentComments} onChange={event => { setComments(event.target.checked);setSaved(false); }} /><span><strong>Post comments</strong><br />Turn this off to stop all ticket comments.</span></label>
   </fieldset>
   {view.canEdit && <Button variant="primary" busy={busy} disabled={!changed} onClick={() => { void save(); }}>Save sharing settings</Button>}
   {saved && <p role="status">Linear sharing settings saved.</p>}

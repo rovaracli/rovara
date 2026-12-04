@@ -100,3 +100,7 @@
 /* G4 ship vision round 2: the list does not end in a hard mid-row cut above the sticky footer; the source chip gets its own line */
 .rv-qp-peek .rv-lesson-send{box-shadow:0 -8px 8px -8px rgb(0 0 0 / .25)}
 .rv-lesson-batch .rv-lesson-description .rv-lesson-from{display:block;width:max-content;margin-top:var(--rv-space-1)}
+/* The weekly summary row is one box: the write-freeze fieldset inside it draws no second border. */
+.rv-learned-mode>.g4-writes{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--rv-space-2)}
+.rv-learned-mode>.g4-writes>h3{margin:0}
+.rv-learned-mode>.g4-writes label{display:flex;align-items:center;gap:var(--rv-space-2);font-size:var(--rv-font-sm)}

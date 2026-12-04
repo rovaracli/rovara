@@ -1,4 +1,4 @@
-// "AI for this app": the provider chooser is a group of radio cards (nothing chosen for you), one per provider id (gemini, vertex, bedrock, anthropic, openai, openrouter, endpoint).
+// "AI your app uses (for testing)": the provider chooser is a group of radio cards (nothing chosen for you), one per provider id (gemini, vertex, bedrock, anthropic, openai, openrouter, endpoint).
 import { fireEvent, screen } from "@testing-library/react";
 export const chooseProvider = async (id: string) => { fireEvent.click(await screen.findByTestId(`choose-${id}`)); };
 /** The provider id that is chosen now, or "" when none is. */

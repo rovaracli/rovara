@@ -32,7 +32,7 @@ export function ProductAiScreen() {
  // L4-T3 (G3): the eval card opens this page with the project filled in (`?project=`); only a name the page would accept itself is used, anything else is ignored.
  const [params] = useSearchParams(), given = params.get("project")?.trim() ?? "", fromLink = PROJECT_NAME.test(given) ? given : undefined;
  const [typed, setTyped] = useState(fromLink ?? ""), [project, setProject] = useState<string | undefined>(fromLink);
- return <section><PageHeader focusOnMount title="AI for this app" description="Your app uses this when it calls AI while Rovara runs or tests it. Each project connects its own provider, and Coding keys are never used here. Keys are write-only: Rovara uses them but never shows them." />
+ return <section><PageHeader focusOnMount title="AI your app uses (for testing)" description="Your app uses this when it calls AI while Rovara runs or tests it. Each project connects its own provider, and Coding keys are never used here. Keys are write-only: Rovara uses them but never shows them." />
   <form onSubmit={event => { event.preventDefault(); if (PROJECT_NAME.test(typed.trim())) setProject(typed.trim()); }}>
    <TextField label="Project" value={typed} onChange={event => { setTyped(event.target.value); }} hint="The project's name, as on the Projects page." {...(typed !== "" && !PROJECT_NAME.test(typed.trim()) ? { error: "Lowercase letters, digits and hyphens, starting with a letter." } : {})} />
    <Button type="submit" disabled={!PROJECT_NAME.test(typed.trim())}>Open</Button>
