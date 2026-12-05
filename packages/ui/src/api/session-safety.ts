@@ -27,10 +27,12 @@ function put(host: AppHost, key: string, value: unknown, required: boolean) {
 }
 allowPathKeys(AppMeResponseReaderSchema);
 const TolerantMe = tolerantReader(AppMeResponseReaderSchema);
-const identityReads = new WeakMap<AppHost, Promise<SessionIdentity>>();
+const identityReads = new WeakMap<AppHost, { at: number; read: Promise<SessionIdentity> }>();
+/** A check of who you are that has had no answer for this long is not joined by the next one (it may never answer); the next one starts, and the old one, if it ever answers, is refused as superseded. */
+export const IDENTITY_JOIN_MAX_MS = 15_000;
 export function readSessionIdentity(host: AppHost): Promise<SessionIdentity> {
- const pending = identityReads.get(host);if (pending !== undefined) return pending;
- const read = fetchIdentity(host).finally(() => { identityReads.delete(host); });identityReads.set(host, read);return read;
+ const pending = identityReads.get(host);if (pending !== undefined && Date.now() - pending.at < IDENTITY_JOIN_MAX_MS) return pending.read;
+ const entry = { at: Date.now(), read: fetchIdentity(host).finally(() => { if (identityReads.get(host) === entry) identityReads.delete(host); }) };identityReads.set(host, entry);return entry.read;
 }
 async function fetchIdentity(host: AppHost): Promise<SessionIdentity> {
  const state = store(host), issue = ++state.identityIssue;

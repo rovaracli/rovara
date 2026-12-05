@@ -12,6 +12,7 @@ import { meFixture } from "./support/fixtures.js";
 import { sessionFixture, SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
+import { decisionsView } from "./support/work-fixture.js";
 import { h } from "./support/h.js";
 
 const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } };
@@ -25,7 +26,7 @@ function mount(options: { sessionFails?: (n: number) => boolean; sessionRefused?
   if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
   if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-  if (r.path === "/v1/app/decisions") return { status: 200, body: { decisions: [] } };
+  if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
  });
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID + (options.decision === undefined ? "" : "?decision=" + options.decision)] });

@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+// BETA 2026-12-04: an open task page kept saying "Nothing needs you right now" after the engine reached plan review, and kept an old "waiting to start" step while the task moved on; only a reload showed them.
+// Cause: the page's polls joined a read already in flight (so a slow read was not restarted), and a read that never answers (a stalled connection) was joined by every later poll for good, silently.
+// The page now starts a stuck read again, asks for cards every 10 s whatever the live connection says, and says "Reconnecting" when what it shows is old or the last ask failed.
+import { readFileSync } from "node:fs";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { fakeHost } from "./support/fake-host.js";
+import { meFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { workspaceFixture } from "./support/workspace-fixture.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+afterEach(() => { vi.useRealTimers(); });
+const fixture = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, unknown> };
+const emptyView = { ...(fixture.views["approve_plan"] as object), cards: [], total: 0, details: {}, digests: {} };
+const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+const never = () => new Promise<never>(() => undefined);
+const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } };
+const line = (n: number, text: string) => ({ eventId: "evt_" + String(n).padStart(24, "a"), at: "2026-12-04T23:36:" + String(10 + n).padStart(2, "0") + ".000Z", type: "status", codeKind: "progress", text });
+
+/** Every read of `path` is the n-th (counting from 1): `hang(path, n)` never answers it, `fail(path, n)` answers 503. Time is the test's: each read takes a second. */
+type Script = { cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
+function open(script: Script) {
+ vi.useFakeTimers();
+ const began = Date.now(), counts: Record<string, number> = {}, seconds = () => (Date.now() - began) / 1000;
+ const f = fakeHost(async r => {
+  const path = r.path.split("?", 1)[0]!, n = counts[path] = (counts[path] ?? 0) + 1;
+  if (script.hang?.(path, n, seconds()) === true) return never();
+  await wait(1000);
+  if (script.fail?.(path, n, seconds()) === true) return down;
+  if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (path.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+  if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (path.endsWith("/events")) return { status: 200, body: { events: script.lines?.(seconds()) ?? [] } };
+  if (path.endsWith("/documents/plan")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "No plan" } } };
+  if (path === "/v1/app/decisions") return { status: 200, body: script.cardAt !== undefined && seconds() >= script.cardAt ? fixture.views["approve_plan"] : emptyView };
+  return { status: 200, body: { session: workspaceFixture({ status: "running", ...(script.title === undefined ? {} : { title: script.title(seconds()) }) }) } };
+ });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ /** Lets `limit` seconds pass, one at a time, until `done` holds; the seconds it took, or undefined. */
+ const until = async (done: () => boolean, limit: number): Promise<number | undefined> => {
+  const from = seconds();
+  for (let step = 0; step < limit; step++) {
+   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+   if (done()) return seconds() - from;
+  }
+  return undefined;
+ };
+ const ack = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(1500); });f.sockets[0]!.socket.open();f.sockets[0]!.socket.message({ type: "connection_ack", connectionTimeoutMs: 900_000 }); };
+ return { f, until, ack, seconds, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+const approve = () => screen.queryByRole("button", { name: "Approve" }) !== null;
+const reconnecting = () => screen.queryByTestId("stream-reconnecting") !== null;
+
+it("a decision that appears later shows its card within 15 s, with the live connection up and silent", async () => {
+ const page = open({ cardAt: 40 });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  await page.ack();
+  expect(await page.until(() => page.seconds() >= 40, 60)).toBeDefined();
+  expect(await page.until(approve, 30)).toBeDefined();
+  expect(page.seconds() - 40).toBeLessThanOrEqual(15);
+ } finally { page.close(); }
+}, 60_000);
+
+it("new activity shows within 15 s, with the live connection up and silent", async () => {
+ const page = open({ lines: seconds => (seconds < 40 ? [line(1, "Writing the first part")] : [line(1, "Writing the first part"), line(2, "Writing the second part")]) });
+ try {
+  await page.until(() => screen.queryByText("Writing the first part") !== null, 20);
+  await page.ack();
+  await page.until(() => page.seconds() >= 40, 60);
+  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 30)).toBeDefined();
+  expect(page.seconds() - 40).toBeLessThanOrEqual(15);
+ } finally { page.close(); }
+}, 60_000);
+
+it("a read of cards that never answers does not hold the page: the card still shows", async () => {
+ // The second read of the cards (the first poll) never answers; the card appears at 25 s.
+ const page = open({ cardAt: 25, hang: (path, n) => path === "/v1/app/decisions" && n === 2 });
+ try {
+  expect(await page.until(approve, 90)).toBeDefined();
+ } finally { page.close(); }
+}, 60_000);
+
+it("a read of the lines that never answers does not hold the page: new activity still shows", async () => {
+ const page = open({ lines: seconds => (seconds < 25 ? [line(1, "Writing the first part")] : [line(1, "Writing the first part"), line(2, "Writing the second part")]), hang: (path, n) => path.endsWith("/events") && n === 3 });
+ try {
+  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 90)).toBeDefined();
+ } finally { page.close(); }
+}, 60_000);
+
+it("a read of the task that never answers does not hold the page: the task's new title still shows", async () => {
+ const page = open({ title: seconds => (seconds < 25 ? "Fix the refund job" : "Fix the refund job and its retries"), hang: (path, n) => path === "/v1/app/sessions/" + SESSION_FIXTURE_ID && n === 2 });
+ try {
+  expect(await page.until(() => screen.queryAllByText("Fix the refund job and its retries").length > 0, 120)).toBeDefined();
+ } finally { page.close(); }
+}, 60_000);
+
+it("says it is reconnecting when asks for cards keep failing, and no longer once they work", async () => {
+ const page = open({ fail: (path, _n, seconds) => path === "/v1/app/decisions" && seconds > 15 && seconds < 60 });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  expect(reconnecting()).toBe(false);
+  expect(await page.until(reconnecting, 40)).toBeDefined();
+  expect(await page.until(() => !reconnecting(), 60)).toBeDefined();
+ } finally { page.close(); }
+}, 60_000);
+
+it("says it is reconnecting when asks for new lines keep failing after lines were shown", async () => {
+ const page = open({ lines: () => [line(1, "Writing the first part")], fail: (path, _n, seconds) => path.endsWith("/events") && seconds > 15 });
+ try {
+  await page.until(() => screen.queryByText("Writing the first part") !== null, 20);
+  expect(await page.until(reconnecting, 40)).toBeDefined();
+  expect(screen.queryByText("Writing the first part")).not.toBeNull();
+ } finally { page.close(); }
+}, 60_000);
