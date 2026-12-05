@@ -57,6 +57,16 @@ export function nextWait(page: Pick<ActivityPage, "events" | "full">, wait: numb
 /** The shortest wait between two activity reads while the live connection is up (a notice then says when something new came in); without it the contract's own 1 s floor stands. */
 export const SESSION_ACTIVITY_LIVE_POLL_MIN_MS = 3_000;
 
+/** A read of the activity that has had no answer for this long is given up on (a stalled connection never answers, and the loop waits on each read): the panel says it is retrying and asks again, and the old read's answer, if it ever comes, is dropped. */
+export const ACTIVITY_READ_MAX_MS = 20_000;
+const STUCK = Symbol("stuck");
+function readWithin<T>(read: Promise<T>, ms: number): Promise<T | typeof STUCK> {
+ return new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { resolve(STUCK); }, ms);
+  read.then(value => { clearTimeout(timer);resolve(value); }, (error: unknown) => { clearTimeout(timer);reject(error instanceof Error ? error : new Error("Read failed")); });
+ });
+}
+
 /** Code (or Cloud) with no activity route yet. */
 const notServed = (error: unknown): boolean => error instanceof ApiError && ((error.status === 501 && error.code === "NOT_ON_CODE_YET") || (error.status === 404 && error.code === "NOT_FOUND" && error.message === "route not found"));
 /** The person can't see the session (or it is gone): the page itself says so; the panel shows nothing. */
@@ -114,8 +124,9 @@ export function useSessionActivity(id: string, visible: boolean, live = false) {
   let gone = false, timer: ReturnType<typeof setTimeout> | undefined, wait = SESSION_ACTIVITY_POLL_MIN_MS;
   const tick = async (): Promise<void> => {
    try {
-    const page = await api.read(id, cursor.current);
+    const page = await readWithin(api.read(id, cursor.current), ACTIVITY_READ_MAX_MS);
     if (gone) return;
+    if (page === STUCK) { setState(old => ({ ...old, trouble: "retrying" }));timer = setTimeout(() => { void tick(); }, SESSION_ACTIVITY_POLL_MAX_MS);return; }
     cursor.current = page.cursor ?? cursor.current;
     // A full page means more is waiting, so the panel reads on even when the session has ended.
     setState(old => ({ operations: page.operations.length > 0 ? page.operations : old.operations, events: keepEvents(old.events, page.events), active: page.active || page.full, load: "ready", trouble: "none" }));
