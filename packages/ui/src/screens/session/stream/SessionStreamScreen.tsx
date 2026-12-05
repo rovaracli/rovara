@@ -38,7 +38,7 @@ import { workspaceTask, type ReadTask } from "../workspace-types.js";
 import { usePageVisible } from "../presence.js";
 import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
-import { useAskAgain, useReadsBehind } from "./keep-fresh.js";
+import { SLOW_LOAD_MS, useAfter, useAskAgain, useReadsBehind } from "./keep-fresh.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { ApprovalContext } from "./ApprovalContext.js";
@@ -124,16 +124,19 @@ function SessionStream({ id }: { id: string }) {
  const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
+ const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
  if (read.isPending && view === undefined) return <section className="rv-stream" data-testid="session-loading"><h1 tabIndex={-1}>{read.retained?.title === undefined ? "Session" : <VisibleText text={read.retained.title} />}</h1>
   <Text size="sm" c="dimmed" role="status">Loading this session. The task, its steps and what needs you appear in a moment.</Text>
+  {slowLoad && <Text size="sm" c="dimmed" role="status" data-testid="session-loading-slow">Still loading. This task is taking longer than usual to read.</Text>}
   <Stack gap="xs" role="progressbar" aria-label="Loading the session"><MantineSkeleton height={18} width="45%" radius="sm" /><MantineSkeleton height={12} width="70%" radius="sm" /><MantineSkeleton height={120} radius="md" /></Stack></section>;
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
  const task = workspaceTask(view), actionsOf = session?.you.actions ?? [], nav = query.getQueryData<ReadAppNav>(["nav"]);
- const card = session === undefined || task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
+ // What waits on a person comes from the cards (the source of truth), not from the task's status: a task read that is slow or behind must not hide a card that is waiting for this task.
+ const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(view.status, task);
  // A task that waits in its person's line (Code 1.21) is "waiting" with a place in line; any other waiting status has none.
  const queued = view.status === "waiting" ? task?.queue : undefined;
@@ -165,7 +168,7 @@ function SessionStream({ id }: { id: string }) {
     <div className="rv-stream-dock" data-testid="session-dock">
      {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
      <h2 className="rv-visually-hidden">What needs you</h2>
-     {session !== undefined && <PromptDock session={session} task={task} card={card} detailsHref={details} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />}
+     {(session ?? (card === undefined ? undefined : view)) !== undefined && <PromptDock session={session ?? view} task={task} card={card} detailsHref={details} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />}
     </div>
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>
