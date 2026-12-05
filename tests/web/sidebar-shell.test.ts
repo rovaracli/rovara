@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The sidebar: no top bar on a wide screen, projects above the person's active work (newest first) under "Workspace",
 // who is signed in at the foot with a menu of Settings and Log out, and a collapse button whose choice this browser remembers.
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -16,7 +16,7 @@ import { initialsOf } from "../../packages/ui/src/shell/AccountMenu.js";
 import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
-import { TASKS } from "./support/work-fixture.js";
+import { TASKS, decisionsView } from "./support/work-fixture.js";
 
 const features = { localAgents: true, usage: true, admin: true, chains: false, notices: false, describe: false };
 const projects = ["web", "api", "billing", "search", "mobile", "docs", "infra"].map(name => ({ name, agents: [] }));
@@ -91,6 +91,22 @@ it("G1205: shows no Home number, never a made-up 0, until the reads behind it ha
  release({ status: 200, body: { tasks: TASKS } });
  expect(await within(sidebar()).findByRole("link", { name: /^Home, [1-9]\d* waiting$/u })).toBeTruthy();
  expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();f.close();
+});
+it("G1205: a real 0 still shows as 0 (not a skeleton, not a marker) once the reads have answered", async () => {
+ const f = shell({ respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : r.path === "/v1/app/decisions" ? { status: 200, body: decisionsView([]) } : r.path === "/v1/app/lessons/inbox" ? { status: 200, body: { state: "on", batches: [], unavailable: [] } } : { status: 200, body: { tasks: [] } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByRole("link", { name: "Home, 0 waiting" })).toBeTruthy();
+ expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();expect(within(sidebar()).queryByRole("img", { name: "Couldn't check what needs you" })).toBeNull();f.close();
+});
+it("G1205: when the reads fail, Home shows no number and no skeleton, and the failure is logged", async () => {
+ const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+ const bare: AppNav = { ...nav };delete bare.homeCount;
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : r.path === "/v1/app/decisions" ? { status: 200, body: decisionsView([]) } : r.path === "/v1/app/lessons/inbox" ? { status: 200, body: { state: "on", batches: [], unavailable: [] } } : { status: 200, body: { tasks: [] } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByRole("link", { name: "Home, couldn't check what needs you" })).toBeTruthy();
+ expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();expect(within(sidebar()).getByRole("link", { name: /^Home, couldn't/u }).textContent).not.toMatch(/\d/u);
+ await waitFor(() => expect(warn).toHaveBeenCalledWith("rovara.home_count_unchecked", { reads: "tasks" }));
+ f.close();warn.mockRestore();
 });
 it("shows a neutral marker, not a blank, when the reads behind the Home badge fail", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;

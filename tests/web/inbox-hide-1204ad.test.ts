@@ -45,7 +45,7 @@ const hiddenRow = (entry: Hidden, rows: Row[]) => {
 };
 
 function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => ApiResponse; hide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; unhide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; path?: string } = {}) {
- const hidden = [...(options.hidden ?? [])], rows = options.rows ?? [DONE, DONE2];
+ const hidden = [...(options.hidden ?? [])], rows = (options.rows ?? [DONE, DONE2]).map(item => ({ ...item }));
  const nav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features });
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
@@ -54,6 +54,7 @@ function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => 
   if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
   if (r.path === "/v1/app/lessons/inbox") return { status: 200, body: { state: "on", batches: [], unavailable: [] } };
   if (r.path === "/v1/app/inbox/project-notices") return { status: 200, body: { items: [] } };
+  if (r.path === "/v1/app/inbox/read") { const ids = (r.body as { ids: string[] }).ids;for (const item of rows) if (ids.includes(item.id)) item.read = true;return { status: 200, body: { marked: ids.length } }; }
   if (r.path === "/v1/app/inbox/hide") return (options.hide ?? ((request, list) => { const body = request.body as { ids: string[]; mode: "dismiss" | "snooze"; until?: string };list.push({ id: body.ids[0]!, mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) });return { status: 200, body: { hidden: [{ id: body.ids[0], mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) }] } }; }))(r, hidden);
   if (r.path === "/v1/app/inbox/unhide") return (options.unhide ?? ((request, list) => { const ids = (request.body as { ids: string[] }).ids;for (const id of ids) list.splice(list.findIndex(entry => entry.id === id), 1);return { status: 200, body: { restored: ids } }; }))(r, hidden);
   if (r.path === "/v1/app/inbox?view=hidden") return options.hiddenAnswer?.() ?? { status: 200, body: { items: hidden.map(entry => hiddenRow(entry, rows)) } };
@@ -293,6 +294,43 @@ describe("Snooze on a row of the Needs you list", () => {
  });
 });
 
+// G1205 gap 1, the rule: paused rows can never be hidden and a row that waits for the person can only be snoozed, as Code says per update (`allowed`).
+describe("Snooze on the Needs you list follows Code's allowed for that task", () => {
+ const attentionRow = (title: string) => [...document.querySelectorAll<HTMLElement>("[data-testid='inbox-attention'] tbody tr")].find(item => item.textContent?.includes(title)) ?? null;
+ const update = (kind: string, atMs: number, allowed?: { dismiss: boolean; snooze: boolean }) => ({ ...row(3, kind, PLAN.title, atMs, allowed ?? allowedFor(kind)), open: `/t/${ID.plan}` });
+ it("a paused (limit stop) task shows no Snooze, and no Dismiss", async () => {
+  const f = mount({ rows: [update("paused", AT + 2000)] });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/inbox?view=hidden")).toBe(true));
+  expect(attentionRow(PLAN.title)).not.toBeNull();
+  expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();
+  f.close();
+ });
+ it("a task with a limit stop shows no Snooze even when an older update about it allows one: paused wins", async () => {
+  const f = mount({ rows: [update("needs_you", AT + 1000), update("paused", AT + 2000)] });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/inbox?view=hidden")).toBe(true));
+  expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();
+  f.close();
+ });
+ it("a needs_you row shows Snooze and never Dismiss, even if the answer wrongly allowed Dismiss for another kind of row on the page", async () => {
+  const f = mount({ rows: [update("needs_you", AT + 2000), DONE] });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  await waitFor(() => expect(within(attentionRow(PLAN.title)!).getByRole("button", { name: "Snooze" })).toBeTruthy());
+  expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: "Dismiss" })).toBeNull();
+  // The Updates list row of a notice still has both.
+  expect([...within(updateRow(DONE.title)!).queryAllByRole("button")].map(button => button.textContent)).toEqual(["Dismiss", "Snooze"]);
+  f.close();
+ });
+ it("follows what Code allows for the same task: Code saying snooze is not allowed means no Snooze", async () => {
+  const f = mount({ rows: [update("needs_you", AT + 2000, { dismiss: false, snooze: false })] });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/inbox?view=hidden")).toBe(true));
+  expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();
+  f.close();
+ });
+});
+
 // G1205 gap 3: a snooze never reads an update. The unread count keeps it, and only opening it or "Mark all as read" clears it.
 describe("Snooze does not read the update", () => {
  it("keeps the unread count while it is snoozed and sends no read mark", async () => {
@@ -305,6 +343,53 @@ describe("Snooze does not read the update", () => {
   expect(screen.getByTestId("inbox-count-label").textContent).toContain("1 unread update");
   // No read mark was sent: only opening an update or "Mark all as read" on the shown ones reads it.
   expect(f.writes().map(call => call.path)).toEqual(["/v1/app/inbox/hide"]);
+  f.close();
+ });
+
+ // The one rule: unread = every unread update you can still see + every unread update you SNOOZED; a dismissed one is out. Home counts waiting work, which a snooze never changes either.
+ it("counts a snoozed unread update the same on the Inbox page and the sidebar badge, while Home's waiting count does not move; a dismissed one is out of both", async () => {
+  const f = mount({ rows: [DONE, DONE2] });
+  expect((await screen.findByTestId("inbox-count-label")).textContent).toContain("2 unread updates");
+  await waitFor(() => expect(screen.getByTestId("inbox-badge").textContent).toBe("2"));
+  const home = homeBadge().getAttribute("aria-label");
+  fireEvent.click(await inUpdate(DONE.title, "Snooze"));
+  fireEvent.click(within(await screen.findByRole("menu", { hidden: true })).getByRole("menuitem", { name: /^Tomorrow/u, hidden: true }));
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
+  await waitFor(() => expect(f.writes().map(call => call.path)).toEqual(["/v1/app/inbox/hide"]));
+  await waitFor(() => expect(screen.getByTestId("inbox-badge").textContent).toBe("2"));
+  expect(screen.getByTestId("inbox-count-label").textContent).toContain("2 unread updates");
+  expect(homeBadge().getAttribute("aria-label")).toBe(home);
+  fireEvent.click(await inUpdate(DONE2.title, "Dismiss"));
+  await waitFor(() => expect(updateRow(DONE2.title)).toBeNull());
+  await waitFor(() => expect(screen.getByTestId("inbox-badge").textContent).toBe("1"));
+  expect(screen.getByTestId("inbox-count-label").textContent).toContain("1 unread update");
+  f.close();
+ });
+
+ it("Mark all as read still reads an update that is snoozed, so the count can reach 0", async () => {
+  const f = mount({ rows: [DONE, DONE2], hidden: [{ id: DONE.id, mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() }] });
+  expect((await screen.findByTestId("inbox-count-label")).textContent).toContain("2 unread updates");
+  fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+  await waitFor(() => expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/read", body: { ...SENT, ids: [DONE2.id, DONE.id] } })]));
+  await waitFor(() => expect(screen.queryByTestId("inbox-count-label")).toBeNull());
+  f.close();
+ });
+
+ it("Mark all as read is there when the only unread update is a snoozed one", async () => {
+  const f = mount({ rows: [DONE], hidden: [{ id: DONE.id, mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() }] });
+  expect((await screen.findByTestId("inbox-count-label")).textContent).toContain("1 unread update");
+  fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+  await waitFor(() => expect(f.writes().map(call => call.body)).toEqual([{ ...SENT, ids: [DONE.id] }]));
+  await waitFor(() => expect(screen.queryByTestId("inbox-count-label")).toBeNull());
+  f.close();
+ });
+
+ it("opening a snoozed update from the Hidden tab reads it", async () => {
+  const f = mount({ rows: [DONE], hidden: [{ id: DONE.id, mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() }] });
+  fireEvent.click(await screen.findByRole("button", { name: "Hidden · 1" }));
+  const link = within(await screen.findByTestId("hidden-row")).getByRole("link", { name: DONE.title });
+  fireEvent.click(link);
+  await waitFor(() => expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/read", body: { ...SENT, ids: [DONE.id] } })]));
   f.close();
  });
 

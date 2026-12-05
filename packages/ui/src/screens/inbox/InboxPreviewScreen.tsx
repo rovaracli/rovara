@@ -51,7 +51,9 @@ function InboxPreviewContent() {
  // A row the person just hid leaves at once (its id is Code's own); Code's list drops it on its next read.
  const items: InboxPage["items"] = keptInbox.data?.pages.flatMap(page => page.items).filter(item => !(hiddenList.keys.has(item.id) && leavesWhenHidden(item.kind))) ?? [];
  const state = useInboxAttention(notices.isError, items);
- const unreadIds = items.filter(item => !item.read).map(item => item.id);
+ // The unread rule (G1205), the same on Home, the Inbox page and the sidebar: what the person SNOOZED and has not read is still unread and still counted (Code counts it), a dismiss is out of the count.
+ // So "Mark all as read" reads the snoozed unread ones too, or the count could never reach 0 while they are hidden.
+ const unreadIds = [...new Set([...items.filter(item => !item.read).map(item => item.id), ...hiddenList.items.filter(entry => entry.hidden.mode === "snooze" && !entry.read && leavesWhenHidden(entry.kind)).map(entry => entry.id)])];
  const { marking, failure, markAll, markOne } = useInboxReadActions(unreadIds, fresh);
  const unread = inbox.data?.pages[0]?.unread ?? items.filter(item => !item.read).length;
  const notAvailable = inbox.isError && accessEndedCode(inbox.error) === undefined && inboxNotAvailable(inbox.error);
@@ -65,7 +67,7 @@ function InboxPreviewContent() {
  return <QueueLayout page="inbox" heading={heading} detailOpen={selected !== undefined}
   preview={selected === undefined ? null : <InboxPeek state={state} />}>
    <StaleReads reads={[...state.retainedReads, keptInbox, keptNotices]} />
-   <InboxAttentionSection state={state} noticesFailed={noticesFailed} retryNotices={() => { void notices.refetch(); }} />
+   <InboxAttentionSection state={state} noticesFailed={noticesFailed} retryNotices={() => { void notices.refetch(); }} markOne={markOne} />
    {noticesFailed && attention.length > 0 && <ErrorBlock title="Rovara couldn't load project notices." retryLabel="Check project notices again" onRetry={() => { void notices.refetch(); }} refCode="INBOX-NOTICES-UNREAD" todo={readFailureTodo(notices.error)} testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete. {readFailureWords(notices.error, "")}</ErrorBlock>}
    {noticesFailed && attention.length === 0 && (state.tab !== "needs" || state.tasks.isError || state.decisions.isError) && <ErrorBlock title="Rovara couldn't load project notices." retryLabel="Check project notices again" onRetry={() => { void notices.refetch(); }} refCode="INBOX-NOTICES-UNREAD" todo={readFailureTodo(notices.error)} testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete. {readFailureWords(notices.error, "")}</ErrorBlock>}
    {noticeItems.length > 0 && <section aria-labelledby="rv-project-notices-title" data-testid="project-notices" className="rv-qp-updates"><h2 id="rv-project-notices-title">Projects that need an admin</h2>

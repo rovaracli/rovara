@@ -1,6 +1,7 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
-import { DecisionCardsViewReaderSchema, DecisionEvidenceOpenedAnswerSchema, DecisionOutcomeReaderSchema, InboxPageReaderSchema, InboxReadResponseReaderSchema, PendingConfirmationReaderSchema } from "@agentx/contracts/web";
+import { DecisionCardsViewReaderSchema, DecisionEvidenceOpenedAnswerSchema, DecisionOutcomeReaderSchema, InboxHiddenPageReaderSchema, InboxPageReaderSchema, InboxReadResponseReaderSchema, PendingConfirmationReaderSchema } from "@agentx/contracts/web";
 import { createReadClient } from "../../api/read-client.js";
+import { HIDDEN_KEY, type HiddenEntry, type HiddenState } from "../../api/inbox-hide.js";
 import { readDecisions, type ReadDecision } from "../../api/decisions-read.js";
 import { InboxReader, type ReadInbox, type TaskLesson } from "../../api/learned.js";
 import { readPlan, readTaskList, type ReadTask } from "../../api/work-read.js";
@@ -50,7 +51,17 @@ export function queueActionReads(host: AppHost, query: QueryClient, input: ApiRe
  if (route === "/v1/app/inbox/read") {
   type Page = ReturnType<typeof InboxPageReaderSchema.parse>;
   const key = ["inbox", "list"], shown = query.getQueryData<InfiniteData<Page>>(key), ids = body["ids"] as string[] | undefined;
-  return [{ subject: "inbox", key, shown, basis: value => (value as InfiniteData<Page> | undefined)?.pages.flatMap(page => page.items).filter(item => ids?.includes(item.id)).map(item => ({ id: item.id, read: item.read })).sort((a, b) => a.id.localeCompare(b.id)), read: async () => ({ pages: await Promise.all((shown?.pageParams ?? []).map(cursor => api.get("/v1/app/inbox" + (typeof cursor === "string" ? "?cursor=" + encodeURIComponent(cursor) : ""), InboxPageReaderSchema, undefined, { retry: "never" }))), pageParams: shown?.pageParams }), observed: value => ids !== undefined && ids.length > 0 && ids.every(id => (value as InfiniteData<Page>).pages.some(page => page.items.some(item => item.id === id && item.read))), permitted: () => ids !== undefined && ids.length > 0 && ids.every(id => shown?.pages.some(page => page.items.some(item => item.id === id && !item.read))), answer: response => InboxReadResponseReaderSchema.safeParse(response.body).success }];
+  // An id the list shows is read against the list. An id the person SNOOZED is not in the list (a snooze hides the row but never reads it, G1205), so it is read against the person's hidden list: it must be there, snoozed and
+  // unread, and the hidden list must show it read afterwards. Any other id is refused as before, and both lists are checked fresh around the send like every other action.
+  const inList = (id: string, unread: boolean) => shown?.pages.some(page => page.items.some(item => item.id === id && (!unread || !item.read))) === true;
+  const hiddenShown = query.getQueryData<HiddenState>(HIDDEN_KEY), held = ids?.filter(id => !inList(id, false)) ?? [];
+  const snoozedUnread = (id: string) => hiddenShown?.items.some(entry => entry.id === id && entry.hidden.mode === "snooze" && !entry.read) === true;
+  const readHidden = async (): Promise<HiddenEntry[]> => (await api.get("/v1/app/inbox?view=hidden", InboxHiddenPageReaderSchema, undefined, { retry: "never" })).items;
+  const reads: QueueActionRead[] = [{ subject: "inbox", key, shown, basis: value => (value as InfiniteData<Page> | undefined)?.pages.flatMap(page => page.items).filter(item => ids?.includes(item.id)).map(item => ({ id: item.id, read: item.read })).sort((a, b) => a.id.localeCompare(b.id)), read: async () => ({ pages: await Promise.all((shown?.pageParams ?? []).map(cursor => api.get("/v1/app/inbox" + (typeof cursor === "string" ? "?cursor=" + encodeURIComponent(cursor) : ""), InboxPageReaderSchema, undefined, { retry: "never" }))), pageParams: shown?.pageParams, ...(held.length > 0 ? { hidden: await readHidden() } : {}) }),
+   observed: value => ids !== undefined && ids.length > 0 && ids.every(id => (value as InfiniteData<Page>).pages.some(page => page.items.some(item => item.id === id && item.read)) || (value as { hidden?: HiddenEntry[] }).hidden?.some(entry => entry.id === id && entry.read) === true),
+   permitted: () => ids !== undefined && ids.length > 0 && ids.every(id => inList(id, true) || snoozedUnread(id)), answer: response => InboxReadResponseReaderSchema.safeParse(response.body).success }];
+  if (held.length > 0) reads.push({ subject: "inbox", key: HIDDEN_KEY, shown: hiddenShown, basis: value => (value as HiddenState | undefined)?.items.filter(entry => held.includes(entry.id)).map(entry => ({ id: entry.id, read: entry.read })).sort((a, b) => a.id.localeCompare(b.id)), read: async () => ({ available: true, items: await readHidden() }), permitted: () => held.every(snoozedUnread) });
+  return reads;
  }
  // Dismiss and snooze (Batch 1204AD) hide an item for this person only and never change a task, so their authority is the signed-in person: the host checks it twice around the send, and the hidden list must have been read
  // (it is where the page's optimistic change lives, so it is not compared with a fresh read the way a shared row is). Each press is claimed by its own first id, so a second press of the same item waits for the first.

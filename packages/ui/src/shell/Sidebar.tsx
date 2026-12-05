@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { NavLink, useMatch } from "react-router";
 import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Skeleton, Stack, Text } from "@mantine/core";
 import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
@@ -32,6 +32,9 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  // The number is shown only once it is known (G1205): a web page whose "Needs you" reads have not settled has no number yet, never a made-up 0. Another host never reads them, so it keeps Code's own total.
  const homeCount: number | undefined = needs?.count ?? (web ? undefined : home.data?.total ?? nav.homeCount ?? 0), homeKnown = homeCount !== undefined, shownHome = homeCount ?? 0;
  const unchecked = tasksUnread(needTasks) || needDecisions.isError || needHome.isError;
+ // A failed read is shown as "?" (never a number, never the loading skeleton) and said once per failure in the console, so it is never silent (G1205).
+ const failedReads = [needTasks.isError ? "tasks" : "", needDecisions.isError ? "decisions" : "", needHome.isError ? "home" : ""].filter(name => name !== "").join(",");
+ useEffect(() => { if (web && failedReads !== "") console.warn("rovara.home_count_unchecked", { reads: failedReads }); }, [web, failedReads]);
  const unread = inbox.data?.unread ?? 0;
  // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
  const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);

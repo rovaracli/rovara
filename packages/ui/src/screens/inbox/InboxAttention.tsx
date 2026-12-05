@@ -106,7 +106,7 @@ export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly I
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
-export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
+export function InboxAttentionSection({ state, noticesFailed, retryNotices, markOne }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void; /** Reads one update (opening a snoozed one in the Hidden tab reads it, as opening it in the list does). */ markOne?: (id: string) => void }) {
  const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now, hide, hiddenList, inboxItems } = state;
  const navigate = useNavigate(), restore = useRef<string | null>(null), [snoozing, setSnoozing] = useState<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
@@ -121,7 +121,8 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   { key: "updated", title: "Updated", render: row => row.at !== "" ? <time dateTime={row.at}>{shortAge(row.at, now)}</time> : null },
  ];
  // A row that still waits for the person offers Snooze when Code's update about its task allows it; once snoozed the row stays (the work still waits and still counts) and says until when the update is hidden.
- const noticeOf = (row: AttentionItem) => row.hideRef === undefined || row.receipt === true ? undefined : inboxItems.find(item => item.kind === "needs_you" && sameTask(item, row.hideRef!));
+ // A limit stop on the same task wins over any other update about it: paused rows can never be hidden, so no Snooze is offered while one is in Code's list.
+ const noticeOf = (row: AttentionItem) => { if (row.hideRef === undefined || row.receipt === true) return undefined;const same = inboxItems.filter(item => sameTask(item, row.hideRef!));return same.some(item => item.kind === "paused") ? undefined : same.find(item => item.kind === "needs_you"); };
  const snoozedOf = (row: AttentionItem) => row.hideRef === undefined ? undefined : hiddenList.items.find(entry => entry.kind === "needs_you" && entry.hidden.mode === "snooze" && sameTask(entry, row.hideRef!));
  const hideColumn: Column<AttentionItem> = { key: "hide", title: "Snooze", render: row => {
   const snoozed = snoozedOf(row), notice = noticeOf(row);
@@ -134,7 +135,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   <QueueTabs label="Show inbox" value={tab} items={tabs} onSelect={setTab} />
   {hide.failure !== undefined && <Text role="alert" size="sm" c="red.9" my="sm" data-testid="hide-failure"><VisibleText text={hide.failure} /></Text>}
   {hide.toast !== undefined && <Box pos="fixed" bottom={24} left={0} right={0} display="flex" style={{ justifyContent: "center", zIndex: 120, pointerEvents: "none" }} data-testid="hide-toast"><Box style={{ pointerEvents: "auto" }}><Toast message={hide.toast.message} onDismiss={hide.clearToast} onUndo={hide.toast.undo} /></Box></Box>}
-  {tab === "hidden" && (hiddenList.query.data?.available === false ? <QuietNote testId="hide-unavailable">{INBOX_HIDE_NOT_AVAILABLE_TEXT}</QuietNote> : hiddenList.query.isPending ? <QuietNote>Reading what you hid…</QuietNote> : hiddenList.query.isError && hiddenList.query.data === undefined ? <ErrorBlock title="Rovara couldn't load what you hid." onRetry={() => { void hiddenList.query.refetch(); }} refCode="INBOX-HIDDEN-UNREAD" todo={readFailureTodo(hiddenList.query.error)}>{readFailureWords(hiddenList.query.error, "")} Items you hid are not shown.</ErrorBlock> : <HiddenTab items={hiddenList.items} actions={hide} now={now} />)}
+  {tab === "hidden" && (hiddenList.query.data?.available === false ? <QuietNote testId="hide-unavailable">{INBOX_HIDE_NOT_AVAILABLE_TEXT}</QuietNote> : hiddenList.query.isPending ? <QuietNote>Reading what you hid…</QuietNote> : hiddenList.query.isError && hiddenList.query.data === undefined ? <ErrorBlock title="Rovara couldn't load what you hid." onRetry={() => { void hiddenList.query.refetch(); }} refCode="INBOX-HIDDEN-UNREAD" todo={readFailureTodo(hiddenList.query.error)}>{readFailureWords(hiddenList.query.error, "")} Items you hid are not shown.</ErrorBlock> : <HiddenTab items={hiddenList.items} actions={hide} now={now} {...(markOne === undefined ? {} : { onOpen: markOne })} />)}
   {tab !== "setup" && tab !== "hidden" && <>
    {tasks.isError && <ErrorBlock title="Rovara couldn't load your tasks." onRetry={() => { void tasks.refetch(); }} refCode="INBOX-TASKS-UNREAD" todo={readFailureTodo(tasks.error)} live="alert">The task list could not be read. {readFailureWords(tasks.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
    {decisions.isError && <ErrorBlock title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="INBOX-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}>Decisions could not be loaded, so this is not a confirmed empty queue. {readFailureWords(decisions.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
