@@ -9,7 +9,7 @@ import type { ApiResponse } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
-import { meFixture } from "./support/fixtures.js";
+import { FIXTURE_DEVELOPER, FIXTURE_ORG, meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
 import { renderUi } from "./support/render.js";
@@ -60,38 +60,78 @@ async function sendComment(panel: HTMLElement) {
  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
 }
 const savedCommentRecords = (storage: ReadonlyMap<string, string>) => [...storage].filter(([key, value]) => key.includes("plan-comment") && key.endsWith(":request") && value !== "null");
-/** What v0.13.90 left in a browser: a comment whose answer was never settled (a lost answer keeps the record, as the older refusal did), written the way the app writes it. */
-async function leaveUnconfirmedRecord(): Promise<ReadonlyMap<string, string>> {
- const first = mountRail({ post: () => ({ status: 503, body: { error: { code: "UNAVAILABLE", message: "Try again." } } }), comments: () => ({ status: 503, body: { error: { code: "UNAVAILABLE", message: "Try again." } } }) });
- const design = await open("Design");
- await sendComment(design);
- await waitFor(() => expect(savedCommentRecords(first.storage)).toHaveLength(1));
- const kept = new Map(first.storage);
- first.close();
- return kept;
+const TASK = "11111111-1111-4111-8111-111111111111";
+/** The key shape the beta browser held: session:<org>:<person>:plan-comment%3A<task>, then :request / :fence. */
+const SCOPE = "session:" + encodeURIComponent(FIXTURE_ORG) + ":" + encodeURIComponent(FIXTURE_DEVELOPER) + ":plan-comment%3A" + TASK;
+const HOUR = 3_600_000;
+/** What v0.13.90 left in a browser: a comment whose write was never confirmed (the request and its write mark), saved some time ago, exactly as the app writes it. */
+function oldRecord(ageMs: number): ReadonlyMap<string, string> {
+ const startedAt = Date.now() - ageMs;
+ return new Map([
+  [SCOPE + ":request", JSON.stringify({ requestId: "7c5e9f1a-2b34-4c56-8d78-90ab12cd34ef", action: "comment", body: { requestId: "7c5e9f1a-2b34-4c56-8d78-90ab12cd34ef", document: "plan", text: "Use jitter", anchor: "1" }, startedAt, fence: 0 })],
+  [SCOPE + ":fence", JSON.stringify({ issued: startedAt, write: startedAt })],
+ ]);
 }
+const fenceOf = (storage: ReadonlyMap<string, string>) => JSON.parse(storage.get(SCOPE + ":fence") ?? "{}") as { write?: number };
+const NOT_ON_CODE = () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Task comments for this task isn't connected to Rovara Code yet." } } });
+const UNAVAILABLE = () => ({ status: 503, body: { error: { code: "UNAVAILABLE", message: "Try again." } } });
+const NOT_AVAILABLE = "Comments aren't available on this installation yet";
 
 describe("G1204-187 a fresh load never opens a document panel with a false 'not confirmed' banner", () => {
- it("a record an older version left in the browser is released by one read of the comments when the panel opens", async () => {
-  const kept = await leaveUnconfirmedRecord();
-  const f = mountRail({ storage: kept });
+ it("an old record (request and write mark) is released by one read of the comments when the panel opens, on every panel", async () => {
+  const f = mountRail({ storage: oldRecord(3 * HOUR) });
   for (const name of ["Requirements", "Design", "Plan"]) {
    const panel = await open(name);
    await waitFor(() => expect(within(panel).getByRole("button", { name: /^Comment on 1/u })).toBeTruthy());
    await waitFor(() => expect(panel.textContent).not.toContain(NOT_CONFIRMED));
   }
   expect(savedCommentRecords(f.storage)).toHaveLength(0);
+  expect(fenceOf(f.storage).write).toBe(0);
   f.close();
  });
- it("while the comments cannot be read the record is kept, the notice says so, and Check releases it once they can", async () => {
-  const kept = await leaveUnconfirmedRecord();
-  let readable = false;
-  const f = mountRail({ storage: kept, comments: () => readable ? { status: 200, body: { comments: [] } } : { status: 503, body: { error: { code: "UNAVAILABLE", message: "Try again." } } } });
+ it("hosted: the comments read answers 501 NOT_ON_CODE_YET, so the old record is released on open and the words say comments are not available", async () => {
+  const f = mountRail({ storage: oldRecord(3 * HOUR), comments: NOT_ON_CODE });
+  for (const name of ["Requirements", "Design", "Plan"]) {
+   const panel = await open(name);
+   await waitFor(() => expect(within(panel).getByRole("button", { name: /^Comment on 1/u })).toBeTruthy());
+   await waitFor(() => expect(within(panel).getByTestId("comments-unavailable").textContent).toContain(NOT_AVAILABLE));
+   expect(panel.textContent).not.toContain(NOT_CONFIRMED);
+  }
+  expect(savedCommentRecords(f.storage)).toHaveLength(0);
+  expect(fenceOf(f.storage).write).toBe(0);
+  f.close();
+ });
+ it("a 403 on the comments read releases the record too, even one saved a minute ago (nothing can have been saved there)", async () => {
+  const f = mountRail({ storage: oldRecord(60_000), comments: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Not allowed." } } }) });
+  const panel = await open("Plan");
+  await waitFor(() => expect(within(panel).getByTestId("comments-unavailable").textContent).toContain(NOT_AVAILABLE));
+  expect(panel.textContent).not.toContain(NOT_CONFIRMED);
+  expect(savedCommentRecords(f.storage)).toHaveLength(0);
+  f.close();
+ });
+ it("while the comments cannot be read (503) the record is kept and says so; Check against a 501 releases it with the plain words, never the banner", async () => {
+  let answer: () => { status: number; body: unknown } = UNAVAILABLE;
+  const f = mountRail({ storage: oldRecord(3 * HOUR), comments: () => answer() });
   const panel = await open("Requirements");
   await waitFor(() => expect(panel.textContent).toContain(NOT_CONFIRMED));
-  readable = true;
+  answer = NOT_ON_CODE;
   fireEvent.click(within(panel).getByRole("button", { name: "Check" }));
-  await waitFor(() => expect(panel.textContent).not.toContain(NOT_CONFIRMED));
+  await waitFor(() => expect(within(panel).getByTestId("comments-unavailable").textContent).toContain(NOT_AVAILABLE));
+  expect(panel.textContent).not.toContain(NOT_CONFIRMED);
+  expect(savedCommentRecords(f.storage)).toHaveLength(0);
+  expect(fenceOf(f.storage).write).toBe(0);
+  f.close();
+ });
+ it("a write whose answer was lost just now (network drop) still says it was not confirmed although the comments read answers; Check then releases it", async () => {
+  const f = mountRail({ post: () => Promise.reject(new TypeError("Failed to fetch")) });
+  const design = await open("Design");
+  await sendComment(design);
+  await waitFor(() => expect(design.textContent).toContain(NOT_CONFIRMED));
+  await new Promise(done => setTimeout(done, 100));
+  expect(design.textContent).toContain(NOT_CONFIRMED);
+  expect(savedCommentRecords(f.storage)).toHaveLength(1);
+  fireEvent.click(within(design).getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(design.textContent).not.toContain(NOT_CONFIRMED));
   expect(savedCommentRecords(f.storage)).toHaveLength(0);
   f.close();
  });
