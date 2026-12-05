@@ -70,12 +70,15 @@ it("says a new machine is starting while there are no lines yet, and that nothin
  f.close();
 });
 
-it("links to the full task page, which ?view=details opens", async () => {
- const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
- const link = await screen.findByTestId("session-details-link");
- expect(link.getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
+it("sends an older ?view=details link to the one task page, with the stage it named open", async () => {
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details#tests" });
+ expect(await screen.findByTestId("session-stream")).toBeTruthy();
+ expect(screen.queryByTestId("task-page")).toBeNull();
+ expect(f.router.state.location.search).toBe("");
+ expect(f.router.state.location.hash).toBe("#checks");
+ expect(screen.queryByTestId("session-details-link")).toBeNull();
  f.close();
- const g = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ const g = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details&legacy=1" });
  expect(await screen.findByTestId("task-page")).toBeTruthy();
  expect(screen.queryByTestId("session-stream")).toBeNull();
  g.close();
@@ -102,7 +105,7 @@ it("says the task finished in the dock once it ended, with the way to its change
  const f = mount(workspaceFixture({ status: "succeeded" }, { status: "SUCCEEDED" }));
  const dock = await screen.findByTestId("session-dock");
  await waitFor(() => expect(dock.textContent).toContain("This task finished."));
- expect(within(dock).getByRole("link", { name: "See the changes, proof and pull request" }).getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
+ expect(within(dock).getByRole("link", { name: "See the changes, proof and pull request" }).getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "#changes");
  f.close();
 });
 
@@ -140,21 +143,24 @@ it("shows the agent's own work in the stream: its step, its words, its thinking 
  f.close();
 });
 
-it("keeps the task's other parts in a list on the right; an item opens its panel beside the stream and Close puts it away", async () => {
+it("shows the stage row under the Now bar; a stage opens its panel beside the story, and the address keeps it", async () => {
  const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
+ const row = await screen.findByTestId("stage-row");
+ expect(within(within(row).getByRole("tablist", { name: "Stages of this task" })).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Plan: not started", "Changes: not started", "Proof: not started", "Pull request: not started"]);
+ expect(within(row).getAllByRole("button").map(item => item.textContent)).toEqual(["People", "Activity"]);
+ expect(screen.queryByTestId("session-details-link")).toBeNull();
+ fireEvent.click(within(row).getByRole("tab", { name: /^Pull request/u }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- expect(within(rail).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Plan", "Changes", "Checks", "Pull request", "Activity", "People", "Full task page"]);
- expect(within(rail).getByTestId("session-details-link").getAttribute("href")).toBe("/s/" + SESSION_FIXTURE_ID + "?view=details");
- fireEvent.click(within(rail).getByRole("button", { name: "Pull request" }));
  const panel = await within(rail).findByRole("region", { name: "Pull request" });
  expect(panel.textContent).toContain("acme/payments #42");
  expect(f.router.state.location.hash).toBe("#pull-request");
- expect(screen.getByTestId("session-stream").dataset.panel).toBe("pull-request");
- await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("heading", { name: "Pull request" })));
- fireEvent.click(within(panel).getByRole("button", { name: "Close Pull request" }));
- await waitFor(() => expect(within(rail).queryByRole("region")).toBeNull());
- expect(f.router.state.location.hash).toBe("");
- await waitFor(() => expect(document.activeElement).toBe(within(rail).getByRole("button", { name: "Pull request" })));
+ expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("true");
+ // The panel can be closed so the story has the whole width, and picking a stage opens it again.
+ fireEvent.click(within(rail).getByRole("button", { name: "Close the Pull request panel" }));
+ await waitFor(() => { expect(screen.queryByRole("complementary", { name: "About this session" })).toBeNull(); });
+ expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("false");
+ fireEvent.click(within(row).getByRole("tab", { name: /^Pull request/u }));
+ expect(await screen.findByRole("complementary", { name: "About this session" })).toBeTruthy();
  f.close();
 });
 
@@ -188,7 +194,7 @@ it("SETUP-NOTICE-STREAM-1202 shows no notice when the setup finished, and the de
  await screen.findByTestId("session-stream");
  expect(screen.queryByTestId("task-setup-failure")).toBeNull();
  clean.close();
- const details = mount(failedSetup(), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ const details = mount(failedSetup(), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details&legacy=1" });
  expect(await screen.findByTestId("task-page")).toBeTruthy();
  expect(await screen.findAllByTestId("task-setup-failure")).toHaveLength(1);
  expect(screen.queryByTestId("session-stream")).toBeNull();
@@ -223,7 +229,7 @@ it("TASK-ENDED-TOP-1202 says 'This task stopped' above the log on the stream, wi
 });
 
 it("TASK-ENDED-TOP-1202 says 'This task failed' on the full task page too, and never offers an action the page does not have", async () => {
- const f = mount(workspaceFixture({ status: "failed", you: { ...workspaceFixture().you, actions: [] } }, { status: "FAILED" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details" });
+ const f = mount(workspaceFixture({ status: "failed", you: { ...workspaceFixture().you, actions: [] } }, { status: "FAILED" }), { path: "/s/" + SESSION_FIXTURE_ID + "?view=details&legacy=1" });
  const notice = await screen.findByTestId("task-ended-notice");
  expect(screen.getAllByTestId("task-ended-notice")).toHaveLength(1);
  expect(notice.textContent).toContain("This task failed");
@@ -383,15 +389,15 @@ it("does not say 'Now understanding the request' once the task waits at plan app
  expect(rows.textContent).not.toContain("Now understanding the request");
  older.close();
 });
-it("greys out Plan, Changes and Checks with 'none' when a stopped task made nothing, and keeps them when it made something", async () => {
+it("greys out Plan, Changes and Proof with 'none' when a stopped task made nothing, and keeps them when it made something", async () => {
  const none = mount(limitStopped(false));
- const rail = await screen.findByLabelText("About this session");
- for (const name of ["Plan", "Changes", "Checks", "Pull request"]) expect(within(within(rail).getByRole("button", { name: new RegExp("^" + name) })).getByTestId("rail-none").textContent).toBe("none");
+ const row = await screen.findByTestId("stage-row");
+ for (const name of ["Plan", "Changes", "Proof", "Pull request"]) { const tab = within(row).getByRole("tab", { name: new RegExp("^" + name) });expect([name, tab.hasAttribute("data-unserved"), tab.getAttribute("title")]).toEqual([name, true, name + ", none"]); }
  none.close();
  const made = mount(limitStopped(true));
- const railMade = await screen.findByLabelText("About this session");
- expect(within(within(railMade).getByRole("button", { name: /^Changes/u })).queryByTestId("rail-none")).toBeNull();
- expect(within(within(railMade).getByRole("button", { name: /^Checks/u })).queryByTestId("rail-none")).toBeNull();
+ const rowMade = await screen.findByTestId("stage-row");
+ expect(within(rowMade).getByRole("tab", { name: /^Changes/u }).hasAttribute("data-unserved")).toBe(false);
+ expect(within(rowMade).getByRole("tab", { name: /^Proof/u }).hasAttribute("data-unserved")).toBe(false);
  made.close();
 });
 // A spend of 0 is only "nothing" once the stop has settled (the task is over, every call counted final, none held or awaiting usage); before that usage may still be arriving.

@@ -71,7 +71,7 @@ it("drops a ?decision= that names a card which is not waiting, and keeps the oth
 it("G1204-106: reads the Plan panel again after an approval", async () => {
  const f = mount("");
  const dock = await screen.findByTestId("session-dock");
- fireEvent.click(await screen.findByRole("button", { name: /^Plan/u }));
+ fireEvent.click(await screen.findByRole("tab", { name: /^Plan/u }));
  await waitFor(() => expect(f.planReads()).toBeGreaterThanOrEqual(1), { timeout: 8000 });
  const before = f.planReads();
  fireEvent.click(await within(dock).findByRole("button", { name: "Approve" }));

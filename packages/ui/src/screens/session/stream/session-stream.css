@@ -1,5 +1,4 @@
-/* The live session view: the header, the stream of what the agent does, and the prompt dock pinned to the bottom. */
-/* Narrow: the title, then the session's list as a strip, then the stream. Wide: the stream on the left and the list (or the open panel) on the right, Cursor style. */
+/* The live session view (Batch 1204Y), top to bottom: the header, the Now bar, the stage row, then the story (wide) beside the open stage's panel. On a phone it is one column: the bar, the row, the panel, the story. */
 .rv-stream-connection{margin:0 0 var(--rv-space-2)}
 .rv-stream-body{position:relative;flex:1 1 auto;min-width:0;padding:var(--rv-space-3) 0}
 .rv-stream-log{list-style:none;margin:0;padding:0;display:grid;gap:var(--rv-space-2)}
@@ -24,15 +23,13 @@
 @keyframes rv-stream-pulse{0%,100%{opacity:.35}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.rv-stream-pulse{animation:none}}
 .rv-stream-end{height:1px}
-.rv-stream-jump{position:absolute;top:calc(-1 * var(--rv-space-6) - var(--rv-space-3));left:50%;transform:translateX(-50%);box-shadow:0 2px 8px rgb(0 0 0 / 15%)}
-.rv-stream-dock{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:var(--rv-space-3) 0 var(--rv-space-4);background:var(--rv-bg)}
-.rv-stream-prompt{max-height:min(72dvh,640px);overflow:auto;padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised);box-shadow:var(--rv-shadow-2,none);min-width:0}
-.rv-stream-prompt>section>h3,.rv-stream-prompt .rv-questions>h3{margin-top:0}
-.rv-stream-status>p{margin:0;padding:var(--rv-space-1) 0;color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
+[data-prompt].mantine-Paper-root{max-height:min(72dvh,640px);overflow:auto;padding:var(--rv-space-4);border:1px solid var(--rv-border);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised);box-shadow:var(--rv-shadow-2,none);min-width:0}
+[data-prompt]>section>h3,[data-prompt] .rv-questions>h3{margin-top:0}
+[data-prompt=status]>p{margin:0;padding:var(--rv-space-1) 0;color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
 /* The questions sit in the prompt's own frame: no second card inside it. */
-.rv-stream-prompt .rv-questions{margin:0;padding:0;border:0;background:none}
+[data-prompt] .rv-questions{margin:0;padding:0;border:0;background:none}
 /* On a phone the dock is the end of the page, not pinned over the stream, and a prompt is as tall as it needs. */
-@media (max-width:600px){.rv-stream-dock{position:static}.rv-stream-prompt{max-height:none;padding:var(--rv-space-3)}.rv-stream-line>p{font-size:var(--rv-font-sm)}}
+@media (max-width:600px){[data-prompt].mantine-Paper-root{max-height:none;padding:var(--rv-space-3)}.rv-stream-line>p{font-size:var(--rv-font-sm)}}
 .rv-stream .rv-session-people{margin:0;padding:0;border:0;align-items:center}
 .rv-stream .rv-session-header{margin-bottom:0;padding-bottom:var(--rv-space-2)}
 .rv-stream .rv-session-header h1{font-size:var(--rv-font-xl);letter-spacing:-.01em}
@@ -40,30 +37,7 @@
 /* One "Task actions" menu holds Follow, Share, Stop and Close task on every screen size; Details stays a plain link beside it. */
 .rv-stream .rv-controls-overflow{display:block}.rv-stream .rv-controls-inline{display:none}
 
-/* The session's list: Plan, Changes, Checks, Pull request, Activity, People and the full task page. */
-.rv-rail-where{margin:0 0 var(--rv-space-2);color:var(--rv-text-muted);font-size:var(--rv-font-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rv-rail-list{list-style:none;margin:0;padding:0;display:flex;gap:var(--rv-space-1);overflow-x:auto;scrollbar-width:none}
-.rv-rail-list button,.rv-rail-list a{display:flex;align-items:center;gap:var(--rv-space-2);width:100%;min-height:32px;padding:0 var(--rv-space-2);border:0;border-radius:var(--rv-radius-sm);background:none;color:var(--rv-text);font:400 var(--rv-font-md)/1.3 var(--rv-font-ui);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
-.rv-rail-list button:hover,.rv-rail-list a:hover{background:var(--rv-bg-sunken)}
-.rv-rail-list button[aria-expanded=true]{background:var(--rv-bg-sunken)}
-.rv-rail-list .rv-rail-unserved{color:var(--rv-text-muted)}
-.rv-rail-list :focus-visible{outline-offset:-2px}
-.rv-rail-panel{margin-top:var(--rv-space-3);padding-top:var(--rv-space-3);border-top:1px solid var(--rv-border);min-width:0}
-.rv-rail-panel>header{display:flex;align-items:center;justify-content:space-between;gap:var(--rv-space-3);margin-bottom:var(--rv-space-3)}
-.rv-rail-panel>header h2{font-size:var(--rv-font-md);font-weight:600;margin:0}
-.rv-rail-panel>header h2:focus{outline:none}
-.rv-rail-panel-body{min-width:0;overflow-wrap:anywhere;font-size:var(--rv-font-sm)}
 /* Panels reuse the task page's readers; inside the list they lose their own frames. */
-.rv-rail-panel-body .rv-activity,.rv-rail-panel-body .rv-people{border:0;padding:0;margin:0}
-.rv-rail-panel-body .rv-activity>summary,.rv-rail-panel-body .rv-people>summary{display:none}
-.rv-rail-panel-body .rv-activity-log{max-height:none}
-@media(max-width:1179px){.rv-rail-where{display:none}.rv-rail-list button,.rv-rail-list a{width:auto;color:var(--rv-text-muted)}.rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}}
-@media(min-width:1180px){
- .rv-rail-list{flex-direction:column;overflow:visible}
- .rv-stream[data-panel] .rv-rail-list{flex-direction:row;flex-wrap:wrap}
- .rv-stream[data-panel] .rv-rail-list button,.rv-stream[data-panel] .rv-rail-list a{width:auto;color:var(--rv-text-muted)}
- .rv-stream[data-panel] .rv-rail-list button[aria-expanded=true]{color:var(--rv-text)}
-}
 
 /* The agent's own work in the stream: steps as small grey headings, its words as prose, thinking and tool calls folded to one grey line. */
 .rv-stream-step{margin-top:var(--rv-space-3);color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
@@ -92,28 +66,86 @@
 .rv-stream-body.mantine-Paper-root{padding:18px 20px;background:var(--rv-bg-raised);border-color:var(--rv-border);flex:0 0 auto}
 .rv-stream-activity-heading{margin:0 0 14px;font-size:var(--rv-font-lg)}
 .rv-stream-line[data-kind=request]{background:var(--mantine-color-indigo-light)}
-.rv-stream-rail.mantine-Paper-root{padding:10px;background:var(--rv-bg-raised);border-color:var(--rv-border)}
-.rv-rail-list .mantine-NavLink-root{min-height:36px;padding:5px 8px}
-.rv-rail-list .mantine-NavLink-section[data-position=left]{margin-inline-end:0}
-.rv-rail-list .mantine-NavLink-root[aria-expanded=true]{background:var(--mantine-color-indigo-light);color:var(--mantine-color-indigo-light-color)}
-.rv-rail-where{padding-inline:8px}
-.rv-rail-panel{padding:12px 8px 0}
-.rv-stream-prompt.mantine-Paper-root{border-color:var(--rv-border)}
-.rv-stream-dock{margin-top:0;padding-block:6px 12px}
-.rv-stream-dock:has(.rv-stream-status):not(:has(.rv-stream-jump)){position:static}
-.rv-stream-status>p{padding-inline:4px}
+[data-prompt].mantine-Paper-root{border-color:var(--rv-border)}
+[data-prompt=status]>p{padding-inline:4px}
 .rv-stream .rv-session-header h1.rv-mantine-heading{font-size:clamp(21px,2.2vw,28px);overflow-wrap:anywhere}
 @media(min-width:1024px){.rv-stream .rv-session-header h1.rv-mantine-heading{font-size:var(--rv-page-title-size)}}
 @media(max-width:600px){.rv-stream-body.mantine-Paper-root{padding:14px 12px}}
 
-/* The rail sits in a scroll area whose content is as wide as its widest unbreakable line, so a long project name or a row's value pushed past the rail and was cut off on the right.
-   Lines that can be cut with an ellipsis ask for no width of their own (width 0, then fill the rail), and a row's value keeps its place at the end. */
-.rv-rail-where{width:0;min-width:100%;box-sizing:border-box}
-.rv-rail-list>li{min-width:0}
-.rv-rail-list .mantine-NavLink-section[data-position=right]{flex:0 0 auto}
-@media(min-width:1180px){.rv-stream:not([data-panel]) .rv-rail-list .mantine-NavLink-body{width:0;min-width:0}}
-/* G1204-144: with a panel open, its tab row stays at the top of the side panel while the panel's content scrolls under it, so a click on another tab never lands on moved content. */
-.rv-stream-rail[data-open] .rv-rail-list{position:sticky;top:0;z-index:3;background:var(--rv-bg-raised);padding-block:2px 6px;margin-block:-2px 0}
 
-/* G1204-133: a card with buttons must not move while the activity above it grows. The column is at least a screen tall, so the sticky dock sits at the bottom of the screen (above the page's own bottom padding, where the page ends) from the first moment and stays there. */
-@media(min-width:601px){.rv-stream-main:has(.rv-stream-prompt){min-height:100dvh}.rv-stream-dock:has(.rv-stream-prompt){margin-top:auto;margin-bottom:calc(-1 * var(--stack-gap, 0px));bottom:var(--mantine-spacing-xl);box-shadow:0 var(--mantine-spacing-xl) 0 var(--rv-bg)}.rv-stream-main:has(.rv-stream-prompt) .rv-stream-end{height:0}}
+/* The Now bar: the one decision, or what Rovara is doing. A reserved height, so nothing moves when the cards arrive; the story and the panel are under it. */
+[data-now]{min-width:0;min-height:92px;display:flex;flex-direction:column;justify-content:center;padding:14px 18px;border:1px solid var(--rv-border);border-left:4px solid var(--rv-status-stopped);border-radius:var(--rv-radius-lg);background:var(--rv-bg-raised)}
+[data-now]:has([data-prompt=questions],[data-prompt=decision],[data-prompt=feedback],[data-prompt=merge]){border-left-color:var(--rv-status-needs-you)}
+[data-now]:has([data-prompt=status] [data-now-title]){border-left-color:var(--rv-status-running)}
+[data-now]:has([data-prompt=status]:not(:has([data-now-title]))){border-left-color:var(--rv-status-done)}
+[data-now] [data-prompt].mantine-Paper-root{max-height:min(60dvh,560px);padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+[data-now] [data-prompt=status]>p,[data-now-quiet]>p{margin:0;padding:0;color:var(--rv-text-muted);font-size:var(--rv-font-md)}
+[data-now] [data-prompt=status]>p[data-now-title]{color:var(--rv-text);font-size:var(--rv-font-lg);font-weight:600}
+[data-now] [data-prompt=status]>p+p{margin-top:2px}
+/* The decision card sits in the bar without a second frame, and a long document summary scrolls inside it so Approve and Request changes stay on screen. */
+[data-now] .rv-decision-frame{padding:0;border:0;border-radius:0;box-shadow:none;background:none}
+[data-now] [data-testid=approval-context]{max-height:min(24dvh,220px);overflow:auto}
+[data-now-quiet]{min-height:60px;display:flex;align-items:center}
+
+/* The top of the page's own work: the Now bar and the stage row, kept together at the top of the screen while the story scrolls, on a screen tall enough to leave room for the story under them. */
+/* width 0 then fill: the row of stages scrolls sideways inside the page instead of widening it. */
+[data-stream-top]{width:0;min-width:100%;z-index:6;background:var(--rv-bg);display:flex;flex-direction:column;gap:var(--rv-space-3)}
+@media(min-width:601px) and (min-height:700px){[data-stream-top]{position:sticky;top:0}}
+/* The stage row: progress and menu in one. */
+[data-stage-row]{position:relative;display:flex;align-items:stretch;justify-content:space-between;gap:var(--rv-space-3);border-bottom:1px solid var(--rv-border);background:var(--rv-bg);overflow-x:auto;scrollbar-width:none}
+[data-stage-list],[data-stage-extras]{display:flex;align-items:stretch}
+[data-stage],[data-stage-extra]{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--rv-text-muted);font:400 var(--rv-font-md)/1.3 var(--rv-font-ui);white-space:nowrap;cursor:pointer}
+[data-stage]:hover,[data-stage-extra]:hover{color:var(--rv-text)}
+[data-stage][aria-selected=true],[data-stage-extra][aria-pressed=true]{color:var(--rv-text);border-bottom-color:var(--rv-text);font-weight:600}
+[data-stage-extra]{font-size:var(--rv-font-sm)}
+[data-stage-mark]{flex:none;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--rv-border-strong);display:inline-grid;place-items:center;font-style:normal;font-size:10px;line-height:1}
+[data-stage-mark][data-state=done]{border-color:var(--rv-status-done);color:var(--rv-status-done)}
+[data-stage-mark][data-state=done]::before{content:"\2713"}
+[data-stage-mark][data-state=need]{border-color:var(--rv-status-needs-you);background:var(--rv-status-needs-you)}
+[data-stage-mark][data-state=working]{border-color:var(--rv-status-running);border-top-color:transparent;animation:rv-stage-spin 1.2s linear infinite}
+[data-stage-mark][data-state=failed]{border-color:var(--rv-status-failed);color:var(--rv-status-failed)}
+[data-stage-mark][data-state=failed]::before{content:"!"}
+@keyframes rv-stage-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){[data-stage-mark][data-state=working]{animation:none;border-top-color:var(--rv-status-running)}}
+[data-stage]:focus-visible,[data-stage-extra]:focus-visible{outline-offset:-2px}
+
+/* Under the row: the story is the wide column; the open stage's panel is beside it. Phone: the panel sits between the row and the story. */
+[data-stream-cols]{display:flex;flex-direction:column;gap:var(--rv-space-4);align-items:stretch;min-width:0}
+.rv-stream-rail.mantine-Paper-root{flex:0 0 auto;min-width:0;min-height:160px;padding:14px 16px;background:var(--rv-bg-raised);border-color:var(--rv-border);overflow-wrap:anywhere}
+.rv-stream-main{flex:1 1 auto;min-width:0}
+.rv-rail-panel{min-width:0}
+.rv-rail-panel>header{display:flex;align-items:center;flex-wrap:wrap;gap:var(--rv-space-2) var(--rv-space-3);margin-bottom:var(--rv-space-3)}
+.rv-rail-panel>header h2{font-size:var(--rv-font-lg);font-weight:600;margin:0}
+.rv-rail-panel-state{padding:1px 9px;border-radius:999px;background:var(--rv-bg-sunken);color:var(--rv-text-muted);font-size:var(--rv-font-xs);font-weight:600}
+.rv-rail-panel-state[data-state=need]{background:var(--rv-status-needs-you-bg);color:var(--rv-status-needs-you)}
+.rv-rail-panel-state[data-state=working]{background:var(--rv-status-running-bg);color:var(--rv-status-running)}
+.rv-rail-panel-state[data-state=done]{background:var(--rv-status-done-bg);color:var(--rv-status-done)}
+.rv-rail-panel-state[data-state=failed]{background:var(--rv-status-failed-bg);color:var(--rv-status-failed)}
+.rv-rail-panel-body{min-width:0;overflow-wrap:anywhere;font-size:var(--rv-font-sm)}
+.rv-rail-panel-body .rv-activity,.rv-rail-panel-body .rv-people{border:0;padding:0;margin:0}
+.rv-rail-panel-body .rv-activity>summary,.rv-rail-panel-body .rv-people>summary{display:none}
+.rv-rail-panel-body .rv-activity-log{max-height:none}
+.rv-stream-foot{position:sticky;bottom:var(--rv-space-3);z-index:5;display:flex;justify-content:center;min-height:0}
+.rv-stream-foot:empty{display:none}
+.rv-stream-jump{box-shadow:0 2px 8px rgb(0 0 0 / 15%)}
+@media(min-width:1180px){
+ [data-stream-cols]{flex-direction:row-reverse}
+ .rv-stream-rail.mantine-Paper-root{width:clamp(300px,36%,440px);position:sticky;top:calc(var(--rv-stream-top,44px) + 8px);align-self:flex-start;max-height:calc(100dvh - var(--rv-stream-top,44px) - 24px);overflow-y:auto}
+}
+
+/* The Now bar is a bar (fixes to #508): the question, one line of reason, the key facts on one line, the buttons. */
+.rv-rail-panel>header .rv-button-with-reason{margin-left:auto}
+.rv-rail-panel>header [data-panel-close]{min-height:28px;padding:0 var(--rv-space-2);font-size:var(--rv-font-sm)}
+[data-now] [data-compact] .rv-decision-frame-header{padding:0;margin:0 0 2px}
+[data-now] [data-compact] .rv-decision-frame-title{font-size:var(--rv-font-sm);font-weight:600;color:var(--rv-text-muted);margin:0}
+[data-now] [data-compact] .rv-decision-frame-body{gap:2px}
+[data-now] [data-compact] .rv-decision-question,[data-now] [data-compact] [data-decision-question]{margin:0;font-size:var(--rv-font-lg);font-weight:600;color:var(--rv-text)}
+[data-now] [data-compact] [data-decision-reason],[data-now] [data-compact] [data-decision-facts],[data-now] [data-compact] [data-decision-next]{margin:0;font-size:var(--rv-font-md);color:var(--rv-text-muted)}
+[data-now] [data-compact] [data-decision-facts]{color:var(--rv-text)}
+@media(min-width:601px){[data-now] [data-compact] [data-decision-reason]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+[data-now] [data-compact] .rv-decision-actions,[data-now] [data-compact] [data-decision-actions]{margin-top:var(--rv-space-2);gap:var(--rv-space-2)}
+[data-now] [data-compact] [data-testid=decision-problems]{margin:2px 0 0}
+[data-now] [data-testid=card-comments]{margin:0}
+[data-now] [data-testid=card-comments] button{min-height:28px;padding:0;margin:0}
+[data-now] [data-compact] .rv-decision-frame-body>.rv-decision-actions{margin-top:var(--rv-space-3)}
+[data-now] [data-merge-ask=draft] [data-decision-reason]{white-space:normal;overflow:visible;text-overflow:clip}

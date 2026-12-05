@@ -1,0 +1,61 @@
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { Paper, VisuallyHidden } from "@mantine/core";
+import { Link } from "react-router";
+import { statusWords, type ReadSession } from "../SessionHeader.js";
+import { DecisionCard } from "../../../design/DecisionCard.js";
+import { VisibleText } from "../../../design/VisibleText.js";
+import { afterDecision, useDecisionActions } from "../../home/NeedsYou.js";
+import type { ReadDecision } from "../../../api/decisions.js";
+import { hasPrFeedback } from "../../../api/pr-feedback.js";
+import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js";
+import { MergeSection, hasMergeSection } from "../MergeSection.js";
+import type { ReadTask } from "../workspace-types.js";
+import { taskEnding } from "../TaskEndedNotice.js";
+import { madeChangesProofOrPullRequest } from "./made-anything.js";
+import { ApprovalContext } from "./ApprovalContext.js";
+import { MergeAsk } from "./MergeAsk.js";
+
+const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
+/** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
+export const WORKING = new Set(["starting", "running"]);
+export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
+/** What the bar says while the cards (what waits on a person) are still being read: the slot is reserved, so nothing moves when they arrive. */
+export const NOW_READING_WORDS = "Checking what needs you…";
+/** What the bar says when nothing is asked of the person and no other line fits. */
+export const NOW_NOTHING_WORDS = "Nothing needs you right now.";
+
+/**
+ * The Now bar (Batch 1204Y): the one current decision, with its buttons, or what Rovara is doing now. It is the first thing under the header, in a slot with a reserved height that is always there, so it never moves and
+ * never hides, and nothing that grows (the story, a document) sits above it. A decision that waits comes from the cards alone (a slow read of the task cannot hide it).
+ */
+export function NowBar({ session, task, card, taskHref, onDecided, readFailed, onCheck, reading }: { session: ReadSession | undefined; task: ReadTask | undefined; card: ReadDecision | undefined; taskHref: string; onDecided: () => void; readFailed: boolean; onCheck: () => void; /** The cards have not been read yet. */ reading: boolean }) {
+ const fallback = <div data-now-quiet="" data-testid="now-quiet" role="status"><p>{reading ? NOW_READING_WORDS : NOW_NOTHING_WORDS}</p></div>;
+ return <section data-now="" data-testid="session-dock" aria-label="What needs you now">
+  <VisuallyHidden component="h2">What needs you</VisuallyHidden>
+  {session === undefined ? fallback : <PromptDock session={session} task={task} card={card} taskHref={taskHref} onDecided={onDecided} readFailed={readFailed} onCheck={onCheck} fallback={fallback} />}
+ </section>;
+}
+
+/**
+ * What the session needs from the person: the agent's questions (as tabs), a decision waiting for them (a plan to approve, review findings, a merge), the pull request's feedback or its merge; otherwise one line on where the task is.
+ */
+function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCheck, fallback }: { session: ReadSession; task: ReadTask | undefined; card: ReadDecision | undefined; taskHref: string; onDecided: () => void; readFailed: boolean; onCheck: () => void; fallback: ReactNode }) {
+ const actionsFor = useDecisionActions();
+ const actions = useMemo(() => (card === undefined ? undefined : afterDecision(actionsFor(card), onDecided)), [card, actionsFor, onDecided]);
+ if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
+ if (card !== undefined && card.card.kind === "merge") return <Paper withBorder data-prompt="decision"><MergeAsk decision={card} task={task} taskHref={taskHref} sessionId={session.sessionId} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} compact context={<ApprovalContext session={session} task={task} decision={card} taskHref={taskHref} />} /></Paper>;
+ if (hasPrFeedback(session)) return <Paper withBorder data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
+ if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
+ // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
+ const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
+ const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
+ if (ended === "" && !made) return <>{fallback}</>;
+ return <div data-prompt="status" role="status">
+  {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
+   : ended !== undefined ? <p>{ended !== "" && <VisibleText text={ended} />}{made && <>{ended !== "" && " "}<Link to={taskHref + "#changes"}>See the changes, proof and pull request</Link></>}</p>
+   : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
+   : WORKING.has(session.status) ? <><p data-now-title="">Rovara is working</p><p>{session.status === "starting" ? "Setting up the workspace. " : session.step === undefined ? "" : <><VisibleText text={session.step} />. </>}Nothing needs you right now.</p></>
+   : <p><VisibleText text={statusWords(session.status)} />.</p>}
+ </div>;
+}

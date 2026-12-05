@@ -68,7 +68,7 @@ it("keeps live task sections navigable and cost and lessons visible in their dis
 });
 
 it.each(["/app/sessions/", "/s/"])("mounts the action-complete rebuild on %s:id", async prefix => {
- const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details");try {
+ const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details&legacy=1");try {
   await screen.findByTestId("session-title");
   expect(ui.container.querySelector(".rv-task-rebuild")).not.toBeNull();
   expect(screen.queryByRole("link", { name: /preview/iu })).toBeNull();
@@ -102,7 +102,7 @@ it("keeps lessons-off visible on the live task page", async () => {
 });
 
 it("keeps removal of a previously shared person available on the live share address", async () => {
- const ui = mount("/s/" + SESSION_FIXTURE_ID + "?view=details");try {
+ const ui = mount("/s/" + SESSION_FIXTURE_ID + "?view=details&legacy=1");try {
   const panel = await screen.findByTestId("people-panel");
   panel.closest(".rv-task-section")!.setAttribute("open", "");
   fireEvent.click(panel.querySelector("summary")!);
@@ -115,7 +115,7 @@ it("keeps removal of a previously shared person available on the live share addr
 
 for (const prefix of ["/app/sessions/", "/s/"]) {
  it(`R1 ${prefix}: a later access refusal wipes cached task and People with zero destructive sends`, async () => {
-  const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details");try {
+  const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details&legacy=1");try {
    const panel = await screen.findByTestId("people-panel");
    panel.closest(".rv-task-section")!.setAttribute("open", "");
    fireEvent.click(panel.querySelector("summary")!);
@@ -130,7 +130,7 @@ for (const prefix of ["/app/sessions/", "/s/"]) {
   } finally { ui.close(); }
  });
  it(`R1 ${prefix}: a later 503 keeps the last page with a quiet note and drops write authority`, async () => {
-  const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details");try {
+  const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details&legacy=1");try {
    await screen.findByTestId("session-title");ui.fail(503);
    await act(async () => { await ui.query.refetchQueries({ queryKey: ["session", SESSION_FIXTURE_ID], exact: true }); });
    expect(await screen.findByText(/Couldn't refresh this task/u)).toBeTruthy();
@@ -192,7 +192,7 @@ it.each(["/app/sessions/", "/s/"])("shows the Request start in the viewer's loca
 });
 
 it.each(["/app/sessions/", "/s/"])("restores the served Not now and reasons through the production leaf %s:id", async prefix => {
- const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details", false, false, true);try {
+ const ui = mount(prefix + SESSION_FIXTURE_ID + "?view=details&legacy=1", false, false, true);try {
   const card = await screen.findByRole("region", { name: "Your decision" }, { timeout: 15_000 });
   fireEvent.click(within(card).getByText("Not now", { selector: "summary" }));fireEvent.click(within(card).getByRole("button", { name: "Wrong approach" }));
   await waitFor(() => expect(ui.request.mock.calls.filter(([r]) => r.path.endsWith("/reject"))).toHaveLength(1));

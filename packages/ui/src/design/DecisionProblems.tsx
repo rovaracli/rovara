@@ -12,6 +12,10 @@ export const ALWAYS_LOOK = "It is a kind of decision that always gets a look fir
  * standing problems (`planProblems`), not their titles, so a plan card lists that reason line and the "Plan check: N problems found" chip; titles would need Code to send them as a group.
  */
 export const RISK_REASONS_TITLE = "Why this needs a look";
+/** "The pull request is low risk." is how Code says there is no reason to look: it is the risk, not a reason, so it is never listed as one. */
+const LOW_RISK_ONLY = /^the [a-z ]{2,40} is low risk\.?$/iu;
+/** Whether a reason line says something to look at (not the fixed always-look line, and not "The pull request is low risk."). */
+export const isRealReason = (line: string): boolean => line !== ALWAYS_LOOK && !LOW_RISK_ONLY.test(line.trim());
 const PROBLEM_TITLES: ReadonlySet<string> = new Set([RISK_REASONS_TITLE, "Open blockers"]);
 /** How many problems the card's face lists before it says "and N more". */
 export const PROBLEMS_ON_FACE = 3;
@@ -20,7 +24,7 @@ export const PROBLEMS_ON_FACE = 3;
 export function problemGroup(details: readonly DecisionDetailGroup[], tab: DecisionDetailGroup["tab"], skipReasons: boolean): { title: string; lines: string[] } | undefined {
  for (const group of details) {
   if (group.tab !== tab || !PROBLEM_TITLES.has(group.title) || (skipReasons && group.title === RISK_REASONS_TITLE)) continue;
-  const lines = group.lines.filter(line => line !== ALWAYS_LOOK);
+  const lines = group.lines.filter(isRealReason);
   if (lines.length > 0) return { title: group.title, lines };
  }
  return undefined;

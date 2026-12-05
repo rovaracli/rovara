@@ -348,8 +348,8 @@ describe("G1204-72 the plan side panel shows each claim once and what is not cha
   const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
   try {
+   fireEvent.click(await screen.findByRole("tab", { name: /^Plan/u }));
    const rail = await screen.findByRole("complementary", { name: "About this session" });
-   fireEvent.click(within(rail).getByRole("button", { name: "Plan" }));
    const panel = await within(rail).findByRole("region", { name: "Plan" });
    await waitFor(() => expect(panel.textContent).toContain("Not changing"));
    expect((panel.textContent ?? "").split(claim)).toHaveLength(2);

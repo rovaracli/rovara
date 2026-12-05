@@ -52,8 +52,9 @@ function mountRail(options: { artifacts?: string[]; plan?: unknown; actions?: st
  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 async function open(name: string) {
+ const row = await screen.findByTestId("stage-row");
+ fireEvent.click(within(row).getByRole("tab", { name: new RegExp("^" + name, "u") }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- fireEvent.click(within(rail).getByRole("button", { name: new RegExp("^" + name, "u") }));
  return within(rail).findByRole("region", { name });
 }
 

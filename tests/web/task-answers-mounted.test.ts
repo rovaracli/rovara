@@ -35,7 +35,7 @@ for (const path of ["/app/sessions/" + TASK, "/s/" + SESSION_FIXTURE_ID]) it(`a 
  const routes = appRoutes(nav.features), app = routes.find(route => route.path === "/app")!;
  const share = path.startsWith("/s/");
  const leaf = share ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: share ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [path + "?view=details"] });
+ const router = createMemoryRouter([{ path: share ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [path + "?view=details&legacy=1"] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  try {

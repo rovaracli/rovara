@@ -56,6 +56,22 @@ export function useDecisionActions() {
  });
 }
 
+/** How a person decided a card: what the receipt after it says. */
+export type DecidedOutcome = "approved" | "rejected" | "changes_requested";
+/**
+ * The same actions, and `after` once the server took the decision (Approve, Request changes or Not now answered "decided"; a merge that still asks for its confirmation is not decided yet). The task page's Now bar and the
+ * Inbox's preview use it to refresh themselves and to say what happened.
+ */
+export function afterDecision(base: DecisionCardActions, after: (outcome: DecidedOutcome) => void): DecisionCardActions {
+ return {
+  ...base,
+  onApprove: async (...args: Parameters<typeof base.onApprove>) => { const result = await base.onApprove(...args);if (result.kind === "decided") after("approved");return result; },
+  onReject: async (...args: Parameters<typeof base.onReject>) => { const result = await base.onReject(...args);if (result.kind === "decided") after("rejected");return result; },
+  ...(base.onRequestChanges === undefined ? {} : { onRequestChanges: async (...args: Parameters<NonNullable<typeof base.onRequestChanges>>) => { const result = await base.onRequestChanges!(...args);if (result.kind === "decided") after("changes_requested");return result; } }),
+  ...(base.onChoose === undefined ? {} : { onChoose: async (...args: Parameters<NonNullable<typeof base.onChoose>>) => { await base.onChoose!(...args);after("approved"); } }),
+ };
+}
+
 export function DecisionList({ decisions, label, extras }: { decisions: readonly ReadDecision[]; label: string; /** More actions for a card (the task page adds Design first to its approve_plan card). */ extras?: ((decision: ReadDecision) => Partial<DecisionCardActions>) | undefined }) {
  const actionsFor = useDecisionActions();
  if (decisions.length === 0) return null;

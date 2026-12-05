@@ -54,16 +54,16 @@ function mountRail(options: { artifacts?: string[]; plan?: unknown; actions?: st
  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 async function open(name: string) {
+ fireEvent.click(within(await screen.findByTestId("stage-row")).getByRole("tab", { name: new RegExp("^" + name, "u") }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- fireEvent.click(within(rail).getByRole("button", { name: new RegExp("^" + name, "u") }));
  return within(rail).findByRole("region", { name });
 }
 
 describe("G1204-145 Requirements and Design are viewable after approval", () => {
  it("the side panel lists both once the task kept them, and each opens its stored document", async () => {
   const f = mountRail();
-  const rail = await screen.findByRole("complementary", { name: "About this session" });
-  const names = within(rail).getAllByRole("button").map(button => button.textContent);
+  const row = await screen.findByTestId("stage-row");
+  const names = within(row).getAllByRole("tab").map(tab => tab.textContent.split(":")[0]);
   expect(names.slice(0, 3)).toEqual(["Requirements", "Design", "Plan"]);
   const requirements = await open("Requirements");
   await waitFor(() => expect(requirements.textContent).toContain("Retries are bounded"));
@@ -82,9 +82,9 @@ describe("G1204-145 Requirements and Design are viewable after approval", () => 
  });
  it("a task that kept neither (a Quick task) has no Requirements or Design entry", async () => {
   const f = mountRail({ artifacts: ["plan"] });
-  const rail = await screen.findByRole("complementary", { name: "About this session" });
-  expect(within(rail).queryByRole("button", { name: /^Requirements/u })).toBeNull();
-  expect(within(rail).queryByRole("button", { name: /^Design/u })).toBeNull();
+  const row = await screen.findByTestId("stage-row");
+  expect(within(row).queryByRole("tab", { name: /^Requirements/u })).toBeNull();
+  expect(within(row).queryByRole("tab", { name: /^Design/u })).toBeNull();
   f.close();
  });
 });
@@ -115,9 +115,9 @@ describe("G1204-144 the Plan panel shows the whole plan", () => {
  it("planChanges says nothing changed for identical versions", () => {
   expect(planChanges(readPlan(planV1), readPlan(planV1))).toEqual([]);
  });
- it("the tab row stays at the top of the side panel while the panel scrolls", () => {
+ it("the Now bar and the stage row stay together at the top of the screen while the story scrolls", () => {
   const css = readFileSync("packages/ui/src/screens/session/stream/session-stream.css", "utf8");
-  expect(css).toMatch(/\.rv-stream-rail\[data-open\] \.rv-rail-list\{position:sticky;top:0/u);
+  expect(css).toMatch(/\[data-stream-top\]\{position:sticky;top:0/u);
  });
  it("Cloud serves the checks in Code's plain words with the claims each proves, the steps and the versions", () => {
   const served = workPlan({ plan: { taskId: TASK_ID, document: "plan", version: 2, versions: [1, 2], approved: false, current: true,

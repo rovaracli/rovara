@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
-// G1204-100/109: the task page's Proof section and the rail's Checks panel show Code's "N of M requirements proven" with ONE row for every requirement Code counted, so the count never disagrees with the rows.
+// G1204-100/109: the task page's Proof section and the Proof panel show Code's "N of M requirements proven" with ONE row for every requirement Code counted, so the count never disagrees with the rows.
 // Screens are kept with UX_SHOTS=<folder>, light and dark. The pretend Code serves no proof, so the page's reads are given the shapes Code's evidence index and Cloud's plan read send.
 const PLAN = {
   version: 1, approved: true, summary: { headline: "Retry failed payments", checks: [] },
@@ -32,7 +32,7 @@ async function shot(page: Page, target: Locator, name: string): Promise<void> {
   }
 }
 
-test("the Proof section and the rail's Checks panel list every requirement Code counted, and say why one is not proven", async ({ page }) => {
+test("the Proof section and the Proof panel list every requirement Code counted, and say why one is not proven", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route(/\/tasks\/[^/]+\/documents\/plan$/u, (route) => route.fulfill({ json: PLAN }));
@@ -41,16 +41,15 @@ test("the Proof section and the rail's Checks panel list every requirement Code 
   await project.open(PROJECT);
   await project.startWork(`Requirements proof ${String(Date.now())}`);
   const rail = page.getByRole("complementary", { name: "About this session" });
-  await rail.getByRole("button", { name: "Checks", exact: true }).click();
-  const panel = rail.getByRole("region", { name: "Checks", exact: true });
+  await page.getByTestId("stage-row").getByRole("tab", { name: /^Proof/u }).click();
+  const panel = rail.getByRole("region", { name: "Proof", exact: true });
   await expect(panel).toContainText("1 of 3 requirements proven by Rovara's checks");
   await expect(panel.locator("li[data-requirement]")).toHaveCount(3);
   await expect(panel.locator("li[data-requirement='2']")).toContainText("No check covered it");
   await expect(panel.locator("li[data-requirement='1']")).toContainText("Checked, but this kind of check can't prove it");
   await shot(page, panel, "rail-checks");
-  await page.getByTestId("session-details-link").click();
-  await expect(page.getByTestId("task-page")).toBeVisible();
   const task = new SessionPage(page);
+  await task.details();
   await task.openSection("Checks and reviews");
   const proof = page.getByTestId("task-page").getByRole("region", { name: "Proof", exact: true });
   await expect(proof).toContainText("1 of 3 requirements proven by Rovara's checks");

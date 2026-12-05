@@ -1,8 +1,7 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Box, Code, Flex, Group, Paper, ScrollArea, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Code, Group, Paper, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSessionLogApi } from "../../../api/session-log.js";
 import type { ReadAppNav, SessionActivityItem } from "@agentx/contracts/web";
@@ -12,37 +11,33 @@ import { useSession, useSessionTimeline } from "../../../api/sessions.js";
 import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
 import { IDENTITY_STALE_MS, useSessionIdentity } from "../../../api/session-safety.js";
 import { steerLookup, type SteerLookup } from "./steer-lines.js";
-import { hasPrFeedback } from "../../../api/pr-feedback.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
 import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
 import { CodeSessionRedirect } from "./CodeSessionRedirect.js";
 import { Button } from "../../../design/Button.js";
-import { DecisionCard } from "../../../design/DecisionCard.js";
 import { useDropDecisionFocus, useFocusedDecisionId } from "../../../design/decision-focus.js";
 import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../../design/VisibleText.js";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { ConfirmationDialogScope } from "../../../design/ConfirmationDialog.js";
 import { stripTerminalEscapes } from "../../../text/terminal.js";
-import { useDecisionActions } from "../../home/NeedsYou.js";
 import { SessionScreen } from "../SessionScreen.js";
-import { SessionHeader, statusWords, type ReadSession } from "../SessionHeader.js";
+import { SessionHeader, type ReadSession } from "../SessionHeader.js";
 import { SessionControls } from "../SessionControls.js";
 import { LimitLoweredNotice, QueueStoppedNotice, QueuedStartedNotice, QueuedTaskNotice } from "../QueuedTask.js";
 import { TaskPageBoundary } from "../task-page-policy.js";
 import { TaskSlotsProvider, useTaskChip } from "../task-slots.js";
 import { TaskSetupOverlay, useTaskSetup } from "../TaskSetupOverlay.js";
 import { TaskSessionEntryReadRecoveryView } from "../TaskSessionEntryReadRecoveryView.js";
-import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js";
-import { MergeSection, hasMergeSection } from "../MergeSection.js";
 import { workspaceTask, type ReadTask } from "../workspace-types.js";
 import { usePageVisible } from "../presence.js";
 import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
 import { SLOW_LOAD_MS, useAfter, useAskAgain, useReadsBehind } from "./keep-fresh.js";
 import { useSessionActivity } from "../ActivityPanel.js";
-import { SessionRail, useRailPanel } from "./SessionRail.js";
-import { ApprovalContext } from "./ApprovalContext.js";
+import { NowBar, WORKING } from "./NowBar.js";
+import { StageNav } from "./StageNav.js";
+import { stageOfDetailsHash } from "./stages.js";
 import { StreamActivityItem, StreamBehindGroup } from "./StreamActivity.js";
 import { groupActivity } from "./meta-groups.js";
 import { isHashLine, isQuietActivity, isResultLine, withoutRepeatedTools } from "./behind-scenes.js";
@@ -59,7 +54,6 @@ import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
 import "./session-stream.css";
 
-const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
 /** While the agent works, how often the stream asks for new lines in case a live notice is missed, and how often the session itself is read again. */
 export const STREAM_POLL_MS = 4_000;
@@ -69,24 +63,25 @@ export const STREAM_LIVE_POLL_MS = 10_000;
 /** What waits on a person, whatever the live connection says. */
 export const DECISIONS_POLL_MS = 10_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
-/** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
-const WORKING = new Set(["starting", "running"]);
 export { madeChangesProofOrPullRequest };
-const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
 export const WORKING_WORDS = "Rovara is working on it.";
 
-/** The page a session opens on: the live stream. `?view=details` (and a task address with no session) is the full task page. */
+/**
+ * The task page of a session: one page, the only task view. `?view=details` (an older link) goes to it with the stage the link named open (`#plan`, `#tests`, `#changes`, ...). `&legacy=1` keeps the old details page for
+ * the checks that still drive it until it is removed (milestone 6); nothing links to it. A task address with no session is still the old page.
+ */
 export function SessionStreamScreen() {
- const id = useParams().id ?? "", [search] = useSearchParams();
- if (!SESSION_ID.test(id) || search.get("view") === "details") return <SessionScreen />;
+ const id = useParams().id ?? "", [search] = useSearchParams(), location = useLocation();
+ if (!SESSION_ID.test(id) || (search.get("view") === "details" && search.get("legacy") === "1")) return <SessionScreen />;
+ if (search.get("view") === "details") { const rest = new URLSearchParams(search);rest.delete("view");const stage = stageOfDetailsHash(location.hash);return <Navigate replace to={{ pathname: location.pathname, search: rest.size === 0 ? "" : "?" + rest.toString(), hash: stage === undefined ? "" : "#" + stage }} />; }
  return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
-/** The full task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`). */
-export const detailsHref = (pathname: string) => pathname + "?view=details";
+/** The task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`): where a link that says "open the task" goes. */
+export const taskPageHref = (pathname: string) => pathname;
 
 function SessionStream({ id }: { id: string }) {
- const host = useAppHost(), query = useQueryClient(), visible = usePageVisible(), identity = useSessionIdentity(host, true, IDENTITY_STALE_MS), details = detailsHref(useLocation().pathname);
+ const host = useAppHost(), query = useQueryClient(), visible = usePageVisible(), identity = useSessionIdentity(host, true, IDENTITY_STALE_MS), taskHref = taskPageHref(useLocation().pathname);
  const scope = identity.data === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, id);
  const read = useSession(id, true, scope, IDENTITY_STALE_MS), session = read.isError ? undefined : read.data;
  // The last good read stays on screen, for display only, while a refresh of the task or of who you are fails: the full error block is for a page that was never read. `session` (what every control goes by) is empty meanwhile.
@@ -100,9 +95,8 @@ function SessionStream({ id }: { id: string }) {
  const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
  const steers = useMemo(() => steerLookup(timeline.messages, identity.data?.personId), [timeline.messages, identity.data]);
  const [connection, setConnection] = useState("connecting"), [decided, setDecided] = useState<DecidedWhile>();
- const activity = useSessionActivity(id, visible && ready, connection === "online"), [panel, setPanel] = useRailPanel();
+ const activity = useSessionActivity(id, visible && ready, connection === "online");
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
- const wide = useMediaQuery("(min-width: 1180px)", false, { getInitialValueInEffect: false });
  const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
  useEffect(() => { if (view?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(view.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
@@ -144,8 +138,8 @@ function SessionStream({ id }: { id: string }) {
  const controls = <Group gap="xs">
   <SessionControls key={id} id={id} agent={view.agent?.name ?? "The agent"} actions={actionsOf} following={view.you.following} where={view.where} status={view.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
- // The agent's own work (its steps, words and tool calls) is the middle of the page; everything else about the task is in the list on the right.
- return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
+ // The page, top to bottom: the header, the Now bar (the one decision, or what Rovara is doing), the stage row, then the story (wide) beside the open stage's panel.
+ return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream">
   {setupOverlay}
   <StreamHeader session={view} controls={controls} />
   <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} sessionId={id} quick={task?.workflow?.path === "QUICK"} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
@@ -155,25 +149,15 @@ function SessionStream({ id }: { id: string }) {
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} />}
   {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
-  <Flex direction={wide ? "row-reverse" : "column"} gap="lg" align="stretch">
-   <Box w={wide ? (panel === undefined ? 216 : "clamp(340px, 42%, 500px)") : "100%"} miw={0} flex="0 0 auto"
-    pos={wide ? "sticky" : undefined} top={wide ? 24 : undefined} style={{ alignSelf: "flex-start" }}>
-    <ScrollArea.Autosize mah={wide ? "calc(100dvh - 48px)" : undefined} scrollbars="y" type="auto">
-     <SessionRail steers={steers} session={view} task={task} activity={activity} detailsHref={details} open={panel} onOpen={setPanel} />
-    </ScrollArea.Autosize>
-   </Box>
-   <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
+  <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
+   <Stack className="rv-stream-main" gap="sm" miw={0}>
     {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
     <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
-    <div className="rv-stream-dock" data-testid="session-dock">
-     {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
-     <h2 className="rv-visually-hidden">What needs you</h2>
-     {(session ?? (card === undefined ? undefined : view)) !== undefined && <PromptDock session={session ?? view} task={task} card={card} detailsHref={details} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} />}
-    </div>
+    <div className="rv-stream-foot">{unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}</div>
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>
-  </Flex>
+  </StageNav>
  </Stack></SetupFailedContext.Provider></RepoNamesProvider>;
 }
 
@@ -287,38 +271,4 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
   {WORKING.has(session.status) && <RestartNote decided={decided} lines={events.length + activity.length} />}
   {WORKING.has(session.status) && events.length + activity.length > 0 && <p className="rv-stream-working" aria-hidden="true"><span className="rv-stream-pulse" />{session.step === undefined ? WORKING_WORDS : <VisibleText text={session.step} />}</p>}
  </Paper>;
-}
-
-/**
- * What the session needs from the person, at the bottom of the page: the agent's questions (as tabs), a decision waiting for them (a plan to approve,
- * review findings, a merge), the pull request's feedback or its merge; otherwise one line on where the task is.
- */
-function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, onCheck }: { session: ReadSession; task: ReadTask | undefined; card: ReadDecision | undefined; detailsHref: string; onDecided: () => void; readFailed: boolean; onCheck: () => void }) {
- const actionsFor = useDecisionActions();
- const actions = useMemo(() => {
-  if (card === undefined) return undefined;
-  const base = actionsFor(card);
-  return {
-   ...base,
-   onApprove: async (...args: Parameters<typeof base.onApprove>) => { const result = await base.onApprove(...args);if (result.kind === "decided") onDecided();return result; },
-   onRequestChanges: async (...args: Parameters<typeof base.onRequestChanges>) => { const result = await base.onRequestChanges(...args);if (result.kind === "decided") onDecided();return result; },
-   onReject: async (...args: Parameters<typeof base.onReject>) => { const result = await base.onReject(...args);if (result.kind === "decided") onDecided();return result; },
-   onChoose: async (...args: Parameters<typeof base.onChoose>) => { await base.onChoose(...args);onDecided(); },
-  };
- }, [card, actionsFor, onDecided]);
- if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} taskHref={detailsHref} />} /></Paper>;
- if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
- if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
- // A stopped task already says so in the notice at the top of the page: the dock does not say it a second time (it keeps the link to what the task made, when it made anything).
- const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
- const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
- if (ended === "" && !made) return null;
- return <div className="rv-stream-status" data-prompt="status" role="status">
-  {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
-   : ended !== undefined ? <p>{ended !== "" && <VisibleText text={ended} />}{made && <>{ended !== "" && " "}<Link to={detailsHref}>See the changes, proof and pull request</Link></>}</p>
-   : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
-   : WORKING.has(session.status) ? <p>{session.status === "starting" ? "Setting up the workspace. " : ""}Nothing needs you right now.</p>
-   : <p><VisibleText text={statusWords(session.status)} />. <Link to={detailsHref}>Open the task's details</Link></p>}
- </div>;
 }

@@ -27,7 +27,7 @@ test("Task actions is a visible, named button on the task's stream and full page
     await tab.setViewportSize({ width: view.width, height: view.height });
     await tab.emulateMedia({ colorScheme: theme });
     for (const screen of ["stream", "details"] as const) {
-      await tab.goto(screen === "stream" ? new URL(tab.url()).pathname : `${new URL(tab.url()).pathname}?view=details`);
+      await tab.goto(screen === "stream" ? new URL(tab.url()).pathname : `${new URL(tab.url()).pathname}?view=details&legacy=1`);
       const actions = tab.getByRole("button", { name: "Task actions" });
       await expect(actions).toBeVisible();
       // A drawn word, not an empty box: it has width, its text is shown (not font-size 0), and nothing hides it.

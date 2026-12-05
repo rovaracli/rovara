@@ -1,0 +1,91 @@
+// The stages of one task page (Batch 1204Y): the row that is both the progress and the menu. A Full task shows Requirements, Design, Plan, Changes, Proof and Pull request; a Quick task shows
+// the last four. Each stage has a state, worked out from what the page already reads: the workflow's stage and state, the card that waits on the person and whether each document is approved.
+
+export type StageId = "requirements" | "design" | "plan" | "changes" | "checks" | "pull-request";
+export type StageState = "todo" | "working" | "need" | "done" | "failed";
+export type DocumentStage = "requirements" | "design" | "plan";
+
+export const FULL_STAGES: readonly StageId[] = ["requirements", "design", "plan", "changes", "checks", "pull-request"];
+export const QUICK_STAGES: readonly StageId[] = ["plan", "changes", "checks", "pull-request"];
+/** The words on the row. "checks" is the panel's address (`#checks`); the person reads Proof. */
+export const STAGE_LABEL: Readonly<Record<StageId, string>> = { requirements: "Requirements", design: "Design", plan: "Plan", changes: "Changes", checks: "Proof", "pull-request": "Pull request" };
+/** What a stage that has not been reached says it will hold. */
+export const STAGE_NOT_YET: Readonly<Record<StageId, string>> = {
+ requirements: "Not written yet. Rovara writes the requirements first.",
+ design: "Not written yet. Rovara writes the design after you approve the requirements.",
+ plan: "Not written yet. The plan lists the steps and the check for each requirement. You approve it before any code changes.",
+ changes: "No changes yet. Files and the diff show here as Rovara builds.",
+ checks: "No proof yet. Each requirement gets a check; the results show here.",
+ "pull-request": "No pull request yet. Rovara opens one when the checks pass.",
+};
+const STATE_WORDS: Readonly<Record<StageState, string>> = { todo: "not started", working: "in progress", need: "waiting for you", done: "done", failed: "stopped" };
+export const stateWords = (state: StageState): string => STATE_WORDS[state];
+
+export interface StageFacts {
+ workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined; artifacts?: ReadonlyArray<{ type: string }> | undefined } | undefined;
+ /** The kind of the card that waits on the person for this task, and the documents its tabs still wait for (a Full task's requirements and design come as one card with two tabs). */
+ card?: { kind: string; openTabs?: readonly string[] | undefined } | undefined;
+ /** Whether each document is approved, as its own read says (undefined: not read, or not there). */
+ approved: Readonly<Partial<Record<DocumentStage, boolean | undefined>>>;
+}
+
+/** A Full task has requirements and a design (Code names its path "FULL", and it holds those documents once written); a Quick one (and a task with no workflow) has only the plan. */
+export const stagesOf = (workflow: StageFacts["workflow"]): readonly StageId[] => (workflow?.path === "FULL" || workflow?.artifacts?.some(artifact => artifact.type === "requirements" || artifact.type === "design") === true ? FULL_STAGES : QUICK_STAGES);
+
+const PLANNING: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE", "PLAN_REVIEW"]);
+const isDocument = (id: StageId): id is DocumentStage => id === "requirements" || id === "design" || id === "plan";
+const CARD_STAGE: Readonly<Record<string, StageId>> = { approve_requirements: "requirements", approve_design: "design", approve_plan: "plan" };
+
+/** The stage the waiting card belongs to: a document card names its document (or the first of its open tabs); any other card belongs to the stage the task is at. */
+function cardStage(facts: StageFacts, stages: readonly StageId[], current: StageId | undefined): StageId | undefined {
+ const card = facts.card;
+ if (card === undefined) return undefined;
+ const tab = card.openTabs?.map(name => CARD_STAGE["approve_" + name]).find(id => id !== undefined && stages.includes(id));
+ if (tab !== undefined) return tab;
+ const own = CARD_STAGE[card.kind];
+ if (own !== undefined && stages.includes(own)) return own;
+ return current;
+}
+
+/** The stage the workflow is at, as a stage of the row (the first document not yet approved while it plans). */
+function currentStage(facts: StageFacts, stages: readonly StageId[]): StageId | undefined {
+ const stage = facts.workflow?.stage;
+ if (stage === undefined) return undefined;
+ if (PLANNING.has(stage)) return stages.find(id => isDocument(id) && facts.approved[id] !== true);
+ if (stage === "IMPLEMENT") return "changes";
+ if (stage === "VERIFY" || stage === "REVIEW") return "checks";
+ if (stage === "PULL_REQUEST" || stage === "WAIT_FOR_MERGE" || stage === "MERGED") return "pull-request";
+ return undefined;
+}
+
+/** The state of every stage of the row. */
+export function stageStates(facts: StageFacts, stages: readonly StageId[]): Record<StageId, StageState> {
+ const states: Record<StageId, StageState> = { requirements: "todo", design: "todo", plan: "todo", changes: "todo", checks: "todo", "pull-request": "todo" };
+ const stage = facts.workflow?.stage, state = facts.workflow?.state;
+ const current = currentStage(facts, stages), waiting = cardStage(facts, stages, current);
+ const order = stages.indexOf(current ?? stages[0]!);
+ const merged = stage === "MERGED", closed = stage === "CLOSED";
+ for (const [index, id] of stages.entries()) {
+  if (merged) { states[id] = "done";continue; }
+  if (isDocument(id) && facts.approved[id] === true) { states[id] = "done";continue; }
+  if (waiting === id) { states[id] = "need";continue; }
+  // The stages before the one the task is at are done (the documents only when approved, for a task that was closed while it planned).
+  if (current !== undefined && index < order && !closed) { states[id] = "done";continue; }
+  if (current === id) states[id] = state === "BLOCKED" ? "failed" : state === "RUNNING" || state === "READY" ? "working" : id === "pull-request" && state === "WAITING" ? "working" : "todo";
+ }
+ return states;
+}
+
+/** The stage the page opens on: the one that needs the person, else the one being worked on, else the last one that is done, else the first. */
+export function defaultStage(stages: readonly StageId[], states: Readonly<Record<StageId, StageState>>): StageId {
+ const first = (wanted: readonly StageState[]) => stages.find(id => wanted.includes(states[id]));
+ const done = stages.filter(id => states[id] === "done");
+ return first(["need"]) ?? first(["working", "failed"]) ?? done[done.length - 1] ?? stages[0]!;
+}
+
+/** The stage a `?view=details#…` link meant: the old page's tab names, with or without a step prefix (`#step-2-plan`). */
+const DETAILS_TABS: Readonly<Record<string, StageId>> = { plan: "plan", design: "design", requirements: "requirements", tests: "checks", evidence: "checks", checks: "checks", proof: "checks", changes: "changes", "pull-request": "pull-request" };
+export function stageOfDetailsHash(hash: string): StageId | undefined {
+ const name = hash.replace(/^#/u, "").replace(/^step-\d+-/u, "");
+ return Object.hasOwn(DETAILS_TABS, name) ? DETAILS_TABS[name] : undefined;
+}

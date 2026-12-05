@@ -54,8 +54,9 @@ function mount(options: { path?: string; people?: boolean; activity?: boolean; e
  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 async function open(name: string) {
+ const row = await screen.findByTestId("stage-row");
+ fireEvent.click(within(row).getByRole(name === "People" || name === "Activity" ? "button" : "tab", { name: new RegExp("^" + name) }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- fireEvent.click(within(rail).getByRole("button", { name }));
  return within(rail).findByRole("region", { name });
 }
 
@@ -82,9 +83,9 @@ it("Changes lists each file the agent edited once, repo-relative, with the pull 
  f.close();
 });
 
-it("Checks lists the recorded results the task page counts", async () => {
+it("Proof lists the recorded results the task page counts", async () => {
  const f = mount();
- const panel = await open("Checks");
+ const panel = await open("Proof");
  await waitFor(() => expect(panel.textContent).toContain("2 recorded results"));
  expect(panel.textContent).toContain("Unit tests");
  expect(panel.textContent).toContain("Plan review");

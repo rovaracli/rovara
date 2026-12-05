@@ -19,4 +19,12 @@ export function taskWords(text: string, hasThread: boolean): string {
  * Code's "Next" line for a plan priced from its own plan reads "Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request": a comma and a capital in the middle of one sentence.
  * It is said as one sentence ("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request"). Any other line is returned as it was. Display only: the marked text is what tells a priced plan.
  */
-export const nextWords = (text: string): string => text.replace(/,\s*This plan:\s*/u, ", ");
+export const nextWords = (text: string): string => onceTime(text.replace(/,\s*This plan:\s*/u, ", "));
+const TIME_PHRASE = /\b(?:about )?\d+(?: to \d+)? minutes?\b/u;
+/** The time a build takes is said once: "Builds in 12 to 25 minutes, about $1.20 to $3.10, 12 to 25 minutes, and opens a pull request" repeats it after the price, and the second one goes. */
+function onceTime(text: string): string {
+ const first = TIME_PHRASE.exec(text);
+ if (first === null) return text;
+ const end = first.index + first[0].length, again = new RegExp(",\\s*" + first[0].replace(/[.*+?^${}()|[\]\\]/gu, "\\$&") + "(?![\\w])", "gu");
+ return text.slice(0, end) + text.slice(end).replace(again, "");
+}

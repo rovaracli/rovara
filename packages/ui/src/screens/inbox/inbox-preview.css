@@ -1,0 +1,7 @@
+/* A decision opened in the preview (Batch 1204Y): the same card Home draws, with its buttons. */
+[data-qp-decision]{min-width:0}
+
+/* The card in the preview is the same bar as on the task page: the question, a line of reason, the facts on one line, the buttons. */
+[data-qp-decision] [data-compact] .rv-decision-frame-body{gap:2px}
+[data-qp-decision] [data-compact] [data-decision-reason],[data-qp-decision] [data-compact] [data-decision-next]{margin:0;color:var(--rv-text-muted)}
+[data-qp-decision] [data-compact] [data-decision-facts]{margin:0;color:var(--rv-text)}
