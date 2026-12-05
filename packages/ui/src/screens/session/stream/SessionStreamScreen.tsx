@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code, Group, Paper, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
@@ -244,12 +244,27 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = f
 
 /** A line of the stream: what it draws, when it happened, and what the fold of repeats reads (see repeat-lines.ts). */
 type StreamLine = RepeatLine & { at: number; order: number; text: string | undefined; node: ReactNode; item?: SessionActivityItem };
-/** The two lines the fold writes: a line said more than once in a stage, and a stage that ran again after the plan was re-written. */
+/** The line the fold writes: a line said more than once in a stage, as one line with its count (see repeat-lines.ts). */
 const REPEAT_LINES: RepeatMakers<StreamLine> = {
  collapsed: lines => ({ ...lines[0]!, iso: lines[lines.length - 1]!.iso, node: <StreamRepeatedLine key={lines[0]!.key} text={lines[0]!.words ?? ""} times={lines.length} occurrences={lines.map(line => ({ at: line.iso, node: line.node }))} /> }),
- heading: (latest, tries, afterRewrite) => ({ ...latest, node: latest.item === undefined ? latest.node : <StreamActivityItem key={latest.key} item={latest.item} tries={ordinal(tries) + " try" + (afterRewrite ? ", after the plan was re-written" : "")} /> }),
- isPlanCheck: head => head.startsWith(stepWords("plan_critic")),
 };
+
+/**
+ * The plan check's heading when it ran again, marked with its try: "2nd try", and ", after the plan was re-written" only when the plan stage began again between the two checks (Code's "Now at PLAN" line after a check;
+ * Code sends no event of its own for a re-write). Every other heading, and the first plan check, is left as it is.
+ */
+function planCheckTries(lines: readonly StreamLine[]): Map<string, string> {
+ const tries = new Map<string, string>(), check = stepWords("plan_critic");
+ let ran = 0, rewritten = false;
+ for (const line of lines) {
+  if (line.head?.startsWith(check) === true) {
+   ran += 1;
+   if (ran > 1) tries.set(line.key, ordinal(ran) + " try" + (rewritten ? ", after the plan was re-written" : ""));
+   rewritten = false;
+  } else if (ran > 0 && line.stageStart === true && line.text?.trim() === "Now at PLAN") rewritten = true;
+ }
+ return tries;
+}
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers, messages, viewerId }: { /** The messages people sent to Rovara, shown in the story where they happened (Batch 1204AE). */ messages: readonly ShownMessage[]; viewerId: string | undefined; /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
@@ -280,7 +295,7 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
    node: <StreamActivityItem key={"a:" + activityKey(item)} item={item} {...(steers === undefined ? {} : { steers })} critic={critic} retried={retried.has(activityKey(item))} reviewOver={reviewed.has(activityKey(item))} stepFailed={failedOps.has(item.operationId)} times={once.times.get(activityKey(item)) ?? 1} /> };
  };
  const lines: StreamLine[] = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), iso: event.at, order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), barrier: true, text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), iso: event.at, order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), barrier: true, stageStart: isNowAtStage(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
   ...messages.map((message, index) => ({ at: Date.parse(message.at), iso: message.at, order: index, key: "m:" + message.messageId, quiet: false, barrier: true, text: undefined, node: <MessageLine key={"m:" + message.messageId} message={message} viewerId={viewerId} /> })),
   ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [activityLine(entry.item, index)]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
@@ -290,7 +305,8 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
  const shownLines: ReactNode[] = [];
  let run: typeof plain = [];
  const flush = (): void => { if (run.length === 0) return; shownLines.push(<StreamBehindGroup key={"q:" + run[0]!.key} count={run.length}>{run.map(line => line.node)}</StreamBehindGroup>); run = []; };
- for (const line of foldRepeats(plain, REPEAT_LINES)) { if (line.quiet) run.push(line);else { flush();shownLines.push(line.node); } }
+ const tries = planCheckTries(plain);
+ for (const line of foldRepeats(plain.map(line => { const label = tries.get(line.key); return label === undefined || !isValidElement<{ tries?: string }>(line.node) ? line : { ...line, node: cloneElement(line.node, { tries: label }) }; }), REPEAT_LINES)) { if (line.quiet) run.push(line);else { flush();shownLines.push(line.node); } }
  flush();
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>

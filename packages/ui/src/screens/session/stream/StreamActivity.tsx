@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Text } from "@mantine/core";
+import { useId, useState, type ReactNode } from "react";
+import { Box, Button, Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -56,13 +56,16 @@ export function StreamBehindGroup({ count, children }: { count: number; children
  </details></li>;
 }
 
-/** A line Rovara wrote that the stage said more than once, as one line with how many times and the latest time; each time it was said stays under it. */
+/**
+ * A line Rovara wrote that the stage said more than once, as one line with how many times and the latest time; each time it was said stays under a button, closed until pressed.
+ * The button says what it does, is announced as expanded or collapsed, and reads the count out ("Show each time (4 times)"). The open state is the component's own, so a new repeat arriving keeps it.
+ */
 export function StreamRepeatedLine({ text, times, occurrences }: { text: string; times: number; occurrences: ReadonlyArray<{ at: string; node: ReactNode }> }) {
- const latest = clock(occurrences[occurrences.length - 1]!.at);
+ const [open, setOpen] = useState(false), id = useId(), latest = clock(occurrences[occurrences.length - 1]!.at), label = open ? "Hide each time" : "Show each time";
  return <Text component="li" size="sm" c="dimmed" mt="sm" data-kind="repeat" data-times={times} title={latest === "" ? undefined : latest}><VisibleText text={text} /> <span>({times} times)</span>{latest !== "" && <> <Text component="time" size="xs" c="dimmed" ml="xs" style={{ display: "inline" }}>{latest}</Text></>}
-  <details className={FOLD}><summary>Show each time</summary>
-   <ol style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: "0 0 0 var(--rv-space-3)", borderInlineStart: "2px solid var(--rv-border)", display: "grid", gap: "var(--rv-space-2)" }}>
-    {occurrences.map((occurrence, index) => <li key={index} data-kind="occurrence"><Text component="time" size="xs" c="dimmed">{clock(occurrence.at)}</Text><ol style={{ listStyle: "none", margin: 0, padding: 0 }}>{occurrence.node}</ol></li>)}
-   </ol>
-  </details></Text>;
+  <Box><Button variant="subtle" size="compact-xs" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label + " (" + String(times) + " times)"} onClick={() => { setOpen(value => !value); }}>{label}</Button></Box>
+  {open && <ol id={id} data-testid="repeat-occurrences" style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: "0 0 0 var(--rv-space-3)", borderInlineStart: "2px solid var(--rv-border)", display: "grid", gap: "var(--rv-space-2)" }}>
+   {occurrences.map((occurrence, index) => <li key={index} data-kind="occurrence"><Text component="time" size="xs" c="dimmed">{clock(occurrence.at)}</Text><ol style={{ listStyle: "none", margin: 0, padding: 0 }}>{occurrence.node}</ol></li>)}
+  </ol>}
+ </Text>;
 }
