@@ -63,6 +63,8 @@ export { LESSONS_SLACK_WORDS } from "./lessons-slack-switch.js";
 export { LINK_FAILURES, LINK_LANDING, LINK_METHODS, LINK_TTL_MS, SIGN_IN_LINK_WORDS, linkPendingKey, type LinkPending } from "./sign-in-links.js";
 export { LINEAR_CALLBACK_PATH, LINEAR_OUTCOMES, LINEAR_WORDS } from "./linear-connect.js";
 export { LINEAR_LINK_LANDING, LINEAR_LINK_OUTCOMES, LINEAR_LINK_WORDS } from "./linear-link.js";
+export { SLACK_LINK_REFUSALS, SLACK_LINK_WORDS } from "./slack-person-link.js";
+export { PEOPLE_CONFIRM_WORDS, peopleConfirmAddress } from "./people-confirm.js";
 export { SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_ROUTES, SETUP_CHECKLIST_WORDS, SETUP_HOST_CODE_WORDS, SETUP_HOST_WORDS, checklistAnswer, environmentReady, hostDecideBody, hostRefusal, projectSetupStatusOf, readEnvironmentReady, setupRefusal, skipBody, withEnvironmentFact, withModelCallFact } from "./setup-checklist-routes.js";
 export { LIFECYCLE_ANSWERS, LIFECYCLE_WORDS, PROJECT_LIFECYCLE_ROUTES, lifecycleBody, lifecycleRefusal } from "./project-lifecycle-routes.js";
 export { WIKI_CORRECTION_ANSWERS, WIKI_CORRECTION_ROUTES, WIKI_CORRECTION_WORDS, acknowledgedAnswer, correctionsAnswer, disputedAnswer, gapsAnswer, markedAnswer, noteAddedAnswer, suggestedAnswer, wikiCorrectionRefusal } from "./wiki-corrections-routes.js";

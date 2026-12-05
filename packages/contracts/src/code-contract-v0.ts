@@ -1109,6 +1109,14 @@ POST /v1/app/me/linear/link | k | later | | linear-link | T
 DELETE /v1/app/me/linear | k | later | | linear-link | T
 GET /v1/app/company/linear/people | k | later | | linear-link | T
 DELETE /v1/app/company/linear/people/{personId} | k | later | | linear-link | T
+GET /v1/app/me/slack-links | k | later | | slack-person-link | T
+GET /v1/app/me/slack-links/pending/{token} | k | later | | slack-person-link | T
+POST /v1/app/me/slack-links/pending/{token}/confirm | k | later | | slack-person-link | T
+DELETE /v1/app/me/slack-links/{teamId}/{slackUser} | k | later | | slack-person-link | T
+GET /v1/app/company/slack/people | k | later | | slack-person-link | T
+DELETE /v1/app/company/slack/people/{personId} | k | later | | slack-person-link | T
+GET /v1/app/me/people-confirm/{token} | k | later | | people-confirm | T
+POST /v1/app/me/people-confirm/{token} | k | later | | people-confirm | T
 GET /v1/app/nav | c | shell | access.check,tasks.list,decisions.list | nav | T
 GET /v1/app/home | c | home | tasks.list,tasks.get,decisions.list | home | T
 POST /v1/app/home/cards/{card}/dismiss | c | home | | work-list |
@@ -1488,8 +1496,6 @@ PUT /v1/app/me/notifications | c | settings | | notifications | L
 GET /v1/app/script-tokens | k | settings | scriptTokens.list | script-tokens |
 POST /v1/app/script-tokens | k | settings | scriptTokens.create | script-tokens |
 POST /v1/app/script-tokens/{tokenId}/revoke | k | settings | scriptTokens.revoke | script-tokens |
-POST /v1/app/me/identities/slack | k | settings | | shell/SlackLink |
-DELETE /v1/app/me/identities/slack | k | settings | channelLinks.remove | shell/SlackLink |
 POST /v1/app/me/identities/github | k | settings | | shell/GithubLink |
 GET /v1/app/org/company-rules | c | settings | | company-rules |
 POST /v1/app/org/company-rules | c | settings | | company-rules |

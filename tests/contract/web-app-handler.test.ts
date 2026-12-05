@@ -33,6 +33,13 @@ describe("the cell app shell and its immutable files", () => {
    for (const name of ["main-fixture.js", "main-fixture.css", "icon-fixture.svg"]) expect(response.body).toContain(`${CDN}/app/assets/${name}`);
   }
  });
+ it("sends no Referer from the pages whose address carries a one-time token (the Slack link and the People confirm), with no-store, and keeps same-origin everywhere else", async () => {
+  for (const path of ["/app/account/slack/link/" + "A".repeat(32), "/app/account/slack/link", "/app/people/confirm/6f9d0c1e-2b3a-4c5d-8e7f-001122334455.33333333-3333-4333-8333-333333333333", "/app/people/confirm"]) {
+   const response = await app()(event(path));expect(response.statusCode).toBe(200);
+   expect(response.headers["referrer-policy"], path).toBe("no-referrer");expect(response.headers["cache-control"], path).toBe("no-store");
+  }
+  for (const path of ["/app/account", "/app/account/github", "/app/people", "/app/account/slack/linked"]) expect((await app()(event(path))).headers["referrer-policy"], path).toBe("same-origin");
+ });
  it("pins HSTS for the cell shell and every asset encoding", async () => {
   for (const path of ["/app", "/app/live", "/s/ses_aaaaaaaaaaaaaaaaaaaa", "/app/assets/main-fixture.js", "/app/assets/main-fixture.css", "/app/assets/icon-fixture.svg"]) {
    for (const encoding of ["", "gzip", "br"]) {

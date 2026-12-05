@@ -29,7 +29,7 @@ export const slack = SlackWorkspaceResponseReaderSchema.parse({ workspace: null 
 export const refusal = (status: number): ApiResponse => ({ status, body: { error: { code: "READ_UNAVAILABLE", message: "PRIVATE ERROR DETAIL" } } });
 export function respond(request: ApiRequest): ApiResponse {
  if (request.method !== "GET") throw new Error("G5 attempted a write");
- const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/linear": linear, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, 
+ const body: unknown = ({ "/v1/app/me": identity, "/v1/app/me/github": github, "/v1/app/me/linear": linear, "/v1/app/me/slack-links": { links: [] }, "/v1/app/me/sign-ins": signIns, "/v1/app/me/lessons-slack": learning, 
  "/v1/app/projects/web/setup-status": checklist, "/v1/app/projects/web/setup-agent": run,
  "/v1/app/projects/web/setup-agent/journal": journal, 
  "/v1/app/agents?scope=all": offered, "/v1/app/github/connections": connections, "/v1/app/slack": slack } as Record<string, unknown>)[request.path];

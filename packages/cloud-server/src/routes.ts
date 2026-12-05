@@ -65,6 +65,7 @@ import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
 import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
 import { parseAnswersBody } from "./answers.js";
+import { peopleConfirmAddress } from "./people-confirm.js";
 
 /** The deployment's plan words. The company itself (its id and name) is never the deployment's: it comes from Code's access check (company-caller.ts). */
 export interface OrgView { orgId: string; name: string; plan: string }
@@ -1123,7 +1124,8 @@ export const ROUTES: Route[] = [
         const pending = change["requestId"];
         if (typeof pending !== "string" || !UUID.test(pending) || pending.toLowerCase() !== requestId.toLowerCase() || !UUID.test(record.taskId)) return { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara Code's answer couldn't be read. Refresh to check who owns this task." } } };
         // Where to confirm is Cloud's own build of Code's confirm page (as the People panel's), never Code's text passed on.
-        const confirmUrl = `${context.client.baseUrl}/review/${record.taskId.toLowerCase()}/task/people/confirm/${pending.toLowerCase()}`;
+        const confirmUrl = peopleConfirmAddress(context.origin, record.taskId, pending);
+        if (confirmUrl === undefined) return { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara Code's answer couldn't be read. Refresh to check who owns this task." } } };
         return { status: 202, body: { status: "NEEDS_CONFIRMATION", code: "REAUTH_REQUIRED", confirmUrl, changes: ["Make you the owner of this task"] } };
       }
       if (change?.["status"] !== "COMMITTED") return { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara Code's answer couldn't be read. Refresh to check who owns this task." } } };

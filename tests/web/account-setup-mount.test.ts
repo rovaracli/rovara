@@ -54,7 +54,7 @@ describe("the real routes", () => {
  });
  it("keeps the pages lazy: no element on the route, no static import of the screens, one chunk module", () => {
   const routes = accountSetupReadRoutes();
-  expect(routes.map(route => route.path)).toEqual(["account", "account/github", "account/automation-keys"]);
+  expect(routes.map(route => route.path)).toEqual(["account", "account/github", "account/slack/link/:token?", "people/confirm/:token?", "account/automation-keys"]);
   // The old automation keys address is a plain redirect (KEYS-0); the two pages are lazy.
   for (const route of routes.filter(route => route.path !== "account/automation-keys")) { expect(route.lazy).toBeTypeOf("function"); expect(route.element).toBeUndefined(); expect(route.Component).toBeUndefined(); }
   const mounted = readFileSync(resolve("packages/ui/src/routes.tsx"), "utf8"), routeFile = readFileSync(resolve("packages/ui/src/routes/account-setup-read-routes.tsx"), "utf8");

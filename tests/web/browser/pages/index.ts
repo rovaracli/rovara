@@ -4,7 +4,7 @@ export { AccountPage, AdminPage, AiSpendPage, ProjectLifecyclePage } from "./adm
 export { HomePage } from "./home.js";
 export { HowWeWorkPage } from "./how-we-work.js";
 export { FAKE_CODE_URL, LessonsPage, setLessons } from "./lessons.js";
-export { ConnectPage, FAKE_LINEAR_CODES, FAKE_SLACK_CODES } from "./connect.js";
+export { ConnectPage, FAKE_LINEAR_CODES, FAKE_SLACK_CODES, makeSlackLink } from "./connect.js";
 export { CompanyOnboardingPage, FAKE_GITHUB_CODES, FAKE_INVITE_CODE, GithubConnectPage, setFakePerson, setNoCompany } from "./onboarding.js";
 export { InboxPage, seedInbox } from "./inbox.js";
 export { EnvironmentPage, environmentRunCalls, environmentSaves, savedRow, setEnvironment } from "./environment.js";
