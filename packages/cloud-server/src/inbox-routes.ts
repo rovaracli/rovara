@@ -60,7 +60,9 @@ export const forgetPlacedRows = (): void => { taskOfSessionKept.clear(); };
 /** The session id Code gives a task (core/sessions/create.ts `taskSessionId`): `ses_` and the first 20 hex digits of the SHA-256 of `task-session\n<task id>`. */
 export const codeSessionIdOf = (taskId: string): string => `ses_${createHash("sha256").update(`task-session\n${taskId}`, "utf8").digest("hex").slice(0, 20)}`;
 
-interface Row { id: string; sessionId: string; kind: string; title: string; status: string; at: string; read: boolean }
+interface Row { id: string; sessionId: string; kind: string; title: string; status: string; at: string; read: boolean; allowed?: { dismiss: boolean; snooze: boolean } }
+/** Which of Dismiss and Snooze Code allows on a row (Code #1890); anything that is not exactly two booleans is no permission at all. */
+const allowedOf = (value: unknown): Row["allowed"] => (isObj(value) && Object.keys(value).length === 2 && typeof value["dismiss"] === "boolean" && typeof value["snooze"] === "boolean" ? { dismiss: value["dismiss"], snooze: value["snooze"] } : undefined);
 
 /** One of Code's rows in the shape Cloud expects, or undefined. Only the named fields are kept (Code's `link` is dropped). */
 function projectRow(value: unknown): Row | undefined {
@@ -70,7 +72,8 @@ function projectRow(value: unknown): Row | undefined {
   if (typeof title !== "string" || title.length < 1 || title.length > 200 || typeof status !== "string" || status.length > 300 || typeof read !== "boolean") return undefined;
   const time = typeof at === "string" ? Date.parse(at) : Number.NaN;
   if (Number.isNaN(time)) return undefined;
-  return { id, sessionId, kind, title, status, at: new Date(time).toISOString(), read };
+  const allowed = allowedOf(value["allowed"]);
+  return { id, sessionId, kind, title, status, at: new Date(time).toISOString(), read, ...(allowed === undefined ? {} : { allowed }) };
 }
 
 /** The task that Code's answer to `GET /v1/app/sessions/<id>` names for that session, or undefined: it must be a task session whose id, worked out here from the task id, is the one asked for. */
@@ -175,7 +178,7 @@ async function inboxPage(context: RouteContext, asked: { limit: number; cursor?:
   const places = await placeSessions(context, [...new Set(rows.map((row) => row.sessionId))]);
   const items = rows.flatMap((row) => {
     const open = places.get(row.sessionId);
-    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open }];
+    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open, ...(row.allowed === undefined ? {} : { allowed: row.allowed }) }];
   });
   return { status: 200, body: { items, ...(cursor === undefined ? {} : { nextCursor: cursor }), ...(unread === undefined ? {} : { unread }) } };
 }
@@ -247,3 +250,6 @@ export const INBOX_ROUTES: Route[] = [
     },
   },
 ];
+
+/** What the dismiss and snooze routes (inbox-hide.ts) share with this file, so the row shape, its id rules and where a row opens stay defined once. */
+export const inboxShared = { projectRow, placeSessions, ID, REQUEST_ID, CURSOR, PAGE_MAX, READ_IDS_MAX, notAvailable, badRequest, unreadable, isObj };

@@ -955,6 +955,9 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const sessionOfTask = (taskId: string) => `ses_${createHash("sha256").update(`task-session\n${taskId}`, "utf8").digest("hex").slice(0, 20)}`;
   const inboxRows = new Map<string, Array<{ taskId: string; kind: string; atMs: number; read: boolean }>>();
   let inboxOff = false;
+  // Dismiss and snooze (Batch 1204AD): what each person hid, by row id; `hideOff` is a Code from before it (the hide routes are missing and `view=hidden` is ignored, so the ordinary page comes back).
+  const hiddenIds = new Map<string, Map<string, { mode: string; until?: string; since: string }>>();
+  let hideOff = false;
   const inboxAnswer = (method: string, pathname: string, query: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
     const gone = { status: 404, body: { error: { code: "NOT_FOUND", message: "That is not on the core engine on this install yet." } } };
     const session = /^\/v1\/app\/sessions\/(ses_[0-9a-z]{20})$/u.exec(pathname);
@@ -962,10 +965,36 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       const found = [...tasks.values()].find((entry) => sessionOfTask(entry.task.taskId) === session[1]);
       return found === undefined ? { status: 404, body: { error: { code: "NOT_FOUND", message: "There is no such session." } } } : { status: 200, body: { session: { sessionId: session[1], body: { kind: "task", task: { taskId: found.task.taskId } } } } };
     }
-    if (pathname !== "/v1/app/inbox" && pathname !== "/v1/app/inbox/read") return undefined;
+    if (pathname !== "/v1/app/inbox" && pathname !== "/v1/app/inbox/read" && pathname !== "/v1/app/inbox/hide" && pathname !== "/v1/app/inbox/unhide") return undefined;
+    // A Code from before hiding answers a route it does not have as Code does: 404 NOT_FOUND "route not found".
     if (inboxOff) return gone;
+    if (hideOff && (pathname === "/v1/app/inbox/hide" || pathname === "/v1/app/inbox/unhide")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+    const hidden = hiddenIds.get(person.developerId) ?? new Map<string, { mode: string; until?: string; since: string }>();
+    hiddenIds.set(person.developerId, hidden);
     const own = [...(inboxRows.get(person.developerId) ?? [])].sort((a, b) => b.atMs - a.atMs);
     const idOf = (row: { taskId: string; kind: string; atMs: number }) => `${sessionOfTask(row.taskId)}.${row.kind}.${String(row.atMs)}`;
+    // Code #1890 says per row which of Dismiss and Snooze it allows: a limit stop neither, a row that still waits for the person Snooze only, a notice both.
+    const allowedOf = (kind: string) => (kind === "paused" ? { dismiss: false, snooze: false } : kind === "needs_you" ? { dismiss: false, snooze: true } : { dismiss: true, snooze: true });
+    const rowOfId = (id: string) => own.find((row) => tasks.has(row.taskId) && idOf(row) === id);
+    // Code (core/notify/inbox-hide-actions.ts): a hide names rows of the person's own inbox as they are now (the id is `<session>.<kind>.<atMs>` of the row), or the whole call is refused and nothing is written.
+    if (method === "POST" && pathname === "/v1/app/inbox/hide") {
+      const given = body as { ids?: string[]; mode?: string; until?: string };
+      if ((given.ids ?? []).some((id) => rowOfId(id) === undefined)) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Those items are not in your inbox as they were shown. Reload it and try again." } } };
+      if ((given.ids ?? []).some((id) => allowedOf(rowOfId(id)!.kind)[given.mode === "snooze" ? "snooze" : "dismiss"] !== true)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "That item can't be hidden that way." } } };
+      for (const id of given.ids ?? []) hidden.set(id, { mode: given.mode ?? "dismiss", ...(given.until === undefined ? {} : { until: given.until }), since: new Date().toISOString() });
+      return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }) })) } };
+    }
+    if (method === "POST" && pathname === "/v1/app/inbox/unhide") {
+      const ids = ((body as { ids?: string[] }).ids ?? []).filter((id) => hidden.delete(id));
+      return { status: 200, body: { restored: ids } };
+    }
+    if (pathname === "/v1/app/inbox" && method === "GET" && query.get("view") === "hidden" && !hideOff) {
+      const items = own.flatMap((row) => {
+        const how = hidden.get(idOf(row)), entry = tasks.get(row.taskId);
+        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, allowed: allowedOf(row.kind) }];
+      });
+      return { status: 200, body: { items } };
+    }
     if (pathname === "/v1/app/inbox/read" && method === "POST") {
       const ids = (body as { ids?: unknown }).ids;
       let marked = 0;
@@ -974,10 +1003,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     }
     if (pathname !== "/v1/app/inbox" || method !== "GET") return undefined;
     const limit = Number(query.get("limit") ?? "20"), start = query.get("cursor") === null ? 0 : Number(Buffer.from(query.get("cursor")!, "base64url").toString("utf8"));
-    const shown = own.filter((row) => tasks.has(row.taskId));
+    const shown = own.filter((row) => tasks.has(row.taskId) && (!hidden.has(idOf(row)) || row.kind === "paused"));
     const page = shown.slice(start, start + limit);
     return { status: 200, body: {
-      items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read })),
+      items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read, allowed: allowedOf(row.kind) })),
       ...(start + limit < shown.length ? { nextCursor: Buffer.from(String(start + limit), "utf8").toString("base64url") } : {}),
       ...(start === 0 ? { unread: shown.filter((row) => !row.read).length } : {}),
     } };
@@ -2211,9 +2240,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
         }
         // K5: seed the inbox. rows name a task by its title or id; `off` makes the inbox answer 404 (a Code with no inbox); `clear` forgets the rows.
         if (method === "POST" && url.pathname === "/__fake/inbox") {
-          const wanted = JSON.parse(await readBody(request)) as { off?: boolean; clear?: boolean; rows?: Array<{ taskTitle?: string; taskId?: string; kind?: string; read?: boolean; atMs?: number }> };
+          const wanted = JSON.parse(await readBody(request)) as { off?: boolean; hideOff?: boolean; clear?: boolean; rows?: Array<{ taskTitle?: string; taskId?: string; kind?: string; read?: boolean; atMs?: number }> };
           if (wanted.off !== undefined) inboxOff = wanted.off;
-          if (wanted.clear === true) inboxRows.clear();
+          if (wanted.hideOff !== undefined) hideOff = wanted.hideOff;
+          if (wanted.clear === true) { inboxRows.clear();hiddenIds.clear(); }
           for (const row of wanted.rows ?? []) {
             const entry = row.taskId !== undefined ? tasks.get(row.taskId) : [...tasks.values()].find((one) => one.task.title === row.taskTitle);
             if (entry === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "no such task" } });
@@ -2487,7 +2517,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           return send(answer.status, answer.body);
         }
         // The inbox and the session read Cloud makes to place its rows (K5): paths under /v1/app that Code's core serves; the bearer names the person.
-        if (/^\/v1\/app\/(?:inbox(?:\/read)?|sessions\/ses_[0-9a-z]{20})$/u.test(url.pathname)) {
+        if (/^\/v1\/app\/(?:inbox(?:\/(?:read|hide|unhide))?|sessions\/ses_[0-9a-z]{20})$/u.test(url.pathname)) {
           const person = access.get(/^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1] ?? "");
           if (person === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
           let parsed: unknown = {};

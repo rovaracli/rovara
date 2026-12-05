@@ -52,6 +52,12 @@ export function queueActionReads(host: AppHost, query: QueryClient, input: ApiRe
   const key = ["inbox", "list"], shown = query.getQueryData<InfiniteData<Page>>(key), ids = body["ids"] as string[] | undefined;
   return [{ subject: "inbox", key, shown, basis: value => (value as InfiniteData<Page> | undefined)?.pages.flatMap(page => page.items).filter(item => ids?.includes(item.id)).map(item => ({ id: item.id, read: item.read })).sort((a, b) => a.id.localeCompare(b.id)), read: async () => ({ pages: await Promise.all((shown?.pageParams ?? []).map(cursor => api.get("/v1/app/inbox" + (typeof cursor === "string" ? "?cursor=" + encodeURIComponent(cursor) : ""), InboxPageReaderSchema, undefined, { retry: "never" }))), pageParams: shown?.pageParams }), observed: value => ids !== undefined && ids.length > 0 && ids.every(id => (value as InfiniteData<Page>).pages.some(page => page.items.some(item => item.id === id && item.read))), permitted: () => ids !== undefined && ids.length > 0 && ids.every(id => shown?.pages.some(page => page.items.some(item => item.id === id && !item.read))), answer: response => InboxReadResponseReaderSchema.safeParse(response.body).success }];
  }
+ // Dismiss and snooze (Batch 1204AD) hide an item for this person only and never change a task, so their authority is the signed-in person: the host checks it twice around the send, and the hidden list must have been read
+ // (it is where the page's optimistic change lives, so it is not compared with a fresh read the way a shared row is). Each press is claimed by its own first id, so a second press of the same item waits for the first.
+ if (route === "/v1/app/inbox/hide" || route === "/v1/app/inbox/unhide") {
+  const key = ["inbox", "hidden"], ids = body["ids"];
+  return [{ subject: route.split("/").pop() + ":" + (Array.isArray(ids) && typeof ids[0] === "string" ? ids[0] : ""), key, shown: query.getQueryData(key), basis: () => route, read: async () => undefined, permitted: () => Array.isArray(ids) && ids.length > 0 }];
+ }
  // Supplementary reads never invent a send surface.
  return [];
 }

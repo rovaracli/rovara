@@ -3,7 +3,7 @@ import { FAKE_CODE_URL } from "./lessons.js";
 import { ROUTES } from "./routes.js";
 
 /** Seeds the pretend Code's inbox (web task channel K5) for the person signed in: rows name a task by title or id; `off` makes Code answer as one with no inbox. */
-export async function seedInbox(page: Page, data: { off?: boolean; clear?: boolean; rows?: Array<{ taskTitle?: string; taskId?: string; kind?: string; read?: boolean; atMs?: number }> }): Promise<void> {
+export async function seedInbox(page: Page, data: { off?: boolean; hideOff?: boolean; clear?: boolean; rows?: Array<{ taskTitle?: string; taskId?: string; kind?: string; read?: boolean; atMs?: number }> }): Promise<void> {
   const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/inbox`, { data });
   expect(answer.status()).toBe(200);
 }

@@ -26,6 +26,10 @@ export const InboxIdSchema = z.string().regex(/^[0-9a-z_]{1,64}\.[a-z_]{1,20}\.[
 /** Where a row opens in this app: the session Cloud has for the task, otherwise the task by its id (`/t/<id>`). */
 export const InboxOpenPathSchema = z.string().regex(/^\/(?:s\/ses_[0-9a-z]{20}|t\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$/u);
 
+/** Which of Dismiss and Snooze Code allows on a row (Code #1890, per row): a limit stop allows neither, a row that still waits for the person allows Snooze only, a notice allows both. Absent: neither is shown. */
+export const InboxAllowedSchema = z.object({ dismiss: z.boolean(), snooze: z.boolean() }).strict();
+export type InboxAllowed = z.infer<typeof InboxAllowedSchema>;
+
 export const InboxItemSchema = z.object({
   id: InboxIdSchema,
   kind: z.enum(INBOX_KINDS),
@@ -35,6 +39,7 @@ export const InboxItemSchema = z.object({
   at: z.string().datetime(),
   read: z.boolean(),
   open: InboxOpenPathSchema,
+  allowed: InboxAllowedSchema.optional(),
 }).strict();
 export type InboxItem = z.infer<typeof InboxItemSchema>;
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Text } from "@mantine/core";
+import { Box, Text } from "@mantine/core";
 import { nextWords } from "../../text/task-words.js";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -12,6 +12,10 @@ import { checklistProgress } from "../../api/setup-checklist.js";
 import { useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
 import { useHome, type ReadHomeCard } from "../../api/home.js";
 import { needsYouOf } from "../../api/needs-you.js";
+import { useHiddenInbox, useHideActions } from "../../api/inbox-hide.js";
+import { INBOX_HIDE_NOT_AVAILABLE_TEXT } from "@agentx/contracts/web";
+import { Toast } from "../../design/Toast.js";
+import { HiddenTab } from "./HiddenTab.js";
 import { plainEngineText } from "../../text/engine-words.js";
 import { rovaraWords } from "../../text/rovara-words.js";
 import { servedReadState } from "../../api/served-read.js";
@@ -26,7 +30,7 @@ import { WorkRowStatus } from "../work/WorkRowStatus.js";
 import { rowDetail } from "../work/WorkPreviewList.js";
 import { ErrorBlock, QueueEmpty, readFailureTodo, readFailureWords, QuietNote, QueuePeek, QueueTabs, shortAge, updatedWords, useNow, type QueueTab } from "../work/queue-preview.js";
 
-type Tab = "needs" | "waiting" | "setup";
+type Tab = "needs" | "waiting" | "setup" | "hidden";
 export interface AttentionItem { /** Set on the receipt that takes the place of a row once the person decided it here. */ receipt?: true; detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string }
 const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
 
@@ -49,14 +53,14 @@ export function receiptOf(item: AttentionItem, outcome: DecidedOutcome): Attenti
 }
 /** Attention is a bounded projection of current personal reads, never a company-wide queue or an all-clear. The preview only navigates. */
 export function useInboxAttention(noticesFailed: boolean) {
- const tasks = useWorkTasks(), decisions = useDecisions(), lessons = useLessonInbox(), home = useHome(), host = useAppHost(), now = useNow();
+ const tasks = useWorkTasks(), decisions = useDecisions(), lessons = useLessonInbox(), home = useHome(), host = useAppHost(), now = useNow(), hiddenList = useHiddenInbox(), hide = useHideActions();
  const api = useMemo(() => createReadClient(host), [host]), setup = useSetupChecklistReads();
  const nav = useQuery({ queryKey: ["nav"], retry: false, queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema) });
  const keptTasks = servedReadState(tasks), keptDecisions = servedReadState(decisions), keptLessons = servedReadState(lessons), keptNav = servedReadState(nav);
  const navFresh = nav.isSuccess && nav.failureCount === 0;
  const projects = keptNav.data !== undefined ? keptNav.data.projects.slice(0, 3) : [];
  const checks = useQueries({ queries: projects.map(project => ({ queryKey: setupChecklistKey(project.name), retry: false, queryFn: () => setup.status(project.name) })) });
- const [params, setParams] = useSearchParams(), tab: Tab = params.get("tab") === "waiting" ? "waiting" : params.get("tab") === "setup" ? "setup" : "needs";
+ const [params, setParams] = useSearchParams(), tab: Tab = params.get("tab") === "waiting" ? "waiting" : params.get("tab") === "setup" ? "setup" : params.get("tab") === "hidden" ? "hidden" : "needs";
  const selectedId = params.get("item");
  // A row decided in the preview leaves the list at the next read; until the person leaves, a receipt stands in its place, so they see it took.
  const [receipts, setReceipts] = useState<readonly AttentionItem[]>([]);
@@ -71,7 +75,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? (row.task.workflow?.blockReason === undefined ? undefined : rovaraWords(row.task.workflow.blockReason)) ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
 
  const many = new Set(rows.map(row => row.project)).size > 1;
- const attention: AttentionItem[] = (tab === "waiting" ? waiting : needs).map(toItem);
+ const attention: AttentionItem[] = (tab === "waiting" ? waiting : tab === "needs" ? needs : []).map(toItem);
  if (tab === "needs") for (const card of unified.cards) attention.push(cardItem(card, keptTasks.data ?? []));
  if (tab === "needs") attention.unshift(...receipts.filter(receipt => !attention.some(item => item.id === receipt.id)));
  if (tab === "needs" && unified.hidden > 0) attention.push({ detail: `${String(unified.hidden)} more waiting for you, shown in Home`, next: undefined, id: "home-more", title: `${String(unified.hidden)} more ${unified.hidden === 1 ? "item" : "items"} waiting`, project: "", status: "Needs you", summary: "Home lists what Rovara could not show here.", at: "", work: undefined, href: paths.home });
@@ -91,16 +95,17 @@ export function useInboxAttention(noticesFailed: boolean) {
   { key: "needs", label: "Needs you", count: needsCount !== undefined ? String(needsCount) : reading || tasks.isError || decisions.isError ? undefined : "not fully checked" },
   { key: "waiting", label: "Waiting on others", count: waitingCount !== undefined ? String(waitingCount) : undefined },
   { key: "setup", label: "Finish setting up", count: setupCount !== undefined ? String(setupCount) : undefined },
+  ...(hiddenList.canHide ? [{ key: "hidden", label: "Hidden", count: String(hiddenList.items.length) }] : []),
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
+ return { hide, hiddenList, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
 export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
- const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now } = state;
+ const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now, hide, hiddenList } = state;
  const navigate = useNavigate(), restore = useRef<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
  // Back (phone) puts focus on the row that was open.
@@ -116,7 +121,10 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
  const empty = !reading && attention.length === 0 && !(tab === "needs" && noticesFailed);
  return <section aria-label="Inbox attention" className="rv-qp-attention" data-testid="inbox-attention">
   <QueueTabs label="Show inbox" value={tab} items={tabs} onSelect={setTab} />
-  {tab !== "setup" && <>
+  {hide.failure !== undefined && <Text role="alert" size="sm" c="red.9" my="sm" data-testid="hide-failure"><VisibleText text={hide.failure} /></Text>}
+  {hide.toast !== undefined && <Box pos="fixed" bottom={24} left={0} right={0} display="flex" style={{ justifyContent: "center", zIndex: 120, pointerEvents: "none" }} data-testid="hide-toast"><Box style={{ pointerEvents: "auto" }}><Toast message={hide.toast.message} onDismiss={hide.clearToast} onUndo={hide.toast.undo} /></Box></Box>}
+  {tab === "hidden" && (hiddenList.query.data?.available === false ? <QuietNote testId="hide-unavailable">{INBOX_HIDE_NOT_AVAILABLE_TEXT}</QuietNote> : hiddenList.query.isPending ? <QuietNote>Reading what you hid…</QuietNote> : hiddenList.query.isError && hiddenList.query.data === undefined ? <ErrorBlock title="Rovara couldn't load what you hid." onRetry={() => { void hiddenList.query.refetch(); }} refCode="INBOX-HIDDEN-UNREAD" todo={readFailureTodo(hiddenList.query.error)}>{readFailureWords(hiddenList.query.error, "")} Items you hid are not shown.</ErrorBlock> : <HiddenTab items={hiddenList.items} actions={hide} now={now} />)}
+  {tab !== "setup" && tab !== "hidden" && <>
    {tasks.isError && <ErrorBlock title="Rovara couldn't load your tasks." onRetry={() => { void tasks.refetch(); }} refCode="INBOX-TASKS-UNREAD" todo={readFailureTodo(tasks.error)} live="alert">The task list could not be read. {readFailureWords(tasks.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
    {decisions.isError && <ErrorBlock title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="INBOX-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}>Decisions could not be loaded, so this is not a confirmed empty queue. {readFailureWords(decisions.error, "")} Rovara can't tell yet what needs you.</ErrorBlock>}
    {home.isError && <QuietNote actionLabel="Reload" onAction={() => { void home.refetch(); }}>Rovara's own cards could not be loaded. This does not mean nothing else needs you.</QuietNote>}

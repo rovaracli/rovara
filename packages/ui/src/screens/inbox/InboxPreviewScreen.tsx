@@ -1,8 +1,8 @@
-import { Paper } from "@mantine/core";
+import { Box, Paper } from "@mantine/core";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { useInboxReadActions } from "./useInboxReadActions.js";
 import { QueueActions } from "../work/QueueActions.js";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { INBOX_KIND_WORDS, INBOX_NOT_AVAILABLE_TEXT, INBOX_POLL_MS, PROJECT_NOTICE_KIND_WORDS } from "@agentx/contracts/web";
@@ -18,6 +18,8 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { VisuallyHidden } from "../../design/VisuallyHidden.js";
 import { QueueLayout, ErrorBlock, QuietNote, readFailureTodo, readFailureWords, shortAge, updatedWords } from "../work/queue-preview.js";
+import { HideControls } from "./HideControls.js";
+import { hideActionsOf, hideTargetOf, leavesWhenHidden } from "../../api/inbox-hide.js";
 import { InboxAttentionSection, InboxPeek, useInboxAttention } from "./InboxAttention.js";
 import { withoutKindWord } from "../../text/engine-words.js";
 import "./inbox-preview.css";
@@ -43,10 +45,11 @@ function InboxPreviewContent() {
  // L4-U5b: project notices are independent of task updates. A failed latest read hides cached notices and explains the incomplete read. Unsupported Code answers empty, so this is never an all-clear.
  const notices = useQuery({ queryKey: ["inbox", "project-notices"], retry: false, queryFn: () => api.projectNotices(), refetchInterval: INBOX_POLL_MS });
  const keptInbox = servedReadState(inbox), keptNotices = servedReadState(notices);
- const state = useInboxAttention(notices.isError);
+ const state = useInboxAttention(notices.isError), [snoozing, setSnoozing] = useState<string | null>(null);
  const noticeItems = keptNotices.data?.items ?? [];
  const fresh = inbox.isSuccess && inbox.failureCount === 0;
- const items: InboxPage["items"] = keptInbox.data?.pages.flatMap(page => page.items) ?? [];
+ // A row the person just hid leaves at once (its id is Code's own); Code's list drops it on its next read.
+ const items: InboxPage["items"] = keptInbox.data?.pages.flatMap(page => page.items).filter(item => !(state.hiddenList.keys.has(item.id) && leavesWhenHidden(item.kind))) ?? [];
  const { marking, failure, markAll, markOne } = useInboxReadActions(items.filter(item => !item.read).map(item => item.id), fresh);
  const unread = inbox.data?.pages[0]?.unread ?? items.filter(item => !item.read).length;
  const notAvailable = inbox.isError && accessEndedCode(inbox.error) === undefined && inboxNotAvailable(inbox.error);
@@ -81,6 +84,7 @@ function InboxPreviewContent() {
      <span className="rv-qp-update-main"><b><VisibleText text={item.title} /></b><small>{kindWords(item.kind)} · <VisibleText text={withoutKindWord(kindWords(item.kind), item.status)} /></small></span>
      <time dateTime={item.at}>{!item.read && <VisuallyHidden>Unread. </VisuallyHidden>}{shortAge(item.at, now)}</time>
     </Link>
+    {state.hiddenList.canHide && (hideActionsOf(item).dismiss || hideActionsOf(item).snooze) && <Box px="md" pb="xs" data-testid="inbox-row-hide"><HideControls target={hideTargetOf(item)} allowed={hideActionsOf(item)} actions={state.hide} menuOpen={snoozing === item.id} onMenuOpen={open => { setSnoozing(open ? item.id : null); }} /></Box>}
    </li>)}</Paper></section>}
    {fresh && inbox.hasNextPage && <Button disabled={inbox.isFetchingNextPage} onClick={() => { void inbox.fetchNextPage(); }}>Show more</Button>}
  </QueueLayout>;
