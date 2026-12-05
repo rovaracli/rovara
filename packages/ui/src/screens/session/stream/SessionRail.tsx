@@ -54,19 +54,19 @@ export function useRailPanel(): [RailPanel | undefined, (next: RailPanel | undef
 }
 
 /** What the open panel says in its head when the stage has a state worth saying (the row shows it as a mark). */
-const headWords = (id: RailPanel, state: StageState | undefined): string | undefined => state === undefined || state === "todo" ? undefined : state === "need" ? "Waiting for you" : state === "working" ? "In progress" : state === "failed" ? "Stopped" : id === "requirements" || id === "design" || id === "plan" ? "Approved" : "Done";
+const headWords = (id: RailPanel, state: StageState | undefined): string | undefined => state === undefined || state === "todo" ? undefined : state === "need" ? "Waiting for you" : state === "waiting" ? "Waiting" : state === "working" ? "In progress" : state === "failed" ? "Stopped" : id === "requirements" || id === "design" || id === "plan" ? "Approved" : "Done";
 
 /**
  * The side panel (Batch 1204Y): what the selected stage made (its document, its changes, its proof, its pull request) next to the story. The stage row above picks the stage; the panel reads the same documents the task page
  * reads (the session read of a task does not carry them). A stage with nothing yet says what will be there.
  */
-export function StagePanel({ onClose, session, task, activity, taskHref, panel, state, steers }: { onClose?: (() => void) | undefined; steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; taskHref: string; panel: RailPanel | undefined; /** The stage's state, for the head. */ state?: StageState | undefined }) {
+export function StagePanel({ onClose, session, task, activity, taskHref, panel, state, stateWords, steers }: { /** Words for the head that replace the state's own (the merge read's, for the Pull request panel). */ stateWords?: string | undefined; onClose?: (() => void) | undefined; steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; taskHref: string; panel: RailPanel | undefined; /** The stage's state, for the head. */ state?: StageState | undefined }) {
  const view = { session, task };
  const current = RAIL_PANELS.find(candidate => candidate.id === panel);
  if (current === undefined) return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-testid="stage-panel-loading"><div className="rv-rail-panel-body"><Text size="sm" c="dimmed" role="status">Opening the stage that matters now…</Text></div></Paper>;
  const served = current.served(view), notYet = isStage(current.id) && !served && (current.id === "requirements" || current.id === "design") ? STAGE_NOT_YET[current.id] : undefined;
  const empty = served ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : notYet ?? current.empty;
- const head = headWords(current.id, state);
+ const head = stateWords ?? headWords(current.id, state);
  return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-open={current.id}>
   <section className="rv-rail-panel" id="rv-rail-panel" aria-labelledby="rv-rail-panel-heading">
    <header>
@@ -96,5 +96,5 @@ function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefin
  if (id === "design") return <Stack gap="md"><RailDocument taskId={taskId} name="design" canComment={canComment} taskHref={taskHref} />{task?.workflow?.designReview !== undefined && <section aria-label="Design review"><Text size="sm" fw={600}>Design review</Text><DesignTab task={task} /></section>}</Stack>;
  if (id === "checks") return <RailChecks taskId={taskId} />;
  if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
- return <PullRequestTab task={task} />;
+ return <PullRequestTab task={task} sessionId={session.sessionId} />;
 }

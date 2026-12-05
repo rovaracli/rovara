@@ -115,7 +115,8 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   await expect(task.nowBar).not.toContainText("The pull request is merged into the base branch");
   const toMerge = task.nowBar.getByRole("link", { name: "Open on GitHub to merge" });
   await expect(toMerge).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
-  await expect(task.nowBar).toContainText("Rovara doesn't merge here");
+  // The bar is compact (G1204-192): the state line, one reason line, the facts on one line and the one link; "Rovara doesn't merge here" is in the panel.
+  await expect(task.nowBar).not.toContainText("What would be merged");
   // "The pull request is low risk." is not a reason (fix 4); the facts are on one line (fix 2, 6).
   await expect(task.nowBar).not.toContainText("Why this needs a look");
   await expect(task.nowBar.locator("[data-decision-facts]")).toHaveText("Proof 4/4 \u00b7 Review no concerns \u00b7 CI passing \u00b7 Low risk");
@@ -146,6 +147,24 @@ test("a pull request that waits on a teammate's approval says so in the bar and 
   await expect(task.nowBar.getByTestId("merge-ask-lock")).toHaveText("Merge locked until the pull request is approved.");
   await expect(task.nowBar).not.toContainText("Ready to merge");
   await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toHaveCount(0);
+});
+
+// G1204-192 and G1204-193, the real merge-wait state: no Rovara card asks anything (the pull request waits on a teammate on GitHub), so the bar comes from the merge read alone.
+test("waiting on a teammate with no card: a compact bar, the full merge card in the Pull request panel, an honest badge and no spinner", async ({ page }) => {
+  await setUp(page, { name: "wait", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "waiting", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: false, message: APPROVAL } });
+  const task = await open(page, "Waiting on a teammate");
+  await expect(task.nowBar).toContainText("Waiting for a teammate to approve the pull request on GitHub");
+  await expect(task.nowBar.getByTestId("merge-ask-lock")).toHaveText("Merge locked until the pull request is approved.");
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub", exact: true })).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
+  await expect(task.nowBar).not.toContainText("What would be merged");
+  await expect(task.nowBar.getByRole("button", { name: /^Merge/u })).toHaveCount(0);
+  expect((await task.nowBar.boundingBox())!.height).toBeLessThan(150);
+  // The stage and the panel's badge say the same thing as the bar, and nothing spins.
+  await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
+  await expect(task.stage("Pull request").locator("[data-stage-mark]")).toHaveAttribute("data-state", "waiting");
+  await expect(task.panel.locator(".rv-rail-panel-state")).toHaveText("Waiting on a teammate");
+  await expect(task.panel.getByTestId("pull-request-merge")).toBeVisible();
+  await shot(page, "merge-wait-no-card");
 });
 
 test("failing checks say so in the bar and lock Merge", async ({ page }) => {

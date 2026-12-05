@@ -103,6 +103,8 @@
 [data-stage-mark][data-state=done]::before{content:"\2713"}
 [data-stage-mark][data-state=need]{border-color:var(--rv-status-needs-you);background:var(--rv-status-needs-you)}
 [data-stage-mark][data-state=working]{border-color:var(--rv-status-running);border-top-color:transparent;animation:rv-stage-spin 1.2s linear infinite}
+[data-stage-mark][data-state=waiting]{border-color:var(--rv-status-needs-you);border-style:dashed}
+[data-stage-mark][data-state=waiting]::before{content:"\2022";color:var(--rv-status-needs-you)}
 [data-stage-mark][data-state=failed]{border-color:var(--rv-status-failed);color:var(--rv-status-failed)}
 [data-stage-mark][data-state=failed]::before{content:"!"}
 @keyframes rv-stage-spin{to{transform:rotate(360deg)}}

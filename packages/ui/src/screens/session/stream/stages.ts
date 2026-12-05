@@ -1,8 +1,11 @@
 // The stages of one task page (Batch 1204Y): the row that is both the progress and the menu. A Full task shows Requirements, Design, Plan, Changes, Proof and Pull request; a Quick task shows
 // the last four. Each stage has a state, worked out from what the page already reads: the workflow's stage and state, the card that waits on the person and whether each document is approved.
 
+import type { MergeAskKind } from "./merge-ask-state.js";
+
 export type StageId = "requirements" | "design" | "plan" | "changes" | "checks" | "pull-request";
-export type StageState = "todo" | "working" | "need" | "done" | "failed";
+/** "waiting": something other than Rovara holds the stage (a teammate's approval, a draft, held proof); it never spins. Only "working" does: Rovara itself is doing something. */
+export type StageState = "todo" | "working" | "need" | "waiting" | "done" | "failed";
 export type DocumentStage = "requirements" | "design" | "plan";
 
 export const FULL_STAGES: readonly StageId[] = ["requirements", "design", "plan", "changes", "checks", "pull-request"];
@@ -18,10 +21,31 @@ export const STAGE_NOT_YET: Readonly<Record<StageId, string>> = {
  checks: "No proof yet. Each requirement gets a check; the results show here.",
  "pull-request": "No pull request yet. Rovara opens one when the checks pass.",
 };
-const STATE_WORDS: Readonly<Record<StageState, string>> = { todo: "not started", working: "in progress", need: "waiting for you", done: "done", failed: "stopped" };
+const STATE_WORDS: Readonly<Record<StageState, string>> = { todo: "not started", working: "in progress", need: "waiting for you", waiting: "waiting", done: "done", failed: "stopped" };
 export const stateWords = (state: StageState): string => STATE_WORDS[state];
 
+/**
+ * The Pull request stage while the task waits for a merge (G1204-193): its mark and its badge come from the same merge read as the Now bar (`mergeAskWords`), so the row never says "In progress" and spins while the
+ * pull request waits on a teammate, a draft, failing checks or held proof. Only a state in which Rovara itself is working (reading the merge state, checking a new head) spins.
+ */
+export const MERGE_STAGE: Readonly<Partial<Record<MergeAskKind, { state: StageState; words: string }>>> = {
+ ready: { state: "need", words: "Ready" },
+ draft: { state: "waiting", words: "Draft" },
+ held: { state: "waiting", words: "Proof held" },
+ approval: { state: "waiting", words: "Waiting on a teammate" },
+ failing: { state: "failed", words: "Checks failing" },
+ changes: { state: "waiting", words: "Changes requested" },
+ conflict: { state: "failed", words: "Conflict" },
+ changed: { state: "working", words: "Checking the new head" },
+ not_ready: { state: "waiting", words: "Not ready" },
+ checking: { state: "working", words: "Checking" },
+};
+/** The merge read's mark for the Pull request stage, only while the workflow waits for a merge. */
+export const mergeStageOf = (facts: StageFacts): { state: StageState; words: string } | undefined => facts.workflow?.stage === "WAIT_FOR_MERGE" && facts.merge !== undefined ? MERGE_STAGE[facts.merge] : undefined;
+
 export interface StageFacts {
+ /** What the merge read says about the pull request (see `mergeAskWords`), when the task has one. */
+ merge?: MergeAskKind | undefined;
  workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined; artifacts?: ReadonlyArray<{ type: string }> | undefined } | undefined;
  /** The kind of the card that waits on the person for this task, and the documents its tabs still wait for (a Full task's requirements and design come as one card with two tabs). */
  card?: { kind: string; openTabs?: readonly string[] | undefined } | undefined;
@@ -71,8 +95,10 @@ export function stageStates(facts: StageFacts, stages: readonly StageId[]): Reco
   if (waiting === id) { states[id] = "need";continue; }
   // The stages before the one the task is at are done (the documents only when approved, for a task that was closed while it planned).
   if (current !== undefined && index < order && !closed) { states[id] = "done";continue; }
-  if (current === id) states[id] = state === "BLOCKED" ? "failed" : state === "RUNNING" || state === "READY" ? "working" : id === "pull-request" && state === "WAITING" ? "working" : "todo";
+  if (current === id) states[id] = state === "BLOCKED" ? "failed" : state === "RUNNING" || state === "READY" ? "working" : id === "pull-request" && state === "WAITING" ? "waiting" : "todo";
  }
+ const merge = mergeStageOf(facts);
+ if (merge !== undefined && !merged && current === "pull-request") states["pull-request"] = merge.state;
  return states;
 }
 
@@ -80,7 +106,7 @@ export function stageStates(facts: StageFacts, stages: readonly StageId[]): Reco
 export function defaultStage(stages: readonly StageId[], states: Readonly<Record<StageId, StageState>>): StageId {
  const first = (wanted: readonly StageState[]) => stages.find(id => wanted.includes(states[id]));
  const done = stages.filter(id => states[id] === "done");
- return first(["need"]) ?? first(["working", "failed"]) ?? done[done.length - 1] ?? stages[0]!;
+ return first(["need"]) ?? first(["working", "failed", "waiting"]) ?? done[done.length - 1] ?? stages[0]!;
 }
 
 /** The stage a `?view=details#…` link meant: the old page's tab names, with or without a step prefix (`#step-2-plan`). */
