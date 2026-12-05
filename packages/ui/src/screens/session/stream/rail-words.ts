@@ -49,14 +49,14 @@ const STEP_STATUS = /^([A-Za-z][\w ]*?) · (accepted|queued|running|succeeded|fa
 const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|canceled)\.$/iu;
 /**
  * A line of the task's own timeline in plain words: "Prepare · accepted" reads "Getting the project ready · waiting to start", "Task · succeeded" reads "Working on the task · done",
- * and "Step running." reads "This step is running." Any other line is returned as it was.
+ * and "Step running." reads "This step is running." A "Now at <stage>" line that is no longer the task's present (`past`) reads "Started <what>", never "Now". Any other line is returned as it was.
  */
-export function plainEventText(text: string, finished = false, stoppedHere = false): string {
+export function plainEventText(text: string, finished = false, stoppedHere = false, past = false): string {
  if (REVIEW_NOTE.test(text.trim())) return reviewNoteWords(text, finished);
  const switched = routeSwitchWords(text);
  if (switched !== undefined) return switched;
  const stage = NOW_AT_STAGE.exec(text.trim());
- if (stage !== null) return (stoppedHere ? "Stopped while " : "Now ") + stageAction(stage[1]!);
+ if (stage !== null) return (stoppedHere ? "Stopped while " : past ? "Started " : "Now ") + stageAction(stage[1]!);
  if (/^dispatch(?:ing|ed)\b/iu.test(text.trim())) return "Handing the work to the agent.";
  const named = STEP_STATUS.exec(text.trim());
  if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!, named[1]);
