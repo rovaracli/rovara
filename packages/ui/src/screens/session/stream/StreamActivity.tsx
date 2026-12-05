@@ -20,12 +20,12 @@ const clock = (at: string): string => (Number.isNaN(new Date(at).getTime()) ? ""
  * its thinking and what it was given stay folded, and a tool call is one plain line ("Edited README.md") whose arguments and result sit behind a Details toggle. Every text came from the model or the
  * repository and is shown as text (markdown without HTML, no images, safe links only). The time is on hover, not on every line.
  */
-export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false, stepFailed = false, times = 1, steers }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean; stepFailed?: boolean; /** How many identical slips of a tool in this step this one line stands for. */ times?: number; /** Finds a person's own message to the agent among the user messages. */ steers?: SteerLookup }) {
+export function StreamActivityItem({ item, critic = false, retried = false, reviewOver = false, stepFailed = false, times = 1, steers, tries }: { item: SessionActivityItem; critic?: boolean; retried?: boolean; reviewOver?: boolean; stepFailed?: boolean; /** How many identical slips of a tool in this step this one line stands for. */ times?: number; /** Finds a person's own message to the agent among the user messages. */ steers?: SteerLookup; /** On a stage heading that ran more than once: which try this one stands for ("2nd try, after the plan was re-written"). */ tries?: string }) {
  const time = clock(item.at), title = time === "" ? undefined : time, steer = item.kind === "message" && item.role === "user" ? steers?.(item.text) : undefined, folded = steer === undefined ? foldedText(item, critic) : undefined;
  if (steer !== undefined) return <li className={FOLD} data-kind="steer" title={title}><strong><VisibleText text={steerLead(steer)} /></strong> <span><VisibleText text={steer.text} /></span></li>;
  if (folded !== undefined) return <li className={FOLD} data-kind={item.kind} title={title}><VisibleText text={folded.summary} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={folded.detail} /></pre></details></li>;
  switch (item.kind) {
-  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}</li>;
+  case "step": return <li className="rv-stream-step" data-kind="step" title={title}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span> · <StepStatusText label={item.label} status={item.status} /></span>}{tries !== undefined && <span> ({tries})</span>}</li>;
   case "message":
    if (item.role === "user") return <li className={FOLD} data-kind="given" title={title}><VisibleText text={promptWords(item.text)} /><details className={FOLD}><summary>{TECHNICAL_DETAIL}</summary><pre><VisibleText text={item.text} /></pre></details></li>;
    // A message that is only the plan's JSON (the draft the Plan panel shows) has nothing left to say here.
@@ -54,4 +54,15 @@ export function StreamBehindGroup({ count, children }: { count: number; children
  return <li className={FOLD} data-kind="behind"><details><summary>{metaHeader(count)}</summary>
   <ol style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: "0 0 0 var(--rv-space-3)", borderInlineStart: "2px solid var(--rv-border)", display: "grid", gap: "var(--rv-space-2)" }}>{children}</ol>
  </details></li>;
+}
+
+/** A line Rovara wrote that the stage said more than once, as one line with how many times and the latest time; each time it was said stays under it. */
+export function StreamRepeatedLine({ text, times, occurrences }: { text: string; times: number; occurrences: ReadonlyArray<{ at: string; node: ReactNode }> }) {
+ const latest = clock(occurrences[occurrences.length - 1]!.at);
+ return <Text component="li" size="sm" c="dimmed" mt="sm" data-kind="repeat" data-times={times} title={latest === "" ? undefined : latest}><VisibleText text={text} /> <span>({times} times)</span>{latest !== "" && <> <Text component="time" size="xs" c="dimmed" ml="xs" style={{ display: "inline" }}>{latest}</Text></>}
+  <details className={FOLD}><summary>Show each time</summary>
+   <ol style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: "0 0 0 var(--rv-space-3)", borderInlineStart: "2px solid var(--rv-border)", display: "grid", gap: "var(--rv-space-2)" }}>
+    {occurrences.map((occurrence, index) => <li key={index} data-kind="occurrence"><Text component="time" size="xs" c="dimmed">{clock(occurrence.at)}</Text><ol style={{ listStyle: "none", margin: 0, padding: 0 }}>{occurrence.node}</ol></li>)}
+   </ol>
+  </details></Text>;
 }
