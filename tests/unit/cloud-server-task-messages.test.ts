@@ -10,7 +10,7 @@ import type { WorkSession } from "../../packages/cloud-server/src/work-sessions.
 // Batch 1204AE: Cloud forwards a person's message to Rovara Code's task-keyed messages route (#1883) as the signed-in person, and says "not on Code yet" only when this Code has no such route.
 const TASK = "11111111-1111-4111-8111-111111111111", SES = "ses_aaaaaaaaaaaaaaaaaaaa", REQ = "33333333-3333-4333-8333-333333333333";
 const message = { messageId: "msg_1", source: "web", author: { developerId: "a".repeat(64), name: "Ada" }, text: "Use the retry helper.", at: "2026-12-05T21:10:00.000Z", state: "sent" };
-const [post, probe] = [TASK_MESSAGE_ROUTES.find((route) => route.method === "POST")!, TASK_MESSAGE_ROUTES.find((route) => route.method === "GET")!];
+const post = TASK_MESSAGE_ROUTES.find((route) => route.method === "POST")!;
 const refusal = (status: number, code: string, text: string) => new CodeError(status, { error: { code, message: text } });
 function run(route: typeof post, options: { body?: unknown; code?: (path: string, init: { method?: string; body?: unknown }) => unknown; known?: boolean }) {
   const calls: Array<{ path: string; method?: string; body?: unknown }> = [];
@@ -56,37 +56,10 @@ describe("POST /sessions/{id}/task-messages", () => {
   });
 });
 
-describe("GET /sessions/{id}/task-messages (does this Code take messages?)", () => {
-  it("is 501 NOT_ON_CODE_YET while Code has no route, so the page shows no message box", async () => {
-    expect(await run(probe, { code: () => refusal(404, "NOT_FOUND", "route not found") }).answer()).toMatchObject({ status: 501, body: { error: { code: "NOT_ON_CODE_YET" } } });
-  });
-
-  it("is supported once the route answers, by READING it: one GET to Code, never a POST, no body, nothing sent", async () => {
-    for (const answers of [{ messages: [] }, refusal(403, "FORBIDDEN", "no"), refusal(400, "CONFIG_INVALID", "no"), refusal(429, "TASK_BUSY", "slow down")]) {
-      const r = run(probe, { code: () => answers });
-      expect(await r.answer()).toEqual({ status: 200, body: { supported: true } });
-      expect(r.calls).toEqual([{ path: `/v1/dev/tasks/${TASK}/messages`, method: "GET" }]);
-    }
-  });
-
-  it("never sends a message to find out: no POST and no body reaches Code, whichever way Code answers", async () => {
-    for (const answers of [{ messages: [] }, refusal(404, "NOT_FOUND", "route not found"), refusal(405, "METHOD_NOT_ALLOWED", "no"), refusal(501, "NOT_IMPLEMENTED", "no"), refusal(403, "FORBIDDEN", "no")]) {
-      const r = run(probe, { code: () => answers });
-      await r.answer();
-      expect(r.calls.filter((call) => call.method !== "GET")).toEqual([]);
-      expect(r.calls.filter((call) => call.body !== undefined)).toEqual([]);
-    }
-  });
-
-  it("is 501 NOT_ON_CODE_YET for the core's not-yet answer, a 405 and a 501 as well", async () => {
-    for (const absent of [refusal(404, "NOT_FOUND", "That is not on the core engine on this install yet."), refusal(405, "METHOD_NOT_ALLOWED", "no"), refusal(501, "NOT_IMPLEMENTED", "no")]) {
-      expect(await run(probe, { code: () => absent }).answer()).toMatchObject({ status: 501, body: { error: { code: "NOT_ON_CODE_YET" } } });
-    }
-  });
-
-  it("does not guess when Code is down", async () => {
-    const down = refusal(503, "UNAVAILABLE", "down");
-    await expect(run(probe, { code: () => down }).answer()).rejects.toBe(down);
+describe("no probe route: whether messages are supported is read from the task, never asked", () => {
+  it("has only the send route (POST); a GET of it is not a route, so nothing can ask Code to find out", () => {
+    expect(TASK_MESSAGE_ROUTES.map((route) => route.method)).toEqual(["POST"]);
+    expect(TASK_MESSAGE_ROUTES.some((route) => route.method === "GET" && route.path.test(`/sessions/${SES}/task-messages`))).toBe(false);
   });
 });
 

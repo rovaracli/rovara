@@ -43,7 +43,6 @@ import { groupActivity } from "./meta-groups.js";
 import { isHashLine, isQuietActivity, isResultLine, withoutRepeatedTools } from "./behind-scenes.js";
 import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
 import { MessageLine, TaskMessageBox } from "./TaskMessages.js";
-import { useTaskMessagesSupported } from "../../../api/task-messages.js";
 import type { ShownMessage } from "./task-message-words.js";
 import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
@@ -125,10 +124,10 @@ function SessionStream({ id }: { id: string }) {
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
  const taskRead = view === undefined ? undefined : workspaceTask(view);
- // The message box (Batch 1204AE): only from a live read (never the kept one), only while Rovara builds, only for a person who may send (the owner, a People owner), and only once this Code takes messages: its task read
- // carries `messages`, or its messages route answers. Everyone else reads the messages in the story and sees no box.
+ // The message box (Batch 1204AE): only from a live read (never the kept one), only while Rovara builds, only for a person who may send (the owner, a People owner), and only when the task read carries a `messages` array
+ // (Code always sends it on a hosted core task, `[]` when there are none). A read with no `messages` is an older install: no box, and no request is made to find out.
  const mayMessage = session !== undefined && (session.you.owner || session.you.coOwner === true) && WORKING.has(session.status);
- const codeTakesMessages = useTaskMessagesSupported(id, mayMessage && taskRead?.messages === undefined);
+ const codeTakesMessages = mayMessage && taskRead?.messages !== undefined;
  const messages = useMemo(() => { const read = taskRead?.messages ?? [];return [...read, ...justSent.filter(sent => !read.some(known => known.messageId === sent.messageId))]; }, [taskRead?.messages, justSent]);
 
  const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
@@ -166,7 +165,7 @@ function SessionStream({ id }: { id: string }) {
     {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
     <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} messages={messages} viewerId={identity.data?.personId} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
-    {mayMessage && (taskRead?.messages !== undefined || codeTakesMessages) && <TaskMessageBox sessionId={id} onSent={sent => { if (sent !== undefined) setJustSent(old => [...old, sent]); }} />}
+    {codeTakesMessages && <TaskMessageBox sessionId={id} onSent={sent => { if (sent !== undefined) setJustSent(old => [...old, sent]); }} />}
     <div className="rv-stream-foot">{unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}</div>
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>

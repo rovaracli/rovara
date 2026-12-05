@@ -16,8 +16,8 @@ async function shot(page: Page, name: string): Promise<void> {
 
 interface Sent { messageId: string; source: string; author: { developerId: string; name: string }; text: string; at: string; state: string; seenAt?: string }
 /** Makes the session read a running task whose Code lists `messages`, and takes the box's messages (kept in `sent`). */
-async function codeWithMessages(page: Page, options: { supported: boolean }): Promise<{ sent: Sent[]; posts: () => string[]; stops: () => number }> {
-  const sent: Sent[] = [], posts: string[] = [];
+async function codeWithMessages(page: Page, options: { supported: boolean }): Promise<{ sent: Sent[]; posts: () => string[]; asked: () => string[]; stops: () => number }> {
+  const sent: Sent[] = [], posts: string[] = [], asked: string[] = [];
   let stops = 0;
   await page.route(/\/sessions\/ses_[0-9a-z]{20}$/u, async (route) => {
     if (route.request().method() !== "GET") { await route.continue(); return; }
@@ -31,7 +31,7 @@ async function codeWithMessages(page: Page, options: { supported: boolean }): Pr
   });
   await page.route(/\/sessions\/ses_[0-9a-z]{20}\/task-messages$/u, async (route) => {
     const request = route.request();
-    if (request.method() === "GET") { await route.fulfill(options.supported ? { json: { supported: true } } : { status: 501, json: { error: { code: "NOT_ON_CODE_YET", message: "Messages to Rovara during a build aren't available on this Rovara yet." } } }); return; }
+    asked.push(request.method());
     const input = request.postDataJSON() as { text: string };
     posts.push(input.text);
     const message: Sent = { messageId: `msg_${String(sent.length + 1)}`, source: "web", author: { developerId: "dev", name: "You" }, text: input.text, at: new Date().toISOString(), state: "sent" };
@@ -39,7 +39,7 @@ async function codeWithMessages(page: Page, options: { supported: boolean }): Pr
     await route.fulfill({ status: 201, json: { message } });
   });
   await page.route(/\/sessions\/ses_[0-9a-z]{20}\/stop$/u, async (route) => { stops += 1; await route.fulfill({ status: 200, json: {} }); });
-  return { sent, posts: () => posts, stops: () => stops };
+  return { sent, posts: () => posts, asked: () => asked, stops: () => stops };
 }
 
 async function openRunningTask(page: Page, title: string): Promise<SessionPage> {
@@ -51,10 +51,12 @@ async function openRunningTask(page: Page, title: string): Promise<SessionPage> 
 }
 
 test("no message box while this Code takes no messages", async ({ page }) => {
-  await codeWithMessages(page, { supported: false });
+  const code = await codeWithMessages(page, { supported: false });
   await openRunningTask(page, `No messages yet ${String(Date.now())}`);
   await expect(page.getByTestId("session-dock").getByRole("button", { name: /^Stop/u })).toBeVisible();
   await expect(page.getByRole("form", { name: "Message Rovara" })).toHaveCount(0);
+  // An older install (no `messages` on the task read) is not asked anything: no request of any kind reached the task-messages route.
+  expect(code.asked()).toEqual([]);
   await shot(page, "1-no-box-when-unsupported");
 });
 

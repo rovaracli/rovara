@@ -3,8 +3,7 @@
 // whether the task is still open, and its refusals pass through in its own sentences.
 //
 //   POST /v1/app/sessions/{id}/task-messages {requestId, text}  -> Code POST /v1/dev/tasks/{task}/messages {requestId, kind: "steer", text}   201 {message}
-//   GET  /v1/app/sessions/{id}/task-messages                    -> READS Code's messages route with a GET (never a POST: finding out whether messages are supported must not be able to send one): 200 {supported: true} when the route
-//                                                                  answers, 501 NOT_ON_CODE_YET when this Code has no such route (its unknown-route 404, the core's "not on the core engine yet", a 405 or a 501). The page shows no message box until then.
+//   There is no probe route: the page offers the box only when the task read carries `messages` (Code always sends it on a hosted core task), so nothing is asked, and nothing can be sent, to find out.
 //
 // This is NOT the session's own `/messages` (Cloud's comment store, which refuses a message to the agent by design).
 import { TASK_MESSAGE_MAX_CHARS, TaskMessageViewSchema } from "@agentx/contracts/web";
@@ -42,21 +41,6 @@ export const TASK_MESSAGE_ROUTES: readonly Route[] = [
       catch (error) { if (routeIsAbsent(error)) return answer(501, "NOT_ON_CODE_YET", TASK_MESSAGE_WORDS.notYet); throw error; }
       const message = TaskMessageViewSchema.safeParse((sent as { message?: unknown } | null)?.message);
       return { status: 201, body: message.success ? { message: message.data } : {} };
-    },
-  },
-  {
-    method: "GET", path: /^\/sessions\/(ses_[0-9a-z]{20})\/task-messages$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      // A read, never a send: a GET of the same path. A Code with no such route answers its unknown-route 404 (or 405 / 501 / the core's "not yet"): unsupported.
-      try { await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/messages`, { method: "GET" }); }
-      catch (error) {
-        if (routeIsAbsent(error)) return answer(501, "NOT_ON_CODE_YET", TASK_MESSAGE_WORDS.notYet);
-        // Any other refusal is Code answering on the route (a task that is not yours, a closed task): the route is there.
-        if (!(error instanceof CodeError) || error.status >= 500) throw error;
-      }
-      return { status: 200, body: { supported: true } };
     },
   },
 ];

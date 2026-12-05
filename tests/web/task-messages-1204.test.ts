@@ -18,7 +18,6 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 type Session = ReturnType<typeof workspaceFixture>;
-const NOT_ON_CODE = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Messages to Rovara during a build aren't available on this Rovara yet." } } };
 const message = (n: number, overrides: Record<string, unknown> = {}) => ({ messageId: "msg_" + String(n), source: "web", author: { developerId: FIXTURE_DEVELOPER, name: "Priya" }, text: "Use the retry helper " + String(n) + ".", at: "2026-12-05T21:1" + String(n) + ":00.000Z", state: "sent", ...overrides });
 const seenAt = "2026-12-05T21:14:00.000Z";
 /** A building task as the person who started it (or someone else) reads it. */
@@ -26,14 +25,13 @@ function building(options: { messages?: unknown[]; you?: Record<string, unknown>
  const base = workspaceFixture({ status: options.status ?? "running" }, { status: options.status === "succeeded" ? "SUCCEEDED" : "RUNNING", ...(options.messages === undefined ? {} : { messages: options.messages }), workflow: undefined });
  return { ...base, you: { ...base.you, actions: ["watch", "comment", "stop"], ...options.you } };
 }
-function mount(first: Session, options: { supported?: boolean | "error"; send?: (body: { requestId: string; text: string }) => { status: number; body: unknown } } = {}) {
+function mount(first: Session, options: { send?: (body: { requestId: string; text: string }) => { status: number; body: unknown } } = {}) {
  let live: Session = first;
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!;
   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
   if (path.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-  if (path.endsWith("/task-messages") && r.method === "GET") return options.supported === "error" ? { status: 503, body: { error: { code: "UNAVAILABLE", message: "down" } } } : options.supported === false ? NOT_ON_CODE : { status: 200, body: { supported: true } };
   if (path.endsWith("/task-messages") && r.method === "POST") return options.send?.(r.body as { requestId: string; text: string }) ?? { status: 201, body: {} };
   if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
@@ -49,31 +47,23 @@ function mount(first: Session, options: { supported?: boolean | "error"; send?: 
 const box = () => screen.queryByRole("form", { name: MESSAGE_LABEL });
 const waitStory = async () => { await screen.findByTestId("session-stream-log"); };
 
-it("shows no message box while Code does not take messages (its route is not there), and shows it once the task read carries the field or the route answers", async () => {
- const none = mount(building(), { supported: false });
+it("shows the box only when the task read carries `messages` (an empty list counts); an older install shows none, and nothing is asked to find out", async () => {
+ const anyTaskMessageRequest = (f: ReturnType<typeof mount>) => f.request.mock.calls.some(([r]) => r.path.endsWith("/task-messages"));
+ // No `messages` on the read: an older install. No box, and no request (of any method) to the task-messages route.
+ const none = mount(building());
  await waitStory();
- await waitFor(() => expect(none.request.mock.calls.some(([r]) => r.method === "GET" && r.path.endsWith("/task-messages"))).toBe(true));
- await act(async () => { await none.query.refetchQueries({ queryKey: ["session", SESSION_FIXTURE_ID, "task-messages-supported"] }); });
+ await act(async () => { await Promise.resolve(); });
  expect(box()).toBeNull();
  expect(screen.queryByPlaceholderText(MESSAGE_PLACEHOLDER)).toBeNull();
+ expect(anyTaskMessageRequest(none)).toBe(false);
  none.close();
- const failed = mount(building(), { supported: "error" });
- await waitStory();
- await waitFor(() => expect(failed.request.mock.calls.some(([r]) => r.path.endsWith("/task-messages"))).toBe(true));
- expect(box()).toBeNull();
- failed.close();
- const answers = mount(building());
+ // `messages: []`: Code takes messages. The box shows, and loading the page still sent nothing: no probe, no POST of any kind.
+ const field = mount(building({ messages: [] }));
  expect(await screen.findByRole("form", { name: MESSAGE_LABEL })).toBeTruthy();
  expect(screen.getByPlaceholderText<HTMLTextAreaElement>(MESSAGE_PLACEHOLDER)).toBeTruthy();
- // Finding out whether Code takes messages is a read: loading the page sends nothing (no POST of any kind to the messages routes).
- expect(answers.request.mock.calls.some(([r]) => r.method === "GET" && r.path.endsWith("/task-messages"))).toBe(true);
- expect(answers.posts("/task-messages")).toEqual([]);
- expect(answers.posts("/messages")).toEqual([]);
- answers.close();
- // The field itself is the other sign (Code leaves it out until a task has a message, so an empty list counts too): no question is asked.
- const field = mount(building({ messages: [] }), { supported: false });
- expect(await screen.findByRole("form", { name: MESSAGE_LABEL })).toBeTruthy();
- expect(field.request.mock.calls.some(([r]) => r.path.endsWith("/task-messages"))).toBe(false);
+ expect(anyTaskMessageRequest(field)).toBe(false);
+ expect(field.posts("/task-messages")).toEqual([]);
+ expect(field.posts("/messages")).toEqual([]);
  field.close();
 });
 
