@@ -58,8 +58,8 @@ export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly Re
 /** A task list that failed for a reason other than "this install does not serve it" (404, or Cloud's 501 NOT_ON_CODE_YET): that one is not an error the person can act on, any other is. */
 export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 
-/** What makes two lists the same list: the items in them, so a second screen's equal list never replaces the shared one. */
-const needsKey = (needs: NeedsYou): string => JSON.stringify([needs.count, needs.rows.map(row => [row.task.taskId, row.need, row.decision?.card.id]), needs.cards.map(card => card.cardId), needs.hidden, needs.decisions.map(decision => decision.card.id), needs.batches.map(batch => batch.project)]);
+/** What makes two lists the same list: what the screens draw from them (not the minute-old ages, which each screen computes at its own moment), so a second screen's equal list never replaces the shared one and a changed title or line still does. */
+const needsKey = (needs: NeedsYou): string => JSON.stringify([needs.count, needs.rows.map(row => ({ ...row, age: undefined, minutes: undefined })), needs.cards, needs.hidden, needs.decisions, needs.batches]);
 const slots = new WeakMap<QueryClient, { value: NeedsYou | undefined; listeners: Set<() => void> }>();
 /** The one steady list of this QueryClient, shared by every screen that draws "Needs you" (the sidebar badge, Home, Inbox). */
 function steadySlot(client: QueryClient) {

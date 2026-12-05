@@ -113,7 +113,7 @@ function mountMerge(task: Record<string, unknown>, readiness: ApiResponse) {
  const router = createMemoryRouter([{ path: "*", element: h("main", {}, h("h1", {}, "Fix refunds"), h(TaskPageBoundary, { children: h(Workspace, { session }) })) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
 }
-const DRAFT_ON_GITHUB = "This pull request is a draft on GitHub. Mark it ready for review there, then merge.";
+const DRAFT_ON_GITHUB = "This pull request is a draft on GitHub. Mark it ready for review there, then merge it there.";
 describe("G1204-188 the merge card says a draft pull request is a draft", () => {
  const noRoute: ApiResponse = { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
  it("a person who cannot merge in the app (no readiness) is told the pull request is a draft on GitHub, with the link kept", async () => {
@@ -126,7 +126,7 @@ describe("G1204-188 the merge card says a draft pull request is a draft", () => 
  it("two draft pull requests say so in the plural", async () => {
   const second = { ...PR, repository: "acme/web", number: 7, url: "https://github.com/acme/web/pull/7" };
   mountMerge({ status: "SUCCEEDED", pullRequests: [PR, second], mergeTracking: [tracked({ draft: true }), tracked({ draft: true, repositoryId: "acme/web", number: 7 })] }, noRoute);
-  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("These pull requests are drafts on GitHub. Mark them ready for review there, then merge."));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("These pull requests are drafts on GitHub. Mark them ready for review there, then merge them there."));
  });
  it("a pull request that is not a draft keeps the plain 'merge it on GitHub' words", async () => {
   mountMerge({ status: "SUCCEEDED", pullRequests: [PR], mergeTracking: [tracked({ draft: false })] }, noRoute);
@@ -163,5 +163,27 @@ describe("G1204-189 the sidebar badge and Home share one count", () => {
   second.release({ status: 200, body: { tasks: [] } });
   await waitFor(() => expect(sidebar.result.current.needs?.count).toBe(7));
   await waitFor(() => expect(page.result.current.needs?.count).toBe(7));
+ });
+ it("a changed line on an item that is still waiting reaches both screens, and the count falls to 0 once it is acted on", async () => {
+  const card = (title: string) => ({ cardId: "plan:abc", kind: "plan", title, reason: "Waiting for you", at, buttons: [] });
+  let answer: ApiResponse = { status: 200, body: { cards: [card("Approve the first plan")], total: 1 } };
+  const f = fakeHost(async request => {
+   if (request.path === "/v1/app/home") return answer;
+   if (request.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
+   if (request.path === "/v1/app/lessons/inbox") return { status: 200, body: { state: "on", batches: [], unavailable: [] } };
+   if (request.path === "/v1/app/sessions") return { status: 200, body: { tasks: [] } };
+   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+  }), query = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children }) });
+  const sidebar = renderHook(() => useNeedsYou(), { wrapper }), page = renderHook(() => useNeedsYou(), { wrapper });
+  await waitFor(() => expect(page.result.current.needs?.cards[0]?.title).toBe("Approve the first plan"));
+  answer = { status: 200, body: { cards: [card("Approve the second plan")], total: 1 } };
+  await query.refetchQueries({ queryKey: ["home"] });
+  await waitFor(() => expect(sidebar.result.current.needs?.cards[0]?.title).toBe("Approve the second plan"));
+  await waitFor(() => expect(page.result.current.needs?.cards[0]?.title).toBe("Approve the second plan"));
+  answer = { status: 200, body: { cards: [], total: 0 } };
+  await query.refetchQueries({ queryKey: ["home"] });
+  await waitFor(() => expect(sidebar.result.current.needs?.count).toBe(0));
+  await waitFor(() => expect(page.result.current.needs?.count).toBe(0));
  });
 });

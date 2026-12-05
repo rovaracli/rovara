@@ -55,7 +55,7 @@ export const draftWords = (count: number, passed = false): string => passed ? (c
 /** G1204-139: the minutes between the last check passing and Rovara taking the pull request out of draft are Rovara's, not the person's. */
 export const GITHUB_CHECK_WORDS = "Rovara is finishing its GitHub check (about 5 min). Nothing needed yet.";
 /** G1204-188: a person who cannot merge in the app (Code serves no readiness for them) is still told why a draft pull request cannot be merged, and where to change it. */
-export const draftOnGithubWords = (count: number): string => count === 1 ? "This pull request is a draft on GitHub. Mark it ready for review there, then merge." : "These pull requests are drafts on GitHub. Mark them ready for review there, then merge.";
+export const draftOnGithubWords = (count: number): string => count === 1 ? "This pull request is a draft on GitHub. Mark it ready for review there, then merge it there." : "These pull requests are drafts on GitHub. Mark them ready for review there, then merge them there.";
 const NOT_INCLUDED = "Merging puts the code in main. It doesn't deploy it.";
 
 /** A read that did not answer (network, throttle, server fault) is "could not read", not "not allowed": only the route being absent or refused leaves the plain GitHub links. */
