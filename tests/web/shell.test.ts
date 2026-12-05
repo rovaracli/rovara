@@ -20,7 +20,8 @@ import { h } from "./support/h.js";
 const features = { localAgents: true, usage: false, admin: false, chains: false, notices: false, describe: false };
 const nav: AppNav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { name: "Acme" }, homeCount: 3, projects: [{ name: "payments", agents: [{ agentId: "agt_aaaaaaaaaaaaaaaaaaaa", name: "Payments expert", running: 1, needsYou: 1 }] }], shared: { agents: [], sessions: [] }, features });
 function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav = nav, state?: unknown) {
- const f = fakeHost(async () => ({ status: 200, body: value })), query = createQueryClient();query.setQueryData(["nav"], value);
+ // Home's number is shown once the reads behind it have answered (never a made-up 0), so the reads that matter answer: Code's Home counts 3.
+ const f = fakeHost(async r => (r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: value.homeCount ?? 0 } } : r.path === "/v1/app/sessions" || r.path === "/v1/app/involved" ? { status: 200, body: { tasks: [] } } : { status: 200, body: value })), query = createQueryClient();query.setQueryData(["nav"], value);
  f.host.storage.set("rovara.theme", theme);
  const router = createMemoryRouter(appRoutes(value.features), { initialEntries: [state === undefined ? path : { pathname: path, state }] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));

@@ -40,8 +40,11 @@ test("Dismiss takes an update out of the list, Home's count never moves, Undo an
   await page.keyboard.press("Escape");
 
   // Dismiss: the update is gone at once, the count of waiting work does not move, and the toast names it.
+  // The row leaves at once (before Code answers), so the spec also waits for the answer: a reload while the write is in flight would drop it.
+  const sent = page.waitForResponse(response => response.url().includes("/inbox/hide") && response.request().method() === "POST");
   await target.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(target).toHaveCount(0);
+  await sent;
   await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
   await expect(page.getByRole("link", { name: new RegExp(`^Home, ${String(before)} waiting`, "u") })).toBeVisible();
   const toast = page.getByTestId("hide-toast");
@@ -75,11 +78,16 @@ test("Snooze and Undo; a row that still waits for the person can only be snoozed
   await expect(waits.getByRole("button", { name: "Dismiss", exact: true })).toHaveCount(0);
   await expect(waits.getByRole("button", { name: "Snooze", exact: true })).toHaveCount(1);
   await expect(updateRow(page, "Upgrade the date library").getByRole("button", { name: /^(Dismiss|Snooze)$/u })).toHaveCount(0);
+  // G1205: the same task's row in the "Needs you" list offers Snooze too (never Dismiss), and says so once it is snoozed.
+  const listed = page.getByTestId("inbox-attention").getByRole("row").filter({ hasText: "Fix the README typo" });
+  await expect(listed.getByRole("button", { name: "Snooze", exact: true })).toHaveCount(1);
+  await expect(listed.getByRole("button", { name: "Dismiss", exact: true })).toHaveCount(0);
   // Snoozing the row that still waits hides its notice only: the count of waiting work stays, and the Hidden tab says it still waits.
   await waits.getByRole("button", { name: "Snooze", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Tomorrow/u }).click();
   await expect(waits).toHaveCount(0);
   await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
+  await expect(listed.getByTestId("attention-snoozed")).toHaveText("Snoozed until Tomorrow 9:00 AM");
   await page.getByRole("button", { name: /^Hidden · 1$/u }).click();
   await expect(page.getByTestId("hidden-row")).toContainText(/Snoozed until Tomorrow 9:00 AM\. It still waits for you/u);
   await page.getByRole("button", { name: /^Needs you/u }).click();

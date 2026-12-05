@@ -143,6 +143,17 @@ it.each(["missing", "already read"])("Inbox preflight refuses a mixed selection 
  const source = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["one", state === "missing" ? "missing" : "two"] } })[0]!;
  expect(source.permitted()).toBe(false);query.clear();
 });
+it.each(["snoozed unread", "snoozed already read", "dismissed", "not hidden at all"])("Inbox read of an id that is not in the list is allowed only for a %s", state => {
+ const query = createQueryClient();query.setQueryData(["inbox", "list"], { pages: [{ items: [{ id: "one", read: false }] }], pageParams: [undefined] });
+ const entry = { id: "held", kind: "done", title: "t", status: "s", at: "2026-11-16T10:00:00.000Z", open: "/x", read: state === "snoozed already read", hidden: { mode: state === "dismissed" ? "dismiss" : "snooze", since: "2026-11-16T10:00:00.000Z" } };
+ query.setQueryData(["inbox", "hidden"], { available: true, items: state === "not hidden at all" ? [] : [entry] });
+ const sources = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["one", "held"] } });
+ expect(sources[0]!.permitted()).toBe(state === "snoozed unread");
+ // The hidden list is checked fresh too, and must show the id read afterwards.
+ expect(sources).toHaveLength(2);expect(sources[1]!.key).toEqual(["inbox", "hidden"]);expect(sources[1]!.permitted()).toBe(state === "snoozed unread");
+ expect(sources[0]!.observed?.({ pages: [{ items: [{ id: "one", read: true }] }], hidden: [{ id: "held", read: true }] })).toBe(true);
+ expect(sources[0]!.observed?.({ pages: [{ items: [{ id: "one", read: true }] }], hidden: [{ id: "held", read: false }] })).toBe(false);query.clear();
+});
 it.each([false, true])("saved %s decision identity comes from the wire when the cache has no card", spend => {
  const query = createQueryClient(), path = spend ? "/v1/app/tasks/" + ID.plan + "/design-review/spend/raise-cap" : "/v1/app/decisions/approve_plan/" + ID.plan + "/approve";
  const card = spend ? { ...CARDS[0]!, id: "approve_spend:" + ID.plan, kind: "approve_spend", actions: [{ kind: "choose" as const, label: "Raise cap", method: "POST" as const, href: path }] } : CARDS[0]!;
