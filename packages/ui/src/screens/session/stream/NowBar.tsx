@@ -14,6 +14,7 @@ import { taskEnding } from "../TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { ApprovalContext } from "./ApprovalContext.js";
 import { MergeAsk } from "./MergeAsk.js";
+import { useRegisterTaskStopSlot } from "../task-slots.js";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
@@ -55,7 +56,16 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
   {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
    : ended !== undefined ? <p>{ended !== "" && <VisibleText text={ended} />}{made && <>{ended !== "" && " "}<Link to={taskHref + "#changes"}>See the changes, proof and pull request</Link></>}</p>
    : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
-   : WORKING.has(session.status) ? <><p data-now-title="">Rovara is working</p><p>{session.status === "starting" ? "Setting up the workspace. " : session.step === undefined ? "" : <><VisibleText text={session.step} />. </>}Nothing needs you right now.</p></>
+   : WORKING.has(session.status) ? <><p data-now-title="">Rovara is working</p><p>{session.status === "starting" ? "Setting up the workspace. " : session.step === undefined ? "" : <><VisibleText text={session.step} />. </>}Nothing needs you right now.</p>{session.you.actions.includes("stop") && <NowStop />}</>
    : <p><VisibleText text={statusWords(session.status)} />.</p>}
  </div>;
+}
+
+/**
+ * Where Stop is drawn while Rovara works (Batch 1204AE): in the Now bar, apart from the message box. The control itself is the page's own Stop (SessionControls: its audited cancel, its confirmation "Stop this task?", its
+ * request and lock); this only says where its button sits. It is offered for the people the session read lets stop it (the owner and a People owner).
+ */
+function NowStop() {
+ const register = useRegisterTaskStopSlot();
+ return <div data-now-stop="" data-testid="now-stop"><span style={{ display: "contents" }} ref={register} /></div>;
 }

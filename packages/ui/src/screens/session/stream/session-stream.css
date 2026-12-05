@@ -149,3 +149,11 @@
 [data-now] [data-testid=card-comments] button{min-height:28px;padding:0;margin:0}
 [data-now] [data-compact] .rv-decision-frame-body>.rv-decision-actions{margin-top:var(--rv-space-3)}
 [data-now] [data-merge-ask=draft] [data-decision-reason]{white-space:normal;overflow:visible;text-overflow:clip}
+/* Batch 1204AE: Stop sits at the right of the Now bar while Rovara works (apart from the message box); a message to Rovara is a line of the story. */
+[data-now] [data-prompt=status]:has([data-now-stop]){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--rv-space-4);align-items:center}
+[data-now] [data-prompt=status]:has([data-now-stop])>p{grid-column:1}
+[data-now] [data-now-stop]{grid-column:2;grid-row:1 / span 2;display:flex;align-items:center}
+li[data-kind="sent-message"]{display:grid;grid-template-columns:18px minmax(0,1fr);gap:var(--rv-space-2);align-items:baseline;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+li[data-kind="sent-message"] [data-mark]{width:8px;height:8px;border-radius:50%;background:var(--rv-status-needs-you);justify-self:center}
+li[data-kind="sent-message"] [data-testid=message-state][data-waiting]{color:var(--rv-text)}
+[data-testid=message-size][data-over]{color:var(--rv-status-failed)}
