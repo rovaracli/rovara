@@ -1,6 +1,6 @@
 // The People confirmation page, `/app/people/confirm/<token>`: a role or ownership change proposed from an AI tool or a script waits for a person to confirm it, and the link opens here (it used to open a bare
 // page on Code's own address). The app's own sign-in and styling; a signed-out browser goes through the normal sign-in and comes back to this path. The page says what the change would do, when it expires, and
-// has one Confirm button that does nothing until it is pressed (one POST, Cloud checks the CSRF header). To cancel, close the page. Served with no-referrer and no-store; the token (`<task id>.<request id>`) is
+// has a Confirm button that does nothing until it is pressed (one POST, Cloud checks the CSRF header) and a Cancel button that goes Home and sends nothing. Served with no-referrer and no-store; the token (`<task id>.<request id>`) is
 // read once and removed from the address. Every refusal is one plain sentence from Cloud's fixed words.
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -12,10 +12,11 @@ import { PEOPLE_CONFIRM_PAGE, peopleConfirmPath, readPeopleConfirm, readPeopleCo
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { Loading, Notice, Stamp, VisibleText } from "./parts.js";
-import { STALE_REFUSAL, useWritable } from "./read-model.js";
+import { Fact, Facts, Loading, Notice, Stamp, VisibleText } from "./parts.js";
+import { STALE_REFUSAL, useReadIdentity, useWritable } from "./read-model.js";
 
 const TITLE = "Review People change";
+const HOME = "/app";
 const COMPLETE_WORDS = "This People change is already complete.";
 const DONE_WORDS = "Done. You can close this page.";
 const GONE_WORDS = "This link is not one Rovara can read. Ask for a new one.";
@@ -27,7 +28,7 @@ const REFUSALS = ["REQUEST_NOT_YOURS", "REQUEST_CHANGED", "REQUEST_REFUSED"] as 
 const isRefusal = (code: string) => (REFUSALS as readonly string[]).includes(code);
 
 export function PeopleConfirmPage() {
- const host = useAppHost(), api = createApiClient(host), navigate = useNavigate(), writable = useWritable();
+ const host = useAppHost(), api = createApiClient(host), navigate = useNavigate(), writable = useWritable(), me = useReadIdentity();
  const { token } = useParams();
  const [held] = useState(token);
  useEffect(() => { if (token !== undefined) void navigate(PEOPLE_CONFIRM_PAGE, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -48,7 +49,7 @@ export function PeopleConfirmPage() {
   }
  }
  const wrap = (body: ReactNode) => <><PageHeader title={TITLE} /><Stack component="section" gap="lg" miw={0} aria-label="Review People change" data-testid="people-confirm">{body}</Stack></>;
- const say = (state: string, tone: "ok" | "bad", words: ReactNode, action?: ReactNode) => wrap(<div data-testid="people-confirm-words" data-state={state}><Notice tone={tone}>{words}</Notice>{action !== undefined && <div className="g5-actions">{action}</div>}</div>);
+ const say = (state: string, tone: "ok" | "bad", words: ReactNode, action?: ReactNode) => wrap(<div className="g5-card" data-testid="people-confirm-words" data-state={state}><Notice tone={tone}>{words}</Notice>{action !== undefined && <div className="g5-actions">{action}</div>}</div>);
  if (held === undefined) return say("gone", "bad", GONE_WORDS);
  if (done) return say("done", "ok", DONE_WORDS);
  const failure = refused ?? (read.error instanceof ApiError ? read.error : undefined);
@@ -60,11 +61,18 @@ export function PeopleConfirmPage() {
  if (read.data === undefined) return wrap(<Loading>Checking this request…</Loading>);
  if (read.data.status === "complete") return say("complete", "ok", COMPLETE_WORDS);
  const pending = read.data;
- return wrap(<div data-testid="people-confirm-ready">
-  <p data-testid="people-confirm-effect"><VisibleText text={pending.effect} /></p>
-  <p data-testid="people-confirm-expires">Expires <Stamp iso={pending.expiresAt} withTime />.</p>
+ return wrap(<div className="g5-card g5-confirm" data-testid="people-confirm-ready">
+  <p className="g5-lede">Review this change to who can work on a task. Nothing changes until you confirm.</p>
+  <Facts>
+   <Fact label="Change"><strong data-testid="people-confirm-effect"><VisibleText text={pending.effect} /></strong></Fact>
+   {pending.requestedBy !== undefined && <Fact label="Asked by"><span data-testid="people-confirm-by"><VisibleText text={pending.requestedBy} /></span></Fact>}
+   <Fact label="Company"><span data-testid="people-confirm-company"><VisibleText text={pending.companyName ?? me.org.name} /></span></Fact>
+   <Fact label="Expires"><span data-testid="people-confirm-expires"><Stamp iso={pending.expiresAt} withTime /></span></Fact>
+  </Facts>
   {problem !== undefined && <p role="alert" className="g5-dialog-alert" data-testid="people-confirm-problem"><VisibleText text={problem} /></p>}
-  <div className="g5-actions"><Button variant="primary" busy={busy} data-testid="people-confirm-yes" onClick={() => { void confirm(); }}>Confirm</Button></div>
-  <p className="g5-foot">To cancel, close this page.</p>
+  <div className="g5-actions">
+   <Button variant="primary" busy={busy} data-testid="people-confirm-yes" onClick={() => { void confirm(); }}>Confirm</Button>
+   <Button disabled={busy} data-testid="people-confirm-cancel" onClick={() => { void navigate(HOME); }}>Cancel</Button>
+  </div>
  </div>);
 }

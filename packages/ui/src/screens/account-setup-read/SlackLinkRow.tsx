@@ -32,7 +32,7 @@ export function SlackLinkRow() {
   if (!writable) { setProblem(STALE_REFUSAL); return; }
   setBusy(true); setProblem(undefined);
   try {
-   await api.sendAnswer("DELETE", mySlackLinkPath(link.teamId, link.slackUserMasked), undefined, { parse: readSlackUnlinked }, { retry: "never" });
+   await api.sendAnswer("DELETE", mySlackLinkPath(link.teamId, link.linkId), undefined, { parse: readSlackUnlinked }, { retry: "never" });
    noteWrite(); setUnlinking(undefined); setNotice({ tone: "ok", text: "Your Slack account is unlinked." });
    if (await rereadFailed(query, { predicate: entry => entry.queryKey.includes(MY_SLACK_LINKS_PATH) })) setNotice({ tone: "ok", text: `Your Slack account is unlinked. ${COULDNT_REFRESH}` });
   } catch (error) { setProblem(error instanceof ApiError && error.code !== "NOT_ON_CODE_YET" ? error.message : "Couldn't unlink your Slack account. Try again."); }
@@ -40,10 +40,10 @@ export function SlackLinkRow() {
  }
  return <>
   {notice !== undefined && <li className="g5-row"><Notice tone={notice.tone} testId="slack-link-notice">{notice.text}</Notice></li>}
-  <ReadState query={read} label="your Slack link" shell={node => <li className="g5-row" aria-label={ROW}>{node}</li>}>{data => <>
+  <ReadState query={read} label="your Slack link" unknownTitle={ROW} shell={node => <li className="g5-row" aria-label={ROW}>{node}</li>}>{data => <>
    {data.links.length === 0
     ? <li className="g5-row" aria-label={ROW}><RowBody title={ROW} detail={<>Not linked. {HOW}</>} /></li>
-    : data.links.map(link => <li className="g5-row" aria-label={ROW} key={`${link.teamId}:${link.slackUserMasked}`} data-testid="slack-link">
+    : data.links.map(link => <li className="g5-row" aria-label={ROW} key={link.linkId} data-testid="slack-link">
      <RowBody title={ROW} detail={<>Linked as <b data-testid="slack-display"><VisibleText text={link.slackDisplayName ?? link.slackUserMasked} /></b>{link.slackDisplayName !== undefined && <> (<VisibleText text={link.slackUserMasked} />)</>} in <VisibleText text={link.workspaceName} /> since <Stamp iso={link.linkedAt} /> · Rovara runs what you ask from this Slack account as you</>} chip={<Pill tone="ok">Linked</Pill>}
       aside={writable ? <Button aria-label={`Unlink your Slack account in ${link.workspaceName}`} onClick={() => { setProblem(undefined); setNotice(undefined); setUnlinking(link); }}>Unlink</Button> : undefined} />
     </li>)}

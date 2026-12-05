@@ -1112,7 +1112,7 @@ DELETE /v1/app/company/linear/people/{personId} | k | later | | linear-link | T
 GET /v1/app/me/slack-links | k | later | | slack-person-link | T
 GET /v1/app/me/slack-links/pending/{token} | k | later | | slack-person-link | T
 POST /v1/app/me/slack-links/pending/{token}/confirm | k | later | | slack-person-link | T
-DELETE /v1/app/me/slack-links/{teamId}/{slackUser} | k | later | | slack-person-link | T
+DELETE /v1/app/me/slack-links/{teamId}/{linkId} | k | later | | slack-person-link | T
 GET /v1/app/company/slack/people | k | later | | slack-person-link | T
 DELETE /v1/app/company/slack/people/{personId} | k | later | | slack-person-link | T
 GET /v1/app/me/people-confirm/{token} | k | later | | people-confirm | T

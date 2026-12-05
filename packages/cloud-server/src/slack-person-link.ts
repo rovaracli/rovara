@@ -3,10 +3,10 @@
 // minutes, the company the Slack workspace belongs to, first link wins, one Slack account per person per workspace, who may remove); Cloud passes the calls through as the person, with this web app's own sign-in (Code
 // only serves these routes to the web app's own client), and shows Code's answers in its own fixed words. Cloud stores nothing about the link and runs no round trip through Slack, so there is no cookie binding.
 //
-//   GET    /v1/app/me/slack-links                          Code's read as the person: { links: [{ teamId, workspaceName, slackUserMasked, slackDisplayName?, linkedAt }] }
+//   GET    /v1/app/me/slack-links                          Code's read as the person: { links: [{ linkId, teamId, workspaceName, slackUserMasked, slackDisplayName?, linkedAt }] }
 //   GET    /v1/app/me/slack-links/pending/{token}          the confirm page's preview: { workspaceName, slackDisplayName?, slackUserMasked, companyName, expiresAt, emailMatch }; reads nothing, changes nothing
 //   POST   /v1/app/me/slack-links/pending/{token}/confirm  the confirm, once: { linked: true, workspaceName, slackDisplayName? } (a non-GET, so the handler's x-rovara-csrf check covers it)
-//   DELETE /v1/app/me/slack-links/{teamId}/{slackUser}     unlink one of the person's own Slack accounts (`slackUser` is the masked handle the list showed)
+//   DELETE /v1/app/me/slack-links/{teamId}/{linkId}        unlink one of the person's own Slack accounts (`linkId` is the opaque id the list gave; the Slack user id itself is never sent to the browser)
 //   GET    /v1/app/company/slack/people                    company owner or admin: who linked: { people: [{ personId, name, slackUserMasked, slackDisplayName?, linkedAt }] }
 //   DELETE /v1/app/company/slack/people/{personId}         company owner or admin: remove one member's link
 //
@@ -65,6 +65,7 @@ const LINKS_MAX = 50;
 const TOKEN = /^[A-Za-z0-9_-]{32}$/u;
 const TEAM_ID = /^[A-Z0-9]{6,16}$/u;
 const PERSON_ID = /^[a-f0-9]{64}$/u;
+const LINK_ID = /^[A-Za-z0-9_-]{8,128}$/u;
 const MASKED = /^[^\p{Cc}\p{Cf}/?#\\]{1,64}$/u;
 const EMAIL_MATCH = ["match", "different", "unknown"] as const;
 const NO_CODE_YET = (status: number) => status === 404 || status === 405 || status === 501;
@@ -155,9 +156,9 @@ export function createSlackPersonLink(deps: SlackPersonLinkDeps) {
       const links = [];
       for (const row of a.links as unknown[]) {
         const workspaceName = isObject(row) ? displayName(row.workspaceName) : undefined, slackUserMasked = isObject(row) ? masked(row.slackUserMasked) : undefined;
-        if (!isObject(row) || typeof row.teamId !== "string" || !TEAM_ID.test(row.teamId) || workspaceName === undefined || slackUserMasked === undefined || !validInstant(row.linkedAt)) return unreadable(session, "list", SLACK_LINK_WORDS.readUnavailable);
+        if (!isObject(row) || typeof row.linkId !== "string" || !LINK_ID.test(row.linkId) || typeof row.teamId !== "string" || !TEAM_ID.test(row.teamId) || workspaceName === undefined || slackUserMasked === undefined || !validInstant(row.linkedAt)) return unreadable(session, "list", SLACK_LINK_WORDS.readUnavailable);
         const slackDisplayName = displayName(row.slackDisplayName);
-        links.push({ teamId: row.teamId, workspaceName, slackUserMasked, ...(slackDisplayName === undefined ? {} : { slackDisplayName }), linkedAt: row.linkedAt });
+        links.push({ linkId: row.linkId, teamId: row.teamId, workspaceName, slackUserMasked, ...(slackDisplayName === undefined ? {} : { slackDisplayName }), linkedAt: row.linkedAt });
       }
       return { status: 200, body: { links } };
     },
@@ -194,11 +195,11 @@ export function createSlackPersonLink(deps: SlackPersonLinkDeps) {
       return { status: 200, body: { linked: true, workspaceName, ...(slackDisplayName === undefined ? {} : { slackDisplayName }) } };
     },
 
-    /** DELETE /v1/app/me/slack-links/{teamId}/{slackUser}: the person unlinks their own. */
-    async unlink(session: CodeSession, teamId: string, slackUser: string, body: unknown): Promise<ConnectAnswer> {
-      if (!TEAM_ID.test(teamId) || masked(slackUser) === undefined) return connectRefusal(404, "NOT_FOUND", SLACK_LINK_WORDS.linkNotFound);
+    /** DELETE /v1/app/me/slack-links/{teamId}/{linkId}: the person unlinks their own. */
+    async unlink(session: CodeSession, teamId: string, linkId: string, body: unknown): Promise<ConnectAnswer> {
+      if (!TEAM_ID.test(teamId) || !LINK_ID.test(linkId)) return connectRefusal(404, "NOT_FOUND", SLACK_LINK_WORDS.linkNotFound);
       if (!noBody(body)) return connectRefusal(400, "CONFIG_INVALID", SLACK_LINK_WORDS.noDetails);
-      const asked = await ask(session, "unlink", { method: "DELETE" }, `${CODE_ME}/${teamId}/${encodeURIComponent(slackUser)}`);
+      const asked = await ask(session, "unlink", { method: "DELETE" }, `${CODE_ME}/${teamId}/${linkId}`);
       if (!asked.ok) return asked.refusal;
       // Code answers `{ unlinked: boolean }` or `{ ok: true }`-like bodies; only a clear "no" is reported as not unlinked.
       const unlinked = isObject(asked.answer) && asked.answer.unlinked === false ? false : true;
@@ -242,11 +243,7 @@ export function createSlackPersonLink(deps: SlackPersonLinkDeps) {
       if (pending !== null && pending[2] === undefined && method === "GET") return (session) => routes.preview(session, pending[1]!);
       if (pending !== null && pending[2] !== undefined && method === "POST") return (session, _id, body) => routes.confirm(session, pending[1]!, body);
       const mine = /^\/me\/slack-links\/([^/]{1,40})\/([^/]{1,300})$/u.exec(apiPath);
-      if (mine !== null && method === "DELETE") {
-        let slackUser: string;
-        try { slackUser = decodeURIComponent(mine[2]!); } catch { return () => Promise.resolve(connectRefusal(404, "NOT_FOUND", SLACK_LINK_WORDS.linkNotFound)); }
-        return (session, _id, body) => routes.unlink(session, mine[1]!, slackUser, body);
-      }
+      if (mine !== null && method === "DELETE") return (session, _id, body) => routes.unlink(session, mine[1]!, mine[2]!, body);
       if (apiPath === "/company/slack/people" && method === "GET") return (session) => routes.people(session);
       const person = /^\/company\/slack\/people\/([^/]{1,200})$/u.exec(apiPath)?.[1];
       if (person !== undefined && method === "DELETE") return (session, _id, body) => routes.remove(session, person, body);

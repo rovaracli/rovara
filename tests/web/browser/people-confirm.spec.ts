@@ -28,7 +28,15 @@ test("a change that waits for confirmation is confirmed on the app's own page", 
   await expect(page.getByTestId("people-confirm-ready")).toBeVisible();
   await expect(page).toHaveURL(`${baseURL}/app/people/confirm`);
   await expect(page.getByTestId("people-confirm-effect")).toContainText("Sam");
+  await expect(page.getByTestId("people-confirm-by")).toHaveText("Priya");
+  await expect(page.getByTestId("people-confirm-company")).toHaveText("Example Co");
+  await expect(page.getByTestId("people-confirm-expires")).toBeVisible();
   await shot(page, "people-confirm");
+  // Cancel goes Home and changes nothing: the same request is still waiting on a fresh link.
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForURL((url) => url.pathname === "/app");
+  await page.goto(new URL(answer.confirmUrl).pathname);
+  await expect(page.getByTestId("people-confirm-ready")).toBeVisible();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByTestId("people-confirm-words")).toHaveText("Done. You can close this page.");
   // Reloading after the token left the address says the link can't be read.

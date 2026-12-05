@@ -2,7 +2,7 @@
 // this app now (`/app/people/confirm/<token>`), with the app's sign-in and styling, and these two routes carry the page's reads to Rovara Code as the signed-in person. Rovara Code decides everything (that the
 // request is the caller's, that it is still pending, the change itself); Cloud passes the calls through and shows Code's answers in fixed words.
 //
-//   GET  /v1/app/me/people-confirm/{token}   Code's GET /v1/dev/me/people-confirm/{token}: { status: "pending", effect, expiresAt } or { status: "complete" }
+//   GET  /v1/app/me/people-confirm/{token}   Code's GET /v1/dev/me/people-confirm/{token}: { status: "pending", effect, requestedBy?, companyName?, expiresAt } or { status: "complete" }
 //   POST /v1/app/me/people-confirm/{token}   Code's POST of the same path, the confirmation (a non-GET, so the handler's x-rovara-csrf check covers it): { status: "COMMITTED" | "PENDING" }
 //
 // The token names the task and the request: `<task id>.<request id>`, two UUIDs. Cloud builds it (`peopleConfirmAddress`) and checks its shape before Code is asked. Rovara Code's wording for the effect ("Change Maya
@@ -17,6 +17,7 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const TOKEN = new RegExp(`^${UUID}\\.${UUID}$`, "iu");
 const CODE_PATH = "/v1/dev/me/people-confirm";
 const EFFECT_MAX = 300;
+const NAME_MAX = 120;
 
 /** Where a person confirms one People change: this app's own page. The token is the task id and the request id, lower case. */
 export function peopleConfirmAddress(origin: string, taskId: string, requestId: string): string | undefined {
@@ -76,7 +77,9 @@ export function createPeopleConfirm(deps: PeopleConfirmDeps) {
       if (isObject(a) && a.status === "complete") return { status: 200, body: { status: "complete" } };
       const effect = isObject(a) ? engineText(a.effect, EFFECT_MAX) : undefined;
       if (!isObject(a) || a.status !== "pending" || effect === undefined || typeof a.expiresAt !== "string" || !Number.isFinite(Date.parse(a.expiresAt)) || a.expiresAt.length > 40) return unreadable(session, false);
-      return { status: 200, body: { status: "pending", effect, expiresAt: a.expiresAt } };
+      // Who asked and which company are optional (Code gives them when it knows); plain text, bounded, or left out.
+      const requestedBy = engineText(a.requestedBy, NAME_MAX), companyName = engineText(a.companyName, NAME_MAX);
+      return { status: 200, body: { status: "pending", effect, ...(requestedBy === undefined ? {} : { requestedBy }), ...(companyName === undefined ? {} : { companyName }), expiresAt: a.expiresAt } };
     },
     async confirm(session: CodeSession, token: string, body: unknown): Promise<ConnectAnswer> {
       if (!TOKEN.test(token)) return connectRefusal(404, "REQUEST_NOT_YOURS", PEOPLE_CONFIRM_WORDS.badToken);

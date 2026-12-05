@@ -643,7 +643,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
    * company that owns the workspace, one Slack account per person per workspace, first link wins, admins only list and remove.
    */
   const SLACK_ME = "/v1/dev/me/slack-links", SLACK_PEOPLE = "/v1/dev/company/slack/people", PEOPLE_CONFIRM = "/v1/dev/me/people-confirm";
-  interface SlackAccountLink { teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }
+  interface SlackAccountLink { linkId: string; teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }
   const slackAccountLinks = new Map<string, SlackAccountLink[]>();
   const slackPendingLinks = new Map<string, { teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; emailMatch: string; expiresAt: number; refuse?: string }>();
   const SLACK_REFUSAL_STATUS: Record<string, number> = { expired_or_used: 410, not_set_up: 503 };
@@ -668,17 +668,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       const checked = slackPendingFor(pendingMatch[1]!, person);
       if (checked.refusal !== undefined) return checked.refusal;
       const pending = checked.pending;
-      if (pendingMatch[2] === undefined && method === "GET") return { body: { workspaceName: pending.workspaceName, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), slackUserMasked: pending.slackUserMasked, companyName: "Acme", expiresAt: new Date(pending.expiresAt).toISOString(), emailMatch: pending.emailMatch } };
+      if (pendingMatch[2] === undefined && method === "GET") return { body: { workspaceName: pending.workspaceName, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), slackUserMasked: pending.slackUserMasked, companyName: FAKE_COMPANY_NAME, expiresAt: new Date(pending.expiresAt).toISOString(), emailMatch: pending.emailMatch } };
       if (pendingMatch[2] !== undefined && method === "POST") {
         slackPendingLinks.delete(pendingMatch[1]!);
-        slackAccountLinks.set(person.developerId, [...(slackAccountLinks.get(person.developerId) ?? []), { teamId: pending.teamId, workspaceName: pending.workspaceName, slackUserMasked: pending.slackUserMasked, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), linkedAt: iso() }]);
+        slackAccountLinks.set(person.developerId, [...(slackAccountLinks.get(person.developerId) ?? []), { linkId: `lnk_${randomUUID().replace(/-/gu, "")}`, teamId: pending.teamId, workspaceName: pending.workspaceName, slackUserMasked: pending.slackUserMasked, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), linkedAt: iso() }]);
         return { body: { linked: true, workspaceName: pending.workspaceName, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }) } };
       }
       return undefined;
     }
     const mine = new RegExp(`^${SLACK_ME}/([A-Z0-9]{6,16})/([^/]+)$`, "u").exec(pathname);
     if (mine !== null && method === "DELETE") {
-      const masked = decodeURIComponent(mine[2]!), before = slackAccountLinks.get(person.developerId) ?? [], after = before.filter((link) => !(link.teamId === mine[1] && link.slackUserMasked === masked));
+      const linkId = mine[2]!, before = slackAccountLinks.get(person.developerId) ?? [], after = before.filter((link) => !(link.teamId === mine[1] && link.linkId === linkId));
       slackAccountLinks.set(person.developerId, after);
       return { body: { unlinked: after.length !== before.length } };
     }
@@ -692,7 +692,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (confirming !== null) {
       const meta = pendingPeopleMeta.get(confirming[2]!);
       if (meta === undefined || meta.taskId !== confirming[1] || meta.developerId !== person.developerId) return failure(404, "NOT_FOUND", "no such request");
-      if (method === "GET") return { body: meta.done ? { status: "complete" } : { status: "pending", effect: meta.effect, expiresAt: meta.expiresAt } };
+      if (method === "GET") return { body: meta.done ? { status: "complete" } : { status: "pending", effect: meta.effect, requestedBy: person.name, companyName: FAKE_COMPANY_NAME, expiresAt: meta.expiresAt } };
       if (method === "POST") {
         if (meta.done || Date.parse(meta.expiresAt) <= now().getTime()) return failure(409, "IDEMPOTENCY_CONFLICT", "changed");
         pendingPeople.get(confirming[2]!)?.(); pendingPeople.delete(confirming[2]!); meta.done = true;
@@ -2307,7 +2307,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           const wanted = JSON.parse(await readBody(request)) as { display?: string; masked?: string; emailMatch?: string; refuse?: string; expiresInMs?: number; reset?: boolean; teamId?: string; workspaceName?: string };
           if (wanted.reset === true) { slackAccountLinks.clear(); slackPendingLinks.clear(); }
           const token = randomBytes(24).toString("base64url");
-          slackPendingLinks.set(token, { teamId: wanted.teamId ?? "TFAKEWS01", workspaceName: wanted.workspaceName ?? "Acme Workspace", slackUserMasked: wanted.masked ?? "U01…K3M", ...(wanted.display === undefined ? {} : { slackDisplayName: wanted.display }), emailMatch: wanted.emailMatch ?? "match", expiresAt: now().getTime() + (wanted.expiresInMs ?? 600_000), ...(wanted.refuse === undefined ? {} : { refuse: wanted.refuse }) });
+          slackPendingLinks.set(token, { teamId: wanted.teamId ?? "TFAKEWS01", workspaceName: wanted.workspaceName ?? "Example Slack", slackUserMasked: wanted.masked ?? "U01…K3M", ...(wanted.display === undefined ? {} : { slackDisplayName: wanted.display }), emailMatch: wanted.emailMatch ?? "match", expiresAt: now().getTime() + (wanted.expiresInMs ?? 600_000), ...(wanted.refuse === undefined ? {} : { refuse: wanted.refuse }) });
           return send(200, { token });
         }
         if (method === "POST" && url.pathname === "/__fake/no-company") {

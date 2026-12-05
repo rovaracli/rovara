@@ -27,9 +27,10 @@ const SIGN_INS = { signIns: [{ method: "github", primary: true }], linkable: ["s
 const AT = "2026-12-01T10:00:00Z";
 const TOKEN = "T".repeat(32);
 const TEAM = "TACME0001";
+const LINK = "lnk_0123456789abcdef";
 const IN_TEN = () => new Date(Date.now() + 10 * 60_000 - 5_000).toISOString();
 const NONE = { links: [] };
-const LINKED = { links: [{ teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: AT }] };
+const LINKED = { links: [{ linkId: LINK, teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: AT }] };
 const pending = (extra: Record<string, unknown> = {}) => ({ workspaceName: "Acme Workspace", slackDisplayName: "Nova R", slackUserMasked: "U0N…XYZ", companyName: "Acme", expiresAt: IN_TEN(), emailMatch: "match", ...extra });
 const refusal = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 const PENDING_PATH = `/v1/app/me/slack-links/pending/${TOKEN}`;
@@ -51,8 +52,8 @@ const words = async (state: string) => { const box = await screen.findByTestId("
 describe("the readers", () => {
  it("read only the shapes Cloud answers, as plain text", () => {
   expect(readMySlackLinks({ links: [{ ...LINKED.links[0], extra: 1 }] })).toEqual(LINKED);
-  expect(readMySlackLinks({ links: [{ teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] })).toEqual({ links: [{ teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] });
-  for (const bad of [{}, { links: "x" }, { links: [{ teamId: "x", workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ teamId: TEAM, workspaceName: "a‮b", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: "soon" }] }, null]) expect(() => readMySlackLinks(bad)).toThrow();
+  expect(readMySlackLinks({ links: [{ linkId: LINK, teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] })).toEqual({ links: [{ linkId: LINK, teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] });
+  for (const bad of [{}, { links: "x" }, { links: [{ linkId: LINK, teamId: "x", workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ linkId: "a/b", teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ linkId: LINK, teamId: TEAM, workspaceName: "a‮b", slackUserMasked: "U1", linkedAt: AT }] }, { links: [{ linkId: LINK, teamId: TEAM, workspaceName: "W", slackUserMasked: "U1", linkedAt: "soon" }] }, null]) expect(() => readMySlackLinks(bad)).toThrow();
   expect(readPendingSlackLink({ ...pending(), emailMatch: "maybe", secret: 1 }).emailMatch).toBe("unknown");
   expect(() => readPendingSlackLink({ ...pending(), companyName: undefined })).toThrow();
   expect(readSlackLinked({ linked: true, workspaceName: "W" })).toEqual({ workspaceName: "W" });
@@ -123,7 +124,7 @@ describe("Account: the Slack row", () => {
   } finally { f.close(); }
  });
  it("linked with no Slack name: shows the masked id as the name", async () => {
-  const f = mount("/app/account", r => (r.path === "/v1/app/me/slack-links" ? ok({ links: [{ teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", linkedAt: AT }] }) : ok({})));
+  const f = mount("/app/account", r => (r.path === "/v1/app/me/slack-links" ? ok({ links: [{ linkId: LINK, teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", linkedAt: AT }] }) : ok({})));
   try { expect((await (await row()).findByTestId("slack-display")).textContent).toBe("U0N…XYZ"); } finally { f.close(); }
  });
  it("Unlink asks first in the owner's words, then deletes that account only, says so and reads the row again", async () => {
@@ -135,7 +136,7 @@ describe("Account: the Slack row", () => {
    expect(within(dialog).getByText("Rovara will stop running Slack messages from it as you. You can link it again any time.")).toBeTruthy();
    expect(writes(f)).toHaveLength(0);
    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink Slack account" }));
-   await waitFor(() => expect(writes(f)).toEqual([expect.objectContaining({ method: "DELETE", path: `/v1/app/me/slack-links/${TEAM}/${encodeURIComponent("U0N…XYZ")}` })]));
+   await waitFor(() => expect(writes(f)).toEqual([expect.objectContaining({ method: "DELETE", path: `/v1/app/me/slack-links/${TEAM}/${LINK}` })]));
    expect((await screen.findByTestId("slack-link-notice")).textContent).toBe("Your Slack account is unlinked.");
    expect(await screen.findByText(/Not linked\. Message Rovara in Slack/)).toBeTruthy();
   } finally { f.close(); }
@@ -189,6 +190,8 @@ describe("the confirm page", () => {
    expect(screen.getByRole("heading", { name: "Link this Slack account to you?" })).toBeTruthy();
    expect(body.textContent).toBe("Slack user Nova R (U0N…XYZ) in Acme Workspace will be linked to Priya in Acme. After that, Rovara runs what that Slack user asks as you, in the projects you can use.");
    expect(screen.getByTestId("slack-confirm-expires").textContent).toBe("This link expires in 10 minutes.");
+   expect(screen.getByTestId("slack-confirm-warning").getAttribute("data-tone")).toBe("caution");
+   expect(screen.getByTestId("slack-confirm-warning").getAttribute("role")).toBe("note");
    expect(screen.getByTestId("slack-confirm-warning").textContent).toBe("Only confirm if you just messaged Rovara from that Slack account and it sent you this link. If someone sent you this link, close this page.");
    expect(screen.getByRole("button", { name: "Link this Slack account" })).toBeTruthy();
    expect(screen.getByRole("button", { name: "Not me" })).toBeTruthy();
@@ -394,7 +397,7 @@ describe("Connections: People linked on the Slack card", () => {
 describe("the People confirm page, in the app", () => {
  const TASK = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", REQ = "33333333-3333-4333-8333-333333333333", PTOKEN = `${TASK}.${REQ}`;
  const PATH = `/v1/app/me/people-confirm/${PTOKEN}`;
- const PENDING_VIEW = { status: "pending", effect: "Change Maya to Viewer.", expiresAt: "2026-12-05T12:10:00Z" };
+ const PENDING_VIEW = { status: "pending", effect: "Change Maya to Viewer.", requestedBy: "Priya", companyName: "Example Co", expiresAt: "2026-12-05T12:10:00Z" };
  const open = (respond: (r: ApiRequest) => ApiResponse) => mount(`/app/people/confirm/${PTOKEN}`, respond);
  const said = async (state: string) => { const box = await screen.findByTestId("people-confirm-words"); expect(box.getAttribute("data-state")).toBe(state); return box.textContent; };
 
@@ -403,8 +406,10 @@ describe("the People confirm page, in the app", () => {
   try {
    expect((await screen.findByTestId("people-confirm-effect")).textContent).toBe("Change Maya to Viewer.");
    expect(screen.getByRole("heading", { name: "Review People change" })).toBeTruthy();
-   expect(screen.getByTestId("people-confirm-expires").textContent).toMatch(/^Expires .+\.$/);
-   expect(screen.getByText("To cancel, close this page.")).toBeTruthy();
+   expect(screen.getByTestId("people-confirm-expires").textContent).toMatch(/\d/);
+   expect(screen.getByTestId("people-confirm-by").textContent).toBe("Priya");
+   expect(screen.getByTestId("people-confirm-company").textContent).toBe("Example Co");
+   expect(screen.queryByText("To cancel, close this page.")).toBeNull();
    expect(f.router.state.location.pathname).toBe("/app/people/confirm");
    expect(writes(f)).toHaveLength(0);
    await expectNoAxeViolations(document.body);
@@ -416,6 +421,17 @@ describe("the People confirm page, in the app", () => {
    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
    expect(await said("done")).toBe("Done. You can close this page.");
    expect(writes(f)).toEqual([expect.objectContaining({ method: "POST", path: PATH, body: {} })]);
+  } finally { f.close(); }
+ });
+ it("Cancel goes Home and sends nothing; with no who-asked from Code that line is left out and the company is the person's own", async () => {
+  const f = open(r => (r.path === PATH ? ok({ status: "pending", effect: "Change Maya to Viewer.", expiresAt: "2026-12-05T12:10:00Z" }) : ok({})));
+  try {
+   await screen.findByTestId("people-confirm-ready");
+   expect(screen.queryByTestId("people-confirm-by")).toBeNull();
+   expect(screen.getByTestId("people-confirm-company").textContent).toBe("Acme");
+   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+   await waitFor(() => expect(f.router.state.location.pathname).toBe("/app"));
+   expect(writes(f)).toHaveLength(0);
   } finally { f.close(); }
  });
  it("says a finished change is complete", async () => {

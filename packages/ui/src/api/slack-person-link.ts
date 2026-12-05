@@ -1,9 +1,9 @@
 // "Your Slack account": the Slack account a person links to themselves, so Rovara knows their Slack messages are them. A Slack user who messages Rovara and is not known yet gets a one-time link that opens
 // `/app/account/slack/link/<token>`; the person confirms there, once. Read and changed through Cloud's routes (Cloud passes them to Rovara Code as the person); the admin's list of who linked is under /company.
-//   GET    /v1/app/me/slack-links                         -> { links: [{ teamId, workspaceName, slackUserMasked, slackDisplayName?, linkedAt }] }
+//   GET    /v1/app/me/slack-links                         -> { links: [{ linkId, teamId, workspaceName, slackUserMasked, slackDisplayName?, linkedAt }] }
 //   GET    /v1/app/me/slack-links/pending/{token}         -> { workspaceName, slackDisplayName?, slackUserMasked, companyName, expiresAt, emailMatch }   (changes nothing)
 //   POST   /v1/app/me/slack-links/pending/{token}/confirm -> { linked: true, workspaceName, slackDisplayName? }
-//   DELETE /v1/app/me/slack-links/{teamId}/{slackUser}    -> { unlinked: boolean }   (`slackUser`: the masked handle the list showed)
+//   DELETE /v1/app/me/slack-links/{teamId}/{linkId}       -> { unlinked: boolean }   (`linkId`: the opaque id the list gave)
 //   GET    /v1/app/company/slack/people                   -> { people: [{ personId, name?, slackUserMasked, slackDisplayName?, linkedAt }] }   (company owner or admin)
 //   DELETE /v1/app/company/slack/people/{personId}        -> { unlinked: boolean }                                                       (company owner or admin)
 // Every reader is total over untrusted data. Words shown for a refusal are Cloud's fixed sentences (by the error's code); everything else is written in this file.
@@ -12,27 +12,28 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const MY_SLACK_LINKS_PATH = "/v1/app/me/slack-links";
 export const slackPendingPath = (token: string) => `${MY_SLACK_LINKS_PATH}/pending/${encodeURIComponent(token)}`;
 export const slackConfirmPath = (token: string) => `${slackPendingPath(token)}/confirm`;
-export const mySlackLinkPath = (teamId: string, slackUserMasked: string) => `${MY_SLACK_LINKS_PATH}/${encodeURIComponent(teamId)}/${encodeURIComponent(slackUserMasked)}`;
+export const mySlackLinkPath = (teamId: string, linkId: string) => `${MY_SLACK_LINKS_PATH}/${encodeURIComponent(teamId)}/${encodeURIComponent(linkId)}`;
 export const SLACK_PEOPLE_PATH = "/v1/app/company/slack/people";
 export const slackPersonPath = (personId: string) => `${SLACK_PEOPLE_PATH}/${encodeURIComponent(personId)}`;
 /** Where the confirm page lives; the token is only ever in the address on arrival. */
 export const SLACK_LINK_PAGE = "/app/account/slack/link";
 
+const LINK_ID = /^[A-Za-z0-9_-]{8,128}$/u;
 const PERSON_ID = /^[a-f0-9]{64}$/u;
 const TEAM_ID = /^[A-Z0-9]{6,16}$/u;
 const text = (value: unknown, max = 200): string | undefined => typeof value === "string" && value.length > 0 && Array.from(value).length <= max && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
 const instant = (value: unknown): string | undefined => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value)) ? value : undefined;
 
-export interface SlackLink { teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }
+export interface SlackLink { linkId: string; teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }
 export type MySlackLinks = { links: SlackLink[] };
 export function readMySlackLinks(body: unknown): MySlackLinks {
  if (isRecord(body) && Array.isArray(body["links"]) && body["links"].length <= 50) {
   const links: SlackLink[] = [];
   for (const row of body["links"] as unknown[]) {
-   const team = isRecord(row) ? row["teamId"] : undefined, workspace = isRecord(row) ? text(row["workspaceName"]) : undefined, masked = isRecord(row) ? text(row["slackUserMasked"], 64) : undefined, at = isRecord(row) ? instant(row["linkedAt"]) : undefined;
-   if (!isRecord(row) || typeof team !== "string" || !TEAM_ID.test(team) || workspace === undefined || masked === undefined || at === undefined) throw new Error("not a Slack link list");
+   const linkId = isRecord(row) ? row["linkId"] : undefined, team = isRecord(row) ? row["teamId"] : undefined, workspace = isRecord(row) ? text(row["workspaceName"]) : undefined, masked = isRecord(row) ? text(row["slackUserMasked"], 64) : undefined, at = isRecord(row) ? instant(row["linkedAt"]) : undefined;
+   if (!isRecord(row) || typeof linkId !== "string" || !LINK_ID.test(linkId) || typeof team !== "string" || !TEAM_ID.test(team) || workspace === undefined || masked === undefined || at === undefined) throw new Error("not a Slack link list");
    const display = text(row["slackDisplayName"]);
-   links.push({ teamId: team, workspaceName: workspace, slackUserMasked: masked, ...(display === undefined ? {} : { slackDisplayName: display }), linkedAt: at });
+   links.push({ linkId, teamId: team, workspaceName: workspace, slackUserMasked: masked, ...(display === undefined ? {} : { slackDisplayName: display }), linkedAt: at });
   }
   return { links };
  }

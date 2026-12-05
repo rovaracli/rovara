@@ -24,7 +24,7 @@ const GOOD = "A".repeat(32);
 function world() {
   const clock = START;
   const calls: Array<{ method: string; path: string; token?: string; body?: unknown }> = [];
-  const links = new Map<string, Array<{ teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }>>();
+  const links = new Map<string, Array<{ linkId: string; teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }>>();
   const overrides = new Map<string, () => Response | Promise<Response>>();
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -47,13 +47,13 @@ function world() {
       if (who.company !== "Acme") return respond(409, { error: "wrong_company", companyName: "Acme" });
       if (pending[2] === undefined) return respond(200, { workspaceName: "Acme Workspace", slackDisplayName: "Nova R", slackUserMasked: "U0N…XYZ", companyName: "Acme", expiresAt: new Date(clock + 600_000).toISOString(), emailMatch: "match", secret: "dropped" });
       if (links.get(who.developerId)?.length) return respond(409, { error: "already_have_other", slackDisplayName: "Old <b>name</b>" });
-      links.set(who.developerId, [{ teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: new Date(clock).toISOString() }]);
+      links.set(who.developerId, [{ linkId: LINK, teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: new Date(clock).toISOString() }]);
       return respond(200, { linked: true, workspaceName: "Acme Workspace", slackDisplayName: "Nova R" });
     }
     const mine = /^\/v1\/dev\/me\/slack-links\/([A-Z0-9]+)\/(.+)$/u.exec(p);
     if (mine !== null && method === "DELETE") {
       const before = links.get(who.developerId) ?? [];
-      links.set(who.developerId, before.filter((link) => link.slackUserMasked !== decodeURIComponent(mine[2]!)));
+      links.set(who.developerId, before.filter((link) => link.linkId !== mine[2]));
       return respond(200, { unlinked: (links.get(who.developerId) ?? []).length !== before.length });
     }
     if (p === "/v1/dev/company/slack/people" && method === "GET") {
@@ -97,6 +97,7 @@ function world() {
   return { raw, api, signIn, calls, codeCalls, logs, overrides, links };
 }
 
+const LINK = "lnk_0123456789abcdef";
 const PENDING = `/me/slack-links/pending/${GOOD}`;
 const CODE_PENDING = `/v1/dev/me/slack-links/pending/${GOOD}`;
 
@@ -107,13 +108,24 @@ describe("your own Slack links (GET /v1/app/me/slack-links)", () => {
     expect(await w.api(nova, "GET", "/me/slack-links")).toMatchObject({ status: 200, body: { links: [] } });
     await w.api(nova, "POST", `${PENDING}/confirm`);
     const read = await w.api(nova, "GET", "/me/slack-links");
-    expect(read.body).toEqual({ links: [{ teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: new Date(START).toISOString() }] });
+    expect(read.body).toEqual({ links: [{ linkId: LINK, teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: new Date(START).toISOString() }] });
     expect(w.codeCalls("/v1/dev/me/slack-links").map((call) => call.token)).toEqual([NOVA.token, NOVA.token]);
   });
   it("answers an unreadable list in fixed words, never Code's text", async () => {
     const w = world();
     w.overrides.set("GET /v1/dev/me/slack-links", () => respond(200, { links: [{ teamId: "x", workspaceName: "W" }] }));
     expect(await w.api(await w.signIn(NOVA), "GET", "/me/slack-links")).toMatchObject({ status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: SLACK_LINK_WORDS.readUnavailable } } });
+  });
+  it("needs the opaque linkId in each row (it is what Unlink sends), and shows no Slack user id", async () => {
+    const w = world();
+    const row = { teamId: TEAM, workspaceName: "W", slackUserMasked: "U0…1", linkedAt: new Date(START).toISOString() };
+    w.overrides.set("GET /v1/dev/me/slack-links", () => respond(200, { links: [row] }));
+    expect(await w.api(await w.signIn(NOVA), "GET", "/me/slack-links")).toMatchObject({ status: 503 });
+    w.overrides.set("GET /v1/dev/me/slack-links", () => respond(200, { links: [{ ...row, linkId: "has/slash/in/it" }] }));
+    expect(await w.api(await w.signIn(NOVA), "GET", "/me/slack-links")).toMatchObject({ status: 503 });
+    w.overrides.set("GET /v1/dev/me/slack-links", () => respond(200, { links: [{ ...row, linkId: LINK, slackUserId: "U0123456789" }] }));
+    const ok = await w.api(await w.signIn(NOVA), "GET", "/me/slack-links");
+    expect(ok.body).toEqual({ links: [{ ...row, linkId: LINK }] });
   });
   it("says 'not available yet' while Code does not serve the route", async () => {
     const w = world();
@@ -125,7 +137,7 @@ describe("your own Slack links (GET /v1/app/me/slack-links)", () => {
 describe("signed out and CSRF", () => {
   it("answers a signed-out browser with 401 and asks Code nothing", async () => {
     const w = world();
-    for (const [method, path] of [["GET", "/me/slack-links"], ["GET", PENDING], ["POST", `${PENDING}/confirm`], ["DELETE", `/me/slack-links/${TEAM}/U0N%E2%80%A6XYZ`], ["GET", "/company/slack/people"], ["GET", `/me/people-confirm/${PEOPLE_TOKEN}`]] as const) {
+    for (const [method, path] of [["GET", "/me/slack-links"], ["GET", PENDING], ["POST", `${PENDING}/confirm`], ["DELETE", `/me/slack-links/${TEAM}/${LINK}`], ["GET", "/company/slack/people"], ["GET", `/me/people-confirm/${PEOPLE_TOKEN}`]] as const) {
       const answer = await w.raw(method, `/v1/web${path}`, {});
       expect(answer.status, `${method} ${path}`).toBe(401);
     }
@@ -137,7 +149,7 @@ describe("signed out and CSRF", () => {
     const bare = (who: typeof nova, method: string, path: string) => w.raw(method, `/v1/web${path}`, { cookie: `rovara_cloud_session=${who.cookie}` });
     for (const answer of [
       await bare(nova, "POST", `${PENDING}/confirm`),
-      await bare(nova, "DELETE", `/me/slack-links/${TEAM}/U0N%E2%80%A6XYZ`),
+      await bare(nova, "DELETE", `/me/slack-links/${TEAM}/${LINK}`),
       await bare(ada, "DELETE", `/company/slack/people/${NOVA.developerId}`),
       await bare(nova, "POST", `/me/people-confirm/${PEOPLE_TOKEN}`),
     ]) expect(answer.status).toBe(403);
@@ -232,15 +244,15 @@ describe("unlinking your own", () => {
     const w = world();
     const nova = await w.signIn(NOVA);
     await w.api(nova, "POST", `${PENDING}/confirm`, {});
-    expect((await w.api(nova, "DELETE", `/me/slack-links/${TEAM}/${encodeURIComponent("U0N…XYZ")}`, { x: 1 })).status).toBe(400);
-    expect(await w.api(nova, "DELETE", `/me/slack-links/${TEAM}/${encodeURIComponent("U0N…XYZ")}`)).toMatchObject({ status: 200, body: { unlinked: true } });
-    expect(w.codeCalls(`/v1/dev/me/slack-links/${TEAM}/${encodeURIComponent("U0N…XYZ")}`).map((call) => call.token)).toEqual([NOVA.token]);
+    expect((await w.api(nova, "DELETE", `/me/slack-links/${TEAM}/${LINK}`, { x: 1 })).status).toBe(400);
+    expect(await w.api(nova, "DELETE", `/me/slack-links/${TEAM}/${LINK}`)).toMatchObject({ status: 200, body: { unlinked: true } });
+    expect(w.codeCalls(`/v1/dev/me/slack-links/${TEAM}/${LINK}`).map((call) => call.token)).toEqual([NOVA.token]);
     expect(await w.api(nova, "GET", "/me/slack-links")).toMatchObject({ body: { links: [] } });
   });
   it("refuses a team or handle that is not in the shape the list gives, and asks Code nothing", async () => {
     const w = world();
     const nova = await w.signIn(NOVA);
-    for (const path of ["/me/slack-links/tacme/U1", `/me/slack-links/${TEAM}/${encodeURIComponent("a/b")}`, `/me/slack-links/${TEAM}/${"x".repeat(80)}`]) expect((await w.api(nova, "DELETE", path)).status, path).toBe(404);
+    for (const path of ["/me/slack-links/tacme/U1", `/me/slack-links/${TEAM}/${encodeURIComponent("a/b")}`, `/me/slack-links/${TEAM}/${"x".repeat(200)}`]) expect((await w.api(nova, "DELETE", path)).status, path).toBe(404);
     expect(w.calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
   });
 });
@@ -277,6 +289,16 @@ describe("the People confirm page's calls", () => {
   it("builds the link on the app's own address from the task id and the request id", () => {
     expect(peopleConfirmAddress(`${ORIGIN}/anything?x=1`, TASK.toUpperCase(), REQUEST)).toBe(`${ORIGIN}/app/people/confirm/${PEOPLE_TOKEN}`);
     expect(peopleConfirmAddress(ORIGIN, "not-a-task", REQUEST)).toBeUndefined();
+  });
+  it("passes who asked and the company on when Code gives them (as plain bounded text), and leaves them out when it does not", async () => {
+    const w = world();
+    const nova = await w.signIn(NOVA);
+    const path = `/v1/dev/me/people-confirm/${PEOPLE_TOKEN}`;
+    w.overrides.set(`GET ${path}`, () => respond(200, { status: "pending", effect: "Change Maya to Viewer.", requestedBy: "Priya\u202e\n", companyName: "C".repeat(500), expiresAt: new Date(START + 60_000).toISOString(), secret: 1 }));
+    const read = await w.api(nova, "GET", `/me/people-confirm/${PEOPLE_TOKEN}`);
+    expect(read.body).toEqual({ status: "pending", effect: "Change Maya to Viewer.", requestedBy: "Priya", companyName: `${"C".repeat(119)}…`, expiresAt: new Date(START + 60_000).toISOString() });
+    w.overrides.set(`GET ${path}`, () => respond(200, { status: "pending", effect: "Change Maya to Viewer.", requestedBy: 7, expiresAt: new Date(START + 60_000).toISOString() }));
+    expect((await w.api(nova, "GET", `/me/people-confirm/${PEOPLE_TOKEN}`)).body).toEqual({ status: "pending", effect: "Change Maya to Viewer.", expiresAt: new Date(START + 60_000).toISOString() });
   });
   it("reads what the change would do and confirms it, as the person", async () => {
     const w = world();

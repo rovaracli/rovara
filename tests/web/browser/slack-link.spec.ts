@@ -7,6 +7,14 @@ import { shot } from "./pages/shot.js";
 
 test.describe.configure({ mode: "serial" });
 test.afterEach(async ({ page }) => { await setFakePerson(page, "priya"); });
+// The pretend Code does not serve the reads beside the Slack row (connected sign-ins, the person's GitHub link, the Slack learning switch), so Account would show them as "not connected yet". They are answered here as a
+// working Code would, so the screens show the page as a person sees it: a Rovara sign-in with Connect Slack and Connect GitHub, GitHub not linked, learning on.
+test.beforeEach(async ({ page }) => {
+  const answer = (pattern: string, body: unknown) => page.route(pattern, (route) => route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }) : route.fallback());
+  await answer("**/v1/web/me/sign-ins", { signIns: [{ method: "cloud", primary: true }] });
+  await answer("**/v1/web/me/github", { linked: false });
+  await answer("**/v1/web/me/lessons-slack", { optOut: false });
+});
 
 const CONFIRM = "/app/account/slack/link";
 
@@ -31,7 +39,12 @@ test("link your Slack account from a Slack DM's link, see Linked in Account, see
   const row = page.getByRole("listitem", { name: "Your Slack account" });
   await expect(row).toContainText("Not linked. Message Rovara in Slack and tap the link it sends you.");
   await expect(row.getByRole("button")).toHaveCount(0);
-  await expect(page.getByText("Connect Slack lets you sign in with Slack. Your Slack account below is how Rovara knows your Slack messages are you.")).toBeVisible();
+  // The explainer sits inside the "How you sign in" card, under Connected sign-ins; GitHub and Linear rows keep their names.
+  const signIn = page.getByRole("region", { name: "How you sign in" });
+  await expect(signIn.getByTestId("signins-explain")).toHaveText("Connect Slack lets you sign in with Slack. Your Slack account below is how Rovara knows your Slack messages are you.");
+  await expect(signIn.getByRole("button", { name: "Connect Slack" })).toBeVisible();
+  await expect(signIn.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Your GitHub account" })).toContainText("No GitHub account connected");
   await shot(page, "account-not-linked");
 
   // The DM's link opens the confirm page; the token leaves the address at once.
@@ -39,7 +52,7 @@ test("link your Slack account from a Slack DM's link, see Linked in Account, see
   await page.goto(`${CONFIRM}/${token}`);
   await expect(connect.slackConfirmReady).toBeVisible();
   await expect(page).toHaveURL(`${baseURL}${CONFIRM}`);
-  await expect(page.getByTestId("slack-confirm-body")).toHaveText("Slack user Priya R (U01…K3M) in Acme Workspace will be linked to Priya in Acme. After that, Rovara runs what that Slack user asks as you, in the projects you can use.");
+  await expect(page.getByTestId("slack-confirm-body")).toHaveText("Slack user Priya R (U01…K3M) in Example Slack will be linked to Priya in Example Co. After that, Rovara runs what that Slack user asks as you, in the projects you can use.");
   await expect(page.getByTestId("slack-confirm-email")).toHaveText("Their Slack email matches yours.");
   await expect(page.getByTestId("slack-confirm-expires")).toContainText("expires in");
   await shot(page, "confirm-email-match");
@@ -51,7 +64,7 @@ test("link your Slack account from a Slack DM's link, see Linked in Account, see
   await page.goto(`${CONFIRM}/${token}`);
   await page.getByRole("button", { name: "Link this Slack account" }).click();
   await page.waitForURL((url) => url.pathname === ROUTES.account && url.search === "");
-  await expect(connect.slackLinkNotice).toHaveText("Slack linked: Priya R in Acme Workspace. Go back to Slack and send your message again.");
+  await expect(connect.slackLinkNotice).toHaveText("Slack linked: Priya R in Example Slack. Go back to Slack and send your message again.");
   await shot(page, "success-notice");
   await expect(connect.slackDisplay).toHaveText("Priya R");
   await expect(row).toContainText("Linked");

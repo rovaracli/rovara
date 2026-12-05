@@ -23,7 +23,7 @@ const GO_ACCOUNT = "/app/account";
 /** One refusal: what happened in a sentence, and the way back. `ok` is the already-linked case, which is not a failure. */
 function Refusal({ state, tone, children, action }: { state: string; tone: "ok" | "bad"; children: ReactNode; action?: ReactNode }) {
  const navigate = useNavigate();
- return <div data-testid="slack-confirm-refused" data-state={state}>
+ return <div className="g5-card" data-testid="slack-confirm-refused" data-state={state}>
   <Notice tone={tone} testId="slack-confirm-words">{children}</Notice>
   <div className="g5-actions">{action}<Button onClick={() => { void navigate(GO_ACCOUNT); }}>Go to Account</Button></div>
  </div>;
@@ -70,11 +70,11 @@ export function SlackLinkConfirmPage() {
  const link = preview.data, left = expiresIn(link.expiresAt, openedAt), email = EMAIL_LINE[link.emailMatch];
  if (left === undefined) return wrap(expired);
  const who = link.slackDisplayName === undefined ? <>(<VisibleText text={link.slackUserMasked} />)</> : <><b><VisibleText text={link.slackDisplayName} /></b> (<VisibleText text={link.slackUserMasked} />)</>;
- return wrap(<div data-testid="slack-confirm-ready" data-email={link.emailMatch}>
+ return wrap(<div className="g5-card g5-confirm" data-testid="slack-confirm-ready" data-email={link.emailMatch}>
   <p data-testid="slack-confirm-body">Slack user {who} in <b><VisibleText text={link.workspaceName} /></b> will be linked to <b><VisibleText text={me.developer.name} /></b> in <b><VisibleText text={link.companyName} /></b>. After that, Rovara runs what that Slack user asks as you, in the projects you can use.</p>
   {email !== undefined && <p data-testid="slack-confirm-email">{email}</p>}
-  <p data-testid="slack-confirm-expires">This link {left}.</p>
-  <Notice tone="bad" testId="slack-confirm-warning">{WARNING}</Notice>
+  <p className="g5-note" data-testid="slack-confirm-expires">This link {left}.</p>
+  <Notice tone="caution" testId="slack-confirm-warning">{WARNING}</Notice>
   {problem !== undefined && <p role="alert" className="g5-dialog-alert" data-testid="slack-confirm-problem"><VisibleText text={problem} /></p>}
   <div className="g5-actions">
    <Button variant="primary" busy={busy} data-testid="slack-confirm-yes" onClick={() => { void confirm(link); }}>Link this Slack account</Button>
