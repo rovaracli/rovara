@@ -1,3 +1,4 @@
+import { Text } from "@mantine/core";
 import { useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { TaskMark } from "./task-marks.js";
 import { useTaskPagePolicy } from "./task-page-policy.js";
-import { panelError, peopleFailure, type PeopleFailure } from "./people-failure.js";
+import { panelError, peopleFailure, peopleNotServed, PEOPLE_SOLO_WORDS, type PeopleFailure } from "./people-failure.js";
 
 /** Plain words for a failed request, and the fixed Ref code beside them (never the server's own text). */
 function FailureRef({ failure }: { failure: PeopleFailure }) { return failure.ref === undefined ? null : <p className="rv-muted" data-testid="people-failure-ref"><code>Ref <VisibleText text={failure.ref} /></code></p>; }
@@ -128,7 +129,9 @@ export function PeoplePanel({ id, shareRequest = 0 }: { id: string; /** D8: goes
   <div className="rv-people-body">
   {list.isPending && open && <Skeleton label="Loading who is on this task" />}
   {staleSince !== undefined && <p className="rv-muted" role="status">Updated {clockTime(new Date(staleSince).toISOString())} · Reconnecting</p>}
-  {list.isError && staleSince === undefined && (notServed(list.error)
+  {list.isError && staleSince === undefined && (peopleNotServed(list.error)
+   ? <Text size="sm" c="dimmed" role="status" data-testid="people-solo">{PEOPLE_SOLO_WORDS}</Text>
+   : notServed(list.error)
    ? <p role="status" data-testid="people-unavailable">{PEOPLE_NOT_AVAILABLE_TEXT}</p>
    : <><div role="alert"><p><VisibleText text={peopleFailure(list.error, "read").text} /></p><Button onClick={() => { void list.refetch(); }}>Try again</Button></div><FailureRef failure={peopleFailure(list.error, "read")} /></>)}
   {view !== undefined && <>

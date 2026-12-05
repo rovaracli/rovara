@@ -107,8 +107,8 @@ it("CRITIC-FOLD-1202 shows one plain line for the plan check's reasoning and its
  expect(outside("greps for a symbol")).toHaveLength(0);
  expect(outside("/mnt/workspace")).toHaveLength(0);
  expect(log.textContent).not.toContain("Read /mnt/workspace");
- expect(within(log).getAllByText("Technical detail").length).toBeGreaterThanOrEqual(2);
- const fold = within(log).getAllByText("Technical detail", { selector: "summary" })[0]!.closest("details")!;
+ expect(within(log).getAllByText("Full text").length).toBeGreaterThanOrEqual(2);
+ const fold = within(log).getAllByText("Full text", { selector: "summary" })[0]!.closest("details")!;
  expect(fold.open).toBe(false);
  expect(fold.textContent).toContain("greps for a symbol");
  f.close();

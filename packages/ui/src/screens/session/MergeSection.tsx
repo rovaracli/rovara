@@ -52,6 +52,8 @@ const STORAGE_WORDS = "Rovara couldn't save this merge request in this browser, 
 /** Rovara's own last step: with the task's checks and reviews all passed it takes the pull request out of draft once its final checks are recorded, which takes a few minutes. */
 const DRAFT_SOON_WORDS = "Rovara takes it out of draft in a few minutes, once its final checks are recorded.";
 export const draftWords = (count: number, passed = false): string => passed ? (count === 1 ? "The pull request is still a draft. " : String(count) + " pull requests are still drafts. ") + (count === 1 ? DRAFT_SOON_WORDS : DRAFT_SOON_WORDS.replace("takes it out", "takes them out")) : (count === 1 ? "The pull request is still a draft." : String(count) + " pull requests are still drafts.") + " Rovara marks " + (count === 1 ? "it" : "them") + " ready for review when its checks pass, unless the company's agents are set to Suggest only: then a person marks " + (count === 1 ? "it" : "them") + " ready on GitHub.";
+/** G1204-139: the minutes between the last check passing and Rovara taking the pull request out of draft are Rovara's, not the person's. */
+export const GITHUB_CHECK_WORDS = "Rovara is finishing its GitHub check (about 5 min). Nothing needed yet.";
 const NOT_INCLUDED = "Merging puts the code in main. It doesn't deploy it.";
 
 /** A read that did not answer (network, throttle, server fault) is "could not read", not "not allowed": only the route being absent or refused leaves the plain GitHub links. */
@@ -370,7 +372,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   changed: "The pull request changed after it was checked",
   read_failed: "Rovara couldn't read this from GitHub just now",
   ready: "Ready to merge",
-  not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : blockers.length > 0 ? "Not ready to merge: " + String(blockers.length) + (blockers.length === 1 ? " required result is blocked" : " required results are blocked") : "Not ready to merge" + (view?.message ? "." : ""),
+  not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : blockers.length === 0 && draftChecksPassed ? GITHUB_CHECK_WORDS : blockers.length > 0 ? "Not ready to merge: " + String(blockers.length) + (blockers.length === 1 ? " required result is blocked" : " required results are blocked") : "Not ready to merge" + (view?.message ? "." : ""),
   github: "Merge it on GitHub",
   github_ready: "Ready to merge on GitHub",
   github_not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : "Not ready to merge.",
@@ -386,7 +388,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   changed: taskPage && changedRow?.githubHead !== undefined ? "The pull request has a new head, " + shortSha(changedRow.githubHead) + ". Every check and review below ran on " + shortSha(changedRow.checkedHead ?? "") + " and does not count for the new head." : "Rovara's latest read shows a different head than the one every check and review below covered. Merge stays locked until Rovara has checked the new head.",
   read_failed: "That is not a pass and not a failure. Merge stays locked until Rovara can read it.",
   ready: "Everything required is in for the head Rovara has checked.",
-  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? draftWords(openRows.length, draftChecksPassed) : view?.message,
+  not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? (draftChecksPassed ? undefined : draftWords(openRows.length)) : view?.message,
   github: "You can't merge this here. Open the pull request on GitHub to merge it.",
   github_ready: undefined,
   github_not_ready: merge?.message,

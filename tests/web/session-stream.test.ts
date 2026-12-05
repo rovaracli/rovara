@@ -364,11 +364,24 @@ it("says where a stopped task stopped, in words, and not the raw stage name", as
  f.close();
 });
 it("says what a running task is at in words too", async () => {
- const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }), { events: [line(1, "progress", "Now at PLAN_CRITIQUE")] });
+ const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", workflow: { ...workspaceWorkflow(), state: "RUNNING", stage: "PLAN_CRITIQUE", definitionVersion: "1.1.0" } }), { events: [line(1, "progress", "Now at PLAN_CRITIQUE")] });
  const log = await screen.findByRole("log", { name: "What the agent is doing" });
  await waitFor(() => expect(log.textContent).toContain("Now checking the plan"));
  expect(log.textContent).not.toContain("PLAN_CRITIQUE");
  f.close();
+});
+it("does not say 'Now understanding the request' once the task waits at plan approval, nor on a stage line it has moved past (G1204-U)", async () => {
+ const moved = mount(workspaceFixture({ status: "needs_person" }, { status: "RUNNING", workflow: { ...workspaceWorkflow(), state: "WAITING", stage: "PLAN_REVIEW" } }), { events: [line(1, "progress", "Now at UNDERSTAND")] });
+ const log = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(log.textContent).toContain("Started understanding the request"));
+ expect(log.textContent).not.toContain("Now understanding the request");
+ moved.close();
+ const older = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", workflow: { ...workspaceWorkflow(), state: "RUNNING", stage: "PLAN" } }), { events: [line(1, "progress", "Now at UNDERSTAND"), line(2, "progress", "Now at PLAN")] });
+ const rows = await screen.findByRole("log", { name: "What the agent is doing" });
+ await waitFor(() => expect(rows.textContent).toContain("Now writing the plan"));
+ expect(rows.textContent).toContain("Started understanding the request");
+ expect(rows.textContent).not.toContain("Now understanding the request");
+ older.close();
 });
 it("greys out Plan, Changes and Checks with 'none' when a stopped task made nothing, and keeps them when it made something", async () => {
  const none = mount(limitStopped(false));

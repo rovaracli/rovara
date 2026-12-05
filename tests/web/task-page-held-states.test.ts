@@ -15,7 +15,8 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 afterEach(cleanup);
 // The wide task page no longer draws the plan's "Unknown / Check" notice (beta walk 2026-12-04: the plan comparison and receipt are held, and saying so on every plan only confuses); the narrow Plan history still does.
-const states = { session: true, running: true, talk: true, proof: true } as const;
+// The talk drawer no longer draws an "Earlier messages ⓘ Unknown · Check" notice either (G1204-146): the earlier messages are shown or the box says nothing; tests/web/task-views-1204.test.ts holds that.
+const states = { session: true, running: true, proof: true } as const;
 for (const page of Object.keys(states) as (keyof typeof states)[]) it(`R4: real ${page} view groups unserved observations in one Unknown chip and Check only reads`, async () => {
  const session = workspaceFixture({}, { workflow: { ...workspaceWorkflow(), stage: page === "running" ? "IMPLEMENT" : "PLAN_REVIEW", state: page === "running" ? "RUNNING" : "WAITING" } });
  const f = fakeHost(async r => {
@@ -32,7 +33,6 @@ for (const page of Object.keys(states) as (keyof typeof states)[]) it(`R4: real 
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  await screen.findByTestId("session-title");
- if (page === "talk") fireEvent.click(screen.getByRole("button", { name: "Talk to this task" }));
  if (page === "proof") fireEvent.click(await screen.findByRole("tab", { name: "Evidence" }));
  const notice = await screen.findByTestId("held-" + page);
  const region = notice;

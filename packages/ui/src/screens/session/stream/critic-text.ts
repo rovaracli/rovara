@@ -5,7 +5,9 @@ import { withoutPlanFence } from "./rail-words.js";
 // The feed shows one plain line for each such item and keeps the text behind "Technical detail".
 
 /** The label of the folded text. */
-export const TECHNICAL_DETAIL = "Technical detail";
+export const TECHNICAL_DETAIL = "Full text";
+/** The label over a note Rovara wrote about what it could and could not read of the project (G1204-126: a plain label, not "Technical note"). */
+export const TECHNICAL_NOTE = "What Rovara could read of the project";
 /** A path inside the agent's machine, or a file lookup that failed there: words for engineers, never for the person. */
 export const INTERNAL_PATH = /\/mnt\/workspace\b|\bPath not found:|\bFile not found:/u;
 const PLAN_CHECK_STEP = "plan_critic";

@@ -66,7 +66,7 @@ it("P1203-8 gathers a stage's instructions and technical notes under one header 
 it("P1203-5 lists the first three claims, then how many more", () => {
  expect(claimLines(["a", "b"])).toEqual(["a", "b"]);
  expect(claimLines(["a", "b", "c", "d", "e"])).toEqual(["a", "b", "c", "and 2 more"]);
- expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Limit set when you approve the plan");
+ expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Planning limit $6.00");
  expect(approvalCostLine(undefined, undefined)).toBeUndefined();
 });
 

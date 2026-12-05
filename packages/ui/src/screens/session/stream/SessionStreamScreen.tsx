@@ -21,6 +21,7 @@ import { DecisionCard } from "../../../design/DecisionCard.js";
 import { useDropDecisionFocus, useFocusedDecisionId } from "../../../design/decision-focus.js";
 import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../../design/VisibleText.js";
+import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { ConfirmationDialogScope } from "../../../design/ConfirmationDialog.js";
 import { stripTerminalEscapes } from "../../../text/terminal.js";
 import { useDecisionActions } from "../../home/NeedsYou.js";
@@ -147,7 +148,7 @@ function SessionStream({ id }: { id: string }) {
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream" data-panel={panel}>
   {setupOverlay}
   <StreamHeader session={view} controls={controls} />
-  <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
+  <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} sessionId={id} quick={task?.workflow?.path === "QUICK"} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={actionsOf.includes("stop")} mine={view.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
@@ -164,7 +165,7 @@ function SessionStream({ id }: { id: string }) {
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
     {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-    <StreamLog session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     <div className="rv-stream-dock" data-testid="session-dock">
      {unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}
      <h2 className="rv-visually-hidden">What needs you</h2>
@@ -223,7 +224,7 @@ function useFollow(count: number) {
 }
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
-function TimelineLine({ event, reviewOver = false, stoppedHere = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; /** The task stopped at this stage line: it reads "Stopped while ...". */ stoppedHere?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
+function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; /** A "Now at <stage>" line the task has moved on from: it reads "Started ...", not "Now ...". */ past?: boolean; /** The task stopped at this stage line: it reads "Stopped while ...". */ stoppedHere?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
@@ -231,19 +232,19 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, approval
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
  const parts = kind === "message" && !internal ? shownParts(clean) : undefined;
  const bare = kind !== "tool" && kind !== "message" && isBareApproval(clean);
- const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver, stoppedHere), kind, repos);
+ const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver, stoppedHere, past), kind, repos);
  if (parts !== undefined && parts.length === 0) return null;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time !== null && " "}{time}</p>
-   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time !== null && " "}{index === 0 && time}</p>
+   : <div>{parts.map((part, index) => part.kind === "prose" ? <div key={index} data-testid="stream-prose" title={at}><SafeMarkdown markdown={part.text} /></div>
     : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
   {details !== undefined && <DetailsToggle {...(internal ? { label: TECHNICAL_DETAIL } : {})}><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
 }
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
-function StreamLog({ session, events, activity, loading, failed, onReload, decided, steers }: { steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
+function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers }: { /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
  const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
  // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
@@ -258,9 +259,12 @@ function StreamLog({ session, events, activity, loading, failed, onReload, decid
  // A task that stopped says where: the last "Now at <stage>" line reads "Stopped while understanding the request".
  const stoppedAt = session.status === "stopped" || session.status === "cancelled" ? shown.findLastIndex(event => isNowAtStage(event.text)) : -1;
  // The same tool line twice in a row, or the same "tool isn't available" slip again in a step, is said once (G1204-74, G1204-69).
+ const lastNow = shown.findLastIndex(event => isNowAtStage(event.text));
+ // A "Now at <stage>" line reads "Now ..." only while it is the last one and the task is still at that stage; an older one, or one the task has moved on from (waiting at plan approval after "Now at UNDERSTAND"), reads "Started ...".
+ const pastStage = (event: StreamEvent, index: number): boolean => isNowAtStage(event.text) && index !== stoppedAt && (index !== lastNow || (stage !== undefined && stage !== "" && !event.text.trim().endsWith(" " + stage)));
  const once = withoutRepeatedTools(activity, failedOps, repos), quietContext = { critics, steers, retried, failedOps };
  const lines: Array<{ at: number; order: number; key: string; node: ReactNode; quiet: boolean; text: string | undefined }> = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} approvals={approvals} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
   ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [{ at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), quiet: isQuietActivity(entry.item, quietContext), text: "text" in entry.item ? entry.item.text : undefined, node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} times={once.times.get(activityKey(entry.item)) ?? 1} /> }]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  // "Rovara result: done" is said once in the open; a repeat of it goes behind the scenes with the rest.
@@ -303,7 +307,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
   };
  }, [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} />} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} taskHref={detailsHref} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  // A stopped task already says so in the notice at the top of the page: the dock does not say it a second time (it keeps the link to what the task made, when it made anything).

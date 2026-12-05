@@ -56,3 +56,8 @@ export function peopleFailure(error: unknown, kind: PeopleFailureKind): PeopleFa
  if (error.status === 409 && (kind === "write" || kind === "remove")) return out("Who is on this task changed. Check the list, then try again.");
  return out(FALLBACK[kind]);
 }
+
+/** Code answers 503 RUNTIME_UNAVAILABLE ("Task People is unavailable in this deployment") where nothing serves the people list yet: that is "not available", not a failure to read (G1204-128). */
+export const peopleNotServed = (error: unknown): boolean => error instanceof ApiError && error.status === 503 && error.code === "RUNTIME_UNAVAILABLE";
+/** What the panels say instead of a red error when the people list is not served: calm and neutral. */
+export const PEOPLE_SOLO_WORDS = "Only you are on this task. Sharing isn't available yet.";

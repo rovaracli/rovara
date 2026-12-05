@@ -1,5 +1,5 @@
 import type { ReadTask, Step, Tone } from "../api/work.js";
-import { sectionState, STEPS } from "../api/work.js";
+import { sectionState, STEPS, stepStatesFromRows, type TaskStepRow } from "../api/work.js";
 
 const WORDS: Record<Tone, string> = { wait: "needs you", run: "running", ok: "done", bad: "failed", idle: "waiting" };
 
@@ -7,9 +7,10 @@ const WORDS: Record<Tone, string> = { wait: "needs you", run: "running", ok: "do
  * The five steps of a task (Request, Spec, Build, Proof, Pull request): the "you are here" control. `onSelect` makes each step a button that shows that stage;
  * without it the steps are plain text. Only a served running step is marked with `aria-current="step"`, a ✓ only where the served stage and the fixed stage order prove a step finished and no served result in it failed (a failed one shows ✕, needs attention; see sectionState), and every step says its state in words, not only in colour.
  */
-export function StepRail({ tone, task, selected, onSelect, failed }: { step: Step; tone: Tone; task?: ReadTask | undefined; /** Sections whose served results include a failure (failedSections): not finished, they need attention. */ failed?: ReadonlySet<Step> | undefined; /** The step whose stage the pane shows, when it is not the current one. */ selected?: Step | undefined; onSelect?: ((step: Step) => void) | undefined }) {
+export function StepRail({ tone, task, selected, onSelect, failed, rows }: { /** The rows of "Where this task is": when given, each tab says what those rows say. */ rows?: readonly TaskStepRow[] | undefined; step: Step; tone: Tone; task?: ReadTask | undefined; /** Sections whose served results include a failure (failedSections): not finished, they need attention. */ failed?: ReadonlySet<Step> | undefined; /** The step whose stage the pane shows, when it is not the current one. */ selected?: Step | undefined; onSelect?: ((step: Step) => void) | undefined }) {
+ const fromRows = rows === undefined ? {} : stepStatesFromRows(rows);
  return <ol className="rv-step-rail" aria-label="Steps of this task">{STEPS.map(entry => {
-  const state = sectionState(task, entry.step, failed), words = state === "attention" ? "needs attention" : state === "done" ? "finished" : state === "current" ? "running" : state === "blocked" ? "blocked" : state === "waiting" ? "needs you" : entry.step === "request" ? "submitted" : "progress not confirmed";
+  const state = (entry.step === "closed" ? undefined : fromRows[entry.step]) ?? sectionState(task, entry.step, failed), words = state === "attention" ? "needs attention" : state === "done" ? "finished" : state === "current" ? "running" : state === "blocked" ? "blocked" : state === "waiting" ? "needs you" : entry.step === "request" ? "submitted" : "progress not confirmed";
   const content = <><span aria-hidden="true">{state === "attention" ? "✕\u00a0" : state === "done" ? "✓\u00a0" : state === "current" ? "●\u00a0" : state === "blocked" ? "!\u00a0" : ""}</span>{entry.label}<span className="rv-visually-hidden">, {words}</span></>;
   const className = `rv-step ${state === "done" ? "ok" : state === "current" ? tone : state === "blocked" || state === "attention" ? "bad" : ""}`;
   return <li key={entry.step} className={className} data-state={state} {...(selected === entry.step ? { "data-selected": "true" } : {})}>{onSelect === undefined

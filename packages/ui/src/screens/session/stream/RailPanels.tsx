@@ -5,9 +5,10 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
+import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
+import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
 import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
@@ -15,12 +16,15 @@ import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
-import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
 import { withoutRepeatedTools } from "./behind-scenes.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 import { stageWords } from "../../../api/learned.js";
-import { PlanSection, PlanSections } from "./PlanSections.js";
+import { PEOPLE_SOLO_WORDS, peopleNotServed } from "../people-failure.js";
+import { PlanSections } from "./PlanSections.js";
+import { PlanView } from "./PlanPanel.js";
+import { usePlanCommenter, type CommentDocument } from "../plan-comment.js";
 import { sectionsOfDraft } from "./plan-sections.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
@@ -35,38 +39,7 @@ function ReadFailed({ words, error, retry }: { words: string; error: unknown; re
  return <Alert color="red" variant="light" role="alert" p="xs"><Text size="sm">{words}</Text><Button variant="subtle" size="compact-xs" onClick={retry}>Try again</Button></Alert>;
 }
 
-/** One acceptance line. An empty condition leaves out the "When" prefix, so there is no stray "When , ". */
-export function criterionLine(when: string, then: string): string {
- const condition = when.trim();
- return condition === "" ? then : "When " + condition + ", " + then;
-}
-/**
- * The criteria to list under a claim's heading. A claim with no sub-claims is its own one criterion (Cloud serves it so), whose words are the heading's: it shows once, as the heading, not again as a bullet (G1204-72).
- * A criterion that repeats the heading is left out; the others stay.
- */
-export function ownCriteria(requirement: ReadPlan["requirements"][number]): ReadPlan["requirements"][number]["criteria"] {
- const same = (criterion: { when: string; then: string }): boolean => criterionLine(criterion.when, criterion.then).trim() === requirement.title.trim();
- return requirement.criteria.filter(criterion => !same(criterion));
-}
-const ITEM_WORDS = { todo: "Not started", running: "Working", done: "Done", blocked: "Blocked" } as const;
-function PlanBody({ plan, label = "Plan" }: { plan: ReadPlan; label?: string }) {
- return <Stack gap="sm">
-  <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? label : label + " v" + String(plan.version)}</Text>
-   {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}</Group>
-  {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
-  {plan.requirements.map(requirement => { const lines = ownCriteria(requirement); return <Stack key={requirement.id} gap={2}>
-   <Text size="sm" fw={500}><VisibleText text={requirement.title} /></Text>
-   {lines.length > 0 && <List size="xs" spacing={2}>{lines.map(criterion => <List.Item key={criterion.id}><VisibleText text={criterionLine(criterion.when, criterion.then)} /></List.Item>)}</List>}
-  </Stack>; })}
-  <PlanSection title="Files that change" items={plan.files ?? []} testId="plan-files" />
-  {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
-  <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />
-  <PlanSection title="Code it points to" items={plan.cited ?? []} testId="plan-cited" />
-  {plan.requirements.length === 0 && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
-  {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Plan items</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
-  {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
- </Stack>;
-}
+export { criterionLine, ownCriteria } from "./PlanPanel.js";
 /** The latest plan the agent drafted in its own words (its JSON, which the stream keeps behind "Show the plan as data"), for when no plan document is saved yet. */
 export function draftPlanOf(items: readonly SessionActivityItem[]): string | undefined {
  for (let index = items.length - 1; index >= 0; index -= 1) {
@@ -81,15 +54,15 @@ export function draftPlanOf(items: readonly SessionActivityItem[]): string | und
  * The plan, from the plan document the task page reads. With none saved yet it shows the design (the document a Full task has before its coding plan), else the agent's latest draft as readable sections
  * (its data stays behind "Show the plan as data"), or says which stage the task is at.
  */
-export function RailPlan({ taskId, stage, items = [] }: { taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[] }) {
- const read = useTaskPlan(taskId), missing = read.isError && notThere(read.error);
+export function RailPlan({ taskId, stage, items = [], canComment = false, taskHref = "" }: { taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[]; /** The person may comment (the session lists "comment" among their actions): each requirement gets a Comment action. */ canComment?: boolean; taskHref?: string }) {
+ const read = useTaskPlan(taskId), missing = read.isError && notThere(read.error), commenter = usePlanCommenter(taskId, "plan", taskHref);
  const design = useTaskDocument(missing ? taskId : undefined, "design");
  if (read.isPending) return <Loading label="Loading the plan" />;
  // The agent's draft of the coding plan is newer than a design that was already approved, so it wins there; a design still waiting for approval is what the person is deciding on.
  const draft = missing ? draftPlanOf(items) : undefined, sections = draft === undefined ? undefined : sectionsOfDraft(draft);
  const showDesign = missing && design.data !== undefined && !(design.data.approved === true && draft !== undefined);
  if (missing && !showDesign && design.fetchStatus !== "idle" && design.isPending) return <Loading label="Loading the design" />;
- if (showDesign && design.data !== undefined) return <Stack gap="xs"><Quiet>{design.data.approved === true ? "Rovara hasn't written the coding plan yet. This is the approved design." : "This is the design waiting for your approval. Rovara writes the coding plan from it."}</Quiet><PlanBody plan={design.data} label="Design" /></Stack>;
+ if (showDesign && design.data !== undefined) return <Stack gap="xs"><Quiet>{design.data.approved === true ? "Rovara hasn't written the coding plan yet. This is the approved design." : "This is the design waiting for your approval. Rovara writes the coding plan from it."}</Quiet><PlanView taskId={taskId} plan={design.data} label="Design" document="design" onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} /></Stack>;
  if (missing) {
   if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet>
    {sections !== undefined && <PlanSections data={sections} />}
@@ -97,7 +70,15 @@ export function RailPlan({ taskId, stage, items = [] }: { taskId: string; stage?
   return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. The task is at " + stageWords(stage).toLowerCase() + ". It appears once Rovara writes one."}</Quiet>;
  }
  if (read.isError) return <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;
- return <PlanBody plan={read.data} />;
+ return <PlanView taskId={taskId} plan={read.data} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} />;
+}
+
+/** The approved requirements or design of a Full task, read from the task's documents (the same read the approval card makes), each with its comment boxes. */
+export function RailDocument({ taskId, name, canComment = false, taskHref = "" }: { taskId: string; name: Exclude<CommentDocument, "plan">; canComment?: boolean; taskHref?: string }) {
+ const read = useTaskDocument(taskId, name), commenter = usePlanCommenter(taskId, name, taskHref), label = name === "design" ? "Design" : "Requirements";
+ if (read.isPending) return <Loading label={"Loading the " + label.toLowerCase()} />;
+ if (read.isError) return notThere(read.error) ? <Quiet>{"Rovara has not saved the " + label.toLowerCase() + " for this task."}</Quiet> : <ReadFailed words={"Rovara couldn't read the " + label.toLowerCase() + "."} error={read.error} retry={() => { void read.refetch(); }} />;
+ return <PlanView taskId={taskId} plan={read.data} label={label} document={name} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} />;
 }
 
 /** The files the task changed, once each and repo-relative, and the pull request's diff one press away. */
@@ -111,7 +92,7 @@ export function RailChanges({ session, task, activity }: { session: ReadSession;
    : <><Text size="sm" fw={600}>{files.length === 1 ? "1 file changed" : String(files.length) + " files changed"}</Text>
     <List listStyleType="none" spacing={4}>{files.map(file => <List.Item key={(file.repository ?? "") + ":" + file.path}>
      <Text size="sm" component="span"><VisibleText text={file.path} /></Text>
-     {file.added !== undefined && <Text size="xs" c="dimmed" component="span"> · {file.added} added, {file.removed ?? 0} removed</Text>}
+     {file.added !== undefined && <Text size="xs" component="span" data-testid="file-counts" aria-label={String(file.added) + " lines added, " + String(file.removed ?? 0) + " removed"}> · <Text component="span" size="xs" c="green.8">+{file.added}</Text> <Text component="span" size="xs" c="red.8">−{file.removed ?? 0}</Text></Text>}
      {several && file.repository !== undefined && <Text size="xs" c="dimmed" component="span"> · <VisibleText text={file.repository} /></Text>}
     </List.Item>)}</List></>}
   {pulls.length > 0 && <Group gap="xs" aria-label="Available pull request diffs">{pulls.flatMap(pull => pull.repository === undefined || pull.number === undefined ? [] : [{ repository: pull.repository, number: pull.number }]).map(pull =>
@@ -183,7 +164,8 @@ export function RailPeople({ session }: { session: ReadSession }) {
    <Text size="sm" component="span"><VisibleText text={person.name} />{person.you ? " (you)" : ""}</Text>
    <Text size="xs" c="dimmed" component="span"> · {person.role}{person.via === undefined ? "" : " · " + person.via}</Text>
   </List.Item>)}</List>
-  {list.isError && !notThere(list.error) && <ReadFailed words="Rovara couldn't read everyone on this task." error={list.error} retry={() => { void list.refetch(); }} />}
+  {list.isError && peopleNotServed(list.error) && <Quiet>{PEOPLE_SOLO_WORDS}</Quiet>}
+  {list.isError && !notThere(list.error) && !peopleNotServed(list.error) && <ReadFailed words="Rovara couldn't read everyone on this task." error={list.error} retry={() => { void list.refetch(); }} />}
  </Stack>;
 }
 
@@ -208,10 +190,10 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
       : item.role === "user"
       ? <Stack key={key} gap={2}><Text size="sm">Instructions given to the agent</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={plainAgentWords(item.text)} /></Text></DetailsToggle></Stack>
       : item.text === "" ? null : <Stack key={key} gap={2}>{messageParts(item.text).map((part, index) => part.kind === "prose"
-       ? <Text key={index} size="sm" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text>
+       ? <SafeMarkdown key={index} markdown={part.text} />
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>; }
      case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} times={once.times.get(key) ?? 1} />;
-     case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
+     case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">{TECHNICAL_NOTE}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
      default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;
     }

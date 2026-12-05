@@ -7,7 +7,7 @@ import { viewerTime } from "../../../design/viewer-time.js";
 import { isTechnicalNote, plainAgentWords, plainNote, promptWords, shownParts, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
-import { foldedText, TECHNICAL_DETAIL } from "./critic-text.js";
+import { foldedText, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
 import { metaHeader, metaLabel, type MetaItem } from "./meta-groups.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 
@@ -37,7 +37,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
    </li>;
   case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} stepFailed={stepFailed} times={times} /></li>;
   default: return item.kind === "note" && isTechnicalNote(item.text)
-   ? <li className={FOLD} data-kind="note" title={title}><details><summary>Technical note</summary><pre><VisibleText text={item.text} /></pre></details></li>
+   ? <li className={FOLD} data-kind="note" title={title}><details><summary>{TECHNICAL_NOTE}</summary><pre><VisibleText text={item.text} /></pre></details></li>
    : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.text} /></li>;
  }
 }
