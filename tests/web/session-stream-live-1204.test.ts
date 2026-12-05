@@ -27,14 +27,14 @@ const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try aga
 const line = (n: number, text: string) => ({ eventId: "evt_" + String(n).padStart(24, "a"), at: "2026-12-04T23:36:" + String(10 + n).padStart(2, "0") + ".000Z", type: "status", codeKind: "progress", text });
 
 /** Every read of `path` is the n-th (counting from 1): `hang(path, n)` never answers it, `fail(path, n)` answers 503. Time is the test's: each read takes a second. */
-type Script = { /** The server offers no live updates: its token route answers 404 (as it does on beta). */ off?: boolean; cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
+type Script = { /** The server offers no live updates: its token route answers 404 (as it does on beta). */ off?: boolean; cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; /** How long an answer takes, in ms (default 1000). */ delay?: (path: string, n: number, seconds: number) => number; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
 function open(script: Script) {
  vi.useFakeTimers();
  const began = Date.now(), counts: Record<string, number> = {}, seconds = () => (Date.now() - began) / 1000;
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!, n = counts[path] = (counts[path] ?? 0) + 1;
   if (script.hang?.(path, n, seconds()) === true) return never();
-  await wait(1000);
+  await wait(script.delay?.(path, n, seconds()) ?? 1000);
   if (script.fail?.(path, n, seconds()) === true) return down;
   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
@@ -99,24 +99,28 @@ it("new activity shows within 15 s, with the live connection up and silent", asy
 }, 60_000);
 
 it("a read of cards that never answers does not hold the page: the card still shows", async () => {
- // The second read of the cards (the first poll) never answers; the card appears at 25 s.
+ // The second read of the cards (the first poll) never answers; the card appears at 25 s. A refresh with cards on screen is asked again once it has been stuck for 60 s.
  const page = open({ cardAt: 25, hang: (path, n) => path === "/v1/app/decisions" && n === 2 });
  try {
-  expect(await page.until(approve, 90)).toBeDefined();
+  expect(await page.until(approve, 150)).toBeDefined();
  } finally { page.close(); }
-}, 60_000);
+}, 120_000);
 
 it("a read of the lines that never answers does not hold the page: new activity still shows", async () => {
  const page = open({ lines: seconds => (seconds < 25 ? [line(1, "Writing the first part")] : [line(1, "Writing the first part"), line(2, "Writing the second part")]), hang: (path, n) => path.endsWith("/events") && n === 3 });
  try {
-  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 90)).toBeDefined();
+  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 150)).toBeDefined();
  } finally { page.close(); }
 }, 60_000);
 
 it("a read of the task that never answers does not hold the page: the task's new title still shows", async () => {
  const page = open({ title: seconds => (seconds < 25 ? "Fix the refund job" : "Fix the refund job and its retries"), hang: (path, n) => path === "/v1/app/sessions/" + SESSION_FIXTURE_ID && n === 2 });
  try {
-  expect(await page.until(() => screen.queryAllByText("Fix the refund job and its retries").length > 0, 120)).toBeDefined();
+  // While the stuck read is out, what was read before stays on screen.
+  await page.until(() => page.seconds() >= 40, 60);
+  expect(screen.queryAllByText("Fix the refund job").length).toBeGreaterThan(0);
+  expect(screen.queryByTestId("session-loading")).toBeNull();
+  expect(await page.until(() => screen.queryAllByText("Fix the refund job and its retries").length > 0, 150)).toBeDefined();
  } finally { page.close(); }
 }, 60_000);
 
@@ -138,3 +142,36 @@ it("says it is reconnecting when asks for new lines keep failing after lines wer
   expect(screen.queryByText("Writing the first part")).not.toBeNull();
  } finally { page.close(); }
 }, 60_000);
+
+const SESSION_PATH = "/v1/app/sessions/" + SESSION_FIXTURE_ID;
+const loading = () => screen.queryByTestId("session-loading") !== null;
+
+it("a task read that takes 25 s still renders the page, and says it is slow after 8 s", async () => {
+ const page = open({ delay: path => (path === SESSION_PATH ? 25_000 : 1000) });
+ try {
+  expect(await page.until(() => screen.queryByTestId("session-loading-slow") !== null, 12)).toBeDefined();
+  expect(screen.queryByText("Still loading. This task is taking longer than usual to read.")).not.toBeNull();
+  expect(await page.until(() => screen.queryByTestId("session-dock") !== null, 60)).toBeDefined();
+  expect(loading()).toBe(false);
+  expect(screen.queryByTestId("session-loading-slow")).toBeNull();
+ } finally { page.close(); }
+}, 90_000);
+
+it("a first task read that never gets an answer within a minute is not restarted: its answer still renders the page", async () => {
+ const page = open({ delay: path => (path === SESSION_PATH ? 90_000 : 1000) });
+ try {
+  expect(await page.until(() => screen.queryByTestId("session-dock") !== null, 150)).toBeDefined();
+  expect(page.f.request.mock.calls.filter(call => String((call[0] as { path: string }).path).split("?", 1)[0] === SESSION_PATH).length).toBe(1);
+ } finally { page.close(); }
+}, 120_000);
+
+it("a card waiting for the task shows although the task's own read takes 30 s and its status is old", async () => {
+ // The first task read is quick (status running); every later one takes 30 s. The card appears at 25 s.
+ const page = open({ cardAt: 25, delay: (path, n) => (path === SESSION_PATH && n > 1 ? 30_000 : 1000) });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  expect(approve()).toBe(false);
+  expect(await page.until(approve, 60)).toBeDefined();
+  expect(page.seconds()).toBeLessThan(45);
+ } finally { page.close(); }
+}, 90_000);

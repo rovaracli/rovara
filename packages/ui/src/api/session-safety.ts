@@ -6,6 +6,7 @@ import { createApiClient, type SendResult } from "./client.js";
 import { tolerantReader } from "./tolerant-reader.js";
 import { allowPathKeys } from "./response-shape.js";
 import { ApiError } from "./errors.js";
+import { firstAnswer, type FirstAnswer } from "./first-answer.js";
 import { isCsrfFailure } from "../safe-action.js";
 import { useTaskActionVersion } from "./task-action.js";
 
@@ -27,15 +28,22 @@ function put(host: AppHost, key: string, value: unknown, required: boolean) {
 }
 allowPathKeys(AppMeResponseReaderSchema);
 const TolerantMe = tolerantReader(AppMeResponseReaderSchema);
-const identityReads = new WeakMap<AppHost, { at: number; read: Promise<SessionIdentity> }>();
-/** A check of who you are that has had no answer for this long is not joined by the next one (it may never answer); the next one starts, and the old one, if it ever answers, is refused as superseded. */
-export const IDENTITY_JOIN_MAX_MS = 15_000;
+const identityReads = new WeakMap<AppHost, { at: number; issue: number; reads: FirstAnswer<SessionIdentity> }>();
+/** Once who you are is known, a check that has had no answer for this long is asked again beside it (it may never answer); the old one is not cancelled, and whichever answers first is used. Before who you are is known nothing is ever restarted: the first check is allowed to finish, however slow. */
+export const IDENTITY_JOIN_MAX_MS = 60_000;
 export function readSessionIdentity(host: AppHost): Promise<SessionIdentity> {
- const pending = identityReads.get(host);if (pending !== undefined && Date.now() - pending.at < IDENTITY_JOIN_MAX_MS) return pending.read;
- const entry = { at: Date.now(), read: fetchIdentity(host).finally(() => { if (identityReads.get(host) === entry) identityReads.delete(host); }) };identityReads.set(host, entry);return entry.read;
+ const pending = identityReads.get(host);
+ if (pending !== undefined) {
+  if (store(host).identity === undefined || Date.now() - pending.at < IDENTITY_JOIN_MAX_MS) return pending.reads.promise;
+  pending.at = Date.now();pending.reads.add(fetchIdentity(host, pending.issue));return pending.reads.promise;
+ }
+ const issue = ++store(host).identityIssue, entry = { at: Date.now(), issue, reads: firstAnswer(fetchIdentity(host, issue)) };
+ identityReads.set(host, entry);
+ const clear = () => { if (identityReads.get(host) === entry) identityReads.delete(host); };
+ entry.reads.promise.then(clear, clear);return entry.reads.promise;
 }
-async function fetchIdentity(host: AppHost): Promise<SessionIdentity> {
- const state = store(host), issue = ++state.identityIssue;
+async function fetchIdentity(host: AppHost, issue: number): Promise<SessionIdentity> {
+ const state = store(host);
  try {
   const me = await createApiClient(host).get("/v1/app/me", TolerantMe, undefined, { retry: "never" });
   if (issue !== state.identityIssue) throw new ApiError(0, "IDENTITY_CHANGED", "Identity changed. Check this page again.");
