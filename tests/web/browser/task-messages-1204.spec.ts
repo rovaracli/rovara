@@ -16,7 +16,7 @@ async function shot(page: Page, name: string): Promise<void> {
 
 interface Sent { messageId: string; source: string; author: { developerId: string; name: string }; text: string; at: string; state: string; seenAt?: string }
 /** Makes the session read a running task whose Code lists `messages`, and takes the box's messages (kept in `sent`). */
-async function codeWithMessages(page: Page, options: { supported: boolean }): Promise<{ sent: Sent[]; posts: () => string[]; asked: () => string[]; stops: () => number }> {
+async function codeWithMessages(page: Page, options: { supported: boolean; canMessage?: boolean; stop?: boolean }): Promise<{ sent: Sent[]; posts: () => string[]; asked: () => string[]; stops: () => number }> {
   const sent: Sent[] = [], posts: string[] = [], asked: string[] = [];
   let stops = 0;
   await page.route(/\/sessions\/ses_[0-9a-z]{20}$/u, async (route) => {
@@ -24,9 +24,11 @@ async function codeWithMessages(page: Page, options: { supported: boolean }): Pr
     const response = await route.fetch(), body = await response.json() as { session: { status: string; step?: string; you: { owner: boolean; actions: string[] }; body: { kind: string; task: Record<string, unknown> } } };
     body.session.status = "running";
     body.session.step = "Coding";
-    body.session.you.actions = [...new Set([...body.session.you.actions, "stop"])];
+    // Code's per-viewer answers: Stop is in the session's actions only for who may stop it, and `canMessage` says who may write.
+    body.session.you.actions = options.stop === false ? body.session.you.actions.filter(action => action !== "stop") : [...new Set([...body.session.you.actions, "stop"])];
     body.session.body.task["status"] = "RUNNING";
     if (options.supported) body.session.body.task["messages"] = sent;
+    if (options.supported && options.canMessage !== undefined) body.session.body.task["canMessage"] = options.canMessage;
     await route.fulfill({ response, json: body });
   });
   await page.route(/\/sessions\/ses_[0-9a-z]{20}\/task-messages$/u, async (route) => {
@@ -61,7 +63,7 @@ test("no message box while this Code takes no messages", async ({ page }) => {
 });
 
 test("a message goes to Rovara, shows Sent and then Seen; Stop is separate and asks first", async ({ page }) => {
-  const code = await codeWithMessages(page, { supported: true });
+  const code = await codeWithMessages(page, { supported: true, canMessage: true });
   await openRunningTask(page, `Message during build ${String(Date.now())}`);
   const box = page.getByRole("form", { name: "Message Rovara" });
   await expect(box).toBeVisible();
@@ -73,7 +75,7 @@ test("a message goes to Rovara, shows Sent and then Seen; Stop is separate and a
   const stop = page.getByTestId("session-dock").getByRole("button", { name: /^Stop/u });
   await expect(stop).toBeVisible();
   await expect(box.getByRole("button", { name: /stop/iu })).toHaveCount(0);
-  await shot(page, "2-box-under-activity-stop-in-now-bar");
+  await shot(page, "owner-view");
 
   await box.getByPlaceholder("Tell Rovara something. It reads this at its next step.").fill("Use the new retry helper.");
   await expect(box.getByTestId("message-size")).toHaveText("25 / 2,000");
@@ -101,7 +103,7 @@ test("a message goes to Rovara, shows Sent and then Seen; Stop is separate and a
 });
 
 test("messages from Slack and Linear, and one that waits for the next step, read in the story", async ({ page }) => {
-  const code = await codeWithMessages(page, { supported: true });
+  const code = await codeWithMessages(page, { supported: true, canMessage: true });
   code.sent.push(
     { messageId: "msg_a", source: "slack", author: { developerId: "s", name: "Sam" }, text: "Please keep the old endpoint.", at: "2026-12-05T21:10:00.000Z", state: "seen", seenAt: "2026-12-05T21:14:00.000Z" },
     { messageId: "msg_b", source: "linear", author: { developerId: "l", name: "Eve" }, text: "Also update the docs.", at: "2026-12-05T21:11:00.000Z", state: "sent" },
@@ -113,4 +115,18 @@ test("messages from Slack and Linear, and one that waits for the next step, read
   await expect(activity.locator("li[data-kind='sent-message']", { hasText: "Also update the docs." }).getByTestId("message-source")).toContainText("from Linear");
   await expect(activity.locator("li[data-kind='sent-message']", { hasText: "Also update the docs." }).getByTestId("message-state")).toHaveText("Waiting: Rovara reads it at the next step");
   await shot(page, "6-sources-and-waiting");
+});
+
+test("a viewer reads the messages with no box and no Stop, and a quiet line says who can write", async ({ page }) => {
+  const code = await codeWithMessages(page, { supported: true, canMessage: false, stop: false });
+  code.sent.push({ messageId: "msg_v", source: "slack", author: { developerId: "s", name: "Sam" }, text: "Please keep the old endpoint.", at: "2026-12-05T21:10:00.000Z", state: "seen", seenAt: "2026-12-05T21:14:00.000Z" });
+  await openRunningTask(page, `Viewer ${String(Date.now())}`);
+  const activity = page.getByTestId("session-stream-log");
+  await expect(activity.locator("li[data-kind='sent-message']", { hasText: "Please keep the old endpoint." })).toBeVisible();
+  await expect(page.getByTestId("message-read-only")).toHaveText("Only the task owner and People owners can message Rovara.");
+  await expect(page.getByRole("form", { name: "Message Rovara" })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Tell Rovara something. It reads this at its next step.")).toHaveCount(0);
+  await expect(page.getByTestId("session-dock").getByRole("button", { name: /^Stop/u })).toHaveCount(0);
+  expect(code.asked()).toEqual([]);
+  await shot(page, "viewer-view");
 });
