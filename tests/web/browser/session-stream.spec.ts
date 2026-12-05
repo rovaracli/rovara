@@ -32,10 +32,9 @@ test("Start opens the session's live stream in this same tab", async ({ page }) 
   expect(await violations(tab)).toEqual([]);
   await tab.emulateMedia({ colorScheme: "dark" });
   expect(await violations(tab)).toEqual([]);
-  // Details is the full task page.
-  await tab.getByTestId("session-details-link").click();
-  await expect(tab.getByTestId("task-page")).toBeVisible();
-  await expect(tab).toHaveURL(/\?view=details$/u);
+  // The task has one page: the Now bar and the stage row are on it, and there is no link away to a second view.
+  await expect(tab.getByTestId("stage-row")).toBeVisible();
+  await expect(tab.getByTestId("session-details-link")).toHaveCount(0);
   await tab.close();
 });
 
@@ -112,11 +111,11 @@ test("the session page's right-hand list shows the task's real plan, changes, ch
   const stream = page.getByTestId("session-stream");
   await expect(stream).toBeVisible();
   const rail = page.getByRole("complementary", { name: "About this session" });
-  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Changes", /1 file changed/u], ["Checks", /2 recorded results/u], ["Pull request", /acme\/seller-intel #3/u], ["Activity", /Reported what the plan check found/u], ["People", /Owner/u]];
+  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Changes", /1 file changed/u], ["Proof", /2 recorded results/u], ["Pull request", /acme\/seller-intel #3/u], ["Activity", /Reported what the plan check found/u], ["People", /Owner/u]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [name, content] of panels) {
-      await rail.getByRole("button", { name, exact: true }).click();
+      await (name === "Activity" || name === "People" ? page.getByTestId("stage-row").getByRole("button", { name, exact: true }) : page.getByTestId("stage-row").getByRole("tab", { name: new RegExp("^" + name, "u") })).click();
       const panel = rail.getByRole("region", { name, exact: true });
       await expect(panel).toContainText(content);
       await expect(panel).not.toContainText("No plan yet");
@@ -128,7 +127,7 @@ test("the session page's right-hand list shows the task's real plan, changes, ch
       if (process.env.RAIL_SHOTS_DIR !== undefined) await page.screenshot({ path: `${process.env.RAIL_SHOTS_DIR}/${name.toLowerCase().replace(" ", "-")}-${scheme}.png`, fullPage: true });
     }
   }
-  await rail.getByRole("button", { name: "Activity", exact: true }).click();
+  await page.getByTestId("stage-row").getByRole("button", { name: "Activity", exact: true }).click();
   await rail.getByRole("region", { name: "Activity", exact: true }).getByRole("button", { name: "Details" }).first().click();
   await expect(rail.getByRole("region", { name: "Activity", exact: true })).toContainText("old words");
   info.annotations.push({ type: "note", description: "raw JSON only after Details" });

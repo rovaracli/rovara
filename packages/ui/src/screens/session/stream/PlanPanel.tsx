@@ -50,7 +50,7 @@ export function PlanBody({ plan, label = "Plan", document = "plan", comments = [
  const canComment = onComment !== undefined && !readOnly, count = commentCount(comments, document), others = otherChecks(plan);
  return <Stack gap="sm" data-testid={"plan-body-" + document}>
   <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? label : label + " v" + String(plan.version)}</Text>
-   {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}
+   {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"} style={{ color: "var(--rv-text)" }}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}
    {!readOnly && <Text size="xs" c="dimmed" data-testid="comment-count">{count === 0 ? "No comments" : count === 1 ? "1 comment" : String(count) + " comments"}</Text>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
   {canComment && <Text size="xs" c="dimmed" data-testid="comment-who-reads-panel">{COMMENTS_WHO_READS}</Text>}

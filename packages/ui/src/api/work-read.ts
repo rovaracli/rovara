@@ -260,7 +260,7 @@ const stageLine = (stage: string, quick: boolean): string | undefined => (quick 
 const SPEC_KINDS: ReadonlySet<string> = new Set(["approve_plan", "approve_requirements", "approve_design"]);
 export interface WorkRow {
  id: string; title: string; project: string; path: "Quick spec" | "Full spec" | undefined; step: Step; tone: Tone; group: Group;
- /** What the person is asked ("Approve spec", "Merge"); only on "Needs you" rows. */
+ /** What the person is asked ("Approve the plan", "Merge"); only on "Needs you" rows. */
  need: string | undefined; line: string; updatedAt: string; age: string; waitingSince: string; stale: boolean; minutes: number | undefined;
  decision: ReadDecision | undefined; task: ReadTask;
 }
@@ -282,7 +282,7 @@ const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.
 const MERGE_NEED = "Pull request open";
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
  const kind = decision.card.kind;
- if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick plan" : "Approve spec";
+ if (SPEC_KINDS.has(kind)) return path === "Quick spec" ? "Approve quick plan" : kind === "approve_requirements" ? "Approve the requirements" : kind === "approve_design" ? "Approve the design" : "Approve the plan";
  return ({ merge: MERGE_NEED, answer_question: "Question", choose_checks: "Check failed twice", approve_spend: "Spend request" } as Record<string, string>)[kind] ?? "Decide";
 }
 export { endedWords } from "./ended-words.js";

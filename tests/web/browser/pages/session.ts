@@ -67,16 +67,24 @@ export class SessionPage {
   decision(name = "Your decision"): Locator {
     return this.pane.getByRole("region", { name, exact: true });
   }
-  /** The live stream a session opens on; its Details link is the full task page. */
+  /** The task's one page (the live stream); its stage row opens each stage's work in the side panel. */
   get stream(): Locator { return this.page.getByTestId("session-stream"); }
-  /** From the live stream to the full task page (no change when already there). */
+  /** From the task's one page to the older details page, which stays reachable by its own address (`&legacy=1`) until it is removed (no change when already there). */
   async details(): Promise<void> {
     // Either view first: a task opened by its own id (no session) is already the task page.
     await expect(this.page.getByTestId("task-page").or(this.stream).first()).toBeVisible();
     if (await this.page.getByTestId("task-page").count() > 0) return;
-    await this.page.getByTestId("session-details-link").click();
+    const address = new URL(this.page.url());
+    await this.page.goto(address.pathname + "?view=details&legacy=1");
     await expect(this.page.getByTestId("task-page")).toBeVisible();
   }
+  /** The stage row under the Now bar, and one of its stages. */
+  get stageRow(): Locator { return this.page.getByTestId("stage-row"); }
+  stage(label: string): Locator { return this.stageRow.getByRole("tab", { name: new RegExp(`^${label}`, "u") }); }
+  /** The Now bar: the one current decision, or what Rovara is doing. */
+  get nowBar(): Locator { return this.page.getByTestId("session-dock"); }
+  /** The side panel the selected stage opens. */
+  get panel(): Locator { return this.page.getByRole("complementary", { name: "About this session" }); }
   /** Open the rebuilt page's disclosure before driving its existing controls. */
   async openSection(name: string): Promise<void> {
     await this.details();

@@ -82,7 +82,7 @@ test("two waiting tasks: 2nd in line says who is ahead, the project lists them i
   await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
   await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
   // Plan, Changes and Checks have nothing yet, like the pull request.
-  for (const name of ["Plan", "Changes", "Checks", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveClass(/rv-rail-unserved/u);
+  for (const name of ["Plan", "Changes", "Proof", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveAttribute("data-unserved", "");
   await shot(page, "4-task-page-queued");
   // The Work list says Queued with the time it queued, has its own tab, and the Running tab does not hold them.
   const work = new WorkPage(page);
@@ -168,7 +168,7 @@ test("a task stopped at the re-check says why, that nothing was spent, and Start
   await expect(page.getByText(/^Didn't start: the project's limit is now/u).first()).toBeVisible();
   await expect(stopped).toContainText("A project admin, or a company owner or admin, can raise the limit in Settings.");
   await expect(page.getByTestId("queue-settings-link")).toBeVisible();
-  for (const name of ["Plan", "Changes", "Checks", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveClass(/rv-rail-unserved/u);
+  for (const name of ["Plan", "Changes", "Proof", "Pull request"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveAttribute("data-unserved", "");
   await shot(page, "8-task-page-did-not-start");
   await page.getByTestId("queue-start-again").click();
   await expect(project.text).toHaveValue(title);

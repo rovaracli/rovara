@@ -1,9 +1,7 @@
 import type { SteerLookup } from "./steer-lines.js";
-import { ActionIcon, NavLink, Paper, Stack, Text } from "@mantine/core";
-import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, ListChecks, Pencil, Users, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import { VisibleText, visibleText } from "../../../design/VisibleText.js";
+import { Paper, Stack, Text } from "@mantine/core";
+import { type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router";
 import type { ReadSession } from "../SessionHeader.js";
 import { SESSION_TABS } from "../Workspace.js";
 import { DesignTab } from "../DesignTab.js";
@@ -13,6 +11,7 @@ import { readTask } from "../../../api/work.js";
 import type { ReadTask } from "../workspace-types.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { RailActivity, RailChanges, RailChecks, RailDocument, RailPeople, RailPlan } from "./RailPanels.js";
+import { STAGE_NOT_YET, STAGE_LABEL, type StageId, type StageState } from "./stages.js";
 
 type View = { session: ReadSession; task: ReadTask | undefined };
 type TabValue = (typeof SESSION_TABS)[number]["value"];
@@ -23,25 +22,22 @@ const served = (value: TabValue, view: View) => SESSION_TABS.find(tab => tab.val
  */
 const ENDED_WITHOUT_ANSWER = new Set(["stopped", "cancelled", "failed"]);
 const madeNothing = (view: View): boolean => view.task !== undefined && ENDED_WITHOUT_ANSWER.has(view.session.status) && !madeChangesProofOrPullRequest(view.task);
-const icons = { requirements: ListChecks, plan: FileText, design: Pencil, changes: Files, checks: CircleCheck, "pull-request": GitPullRequest, activity: Activity, people: Users } as const;
 /** A task that waits in its person's line (Code 1.21), or was stopped before it started, has made nothing: no plan, changes or checks, like no pull request. */
 const waitingInLine = (view: View): boolean => (view.session.status === "waiting" && view.task?.queue !== undefined) || view.task?.queueStopped !== undefined;
 /** Whether Code's workflow holds this document (a Full task keeps its requirements and design after they are approved). */
 const hasDocument = (view: View, name: "requirements" | "design"): boolean => view.task?.workflow?.artifacts.some(artifact => artifact.type === name) === true;
 const NOTHING_YET_WHILE_WAITING = "None yet. This task has not started.";
-const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 /**
- * What the session page keeps beside the stream, Cursor style: a short list (Plan, Changes, Checks, Pull request, Activity, People) whose items open their
- * panel next to the agent's work, and the full task page one link away. Plan, Checks and People read the same documents the full task page reads (the session read of a
- * task does not carry them); a part with nothing yet says so in its panel.
+ * The panels of the session page: the six stages of the stage row (Requirements and Design only on a Full task) and, beside the row, People and Activity. Each reads the same documents the task page reads (the session read of
+ * a task does not carry them); a part with nothing yet says so in its panel.
  */
 export const RAIL_PANELS = [
- { id: "requirements", label: "Requirements", served: (view: View) => hasDocument(view, "requirements"), empty: "", hiddenUntilServed: true },
- { id: "design", label: "Design", served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "", hiddenUntilServed: true },
+ { id: "requirements", label: "Requirements", served: (view: View) => hasDocument(view, "requirements"), empty: "" },
+ { id: "design", label: "Design", served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "" },
  { id: "plan", label: "Plan", served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
  { id: "changes", label: "Changes", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
- { id: "checks", label: "Checks", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "checks", label: "Proof", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
  { id: "pull-request", label: "Pull request", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
  { id: "activity", label: "Activity", served: () => true, empty: "" },
  { id: "people", label: "People", served: () => true, empty: "" },
@@ -56,37 +52,32 @@ export function useRailPanel(): [RailPanel | undefined, (next: RailPanel | undef
  return [open, set];
 }
 
-export function SessionRail({ session, task, activity, detailsHref, open, onOpen, steers }: { steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; detailsHref: string; open: RailPanel | undefined; onOpen: (panel: RailPanel | undefined) => void }) {
- const view = { session, task }, heading = useRef<HTMLHeadingElement>(null), last = useRef<RailPanel | undefined>(undefined);
- const panels = RAIL_PANELS.filter(panel => !("hiddenUntilServed" in panel) || panel.served(view));
- useEffect(() => {
-  if (open !== undefined) heading.current?.focus();
-  else if (last.current !== undefined) document.querySelector<HTMLElement>(`[data-rail-item="${last.current}"]`)?.focus();
-  last.current = open;
- }, [open]);
- const where = session.project === undefined || session.project === "" ? undefined : "On " + session.project;
- const current = panels.find(panel => panel.id === open);
- return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-open={current?.id}>
-  {where !== undefined && <p className="rv-rail-where" title={visibleText(where)}><VisibleText text={where} /></p>}
-  <ul className="rv-rail-list">
-   {panels.map(panel => {
-    const Icon = icons[panel.id], active = current?.id === panel.id;
-    return <li key={panel.id}><NavLink component="button" type="button" data-rail-item={panel.id} active={active} title={panel.label + (panel.served(view) ? "" : ", none")}
-     aria-expanded={active} aria-controls={active ? "rv-rail-panel" : undefined}
-     className={panel.served(view) ? "" : "rv-rail-unserved"} label={panel.label} leftSection={<Icon {...iconProps} />} {...(panel.served(view) ? {} : { rightSection: <Text size="xs" c="dimmed" data-testid="rail-none">none</Text> })}
-     onClick={() => onOpen(active ? undefined : panel.id)} /></li>;
-   })}
-   <li><NavLink component={Link} to={detailsHref} data-testid="session-details-link" label="Full task page" leftSection={<ArrowUpRight {...iconProps} />} /></li>
-  </ul>
-  {current !== undefined && <section className="rv-rail-panel" id="rv-rail-panel" aria-labelledby="rv-rail-panel-heading">
+/** What the open panel says in its head when the stage has a state worth saying (the row shows it as a mark). */
+const headWords = (id: RailPanel, state: StageState | undefined): string | undefined => state === undefined || state === "todo" ? undefined : state === "need" ? "Waiting for you" : state === "working" ? "In progress" : state === "failed" ? "Stopped" : id === "requirements" || id === "design" || id === "plan" ? "Approved" : "Done";
+
+/**
+ * The side panel (Batch 1204Y): what the selected stage made (its document, its changes, its proof, its pull request) next to the story. The stage row above picks the stage; the panel reads the same documents the task page
+ * reads (the session read of a task does not carry them). A stage with nothing yet says what will be there.
+ */
+export function StagePanel({ session, task, activity, taskHref, panel, state, steers }: { steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; taskHref: string; panel: RailPanel | undefined; /** The stage's state, for the head. */ state?: StageState | undefined }) {
+ const view = { session, task };
+ const current = RAIL_PANELS.find(candidate => candidate.id === panel);
+ if (current === undefined) return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-testid="stage-panel-loading"><div className="rv-rail-panel-body"><Text size="sm" c="dimmed" role="status">Opening the stage that matters now…</Text></div></Paper>;
+ const served = current.served(view), notYet = isStage(current.id) && !served && (current.id === "requirements" || current.id === "design") ? STAGE_NOT_YET[current.id] : undefined;
+ const empty = served ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : notYet ?? current.empty;
+ const head = headWords(current.id, state);
+ return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-open={current.id}>
+  <section className="rv-rail-panel" id="rv-rail-panel" aria-labelledby="rv-rail-panel-heading">
    <header>
-    <h2 id="rv-rail-panel-heading" ref={heading} tabIndex={-1}>{current.label}</h2>
-    <ActionIcon type="button" size="sm" variant="subtle" aria-label={"Close " + current.label} onClick={() => onOpen(undefined)}><X {...iconProps} /></ActionIcon>
+    <h2 id="rv-rail-panel-heading">{isStage(current.id) ? STAGE_LABEL[current.id] : current.label}</h2>
+    {head !== undefined && <span className="rv-rail-panel-state" data-state={state}>{head}</span>}
    </header>
-   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty, detailsHref)}</div>
-  </section>}
+   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, empty, taskHref)}</div>
+  </section>
  </Paper>;
 }
+/** Whether a panel is one of the six stages of the row (the other two, People and Activity, sit beside the row). */
+export const isStage = (id: RailPanel): id is StageId => id !== "activity" && id !== "people";
 
 function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, steers: SteerLookup | undefined, empty: string | undefined, taskHref: string): ReactNode {
  if (id === "activity") return <RailActivity activity={activity} steers={steers} />;

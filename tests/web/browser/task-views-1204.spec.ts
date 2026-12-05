@@ -53,7 +53,7 @@ test("each side panel tab and details section shows its own document, the plan s
   await page.reload();
   const url = page.url().split("#")[0]!;
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(name + ".png") });
-  const entry = (tab: string) => page.getByRole("button", { name: tab, exact: true }).or(page.getByRole("tab", { name: tab, exact: true })).or(page.getByRole("link", { name: tab, exact: true })).first();
+  const entry = (tab: string) => page.getByTestId("stage-row").getByRole("tab", { name: new RegExp("^" + tab, "u") });
 
   await entry("Requirements").click();
   const panel = page.locator(".rv-rail-panel");
@@ -96,7 +96,7 @@ test("each side panel tab and details section shows its own document, the plan s
   await panel.getByTestId("comment-who-reads").scrollIntoViewIfNeeded();
   await shot("panel-plan-comment-box");
 
-  await page.goto(url + "?view=details");
+  await page.goto(url + "?view=details&legacy=1");
   for (const [name, text, absent] of [["requirements", "it is tried again, up to three times", "src/retry.ts"], ["design", "The wait before each retry doubles", "it is tried again, up to three times"]] as const) {
     const section = page.getByTestId("section-" + name);
     await section.locator("summary").click();
@@ -107,7 +107,7 @@ test("each side panel tab and details section shows its own document, the plan s
   }
 });
 
-test("the approval card stays where it is while the activity above it grows (G1204-133)", async ({ page }, testInfo) => {
+test("the approval card stays where it is while the activity grows, and stays on screen while the page scrolls (G1204-133)", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const task = await setUp(page);
@@ -119,23 +119,23 @@ test("the approval card stays where it is while the activity above it grows (G12
   const approve = dock.getByRole("button", { name: /^Approve/u }).first();
   await expect(approve).toBeVisible();
   const before = await approve.boundingBox();
-  // Grow the activity above the dock the way a long run does.
+  // Grow the activity the way a long run does: the Now bar is above the story, so nothing that grows sits above it.
   await page.evaluate(() => {
-    const dockEl = document.querySelector("[data-testid='session-dock']")!;
+    const story = document.querySelector(".rv-stream-main")!;
     const filler = document.createElement("div");
     filler.style.height = "1400px";
     filler.setAttribute("data-testid", "test-filler");
-    dockEl.parentElement!.insertBefore(filler, dockEl);
+    story.insertBefore(filler, story.firstChild);
   });
   await page.waitForTimeout(300);
   const after = await approve.boundingBox();
   await page.screenshot({ path: testInfo.outputPath("card-after-growth.png") });
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
-  // Following the feed to its end (the page scrolls to the bottom) does not move it either.
-  await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); });
+  // Following the feed to its end (the page scrolls to the bottom) does not take the buttons off the screen: the bar stays at the top.
+  await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const element of document.querySelectorAll("main, [data-scroll]")) element.scrollTop = element.scrollHeight; });
   await page.waitForTimeout(300);
-  const end = await approve.boundingBox();
-  expect(Math.abs(end!.y - before!.y)).toBeLessThanOrEqual(1);
+  await expect(approve).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("stage-row")).toBeInViewport({ ratio: 1 });
 });
 
 test("the start box stays where it is while the options and the estimate open (G1204-119)", async ({ page }, testInfo) => {

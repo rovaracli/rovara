@@ -93,7 +93,7 @@ async function mount(t: CodeTask, withoutSession = false) {
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
  });
  const leaf = appRoutes(nav.features).find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + (withoutSession ? t.taskId : SESSION_FIXTURE_ID + "?view=details")] });
+ const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + (withoutSession ? t.taskId : SESSION_FIXTURE_ID + "?view=details&legacy=1")] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  await screen.findByTestId("session-title", {}, { timeout: 15_000 });

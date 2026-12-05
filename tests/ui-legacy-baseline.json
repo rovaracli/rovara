@@ -1013,7 +1013,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/session/stream/SessionStreamScreen.tsx": {
-      "rvClassNames": 25,
+      "rvClassNames": 19,
       "cssImports": 3
     },
     "packages/ui/src/screens/session/stream/StreamActivity.tsx": {

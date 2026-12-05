@@ -80,7 +80,7 @@ test("the design card shows the design, Open the details opens it beside the car
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   const rail = page.getByRole("complementary", { name: "About this session" });
-  await rail.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByTestId("stage-row").getByRole("tab", { name: /^Plan/u }).click();
   const panel = rail.getByRole("region", { name: "Plan", exact: true });
   await expect(panel).toContainText("design waiting for your approval");
   await expect(panel).toContainText("Not changing");

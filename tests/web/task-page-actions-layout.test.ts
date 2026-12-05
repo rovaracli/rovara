@@ -49,7 +49,7 @@ function mount(actions: readonly SessionAction[] = ["watch", "stop", "close", "s
   return failure(404);
  });
  const routes = appRoutes(navFixture().features), app = routes.find(route => route.path === "/app")!, leaf = live ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION + "?view=details"] });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION + "?view=details&legacy=1"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  const writes = () => f.request.mock.calls.map(([r]) => r).filter(r => r.method !== "GET" && !r.path.endsWith("/presence"));
  return { writes, change(value: typeof changed) { changed = value; }, close() { ui.unmount();router.dispose();query.clear(); } };
@@ -235,7 +235,7 @@ for (const live of [false, true]) it(`the skip-design-review confirmation (${liv
   return failure(404);
  });
  const routes = appRoutes(navFixture().features), app = routes.find(route => route.path === "/app")!, leaf = live ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION + "?view=details"] });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: live ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [(live ? "/s/" : "/app/sessions/") + SESSION + "?view=details&legacy=1"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  try {
   const region = await screen.findByRole("region", { name: "Design review actions" });

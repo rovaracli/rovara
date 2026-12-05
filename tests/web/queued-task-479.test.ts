@@ -133,12 +133,12 @@ it("says why a queued task was stopped before it started, and that a task starte
  // Start again opens the project's start box with the task's text.
  expect(within(notice).getByRole("link", { name: "Start again" }).getAttribute("href")).toMatch(/^\/app\/projects\/[^?]+\?text=/u);
  expect(screen.queryByTestId("task-queued")).toBeNull();
- // The header says it did not start, not that it was stopped; nothing was made, so no link to changes, proof or a pull request, and the rail's plan, changes and checks have nothing.
+ // The header says it did not start, not that it was stopped; nothing was made, so no link to changes, proof or a pull request, and the stage row's plan, changes and proof have nothing.
  expect(screen.getByTestId("session-status").textContent).toContain("Didn't start");
  expect(screen.queryByRole("link", { name: "See the changes, proof and pull request" })).toBeNull();
  expect(notice.textContent).toContain("A project admin, or a company owner or admin, can raise the limit in Settings.");
- const rail = screen.getByLabelText("About this session");
- for (const name of ["plan", "changes", "checks", "pull-request"]) expect([name, rail.querySelector(`[data-rail-item="${name}"]`)!.className.includes("rv-rail-unserved")]).toEqual([name, true]);
+ const row = screen.getByTestId("stage-row");
+ for (const name of ["plan", "changes", "checks", "pull-request"]) expect([name, row.querySelector(`[data-rail-item="${name}"]`)!.hasAttribute("data-unserved")]).toEqual([name, true]);
  stopped.close();
  const started = mount(workspaceFixture({ status: "running" }, { status: "RUNNING", queuedStart: { queuedAt: "2026-12-03T10:00:00.000Z" } }));
  expect((await screen.findByTestId("task-queued-started")).textContent).toBe("Your queued task started. It waited in line for a free place.");

@@ -180,7 +180,7 @@ for (const path of ["/s/" + id, "/app/sessions/" + id]) for (const retryOffered 
  });
  const routes = appRoutes(nav.features), app = routes.find(route => route.path === "/app")!, shared = path.startsWith("/s/");
  const leaf = shared ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: shared ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [path + "?view=details"] }), query = createQueryClient();query.setQueryData(["nav"], nav);
+ const router = createMemoryRouter([{ path: shared ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [path + "?view=details&legacy=1"] }), query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
  try {
   if (!retryOffered) {

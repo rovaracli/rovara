@@ -39,16 +39,18 @@ function mount(path = "/app/inbox", initial: Record<string, ApiResponse> = {}) {
  return { ...f, ...view, query, replies, where, close() { view.unmount();query.clear(); } };
 }
 
-it("Inbox shows served needs-you tasks separately from waiting, and preview navigation sends no writes", async () => {
+it("Inbox shows served needs-you tasks separately from waiting, and opening a row's preview sends no write", async () => {
  const f = mount();
  const attention = await screen.findByRole("region", { name: "Inbox attention" });
  await within(attention).findByRole("button", { name: /Add a retry to the billing webhook/u });
  expect(within(attention).queryByRole("button", { name: /Document the router fallbacks/u })).toBeNull();
  fireEvent.click(within(attention).getByRole("button", { name: /Add a retry to the billing webhook/u }));
  const detail = await screen.findByRole("region", { name: "Inbox preview" });
+ // The preview is the decision itself (Batch 1204Y): its question, and its own buttons, so it can be decided here.
+ await within(detail).findByTestId("inbox-decision");
  expect(detail.textContent).toContain(CARDS[0]!.question);
  expect(within(detail).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
- expect(within(detail).queryByRole("button", { name: "Approve plan v1" })).toBeNull();
+ expect(within(detail).getByRole("button", { name: /^Approve/u })).toBeTruthy();
  expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
  fireEvent.click(screen.getByRole("button", { name: "Back to Inbox" }));
  expect(document.activeElement?.textContent).toContain("Add a retry");f.close();
@@ -202,7 +204,7 @@ it("Work composes a shared selectable table and current status without claiming 
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { f.close(); }
 });
-it("Inbox table J/K selects the matching preview and never exposes a send", async () => {
+it("Inbox table J/K selects the matching preview, and a send waits for a press", async () => {
  const f = mount();
  try {
   const table = await screen.findByRole("table", { name: "Attention items" });
@@ -218,7 +220,7 @@ it("Inbox table J/K selects the matching preview and never exposes a send", asyn
   expect(rows[0]!.getAttribute("aria-current")).toBe("true");
   const preview = screen.getByRole("region", { name: "Inbox preview" });
   expect(within(preview).getByRole("img", { name: "Needs you" })).toBeTruthy();
-  expect(within(preview).getAllByRole("button")).toHaveLength(1);
+  await within(preview).findByTestId("inbox-decision");
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { f.close(); }
 });
