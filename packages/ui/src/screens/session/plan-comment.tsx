@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "../../api/client.js";
 import { ApiError } from "../../api/errors.js";
@@ -34,13 +35,16 @@ export function usePlanCommenter(taskId: string | undefined, document: CommentDo
   if (result.kind !== "done") throw new ApiError(409, "PENDING", "Your comment is waiting for confirmation.");
   await query.invalidateQueries({ queryKey: ["work", "comments", taskId] });
  };
- // A comment is one line that can be sent again, so a Check that reads the task's comments again settles an unconfirmed press (the saved record is released); the person sees the comments as they are and can write it again.
+ // A comment is one line that can be sent again, so a read of the task's comments that succeeds settles an unconfirmed press (the saved record is released) and the person sees the comments as they are. Check does it on
+ // demand; it also happens once by itself when the panel opens, so a record left by an older version (a comment refused plainly used to be kept as "unknown" for good) never greets a person who did nothing.
  const settle = async () => {
   if (taskId === undefined) return;
-  const settled = await action.check(() => work.comments(taskId), () => true);
+  const released = await action.release(() => work.comments(taskId));
   await query.invalidateQueries({ queryKey: ["work", "comments", taskId] });
-  if (!settled) throw new ApiError(0, "CHECK_NOT_SETTLED", "Couldn't check this task's comments.");
+  if (!released) throw new ApiError(0, "CHECK_NOT_SETTLED", "Couldn't check this task's comments.");
  };
+ const stale = action.unconfirmed ? action.recovery.entry?.requestId : undefined;
+ useEffect(() => { if (stale !== undefined) void settle().catch(() => undefined); }, [stale, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
  const notice = taskId === undefined ? null : <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={taskHref} check={settle} />;
  return { comment, notice };
 }

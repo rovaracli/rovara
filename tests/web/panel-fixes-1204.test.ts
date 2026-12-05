@@ -30,7 +30,7 @@ const DESIGN = { version: 1, approved: true, summary: { headline: "Retry with a 
 const planV1 = { version: 1, versions: [1, 2], approved: false, summary: { headline: "Retry failed payments", checks: [] }, requirements: [{ id: "1", title: "Payments are retried", criteria: [{ id: "1", when: "", then: "Payments are retried", taskIds: [] }] }, { id: "2", title: "A payment is never charged twice", criteria: [{ id: "2", when: "", then: "A payment is never charged twice", taskIds: [] }] }], tasks: [], questions: [] };
 const planV2 = { version: 2, versions: [1, 2], approved: false, summary: { headline: "Retry failed payments", checks: ["Unit tests"] }, requirements: [{ id: "1", title: "Payments that time out are retried", criteria: [{ id: "1", when: "", then: "Payments that time out are retried", taskIds: [] }] }, { id: "3", title: "Retries stop after three tries", criteria: [{ id: "3", when: "", then: "Retries stop after three tries", taskIds: [] }] }], tasks: [], questions: [], steps: [{ title: "Add the retry loop", description: "Wrap the charge call." }, { title: "Add a test" }], checkPlan: [{ id: "c1", label: "Unit tests", does: "runs npx vitest run", direction: "should fail now and pass after the change", builtin: false, claims: ["3"], other: [] }, { id: "c2", label: "Repo lint", claims: [], other: ["Not changing 1"] }] };
 
-function mountRail(options: { artifacts?: string[]; plan?: unknown; actions?: string[]; post?: () => ApiResponse | Promise<ApiResponse> } = {}) {
+function mountRail(options: { artifacts?: string[]; plan?: unknown; actions?: string[]; post?: () => ApiResponse | Promise<ApiResponse>; storage?: ReadonlyMap<string, string> } = {}) {
  const live = workspaceFixture({ status: "running", step: "Building" }, { workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state: "RUNNING", artifacts: art(...(options.artifacts ?? ["requirements", "design", "plan"])) } });
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!, version = new URLSearchParams(r.path.split("?")[1] ?? "").get("version");
@@ -47,6 +47,7 @@ function mountRail(options: { artifacts?: string[]; plan?: unknown; actions?: st
   if (path.endsWith("/evidence")) return { status: 200, body: { items: [] } };
   return { status: 200, body: { session: options.actions === undefined ? live : { ...live, you: { ...live.you, actions: options.actions } } } };
  });
+ for (const [key, value] of options.storage ?? []) f.storage.set(key, value);
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
@@ -81,19 +82,19 @@ describe("G1204-187 a document panel read never says it could not confirm", () =
   await sendComment(design);
   await waitFor(() => expect(within(design).getByTestId("criterion-comment-unavailable")).toBeTruthy());
   expect(design.textContent).not.toContain(NOT_CONFIRMED);
-  expect(Object.keys(localStorage).filter(key => key.endsWith(":request") && key.includes("comment"))).toEqual([]);
+  expect([...f.storage].filter(([key, value]) => key.includes("plan-comment") && key.endsWith(":request") && value !== "null")).toEqual([]);
   const requirements = await open("Requirements");
   await waitFor(() => expect(within(requirements).getByRole("button", { name: /^Comment on 1/u })).toBeTruthy());
   expect(requirements.textContent).not.toContain(NOT_CONFIRMED);
   f.close();
  });
- it("a comment whose answer never arrived still says it was not confirmed, and Check settles it once the comments are read", async () => {
+ it("a comment whose answer never arrived is settled by reading the comments again, and leaves no saved record", async () => {
   const f = mountRail({ post: () => ({ status: 503, body: { error: { code: "UNAVAILABLE", message: "Try again." } } }) });
   const design = await open("Design");
   await sendComment(design);
-  await waitFor(() => expect(design.textContent).toContain(NOT_CONFIRMED));
-  fireEvent.click(within(design).getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(within(design).getByTestId("comment-error")).toBeTruthy());
   await waitFor(() => expect(design.textContent).not.toContain(NOT_CONFIRMED));
+  expect([...f.storage].filter(([key, value]) => key.includes("plan-comment") && key.endsWith(":request") && value !== "null")).toEqual([]);
   f.close();
  });
 });

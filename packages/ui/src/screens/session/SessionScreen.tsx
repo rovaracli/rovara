@@ -17,7 +17,7 @@ import { useDecisions } from "../../api/decisions.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "./SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "./TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./stream/made-anything.js";
-import { readTask, taskMerged, useTaskPlan, useWorkTasks, workRow, type WorkRow } from "../../api/work.js";
+import { readTask, taskMerged, useTaskPlan, useWorkApi, useWorkTasks, workRow, type WorkRow } from "../../api/work.js";
 import { type PlanChangeFrameFacts } from "./PlanChangeFrame.js";
 import { paths } from "../../paths.js";
 import { ApiError } from "../../api/errors.js";
@@ -127,7 +127,9 @@ function TaskPageContents() {
   const shown = session ?? kept, fromSession = shown?.body.kind === "task" ? readTask(shown.body.task) : undefined;
   return fromSession === undefined ? listed : { ...fromSession, sessionId };
  }, [session, kept, listed, sessionId]);
- const planComment = useTaskAction(host, "plan-comment:" + (task?.taskId ?? id));
+ const planComment = useTaskAction(host, "plan-comment:" + (task?.taskId ?? id)), workApi = useWorkApi(), staleComment = planComment.unconfirmed ? planComment.recovery.entry?.requestId : undefined, commentsOf = task?.taskId;
+ // A comment left unconfirmed (by an older version, or a refusal it kept) is released by one read of the comments: a comment is harmless to send again, and nobody who did nothing should be greeted by it.
+ useEffect(() => { if (staleComment !== undefined && commentsOf !== undefined) void planComment.release(() => workApi.comments(commentsOf)).catch(() => undefined); }, [staleComment, commentsOf]); // eslint-disable-line react-hooks/exhaustive-deps
  const pendingCard = task === undefined ? undefined : decisions.isError || decisions.failureCount > 0 ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const row: WorkRow | undefined = useMemo(() => (task === undefined ? undefined : workRow(task, pendingCard, new Date())), [task, pendingCard]);
  const { task: designTask, key: designKey, design } = useTaskDesign(session, row?.id);
@@ -222,7 +224,7 @@ function TaskPageContents() {
   if (result.kind !== "done") throw new ApiError(409, "PENDING", "Your comment is waiting for confirmation.");
   await query.invalidateQueries({ queryKey: ["work", "comments", row.id] });
  };
- const controls = <div className="rv-task-controls"><TaskActionNotice key={planComment.pendingKey} pending={planComment.unconfirmed} recovery={planComment.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId ?? id)} check={() => sessionId === undefined ? query.invalidateQueries({ queryKey: ["work"] }) : api.read(sessionId)} />
+ const controls = <div className="rv-task-controls"><TaskActionNotice key={planComment.pendingKey} pending={planComment.unconfirmed} recovery={planComment.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId ?? id)} check={async () => { if (row !== undefined && !(await planComment.release(() => workApi.comments(row.id)))) throw new ApiError(0, "CHECK_NOT_SETTLED", "Couldn't check this task's comments."); }} />
   {row !== undefined && <TaskActions taskId={row.id} sessionId={sessionId} canContinue={row.step !== "merged" && row.step !== "closed"} task={row.task} showNote={sessionId === undefined && row.group !== "done"} />}
   {session !== undefined && sessionId !== undefined && <SessionControls key={sessionId} id={sessionId} agent={agent} actions={session.you.actions} following={session.you.following} where={session.where} status={session.status} makeAgent responsive ask={ASK_ON_HOSTED && session.you.live?.ask === true} share={{ orgName }} onPeopleShare={() => { setShareRequest(count => count + 1); }} onChanged={() => query.invalidateQueries({ queryKey: ["live"] })} />}
   {row !== undefined && session === undefined && <TaskAnswers taskId={row.id} project={row.project} title={row.title} />}

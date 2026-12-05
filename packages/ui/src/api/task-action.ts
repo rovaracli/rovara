@@ -177,6 +177,20 @@ export function useTaskAction(host: AppHost, subject: string, enabled = true) {
    if (current.kind !== "pending" || current.entry.requestId !== pending.entry.requestId || current.entry.startedAt !== pending.entry.startedAt) return false;
    records.clearPending(saved.scope, current.entry.requestId, current.entry.startedAt);return true;
   },
+  /**
+   * For an action that is harmless to send again (a comment): a read that succeeded settles an unconfirmed press, so the saved record is released and the person can write it again. It does not depend on the task-read
+   * fence (a record left by an older version, or by a refusal this version now recognises, must not stay for good). A failed read releases nothing. Returns whether the record was released.
+   */
+  async release(read: () => Promise<unknown>): Promise<boolean> {
+   if (saved.scope === undefined || identity.data === undefined) return false;
+   const records = taskActionRecords(host), pending = records.readPendingNow(saved.scope);
+   if (pending.kind !== "pending") return false;
+   await read();
+   assertSessionIdentity(host, identity.data);
+   const current = records.readPendingNow(saved.scope);
+   if (current.kind !== "pending" || current.entry.requestId !== pending.entry.requestId || current.entry.startedAt !== pending.entry.startedAt) return false;
+   records.clearPending(saved.scope, current.entry.requestId, current.entry.startedAt);return true;
+  },
   async run<T>(action: string, body: Record<string, unknown> & { requestId: string }, send: (body: Record<string, unknown> & { requestId: string }) => Promise<T>, check?: () => Promise<void>): Promise<T> {
    if (identity.data === undefined || saved.scope === undefined || saved.request !== undefined || saved.storageError !== undefined) throw new ApiError(0, "READ_REQUIRED", "Check this task before changing it.");
    await readSessionIdentity(host);assertSessionIdentity(host, identity.data);await check?.();
