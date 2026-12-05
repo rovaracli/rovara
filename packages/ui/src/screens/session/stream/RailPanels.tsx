@@ -63,7 +63,7 @@ export function designKeptOldLine(items: readonly SessionActivityItem[]): string
  * The plan, from the plan document the task page reads. With none saved yet it shows the design (the document a Full task has before its coding plan), else the agent's latest draft as readable sections
  * (its data stays behind "Show the plan as data"), or says which stage the task is at.
  */
-export function RailPlan({ taskId, stage, items = [], canComment = false, taskHref = "" }: { taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[]; /** The person may comment (the session lists "comment" among their actions): each requirement gets a Comment action. */ canComment?: boolean; taskHref?: string }) {
+export function RailPlan({ taskId, stage, items = [], canComment = false, taskHref = "", waiting }: { waiting?: boolean | undefined; taskId: string; stage?: string | undefined; items?: readonly SessionActivityItem[]; /** The person may comment (the session lists "comment" among their actions): each requirement gets a Comment action. */ canComment?: boolean; taskHref?: string }) {
  const read = useTaskPlan(taskId), missing = read.isError && notThere(read.error), commenter = usePlanCommenter(taskId, "plan", taskHref);
  const design = useTaskDocument(missing ? taskId : undefined, "design");
  if (read.isPending) return <Loading label="Loading the plan" />;
@@ -71,7 +71,7 @@ export function RailPlan({ taskId, stage, items = [], canComment = false, taskHr
  const draft = missing ? draftPlanOf(items) : undefined, sections = draft === undefined ? undefined : sectionsOfDraft(draft);
  const showDesign = missing && design.data !== undefined && !(design.data.approved === true && draft !== undefined);
  if (missing && !showDesign && design.fetchStatus !== "idle" && design.isPending) return <Loading label="Loading the design" />;
- if (showDesign && design.data !== undefined) return <Stack gap="xs"><Quiet>{design.data.approved === true ? "Rovara hasn't written the coding plan yet. This is the approved design." : "This is the design waiting for your approval. Rovara writes the coding plan from it."}</Quiet><PlanView taskId={taskId} plan={design.data} label="Design" document="design" onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} keptOldLine={designKeptOldLine(items)} /></Stack>;
+ if (showDesign && design.data !== undefined) return <Stack gap="xs"><Quiet>{design.data.approved === true ? "Rovara hasn't written the coding plan yet. This is the approved design." : "This is the design waiting for your approval. Rovara writes the coding plan from it."}</Quiet><PlanView taskId={taskId} plan={design.data} label="Design" document="design" onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} keptOldLine={designKeptOldLine(items)} waiting={waiting} /></Stack>;
  if (missing) {
   if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet>
    {sections !== undefined && <PlanSections data={sections} />}
@@ -79,15 +79,15 @@ export function RailPlan({ taskId, stage, items = [], canComment = false, taskHr
   return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. The task is at " + stageWords(stage).toLowerCase() + ". It appears once Rovara writes one."}</Quiet>;
  }
  if (read.isError) return <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;
- return <PlanView taskId={taskId} plan={read.data} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} />;
+ return <PlanView taskId={taskId} plan={read.data} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} waiting={waiting} />;
 }
 
 /** The approved requirements or design of a Full task, read from the task's documents (the same read the approval card makes), each with its comment boxes. */
-export function RailDocument({ taskId, name, canComment = false, taskHref = "", items = [] }: { taskId: string; name: Exclude<CommentDocument, "plan">; canComment?: boolean; taskHref?: string; /** The session's activity, which says when a design was kept in the older form. */ items?: readonly SessionActivityItem[] }) {
+export function RailDocument({ taskId, name, canComment = false, taskHref = "", items = [], waiting }: { waiting?: boolean | undefined; taskId: string; name: Exclude<CommentDocument, "plan">; canComment?: boolean; taskHref?: string; /** The session's activity, which says when a design was kept in the older form. */ items?: readonly SessionActivityItem[] }) {
  const read = useTaskDocument(taskId, name), commenter = usePlanCommenter(taskId, name, taskHref), label = name === "design" ? "Design" : "Requirements";
  if (read.isPending) return <Loading label={"Loading the " + label.toLowerCase()} />;
  if (read.isError) return notThere(read.error) ? <Quiet>{"Rovara has not saved the " + label.toLowerCase() + " for this task."}</Quiet> : <ReadFailed words={"Rovara couldn't read the " + label.toLowerCase() + "."} error={read.error} retry={() => { void read.refetch(); }} />;
- return <PlanView taskId={taskId} plan={read.data} label={label} document={name} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} keptOldLine={name === "design" ? designKeptOldLine(items) : undefined} />;
+ return <PlanView taskId={taskId} plan={read.data} label={label} document={name} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} keptOldLine={name === "design" ? designKeptOldLine(items) : undefined} waiting={waiting} />;
 }
 
 /** The files the task changed, once each and repo-relative, and the pull request's diff one press away. */

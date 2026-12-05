@@ -1,17 +1,34 @@
 import { useEffect, useRef, useState } from "react";
+import { Text } from "@mantine/core";
 import { PlanCriterionCommentAvailabilityView } from "./PlanCriterionCommentAvailabilityView.js";
 import { ApiError } from "../../api/errors.js";
 import type { ReadComment, ReadCriterion, ReadQuestion } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
-import { COMMENTS_WHO_READS } from "./plan-comment.js";
+import { COMMENT_KIND_WORDS, commentHeader, handledWords, useCommentScope } from "./plan-comment.js";
 
 const COMMENT_MAX = 2000;
 
-/** One comment of a thread; a reply sits under the comment it answers. */
+/**
+ * One comment of a thread; a reply sits under the comment it answers. Under the text: who reads it (the kind Code decided: a review Rovara reads on Request changes, or a note for people), the version it is on when that is
+ * not the current one, and what Rovara did with it in the next version. The owner and People members can Resolve or Unresolve it.
+ */
 function CommentLine({ comment, reply, onReply }: { comment: ReadComment; reply: boolean; onReply?: (() => void) | undefined }) {
+ const { standing, resolve } = useCommentScope(), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string>();
+ const canResolve = resolve !== undefined && standing.mayResolve && comment.handled === undefined;
+ async function toggle() {
+  if (resolve === undefined || busy) return;
+  setBusy(true);setFailed(undefined);
+  try { await resolve(comment.commentId, !comment.resolved); }
+  catch (failure) { setFailed(failure instanceof Error && failure.message !== "" ? failure.message : "Couldn't change this comment. Try again."); }
+  finally { setBusy(false); }
+ }
+ const older = comment.version !== undefined && standing.version !== undefined && comment.version !== standing.version;
  return <span className={`rv-criterion-comment${reply ? " reply" : ""}`} data-comment={comment.commentId}>
-  <span className="rv-muted rv-criterion-note">{comment.author}: "<VisibleText text={comment.text} />"{comment.resolved ? " · resolved" : ""}{onReply !== undefined && !comment.resolved && <> <Button variant="quiet" className="rv-criterion-reply" aria-label={visibleText("Reply to " + comment.author)} onClick={onReply}>Reply</Button></>}</span>
+  <span className="rv-muted rv-criterion-note">{comment.author}: "<VisibleText text={comment.text} />"{comment.resolved ? " · resolved" : ""}{onReply !== undefined && !comment.resolved && <> <Button variant="quiet" className="rv-criterion-reply" aria-label={visibleText("Reply to " + comment.author)} onClick={onReply}>Reply</Button></>}{canResolve && <> <Button variant="quiet" busy={busy} aria-label={visibleText((comment.resolved ? "Unresolve " : "Resolve ") + "the comment by " + comment.author)} onClick={() => { void toggle(); }}>{comment.resolved ? "Unresolve" : "Resolve"}</Button></>}</span>
+  {comment.kind !== undefined && <Text component="span" size="xs" c="dimmed" display="block" data-testid="comment-kind" data-kind={comment.kind}>{COMMENT_KIND_WORDS[comment.kind]}{older && comment.version !== undefined ? " · on v" + String(comment.version) : ""}</Text>}
+  {comment.handled !== undefined && <Text component="span" size="xs" display="block" data-testid="comment-handled" data-outcome={comment.handled.outcome}><b>Rovara:</b> <VisibleText text={handledWords(comment.handled)} /></Text>}
+  {failed !== undefined && <Text component="span" size="xs" c="red" display="block" role="alert" data-testid="resolve-error"><VisibleText text={failed} /></Text>}
  </span>;
 }
 
@@ -31,7 +48,7 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
  onAnswer?: ((questionId: string, optionId: string) => Promise<void>) | undefined;
  onComment?: ((anchor: string, text: string, replyTo?: string) => Promise<void>) | undefined;
 }) {
- const [busy, setBusy] = useState(false), [error, setError] = useState<string>();
+ const { standing } = useCommentScope(), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
  const [writing, setWriting] = useState<{ replyTo?: string }>(), [draft, setDraft] = useState(""), [sending, setSending] = useState(false), [commentError, setCommentError] = useState<unknown>();
  const open = question !== undefined && answeredLabel === undefined && onAnswer !== undefined;
  // Focus goes into the form when it opens and back to the button that opened it when it closes, so a keyboard user is never dropped on the page.
@@ -70,7 +87,7 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
    {onComment !== undefined && writing !== undefined && <form className="rv-criterion-form" aria-label={"Comment on " + criterion.id} onSubmit={event => { event.preventDefault();void send(); }}>
     <label className="rv-visually-hidden" htmlFor={"comment-" + criterion.id}>{writing.replyTo === undefined ? "Comment on " : "Reply about "}{criterion.id}</label>
     <textarea ref={field} id={"comment-" + criterion.id} className="rv-input" rows={2} maxLength={COMMENT_MAX} value={draft} onChange={event => setDraft(event.target.value)} placeholder={writing.replyTo === undefined ? "Comment on " + criterion.id : "Reply"} />
-    <span style={{ display: "block", fontSize: "var(--rv-font-xs)", color: "var(--rv-text-muted)" }} data-testid="comment-who-reads">{COMMENTS_WHO_READS}</span>
+    <span style={{ display: "block", fontSize: "var(--rv-font-xs)", color: "var(--rv-text-muted)" }} data-testid="comment-who-reads">{commentHeader(standing)}</span>
     <span className="rv-criterion-form-actions"><Button type="submit" busy={sending} disabled={draft.trim() === ""}>Send</Button><Button variant="quiet" disabled={sending} onClick={() => { setWriting(undefined);setCommentError(undefined); }}>Cancel</Button></span>
    </form>}
    {commentError !== undefined && (commentError instanceof ApiError && commentError.status === 501 && commentError.code === "NOT_ON_CODE_YET"

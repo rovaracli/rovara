@@ -71,7 +71,8 @@ describe("the Work page's reads", () => {
     const events = await call<EventsBody>(`/tasks/${TASK_IDS.planReview}/events`);
     expect(events.body.events[1]).toMatchObject({ seq: 2, taskItemId: "T2", attempt: 1 });
     const comments = await call<{ comments: unknown[] }>(`/tasks/${TASK_IDS.planReview}/comments`);
-    expect(comments.body).toEqual({ comments: [] });
+    // Beside the comments, what the reader is on the task (Batch 1204AG): the fake Code lists Priya as the task's owner.
+    expect(comments.body).toEqual({ comments: [], you: { role: "owner" } });
   });
 
   it("asks Code for no more events than Code's own maximum (DEVELOPER_EVENTS_MAX), so the Build tab's activity never gets Code's 400", async () => {

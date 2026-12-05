@@ -123,8 +123,8 @@ export const isFinalTaskActionRefusal = (failure: unknown): boolean => isFinalAc
  * must not leave a saved "unknown" record behind: that record put "Rovara didn't confirm this yet" on every document panel of the task (G1204-187). A lost answer, a timeout or a 5xx stays unknown.
  */
 export const isFinalCommentRefusal = (failure: unknown): boolean => isFinalTaskActionRefusal(failure) || failure instanceof ApiError && [400, 403, 404, 422, 501].includes(failure.status) && !isCsrfFailure(failure);
-/** A read of a task's comments that the server refuses outright (501: not connected to Code on this installation; 403: not allowed): no comment can have been saved there. */
-export const isCommentsReadRefusal = (failure: unknown): boolean => failure instanceof ApiError && (failure.status === 501 || failure.status === 403) && !isCsrfFailure(failure);
+/** A read of a task's comments that the server refuses outright (501 or 404: no comment routes on this Code; 403: not allowed): no comment can have been saved there. */
+export const isCommentsReadRefusal = (failure: unknown): boolean => failure instanceof ApiError && (failure.status === 501 || failure.status === 404 || failure.status === 403) && !isCsrfFailure(failure);
 /** Frozen body + one-shot send. A route's documented refusal alone may release it. */
 export async function runTaskAction<T>(host: AppHost, scope: string, action: string, body: Record<string, unknown> & { requestId: string }, send: (request: FrozenSessionRequest) => Promise<T>, stateScope: string | null = scope, refusalNow: () => string | undefined = () => undefined, definitiveRefusal: (failure: unknown) => boolean = isFinalTaskActionRefusal): Promise<T> {
  const records = taskActionRecords(host);

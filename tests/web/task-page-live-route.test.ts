@@ -87,7 +87,7 @@ it("keeps live Continue and criterion comments connected to their existing unava
   const draft = within(spec).getByRole<HTMLTextAreaElement>("textbox", { name: "Comment on R1.1" });
   fireEvent.change(draft, { target: { value: "Count the retries" } });
   fireEvent.click(within(spec).getByRole("button", { name: "Send" }));
-  expect((await screen.findByTestId("criterion-comment-unavailable")).textContent).toContain("Comments on the spec are not available on this installation.");
+  expect((await screen.findByTestId("criterion-comment-unavailable")).textContent).toContain("Comments aren't available on this installation yet.");
   expect(draft.value).toBe("Count the retries");
  } finally { ui.close(); }
 });

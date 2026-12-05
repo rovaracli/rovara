@@ -16,6 +16,7 @@ import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
 import type { CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
+import { COMMENT_ROUTES } from "./comment-routes.js";
 import { TASK_READ_CONCURRENCY, mapLimit } from "./task-list-cache.js";
 import { ONBOARDING_ROUTES } from "./onboarding-routes.js";
 import { MEMBER_ROUTES } from "./member-routes.js";
@@ -1230,6 +1231,8 @@ export const ROUTES: Route[] = [
   },
   // The Work page's reads (the split inbox): the task list and, for one task, its plan, proof index, events and plan comments.
   ...WORK_READS,
+  // Comments on a task's requirements, design and plan: list, post and resolve, as the person (comment-routes.ts); Code decides who may and which comments Rovara reads.
+  ...COMMENT_ROUTES,
   // Graduation and tidy first: `…/lessons/tidy/retire` must be tried before `…/lessons/{id}/retire`.
   ...GRADUATION_ROUTES,
   ...LESSONS_EXTRAS_ROUTES,

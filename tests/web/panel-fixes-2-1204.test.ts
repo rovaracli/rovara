@@ -94,8 +94,9 @@ describe("G1204-187 a fresh load never opens a document panel with a false 'not 
   const f = mountRail({ storage: oldRecord(3 * HOUR), comments: NOT_ON_CODE });
   for (const name of ["Requirements", "Design", "Plan"]) {
    const panel = await open(name);
-   await waitFor(() => expect(within(panel).getByRole("button", { name: /^Comment on 1/u })).toBeTruthy());
    await waitFor(() => expect(within(panel).getByTestId("comments-unavailable").textContent).toContain(NOT_AVAILABLE));
+   // An older Code has no comment routes: the boxes are gone, not offered and then refused (Batch 1204AG).
+   expect(within(panel).queryByRole("button", { name: /^Comment on/u })).toBeNull();
    expect(panel.textContent).not.toContain(NOT_CONFIRMED);
   }
   expect(savedCommentRecords(f.storage)).toHaveLength(0);

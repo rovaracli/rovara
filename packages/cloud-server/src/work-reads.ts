@@ -16,7 +16,6 @@ export const WORK_TASKS_MAX = 100;
 /** Code's own most events per read (DEVELOPER_EVENTS_MAX in packages/contracts/src/developer-tasks.ts; Code answers 400 to a larger limit). Code's events
  * read has no cursor, so this is the newest page Code gives; tests pin it to the contract's value (cloud-server takes no dependency on contracts). */
 export const EVENTS_MAX = 50;
-const COMMENTS_MAX = 100;
 const TEXT_MAX = 2000;
 /** The most per-requirement results the proof index passes on (the count itself is always Code's `total`). */
 export const PROOF_REQUIREMENTS_MAX = 200;
@@ -465,22 +464,6 @@ const WORK_READS: Route[] = [
         events: list(answer.events, EVENTS_MAX).filter(isRecord).map((event) => some({
           seq: num(event["seq"]), at: text(event["at"], 40), kind: text(event["kind"], 40), text: text(event["text"]), taskItemId: text(event["taskItemId"], 40), attempt: num(event["attempt"]),
         })),
-      });
-    },
-  },
-  {
-    // GET /v1/app/tasks/{t}/comments (contract v0 `tasks.comments.list`): comments on the plan, each anchored to a criterion when Code says so.
-    method: "GET", path: new RegExp(`^/tasks/${TASK_ID}/comments$`, "iu"),
-    answer: async ({ client, session, params }) => {
-      const answer = await client.json<{ comments?: unknown[] }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/comments`);
-      return ok({
-        comments: list(answer.comments, COMMENTS_MAX).filter(isRecord).map((comment) => {
-          const author = isRecord(comment["author"]) ? comment["author"] : {};
-          return some({
-            commentId: text(comment["commentId"], 80), document: text(comment["document"], 20), author: some({ developerId: text(author["developerId"], 80), name: text(author["name"], 200) }),
-            text: text(comment["text"]), at: text(comment["at"], 40), rev: num(comment["rev"]), resolved: bool(comment["resolved"]), anchor: text(comment["anchor"], 80), replyTo: text(comment["replyTo"], 80),
-          });
-        }),
       });
     },
   },

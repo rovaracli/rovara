@@ -124,7 +124,7 @@ test("Continue in my tool and a comment on a criterion say not connected yet, an
   const box = spec.getByRole("textbox", { name: "Comment on 1.1" });
   await box.fill("Count the retries");
   await spec.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByTestId("criterion-comment-unavailable").first()).toContainText("not available on this installation");
+  await expect(page.getByTestId("criterion-comment-unavailable").first()).toContainText("available on this installation yet");
   await expect(box).toHaveValue("Count the retries");
 });
 

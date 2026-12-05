@@ -77,8 +77,10 @@ describe("G1204-187 a document panel read never says it could not confirm", () =
   await waitFor(() => expect(within(design).getByTestId("criterion-comment-unavailable")).toBeTruthy());
   expect(design.textContent).not.toContain(NOT_CONFIRMED);
   expect([...f.storage].filter(([key, value]) => key.includes("plan-comment") && key.endsWith(":request") && value !== "null")).toEqual([]);
+  // Comments are not served here, so the other panels lose their boxes too (Batch 1204AG) and say so; still no 'not confirmed'.
   const requirements = await open("Requirements");
-  await waitFor(() => expect(within(requirements).getByRole("button", { name: /^Comment on 1/u })).toBeTruthy());
+  await waitFor(() => expect(within(requirements).getByTestId("comments-unavailable").textContent).toContain("Comments aren't available on this installation yet"));
+  expect(within(requirements).queryByRole("button", { name: /^Comment on/u })).toBeNull();
   expect(requirements.textContent).not.toContain(NOT_CONFIRMED);
   f.close();
  });

@@ -138,10 +138,10 @@ describe("G1204-146 commenting is visible", () => {
   expect(within(panel).getByRole("button", { name: "Comment on 3" }).textContent).toBe("Comment · 1");
   expect(within(panel).getByRole("button", { name: "Comment on 1" }).textContent).toBe("Comment");
   expect(within(panel).getByTestId("comment-count").textContent).toBe("1 comment");
-  expect(within(panel).getByTestId("comment-who-reads-panel").textContent).toContain("Rovara does not read them");
-  expect(within(panel).getByTestId("comment-who-reads-panel").textContent).toContain("Request changes");
+  // This reader's role is unknown (the fixture names none), so the page claims nothing: notes for people. The words for an owner while a review waits are tested in doc-comments-1204.test.ts.
+  expect(within(panel).getByTestId("comment-who-reads-panel").textContent).toBe("Comments here are notes for people.");
   fireEvent.click(within(panel).getByRole("button", { name: "Comment on 1" }));
-  expect(within(panel).getByTestId("comment-who-reads").textContent).toContain("use Request changes");
+  expect(within(panel).getByTestId("comment-who-reads").textContent).toBe("Comments here are notes for people.");
   f.close();
  });
  it("a comment posts to the task's comments route on the document it was made on, pinned to the requirement", async () => {
@@ -154,7 +154,7 @@ describe("G1204-146 commenting is visible", () => {
   fireEvent.click(within(design).getByRole("button", { name: "Send" }));
   await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.method === "POST" && r.path.endsWith("/comments"))).toBe(true));
   const post = f.request.mock.calls.find(([r]) => r.method === "POST" && r.path.endsWith("/comments"))![0] as { body: Record<string, unknown> };
-  expect(post.body).toMatchObject({ document: "design", anchor: "1", text: "Use jitter" });
+  expect(post.body).toMatchObject({ document: "design", anchor: "claim:1", text: "Use jitter" });
   f.close();
  });
  it("a person who cannot comment sees no Comment actions", async () => {
@@ -179,13 +179,13 @@ describe("G1204-146 commenting is visible", () => {
   fireEvent.click(button);
   expect(screen.getByRole("button", { name: "Comment on 1" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Comment on 2" }).textContent).toBe("Comment · 1");
-  expect(document.body.textContent).toContain("Rovara does not read them");
+  expect(document.body.textContent).toContain("Comments here are notes for people.");
   ui.unmount();router.dispose();query.clear();
  });
  it("the talk drawer no longer shows an unexplained Unknown chip under Earlier messages", () => {
   const source = readFileSync("packages/ui/src/screens/session/SessionScreen.tsx", "utf8");
   expect(source).not.toContain('label="Earlier messages"');
-  expect(source).toContain("COMMENTS_WHO_READS");
+  expect(source).toContain("TALK_COMMENTS_ARE_NOTES");
  });
 });
 
