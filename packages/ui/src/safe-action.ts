@@ -525,7 +525,7 @@ export function handleActionFailure<P extends { requestId: string; startedAt: st
 
 const unknownChecks = new WeakMap<Fence, Map<string, number>>();
 const unknownKey = (entry: { requestId: string; startedAt: string }): string => JSON.stringify([entry.requestId, entry.startedAt]);
-const UNKNOWN_EXIT_MS = 10 * 60 * 1000;
+export const UNKNOWN_EXIT_MS = 10 * 60 * 1000;
 /** Call once when a Check's own reads still cannot settle this press, never on the initial POST. */
 export function recordUnknownActionCheck(fence: Fence, entry: { requestId: string; startedAt: string }): void {
  let counts = unknownChecks.get(fence);

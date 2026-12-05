@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { AppHost } from "../host.js";
 import { runActionPress, isCsrfFailure, isFinalActionRefusal, useFence, fencedRead, observeRecord, tabSeq, type Fence, type ActionRecords, type ActionPendingState, type AcceptedStorage } from "../safe-action.js";
 import { ApiError, actionErrorRoutes } from "./errors.js";
-import { sessionReadFailure, markSessionWrite, useSessionIdentity, useSessionRequest, readSessionIdentity, assertSessionIdentity, type FrozenSessionRequest } from "./session-safety.js";
+import { sessionReadFailure, markSessionWrite, releaseSessionWrite, useSessionIdentity, useSessionRequest, readSessionIdentity, assertSessionIdentity, type FrozenSessionRequest } from "./session-safety.js";
 
 // Route adapter for the existing identity-scoped session request records. The
 // shared runner owns the claim, send-time checks, timeout and end ordering.
@@ -123,6 +123,8 @@ export const isFinalTaskActionRefusal = (failure: unknown): boolean => isFinalAc
  * must not leave a saved "unknown" record behind: that record put "Rovara didn't confirm this yet" on every document panel of the task (G1204-187). A lost answer, a timeout or a 5xx stays unknown.
  */
 export const isFinalCommentRefusal = (failure: unknown): boolean => isFinalTaskActionRefusal(failure) || failure instanceof ApiError && [400, 403, 404, 422, 501].includes(failure.status) && !isCsrfFailure(failure);
+/** A read of a task's comments that the server refuses outright (501: not connected to Code on this installation; 403: not allowed): no comment can have been saved there. */
+export const isCommentsReadRefusal = (failure: unknown): boolean => failure instanceof ApiError && (failure.status === 501 || failure.status === 403) && !isCsrfFailure(failure);
 /** Frozen body + one-shot send. A route's documented refusal alone may release it. */
 export async function runTaskAction<T>(host: AppHost, scope: string, action: string, body: Record<string, unknown> & { requestId: string }, send: (request: FrozenSessionRequest) => Promise<T>, stateScope: string | null = scope, refusalNow: () => string | undefined = () => undefined, definitiveRefusal: (failure: unknown) => boolean = isFinalTaskActionRefusal): Promise<T> {
  const records = taskActionRecords(host);
@@ -176,6 +178,23 @@ export function useTaskAction(host: AppHost, subject: string, enabled = true) {
    const current = records.readPendingNow(saved.scope);
    if (current.kind !== "pending" || current.entry.requestId !== pending.entry.requestId || current.entry.startedAt !== pending.entry.startedAt) return false;
    records.clearPending(saved.scope, current.entry.requestId, current.entry.startedAt);return true;
+  },
+  /**
+   * For an action that is harmless to send again (a comment): a read that succeeded settles an unconfirmed press, so the saved record (and the write mark beside it) is released and the person can write it again. It does not
+   * depend on the task-read fence (a record left by an older version must not stay for good). A read the server REFUSES (501 not connected, 403) also releases it: nothing can have been saved there, so nothing is unconfirmed
+   * ("refused"). Any other failed read releases nothing and throws. `minAgeMs` keeps a record younger than that ("kept"): a press that just lost its answer still says so until Check. Never releases a press still waiting in this page.
+   */
+  async release(read: () => Promise<unknown>, options: { minAgeMs?: number } = {}): Promise<"released" | "refused" | "kept"> {
+   if (saved.scope === undefined || identity.data === undefined || isTaskActionInFlight(host, saved.scope)) return "kept";
+   const scope = saved.scope, records = taskActionRecords(host), pending = records.readPendingNow(scope);
+   if (pending.kind !== "pending") return "kept";
+   let refused = false;
+   try { await read(); } catch (error) { if (!isCommentsReadRefusal(error)) throw error;refused = true; }
+   assertSessionIdentity(host, identity.data);
+   const current = records.readPendingNow(scope);
+   if (current.kind !== "pending" || current.entry.requestId !== pending.entry.requestId || current.entry.startedAt !== pending.entry.startedAt || isTaskActionInFlight(host, scope)) return "kept";
+   if (!refused && options.minAgeMs !== undefined && Date.now() - Date.parse(current.entry.startedAt) < options.minAgeMs) return "kept";
+   records.clearPending(scope, current.entry.requestId, current.entry.startedAt);releaseSessionWrite(host, scope);return refused ? "refused" : "released";
   },
   async run<T>(action: string, body: Record<string, unknown> & { requestId: string }, send: (body: Record<string, unknown> & { requestId: string }) => Promise<T>, check?: () => Promise<void>): Promise<T> {
    if (identity.data === undefined || saved.scope === undefined || saved.request !== undefined || saved.storageError !== undefined) throw new ApiError(0, "READ_REQUIRED", "Check this task before changing it.");

@@ -76,6 +76,8 @@ export function markSessionWrite(host: AppHost, scope: string) {
  const previous = fence(host, scope), issue = nextIssue(previous);
  saveFence(host, scope, { ...previous, issued: issue, write: issue }, true);
 }
+/** A write mark nobody is waiting on any more (its request record was released): the scope's fence stops saying a write is in flight. Reads issued later are unaffected. */
+export function releaseSessionWrite(host: AppHost, scope: string) { const current = fence(host, scope);if (current.write !== 0) saveFence(host, scope, { ...current, write: 0 }); }
 export function clearSessionRequest(host: AppHost, scope: string, requestId: string) {
  if (readFrozenSessionRequest(host, scope)?.requestId !== requestId) return;
  put(host, scope + ":request", null, true);
