@@ -195,3 +195,22 @@ it("a project's running card says its cost is updating and offers Stop without C
  expect(screen.getByRole("button", { name: "Close task" })).toBeDefined();
  view.close();
 });
+
+it("draws Code's words as plain text: markup in them is shown as typed, never added to the page", async () => {
+ const words = "Waiting <img src=x onerror=alert(1)> <b>now</b> (2nd in line)";
+ const f = mount(waiting({ queue: { ...QUEUE, words } }));
+ const line = await screen.findByTestId("task-queued-line");
+ expect(line.textContent).toBe(words);
+ expect(line.querySelector("img, b, script")).toBeNull();
+ expect(line.children).toHaveLength(0);
+ f.close();
+});
+
+it("reads a list row's words only when they are text of at most 200 characters, else the old line", () => {
+ const row = (words: unknown) => readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, words, aheadOf: [] } })!.queueLine;
+ const OLD = "Queued: starts when one of your tasks finishes (2nd in line)";
+ expect(row("y".repeat(200))).toBe("y".repeat(200));
+ expect(row("y".repeat(201))).toBe(OLD);
+ expect(row(null)).toBe(OLD);
+ expect(row({ text: "x" })).toBe(OLD);
+});

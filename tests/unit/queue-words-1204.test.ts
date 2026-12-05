@@ -50,6 +50,10 @@ describe("queue.words on the task list row", () => {
     expect(workTask({ ...WAITS, queue: { position: 3, words: "  ", aheadOf: [] } })!["queueLine"]).toBe("Queued: starts when one of your tasks finishes (3rd in line)");
     expect(workTask({ ...WAITS, queue: { position: 3, words: 7, aheadOf: [] } })!["queueLine"]).toBe("Queued: starts when one of your tasks finishes (3rd in line)");
   });
+  it("keeps markup in the words as inert text, one line, and drops hidden characters", () => {
+    expect(workTask({ ...WAITS, queue: { position: 2, words: "Waiting <img src=x onerror=alert(1)>\n(2nd in line)", aheadOf: [] } })!["queueLine"]).toBe("Waiting <img src=x onerror=alert(1)> (2nd in line)");
+    expect(workTask({ ...WAITS, queue: { position: 2, words: "a\u202eb", aheadOf: [] } })!["queueLine"]).toBe("ab");
+  });
   it("shows words only on a row that waits", () => {
     expect(workTask({ ...WAITS, queue: { position: 0, words: WORDS, aheadOf: [] } })!).not.toHaveProperty("queueLine");
     expect(workTask(WAITS)!).not.toHaveProperty("queueLine");
