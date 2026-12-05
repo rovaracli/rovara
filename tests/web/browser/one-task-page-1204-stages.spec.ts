@@ -20,7 +20,7 @@ const doc = (name: string, approved: boolean) => {
   return { taskId: "x", document: name, version: 1, approved, current: true, versions: [1], summary: { headline: words.headline, checks: [] }, requirements: words.claims.map((claim, index) => ({ id: String(index + 1), title: claim, criteria: [{ id: String(index + 1), when: "", then: claim, taskIds: [] }] })), notChanging: [], files: name === "requirements" ? [] : ["src/retry.ts"], risks: [], cited: [] };
 };
 
-interface Scene { name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; draft?: boolean; proof?: boolean }
+interface Scene { name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; draft?: boolean; proof?: boolean; merge?: { ready: boolean; message?: string }; ci?: "passing" | "failing" }
 async function setUp(page: Page, scene: Scene): Promise<void> {
   await page.setViewportSize(scene.viewport ?? { width: 1280, height: 800 });
   let taskId!: (id: string) => void;
@@ -35,7 +35,8 @@ async function setUp(page: Page, scene: Scene): Promise<void> {
     task.workflow = { ...(task.workflow ?? {}), path: scene.path, stage: scene.stage, state: scene.state, artifacts: held.map((name, index) => artifact(name, index)) };
     if (scene.changes === true) task.changedFiles = [{ repository: "acme/payments", path: "src/retry.ts", added: 31, removed: 4 }, { repository: "acme/payments", path: "tests/retry.test.ts", added: 58, removed: 0 }];
     if (scene.pr === true) task.pullRequests = [{ repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "open" }];
-    if (scene.pr === true) (task as Record<string, unknown>)["mergeTracking"] = [{ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: task.taskId, repositoryId: "acme/payments", number: 42, version: 1, headSha: "a".repeat(40), draft: scene.draft === true, state: "open", baseBranch: "main", ci: "passing", ciBasis: "required", checksEverSeen: true, failingChecks: [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z" }];
+    if (scene.pr === true) (task as Record<string, unknown>)["mergeTracking"] = [{ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: task.taskId, repositoryId: "acme/payments", number: 42, version: 1, headSha: "a".repeat(40), draft: scene.draft === true, state: "open", baseBranch: "main", ci: scene.ci ?? "passing", ciBasis: "required", checksEverSeen: true, failingChecks: scene.ci === "failing" ? ["unit-tests"] : [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z" }];
+    if (scene.merge !== undefined) (task as Record<string, unknown>)["merge"] = scene.merge;
     await route.fulfill({ response, json: body });
   });
   for (const name of ["requirements", "design", "plan"] as const) {
@@ -104,7 +105,7 @@ test("Full task building: the documents are done and Changes is in progress", as
 });
 
 test("Full task with its pull request ready: the Now bar asks for the merge and the page opens on the pull request", async ({ page }) => {
-  await setUp(page, { name: "pr", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, card: "merge" });
+  await setUp(page, { name: "pr", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: true }, card: "merge" });
   const task = await open(page, "Pull request ready");
   expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=done Proof=done Pull request=need");
   await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
@@ -137,8 +138,39 @@ test("a draft pull request says it is a draft and offers no merge", async ({ pag
   await shot(page, "full-pull-request-draft");
 });
 
+const APPROVAL = "This pull request needs an approval from someone other than you before it can be merged.";
+test("a pull request that waits on a teammate's approval says so in the bar and never says ready", async ({ page }) => {
+  await setUp(page, { name: "approval", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: false, message: APPROVAL }, card: "merge" });
+  const task = await open(page, "Waiting for approval");
+  await expect(task.nowBar).toContainText("Waiting for a teammate to approve the pull request on GitHub");
+  await expect(task.nowBar.getByTestId("merge-ask-lock")).toHaveText("Merge locked until the pull request is approved.");
+  await expect(task.nowBar).not.toContainText("Ready to merge");
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toHaveCount(0);
+});
+
+test("failing checks say so in the bar and lock Merge", async ({ page }) => {
+  await setUp(page, { name: "failing", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, ci: "failing", merge: { ready: true }, card: "merge" });
+  const task = await open(page, "Failing checks");
+  await expect(task.nowBar).toContainText("Checks are failing on the pull request.");
+  await expect(task.nowBar).not.toContainText("Ready to merge");
+});
+
+test("the stage row moves with the arrow keys, and Tab reaches the bar before the row", async ({ page }) => {
+  await setUp(page, { name: "keys", path: "FULL", stage: "IMPLEMENT", state: "RUNNING", status: "running", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true });
+  const task = await open(page, "Keyboard");
+  await task.stage("Requirements").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(task.stage("Design")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(task.stageRow.getByRole("tab").last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(task.stage("Requirements")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(task.stage("Requirements")).toHaveAttribute("aria-selected", "true");
+});
+
 test("the story is the wide column, the stage row is on screen at 1280 by 800, and the panel closes", async ({ page }) => {
-  await setUp(page, { name: "wide", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, card: "merge" });
+  await setUp(page, { name: "wide", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: true }, card: "merge" });
   const task = await open(page, "Wide story");
   await expect(task.stageRow).toBeInViewport({ ratio: 1 });
   await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toBeInViewport({ ratio: 1 });

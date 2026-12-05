@@ -126,7 +126,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
-export function DecisionCard({ decision, actions, pane, context, compact = false }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode; /** The task page's Now bar: a bar, not a card. The question, one line of reason, the key facts on one line and the buttons; the rest is behind "Open the details". */ compact?: boolean }) {
+export function DecisionCard({ decision, actions, pane, context, compact = false, openLink = true }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode; /** The task page's Now bar: a bar, not a card. The question, one line of reason, the key facts on one line and the buttons; the rest is behind "Open the details". */ compact?: boolean; /** False where the page beside the card already has its own "Open task" button (the Inbox preview): the card then has one way to the task, not two. */ openLink?: boolean }) {
  const page = useTaskPagePolicy();
  const { card, tabs, details, digest } = decision, host = useAppHost(), actionsRef = useRef(actions);
  useEffect(() => { actionsRef.current = actions; }, [actions]);
@@ -254,7 +254,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
  </div>;
  // On the task page the card's own link names this very page (it only reloaded the card, G1204-91), so a card that is decided here opens its details beside it instead.
  const openClass = "rv-decision-open";
- const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ const link: ReactNode = target === undefined || onCard || !openLink ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {

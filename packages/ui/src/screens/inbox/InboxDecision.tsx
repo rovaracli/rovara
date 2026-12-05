@@ -10,5 +10,5 @@ import { afterDecision, useDecisionActions, type DecidedOutcome } from "../home/
 export default function InboxDecision({ decision, onDecided }: { decision: ReadDecision; onDecided: (outcome: DecidedOutcome) => void }) {
  const actionsFor = useDecisionActions();
  const open = decisionOpenTarget(decision.card, "");
- return <div data-qp-decision="" data-testid="inbox-decision">{decision.card.kind === "merge" ? <MergeAsk decision={decision} taskHref={open?.kind === "internal" ? open.to : ""} /> : <DecisionCard compact key={decision.card.id} decision={decision} actions={afterDecision(actionsFor(decision), onDecided)} />}</div>;
+ return <div data-qp-decision="" data-testid="inbox-decision">{decision.card.kind === "merge" ? <MergeAsk decision={decision} taskHref={open?.kind === "internal" ? open.to : ""} details={false} /> : <DecisionCard compact openLink={false} key={decision.card.id} decision={decision} actions={afterDecision(actionsFor(decision), onDecided)} />}</div>;
 }

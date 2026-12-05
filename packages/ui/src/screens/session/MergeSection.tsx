@@ -138,6 +138,22 @@ export function MergeSection(props: { sessionId: string; task: ReadTask }) {
  return <MergeSectionFor key={props.sessionId + "|" + (subject ?? "unread")} {...props} subject={subject} />;
 }
 
+/**
+ * The merge read the Now bar needs (Batch 1204Y fixes): the very query MergeSection makes (same key, same function, so a mounted Merge section and the bar share one request and the bar adds no polling), or nothing when
+ * there is nothing open to merge. `view` is undefined while it is read, when the read failed or was refused, and when it does not bind a press: then the bar falls back to the task's own merge facts, as the section does.
+ */
+export function useMergeReadinessView(sessionId: string, task: ReadTask | undefined): { view: MergeReadiness | undefined; reading: boolean } {
+ const host = useAppHost(), meApi = useMemo(() => createApiClient(host), [host]), api = useMemo(() => createSessionActions(host), [host]);
+ const me = useQuery({ queryKey: identityKeyOf(sessionId), enabled: task !== undefined, retry: false, refetchOnWindowFocus: false, queryFn: async () => meApi.get("/v1/app/me", AppMeResponseReaderSchema) });
+ const subject = me.isError ? undefined : subjectFrom(me.data, sessionId), fence = useFence(subject ?? "unread");
+ const basis = task === undefined ? "" : taskBasisOf(task);
+ const on = task !== undefined && claimLockSupported() && subject !== undefined && !mergedEverywhere(task) && openPullRequestsOf(task).length > 0;
+ const readiness = useQuery({ queryKey: ["session", sessionId, "merge", subject ?? "unread", basis], enabled: on, retry: false, refetchOnWindowFocus: false, gcTime: 0, queryFn: async () => fencedReadiness(fence, () => api.mergeReadiness(sessionId)) });
+ const answer = readiness.isError || fence.readinessDenied !== undefined ? undefined : readiness.data;
+ const view = answer !== undefined && answer.mayMerge === true && answer.ready === true && !pressBound(answer) ? undefined : answer;
+ return { view, reading: task !== undefined && (me.isPending || (on && readiness.isPending)) };
+}
+
 /** The meaningful facts of the task a session read returned (undefined if the body is not a task session). */
 const basisOfRead = (data: unknown): string | undefined => { const task = taskOfSession(data); return task === undefined ? undefined : taskBasisOf(task); };
 const recordKey = (entry: { requestId: string; startedAt: string }): string => entry.requestId + "|" + entry.startedAt;

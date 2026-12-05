@@ -133,6 +133,9 @@ test("the Inbox shows the same decision, approves it in place and leaves a recei
   await expect(decision.locator("dt")).toHaveCount(0);
   const next = (await decision.locator("[data-decision-next]").textContent()) ?? "";
   expect(next.match(/minutes/gu)?.length).toBe(1);
+  // One way to the task: the pane's "Open task" button, not also the card's "Open the details".
+  await expect(preview.getByRole("link", { name: "Open task" })).toHaveCount(1);
+  await expect(preview.getByText("Open the details")).toHaveCount(0);
   await shot(page, "inbox-approve");
   await decision.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.poll(() => waiting.sent).toEqual(["approve"]);
