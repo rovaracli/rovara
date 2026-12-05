@@ -275,6 +275,35 @@ function citedCode(claims: unknown, found: string[] = []): string[] | undefined 
 }
 
 
+const DESIGN_SHOWN = { changes: 20, interfaces: 12, alternatives: 4, risks: 12, covers: 40 } as const;
+/** The words of one design row, or nothing when it has none. */
+const designWords = (row: Record<string, unknown>, key: string, max: number): string | undefined => { const words = text(row[key], max)?.trim(); return words === undefined || words === "" ? undefined : words; };
+/**
+ * The design a design document carries (Code API 1.26, `content.design`: approach, changes, interfaces, alternatives, risks, covers), kept leniently: a row without its main words is left out, a member
+ * that is not the shape is left out, and a design with neither an approach nor a change is no design (never an error). Paths are passed as Code sent them; the page shows them repository-relative.
+ * A cover is `{ requirementId, how }` (a bare id is read too).
+ */
+export function workDesign(value: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(value)) return undefined;
+  const rows = (member: unknown, max: number, main: string, second: string, secondMax: number): Array<Record<string, unknown>> | undefined => {
+    const found = list(member, max).filter(isRecord).flatMap((row) => { const first = designWords(row, main, 300); return first === undefined ? [] : [some({ [main]: first, [second]: designWords(row, second, secondMax) })]; });
+    return found.length === 0 ? undefined : found;
+  };
+  const changes = list(value["changes"], DESIGN_SHOWN.changes).filter(isRecord).flatMap((row) => { const area = designWords(row, "area", 300), change = designWords(row, "change", 600); return area === undefined || change === undefined ? [] : [some({ area, change, why: designWords(row, "why", 600) })]; });
+  const approach = designWords(value, "approach", 1500);
+  if (approach === undefined && changes.length === 0) return undefined;
+  const covers = list(value["covers"], DESIGN_SHOWN.covers).flatMap((entry) => {
+    const id = planId(typeof entry === "string" ? entry : isRecord(entry) ? entry["requirementId"] : undefined);
+    return id === undefined ? [] : [some({ requirementId: id, how: isRecord(entry) ? designWords(entry, "how", 400) : undefined })];
+  });
+  return some({
+    approach, changes, covers,
+    interfaces: rows(value["interfaces"], DESIGN_SHOWN.interfaces, "what", "change", 600),
+    alternatives: rows(value["alternatives"], DESIGN_SHOWN.alternatives, "option", "whyNot", 600),
+    risks: rows(value["risks"], DESIGN_SHOWN.risks, "risk", "mitigation", 600),
+  });
+}
+
 const CHECKS_SHOWN = 20, STEPS_SHOWN = 8;
 /**
  * The checks the plan says it will run, as Code's plan summary words them (`summary.checks`: what each does, which claims it proves, what it should do on the unchanged code). A claim is named "claim 2";
@@ -333,6 +362,8 @@ export function workPlan(raw: unknown): Record<string, unknown> {
     files: content === undefined ? undefined : lines(content["filesChanged"], 50, 300),
     risks: content === undefined ? undefined : lines(content["risks"], 10, 200),
     cited: content === undefined ? undefined : citedCode(content["claims"]),
+    // The design a design document carries (Code API 1.26): read as sent, never required.
+    design: content === undefined ? undefined : workDesign(content["design"]),
     questions: content === undefined ? undefined : list(content["decisions"], 20).filter(isRecord).flatMap((decision) => {
       const questionId = planId(decision["id"]), question = text(decision["question"], 300);
       if (questionId === undefined || question === undefined) return [];

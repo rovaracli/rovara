@@ -16,6 +16,7 @@ import type { ReadDecision } from "./decisions.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 import { endedWords } from "./ended-words.js";
 import { rovaraWords } from "../text/rovara-words.js";
+import { readDesign, type ReadDesign } from "./plan-design.js";
 export { taskMerged };
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
@@ -201,6 +202,8 @@ export interface ReadPlan {
  files?: string[] | undefined;
  risks?: string[] | undefined;
  cited?: string[] | undefined;
+ /** A design document's own design (Code API 1.26): approach, changes, trade-offs, risks and the requirements it covers. Absent from a design written before it, and from the requirements and the plan. */
+ design?: ReadDesign | undefined;
 }
 const TASK_STATES = ["todo", "running", "done", "blocked"] as const;
 export function readPlan(body: unknown): ReadPlan {
@@ -211,6 +214,7 @@ export function readPlan(body: unknown): ReadPlan {
   files: ((items) => (items.length === 0 ? undefined : items))(strings(body["files"])),
   risks: ((items) => (items.length === 0 ? undefined : items))(strings(body["risks"])),
   cited: ((items) => (items.length === 0 ? undefined : items))(strings(body["cited"])),
+  design: readDesign(body["design"]),
   versions: ((items) => (items.length === 0 ? undefined : items))(Array.isArray(body["versions"]) ? body["versions"].filter((entry): entry is number => typeof entry === "number" && Number.isInteger(entry) && entry > 0) : []),
   checkPlan: ((items) => (items.length === 0 ? undefined : items))(records(body["checkPlan"]).flatMap((check): ReadPlannedCheck[] => { const label = str(check["label"]);return label === undefined ? [] : [{ id: str(check["id"]), label, does: str(check["does"]), direction: str(check["direction"]), builtin: bool(check["builtin"]) === true, claims: strings(check["claims"]), other: strings(check["other"]) }]; })),
   steps: ((items) => (items.length === 0 ? undefined : items))(records(body["steps"]).flatMap(step => { const title = str(step["title"]);return title === undefined ? [] : [{ title, description: str(step["description"]) }]; })),

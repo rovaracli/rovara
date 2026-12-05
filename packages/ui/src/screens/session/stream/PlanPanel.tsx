@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useInRouterContext, useLocation } from "react-router";
 import { Badge, Button, Group, List, Loader, Stack, Text } from "@mantine/core";
 import { useTaskComments, useTaskDocument, type ReadComment, type ReadPlan, type ReadPlannedCheck } from "../../../api/work.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -6,6 +7,8 @@ import { CriterionRow } from "../CriterionRow.js";
 import { COMMENTS_WHO_READS, commentCount, commentsOn, type CommentDocument, type PostComment } from "../plan-comment.js";
 import { PlanSection } from "./PlanSections.js";
 import { planChanges } from "./plan-diff.js";
+import { DesignSections, OLD_DESIGN_NOTE } from "./DesignSections.js";
+import { repositoryRelative } from "../../../api/plan-design.js";
 
 /** The line over a document's requirement list, in the words of the approval card: what the requirements say, how the design works, what the plan does. */
 const LIST_HEADINGS: Record<CommentDocument, string> = { requirements: "What it must do", design: "How it will work", plan: "What it will do" };
@@ -45,17 +48,47 @@ function CheckList({ checks, label }: { checks: readonly ReadPlannedCheck[]; lab
  return <Stack gap={2} data-testid="plan-checks-for"><Text size="xs" c="dimmed">{label}</Text><List size="xs" spacing={2} aria-label={label}>{checks.map((check, index) => <CheckLine key={(check.id ?? "") + ":" + String(index)} check={check} />)}</List></Stack>;
 }
 
+/** The address (without `#`) of one requirement in the Requirements panel: the panel's hash, then the requirement's number. */
+export const requirementAddress = (id: string): string => "requirements/" + encodeURIComponent(id);
+/** The id of a requirement's row in the Requirements document, which the chips of a design link to. */
+export const requirementRowId = (id: string): string => "requirements-requirement-" + id;
+
+/** Opens the row a link such as `#requirements/2` (or `#doc-requirements/2` on the task page) names: it scrolls into view and is outlined. */
+function LinkedRequirement() {
+ const hash = useLocation().hash;
+ useEffect(() => {
+  const match = /^#(?:doc-)?requirements\/(.+)$/u.exec(hash);
+  if (match === null) return undefined;
+  let id: string;
+  try { id = decodeURIComponent(match[1]!); } catch { return undefined; }
+  const row = globalThis.document.getElementById(requirementRowId(id));
+  if (row === null) return undefined;
+  row.scrollIntoView?.({ block: "center" });
+  row.setAttribute("data-linked", "true");
+  const previous = row.style.outline;
+  row.style.outline = "2px solid var(--mantine-primary-color-filled, #228be6)";
+  return () => { row.removeAttribute("data-linked"); row.style.outline = previous; };
+ }, [hash]);
+ return null;
+}
+
 /** What a plan version is, in the words of the panel: the plan's headline, requirements with their planned checks, steps, files, risks and estimate. `onComment` adds the comment box on each requirement. */
-export function PlanBody({ plan, label = "Plan", document = "plan", comments = [], onComment, readOnly = false }: { plan: ReadPlan; label?: string; document?: CommentDocument; comments?: readonly ReadComment[]; onComment?: PostComment | undefined; readOnly?: boolean }) {
- const canComment = onComment !== undefined && !readOnly, count = commentCount(comments, document), others = otherChecks(plan);
+export function PlanBody({ plan, label = "Plan", document = "plan", comments = [], onComment, readOnly = false, requirementHash = requirementAddress, keptOldLine }: { plan: ReadPlan; label?: string; document?: CommentDocument; comments?: readonly ReadComment[]; onComment?: PostComment | undefined; readOnly?: boolean; /** The address of a requirement in the Requirements panel (the design's chips link to it). */ requirementHash?: (id: string) => string; /** What the feed said when the design was kept in the older form after its one more try. */ keptOldLine?: string | undefined }) {
+ const canComment = onComment !== undefined && !readOnly, count = commentCount(comments, document), others = otherChecks(plan), inRouter = useInRouterContext();
+ // A design that carries its own design shows it instead of the requirements again; one written before that (or kept in the older form) shows the requirements as it always did, with a quiet note.
+ const design = document === "design" ? plan.design : undefined, olderDesign = document === "design" && design === undefined;
  return <Stack gap="sm" data-testid={"plan-body-" + document}>
   <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? label : label + " v" + String(plan.version)}</Text>
    {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"} style={{ color: "var(--rv-text)" }}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}
    {!readOnly && <Text size="xs" c="dimmed" data-testid="comment-count">{count === 0 ? "No comments" : count === 1 ? "1 comment" : String(count) + " comments"}</Text>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
   {canComment && <Text size="xs" c="dimmed" data-testid="comment-who-reads-panel">{COMMENTS_WHO_READS}</Text>}
-  {plan.requirements.length > 0 && <Text size="xs" c="dimmed" fw={600} data-testid="plan-list-heading">{LIST_HEADINGS[document]}</Text>}
-  {plan.requirements.map(requirement => { const lines = ownCriteria(requirement), proving = checksFor(plan, requirement.id); return <Stack key={requirement.id} gap={4} data-requirement={requirement.id}>
+  {document === "requirements" && inRouter && <LinkedRequirement />}
+  {olderDesign && keptOldLine !== undefined && <Text size="sm" data-testid="design-kept-old"><VisibleText text={keptOldLine} /></Text>}
+  {olderDesign && <Text size="xs" c="dimmed" data-testid="design-old-note">{OLD_DESIGN_NOTE}</Text>}
+  {design !== undefined && <DesignSections design={design} requirements={plan.requirements} requirementHash={requirementHash} />}
+  {design === undefined && plan.requirements.length > 0 && <Text size="xs" c="dimmed" fw={600} data-testid="plan-list-heading">{LIST_HEADINGS[document]}</Text>}
+  {design === undefined && plan.requirements.map(requirement => { const lines = ownCriteria(requirement), proving = checksFor(plan, requirement.id); return <Stack key={requirement.id} gap={4} data-requirement={requirement.id} {...(document === "requirements" ? { id: requirementRowId(requirement.id) } : {})}>
    <CriterionRow criterion={{ id: requirement.id, when: "", then: requirement.title, taskIds: [] }} comments={commentsOn(comments, document, requirement.id)} onComment={canComment ? onComment : undefined} />
    {lines.map(criterion => <CriterionRow key={criterion.id} criterion={criterion} comments={commentsOn(comments, document, criterion.id)} onComment={canComment ? onComment : undefined} />)}
    <CheckList checks={proving} label={"Checks for requirement " + requirement.id} />
@@ -64,10 +97,10 @@ export function PlanBody({ plan, label = "Plan", document = "plan", comments = [
   {plan.requirements.length === 0 && plan.checkPlan === undefined && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
   {plan.steps !== undefined && <Stack gap={2} data-testid="plan-steps"><Text size="xs" c="dimmed">Steps</Text><List type="ordered" size="xs" spacing={2} aria-label="Steps">{plan.steps.map((step, index) => <List.Item key={index}><strong><VisibleText text={step.title} /></strong>{step.description !== undefined && <>: <VisibleText text={step.description} /></>}</List.Item>)}</List></Stack>}
   {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Plan items</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
-  <PlanSection title="Files that change" items={plan.files ?? []} testId="plan-files" />
+  {design === undefined && <PlanSection title="Files that change" items={(plan.files ?? []).map(repositoryRelative)} testId="plan-files" />}
   {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
-  <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />
-  <PlanSection title="Code it points to" items={plan.cited ?? []} testId="plan-cited" />
+  {design === undefined && <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />}
+  <PlanSection title="Code it points to" items={(plan.cited ?? []).map(repositoryRelative)} testId="plan-cited" />
   {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
  </Stack>;
 }
@@ -94,11 +127,11 @@ function EarlierVersion({ taskId, plan, document, version }: { taskId: string; p
 }
 
 /** A document the task kept (the plan, the design or the requirements) with its comment boxes, its planned checks and, when it was rewritten, what changed. */
-export function PlanView({ taskId, plan, label, document = "plan", onComment, notice }: { taskId: string; plan: ReadPlan; label?: string; document?: CommentDocument; onComment?: PostComment | undefined; notice?: React.ReactNode }) {
+export function PlanView({ taskId, plan, label, document = "plan", onComment, notice, requirementHash, keptOldLine }: { taskId: string; plan: ReadPlan; label?: string; document?: CommentDocument; onComment?: PostComment | undefined; notice?: React.ReactNode; requirementHash?: ((id: string) => string) | undefined; keptOldLine?: string | undefined }) {
  const comments = useTaskComments(taskId), before = previousVersion(plan);
  return <Stack gap="sm">
   {notice}
-  <PlanBody plan={plan} {...(label === undefined ? {} : { label })} document={document} comments={comments.data ?? []} onComment={onComment} />
+  <PlanBody plan={plan} {...(label === undefined ? {} : { label })} document={document} comments={comments.data ?? []} onComment={onComment} {...(requirementHash === undefined ? {} : { requirementHash })} keptOldLine={keptOldLine} />
   {before !== undefined && <EarlierVersion taskId={taskId} plan={plan} document={document} version={before} />}
  </Stack>;
 }
