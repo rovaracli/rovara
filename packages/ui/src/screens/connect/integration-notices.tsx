@@ -5,6 +5,7 @@
 // 2026-12-05: the banner is the owner's "connections that need you" signal on every page (also inside Company settings), one line per connection with the button that starts the existing reconnect
 // flow (Slack and Linear start their own consent, GitHub opens the connect step). A connection that still works but has not approved the permissions Rovara asks for now (Code's optional `reapprove`
 // line on its Slack and Linear status, which Cloud passes on as `needsReapproval`) is one more line from the SAME reads. The banner can be hidden until the next page load; it is never dismissed for good.
+// 2026-12-05 (Batch 1205E): ANY connected app missing a permission (Slack, Linear or GitHub) is a line, in Code's plain sentence when it sends one; with several apps the lines are compact; GitHub's button opens the installation settings page.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -18,16 +19,17 @@ import { Banner } from "../../design/Banner.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ConnectStepError } from "./ConnectStepError.js";
-import { LINEAR_REAPPROVE_WORDS, SLACK_REAPPROVE_WORDS } from "./connection-words.js";
+import { needsReapproval, reapproveSentence, type PermissionApp } from "./connection-words.js";
+import { isGithubUrl } from "../../text/links.js";
 import { useLinearConnect } from "./LinearConnect.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import "./connect.css";
 
 export const CONNECTIONS_PATH = "/app/admin/connections";
-/** What the banner's button does: `slack` and `linear` start that vendor's consent (the same start as Company settings, Connections), `github` opens the connect step, `connections` opens the Connections page. */
-export interface IntegrationAction { kind: "slack" | "linear" | "github" | "connections"; label: string }
-/** One broken integration, in the app's own words (account names are shown as quoted text), and the button that fixes it. */
-export interface BrokenIntegration { key: string; words: string; action: IntegrationAction }
+/** What the banner's button does: `slack` and `linear` start that vendor's consent (the same start as Company settings, Connections), `github` opens the connect step, `connections` opens the Connections page, `external` opens `href` (GitHub's installation settings, where an organization owner approves new permissions) in a new tab. */
+export interface IntegrationAction { kind: "slack" | "linear" | "github" | "connections" | "external"; label: string; href?: string }
+/** One broken integration, in the app's own words (account names are shown as quoted text) or Code's plain sentence, the app it is about, and the button that fixes it. */
+export interface BrokenIntegration { key: string; app: PermissionApp; words: string; action: IntegrationAction }
 const GITHUB_CONNECT_PATH = "/app/onboard?step=github";
 
 /** How many of the company's projects are asked about their repositories (each asks once, then again when its answer is a minute old and the person comes back to the tab or the page remounts). */
@@ -89,21 +91,27 @@ function useIntegrationAttention(admin: boolean): { broken: BrokenIntegration[];
  if (!admin) return { broken: [], settled: false };
  const broken: BrokenIntegration[] = [];
  for (const item of github.data?.installations ?? []) {
-  if (item.status === "suspended") broken.push({ key: `github-${String(item.installationId)}`, words: `GitHub suspended the Rovara app on ${item.accountLogin}. Tasks can't reach its repos until it's reconnected.`, action: { kind: "github", label: "Fix GitHub connection" } });
-  if (item.status === "uninstalled") broken.push({ key: `github-${String(item.installationId)}`, words: `GitHub disconnected: the Rovara app was removed from ${item.accountLogin}. Reconnect it so tasks can reach its repos.`, action: { kind: "github", label: "Reconnect GitHub" } });
+  // A newer Code leaves an installation's id out of a member's answer; the account name tells the lines apart then.
+  const id = item.installationId === undefined ? item.accountLogin : String(item.installationId);
+  if (item.status === "suspended") broken.push({ key: `github-${id}`, app: "GitHub", words: `GitHub suspended the Rovara app on ${item.accountLogin}. Tasks can't reach its repos until it's reconnected.`, action: { kind: "github", label: "Fix GitHub connection" } });
+  if (item.status === "uninstalled") broken.push({ key: `github-${id}`, app: "GitHub", words: `GitHub disconnected: the Rovara app was removed from ${item.accountLogin}. Reconnect it so tasks can reach its repos.`, action: { kind: "github", label: "Reconnect GitHub" } });
+ }
+ if (needsReapproval(github.data)) {
+  const url = github.data?.reapproveUrl;
+  broken.push({ key: "github-reapprove", app: "GitHub", words: reapproveSentence("GitHub", github.data), action: url !== undefined && isGithubUrl(url) ? { kind: "external", label: "Review GitHub permissions", href: url } : { kind: "connections", label: "Open Connections" } });
  }
  projects.forEach((project, index) => {
   for (const item of repositories[index]?.data?.repos.items ?? []) {
    if (item.access === undefined) continue;
    const repository = item.fullName ?? item.name;
-   broken.push({ key: `repo-${project}-${repository}`, words: REPO_MOVED_WORDS[item.access](repository, project), action: { kind: "connections", label: "Open Connections" } });
+   broken.push({ key: `repo-${project}-${repository}`, app: "GitHub", words: REPO_MOVED_WORDS[item.access](repository, project), action: { kind: "connections", label: "Open Connections" } });
   }
  });
  const ws = slack.data?.workspace ?? undefined;
- if (ws !== undefined && ws.state === "disconnected") broken.push({ key: "slack", words: `Rovara was removed from ${ws.teamName ?? "your Slack workspace"}. Add it to Slack again to reconnect.`, action: { kind: "slack", label: "Reconnect Slack" } });
- if (ws !== undefined && ws.state === "connected" && ws.needsReapproval === true) broken.push({ key: "slack-reapprove", words: SLACK_REAPPROVE_WORDS, action: { kind: "slack", label: "Re-approve Slack" } });
- if (linear.data?.status === "needs_reconnect") broken.push({ key: "linear", words: `Linear refused Rovara's token${linear.data.workspace === undefined ? "" : ` for ${linear.data.workspace.name}`}. Reconnect Linear.`, action: { kind: "linear", label: "Reconnect Linear" } });
- if (linear.data?.status === "connected" && linear.data.needsReapproval === true) broken.push({ key: "linear-reapprove", words: LINEAR_REAPPROVE_WORDS, action: { kind: "linear", label: "Reconnect Linear" } });
+ if (ws !== undefined && ws.state === "disconnected") broken.push({ key: "slack", app: "Slack", words: `Rovara was removed from ${ws.teamName ?? "your Slack workspace"}. Add it to Slack again to reconnect.`, action: { kind: "slack", label: "Reconnect Slack" } });
+ if (ws !== undefined && ws.state === "connected" && needsReapproval(ws)) broken.push({ key: "slack-reapprove", app: "Slack", words: reapproveSentence("Slack", ws), action: { kind: "slack", label: "Re-approve Slack" } });
+ if (linear.data?.status === "needs_reconnect") broken.push({ key: "linear", app: "Linear", words: `Linear refused Rovara's token${linear.data.workspace === undefined ? "" : ` for ${linear.data.workspace.name}`}. Reconnect Linear.`, action: { kind: "linear", label: "Reconnect Linear" } });
+ if (linear.data?.status === "connected" && needsReapproval(linear.data)) broken.push({ key: "linear-reapprove", app: "Linear", words: reapproveSentence("Linear", linear.data), action: { kind: "linear", label: "Reconnect Linear" } });
  return { broken, settled: !github.isPending && !slack.isPending && !linear.isPending };
 }
 /** The company's broken integrations, for a company owner or admin (nothing is asked for anyone else). */
@@ -113,6 +121,7 @@ export function useBrokenIntegrations(admin: boolean): BrokenIntegration[] { ret
 function IntegrationActionButton({ item }: { item: BrokenIntegration }) {
  const slack = useSlackInstall(), linear = useLinearConnect(), host = useAppHost(), navigate = useNavigate();
  const { kind, label } = item.action, testId = `integration-action-${item.key}`;
+ if (kind === "external" && item.action.href !== undefined) return <a className="rv-button rv-button-secondary" data-testid={testId} href={item.action.href} target="_blank" rel="noreferrer noopener">{label}</a>;
  if (kind === "github" || kind === "connections") return <Button variant="secondary" data-testid={testId} onClick={() => { void navigate(kind === "github" ? GITHUB_CONNECT_PATH : CONNECTIONS_PATH); }}>{label}</Button>;
  const start = kind === "slack" ? slack : linear;
  return <><Button variant="secondary" busy={start.busy} data-testid={testId} onClick={() => { void start.start(); }}>{label}</Button>
@@ -156,8 +165,8 @@ export function IntegrationBanner({ admin }: { admin: boolean }) {
  return <div data-testid="integration-banner" data-folded={folded || undefined} style={{ marginBottom: "var(--rv-space-4)" }}>
   {folded ? <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(undefined)} data-testid="integration-banner-show">Show</Button>} />
    : <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(new Set(broken.map(item => item.key)))} data-testid="integration-banner-hide">Hide for now</Button>}>
-    <ul style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: 0, display: "grid", gap: "var(--rv-space-2)" }}>{broken.map(item => <li key={item.key} data-testid="integration-banner-line" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--rv-space-2)" }}>
-     <span><VisibleText text={item.words} /></span><IntegrationActionButton item={item} />
+    <ul className="rv-banner-lines" data-compact={broken.length > 1 || undefined}>{broken.map(item => <li key={item.key} className="rv-banner-line" data-testid="integration-banner-line" data-app={item.app}>
+     {broken.length > 1 && <strong data-testid="integration-banner-app">{item.app}</strong>}<span><VisibleText text={item.words} /></span><IntegrationActionButton item={item} />
     </li>)}</ul>
    </Banner>}
  </div>;

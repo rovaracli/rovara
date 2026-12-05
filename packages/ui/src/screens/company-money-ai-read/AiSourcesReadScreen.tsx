@@ -7,7 +7,7 @@ import { DataTable } from '../../design/DataTable.js';
 import { ALSO_USED_FOR, STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
 import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
-import { FactChip, HeldLine, Row, RowList, Section, TitleCell, Unknown, modelName, readTime } from './Parts.js';
+import { FactChip, HeldLine, ModelText, Row, RowList, Section, TitleCell, Unknown, modelName, readTime } from './Parts.js';
 import { EmptyOrderLine, SourceOrderRows, sourceStatus } from './SourceOrderRows.js';
 import { accessLost, freshFacts, sourcesReader, stepModelsReader, STEP_MODELS_PATH, useMoneyAiRead } from './read-model.js';
 import { AiSpendStep } from '../setup/AiSpendStep.js';
@@ -37,7 +37,7 @@ function ModelsOffered({ models }: { models: UseQueryResult<AgentModelsRead> }) 
  const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi);
  const title = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' ? "Models offered through Rovara's AI" : 'Models you can use';
  return <Section title={title} label="Models">
-  <ReadState read={models} label="Models" scope="section">{data => <RowList><Row title={data.offered.map(modelName).join(', ')} /></RowList>}</ReadState>
+  <ReadState read={models} label="Models" scope="section">{data => <RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>}</ReadState>
  </Section>;
 }
 /** The board's "AI": the sources in the order Rovara tries them, the models on offer, and the model each step uses now. */
@@ -97,7 +97,7 @@ export function AiSourcesReadScreen() {
     {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}
     {data.steps.length > 0 && <DataTable caption="Effective step models" rows={data.steps} rowKey={step => step.stage} columns={[
      { key: 'step', title: 'Step', render: step => <TitleCell title={stepLabel(step.stage)} {...(ALSO_USED_FOR[step.stage] === undefined ? {} : { sub: `Also used for ${ALSO_USED_FOR[step.stage]}` })} summary={`${step.refused ? UNAVAILABLE : step.effective === null ? 'Model not read' : modelName(step.effective.model)} · ${step.setting === null ? 'Company default' : 'Set for this step'}`} /> },
-     { key: 'model', title: 'Model in effect', render: step => step.refused ? <>{UNAVAILABLE}{!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) && <> <ChangeModel label="Choose a model" {...{ orgId, developerId, role, company }} /></>}</> : step.effective === null ? <Unknown /> : <>{modelName(step.effective.model)}{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },
+     { key: 'model', title: 'Model in effect', render: step => step.refused ? <>{UNAVAILABLE}{!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) && <> <ChangeModel label="Choose a model" {...{ orgId, developerId, role, company }} /></>}</> : step.effective === null ? <Unknown /> : <><ModelText id={step.effective.model} />{priceText(step.effective.priceUsdPerMillion) !== undefined && <small>{priceText(step.effective.priceUsdPerMillion)}</small>}</> },
      { key: 'chosen', title: 'Chosen in', render: step => step.setting === null ? 'Company default' : 'Set for this step' },
     ]} />}
     {data.steps.length === 0 && <div className="g2-held-row"><Unknown /><HeldLine role="status">No step models were served.</HeldLine></div>}

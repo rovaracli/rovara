@@ -179,6 +179,18 @@ it("removes forbidden connection guidance while retaining independent GitHub inf
 for(const status of ["active","suspended"] as const)it(`pins GitHub ${status} evidence caveats independently`,async()=>{
  const f=guidedConnections();await screen.findByText("Guidance for Tracker",{selector:"summary"});const original=f.request.getMockImplementation()!;f.request.mockImplementation(async r=>r.path==="/v1/app/github/installations"?{status:200,body:{installations:[{installationId:7,accountLogin:"Example",status}]}}:original(r));await act(async()=>{await f.query.invalidateQueries({queryKey:["admin","lane-c","github"]});});const summary=await screen.findByText("GitHub guidance for Example",{selector:"summary"});try{fireEvent.click(summary);expect(summary.closest("details")!.textContent).toContain(status==="active"?"Stored installation state: Active.":"Stored installation state: Suspended.");expect(summary.closest("details")!.textContent).toContain("Current delivery and repository access have not been verified in this view.");expect(screen.queryByText(/Stored installation status does not verify delivery/)).not.toBeNull();}finally{f.close();}
 });
+// Batch 1205E: a newer Code leaves a GitHub installation's id out for a person who is not an owner or admin. The operator-records section then lists the account by name and says nothing wrong.
+it("lists GitHub installations without ids (hidden from members) by account name, with guidance and no 'undefined' or crash, and keeps the id-bearing list as before", async () => {
+ const f=guidedConnections();await screen.findByText("Guidance for Tracker",{selector:"summary"});const original=f.request.getMockImplementation()!;
+ f.request.mockImplementation(async r=>r.path==="/v1/app/github/installations"?{status:200,body:{installations:[{accountLogin:"Example",status:"suspended"},{accountLogin:"Other",status:"active"}]}}:original(r));
+ await act(async()=>{await f.query.invalidateQueries({queryKey:["admin","lane-c","github"]});});
+ const table=await screen.findByRole("table",{name:"Company GitHub installations"});
+ expect(within(table).getAllByRole("row").slice(1).map(row=>row.textContent)).toEqual(["ExampleNeeds action","OtherInstalled · current health unknown"]);
+ expect(screen.getByText("GitHub guidance for Example",{selector:"summary"})).toBeTruthy();
+ expect(screen.getByText("GitHub guidance for Other",{selector:"summary"})).toBeTruthy();
+ expect(f.container.textContent).not.toContain("undefined");expect(f.container.textContent).not.toContain("NaN");
+ f.close();
+});
 it("routes Slack setup to operator, company owner or admin and bot invitation without claiming binding visibility",async()=>{
  const f=guidedConnections();const summary=await screen.findByText("Slack setup guidance",{selector:"summary"});fireEvent.click(summary);try{const text=summary.closest("details")!.textContent??"";expect(text).toContain("A Rovara operator");expect(text).toContain("connect-team");expect(text).toContain("operator work");expect(text).toContain("company owner or admin binds each channel to a project");expect(text).toContain("CLI rovara slack bind");expect(text).toContain("/invite");expect(text).toContain("Installation-wide configuration is not proof of association with this company.");expect(text).toContain("This page cannot see the workspace connection, channel binding or delivery.");expect(text).toContain("installations with company Slack channel binding support");expect(text).toContain("This page has no bind control");expect(text).not.toContain(f.liveMe.org.orgId);expect(text).not.toContain("--org");expect(text).not.toContain("--team");expect(f.request.mock.calls.every(([r])=>r.method==="GET")).toBe(true);}finally{f.close();}
 });

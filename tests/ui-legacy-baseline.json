@@ -441,7 +441,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/connect/CompanyConnections.tsx": {
-      "rvClassNames": 19,
+      "rvClassNames": 22,
       "cssImports": 1
     },
     "packages/ui/src/screens/connect/LinearConnect.tsx": {
@@ -465,7 +465,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/connect/integration-notices.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 10,
       "cssImports": 1
     },
     "packages/ui/src/screens/home/FinishSetup.tsx": {

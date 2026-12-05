@@ -537,6 +537,56 @@ describe("the company's GitHub connections (GET /v1/app/github/connections)", ()
     expect(w.calls.every((call) => !call.search.includes("company"))).toBe(true);
   });
 
+  // Batch 1205E: a newer Code may say the GitHub App has new permissions an organization owner must approve (`reapprove`, `missing`, `reapproveUrl`), and may leave an installation's id out of a member's
+  // answer. Both are optional: an older Code changes nothing; the facts reach an owner or admin only; the address must be an https github.com page.
+  describe("re-approve facts and optional installation ids (Batch 1205E)", () => {
+    const at = new Date(START).toISOString();
+    const URL_OK = "https://github.com/organizations/acme/settings/installations/77";
+    const row = (extra: Record<string, unknown> = {}) => ({ installationId: 77, accountLogin: "acme", status: "active", connectedAt: at, connectedBy: { kind: "person", personId: "p".repeat(64), name: "nova" }, ...extra });
+    const code = (w: ReturnType<typeof world>, body: Record<string, unknown>) => w.overrides.set("GET /v1/dev/company/github", () => respond(200, body));
+    it("passes the sentence, the permission names and the settings address on to an owner or admin only, and an older Code changes nothing", async () => {
+      const w = world();
+      const nova = await w.signIn(NOVA), max = await w.signIn(MAX);
+      code(w, { installations: [row()], reapprove: "GitHub has new permissions the Rovara app needs.", missing: ["Read pull request reviews", "Write checks"], reapproveUrl: URL_OK });
+      const owner = (await w.api(nova, "GET", "/github/connections")).body as Record<string, unknown>;
+      expect(owner).toMatchObject({ needsReapproval: true, reapprove: "GitHub has new permissions the Rovara app needs.", missing: ["Read pull request reviews", "Write checks"], reapproveUrl: URL_OK });
+      expect(JSON.stringify(owner)).not.toContain("personId");
+      const member = await w.api(max, "GET", "/github/connections");
+      expect(member.status).toBe(200);
+      expect(JSON.stringify(member.body)).not.toMatch(/needsReapproval|reapprove|missing|Write checks/u);
+      expect(member.body).toMatchObject({ installations: [{ installationId: 77, accountLogin: "acme" }] });
+      // The access check fails: nobody is told by default.
+      w.overrides.set("POST /v1/dev/access", () => respond(500, { error: { code: "RUNTIME_UNAVAILABLE" } }));
+      expect(JSON.stringify((await w.api(nova, "GET", "/github/connections")).body)).not.toMatch(/needsReapproval|reapprove|missing/u);
+      w.overrides.delete("POST /v1/dev/access");
+      code(w, { installations: [row()] });
+      expect(JSON.stringify((await w.api(nova, "GET", "/github/connections")).body)).not.toMatch(/needsReapproval|reapprove|missing/u);
+    });
+    it("keeps only an https github.com address, and only beside a sentence or names", async () => {
+      const w = world();
+      const nova = await w.signIn(NOVA);
+      for (const bad of ["http://github.com/settings/installations/1", "https://evil.example/settings/installations/1", "https://github.com.evil.example/x", "https://user:pw@github.com/x", `${URL_OK}#frag`, "javascript:alert(1)", "https://github.com/a b", 7, null, ""]) {
+        code(w, { installations: [row()], reapprove: "New permissions.", reapproveUrl: bad });
+        const body = (await w.api(nova, "GET", "/github/connections")).body as Record<string, unknown>;
+        expect([String(bad), body["needsReapproval"], "reapproveUrl" in body]).toEqual([String(bad), true, false]);
+      }
+      code(w, { installations: [row()], reapproveUrl: URL_OK });
+      expect(JSON.stringify((await w.api(nova, "GET", "/github/connections")).body)).not.toContain("reapproveUrl");
+    });
+    it("reads an installation without its id (a newer Code leaves it out for a member) and still refuses one whose id is not a number", async () => {
+      const w = world();
+      const max = await w.signIn(MAX), nova = await w.signIn(NOVA);
+      const withoutId: Record<string, unknown> = row();
+      delete withoutId["installationId"];
+      code(w, { installations: [withoutId] });
+      const answer = await w.api(max, "GET", "/github/connections");
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ installations: [{ accountLogin: "acme", status: "active", connectedAt: at, connectedBy: { kind: "person", name: "nova" } }] });
+      code(w, { installations: [row({ installationId: "77" })] });
+      expect((await w.api(nova, "GET", "/github/connections")).status).toBe(503);
+    });
+  });
+
   it("says 'Connecting GitHub isn't available yet.' while Code has no such route, and a fixed sentence when it can't answer", async () => {
     const w = world();
     const nova = await w.signIn(NOVA);

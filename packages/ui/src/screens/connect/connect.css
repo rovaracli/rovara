@@ -7,3 +7,10 @@
 /* Guided onboarding PR 13: the teammate's welcome (the admins' connection banner is the design system's Banner). */
 .rv-welcome { border: 1px solid var(--rv-border, #d0d7de); border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .rv-welcome-projects { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+/* Batch 1205E: the connections banner's lines. One app: a sentence and its button. Several apps: compact rows (app name, sentence, button) so the banner stays short. */
+.rv-banner-lines{list-style:none;margin:var(--rv-space-2) 0 0;padding:0;display:grid;gap:var(--rv-space-2)}
+.rv-banner-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rv-space-2)}
+.rv-banner-lines[data-compact]{gap:var(--rv-space-1);font-size:.875rem}
+.rv-banner-lines[data-compact] .rv-banner-line{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;gap:var(--rv-space-2);align-items:center}
+.rv-banner-lines[data-compact] .rv-button{min-height:1.75rem;padding-block:.125rem;font-size:.8125rem}
+@media (max-width:640px){.rv-banner-lines[data-compact] .rv-banner-line{grid-template-columns:minmax(0,1fr) auto}.rv-banner-lines[data-compact] strong{grid-column:1/-1}}

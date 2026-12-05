@@ -1,3 +1,4 @@
+import { readDisplayName, rememberModelNames } from "./model-names.js";
 // DEC 254zzz84 (1): the company's per-step AI models (the "AI models" card). Cloud answers it from Rovara Code as the signed-in person
 // (packages/cloud-server/src/agent-models-routes.ts). The reader is total over untrusted data: a body that is not the shape throws ("couldn't be read"), never half drawn.
 export const AGENT_MODELS_PATH = "/v1/app/org/agent-models";
@@ -22,12 +23,13 @@ export interface StepModelRead {
  /** The model the company set for this step; null: it follows the company's model. */
  setting: string | null;
  /** The model the step runs on now; null when none can run it. */
- effective: { model: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
+ effective: { model: string; displayName?: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
  refused: boolean;
 }
 /** What an offered live model says about itself (only the facts it carries): no known price, free (rate-limited, provider may keep prompts), tested by Rovara. */
 export interface ModelFacts { priceKnown?: false; free?: true; tested?: true }
-export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts> }
+/** `displayNames`: friendly names by model id for the offered models and the step settings (Code's optional `displayName`, passed on by Cloud); an id with none shows as the id. */
+export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string> }
 
 function readFacts(raw: unknown): Record<string, ModelFacts> | undefined {
  if (raw === undefined) return undefined;
@@ -55,11 +57,15 @@ export function readAgentModels(body: unknown): AgentModelsRead {
    if (!isRecord(raw) || typeof raw["model"] !== "string" || !MODEL.test(raw["model"]) || typeof raw["companyDefault"] !== "boolean") throw fail();
    const price = raw["priceUsdPerMillion"];
    if (price !== undefined && (!isRecord(price) || !money(price["input"]) || !money(price["output"]))) throw fail();
-   effective = { model: raw["model"], companyDefault: raw["companyDefault"], ...(price === undefined ? {} : { priceUsdPerMillion: { input: price["input"] as number, output: price["output"] as number } }) };
+   const displayName = readDisplayName(raw["displayName"]);
+   effective = { model: raw["model"], ...(displayName === undefined ? {} : { displayName }), companyDefault: raw["companyDefault"], ...(price === undefined ? {} : { priceUsdPerMillion: { input: price["input"] as number, output: price["output"] as number } }) };
   }
   return { stage: step["stage"] as StepStage, setting, effective, refused: step["refused"] };
  });
- return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }) };
+ // Friendly names (all optional): the served map, and each step's own name for the model it runs on. An id's name is remembered for every list of models in the app.
+ const served = isRecord(body["displayNames"]) ? body["displayNames"] : {};
+ const displayNames = rememberModelNames({ ...served, ...Object.fromEntries(read.flatMap(step => step.effective?.displayName === undefined ? [] : [[step.effective.model, step.effective.displayName] as const])) });
+ return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }) };
 }
 
 /** "$3 in / $15 out per million tokens", or undefined when the price isn't known. */

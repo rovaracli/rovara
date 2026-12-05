@@ -22,6 +22,7 @@
 //     revision it read; a revision that moved since the browser read it is refused before anything is written.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
+import { modelDisplayName } from "./agent-models-routes.js";
 import { companyCaller, isCompanyAdmin, refused, type CompanyCaller } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -75,11 +76,14 @@ const tooLarge = (body: unknown) => Buffer.byteLength(JSON.stringify(body) ?? ""
 /** A dollar amount the per-task limit may hold: 0 to PER_TASK_USD_MAX, at most two decimals. */
 const dollars = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= PER_TASK_USD_MAX && Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
 
-export interface EngineModelAnswer { model: string | null; source: "company" | "install"; offered: string[]; preselect: string; /** Code, when the company chose no model and its sources cannot run the install default: that default, which `model` replaces. */ defaultNotOffered?: string }
+export interface EngineModelAnswer { model: string | null; /** Batch 1205E: the friendly names Code sends next to model ids (`displayName` for `model`, `displayNames` for any listed id); a model without one shows by its id. */ displayNames?: Record<string, string>; source: "company" | "install"; offered: string[]; preselect: string; /** Code, when the company chose no model and its sources cannot run the install default: that default, which `model` replaces. */ defaultNotOffered?: string }
 /** Code's engine-model view, strictly (Code's CompanyEngineModelViewSchema): undefined when anything is off. */
 export function engineModelView(value: unknown): EngineModelAnswer | undefined {
-  if (!plain(value) || !exactly(value, Object.hasOwn(value, "defaultNotOffered") ? ["model", "source", "defaultNotOffered", "offered", "preselect"] : ["model", "source", "offered", "preselect"])) return undefined;
-  const { model, source, offered, preselect, defaultNotOffered } = value;
+  // The friendly-name keys are optional (a newer Code sends them): taken out before the exact-keys check, so an older Code and a newer one both read.
+  if (!plain(value)) return undefined;
+  const { displayName, displayNames: namesOf, ...core } = value;
+  if (!exactly(core, Object.hasOwn(core, "defaultNotOffered") ? ["model", "source", "defaultNotOffered", "offered", "preselect"] : ["model", "source", "offered", "preselect"])) return undefined;
+  const { model, source, offered, preselect, defaultNotOffered } = core;
   if (defaultNotOffered !== undefined && !(typeof defaultNotOffered === "string" && MODEL_ID.test(defaultNotOffered) && source === "install")) return undefined;
   if (!(model === null || (typeof model === "string" && MODEL_ID.test(model)))) return undefined;
   if (source !== "company" && source !== "install") return undefined;
@@ -87,7 +91,10 @@ export function engineModelView(value: unknown): EngineModelAnswer | undefined {
   if (typeof preselect !== "string" || !offered.includes(preselect)) return undefined;
   // Code preselects the company's model when it is offered, else the gateway's first.
   if (preselect !== (model !== null && offered.includes(model) ? model : offered[0])) return undefined;
-  return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect };
+  const displayNames: Record<string, string> = {};
+  if (typeof model === "string" && modelDisplayName(displayName) !== undefined) displayNames[model] = displayName as string;
+  if (plain(namesOf)) for (const [id, shown] of Object.entries(namesOf).slice(0, OFFERED_MAX + 2)) if (MODEL_ID.test(id) && modelDisplayName(shown) !== undefined) displayNames[id] = shown as string;
+  return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect, ...(Object.keys(displayNames).length === 0 ? {} : { displayNames }) };
 }
 
 /** Code's refusal of the engine-model routes, in Cloud's fixed words. Code answers this path's 404 only when it doesn't serve it (no gateway, or not on Code yet): "not available yet". */

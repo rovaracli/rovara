@@ -221,6 +221,12 @@ describe("Code's engine-model answer is checked", () => {
     expect(engineModelView({ ...replaced, source: "company" })).toBeUndefined();
     expect(engineModelView({ ...replaced, defaultNotOffered: "not a model!" })).toBeUndefined();
     expect(engineModelView({ ...replaced, extra: 1 })).toBeUndefined();
+    // Batch 1205E: Code's optional friendly names (`displayName` for `model`, `displayNames` by id): kept when plain short lines, dropped otherwise, and an older Code's answer is unchanged.
+    expect(engineModelView({ ...good, displayName: "Model B", displayNames: { a: "Model A", c: "Not offered but named" } })).toEqual({ ...good, displayNames: { b: "Model B", a: "Model A", c: "Not offered but named" } });
+    expect(engineModelView({ ...good, displayName: "x".repeat(81), displayNames: { a: "", "<x>": "Bad id", b: 7, c: "bell\u0007" } })).toEqual(good);
+    expect(engineModelView({ ...good, displayNames: "Model A" })).toEqual(good);
+    expect(engineModelView({ ...replaced, displayName: "GPT 5" })).toEqual({ ...replaced, displayNames: { "gpt-5": "GPT 5" } });
+    expect(engineModelView({ ...good, displayName: "Model B", extra: 1 })).toBeUndefined();
     expect(engineModelView({ model: "z", source: "install", offered: ["a", "b"], preselect: "a" })).toBeDefined();
     for (const bad of [
       { ...good, extra: 1 }, { ...good, source: "other" }, { ...good, offered: [] }, { ...good, offered: ["a", "a"] }, { ...good, offered: ["<b>"] },

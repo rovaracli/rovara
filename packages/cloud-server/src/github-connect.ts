@@ -30,7 +30,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
-import { PROJECT_NAME, codeRefusal, companyOwnerOnly } from "./connect-flow.js";
+import { PROJECT_NAME, codeRefusal, companyOwnerOnly, reapproveOf, reapprovalForAdminsOnly } from "./connect-flow.js";
 import { validGithubUserId, type CompanyStore } from "./company-store.js";
 import { engineRefusal } from "./engine-text.js";
 import { sessionKey, type CodeSession, type SessionStore } from "./sessions.js";
@@ -408,7 +408,11 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       return { status: 200, body: view(outcome) };
     },
 
-    /** GET /v1/app/github/connections: the company's connected GitHub accounts, as Code reads them for any member. */
+    /**
+     * GET /v1/app/github/connections: the company's connected GitHub accounts, as Code reads them for any member. Two optional parts of a newer Code: an installation's id may be absent for a person who
+     * is not an owner or admin (it is then left out, never made up), and the company's re-approve facts (`reapprove`, `missing`, `reapproveUrl`: GitHub has new permissions an organization owner must approve)
+     * are passed on, for a company owner or admin only.
+     */
     async connections(session: CodeSession): Promise<GithubAnswer> {
       if (companyOf(session.access) === undefined) return refusal(403, "NO_COMPANY", "You're not in a company yet.");
       let answer: unknown;
@@ -423,17 +427,17 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const rows = isObject(answer) && Array.isArray(answer.installations) && answer.installations.length <= CHOICES_MAX ? answer.installations as unknown[] : undefined;
       const installations: unknown[] = [];
       for (const row of rows ?? []) {
-        if (!isObject(row) || !installationId(row.installationId) || !login(row.accountLogin) || typeof row.connectedAt !== "string" || !Number.isFinite(Date.parse(row.connectedAt)) || !isObject(row.connectedBy)) {
+        if (!isObject(row) || (row.installationId !== undefined && !installationId(row.installationId)) || !login(row.accountLogin) || typeof row.connectedAt !== "string" || !Number.isFinite(Date.parse(row.connectedAt)) || !isObject(row.connectedBy)) {
           return refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.connectionsUnavailable);
         }
         const by = row.connectedBy;
         const name = typeof by.name === "string" && by.name.length > 0 && by.name.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(by.name) ? by.name : undefined;
         // #832's health and account type, only when they read as one of Code's words (an older Code sends neither).
         const health = row.status === "active" || row.status === "suspended" || row.status === "uninstalled" ? { status: row.status } : {};
-        installations.push({ installationId: row.installationId, accountLogin: row.accountLogin, ...health, ...(accountType(row.accountType) ? { accountType: row.accountType } : {}), connectedAt: row.connectedAt, connectedBy: by.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" } });
+        installations.push({ ...(row.installationId === undefined ? {} : { installationId: row.installationId }), accountLogin: row.accountLogin, ...health, ...(accountType(row.accountType) ? { accountType: row.accountType } : {}), connectedAt: row.connectedAt, connectedBy: by.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" } });
       }
       if (rows === undefined) return refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.connectionsUnavailable);
-      return { status: 200, body: { installations } };
+      return reapprovalForAdminsOnly(deps.client, session, { status: 200, body: { installations, ...reapproveOf(answer as Record<string, unknown>, { url: true }) } }, (body) => body);
     },
 
     /**

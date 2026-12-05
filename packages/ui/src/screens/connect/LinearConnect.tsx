@@ -36,11 +36,16 @@ export function LinearConnectButton({ label = "Connect Linear", variant = "prima
  return <><Button variant={variant} busy={connect.busy} data-testid="linear-connect" onClick={() => { void connect.start(); }}>{label}</Button>{connect.errorValue !== undefined && <ConnectStepError error={connect.errorValue} fallback="Couldn't connect Linear." testId="linear-connect-error" onSignIn={() => host.signIn(host.currentPath())} />}</>;
 }
 
-export function LinearConnectResult({ outcome }: { outcome: string }) {
+/** This sign-in's kept outcome of Linear's round trip, read once (one key, so every reader shares the one answer). A connected answer re-reads Linear's state. */
+export function useLinearConnectResult(enabled: boolean) {
  const api = useIntegrationsApi(), query = useQueryClient();
+ return useQuery({ queryKey: ["linear", "connect-result"], enabled, queryFn: async () => { const value = await api.linearResult();if (value.status === "connected") void query.invalidateQueries({ queryKey: ["linear"], predicate: item => item.queryKey[1] !== "connect-result" });return value; }, retry: false, staleTime: Infinity, gcTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+}
+
+export function LinearConnectResult({ outcome }: { outcome: string }) {
  // Own words only: a crafted `?…=toString` must not find Object.prototype's members.
  const refusal = Object.hasOwn(LINEAR_REFUSALS, outcome) ? LINEAR_REFUSALS[outcome] : undefined;
- const result = useQuery({ queryKey: ["linear", "connect-result"], enabled: outcome === "result", queryFn: async () => { const value = await api.linearResult();if (value.status === "connected") void query.invalidateQueries({ queryKey: ["linear"], predicate: item => item.queryKey[1] !== "connect-result" });return value; }, retry: false, staleTime: Infinity, gcTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+ const result = useLinearConnectResult(outcome === "result");
  if (refusal !== undefined) return <section className="rv-connect-result" aria-label="Linear connection" data-testid="linear-refused"><p role={outcome === "cancelled" ? "status" : "alert"} data-testid="linear-refused-message"><VisibleText text={refusal} /></p>{outcome !== "not_set_up" && outcome !== "not_available" && <LinearConnectButton label="Try again" />}</section>;
  if (outcome !== "result" || result.isPending || result.isError || result.data.status === "none") return null;
  return <section className="rv-connect-result" aria-label="Linear connection"><p role="status" data-testid="linear-connected">Connected to Linear workspace <strong><VisibleText text={result.data.workspaceName} /></strong>.{result.data.reconnected ? " Reconnected." : ""}</p></section>;

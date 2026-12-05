@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { spentWords } from '@agentx/contracts/web';
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { StatusChip } from '../../design/StatusChip.js';
+import { friendlyModelName } from '../../api/model-names.js';
 /** The one Unknown marker: a fact that is not served. Never a verdict, never repeated as plain text. */
 export function Unknown() {
  return <StatusChip state="unknown" />;
@@ -83,6 +84,11 @@ export function dollarsShort(cents: number, floor = false): string {
  const text = spentWords(cents * 10_000);
  return floor ? `${text} or more` : text;
 }
+/** A model as a name with its id kept: the name in the text, the id in a tooltip, and in small text when the name is not the id. */
+export function ModelText({ id, small = true }: { id: string; small?: boolean }) {
+ const name = modelName(id);
+ return <span title={id}>{name}{small && name !== id && <small className="g2-model-id"> {id}</small>}</span>;
+}
 /** A length of time as "2 h 05 min", "35 min", "1 d 3 h". Calendar time, so it can include waiting. */
 export function durationHm(ms: number): string {
  const minutes = Math.round(ms / 60_000);
@@ -93,8 +99,10 @@ export function durationHm(ms: number): string {
  if (hours >= 48) return `${String(Math.floor(hours / 24))}${nb}d${nb}${String(hours % 24)}${nb}h`;
  return `${String(hours)}${nb}h${nb}${String(rest).padStart(2, '0')}${nb}min`;
 }
-/** A model id as people say it: "claude-sonnet-4-5" is "Claude Sonnet 4.5". An id this does not know stays as served. */
+/** A model id as people say it: the friendly name Code served for it (`displayName`), else "claude-sonnet-4-5" is "Claude Sonnet 4.5". An id this does not know stays as served. */
 export function modelName(id: string): string {
+ const served = friendlyModelName(id);
+ if (served !== undefined) return served;
  const match = /^claude-(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/u.exec(id);
  if (match === null) return id;
  const family = (match[1] ?? '').replace(/^./u, letter => letter.toUpperCase());

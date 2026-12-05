@@ -165,6 +165,53 @@ describe("Connections", () => {
     g.close();
   });
 
+  // Batch 1205E: the same permission line for GitHub in its card, with "Review GitHub permissions" (GitHub's installation settings, a new tab), and the permission names as a short list for all three.
+  it("1205E: GitHub missing a permission says so in its card with Code's sentence, the permission names and a button that opens GitHub's settings in a new tab", async () => {
+    const url = "https://github.com/organizations/acme/settings/installations/11";
+    const f = mount({ github: { ...github(), needsReapproval: true, reapprove: "The Rovara app needs new GitHub permissions.", missing: ["Read checks", "Write pull requests"], reapproveUrl: url } });
+    expect((await screen.findByTestId("connections-github-reapprove")).textContent).toContain("The Rovara app needs new GitHub permissions.");
+    expect(within(screen.getByTestId("connections-github-missing")).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Read checks", "Write pull requests"]);
+    const review = screen.getByTestId("connections-github-review");
+    expect([review.textContent, review.getAttribute("href"), review.getAttribute("target"), review.getAttribute("rel")]).toEqual(["Review GitHub permissions", url, "_blank", "noreferrer noopener"]);
+    await expectNoAxeViolations(document.body);
+    f.close();
+    // Only the app's own words when Code sent just the flag; no button for an address that is not GitHub's; nothing at all for an older Code.
+    const g = mount({ github: { ...github(), needsReapproval: true, reapproveUrl: "https://evil.example/settings" } });
+    expect((await screen.findByTestId("connections-github-reapprove")).textContent).toContain("GitHub has new permissions the Rovara app needs.");
+    expect(screen.queryByTestId("connections-github-review")).toBeNull();
+    expect(screen.queryByTestId("connections-github-missing")).toBeNull();
+    g.close();
+    const old = mount();
+    await screen.findByTestId("connections-github-account");
+    expect(screen.queryByTestId("connections-github-reapprove")).toBeNull();
+    old.close();
+  });
+
+  it("1205E: Slack and Linear show Code's sentence and the permission names they are missing (a list alone is enough)", async () => {
+    const f = mount({
+      slack: { workspace: { teamName: "Acme", state: "connected", reapprove: "Slack needs the im:history permission.", missing: ["Read direct messages"], connectedAt: AT, connectedBy: { kind: "person", name: "Maya" } } },
+      linear: { status: "connected", missing: ["Be assigned issues", "Be mentioned in issues"], workspace: { name: "Acme Linear", urlKey: "acme" }, connectedAt: AT, connectedBy: { name: "Maya" } },
+    });
+    expect((await screen.findByTestId("connections-slack-reapprove")).textContent).toContain("Slack needs the im:history permission.");
+    expect(within(screen.getByTestId("connections-slack-missing")).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Read direct messages"]);
+    expect(screen.getByTestId("connections-slack-add").textContent).toBe("Re-approve Slack");
+    expect((await screen.findByTestId("connections-linear-reapprove")).textContent).toContain("Linear needs a new permission");
+    expect(within(screen.getByTestId("connections-linear-missing")).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Be assigned issues", "Be mentioned in issues"]);
+    f.close();
+  });
+
+  it("1205E: a GitHub account without its installation id (hidden from a member) still lists, with no Disconnect to offer", async () => {
+    const f = mount({ role: "member", github: { installations: [{ accountLogin: "acme", status: "active", connectedAt: AT, connectedBy: { kind: "person", name: "Maya" } }] } });
+    expect((await screen.findByTestId("connections-github-account")).textContent).toContain("acme");
+    expect(screen.queryByTestId("github-11-disconnect")).toBeNull();
+    expect(screen.getByTestId("connections-github").textContent).not.toContain("undefined");
+    f.close();
+    const owner = mount({ github: { installations: [{ accountLogin: "acme", status: "active", connectedAt: AT, connectedBy: { kind: "person", name: "Maya" } }] } });
+    await screen.findByTestId("connections-github-account");
+    expect(within(screen.getByTestId("connections-github")).queryByRole("button", { name: "Disconnect" })).toBeNull();
+    owner.close();
+  });
+
   it("Slack removed in Slack and Linear refusing the token show Reconnect", async () => {
     const f = mount({ slack: { workspace: { teamName: "Acme", state: "disconnected", connectedAt: AT, connectedBy: { kind: "person" } } }, linear: { status: "needs_reconnect", workspace: { name: "Acme Linear", urlKey: "acme" } } });
     expect(await screen.findByTestId("connections-slack-broken")).toBeTruthy();

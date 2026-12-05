@@ -234,6 +234,27 @@ describe("the projection", () => {
     const page = { state: { revision: 2, steps: [{ stage: "build", setting: null, effective: { model: openai, reason: "INSTALL_MODEL" } }] }, offered: { version: 1, models: [{ model: "gpt-5" }, { model: "gpt-5-mini" }] } };
     expect(agentModelsView(page)).toMatchObject({ revision: 2, offered: ["gpt-5", "gpt-5-mini"], steps: [{ stage: "build", effective: { model: "gpt-5" } }] });
   });
+  // Batch 1205E: Code's newer reads carry `displayName` next to a model id (the offered list, a step's setting, the model a step runs on). It is optional: an older Code changes nothing.
+  it("keeps the friendly names Code sends next to model ids, drops one that is not a plain short line, and an older Code without them changes nothing", () => {
+    const page = (names: { offered?: unknown; effective?: unknown; setting?: unknown }) => ({ state: { revision: 4, steps: [
+      { stage: "build", setting: { model: id("zai.glm-5"), ...(names.setting === undefined ? {} : { displayName: names.setting }) }, effective: { model: id("zai.glm-5"), reason: "INSTALL_MODEL", ...(names.effective === undefined ? {} : { displayName: names.effective }) } },
+      { stage: "plan", setting: null, effective: { model: id("claude-sonnet-5-5"), reason: "BUILTIN_DEFAULT" } }] },
+      offered: { version: 1, models: [{ model: "zai.glm-5", ...(names.offered === undefined ? {} : { displayName: names.offered }) }, { model: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5" }] } });
+    const view = agentModelsView(page({ offered: "GLM 5", effective: "GLM 5 (in use)" }));
+    expect(view?.displayNames).toEqual({ "zai.glm-5": "GLM 5 (in use)", "claude-sonnet-5-5": "Claude Sonnet 5.5" });
+    expect(view?.steps.find((step) => step.stage === "build")?.effective).toEqual({ model: "zai.glm-5", displayName: "GLM 5 (in use)", companyDefault: true });
+    expect(view?.steps.find((step) => step.stage === "plan")?.effective).toEqual({ model: "claude-sonnet-5-5", companyDefault: true });
+    expect(agentModelsView(page({ setting: "Chosen GLM" }))?.displayNames).toMatchObject({ "zai.glm-5": "Chosen GLM" });
+    for (const bad of ["", 7, null, "x".repeat(81), "line\nbreak", "bell\u0007", { en: "GLM" }]) {
+      const read = agentModelsView(page({ offered: bad, effective: bad, setting: bad }));
+      expect(read).toBeDefined();
+      expect(read?.displayNames).toEqual({ "claude-sonnet-5-5": "Claude Sonnet 5.5" });
+      expect(read?.steps.find((step) => step.stage === "build")?.effective).toEqual({ model: "zai.glm-5", companyDefault: true });
+    }
+    const older = agentModelsView({ state: { revision: 1, steps: [{ stage: "build", setting: null, effective: { model: id("zai.glm-5"), reason: "BUILTIN_DEFAULT" } }] }, offered: { version: 1, models: [{ model: "zai.glm-5" }] } });
+    expect(older).toEqual({ revision: 1, offered: ["zai.glm-5"], steps: [{ stage: "build", setting: null, effective: { model: "zai.glm-5", companyDefault: true }, refused: false }] });
+    expect("displayNames" in (older ?? {})).toBe(false);
+  });
   it("keeps a step's price when Code knows it, and refuses a price that is not an amount", () => {
     const page = (price: unknown) => ({ state: { revision: 3, steps: [{ stage: "build", setting: null, effective: { model: id("zai.glm-5"), reason: "INSTALL_MODEL", priceUsdPerMillion: price } }] }, offered: { version: 1, models: [{ model: "zai.glm-5" }] } });
     expect(agentModelsView(page({ input: 1, output: 3.2, source: "catalog" }))?.steps[0]?.effective).toEqual({ model: "zai.glm-5", companyDefault: true, priceUsdPerMillion: { input: 1, output: 3.2 } });

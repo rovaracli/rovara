@@ -1,6 +1,7 @@
 // The task pipeline of the project's How we work page, as plain data. The page reads three things (the project's process, the model each step uses, the environment each repository saved) and this file
 // puts them in the seven steps a task goes through. Nothing here invents a value: a step with no served answer says so, and the page labels what it could not place.
 import type { AgentModelsRead } from "../../api/agent-models.js";
+import { friendlyModelName } from "../../api/model-names.js";
 import { EffectiveStageModelSchema, type EnvironmentView, type HowWeWorkViewRead, type StageModelsResponseReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
 
@@ -100,7 +101,7 @@ function modelFacts(models: StageModelsResponse | undefined, ids: readonly strin
   const effective = EffectiveStageModelSchema.safeParse((row as { effective?: unknown }).effective);
   if (!effective.success) continue;
   const model = effective.data.model, found = row.candidates.find(candidate => candidate.model.provider === model.provider && candidate.model.modelId === model.modelId);
-  facts.push({ stage: id, label: found?.label ?? plainModel(model.modelId), thinking: effective.data.thinkingLevel, by: effective.data.locked && effective.data.decidedBy === "company" ? "Company · locked" : decided[effective.data.decidedBy] ?? "Can’t tell yet", locked: effective.data.locked });
+  facts.push({ stage: id, label: found?.label ?? friendlyModelName(model.modelId) ?? plainModel(model.modelId), thinking: effective.data.thinkingLevel, by: effective.data.locked && effective.data.decidedBy === "company" ? "Company · locked" : decided[effective.data.decidedBy] ?? "Can’t tell yet", locked: effective.data.locked });
  }
  return facts;
 }
@@ -115,7 +116,7 @@ function companyFacts(company: AgentModelsRead | undefined, ids: readonly string
   const step = id === "pull_request" ? undefined : company?.steps.find(one => one.stage === id);
   if (step?.effective === undefined || step.effective === null) continue;
   const model = step.effective.model;
-  facts.push({ stage: id, label: model.startsWith("claude-") ? plainModel(model) : model, thinking: null, by: step.setting === null ? "Rovara default" : "Company", locked: false });
+  facts.push({ stage: id, label: step.effective.displayName ?? friendlyModelName(model) ?? (model.startsWith("claude-") ? plainModel(model) : model), thinking: null, by: step.setting === null ? "Rovara default" : "Company", locked: false });
  }
  return facts;
 }
