@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code, Group, Paper, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
@@ -38,19 +38,20 @@ import { useSessionActivity } from "../ActivityPanel.js";
 import { NowBar, WORKING } from "./NowBar.js";
 import { StageNav } from "./StageNav.js";
 import { stageOfDetailsHash } from "./stages.js";
-import { StreamActivityItem, StreamBehindGroup } from "./StreamActivity.js";
+import { StreamActivityItem, StreamBehindGroup, StreamRepeatedLine } from "./StreamActivity.js";
+import { foldRepeats, ordinal, type RepeatLine, type RepeatMakers } from "./repeat-lines.js";
 import { groupActivity } from "./meta-groups.js";
 import { isHashLine, isQuietActivity, isResultLine, withoutRepeatedTools } from "./behind-scenes.js";
 import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
 import { MessageLine, TaskMessageBox } from "./TaskMessages.js";
 import { MESSAGE_READ_ONLY_WORDS, type ShownMessage } from "./task-message-words.js";
-import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, FILE_WORDS, foldedText, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "../TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { activityKey, approvalWords, finishedReviewItems, finishedReviewLines, isBareApproval, isNowAtStage, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
+import { activityKey, approvalWords, plainNote, statusWords, stepWords, finishedReviewItems, finishedReviewLines, isBareApproval, isNowAtStage, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -241,6 +242,30 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = f
  </li>;
 }
 
+/** A line of the stream: what it draws, when it happened, and what the fold of repeats reads (see repeat-lines.ts). */
+type StreamLine = RepeatLine & { at: number; order: number; text: string | undefined; node: ReactNode; item?: SessionActivityItem };
+/** The line the fold writes: a line said more than once in a stage, as one line with its count (see repeat-lines.ts). */
+const REPEAT_LINES: RepeatMakers<StreamLine> = {
+ collapsed: lines => ({ ...lines[0]!, iso: lines[lines.length - 1]!.iso, node: <StreamRepeatedLine key={lines[0]!.key} text={lines[0]!.words ?? ""} times={lines.length} occurrences={lines.map(line => ({ at: line.iso, node: line.node }))} /> }),
+};
+
+/**
+ * The plan check's heading when it ran again, marked with its try: "2nd try", and ", after the plan was re-written" only when the plan stage began again between the two checks (Code's "Now at PLAN" line after a check;
+ * Code sends no event of its own for a re-write). Every other heading, and the first plan check, is left as it is.
+ */
+function planCheckTries(lines: readonly StreamLine[]): Map<string, string> {
+ const tries = new Map<string, string>(), check = stepWords("plan_critic");
+ let ran = 0, rewritten = false;
+ for (const line of lines) {
+  if (line.head?.startsWith(check) === true) {
+   ran += 1;
+   if (ran > 1) tries.set(line.key, ordinal(ran) + " try" + (rewritten ? ", after the plan was re-written" : ""));
+   rewritten = false;
+  } else if (ran > 0 && line.stageStart === true && line.text?.trim() === "Now at PLAN") rewritten = true;
+ }
+ return tries;
+}
+
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers, messages, viewerId }: { /** The messages people sent to Rovara, shown in the story where they happened (Batch 1204AE). */ messages: readonly ShownMessage[]; viewerId: string | undefined; /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
@@ -261,10 +286,18 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
  // A "Now at <stage>" line reads "Now ..." only while it is the last one and the task is still at that stage; an older one, or one the task has moved on from (waiting at plan approval after "Now at UNDERSTAND"), reads "Started ...".
  const pastStage = (event: StreamEvent, index: number): boolean => isNowAtStage(event.text) && index !== stoppedAt && (index !== lastNow || (stage !== undefined && stage !== "" && !event.text.trim().endsWith(" " + stage)));
  const once = withoutRepeatedTools(activity, failedOps, repos), quietContext = { critics, steers, retried, failedOps };
- const lines: Array<{ at: number; order: number; key: string; node: ReactNode; quiet: boolean; text: string | undefined }> = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
-  ...messages.map((message, index) => ({ at: Date.parse(message.at), order: index, key: "m:" + message.messageId, quiet: false, text: undefined, node: <MessageLine key={"m:" + message.messageId} message={message} viewerId={viewerId} /> })),
-  ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [{ at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), quiet: isQuietActivity(entry.item, quietContext), text: "text" in entry.item ? entry.item.text : undefined, node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} times={once.times.get(activityKey(entry.item)) ?? 1} /> }]),
+ // One line of the agent's activity, with what the fold of repeats needs to know about it (a person's own steer is never folded, a stage heading says which stage it is, an open line Rovara wrote says what it reads).
+ const activityLine = (item: SessionActivityItem, index: number): StreamLine => {
+  const critic = critics.has(item.operationId), quiet = isQuietActivity(item, quietContext), folded = foldedText(item, critic);
+  const person = item.kind === "message" && item.role === "user" && steers?.(item.text) !== undefined;
+  const words = quiet || person ? undefined : item.kind === "note" ? (folded?.summary ?? plainNote(item.text, reviewed.has(activityKey(item)))) : item.kind === "message" && item.role === "assistant" ? folded?.summary : undefined;
+  return { at: Date.parse(item.at), iso: item.at, order: index, key: "a:" + activityKey(item), quiet, barrier: person, text: "text" in item ? item.text : undefined, item, words, ...(item.kind === "step" ? { head: stepWords(item.label) + (item.status === undefined ? "" : " · " + statusWords(item.status)) } : {}),
+   node: <StreamActivityItem key={"a:" + activityKey(item)} item={item} {...(steers === undefined ? {} : { steers })} critic={critic} retried={retried.has(activityKey(item))} reviewOver={reviewed.has(activityKey(item))} stepFailed={failedOps.has(item.operationId)} times={once.times.get(activityKey(item)) ?? 1} /> };
+ };
+ const lines: StreamLine[] = [
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), iso: event.at, order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), barrier: true, stageStart: isNowAtStage(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
+  ...messages.map((message, index) => ({ at: Date.parse(message.at), iso: message.at, order: index, key: "m:" + message.messageId, quiet: false, barrier: true, text: undefined, node: <MessageLine key={"m:" + message.messageId} message={message} viewerId={viewerId} /> })),
+  ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [activityLine(entry.item, index)]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  // "Rovara result: done" is said once in the open; a repeat of it goes behind the scenes with the rest.
  const results = new Set<string>(), plain = lines.map(line => { if (line.text === undefined || !isResultLine(line.text)) return line; const key = line.text.trim().toLowerCase(); if (results.has(key)) return { ...line, quiet: true }; results.add(key);return line; });
@@ -272,7 +305,8 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
  const shownLines: ReactNode[] = [];
  let run: typeof plain = [];
  const flush = (): void => { if (run.length === 0) return; shownLines.push(<StreamBehindGroup key={"q:" + run[0]!.key} count={run.length}>{run.map(line => line.node)}</StreamBehindGroup>); run = []; };
- for (const line of plain) { if (line.quiet) run.push(line);else { flush();shownLines.push(line.node); } }
+ const tries = planCheckTries(plain);
+ for (const line of foldRepeats(plain.map(line => { const label = tries.get(line.key); return label === undefined || !isValidElement<{ tries?: string }>(line.node) ? line : { ...line, node: cloneElement(line.node, { tries: label }) }; }), REPEAT_LINES)) { if (line.quiet) run.push(line);else { flush();shownLines.push(line.node); } }
  flush();
  return <Paper component="section" withBorder className="rv-stream-body" aria-labelledby="rv-stream-activity-heading">
   <h2 id="rv-stream-activity-heading" className="rv-stream-activity-heading">Activity</h2>
