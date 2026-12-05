@@ -31,7 +31,7 @@ it('the readers keep a friendly name next to an id, drop one that is not a plain
  expect(read.steps[0]?.effective?.displayName).toBe('GLM 5 (in use)');
  expect(friendlyModelName('gpt-5')).toBe('GPT-5');
  forgetModelNames();
- const bad = readAgentModels(page({ displayNames: { 'zai.glm-5': 'x'.repeat(81), 'gpt-5': 'line\nbreak' } }, 'bell\u0007'));
+ const bad = readAgentModels(page({ displayNames: { 'zai.glm-5': 'x'.repeat(101), 'gpt-5': 'line\nbreak' } }, 'bell\u0007'));
  expect(bad.displayNames).toBeUndefined();
  expect(bad.steps[0]?.effective).toEqual({ model: 'zai.glm-5', companyDefault: true });
  expect(friendlyModelName('gpt-5')).toBeUndefined();

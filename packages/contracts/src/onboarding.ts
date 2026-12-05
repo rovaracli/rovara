@@ -97,8 +97,8 @@ export const GithubChooseResponseSchema = GithubConnectedSchema;
  * `needsReapproval` is the flag the banner has used since 1205D; it is set whenever a sentence or a list of names is.
  */
 const ReapproveShape = { needsReapproval: z.boolean().optional(), reapprove: z.string().optional(), missing: z.array(z.string()).optional(), reapproveUrl: z.string().optional() };
-/** `installationId` is left out of a member's answer (a newer Code shows ids only to owners and admins). */
-export const GithubConnectionsResponseSchema = z.object({ ...ReapproveShape, installations: z.array(z.object({ installationId: z.number().int().positive().optional(), accountLogin: z.string(), status: z.enum(["active", "suspended", "uninstalled"]).optional(), accountType: z.enum(["User", "Organization"]).optional(), connectedAt: z.string(), connectedBy: z.union([z.object({ kind: z.literal("person"), name: z.string().optional() }), z.object({ kind: z.literal("operator") })]) })) });
+/** `installationId` and an operator's `connectedBy` are left out of a member's answer (Code shows them only to owners and admins). */
+export const GithubConnectionsResponseSchema = z.object({ ...ReapproveShape, installations: z.array(z.object({ installationId: z.number().int().positive().optional(), accountLogin: z.string(), status: z.enum(["active", "suspended", "uninstalled"]).optional(), accountType: z.enum(["User", "Organization"]).optional(), connectedAt: z.string(), connectedBy: z.union([z.object({ kind: z.literal("person"), name: z.string().optional() }), z.object({ kind: z.literal("operator") })]).optional() })) });
 /** Guided onboarding PR 11: Add to Slack, a project's Slack channel, Connect Linear and a project's Linear team (Cloud's server answers; names and flags only). */
 const ConnectStartSchema = z.object({ authorizeUrl: z.string(), expiresAt: z.string() });
 export const ConnectStartBodySchema = z.object({ back: z.string().regex(/^\/app(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,99}){0,4}$/).optional() }).strict();

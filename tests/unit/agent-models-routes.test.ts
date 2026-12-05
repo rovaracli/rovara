@@ -245,12 +245,17 @@ describe("the projection", () => {
     expect(view?.steps.find((step) => step.stage === "build")?.effective).toEqual({ model: "zai.glm-5", displayName: "GLM 5 (in use)", companyDefault: true });
     expect(view?.steps.find((step) => step.stage === "plan")?.effective).toEqual({ model: "claude-sonnet-5-5", companyDefault: true });
     expect(agentModelsView(page({ setting: "Chosen GLM" }))?.displayNames).toMatchObject({ "zai.glm-5": "Chosen GLM" });
-    for (const bad of ["", 7, null, "x".repeat(81), "line\nbreak", "bell\u0007", { en: "GLM" }]) {
+    for (const bad of ["", 7, null, "x".repeat(101), "line\nbreak", "bell\u0007", { en: "GLM" }]) {
       const read = agentModelsView(page({ offered: bad, effective: bad, setting: bad }));
       expect(read).toBeDefined();
       expect(read?.displayNames).toEqual({ "claude-sonnet-5-5": "Claude Sonnet 5.5" });
       expect(read?.steps.find((step) => step.stage === "build")?.effective).toEqual({ model: "zai.glm-5", companyDefault: true });
     }
+    // Code 1.31: `state.models` names each model a step could be set to, too (only valid names, never over an offered one).
+    const named = page({ offered: "GLM 5" }) as { state: Record<string, unknown> };
+    const withModels = agentModelsView({ ...named, state: { ...named.state, models: [{ model: "zai.glm-5", displayName: "Ignored: the offered row already named it", company: "z", label: "zai/glm-5", priced: true, usable: true }, { model: "us.amazon.ergo-1.0", displayName: "Ergo 1.0", company: "amazon", label: "amazon/ergo", priced: true, usable: true }, { model: "bad id!", displayName: "Nope" }] } });
+    expect(withModels?.displayNames?.["us.amazon.ergo-1.0"]).toBe("Ergo 1.0");
+    expect(withModels?.displayNames?.["zai.glm-5"]).toBe("GLM 5");
     const older = agentModelsView({ state: { revision: 1, steps: [{ stage: "build", setting: null, effective: { model: id("zai.glm-5"), reason: "BUILTIN_DEFAULT" } }] }, offered: { version: 1, models: [{ model: "zai.glm-5" }] } });
     expect(older).toEqual({ revision: 1, offered: ["zai.glm-5"], steps: [{ stage: "build", setting: null, effective: { model: "zai.glm-5", companyDefault: true }, refused: false }] });
     expect("displayNames" in (older ?? {})).toBe(false);

@@ -562,6 +562,18 @@ describe("the company's GitHub connections (GET /v1/app/github/connections)", ()
       code(w, { installations: [row()] });
       expect(JSON.stringify((await w.api(nova, "GET", "/github/connections")).body)).not.toMatch(/needsReapproval|reapprove|missing/u);
     });
+    // Code 1.30 (PrepLabsAI/Rovara-Code #1899): a member's rows carry no installationId, and an operator-bound row carries no connectedBy; the gap fields sit at the top and on each installation for an owner or admin.
+    it("reads Code's real shapes: an operator-bound row for a member has no id and no connectedBy; the per-installation gap fields are ignored in favour of the top-level ones", async () => {
+      const w = world();
+      const nova = await w.signIn(NOVA), max = await w.signIn(MAX);
+      const gap = { reapprove: "GitHub needs new permissions so Rovara can open and update pull requests. A GitHub org owner approves them in GitHub.", missing: ["Pull requests: write"], reapproveUrl: URL_OK };
+      code(w, { ...gap, installations: [{ installationId: 77, accountLogin: "acme", status: "active", accountType: "Organization", connectedAt: at, connectedBy: { kind: "operator" }, ...gap }] });
+      expect((await w.api(nova, "GET", "/github/connections")).body).toMatchObject({ needsReapproval: true, ...gap, installations: [{ installationId: 77, accountLogin: "acme", connectedBy: { kind: "operator" } }] });
+      code(w, { installations: [{ accountLogin: "acme", status: "active", accountType: "Organization", connectedAt: at }] });
+      const member = await w.api(max, "GET", "/github/connections");
+      expect(member.status).toBe(200);
+      expect(member.body).toEqual({ installations: [{ accountLogin: "acme", status: "active", accountType: "Organization", connectedAt: at }] });
+    });
     it("keeps only an https github.com address, and only beside a sentence or names", async () => {
       const w = world();
       const nova = await w.signIn(NOVA);

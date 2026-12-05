@@ -427,14 +427,15 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const rows = isObject(answer) && Array.isArray(answer.installations) && answer.installations.length <= CHOICES_MAX ? answer.installations as unknown[] : undefined;
       const installations: unknown[] = [];
       for (const row of rows ?? []) {
-        if (!isObject(row) || (row.installationId !== undefined && !installationId(row.installationId)) || !login(row.accountLogin) || typeof row.connectedAt !== "string" || !Number.isFinite(Date.parse(row.connectedAt)) || !isObject(row.connectedBy)) {
+        if (!isObject(row) || (row.installationId !== undefined && !installationId(row.installationId)) || !login(row.accountLogin) || typeof row.connectedAt !== "string" || !Number.isFinite(Date.parse(row.connectedAt))) {
           return refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.connectionsUnavailable);
         }
-        const by = row.connectedBy;
-        const name = typeof by.name === "string" && by.name.length > 0 && by.name.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(by.name) ? by.name : undefined;
+        // `connectedBy` is absent for an operator's record in a member's answer (Code gives it to owners and admins only).
+        const by = isObject(row.connectedBy) ? row.connectedBy : undefined;
+        const name = by !== undefined && typeof by.name === "string" && by.name.length > 0 && by.name.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(by.name) ? by.name : undefined;
         // #832's health and account type, only when they read as one of Code's words (an older Code sends neither).
         const health = row.status === "active" || row.status === "suspended" || row.status === "uninstalled" ? { status: row.status } : {};
-        installations.push({ ...(row.installationId === undefined ? {} : { installationId: row.installationId }), accountLogin: row.accountLogin, ...health, ...(accountType(row.accountType) ? { accountType: row.accountType } : {}), connectedAt: row.connectedAt, connectedBy: by.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" } });
+        installations.push({ ...(row.installationId === undefined ? {} : { installationId: row.installationId }), accountLogin: row.accountLogin, ...health, ...(accountType(row.accountType) ? { accountType: row.accountType } : {}), connectedAt: row.connectedAt, ...(by === undefined ? {} : { connectedBy: by.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" } }) });
       }
       if (rows === undefined) return refusal(503, "RUNTIME_UNAVAILABLE", GITHUB_WORDS.connectionsUnavailable);
       return reapprovalForAdminsOnly(deps.client, session, { status: 200, body: { installations, ...reapproveOf(answer as Record<string, unknown>, { url: true }) } }, (body) => body);

@@ -77,9 +77,9 @@ export function modelNameOf(value: unknown): string | undefined {
   return modelIdentityOf(value["modelId"]).provider === value["provider"] ? value["modelId"] : undefined;
 }
 
-/** A model's friendly name as Code's newer reads send it next to the model id (`displayName`): one plain line of up to 80 characters; anything else is left out and the id shows alone. */
+/** A model's friendly name as Code's newer reads send it next to the model id (`displayName`): one plain line of up to 100 characters (Code's MODEL_DISPLAY_NAME_MAX); anything else is left out and the id shows alone. */
 export function modelDisplayName(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 && Array.from(value).length <= 80 && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
+  return typeof value === "string" && value.length > 0 && Array.from(value).length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
 }
 /** The most friendly names one answer carries (the offered list is at most OFFERED_MAX, plus the settings and the steps' models). */
 const DISPLAY_NAMES_MAX = 600;
@@ -172,6 +172,12 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
     if (shown !== undefined) displayNames.set(entry["model"], shown);
   }
   if (new Set(names).size !== names.length) return undefined;
+  // Code 1.31: `state.models` (the models a step could be set to) names each model too; read tolerantly, only what is valid.
+  if (Array.isArray(state["models"])) for (const entry of (state["models"] as unknown[]).slice(0, OFFERED_MAX)) {
+    if (!plain(entry) || typeof entry["model"] !== "string" || !MODEL_NAME.test(entry["model"]) || displayNames.has(entry["model"])) continue;
+    const shown = modelDisplayName(entry["displayName"]);
+    if (shown !== undefined) displayNames.set(entry["model"], shown);
+  }
   const steps: AgentModelStep[] = [];
   for (const raw of state["steps"] as unknown[]) {
     const step = stepOf(raw, displayNames);
