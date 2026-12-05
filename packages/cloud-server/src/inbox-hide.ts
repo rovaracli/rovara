@@ -5,7 +5,7 @@
 //   - for the hidden list: keeps only the fields the app draws and, because an older Code ignores `view=hidden` and answers its ordinary inbox, reads a page whose rows do not
 //     all say how they are hidden as "Code has no hidden list" (never a list of everything as if it were hidden).
 // Every write is a non-GET under /v1/web, so the handler's CSRF check covers it already.
-import { CodeError } from "./code-client.js";
+import type { CodeError } from "./code-client.js";
 import { isCodeRouteMissing, isCoreNotYet, refusalOf } from "./core-task-actions.js";
 import { INBOX_ROUTES, inboxShared } from "./inbox-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";

@@ -2,7 +2,6 @@
 // Batch 1204AD: Inbox dismiss and snooze, hidden for the person only. Only an Updates row Code's own inbox list gives (by exactly its id) and that nothing waits on (a finished-work notice) can be hidden: a plan, a pull
 // request, a limit stop or a failure never shows Dismiss or Snooze, and hiding never changes Home's count of waiting work. A refusal puts the row back in words; Undo and Restore bring it back; the controls and the Hidden
 // tab exist only while Code answers the hidden list, and nothing unconfirmed is kept when it does not.
-import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
