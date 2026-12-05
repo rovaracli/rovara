@@ -30,7 +30,7 @@ export interface IntegrationAction { kind: "slack" | "linear" | "github" | "conn
 export interface BrokenIntegration { key: string; words: string; action: IntegrationAction }
 const GITHUB_CONNECT_PATH = "/app/onboard?step=github";
 
-/** How many of the company's projects are asked about their repositories (each asks once, then again only when its answer is a minute old and the page remounts; not on window focus). */
+/** How many of the company's projects are asked about their repositories (each asks once, then again when its answer is a minute old and the person comes back to the tab or the page remounts). */
 export const REPO_NOTICE_PROJECTS = 20;
 /**
  * Beta 2026-12-04: the banner is on every page, and it asked for every project's checklist the moment the page opened (7 reads of 2.5 to 3.7 s together, next to Home's own reads). It needs them only to
@@ -76,7 +76,8 @@ function useLogFailure(source: string, read: { isError: boolean; error: unknown;
 /** The company's broken integrations and whether the three connection reads have all answered (or failed), for a company owner or admin (nothing is asked for anyone else). */
 function useIntegrationAttention(admin: boolean): { broken: BrokenIntegration[]; settled: boolean } {
  const onboarding = useOnboardingApi(), integrations = useIntegrationsApi();
- const options = { enabled: admin, retry: false, staleTime: 60_000 } as const;
+ // The app's own freshness (15 s) and a re-read when the person comes back to the tab, so a fix made elsewhere clears the line at once instead of minutes later.
+ const options = { enabled: admin, retry: false } as const;
  const github = useQuery({ queryKey: ["github", "connections"], queryFn: onboarding.githubConnections, ...options });
  const slack = useQuery({ queryKey: ["slack", "workspace"], queryFn: integrations.slackStatus, ...options });
  const linear = useQuery({ queryKey: ["linear", "status"], queryFn: integrations.linearStatus, ...options });
@@ -84,7 +85,7 @@ function useIntegrationAttention(admin: boolean): { broken: BrokenIntegration[];
  const nav = useNav(), checklist = useSetupChecklistApi();
  const projects = admin ? (nav?.projects ?? []).slice(0, REPO_NOTICE_PROJECTS).map(project => project.name) : [];
  const asked = useStagedCount(projects.length, admin);
- const repositories = useQueries({ queries: projects.map((project, index) => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, refetchOnWindowFocus: false, enabled: admin && index < asked })) });
+ const repositories = useQueries({ queries: projects.map((project, index) => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, staleTime: 60_000, enabled: admin && index < asked })) });
  if (!admin) return { broken: [], settled: false };
  const broken: BrokenIntegration[] = [];
  for (const item of github.data?.installations ?? []) {

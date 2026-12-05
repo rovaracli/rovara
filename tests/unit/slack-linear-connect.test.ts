@@ -880,6 +880,38 @@ describe("nothing secret leaks", () => {
   });
 });
 
+// Owner 2026-12-05: the banner is for the people who can fix a connection. The status read stays open to any member, but the one new flag is kept on the SERVER for a company owner or admin only.
+describe("who is told a connection needs approving again (server side)", () => {
+  const reapproveFrom = (w: ReturnType<typeof world>, provider: "slack" | "linear") => {
+    if (provider === "slack") w.overrides.set("GET /v1/dev/company/slack", () => respond(200, { workspace: { teamId: "TNOVA1", teamName: "Acme", state: "connected", connectedAt: new Date(START).toISOString(), connectedBy: { kind: "person", name: "nova" }, reapprove: "x" } }));
+    else w.overrides.set("GET /v1/dev/company/linear", () => respond(200, { status: "connected", workspace: { id: "lin-a", name: "Acme Linear", urlKey: "acme" }, connectedAt: new Date(START).toISOString(), connectedBy: { name: "nova" }, reapprove: "x" }));
+  };
+  const flagOf = (body: unknown) => JSON.stringify(body).includes("needsReapproval");
+  it.each([["slack"], ["linear"]] as const)("%s: owner and admin read the flag; a member, a person with no company and a failed access check never do (the status itself still reads)", async (provider) => {
+    const w = world();
+    reapproveFrom(w, provider);
+    const path = provider === "slack" ? "/slack" : "/linear";
+    const told: Array<[string, Person, boolean]> = [["owner", NOVA, true], ["admin", ADA, true], ["member", MAX, false], ["no company", NOBODY, false]];
+    for (const [label, who, expected] of told) {
+      const answer = await w.api(await w.signIn(who), "GET", path);
+      expect([label, answer.status, flagOf(answer.body)]).toEqual([label, 200, expected]);
+      expect(JSON.stringify(answer.body)).toContain("Acme");
+    }
+    const owner = await w.signIn(NOVA);
+    w.overrides.set("POST /v1/dev/access", () => respond(500, { error: { code: "RUNTIME_UNAVAILABLE" } }));
+    const unread = await w.api(owner, "GET", path);
+    expect(unread.status).toBe(200);
+    expect(flagOf(unread.body)).toBe(false);
+  });
+  it.each([["slack"], ["linear"]] as const)("%s: another company's owner reads only their own company's answer, never the flag of A's", async (provider) => {
+    const w = world();
+    if (provider === "slack") w.slackOf.set(A, { teamId: "TNOVA1", teamName: "Acme" });
+    const bob = await w.signIn(BOB);
+    const answer = await w.api(bob, "GET", provider === "slack" ? "/slack" : "/linear");
+    expect(answer.body).toEqual(provider === "slack" ? { workspace: null } : { status: "disconnected" });
+  });
+});
+
 describe("review gaps: every trust check has its own test", () => {
   it("a session cookie with no stored sign-in, or a binding row with a malformed sign-in hash, is refused cleanly", async () => {
     const w = world();

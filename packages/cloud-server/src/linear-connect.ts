@@ -5,7 +5,7 @@
 //   POST   /v1/app/linear/connect           {} | {back}   Code's connect as the person; Linear's consent address; the cookie binding
 //   GET    /api/connect/linear/callback                   where Linear sends the person back (the redirect URL in Code's Linear app secret)
 //   POST   /v1/app/linear/connect/result                  the callback's outcome, kept server-side for this sign-in
-//   GET    /v1/app/linear                                 the company's connection (any member)
+//   GET    /v1/app/linear                                 the company's connection (any member; the re-approve flag only for an owner or admin)
 //   DELETE /v1/app/linear                                 company owner only (the Connections page, PR 12b)
 //   GET    /v1/app/projects/{p}/linear                    the project's team and the teams the company's token sees
 //   PUT    /v1/app/projects/{p}/linear      {teamId}      pick the project's team
@@ -16,7 +16,7 @@
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
-  oneValue, companyOwnerOnly, reapproveOf, startBody, type ConnectAnswer,
+  oneValue, companyOwnerOnly, reapproveOf, reapprovalForAdminsOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import type { LinearLink } from "./linear-link.js";
 import { engineRefusal } from "./engine-text.js";
@@ -187,7 +187,7 @@ export function createLinearConnect(deps: LinearConnectDeps) {
     /** GET /v1/app/linear: the company's connection as Code reads it for any member. Never a token or a person id. */
     async status(session: CodeSession): Promise<ConnectAnswer> {
       const failed = connectRefusal(503, "RUNTIME_UNAVAILABLE", LINEAR_WORDS.statusUnavailable);
-      return ask(session, CODE_LINEAR, {}, (error) => notAvailable(error.status) ? connectRefusal(404, "NOT_FOUND", LINEAR_WORDS.notAvailable) : failed, (answer) => {
+      return reapprovalForAdminsOnly(deps.client, session, await ask(session, CODE_LINEAR, {}, (error) => notAvailable(error.status) ? connectRefusal(404, "NOT_FOUND", LINEAR_WORDS.notAvailable) : failed, (answer) => {
         if (!isObject(answer)) return failed;
         if (answer.status === "disconnected" && answer.workspace === undefined) return { status: 200, body: { status: "disconnected" } };
         if (answer.status !== "connected" && answer.status !== "needs_reconnect" && answer.status !== "disconnected") return failed;
@@ -195,7 +195,7 @@ export function createLinearConnect(deps: LinearConnectDeps) {
         if (workspace === undefined || typeof answer.connectedAt !== "string" || !Number.isFinite(Date.parse(answer.connectedAt)) || !isObject(answer.connectedBy)) return failed;
         const name = displayName(answer.connectedBy.name);
         return { status: 200, body: { status: answer.status, ...(answer.status === "connected" ? reapproveOf(answer) : {}), workspace, connectedAt: answer.connectedAt, connectedBy: name === undefined ? {} : { name } } };
-      });
+      }), (body) => body);
     },
 
     /** DELETE /v1/app/linear: company owner here first, then Code's disconnect (which checks it again). */

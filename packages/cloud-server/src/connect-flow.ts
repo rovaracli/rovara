@@ -9,7 +9,7 @@
 //   - The outcome stays server-side, sealed, under a key derived from this sign-in's cookie; never in a URL or a log. The landing URL carries one fixed word.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SignInEnded, type CodeClient } from "./code-client.js";
-import { companyOf, type CompanyMembership } from "./company-caller.js";
+import { companyOf, isCompanyAdmin, type CompanyMembership } from "./company-caller.js";
 import { sessionKey, type CodeSession, type SessionStore } from "./sessions.js";
 
 export type ConnectProvider = "slack" | "linear";
@@ -161,6 +161,21 @@ export function displayName(value: unknown, max = 200): string | undefined {
  */
 export function reapproveOf(row: Record<string, unknown>): { needsReapproval?: true } {
   return typeof row.reapprove === "string" && row.reapprove.length > 0 ? { needsReapproval: true } : {};
+}
+
+/**
+ * Who is told: `needsReapproval` stays in a status answer only for a person who is a company owner or admin NOW (Code's access check, asked now, with the person's own token). The status
+ * itself stays readable by any member; this one flag is for the people who can fix it. A person with no company, a member, or an access check that does not read gets the answer without it (never
+ * the flag by default). `flagged` names the object that carries it in the answer's body; the check is made only when it is there, so an ordinary read costs nothing more.
+ */
+export async function reapprovalForAdminsOnly(client: CodeClient, session: CodeSession, answer: ConnectAnswer, flagged: (body: Record<string, unknown>) => unknown): Promise<ConnectAnswer> {
+  if (answer.status !== 200 || !isObject(answer.body)) return answer;
+  const holder = flagged(answer.body);
+  if (!isObject(holder) || !("needsReapproval" in holder)) return answer;
+  let role: CompanyMembership["companyRole"] | undefined;
+  try { role = (await liveMembership(client, session))?.companyRole; } catch (error) { if (error instanceof SignInEnded) throw error; role = undefined; }
+  if (!isCompanyAdmin(role)) delete holder.needsReapproval;
+  return answer;
 }
 
 export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

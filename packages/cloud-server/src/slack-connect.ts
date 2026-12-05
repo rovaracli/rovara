@@ -5,7 +5,7 @@
 //   POST   /v1/app/slack/install                    {} | {back}   Code's install as the person; Slack's address to go to; the cookie binding
 //   GET    /api/connect/slack/callback                            where Slack sends the person back (the Slack app's redirect URL)
 //   POST   /v1/app/slack/install/result                           the callback's outcome, kept server-side for this sign-in
-//   GET    /v1/app/slack                                          the company's workspace (any member)
+//   GET    /v1/app/slack                                          the company's workspace (any member; the re-approve flag only for an owner or admin)
 //   POST   /v1/app/slack/disconnect                 {}            company owner only (the Connections page, PR 12b)
 //   GET    /v1/app/slack/channels?project=&cursor=                the channel picker (one Slack page)
 //   GET    /v1/app/projects/{p}/slack/channel                     the project's channel
@@ -18,7 +18,7 @@
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
-  oneValue, reapproveOf, companyOwnerOnly, startBody, type ConnectAnswer,
+  oneValue, reapproveOf, reapprovalForAdminsOnly, companyOwnerOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
@@ -261,7 +261,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
 
     /** GET /v1/app/slack: the company's workspace as Code reads it for any member. Never a token or a person id. */
     async status(session: CodeSession): Promise<ConnectAnswer> {
-      return ask(session, CODE_SLACK, {}, (error) => notAvailable(error.status) ? connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notAvailable) : connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.readUnavailable), (answer) => {
+      return reapprovalForAdminsOnly(deps.client, session, await ask(session, CODE_SLACK, {}, (error) => notAvailable(error.status) ? connectRefusal(404, "NOT_FOUND", SLACK_WORDS.notAvailable) : connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.readUnavailable), (answer) => {
         const failed = connectRefusal(503, "RUNTIME_UNAVAILABLE", SLACK_WORDS.readUnavailable);
         if (!isObject(answer) || !("workspace" in answer)) return failed;
         if (answer.workspace === null) return { status: 200, body: { workspace: null } };
@@ -273,7 +273,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
           ...(workspace.teamName === undefined ? {} : { teamName: workspace.teamName }), state: row.state, connectedAt: row.connectedAt, ...(row.state === "connected" ? reapproveOf(row) : {}),
           connectedBy: row.connectedBy.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" },
         } } };
-      });
+      }), (body) => body.workspace);
     },
 
     /** POST /v1/app/slack/disconnect {}: company owner here first, then Code's disconnect (which checks it again). */

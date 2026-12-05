@@ -6,7 +6,9 @@ import { audit, identity, pendingSettings, project, refused, reply, settings, sc
 // The shell's own reads (the nav, the inbox badge, and the sidebar's active work under Workspace) are not the page's.
 // The sidebar badge counts what needs the person (api/needs-you.ts), so its reads are navigation reads too, not admin reads.
 const sidebarNeedsYouReads = new Set(["/v1/app/decisions", "/v1/app/home", "/v1/app/involved", "/v1/app/lessons/inbox"]);
-const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && path !== "/v1/app/sessions" && !sidebarNeedsYouReads.has(path) && !path.startsWith("/v1/app/inbox"));
+// 1205: the shell's "connections need your action" banner (also inside the admin area) reads the three connection statuses for the nav's owner or admin; they are the shell's reads, not the page's (the server keeps the one new flag to owner and admin).
+const bannerReads = new Set(["/v1/app/github/connections", "/v1/app/slack", "/v1/app/linear"]);
+const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && path !== "/v1/app/sessions" && !sidebarNeedsYouReads.has(path) && !bannerReads.has(path) && !path.startsWith("/v1/app/inbox"));
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 const heldStates = z.array(z.object({ id: z.string(), section: z.number(), classification: z.string(), fallback: z.string() })).parse(JSON.parse(readFileSync("tests/web/read-only/company-admin-read/held-states.json", "utf8")));

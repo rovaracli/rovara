@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { QueryClientProvider, focusManager, type QueryClient } from "@tanstack/react-query";
 import type { ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -41,12 +41,13 @@ function checklist(repoItems: unknown[] = []) {
 /** What Cloud answers, as answers that can be swapped while the page is open (to prove the banner clears). */
 function world(role: Role, initial: Reads) {
   const now = { github: initial.github ?? healthy.github, slack: initial.slack ?? healthy.slack, linear: initial.linear ?? healthy.linear } as Record<"github" | "slack" | "linear", unknown>;
+  const kept = { repoItems: initial.repoItems };
   const override: Partial<Answers> = {};
   const ok = (body: unknown): ApiResponse => ({ status: 200, body });
   const f = fakeHost(async (request): Promise<ApiResponse> => {
     if (request.path === "/v1/app/nav") return ok(navFixture({ me: { developerId: "a".repeat(64), name: "Sam", orgRole: role }, projects: [{ name: "payments", agents: [] }] }));
     if (request.path === "/v1/app/home") return ok({ cards: [], total: 0 });
-    if (request.path === "/v1/app/projects/payments/setup-status") return ok(checklist(initial.repoItems));
+    if (request.path === "/v1/app/projects/payments/setup-status") return ok(checklist(kept.repoItems));
     if (request.path === "/v1/app/github/connections") return override.github?.() ?? ok(now.github);
     if (request.path === "/v1/app/slack" && request.method === "GET") return override.slack?.() ?? ok(now.slack);
     if (request.path === "/v1/app/linear" && request.method === "GET") return override.linear?.() ?? ok(now.linear);
@@ -56,7 +57,7 @@ function world(role: Role, initial: Reads) {
   });
   const navigate = vi.fn<(url: string) => void>();
   f.host.navigate = navigate;
-  return { ...f, now, override, navigate };
+  return { ...f, now, override, navigate, get repoItems() { return kept.repoItems; }, set repoItems(value: unknown[] | undefined) { kept.repoItems = value; } };
 }
 const asked = (f: { request: { mock: { calls: Array<[{ path: string }]> } } }, path: string) => f.request.mock.calls.some(([request]) => request.path === path);
 const askedAny = (f: Parameters<typeof asked>[0]) => ["/v1/app/github/connections", "/v1/app/slack", "/v1/app/linear"].some((path) => asked(f, path));
@@ -190,6 +191,22 @@ describe("it stays until the state clears", () => {
     await act(async () => { await query.invalidateQueries({ queryKey: ["linear"] }); });
     await waitFor(() => expect(banner()).toBeNull());
   });
+});
+
+describe("a fix made somewhere else clears it without a reload", () => {
+  it("coming back to the tab re-reads the connections (and a moved repository) after their short freshness, so a line fixed elsewhere is gone in seconds, not minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const w = world("owner", { slack: slackConnected({ needsReapproval: true }), repoItems: [{ name: "payments", fullName: "acme/payments", defaultBranch: "main", access: "removed" }] });
+      mountBanner(w, "owner");
+      await waitFor(() => expect(lines()).toHaveLength(2), { timeout: 6000 });
+      w.now.slack = slackConnected();
+      w.repoItems = [];
+      vi.setSystemTime(Date.now() + 70_000);
+      await act(async () => { focusManager.setFocused(false); focusManager.setFocused(true); });
+      await waitFor(() => expect(banner()).toBeNull());
+    } finally { vi.useRealTimers(); focusManager.setFocused(undefined); }
+  }, 15_000);
 });
 
 describe("hiding it", () => {
