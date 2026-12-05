@@ -196,6 +196,7 @@ describe("each connection state is one line with its own button", () => {
     mountBanner(world("owner", { github: githubWith("suspended"), slack: slackConnected({ needsReapproval: true }), linear: linearConnected({ needsReapproval: true }) }), "owner");
     await screen.findByTestId("integration-banner");
     expect(screen.getByRole("region", { name: "3 connections need your action" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "3 connections need your action" })).toBeTruthy();
     expect(lines()).toEqual(["GitHub suspended the Rovara app on acme. Tasks can't reach its repos until it's reconnected.", SLACK_REAPPROVE_WORDS, LINEAR_REAPPROVE_WORDS]);
     await expectNoAxeViolations(document.body);
   });
@@ -302,7 +303,7 @@ describe("Batch 1205E: coming back from Slack, on whatever page the person was o
     // The fresh status no longer asks for the permission (the real flow: a successful re-approval clears it), so the notice says so.
     const w = world("owner", { slack: slackConnected(), slackResult: { status: "connected", alreadyConnected: true, workspaceName: "Acme" } });
     const { router } = mountApp(w, "/app/admin/connections?slack=result");
-    expect((await screen.findByTestId("connect-return-slack", {}, { timeout: 6000 })).textContent).toContain("Slack re-approved. Rovara can now read direct messages.");
+    expect((await screen.findByTestId("connect-return-slack", {}, { timeout: 6000 })).textContent).toContain("Slack re-approved. Rovara has the permissions it asked for.");
     await waitFor(() => expect(router.state.location.search).toBe(""));
     expect(router.state.location.pathname).toBe("/app/admin/connections");
     // The return re-reads the workspace (the result's own invalidation), so a Slack that now reads approved clears its banner line without a reload.

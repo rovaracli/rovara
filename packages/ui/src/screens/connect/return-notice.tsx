@@ -54,8 +54,9 @@ export function ConnectReturnNotice({ admin }: { admin: boolean }) {
   if (value.status === "connected" && value.mismatch === undefined && value.alreadyConnected) {
    // A re-approval is said to be done only when the fresh status agrees: a status that still asks for the permission (a stale read, or an approval that did not take) keeps the banner and says nothing of success.
    let cancelled = false;
-   void query.fetchQuery({ queryKey: ["slack", "workspace"], queryFn: api.slackStatus, staleTime: 0 }).then(fresh => fresh.workspace?.state === "connected" && needsReapproval(fresh.workspace), () => false).then(stillAsking => {
-    if (!cancelled) say(stillAsking ? undefined : { app: "slack", tone: "success", text: SLACK_REAPPROVED_WORDS }, "slack");
+   void query.fetchQuery({ queryKey: ["slack", "workspace"], queryFn: api.slackStatus, staleTime: 0 }).then(fresh => fresh.workspace?.state === "connected" && needsReapproval(fresh.workspace), () => "unread" as const).then(stillAsking => {
+    // A fresh read that failed cannot show the permission was approved: say it could not be confirmed, never success.
+    if (!cancelled) say(stillAsking === "unread" ? { app: "slack", tone: "danger", text: RETURN_FAILED_WORDS("Slack") } : stillAsking ? undefined : { app: "slack", tone: "success", text: SLACK_REAPPROVED_WORDS }, "slack");
    });
    return () => { cancelled = true; };
   }
@@ -75,8 +76,8 @@ export function ConnectReturnNotice({ admin }: { admin: boolean }) {
   const value = linear.data;
   if (value.status === "connected" && value.reconnected) {
    let cancelled = false;
-   void query.fetchQuery({ queryKey: ["linear", "status"], queryFn: api.linearStatus, staleTime: 0 }).then(fresh => fresh.status === "connected" && needsReapproval(fresh), () => false).then(stillAsking => {
-    if (!cancelled) say(stillAsking ? undefined : { app: "linear", tone: "success", text: LINEAR_RECONNECTED_WORDS }, "linear");
+   void query.fetchQuery({ queryKey: ["linear", "status"], queryFn: api.linearStatus, staleTime: 0 }).then(fresh => fresh.status === "connected" && needsReapproval(fresh), () => "unread" as const).then(stillAsking => {
+    if (!cancelled) say(stillAsking === "unread" ? { app: "linear", tone: "danger", text: RETURN_FAILED_WORDS("Linear") } : stillAsking ? undefined : { app: "linear", tone: "success", text: LINEAR_RECONNECTED_WORDS }, "linear");
    });
    return () => { cancelled = true; };
   }

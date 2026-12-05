@@ -64,7 +64,7 @@ test("Hide for now folds it for this page's life; a new page load brings it back
 
 test("Re-approve Slack goes straight to Slack's consent page", async ({ page }) => {
   await asRole(page, "owner", STALE_SLACK);
-  const consent = "https://slack.com/oauth/v2/authorize?client_id=1.2&scope=chat%3Awrite&redirect_uri=" + encodeURIComponent("http://127.0.0.1:18787/api/connect/slack/callback") + "&state=" + "s".repeat(43);
+  const consent = "https://slack.com/oauth/v2/authorize?client_id=1.2&scope=chat%3Awrite&redirect_uri=" + encodeURIComponent(`http://127.0.0.1:${process.env.ROVARA_E2E_CLOUD_PORT ?? "18787"}/api/connect/slack/callback`) + "&state=" + "s".repeat(43);
   await page.route("**/v1/web/slack/install", (route) => route.fulfill(json({ authorizeUrl: consent, expiresAt: AT })));
   await page.route("https://slack.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>Slack</p>" }));
   await page.goto(ROUTES.home);
@@ -158,7 +158,7 @@ test("coming back from Slack says it was re-approved, then the address is clean;
   await page.route("**/v1/web/slack", (route) => route.request().method() === "GET" ? route.fulfill(json(approved ? APPROVED_SLACK : STALE_SLACK)) : route.fallback());
   await page.route("**/v1/web/slack/install/result", (route) => { approved = true; return route.fulfill(json({ status: "connected", alreadyConnected: true, workspaceName: "Example Slack" })); });
   await page.goto(`${ROUTES.home}?slack=result`);
-  await expect(page.getByTestId("connect-return-slack")).toContainText("Slack re-approved. Rovara can now read direct messages.");
+  await expect(page.getByTestId("connect-return-slack")).toContainText("Slack re-approved. Rovara has the permissions it asked for.");
   await expect(page).not.toHaveURL(/slack=/u);
   await expect(page.getByTestId("integration-banner")).toHaveCount(0);
   await keep(page, info, "slack-reapproved-notice");

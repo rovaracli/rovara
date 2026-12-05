@@ -36,8 +36,8 @@ const where = () => screen.getByTestId("where").textContent;
 
 describe("coming back from Slack", () => {
   it("a re-approved workspace says Slack re-approved and what Rovara can do now, once, and the address is cleaned", async () => {
-    const f = mount("/app/projects/payments?slack=result", slackResult({ status: "connected", alreadyConnected: true, workspaceName: "Acme" }));
-    expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved. Rovara can now read direct messages.");
+    const f = mount("/app/projects/payments?slack=result", { ...slackResult({ status: "connected", alreadyConnected: true, workspaceName: "Acme" }), "GET /v1/app/slack": { status: 200, body: { workspace: { teamName: "Acme", state: "connected", connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: { kind: "person" } } } } });
+    expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved. Rovara has the permissions it asked for.");
     expect(screen.getByTestId("connect-return-slack").getAttribute("data-tone")).toBe("success");
     await waitFor(() => expect(where()).toBe("/app/projects/payments"));
     expect(f.calls("POST", "/v1/app/slack/install/result")).toBe(1);
@@ -59,10 +59,6 @@ describe("coming back from Slack", () => {
     const g = mount("/app?slack=result", { ...slackResult(done), "GET /v1/app/slack": { status: 200, body: approved } });
     expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved.");
     expect(g.calls("GET", "/v1/app/slack")).toBeGreaterThanOrEqual(1);
-    open.pop()!();
-    // The status cannot be read: the result is what is known, so it is said.
-    mount("/app?slack=result", { ...slackResult(done), "GET /v1/app/slack": { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } });
-    expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved.");
   });
   it("a first install says where Rovara was added; a workspace other than the sign-in's says so with where to undo it", async () => {
     mount("/app?slack=result", slackResult({ status: "connected", alreadyConnected: false, workspaceName: "Acme" }));
@@ -91,6 +87,20 @@ describe("coming back from Slack", () => {
     expect(alert.textContent).not.toMatch(/SENSITIVE|re-approved/u);
     await waitFor(() => expect(where()).toBe("/app"));
   });
+  it("when the fresh status read fails, a re-approval is never called done: it says it could not confirm, as an alert, for Slack and for Linear", async () => {
+    const down = { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "SENSITIVE-SERVER-DETAIL" } } };
+    mount("/app?slack=result", { ...slackResult({ status: "connected", alreadyConnected: true, workspaceName: "Acme" }), "GET /v1/app/slack": down });
+    const slack = await screen.findByTestId("connect-return-slack");
+    expect(slack.textContent).toContain("Couldn't confirm Slack just now.");
+    expect(slack.textContent).not.toMatch(/SENSITIVE|re-approved/u);
+    expect(slack.getAttribute("role")).toBe("alert");
+    await waitFor(() => expect(where()).toBe("/app"));
+    open.pop()!();
+    mount("/app?linear=result", { ...linearResult({ status: "connected", reconnected: true, workspaceName: "Acme Linear", urlKey: "acme" }), "GET /v1/app/linear": down });
+    const linear = await screen.findByTestId("connect-return-linear");
+    expect(linear.textContent).toContain("Couldn't confirm Linear just now.");
+    expect(linear.textContent).not.toMatch(/reconnected\./u);
+  });
   it("an empty result and a crafted word show nothing, and still only that word leaves the address", async () => {
     mount("/app/people?slack=result&tab=a", slackResult({ status: "none" }));
     await waitFor(() => expect(where()).toBe("/app/people?tab=a"));
@@ -107,7 +117,7 @@ describe("coming back from Slack", () => {
 
 describe("coming back from Linear", () => {
   it("a reconnected Linear says Linear reconnected; a first connection names the workspace", async () => {
-    mount("/app/admin/connections?linear=result", linearResult({ status: "connected", reconnected: true, workspaceName: "Acme Linear", urlKey: "acme" }));
+    mount("/app/admin/connections?linear=result", { ...linearResult({ status: "connected", reconnected: true, workspaceName: "Acme Linear", urlKey: "acme" }), "GET /v1/app/linear": { status: 200, body: { status: "connected", workspace: { name: "Acme Linear", urlKey: "acme" }, connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: {} } } });
     expect((await screen.findByTestId("connect-return-linear")).textContent).toContain("Linear reconnected.");
     await waitFor(() => expect(where()).toBe("/app/admin/connections"));
     open.pop()!();
@@ -126,7 +136,7 @@ describe("coming back from Linear", () => {
     expect((await screen.findByTestId("connect-return-linear")).textContent).toContain("Linear reconnected.");
   });
   it("a refusal says why in Cloud's fixed sentence, and both apps can come back together", async () => {
-    mount("/app?linear=other_workspace&slack=result", { ...slackResult({ status: "connected", alreadyConnected: true }) });
+    mount("/app?linear=other_workspace&slack=result", { ...slackResult({ status: "connected", alreadyConnected: true }), "GET /v1/app/slack": { status: 200, body: { workspace: { teamName: "Acme", state: "connected", connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: { kind: "person" } } } } });
     expect((await screen.findByTestId("connect-return-linear")).textContent).toContain("This company is already connected to another Linear workspace.");
     expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved.");
   });

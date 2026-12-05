@@ -174,8 +174,8 @@ export function IntegrationBanner({ admin }: { admin: boolean }) {
  const folded = hidden !== undefined && broken.every(item => hidden.has(item.key));
  // The shell sits outside the screens' Mantine area, so the banner brings its own (the GitHub link is a Mantine button).
  return <MantineAppearance><div data-testid="integration-banner" data-folded={folded || undefined} style={{ marginBottom: "var(--rv-space-4)" }}>
-  {folded ? <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(undefined)} data-testid="integration-banner-show">Show</Button>} />
-   : <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(new Set(broken.map(item => item.key)))} data-testid="integration-banner-hide">Hide for now</Button>}>
+  {folded ? <Banner tone="warning" headingLevel={2} title={needAction(broken.length)} action={<Button onClick={() => setHidden(undefined)} data-testid="integration-banner-show">Show</Button>} />
+   : <Banner tone="warning" headingLevel={2} title={needAction(broken.length)} action={<Button onClick={() => setHidden(new Set(broken.map(item => item.key)))} data-testid="integration-banner-hide">Hide for now</Button>}>
     <ul data-testid="integration-banner-lines" data-compact={compact || undefined} style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: 0, display: "grid", gap: compact ? "var(--rv-space-1)" : "var(--rv-space-2)", fontSize: compact ? "var(--rv-font-sm)" : undefined }}>{broken.map(item => <li key={item.key} data-testid="integration-banner-line" data-app={item.app} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--rv-space-2)" }}>
      {compact && <strong data-testid="integration-banner-app" style={{ flex: "0 0 4.5rem" }}>{item.app}</strong>}
      <span style={compact ? { flex: "1 1 18rem", minWidth: 0 } : undefined}><NoBreakHyphens text={item.words} /></span>

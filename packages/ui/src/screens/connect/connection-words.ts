@@ -21,7 +21,7 @@ export function missingLine(missing: readonly string[] | undefined): string | un
  return missing === undefined || missing.length === 0 ? undefined : `Missing: ${missing.join(", ")}`;
 }
 /** After coming back from Slack: re-approving an existing workspace says what Rovara can do now; a first install says where Rovara is. */
-export const SLACK_REAPPROVED_WORDS = "Slack re-approved. Rovara can now read direct messages.";
+export const SLACK_REAPPROVED_WORDS = "Slack re-approved. Rovara has the permissions it asked for.";
 export const SLACK_ADDED_WORDS = (workspace: string | undefined) => `Rovara was added to ${workspace ?? "your Slack workspace"}.`;
 export const SLACK_MISMATCH_WORDS = (workspace: string | undefined) => `Rovara was added to ${workspace ?? "a different Slack workspace"}, not the one you signed in from. A company owner can disconnect it in Company settings, Connections.`;
 /** After coming back from Linear. */
