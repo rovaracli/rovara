@@ -16,9 +16,7 @@ import { noteInboxChanged } from "./inbox-changed.js";
 export const HIDDEN_KEY = ["inbox", "hidden"] as const;
 export interface HiddenEntry {
  id: string; kind: string; title: string; status: string; at: string; read: boolean; open: string;
- hidden: { mode: string; until?: string | undefined; since: string; stillBlocking?: boolean | undefined };
- /** A money or safety stop (a spending limit) that keeps blocking after it is hidden, when Code says so. */
- stillBlocking?: boolean | undefined;
+ hidden: { mode: string; until?: string | undefined; since: string };
 }
 export interface HiddenState { available: boolean; items: HiddenEntry[] }
 /** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */

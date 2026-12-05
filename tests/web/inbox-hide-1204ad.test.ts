@@ -38,10 +38,10 @@ const DONE = row(1, "done", "Shipped the billing retry", AT), DONE2 = row(2, "do
 const READY = row(4, "ready", "Pull request ready", AT + 3000), PAUSED = row(5, "paused", "Spending limit reached", AT + 4000), FAILED = row(6, "failed", "Upgrade failed", AT + 5000);
 const SILENT = row(7, "done", "Old answer with no allowed", AT + 6000, null);
 type Row = ReturnType<typeof row>;
-interface Hidden { id: string; mode: "dismiss" | "snooze"; until?: string; stillBlocking?: boolean }
+interface Hidden { id: string; mode: "dismiss" | "snooze"; until?: string}
 const hiddenRow = (entry: Hidden, rows: Row[]) => {
  const found = rows.find(candidate => candidate.id === entry.id) ?? DONE;
- return { ...found, read: true, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() }, ...(entry.stillBlocking === true ? { stillBlocking: true } : {}) };
+ return { ...found, read: true, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() } };
 };
 
 function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => ApiResponse; hide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; unhide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; path?: string } = {}) {
@@ -208,8 +208,8 @@ describe("Dismiss and Snooze on an update", () => {
 
 describe("the Hidden tab", () => {
  const until = new Date(2026, 10, 17, 9, 0).toISOString();
- it("counts what is hidden and lists each with how: Snoozed until..., Dismissed, and Still blocking spend when the item says so; hidden notices are out of Updates", async () => {
-  const f = mount({ rows: [DONE, DONE2, PAUSED], hidden: [{ id: DONE.id, mode: "snooze", until }, { id: DONE2.id, mode: "dismiss" }, { id: PAUSED.id, mode: "dismiss", stillBlocking: true }] });
+ it("counts what is hidden and lists each with how: Snoozed until... and Dismissed; hidden notices are out of Updates", async () => {
+  const f = mount({ rows: [DONE, DONE2, PAUSED], hidden: [{ id: DONE.id, mode: "snooze", until }, { id: DONE2.id, mode: "dismiss" }, { id: PAUSED.id, mode: "dismiss" }] });
   const tab = await screen.findByRole("button", { name: "Hidden · 3" });
   await waitFor(() => expect(updateRow(DONE.title)).toBeNull());expect(updateRow(DONE2.title)).toBeNull();
   // A limit stop stays in the list even though it is hidden.
@@ -217,8 +217,7 @@ describe("the Hidden tab", () => {
   fireEvent.click(tab);
   const rows = await screen.findAllByTestId("hidden-row");
   expect(rows.map(item => item.textContent)).toEqual([expect.stringContaining("Snoozed until Tomorrow 9:00 AM"), expect.stringContaining("Dismissed"), expect.stringContaining("Dismissed")]);
-  expect(within(rows[2]!).getByTestId("still-blocking").textContent).toBe("Still blocking spend");expect(within(rows[0]!).queryByTestId("still-blocking")).toBeNull();
-  expect(within(rows[0]!).getByRole("button", { name: `Restore: ${DONE.title}` })).toBeTruthy();f.close();
+    expect(within(rows[0]!).getByRole("button", { name: `Restore: ${DONE.title}` })).toBeTruthy();f.close();
  });
 
  it("Restore brings the update back at once and asks Code to unhide that id", async () => {

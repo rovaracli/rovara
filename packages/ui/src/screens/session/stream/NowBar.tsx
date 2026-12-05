@@ -8,12 +8,12 @@ import { afterDecision, useDecisionActions } from "../../home/NeedsYou.js";
 import type { ReadDecision } from "../../../api/decisions.js";
 import { hasPrFeedback } from "../../../api/pr-feedback.js";
 import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js";
-import { MergeSection, hasMergeSection } from "../MergeSection.js";
+import { hasMergeSection } from "../MergeSection.js";
 import type { ReadTask } from "../workspace-types.js";
 import { taskEnding } from "../TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { ApprovalContext } from "./ApprovalContext.js";
-import { MergeAsk } from "./MergeAsk.js";
+import { MergeAsk, MergeWaitBar } from "./MergeAsk.js";
 import { useRegisterTaskStopSlot } from "../task-slots.js";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
@@ -44,10 +44,10 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
  const actionsFor = useDecisionActions();
  const actions = useMemo(() => (card === undefined ? undefined : afterDecision(actionsFor(card), onDecided)), [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && card.card.kind === "merge") return <Paper withBorder data-prompt="decision"><MergeAsk decision={card} task={task} taskHref={taskHref} sessionId={session.sessionId} /></Paper>;
+ if (card !== undefined && card.card.kind === "merge") return <Paper withBorder data-prompt="decision"><MergeAsk bar decision={card} task={task} taskHref={taskHref} sessionId={session.sessionId} /></Paper>;
  if (card !== undefined && actions !== undefined) return <Paper withBorder data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} compact context={<ApprovalContext session={session} task={task} decision={card} taskHref={taskHref} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
- if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
+ if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder data-prompt="merge"><MergeWaitBar sessionId={session.sessionId} task={task} taskHref={taskHref} /></Paper>;
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
  const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
  const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
@@ -63,7 +63,7 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
 
 /**
  * Where Stop is drawn while Rovara works (Batch 1204AE): in the Now bar, apart from the message box. The control itself is the page's own Stop (SessionControls: its audited cancel, its confirmation "Stop this task?", its
- * request and lock); this only says where its button sits. It is offered for the people the session read lets stop it (the owner and a People owner).
+ * request and lock); this only says where its button sits. It is offered only to a person whose session read lists `stop` in `you.actions` (Code's own answer for them); the page guesses nothing from a role.
  */
 function NowStop() {
  const register = useRegisterTaskStopSlot();

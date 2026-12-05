@@ -39,17 +39,16 @@ export type InboxUnhideBody = z.infer<typeof InboxUnhideBodySchema>;
 export const InboxUnhideResponseSchema = z.object({ restored: z.array(InboxIdSchema).max(INBOX_READ_IDS_MAX) }).strict();
 export const InboxUnhideResponseReaderSchema = forwardReader(InboxUnhideResponseSchema);
 
-/** How and since when an item is hidden. `stillBlocking`: the item is a money or safety stop (a spending limit) that keeps blocking after it is hidden, when Code says so. */
+/** How and since when an item is hidden. */
 export const InboxHiddenSchema = z.object({
   mode: z.enum(INBOX_HIDE_MODES),
   until: z.string().datetime().optional(),
   since: z.string().datetime(),
-  stillBlocking: z.boolean().optional(),
 }).strict();
 export type InboxHidden = z.infer<typeof InboxHiddenSchema>;
 
 /** One row of `GET /v1/app/inbox?view=hidden`: the inbox row and how it is hidden. */
-export const InboxHiddenItemSchema = InboxItemSchema.extend({ hidden: InboxHiddenSchema, stillBlocking: z.boolean().optional() }).strict();
+export const InboxHiddenItemSchema = InboxItemSchema.extend({ hidden: InboxHiddenSchema }).strict();
 export type InboxHiddenItem = z.infer<typeof InboxHiddenItemSchema>;
 export const InboxHiddenPageSchema = z.object({
   items: z.array(InboxHiddenItemSchema).max(100),

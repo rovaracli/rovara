@@ -40,7 +40,7 @@ function fakeCode() {
         if (flags.mode === "ordinary") return respond(200, { items: [row], unread: 1 });
         if (flags.mode === "garbage") return respond(200, { items: "nope" });
         const hidden = flags.mode === "bad-hidden" ? { mode: "forever", since: new Date(AT).toISOString() } : { mode: "snooze", until: "2026-11-18T14:00:00.000Z", since: new Date(AT).toISOString() };
-        return respond(200, { items: [{ ...withAllowed(), hidden, ...(flags.mode === "new-field" ? { stillBlocking: true, link: "https://evil.example.test" } : {}) }] });
+        return respond(200, { items: [{ ...withAllowed(), hidden, ...(flags.mode === "new-field" ? { link: "https://evil.example.test" } : {}) }] });
       }
       if (url.pathname === "/v1/app/inbox") return respond(200, { items: [withAllowed()], unread: 1 });
     }
@@ -179,11 +179,11 @@ describe("Hidden list: GET /v1/web/inbox?view=hidden", () => {
     expect(code.calls.filter((entry) => entry.path.startsWith("/v1/app/inbox"))).toEqual([{ method: "GET", path: "/v1/app/inbox?view=hidden&limit=50" }]);
   });
 
-  it("keeps a money or safety stop's flag and drops any other field Code adds", async () => {
+  it("drops any field Code adds that the app does not know", async () => {
     const { call, ada, code } = await base();
     code.flags.mode = "new-field";
     const answer = await call("GET", "/v1/web/inbox?view=hidden", ada);
-    expect(InboxHiddenPageSchema.parse(json(answer)).items[0]!.stillBlocking).toBe(true);
+    expect(InboxHiddenPageSchema.parse(json(answer)).items[0]!.id).toBe(ID);
     expect(answer.body).not.toContain("evil.example.test");
   });
 

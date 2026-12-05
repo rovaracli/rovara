@@ -84,26 +84,28 @@ export function useInboxAttention(noticesFailed: boolean) {
  if (tab === "needs" && unpaired > 0 && keptTasks.data !== undefined) attention.push({ detail: `${String(unpaired)} ${unpaired === 1 ? "decision" : "decisions"} waiting for you, shown in Home`, next: undefined, id: "home-decisions", title: `${String(unpaired)} ${unpaired === 1 ? "decision" : "decisions"} waiting`, project: "", status: "Needs you", summary: "Home shows every decision waiting for you.", at: "", work: undefined, href: paths.home });
  if (tab === "needs") for (const batch of batches) attention.push({ detail: `${lessonCount(batch.lessons.length)} proposed · Open them in Work to keep or drop each one`, next: undefined, id: "lessons:" + batch.project, title: "Review lessons", project: batch.project, status: `${lessonCount(batch.lessons.length)} proposed`, summary: "Open them in Work to keep or drop each one.", at: "", work: undefined, href: paths.live + "?task=" + encodeURIComponent("lessons:" + batch.project) });
  const selected = attention.find(row => row.id === selectedId);
- const pending = tasks.isPending || decisions.isPending || lessons.isPending || home.isPending;
+ // G1204-185: the list waits only for the two reads it is made of (the tasks and their decisions). Home's own cards and the lessons are slower (about 7 s against 2 s on beta) and only add rows, so they
+ // join the list when they arrive and never hold it back; `reading` says one of them is still on its way, so the page never calls a list complete or empty before then.
+ const pending = tasks.isPending || decisions.isPending, reading = pending || lessons.isPending || home.isPending;
  // A count is shown only when the reads behind it are current; otherwise the tab says it was not fully checked, never "0".
  const checked = currentTasks && currentDecisions && lessons.isSuccess && lessons.failureCount === 0 && home.isSuccess && home.failureCount === 0 && !noticesFailed;
  const needsCount = checked ? unified.count : undefined, waitingCount = currentTasks && currentDecisions ? waiting.length : undefined;
  const setupCount = navFresh && projects.length > 0 && checks.every(read => read.isSuccess && read.failureCount === 0) ? unfinished.length : undefined;
  const tabs: QueueTab[] = [
-  { key: "needs", label: "Needs you", count: needsCount !== undefined ? String(needsCount) : pending || tasks.isError || decisions.isError ? undefined : "not fully checked" },
+  { key: "needs", label: "Needs you", count: needsCount !== undefined ? String(needsCount) : reading || tasks.isError || decisions.isError ? undefined : "not fully checked" },
   { key: "waiting", label: "Waiting on others", count: waitingCount !== undefined ? String(waitingCount) : undefined },
   { key: "setup", label: "Finish setting up", count: setupCount !== undefined ? String(setupCount) : undefined },
   ...(hiddenList.canHide ? [{ key: "hidden", label: "Hidden", count: String(hiddenList.items.length) }] : []),
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { hide, hiddenList, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
+ return { hide, hiddenList, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
 export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
- const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, unfinished, update, now, hide, hiddenList } = state;
+ const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now, hide, hiddenList } = state;
  const navigate = useNavigate(), restore = useRef<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
  // Back (phone) puts focus on the row that was open.
@@ -116,7 +118,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
   { key: "status", title: "Status", render: status },
   { key: "updated", title: "Updated", render: row => row.at !== "" ? <time dateTime={row.at}>{shortAge(row.at, now)}</time> : null },
  ];
- const empty = !pending && attention.length === 0 && !(tab === "needs" && noticesFailed);
+ const empty = !reading && attention.length === 0 && !(tab === "needs" && noticesFailed);
  return <section aria-label="Inbox attention" className="rv-qp-attention" data-testid="inbox-attention">
   <QueueTabs label="Show inbox" value={tab} items={tabs} onSelect={setTab} />
   {hide.failure !== undefined && <Text role="alert" size="sm" c="red.9" my="sm" data-testid="hide-failure"><VisibleText text={hide.failure} /></Text>}
@@ -129,11 +131,13 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { 
    {lessons.isError && !lessonsOff(lessons.error) && !notServed(lessons.error) && <QuietNote actionLabel="Reload lessons" onAction={() => { void lessons.refetch(); }}>Lessons needing your review could not be loaded. This does not mean there are none.</QuietNote>}
    {lessons.isSuccess && lessons.data.unavailable.length > 0 && <QuietNote>Some projects' lessons could not be read. Rovara can't tell yet whether more lessons need review.</QuietNote>}
    {pending && <p className="rv-qp-note" role="status">Reading your attention items…</p>}
-   {tab === "needs" && noticesFailed && !pending && attention.length === 0 && !tasks.isError && !decisions.isError && <ErrorBlock title="No task decisions shown. Couldn't check project notices." retryLabel="Check project notices again" onRetry={retryNotices} refCode="INBOX-NOTICES-UNREAD" testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete, so this is not an all-clear. Rovara can't tell yet whether anything else needs you.</ErrorBlock>}
+   {tab === "needs" && noticesFailed && !pending && attention.length === 0 && !reading && !tasks.isError && !decisions.isError && <ErrorBlock title="No task decisions shown. Couldn't check project notices." retryLabel="Check project notices again" onRetry={retryNotices} refCode="INBOX-NOTICES-UNREAD" testId="project-notices-error">Project notices could not be loaded. The inbox may be incomplete, so this is not an all-clear. Rovara can't tell yet whether anything else needs you.</ErrorBlock>}
    {empty && !tasks.isError && !decisions.isError && <QueueEmpty title={navFresh && projects.length === 0 ? "You're not in a project yet" : tab === "waiting" ? "No waiting tasks shown" : "Nothing shown needs you"} link={{ to: paths.live, label: "See Work" }}>{navFresh && projects.length === 0 ? "Work and decisions come from projects. Until an admin adds you to one, nothing can reach this page. " : ""}When a task needs a decision or an answer, it appears here.</QueueEmpty>}
    {attention.length > 0 && <section aria-label="Attention list" className="rv-qp-table"><DataTable caption="Attention items" columns={columns} rows={attention} rowKey={row => row.id} selection={{ ...(selected === undefined ? {} : { selectedKey: selected.id }), onSelect: id => update("item", id), onOpen: id => { const row = attention.find(item => item.id === id);if (row) void navigate(row.href); } }} /></section>}
    {attention.length > 0 && <p className="rv-qp-hint"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open</p>}
-   {state.selectedId !== null && selected === undefined && !pending && <QuietNote>Rovara can't tell yet which item this link refers to. Choose an item from the current list.</QuietNote>}
+   {state.selectedId !== null && selected === undefined && !reading && <QuietNote>Rovara can't tell yet which item this link refers to. Choose an item from the current list.</QuietNote>}
+   {/* Below the list, so rows that are already shown never move when it appears or goes. */}
+   {reading && !pending && <Text size="sm" c="dimmed" role="status" data-testid="inbox-still-reading">Still checking for more…</Text>}
   </>}
   {tab === "setup" && <section aria-label="Project setup" className="rv-qp-setup">
    {!navFresh && <ErrorBlock title="Rovara couldn't read your projects." retryLabel="Check projects" onRetry={() => { void nav.refetch(); }} refCode="INBOX-PROJECTS-UNREAD" todo={readFailureTodo(nav.error)}>Rovara can't tell yet which project setup you can see. {readFailureWords(nav.error, "")}</ErrorBlock>}

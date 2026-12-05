@@ -51,11 +51,11 @@ function hiddenQuery(query: URLSearchParams): { limit: number; cursor?: string }
 }
 
 /** How an item is hidden, as Code says it, in the shape the app reads; undefined when it is not that shape. */
-function hiddenOf(value: unknown): { mode: string; until?: string; since: string; stillBlocking?: true } | undefined {
+function hiddenOf(value: unknown): { mode: string; until?: string; since: string } | undefined {
   if (!isObj(value) || typeof value["mode"] !== "string" || !MODES.has(value["mode"])) return undefined;
   const since = isoOf(value["since"]), until = value["until"] === undefined ? undefined : isoOf(value["until"]);
   if (since === undefined || (value["until"] !== undefined && until === undefined)) return undefined;
-  return { mode: value["mode"], ...(until === undefined ? {} : { until }), since, ...(value["stillBlocking"] === true ? { stillBlocking: true as const } : {}) };
+  return { mode: value["mode"], ...(until === undefined ? {} : { until }), since };
 }
 
 /** `GET /v1/app/inbox?view=hidden`: the person's hidden rows, each with how it is hidden and where it opens. */
@@ -71,20 +71,20 @@ async function hiddenPage(context: RouteContext): Promise<RouteAnswer> {
     throw error;
   }
   if (!isObj(raw) || !Array.isArray(raw["items"]) || raw["items"].length > PAGE_MAX) return unreadable;
-  const rows: Array<NonNullable<ReturnType<typeof projectRow>> & { hidden: NonNullable<ReturnType<typeof hiddenOf>>; stillBlocking?: true }> = [];
+  const rows: Array<NonNullable<ReturnType<typeof projectRow>> & { hidden: NonNullable<ReturnType<typeof hiddenOf>> }> = [];
   for (const item of raw["items"] as unknown[]) {
     // An older Code ignores `view=hidden` and sends its ordinary rows, which say nothing of being hidden: that is no hidden list.
     if (!isObj(item) || item["hidden"] === undefined) return notAvailable;
     const row = projectRow(item), hidden = hiddenOf(item["hidden"]);
     if (row === undefined || hidden === undefined) return unreadable;
-    rows.push({ ...row, hidden, ...(item["stillBlocking"] === true || hidden.stillBlocking === true ? { stillBlocking: true as const } : {}) });
+    rows.push({ ...row, hidden });
   }
   const cursor = raw["nextCursor"];
   if (cursor !== undefined && (typeof cursor !== "string" || !CURSOR.test(cursor))) return unreadable;
   const places = await placeSessions(context, [...new Set(rows.map((row) => row.sessionId))]);
   const items = rows.flatMap((row) => {
     const open = places.get(row.sessionId);
-    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open, hidden: row.hidden, ...(row.allowed === undefined ? {} : { allowed: row.allowed }), ...(row.stillBlocking === true ? { stillBlocking: true } : {}) }];
+    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open, hidden: row.hidden, ...(row.allowed === undefined ? {} : { allowed: row.allowed }) }];
   });
   return { status: 200, body: { items, ...(cursor === undefined ? {} : { nextCursor: cursor }) } };
 }

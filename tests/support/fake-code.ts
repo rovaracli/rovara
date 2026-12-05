@@ -982,7 +982,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if ((given.ids ?? []).some((id) => rowOfId(id) === undefined)) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Those items are not in your inbox as they were shown. Reload it and try again." } } };
       if ((given.ids ?? []).some((id) => allowedOf(rowOfId(id)!.kind)[given.mode === "snooze" ? "snooze" : "dismiss"] !== true)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "That item can't be hidden that way." } } };
       for (const id of given.ids ?? []) hidden.set(id, { mode: given.mode ?? "dismiss", ...(given.until === undefined ? {} : { until: given.until }), since: new Date().toISOString() });
-      return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }), ...(rowOfId(id)?.kind === "paused" ? { stillBlocking: true } : {}) })) } };
+      return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }) })) } };
     }
     if (method === "POST" && pathname === "/v1/app/inbox/unhide") {
       const ids = ((body as { ids?: string[] }).ids ?? []).filter((id) => hidden.delete(id));
@@ -991,7 +991,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (pathname === "/v1/app/inbox" && method === "GET" && query.get("view") === "hidden" && !hideOff) {
       const items = own.flatMap((row) => {
         const how = hidden.get(idOf(row)), entry = tasks.get(row.taskId);
-        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, allowed: allowedOf(row.kind), ...(row.kind === "paused" ? { stillBlocking: true } : {}) }];
+        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, allowed: allowedOf(row.kind) }];
       });
       return { status: 200, body: { items } };
     }

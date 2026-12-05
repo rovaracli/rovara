@@ -26,7 +26,7 @@ export function MessageLine({ message, viewerId }: { message: ShownMessage; view
 
 /**
  * The box a person writes to Rovara in while it builds (Batch 1204AE). It sends a message, never a stop: Rovara keeps working and reads it at its next step (or live, if a step is running). Stop is a separate
- * button in the Now bar. Offered only by the page, and only while the task builds, Code takes messages and the person may send.
+ * button in the Now bar. Offered only by the page, and only while the task builds, Code takes messages and Code says this person may send (`canMessage`).
  */
 export function TaskMessageBox({ sessionId, onSent }: { sessionId: string; onSent: (message: TaskMessageView | undefined) => void }) {
  const host = useAppHost(), query = useQueryClient(), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>();

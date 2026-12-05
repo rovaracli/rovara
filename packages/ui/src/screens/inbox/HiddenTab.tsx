@@ -17,7 +17,7 @@ export function HiddenTab({ items, actions, now }: { items: readonly HiddenEntry
    <Group justify="space-between" align="center" gap="md" wrap="wrap">
     <Box miw={0} flex="1 1 16rem">
      <Anchor component={Link} to={entry.open} fw={600}><VisibleText text={entry.title} /></Anchor>
-     <Text size="sm" c="dimmed">{hiddenWords(entry, new Date(now))}{(entry.stillBlocking === true || entry.hidden.stillBlocking === true) && <> · <Text component="strong" fw={700} c="red.9" data-testid="still-blocking">Still blocking spend</Text></>} · <VisibleText text={withoutKindWord("Needs you", entry.status)} /></Text>
+     <Text size="sm" c="dimmed">{hiddenWords(entry, new Date(now))} · <VisibleText text={withoutKindWord("Needs you", entry.status)} /></Text>
     </Box>
     <Button aria-label={`Restore: ${entry.title}`} onClick={() => { void actions.restore(entry); }}>Restore</Button>
    </Group>

@@ -12,6 +12,8 @@ export const MESSAGE_SEND = "Send message";
 export const MESSAGE_WAITING_WORDS = "Waiting: Rovara reads it at the next step";
 export const MESSAGE_SENT_WORDS = "Sent";
 export const MESSAGE_FAILED_WORDS = "Couldn't send this message. Your text is still here. Try again.";
+/** Said, quietly, under the messages to a person who can read the task but may not message Rovara (a viewer or commenter). */
+export const MESSAGE_READ_ONLY_WORDS = "Only the task owner and People owners can message Rovara.";
 /** Said under the box: it is a message, never a stop. */
 export const MESSAGE_NOTE = "Rovara keeps working. To end the work, use Stop.";
 

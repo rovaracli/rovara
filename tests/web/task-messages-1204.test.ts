@@ -21,8 +21,8 @@ type Session = ReturnType<typeof workspaceFixture>;
 const message = (n: number, overrides: Record<string, unknown> = {}) => ({ messageId: "msg_" + String(n), source: "web", author: { developerId: FIXTURE_DEVELOPER, name: "Priya" }, text: "Use the retry helper " + String(n) + ".", at: "2026-12-05T21:1" + String(n) + ":00.000Z", state: "sent", ...overrides });
 const seenAt = "2026-12-05T21:14:00.000Z";
 /** A building task as the person who started it (or someone else) reads it. */
-function building(options: { messages?: unknown[]; you?: Record<string, unknown>; status?: "running" | "waiting" | "succeeded" } = {}): Session {
- const base = workspaceFixture({ status: options.status ?? "running" }, { status: options.status === "succeeded" ? "SUCCEEDED" : "RUNNING", ...(options.messages === undefined ? {} : { messages: options.messages }), workflow: undefined });
+function building(options: { messages?: unknown[]; canMessage?: boolean; you?: Record<string, unknown>; status?: "running" | "waiting" | "succeeded" } = {}): Session {
+ const base = workspaceFixture({ status: options.status ?? "running" }, { status: options.status === "succeeded" ? "SUCCEEDED" : "RUNNING", ...(options.messages === undefined ? {} : { messages: options.messages, canMessage: options.canMessage ?? true }), workflow: undefined });
  return { ...base, you: { ...base.you, actions: ["watch", "comment", "stop"], ...options.you } };
 }
 function mount(first: Session, options: { send?: (body: { requestId: string; text: string }) => { status: number; body: unknown } } = {}) {
@@ -179,7 +179,7 @@ it("Stop is its own button in the Now bar, outside the message box; sending a me
 it("only the owner and permitted People get the box and Stop; everyone else reads the messages and sees neither", async () => {
  const read = [message(1, { source: "slack", state: "seen", seenAt })];
  // A reader: not the owner, no People ownership.
- const reader = mount(building({ messages: read, you: { owner: false, actions: ["watch", "comment"] } }));
+ const reader = mount(building({ messages: read, canMessage: false, you: { owner: false, actions: ["watch", "comment"] } }));
  const story = await screen.findByTestId("session-stream-log");
  await waitFor(() => expect(within(story).getByText("Use the retry helper 1.")).toBeTruthy());
  expect(within(story).getByTestId("message-state").textContent).toBe("Seen " + clockTime(seenAt));
