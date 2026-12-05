@@ -170,8 +170,8 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   // What the viewer may do from the page; Code checks each again when it is pressed. Someone it is shared with only watches:
   // Code lets a task's readers read it and nothing else (take-over works only for tasks shared in Slack).
   // Anyone who can read the session can comment on it (Cloud keeps the comments, Rovara-cloud#24).
-  // A session can remain open between steps; Stop only cancels work that is running now.
-  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...(owner && ((status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING")) || status === "waiting") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" && status !== "waiting" ? ["close"] : [])];
+  // A session can remain open between steps; Stop only cancels work that is running now. The owner and a live People owner may stop it (Code's stop rule); Code checks again on the press.
+  const actions = ["watch", "comment", ...(((owner || extras.coOwner === true) && blockedStepRetry(task) !== undefined) || (owner && blockedReview(task)?.retry !== undefined) ? ["retry"] : []), ...((owner || extras.coOwner === true) && ((status === "running" && (task.workflow === undefined || task.workflow.state === "RUNNING")) || status === "waiting") ? ["stop"] : []), ...(owner && status !== "stopped" && status !== "unknown" && status !== "waiting" ? ["close"] : [])];
   const follow = people ?? { ...followState(session, viewer.developerId), viewingNow: [] };
   return {
     contractVersion: 1,

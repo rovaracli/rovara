@@ -101,6 +101,29 @@ export const DeveloperTaskRunViewSchema = z.object({
   endReason: z.string().optional(),
 }).strict();
 
+/** The longest message a person may send to Rovara while it works (characters), as Code limits it. */
+export const TASK_MESSAGE_MAX_CHARS = 2_000;
+/** Where a message stands: `sent` (saved, not read yet), `seen` (Rovara read it at a step: `seenAt`), `answered` (Rovara also replied to it as a question). */
+export const TaskMessageStateSchema = z.enum(["sent", "seen", "answered"]);
+/** The channel a message came from: the website, a Slack thread or a Linear issue. */
+export const TaskMessageSourceSchema = z.enum(["web", "slack", "linear"]);
+/**
+ * A message a person sent to Rovara while it builds, as Code's task read lists it (optional `messages`, oldest first; Rovara Code #1883). Plain text. `state` says whether Rovara has read it (`seen`, with `seenAt`) and
+ * `source` where it was sent from. `detail` is set while a message that is not read yet waits for the next step (a step started without it because its prompt was full).
+ */
+export const TaskMessageViewSchema = z.object({
+  messageId: z.string().min(1).max(64),
+  source: TaskMessageSourceSchema,
+  author: z.object({ developerId: z.string().min(1).max(200), name: z.string().min(1).max(80) }).strict(),
+  text: z.string().max(TASK_MESSAGE_MAX_CHARS),
+  at: z.string().max(40),
+  state: TaskMessageStateSchema,
+  seenAt: z.string().max(40).optional(),
+  answeredAt: z.string().max(40).optional(),
+  detail: z.string().max(200).optional(),
+}).strict();
+export type TaskMessageView = z.infer<typeof TaskMessageViewSchema>;
+
 export const DeveloperTaskViewSchema = z.object({
   /** Actual audited fallback history; absent only on older servers. Current broker emits [] when none. */
   modelFallbacks:ModelFallbacksSchema.optional(),
@@ -123,6 +146,8 @@ export const DeveloperTaskViewSchema = z.object({
     planContent: z.string().max(WORKFLOW_PLAN_MAX_BYTES).optional(),
     workBreakdownDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   }).optional(),
+  /** The messages people sent to Rovara while it worked, oldest first, each with whether Rovara has read it (`state`). OPTIONAL and read tolerantly: absent when there are none and from a Code that has no messages, and a value that does not read is left out, so it can never fail the whole task answer. */
+  messages: z.array(TaskMessageViewSchema).max(100).optional().catch(undefined),
   e2ePresentation: z.object({ shared: E2ESharedViewSchema, slackBlocks: z.array(z.unknown()).max(16), pageHtml: z.string().max(65_536), mcp: z.object({ scope: z.string().max(2_000), view: E2ESharedViewSchema }).strict() }).strict().optional(),
   failure: DeveloperTaskFailureSchema.optional(),
   /** Live interaction F1: what the "Fix with agent" button is about, when the task shows an error (a blocked step or a failed run). Fixed codes and ids only, never text; absent when there is no error to fix. */

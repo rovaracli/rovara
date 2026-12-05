@@ -42,6 +42,8 @@ import { StreamActivityItem, StreamBehindGroup } from "./StreamActivity.js";
 import { groupActivity } from "./meta-groups.js";
 import { isHashLine, isQuietActivity, isResultLine, withoutRepeatedTools } from "./behind-scenes.js";
 import { StreamCostLine, stillPlanning } from "./StreamCostLine.js";
+import { MessageLine, TaskMessageBox } from "./TaskMessages.js";
+import type { ShownMessage } from "./task-message-words.js";
 import { criticOperations, failedSteps, FILE_WORDS, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
@@ -95,6 +97,8 @@ function SessionStream({ id }: { id: string }) {
  const timeline = useSessionTimeline(id, ready, undefined, scope), decisions = useDecisions();
  const steers = useMemo(() => steerLookup(timeline.messages, identity.data?.personId), [timeline.messages, identity.data]);
  const [connection, setConnection] = useState("connecting"), [decided, setDecided] = useState<DecidedWhile>();
+ // Messages people sent to Rovara (Code lists them on the task read, oldest first); one this page just sent is shown at once, until the read lists it.
+ const [justSent, setJustSent] = useState<readonly ShownMessage[]>([]);
  const activity = useSessionActivity(id, visible && ready, connection === "online");
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
@@ -119,6 +123,13 @@ function SessionStream({ id }: { id: string }) {
  const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
+ const taskRead = view === undefined ? undefined : workspaceTask(view);
+ // The message box (Batch 1204AE): only from a live read (never the kept one), only while Rovara builds, only for a person who may send (the owner, a People owner), and only when the task read carries a `messages` array
+ // (Code always sends it on a hosted core task, `[]` when there are none). A read with no `messages` is an older install: no box, and no request is made to find out.
+ const mayMessage = session !== undefined && (session.you.owner || session.you.coOwner === true) && WORKING.has(session.status);
+ const codeTakesMessages = mayMessage && taskRead?.messages !== undefined;
+ const messages = useMemo(() => { const read = taskRead?.messages ?? [];return [...read, ...justSent.filter(sent => !read.some(known => known.messageId === sent.messageId))]; }, [taskRead?.messages, justSent]);
+
  const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
@@ -129,7 +140,7 @@ function SessionStream({ id }: { id: string }) {
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
- const task = workspaceTask(view), actionsOf = session?.you.actions ?? [], nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const task = taskRead, actionsOf = session?.you.actions ?? [], nav = query.getQueryData<ReadAppNav>(["nav"]);
  // What waits on a person comes from the cards (the source of truth), not from the task's status: a task read that is slow or behind must not hide a card that is waiting for this task.
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(view.status, task);
@@ -153,7 +164,8 @@ function SessionStream({ id }: { id: string }) {
    <Stack className="rv-stream-main" gap="sm" miw={0}>
     {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
-    <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} messages={messages} viewerId={identity.data?.personId} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
+    {codeTakesMessages && <TaskMessageBox sessionId={id} onSent={sent => { if (sent !== undefined) setJustSent(old => [...old, sent]); }} />}
     <div className="rv-stream-foot">{unseen > 0 && <Button className="rv-stream-jump" onClick={jump}>{unseen === 1 ? "1 new update" : String(unseen) + " new updates"} ↓</Button>}</div>
     <div ref={followEnd} className="rv-stream-end" />
    </Stack>
@@ -228,7 +240,7 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = f
 }
 
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
-function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers }: { /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
+function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers, messages, viewerId }: { /** The messages people sent to Rovara, shown in the story where they happened (Batch 1204AE). */ messages: readonly ShownMessage[]; viewerId: string | undefined; /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
  const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
  // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
@@ -249,6 +261,7 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
  const once = withoutRepeatedTools(activity, failedOps, repos), quietContext = { critics, steers, retried, failedOps };
  const lines: Array<{ at: number; order: number; key: string; node: ReactNode; quiet: boolean; text: string | undefined }> = [
   ...shown.map((event, index) => ({ at: Date.parse(event.at), order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
+  ...messages.map((message, index) => ({ at: Date.parse(message.at), order: index, key: "m:" + message.messageId, quiet: false, text: undefined, node: <MessageLine key={"m:" + message.messageId} message={message} viewerId={viewerId} /> })),
   ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [{ at: Date.parse(entry.item.at), order: index, key: "a:" + activityKey(entry.item), quiet: isQuietActivity(entry.item, quietContext), text: "text" in entry.item ? entry.item.text : undefined, node: <StreamActivityItem key={"a:" + activityKey(entry.item)} item={entry.item} {...(steers === undefined ? {} : { steers })} critic={critics.has(entry.item.operationId)} retried={retried.has(activityKey(entry.item))} reviewOver={reviewed.has(activityKey(entry.item))} stepFailed={failedOps.has(entry.item.operationId)} times={once.times.get(activityKey(entry.item)) ?? 1} /> }]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));
  // "Rovara result: done" is said once in the open; a repeat of it goes behind the scenes with the rest.

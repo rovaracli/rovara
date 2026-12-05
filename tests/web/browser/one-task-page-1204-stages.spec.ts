@@ -20,7 +20,7 @@ const doc = (name: string, approved: boolean) => {
   return { taskId: "x", document: name, version: 1, approved, current: true, versions: [1], summary: { headline: words.headline, checks: [] }, requirements: words.claims.map((claim, index) => ({ id: String(index + 1), title: claim, criteria: [{ id: String(index + 1), when: "", then: claim, taskIds: [] }] })), notChanging: [], files: name === "requirements" ? [] : ["src/retry.ts"], risks: [], cited: [] };
 };
 
-interface Scene { name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; draft?: boolean; proof?: boolean; merge?: { ready: boolean; message?: string }; ci?: "passing" | "failing" }
+interface Scene { /** The merge read fails (503) instead of answering from `merge`. */ readFails?: boolean; name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; draft?: boolean; proof?: boolean; merge?: { ready: boolean; message?: string }; ci?: "passing" | "failing" }
 async function setUp(page: Page, scene: Scene): Promise<void> {
   await page.setViewportSize(scene.viewport ?? { width: 1280, height: 800 });
   let taskId!: (id: string) => void;
@@ -38,6 +38,12 @@ async function setUp(page: Page, scene: Scene): Promise<void> {
     if (scene.pr === true) (task as Record<string, unknown>)["mergeTracking"] = [{ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: task.taskId, repositoryId: "acme/payments", number: 42, version: 1, headSha: "a".repeat(40), draft: scene.draft === true, state: "open", baseBranch: "main", ci: scene.ci ?? "passing", ciBasis: "required", checksEverSeen: true, failingChecks: scene.ci === "failing" ? ["unit-tests"] : [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z" }];
     if (scene.merge !== undefined) (task as Record<string, unknown>)["merge"] = scene.merge;
     await route.fulfill({ response, json: body });
+  });
+  // The merge read (GET .../merge) answers what the task's own merge facts say, so the bar, the badge and the Pull request panel all read one answer; `readFails` makes it fail for all three.
+  if (scene.pr === true) await page.route(/\/sessions\/ses_[0-9a-z]{20}\/merge$/u, (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    if (scene.readFails === true) return route.fulfill({ status: 503, json: { error: { code: "UPSTREAM", message: "Try again" } } });
+    return route.fulfill({ json: { mayMerge: true, ready: scene.merge?.ready ?? false, ...(scene.merge?.message === undefined ? {} : { message: scene.merge.message }), risk: "low", heads: [{ repositoryId: "acme/payments", number: 42, headSha: "a".repeat(40) }], pullRequests: [{ repositoryId: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42" }] } });
   });
   for (const name of ["requirements", "design", "plan"] as const) {
     await page.route(new RegExp("/tasks/[^/]+/documents/" + name + "$", "u"), (route) => scene.docs[name] === true ? route.fulfill({ json: doc(name, scene.approved[name] === true) }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "this task has no " + name + " yet" } } }));
@@ -115,7 +121,8 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   await expect(task.nowBar).not.toContainText("The pull request is merged into the base branch");
   const toMerge = task.nowBar.getByRole("link", { name: "Open on GitHub to merge" });
   await expect(toMerge).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
-  await expect(task.nowBar).toContainText("Rovara doesn't merge here");
+  // The bar is compact (G1204-192): the state line, one reason line, the facts on one line and the one link; "Rovara doesn't merge here" is in the panel.
+  await expect(task.nowBar).not.toContainText("What would be merged");
   // "The pull request is low risk." is not a reason (fix 4); the facts are on one line (fix 2, 6).
   await expect(task.nowBar).not.toContainText("Why this needs a look");
   await expect(task.nowBar.locator("[data-decision-facts]")).toHaveText("Proof 4/4 \u00b7 Review no concerns \u00b7 CI passing \u00b7 Low risk");
@@ -146,6 +153,41 @@ test("a pull request that waits on a teammate's approval says so in the bar and 
   await expect(task.nowBar.getByTestId("merge-ask-lock")).toHaveText("Merge locked until the pull request is approved.");
   await expect(task.nowBar).not.toContainText("Ready to merge");
   await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toHaveCount(0);
+});
+
+// G1204-192 and G1204-193, the real merge-wait state: no Rovara card asks anything (the pull request waits on a teammate on GitHub), so the bar comes from the merge read alone.
+test("waiting on a teammate with no card: a compact bar, the full merge card in the Pull request panel, an honest badge and no spinner", async ({ page }) => {
+  await setUp(page, { name: "wait", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "waiting", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: false, message: APPROVAL } });
+  const task = await open(page, "Waiting on a teammate");
+  await expect(task.nowBar).toContainText("Waiting for a teammate to approve the pull request on GitHub");
+  await expect(task.nowBar.getByTestId("merge-ask-lock")).toHaveText("Merge locked until the pull request is approved.");
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub", exact: true })).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
+  await expect(task.nowBar).not.toContainText("What would be merged");
+  await expect(task.nowBar.getByRole("button", { name: /^Merge/u })).toHaveCount(0);
+  expect((await task.nowBar.boundingBox())!.height).toBeLessThan(150);
+  // The stage and the panel's badge say the same thing as the bar, and nothing spins.
+  await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
+  await expect(task.stage("Pull request").locator("[data-stage-mark]")).toHaveAttribute("data-state", "waiting");
+  await expect(task.panel.locator(".rv-rail-panel-state")).toHaveText("Waiting on a teammate");
+  await expect(task.panel.getByTestId("pull-request-merge")).toBeVisible();
+  await expect(task.panel.getByTestId("pull-request-merge")).not.toContainText("couldn't read this from GitHub");
+  await shot(page, "merge-wait-no-card");
+});
+
+// The controller's screenshot (merge-wait-no-card.png): the merge read failed, the bar still said "Waiting for a teammate" and the panel said "couldn't read this". All three now say the read failed.
+test("a failed merge read says so in the bar, the badge and the panel, and Read again in the bar reads it again", async ({ page }) => {
+  await setUp(page, { name: "readfail", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "waiting", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: false, message: APPROVAL }, readFails: true });
+  const task = await open(page, "Merge read fails");
+  await expect(task.nowBar).toContainText("Couldn't read the pull request from GitHub. Merge stays locked.");
+  await expect(task.nowBar).not.toContainText("Waiting for a teammate");
+  await expect(task.panel.locator(".rv-rail-panel-state")).toHaveText("Couldn't read");
+  await expect(task.stage("Pull request")).toContainText("Couldn't read");
+  await expect(task.panel.getByTestId("pull-request-merge")).toContainText("Rovara couldn't read this from GitHub just now");
+  await expect(task.nowBar.getByRole("button", { name: "Read again" })).toBeVisible();
+  // Tab order in the bar: Read again, then Open on GitHub.
+  await task.nowBar.getByRole("button", { name: "Read again" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub", exact: true })).toBeFocused();
 });
 
 test("failing checks say so in the bar and lock Merge", async ({ page }) => {

@@ -6,7 +6,8 @@ import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { RAIL_PANELS, StagePanel, isStage, useRailPanel, type RailPanel } from "./SessionRail.js";
 import { StageRow } from "./StageRow.js";
-import { defaultStage, stageStates, stagesOf, type StageFacts } from "./stages.js";
+import { defaultStage, mergeStageOf, stageStates, stagesOf, type StageFacts } from "./stages.js";
+import { useMergeAsk } from "./MergeAsk.js";
 import type { SteerLookup } from "./steer-lines.js";
 
 /**
@@ -36,8 +37,11 @@ export function StageNav({ bar, session, task, card, cardsRead, activity, steers
  const design = useTaskDocument(stages.includes("design") && has("design") ? taskId : undefined, "design");
  const plan = useTaskPlan(has("plan") ? taskId : undefined);
  const reading = [requirements, design, plan].some(read => read.fetchStatus !== "idle" && read.isPending);
- const facts: StageFacts = { workflow: task?.workflow, card: card === undefined ? undefined : { kind: card.card.kind, openTabs: card.tabs?.filter(tab => !tab.approved).map(tab => tab.id) }, approved: { requirements: requirements.data?.approved, design: design.data?.approved, plan: plan.data?.approved } };
- const states = useMemo(() => stageStates(facts, stages), [task?.workflow, card, requirements.data?.approved, design.data?.approved, plan.data?.approved]); // eslint-disable-line react-hooks/exhaustive-deps
+ // The Pull request stage reads the same merge facts as the Now bar, so its mark and badge never disagree with the bar.
+ const mergeKind = useMergeAsk(task, session.sessionId, card?.card.kind === "merge" ? card.card : undefined).kind;
+ const facts: StageFacts = { merge: mergeKind, workflow: task?.workflow, card: card === undefined ? undefined : { kind: card.card.kind, openTabs: card.tabs?.filter(tab => !tab.approved).map(tab => tab.id) }, approved: { requirements: requirements.data?.approved, design: design.data?.approved, plan: plan.data?.approved } };
+ const states = useMemo(() => stageStates(facts, stages), [task?.workflow, card, mergeKind, requirements.data?.approved, design.data?.approved, plan.data?.approved]); // eslint-disable-line react-hooks/exhaustive-deps
+ const mergeWords = mergeStageOf(facts)?.words;
  const unserved = new Set<RailPanel>(RAIL_PANELS.filter(panel => !panel.served(view)).map(panel => panel.id));
  const onRow = (panel: RailPanel | undefined): panel is RailPanel => panel !== undefined && (!isStage(panel) || stages.includes(panel));
  // Until the cards and the documents are read the stage that matters is not known, so the panel waits rather than open on one and move.
@@ -45,10 +49,10 @@ export function StageNav({ bar, session, task, card, cardsRead, activity, steers
  return <>
   <div data-stream-top="" ref={top}>
    {bar}
-   <StageRow stages={stages} states={states} unserved={unserved} selected={closed ? undefined : selected} onSelect={setPicked} />
+   <StageRow words={mergeWords === undefined ? {} : { "pull-request": mergeWords }} stages={stages} states={states} unserved={unserved} selected={closed ? undefined : selected} onSelect={setPicked} />
   </div>
   <div data-stream-cols="" data-panel={closed ? undefined : selected} data-panel-closed={closed || undefined}>
-   {!closed && <StagePanel onClose={() => { setClosed(true); }} session={session} task={task} activity={activity} taskHref={taskHref} panel={selected} state={selected !== undefined && isStage(selected) ? states[selected] : undefined} steers={steers} />}
+   {!closed && <StagePanel onClose={() => { setClosed(true); }} session={session} task={task} activity={activity} taskHref={taskHref} panel={selected} state={selected !== undefined && isStage(selected) ? states[selected] : undefined} stateWords={selected === "pull-request" ? mergeWords : undefined} steers={steers} />}
    {children}
   </div>
  </>;

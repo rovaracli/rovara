@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { InboxPage, PROJECT, ProjectPage, SessionPage, seedInbox } from "./pages/index.js";
 
@@ -75,4 +77,25 @@ test("an empty inbox says so", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Updates" })).toHaveCount(0);
   await expect(inbox.markAll).toHaveCount(0);
   await expect(inbox.navLink).toHaveAccessibleName("Inbox, 0 unread");
+});
+
+// G1204-185: Home's own cards are the slowest read the Inbox makes (about 7 s on beta); the list is made of the tasks and their decisions and must not wait for it.
+test("the inbox lists what needs you while Home's own cards are still on their way", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/v1\/web\/home$/u, async (route) => { await held;await route.continue(); });
+  const title = `Inbox slow home ${String(Date.now())}`;
+  const project = new ProjectPage(page);
+  await project.open(PROJECT);
+  await project.startWork(title);
+  await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
+  await new InboxPage(page).open();
+  const attention = page.getByTestId("inbox-attention");
+  await expect(attention).toBeVisible();
+  await expect(attention.getByText("Reading your attention items…")).toHaveCount(0, { timeout: 15_000 });
+  await expect(attention.getByTestId("inbox-still-reading")).toBeVisible();
+  const dir = process.env["UX_SHOTS"];
+  if (dir !== undefined) { mkdirSync(dir, { recursive: true });await page.screenshot({ path: join(dir, "inbox-home-slow.png") }); }
+  release();
+  await expect(attention.getByTestId("inbox-still-reading")).toHaveCount(0);
 });
