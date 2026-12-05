@@ -79,6 +79,19 @@ it("G1204-77, G1204-78: Inbox stays in the menu while its count is read, and eac
  const counted = await within(sidebar()).findByRole("link", { name: "Inbox, 6 unread" });
  expect(counted.getAttribute("title")).toBeNull();expect(within(counted).getByRole("img", { name: "6 unread updates" })).toBe(screen.getByTestId("inbox-badge"));expect(screen.getByTestId("inbox-badge").textContent).toBe("6");f.close();
 });
+it("G1205: shows no Home number, never a made-up 0, until the reads behind it have answered", async () => {
+ // The nav says 0 (a stale or unfilled count) and the task list is still on its way.
+ let release!: (answer: ApiResponse) => void;
+ const pending = new Promise<ApiResponse>(resolve => { release = resolve; });
+ const f = shell({ respond: r => r.path === "/v1/app/sessions" ? pending as unknown as ApiResponse : r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
+ await screen.findByRole("navigation", { name: "Workspace" });
+ expect(await within(sidebar()).findByTestId("home-count-loading")).toBeTruthy();
+ expect(within(sidebar()).getByRole("link", { name: "Home" })).toBeTruthy();
+ expect(within(sidebar()).queryByRole("link", { name: /^Home, \d+ waiting/u })).toBeNull();
+ release({ status: 200, body: { tasks: TASKS } });
+ expect(await within(sidebar()).findByRole("link", { name: /^Home, [1-9]\d* waiting$/u })).toBeTruthy();
+ expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();f.close();
+});
 it("shows a neutral marker, not a blank, when the reads behind the Home badge fail", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;
  const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : { status: 200, body: { tasks: [] } } });

@@ -19,7 +19,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { VisuallyHidden } from "../../design/VisuallyHidden.js";
 import { QueueLayout, ErrorBlock, QuietNote, readFailureTodo, readFailureWords, shortAge, updatedWords } from "../work/queue-preview.js";
 import { HideControls } from "./HideControls.js";
-import { hideActionsOf, hideTargetOf, leavesWhenHidden } from "../../api/inbox-hide.js";
+import { hideActionsOf, hideTargetOf, leavesWhenHidden, useHiddenInbox } from "../../api/inbox-hide.js";
 import { InboxAttentionSection, InboxPeek, useInboxAttention } from "./InboxAttention.js";
 import { withoutKindWord } from "../../text/engine-words.js";
 import "./inbox-preview.css";
@@ -45,12 +45,14 @@ function InboxPreviewContent() {
  // L4-U5b: project notices are independent of task updates. A failed latest read hides cached notices and explains the incomplete read. Unsupported Code answers empty, so this is never an all-clear.
  const notices = useQuery({ queryKey: ["inbox", "project-notices"], retry: false, queryFn: () => api.projectNotices(), refetchInterval: INBOX_POLL_MS });
  const keptInbox = servedReadState(inbox), keptNotices = servedReadState(notices);
- const state = useInboxAttention(notices.isError), [snoozing, setSnoozing] = useState<string | null>(null);
+ const [snoozing, setSnoozing] = useState<string | null>(null), hiddenList = useHiddenInbox();
  const noticeItems = keptNotices.data?.items ?? [];
  const fresh = inbox.isSuccess && inbox.failureCount === 0;
  // A row the person just hid leaves at once (its id is Code's own); Code's list drops it on its next read.
- const items: InboxPage["items"] = keptInbox.data?.pages.flatMap(page => page.items).filter(item => !(state.hiddenList.keys.has(item.id) && leavesWhenHidden(item.kind))) ?? [];
- const { marking, failure, markAll, markOne } = useInboxReadActions(items.filter(item => !item.read).map(item => item.id), fresh);
+ const items: InboxPage["items"] = keptInbox.data?.pages.flatMap(page => page.items).filter(item => !(hiddenList.keys.has(item.id) && leavesWhenHidden(item.kind))) ?? [];
+ const state = useInboxAttention(notices.isError, items);
+ const unreadIds = items.filter(item => !item.read).map(item => item.id);
+ const { marking, failure, markAll, markOne } = useInboxReadActions(unreadIds, fresh);
  const unread = inbox.data?.pages[0]?.unread ?? items.filter(item => !item.read).length;
  const notAvailable = inbox.isError && accessEndedCode(inbox.error) === undefined && inboxNotAvailable(inbox.error);
  const noticesFailed = notices.isError;
@@ -58,7 +60,7 @@ function InboxPreviewContent() {
  const updated = tasks.isSuccess && tasks.failureCount === 0 && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const summary = [needsCount !== undefined ? `${String(needsCount)} ${needsCount === 1 ? "item needs" : "items need"} you` : "", noticesFailed ? "" : updated].filter(part => part !== "").join(" · ");
  const heading = <div className="rv-qp-heading">
-   <PageHeader title="Inbox" {...(fresh && unread > 0 ? { meta: <CountChip words={inboxCountWords(unread)} testId="inbox-count-label" /> } : {})} actions={fresh && items.some(item => !item.read) ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
+   <PageHeader title="Inbox" {...(fresh && unread > 0 ? { meta: <CountChip words={inboxCountWords(unread)} testId="inbox-count-label" /> } : {})} actions={fresh && unreadIds.length > 0 ? <Button disabled={marking} onClick={() => { void markAll(); }}>Mark all as read</Button> : undefined} {...(summary !== "" ? { description: summary + "." } : {})} />
  </div>;
  return <QueueLayout page="inbox" heading={heading} detailOpen={selected !== undefined}
   preview={selected === undefined ? null : <InboxPeek state={state} />}>

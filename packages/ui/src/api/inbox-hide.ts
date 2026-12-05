@@ -20,13 +20,18 @@ export interface HiddenEntry {
 }
 export interface HiddenState { available: boolean; items: HiddenEntry[] }
 /** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */
-export interface HideTarget { key: string; kind: string; title: string; status: string; at: string; open: string }
+export interface HideTarget { key: string; kind: string; title: string; status: string; at: string; open: string; /** Whether the row was read when it was hidden: hiding never changes that. */ read: boolean }
 /** What a row may be hidden by, as Code says per row (`allowed`): a limit stop allows neither, a row that still waits for the person allows Snooze only, a notice allows both. Code silent: neither (nothing is guessed from the kind). */
 export const hideActionsOf = (item: { allowed?: { dismiss: boolean; snooze: boolean } | undefined }): { dismiss: boolean; snooze: boolean } => ({ dismiss: item.allowed?.dismiss === true, snooze: item.allowed?.snooze === true });
 /** A row that still waits for the person even while snoozed: Snooze is all it allows (it can never be dismissed). */
 export const stillWaits = (entry: { kind: string }): boolean => entry.kind === "needs_you";
 /** An inbox row (the id is Code's own, as the inbox list gave it) as what Dismiss and Snooze hide. */
-export const hideTargetOf = (item: { id: string; kind: string; title: string; status: string; at: string; open: string }): HideTarget => ({ key: item.id, kind: item.kind, title: item.title, status: item.status, at: item.at, open: item.open });
+export const hideTargetOf = (item: { id: string; kind: string; title: string; status: string; at: string; open: string; read: boolean }): HideTarget => ({ key: item.id, kind: item.kind, title: item.title, status: item.status, at: item.at, open: item.open, read: item.read });
+/** An update of Code's own inbox list, as far as hiding needs it. */
+export interface InboxNotice { id: string; kind: string; title: string; status: string; at: string; read: boolean; open: string; allowed?: { dismiss: boolean; snooze: boolean } | undefined }
+/** How a "Needs you" row finds the inbox update about its task: by Code's session id (the id of an update starts with it) or by where the update opens. */
+export interface HideRef { sessionIds: readonly string[]; opens: readonly string[] }
+export const sameTask = (entry: { id: string; open: string }, ref: HideRef): boolean => ref.sessionIds.some(sessionId => entry.id.startsWith(sessionId + ".")) || ref.opens.includes(entry.open);
 
 /** Code, or Cloud for it, says this install has no hiding yet: 501, NOT_ON_CODE_YET, or a bare 404 with no error body (a route nobody serves). A 404 NOT_FOUND is about an item, never this. */
 export const hideNotAvailable = (error: unknown): boolean => error instanceof ApiError && (error.status === 501 || error.code === "NOT_ON_CODE_YET" || (error.status === 404 && error.code === "REQUEST_FAILED"));
@@ -93,7 +98,7 @@ export function whenWords(until: Date, now: Date): string {
 const TOLD_KEY = "rovara.inbox-hide-told", TOAST_MS = 10_000;
 const setState = (client: QueryClient, change: (state: HiddenState) => HiddenState) => { client.setQueryData<HiddenState>(HIDDEN_KEY, old => change(old ?? { available: true, items: [] })); };
 const without = (state: HiddenState, id: string): HiddenState => ({ ...state, items: state.items.filter(entry => entry.id !== id) });
-const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: target.kind, title: target.title, status: target.status, at: target.at, read: true, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
+const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: target.kind, title: target.title, status: target.status, at: target.at, read: target.read, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
 /** Cloud's sentence for a refusal, or ours when it is not one of Cloud's. */
 const failureWords = (error: unknown, fallback: string): string => (hideNotAvailable(error) ? INBOX_HIDE_NOT_AVAILABLE_TEXT : error instanceof ApiError ? error.message : fallback);
 

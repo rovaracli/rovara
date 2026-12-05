@@ -11,7 +11,7 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
-import { hideActionsOf, snoozeChoices, whenWords } from "../../packages/ui/src/api/inbox-hide.js";
+import { hideActionsOf, hideTargetOf, sameTask, snoozeChoices, whenWords } from "../../packages/ui/src/api/inbox-hide.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
@@ -41,7 +41,7 @@ type Row = ReturnType<typeof row>;
 interface Hidden { id: string; mode: "dismiss" | "snooze"; until?: string}
 const hiddenRow = (entry: Hidden, rows: Row[]) => {
  const found = rows.find(candidate => candidate.id === entry.id) ?? DONE;
- return { ...found, read: true, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() } };
+ return { ...found, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() } };
 };
 
 function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => ApiResponse; hide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; unhide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; path?: string } = {}) {
@@ -58,7 +58,7 @@ function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => 
   if (r.path === "/v1/app/inbox/unhide") return (options.unhide ?? ((request, list) => { const ids = (request.body as { ids: string[] }).ids;for (const id of ids) list.splice(list.findIndex(entry => entry.id === id), 1);return { status: 200, body: { restored: ids } }; }))(r, hidden);
   if (r.path === "/v1/app/inbox?view=hidden") return options.hiddenAnswer?.() ?? { status: 200, body: { items: hidden.map(entry => hiddenRow(entry, rows)) } };
   // Code's default list leaves out what the person hid, except a limit stop (it keeps blocking).
-  if (r.path.startsWith("/v1/app/inbox")) { const shown = rows.filter(candidate => candidate.kind === "paused" || !hidden.some(entry => entry.id === candidate.id && (entry.mode === "dismiss" || entry.until === undefined || Date.parse(entry.until) > NOW.getTime())));return { status: 200, body: { items: shown, unread: shown.length } }; }
+  if (r.path.startsWith("/v1/app/inbox")) { const shown = rows.filter(candidate => candidate.kind === "paused" || !hidden.some(entry => entry.id === candidate.id && (entry.mode === "dismiss" || entry.until === undefined || Date.parse(entry.until) > NOW.getTime())));const snoozedUnread = rows.filter(candidate => !candidate.read && hidden.some(entry => entry.id === candidate.id && entry.mode === "snooze" && (entry.until === undefined || Date.parse(entry.until) > NOW.getTime()))).length;return { status: 200, body: { items: shown, unread: shown.filter(candidate => !candidate.read).length + snoozedUnread } }; }
   return { status: 200, body: r.path === "/v1/app/nav" ? nav : r.path === "/v1/app/home" ? { cards: [], total: 0 } : { notices: [], next: "settled" } };
  });
  const query = createQueryClient();query.setQueryData(["nav"], nav);f.storage.set("rovara.theme", "light");
@@ -254,5 +254,67 @@ describe("a Code that cannot hide", () => {
    expect(screen.queryByRole("button", { name: /^(Dismiss|Snooze)$/ })).toBeNull();
    expect(updateRow(DONE.title)).not.toBeNull();f.close();
   }
+ });
+});
+
+// G1205 gap 1: the "Needs you" list offers Snooze on a row whose task has an update that Code allows to be snoozed.
+describe("Snooze on a row of the Needs you list", () => {
+ const PLAN_UPDATE = { ...row(3, "needs_you", PLAN.title, AT + 2000), open: `/t/${ID.plan}` };
+ const attentionRow = (title: string) => [...document.querySelectorAll<HTMLElement>("[data-testid='inbox-attention'] tbody tr")].find(item => item.textContent?.includes(title)) ?? null;
+ it("offers Snooze on a row Code allows it for, sends that update's own id, and the row stays and says until when", async () => {
+  const f = mount({ rows: [PLAN_UPDATE] });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  const control = await waitFor(() => { const item = attentionRow(PLAN.title);if (item === null) throw new Error("no row");return within(item).getByRole("button", { name: "Snooze" }); });
+  // The other waiting task has no update, so it has no control; and an update row's own control is unchanged.
+  expect(within(attentionRow(MERGE.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();
+  expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: "Dismiss" })).toBeNull();
+  fireEvent.click(control);
+  const menu = await screen.findByRole("menu", { hidden: true });
+  fireEvent.click(within(menu).getByRole("menuitem", { name: /^Tomorrow/u, hidden: true }));
+  await waitFor(() => expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/hide", body: { ...SENT, ids: [PLAN_UPDATE.id], mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() } })]));
+  // The work still waits and still counts; the row says the update is snoozed.
+  expect((await screen.findByTestId("attention-snoozed")).textContent).toBe("Snoozed until Tomorrow 9:00 AM");
+  expect(attentionRow(PLAN.title)).not.toBeNull();expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();f.close();
+ });
+
+ it("shows no Snooze when Code says the update cannot be snoozed, or says nothing", async () => {
+  for (const allowed of [{ dismiss: false, snooze: false }, null]) {
+   const f = mount({ rows: [{ ...row(3, "needs_you", PLAN.title, AT + 2000, allowed), open: `/t/${ID.plan}` }] });
+   await screen.findByRole("button", { name: "Needs you · 2" });
+   await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/inbox?view=hidden")).toBe(true));
+   expect(within(attentionRow(PLAN.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();f.close();
+  }
+ });
+
+ it("matches an update to a row by the session id Code gave the task as well", () => {
+  expect(sameTask({ id: `${sessionOf(3)}.needs_you.1`, open: "/x" }, { sessionIds: [sessionOf(3)], opens: [] })).toBe(true);
+  expect(sameTask({ id: `${sessionOf(3)}.needs_you.1`, open: "/x" }, { sessionIds: [sessionOf(30)], opens: ["/y"] })).toBe(false);
+  expect(hideTargetOf(DONE)).toMatchObject({ key: DONE.id, read: false });
+ });
+});
+
+// G1205 gap 3: a snooze never reads an update. The unread count keeps it, and only opening it or "Mark all as read" clears it.
+describe("Snooze does not read the update", () => {
+ it("keeps the unread count while it is snoozed and sends no read mark", async () => {
+  const f = mount({ rows: [DONE] });
+  expect((await screen.findByTestId("inbox-count-label")).textContent).toContain("1 unread update");
+  fireEvent.click(await inUpdate(DONE.title, "Snooze"));
+  fireEvent.click(within(await screen.findByRole("menu", { hidden: true })).getByRole("menuitem", { name: /^Tomorrow/u, hidden: true }));
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
+  await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.path.startsWith("/v1/app/inbox") && r.method !== "POST").length).toBeGreaterThan(4));
+  expect(screen.getByTestId("inbox-count-label").textContent).toContain("1 unread update");
+  // No read mark was sent: only opening an update or "Mark all as read" on the shown ones reads it.
+  expect(f.writes().map(call => call.path)).toEqual(["/v1/app/inbox/hide"]);
+  f.close();
+ });
+
+ it("a restored update is still unread", async () => {
+  const f = mount({ rows: [DONE], hidden: [{ id: DONE.id, mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() }] });
+  expect((await screen.findByTestId("inbox-count-label")).textContent).toContain("1 unread update");
+  fireEvent.click(await screen.findByRole("button", { name: "Hidden · 1" }));
+  fireEvent.click(await screen.findByRole("button", { name: `Restore: ${DONE.title}` }));
+  await waitFor(() => expect(updateRow(DONE.title)).not.toBeNull());
+  expect(updateRow(DONE.title)!.getAttribute("data-read")).toBe("false");
+  expect(screen.getByTestId("inbox-count-label").textContent).toContain("1 unread update");f.close();
  });
 });

@@ -1008,7 +1008,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     return { status: 200, body: {
       items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read, allowed: allowedOf(row.kind) })),
       ...(start + limit < shown.length ? { nextCursor: Buffer.from(String(start + limit), "utf8").toString("base64url") } : {}),
-      ...(start === 0 ? { unread: shown.filter((row) => !row.read).length } : {}),
+      // Code: a snooze never reads the row, so a snoozed unread row stays in the count (a dismiss leaves it).
+      ...(start === 0 ? { unread: shown.filter((row) => !row.read).length + own.filter((row) => tasks.has(row.taskId) && !row.read && row.kind !== "paused" && hidden.get(idOf(row))?.mode === "snooze").length } : {}),
     } };
   };
   /**

@@ -12,10 +12,11 @@ import { checklistProgress } from "../../api/setup-checklist.js";
 import { useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
 import { useHome, type ReadHomeCard } from "../../api/home.js";
 import { needsYouOf } from "../../api/needs-you.js";
-import { useHiddenInbox, useHideActions } from "../../api/inbox-hide.js";
+import { hideActionsOf, hideTargetOf, sameTask, useHiddenInbox, useHideActions, whenWords, type HideRef, type InboxNotice } from "../../api/inbox-hide.js";
 import { INBOX_HIDE_NOT_AVAILABLE_TEXT } from "@agentx/contracts/web";
 import { Toast } from "../../design/Toast.js";
 import { HiddenTab } from "./HiddenTab.js";
+import { HideControls } from "./HideControls.js";
 import { plainEngineText } from "../../text/engine-words.js";
 import { rovaraWords } from "../../text/rovara-words.js";
 import { servedReadState } from "../../api/served-read.js";
@@ -31,14 +32,15 @@ import { rowDetail } from "../work/WorkPreviewList.js";
 import { ErrorBlock, QueueEmpty, readFailureTodo, readFailureWords, QuietNote, QueuePeek, QueueTabs, shortAge, updatedWords, useNow, type QueueTab } from "../work/queue-preview.js";
 
 type Tab = "needs" | "waiting" | "setup" | "hidden";
-export interface AttentionItem { /** Set on the receipt that takes the place of a row once the person decided it here. */ receipt?: true; detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string }
+export interface AttentionItem { /** Set on the receipt that takes the place of a row once the person decided it here. */ receipt?: true; detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string; /** Where to find the inbox update about this row's task, so it can be snoozed here (a row that still waits for the person allows Snooze only, as Code says on the update). */ hideRef?: HideRef }
 const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
 
 /** A Home card that is not about one of the person's listed tasks, as an item of the list: its words, the project of the task it names when the task list has it, and where its Open button goes. */
 function cardItem(card: ReadHomeCard, tasks: readonly { sessionId: string | undefined; project: string }[]): AttentionItem {
  const open = card.buttons.find(button => button.action === "open" && button.href !== undefined), target = open?.href === undefined ? undefined : new URL(open.href).pathname;
  const project = tasks.find(task => task.sessionId !== undefined && task.sessionId === card.sessionId)?.project ?? "";
- return { detail: plainEngineText(card.reason), next: undefined, id: "card:" + card.cardId, title: card.title, project, status: "Needs you", summary: plainEngineText(card.reason), at: card.at, work: undefined, href: target !== undefined && safeAppPath(target) ? target : card.sessionId !== undefined ? paths.session(card.sessionId) : paths.home };
+ const href = target !== undefined && safeAppPath(target) ? target : card.sessionId !== undefined ? paths.session(card.sessionId) : paths.home;
+ return { detail: plainEngineText(card.reason), next: undefined, id: "card:" + card.cardId, title: card.title, project, status: "Needs you", summary: plainEngineText(card.reason), at: card.at, work: undefined, href, hideRef: { sessionIds: card.sessionId === undefined ? [] : [card.sessionId], opens: [href] } };
 }
 const InboxDecision = lazy(() => import("./InboxDecision.js"));
 type DecidedOutcome = "approved" | "rejected" | "changes_requested";
@@ -52,7 +54,7 @@ export function receiptOf(item: AttentionItem, outcome: DecidedOutcome): Attenti
  return { receipt: true, detail: words, next: undefined, id: item.id, title: item.title, project: item.project, status: "Decided", summary: words, at: "", work: undefined, href: item.href };
 }
 /** Attention is a bounded projection of current personal reads, never a company-wide queue or an all-clear. The preview only navigates. */
-export function useInboxAttention(noticesFailed: boolean) {
+export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly InboxNotice[] = []) {
  const tasks = useWorkTasks(), decisions = useDecisions(), lessons = useLessonInbox(), home = useHome(), host = useAppHost(), now = useNow(), hiddenList = useHiddenInbox(), hide = useHideActions();
  const api = useMemo(() => createReadClient(host), [host]), setup = useSetupChecklistReads();
  const nav = useQuery({ queryKey: ["nav"], retry: false, queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema) });
@@ -72,7 +74,7 @@ export function useInboxAttention(noticesFailed: boolean) {
  // The same list Home and the sidebar badge count (api/needs-you.ts): Code's own Home cards about something that is not one of these tasks, and the cards Code's Home counted but did not send, are part of "Needs you" too.
  const unified = useMemo(() => needsYouOf({ tasks: keptTasks.data ?? [], decisions: keptDecisions.data ?? [], homeCards: home.isError ? [] : home.data?.cards ?? [], homeTotal: home.isError ? 0 : home.data?.total ?? 0, batches, now: new Date() }), [keptTasks.data, keptDecisions.data, home.data, home.isError, batches]);
  const unfinished = checks.flatMap((read, index) => servedReadState(read).data !== undefined && checklistProgress(servedReadState(read).data!).percent < 100 && checklistProgress(servedReadState(read).data!).next !== undefined ? [{ project: projects[index]!.name, progress: checklistProgress(servedReadState(read).data!) }] : []);
- const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? (row.task.workflow?.blockReason === undefined ? undefined : rovaraWords(row.task.workflow.blockReason)) ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id) });
+ const toItem = (row: WorkRow): AttentionItem => ({ detail: rowDetail(row, many), next: row.decision === undefined ? undefined : nextWords(row.decision.card.next.text), id: row.id, title: row.title, project: row.project, status: row.need ?? row.line, summary: plainEngineText(row.decision?.card.question ?? (row.task.workflow?.blockReason === undefined ? undefined : rovaraWords(row.task.workflow.blockReason)) ?? row.line), at: row.updatedAt, work: row, href: paths.session(row.task.sessionId ?? row.id), hideRef: { sessionIds: row.task.sessionId === undefined ? [] : [row.task.sessionId], opens: [paths.session(row.task.sessionId ?? row.id), "/t/" + row.task.taskId.toLowerCase()] } });
 
  const many = new Set(rows.map(row => row.project)).size > 1;
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : tab === "needs" ? needs : []).map(toItem);
@@ -99,25 +101,34 @@ export function useInboxAttention(noticesFailed: boolean) {
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { hide, hiddenList, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
+ return { hide, hiddenList, inboxItems, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
 /** Tabs, then the table of items (or the one block that says why there are none). The project-notices failure joins the empty block, so one block speaks. */
 export function InboxAttentionSection({ state, noticesFailed, retryNotices }: { state: InboxAttentionState; noticesFailed: boolean; retryNotices: () => void }) {
- const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now, hide, hiddenList } = state;
- const navigate = useNavigate(), restore = useRef<string | null>(null);
+ const { tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, attention, pending, reading, unfinished, update, now, hide, hiddenList, inboxItems } = state;
+ const navigate = useNavigate(), restore = useRef<string | null>(null), [snoozing, setSnoozing] = useState<string | null>(null);
  const status = (row: AttentionItem) => row.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={row.work} />;
  // Back (phone) puts focus on the row that was open.
  useEffect(() => {
   if (selected === undefined && restore.current !== null) { const opener = [...document.querySelectorAll<HTMLButtonElement>("button[data-attention-id]")].find(button => button.dataset.attentionId === restore.current);(opener?.closest("tr") ?? opener)?.focus();restore.current = null; }
  }, [selected]);
  useEffect(() => { if (selected !== undefined) restore.current = selected.id; }, [selected]);
- const columns: readonly Column<AttentionItem>[] = [
+ const columns: Column<AttentionItem>[] = [
   { key: "task", title: "Task", render: row => <button type="button" className="rv-qp-row" data-attention-id={row.id} tabIndex={-1} aria-current={selected?.id === row.id ? "true" : undefined} onClick={event => { event.currentTarget.closest("tr")?.focus();update("item", row.id); }}><strong title={visibleText(row.title)}><VisibleText text={cutAtWord(row.title)} /></strong><small><span className="rv-qp-proj"><VisibleText text={row.project} /></span><span className="rv-qp-detail"><VisibleText text={row.detail} /></span>{row.at !== "" && <span className="rv-qp-time-inline"> · {shortAge(row.at, now)}</span>}</small></button> },
   { key: "status", title: "Status", render: status },
   { key: "updated", title: "Updated", render: row => row.at !== "" ? <time dateTime={row.at}>{shortAge(row.at, now)}</time> : null },
  ];
+ // A row that still waits for the person offers Snooze when Code's update about its task allows it; once snoozed the row stays (the work still waits and still counts) and says until when the update is hidden.
+ const noticeOf = (row: AttentionItem) => row.hideRef === undefined || row.receipt === true ? undefined : inboxItems.find(item => item.kind === "needs_you" && sameTask(item, row.hideRef!));
+ const snoozedOf = (row: AttentionItem) => row.hideRef === undefined ? undefined : hiddenList.items.find(entry => entry.kind === "needs_you" && entry.hidden.mode === "snooze" && sameTask(entry, row.hideRef!));
+ const hideColumn: Column<AttentionItem> = { key: "hide", title: "Snooze", render: row => {
+  const snoozed = snoozedOf(row), notice = noticeOf(row);
+  if (snoozed !== undefined) return <Text size="sm" c="dimmed" data-testid="attention-snoozed">{snoozed.hidden.until === undefined ? "Snoozed" : `Snoozed until ${whenWords(new Date(snoozed.hidden.until), new Date())}`}</Text>;
+  return notice === undefined || !hiddenList.canHide || !hideActionsOf(notice).snooze ? null : <Box data-testid="attention-row-hide"><HideControls target={hideTargetOf(notice)} allowed={hideActionsOf(notice)} actions={hide} menuOpen={snoozing === row.id} onMenuOpen={open => { setSnoozing(open ? row.id : null); }} /></Box>;
+ } };
+ if (tab === "needs" && attention.some(row => noticeOf(row) !== undefined || snoozedOf(row) !== undefined)) columns.splice(2, 0, hideColumn);
  const empty = !reading && attention.length === 0 && !(tab === "needs" && noticesFailed);
  return <section aria-label="Inbox attention" className="rv-qp-attention" data-testid="inbox-attention">
   <QueueTabs label="Show inbox" value={tab} items={tabs} onSelect={setTab} />

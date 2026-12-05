@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { NavLink, useMatch } from "react-router";
-import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Stack, Text } from "@mantine/core";
+import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Skeleton, Stack, Text } from "@mantine/core";
 import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
@@ -28,7 +28,9 @@ export function Sidebar(props: SidebarProps) {
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
  const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
  // The same count Home and Inbox say (api/needs-you.ts); until its reads settle, Code's own total.
- const { needs, tasks: needTasks, decisions: needDecisions, home: needHome } = useNeedsYou(host.kind === "web"), homeCount = needs?.count ?? home.data?.total ?? nav.homeCount ?? 0;
+ const { needs, tasks: needTasks, decisions: needDecisions, home: needHome } = useNeedsYou(host.kind === "web"), web = host.kind === "web";
+ // The number is shown only once it is known (G1205): a web page whose "Needs you" reads have not settled has no number yet, never a made-up 0. Another host never reads them, so it keeps Code's own total.
+ const homeCount: number | undefined = needs?.count ?? (web ? undefined : home.data?.total ?? nav.homeCount ?? 0), homeKnown = homeCount !== undefined, shownHome = homeCount ?? 0;
  const unchecked = tasksUnread(needTasks) || needDecisions.isError || needHome.isError;
  const unread = inbox.data?.unread ?? 0;
  // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
@@ -36,7 +38,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  const primary = [
   // The two numbers count different things, and each badge says which in its accessible name, which the page it opens shows as a visible chip (G1204-78, G1204-114): Home, what is waiting for the person's decision or action; Inbox, the updates they have not read.
-  { name: "Home", label: unchecked && homeCount === 0 ? "Home, couldn't check what needs you" : `Home, ${homeCount} waiting`, hint: homeCountWords(homeCount), to: paths.home, icon: House, count: homeCount },
+  { name: "Home", label: !homeKnown ? "Home" : unchecked && shownHome === 0 ? "Home, couldn't check what needs you" : `Home, ${shownHome} waiting`, hint: homeKnown ? homeCountWords(shownHome) : undefined, to: paths.home, icon: House, count: shownHome },
   { name: "Work", label: "Work", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
   // The link stays while the badge read is on its way and when it failed for a passing reason (a slow or busy Code, as on a task page): only Code saying it has no inbox, or refusing this person, removes it, so the menu does not change under the person's hand (G1204-77).
  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
@@ -51,7 +53,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
+      rightSection={item.name === "Home" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })} {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
