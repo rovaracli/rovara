@@ -69,7 +69,7 @@ afterEach(() => { while (open.length > 0) open.pop()!(); vi.restoreAllMocks(); }
 /** The banner alone, as the shell mounts it for this role. */
 function mountBanner(w: World, role: Role, query: QueryClient = createQueryClient(), path = "/app") {
   const admin = role === "owner" || role === "admin";
-  const ui = renderUi(h(AppHostProvider, { host: w.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(IntegrationBanner, { admin }) as ReactElement }) }) }), { theme: "light" });
+  const ui = renderUi(h(AppHostProvider, { host: w.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: w.host, children: h(MemoryRouter, { initialEntries: [path], children: h(IntegrationBanner, { admin }) as ReactElement }) }) }) }), { theme: "light" });
   const close = () => { ui.unmount(); };
   open.push(close);
   return { query, close };
@@ -256,7 +256,7 @@ describe("Batch 1205E: GitHub, Code's sentences and several apps at once", () =>
     expect(screen.getByRole("region", { name: "3 connections need your action" })).toBeTruthy();
     expect(screen.getAllByTestId("integration-banner-line").map((line) => line.getAttribute("data-app"))).toEqual(["GitHub", "Slack", "Linear"]);
     expect(screen.getAllByTestId("integration-banner-app").map((label) => label.textContent)).toEqual(["GitHub", "Slack", "Linear"]);
-    expect(document.querySelector(".rv-banner-lines")?.getAttribute("data-compact")).toBe("true");
+    expect(screen.getByTestId("integration-banner-lines").getAttribute("data-compact")).toBe("true");
     expect(screen.getByRole("link", { name: "Review GitHub permissions" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Re-approve Slack" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reconnect Linear" })).toBeTruthy();
@@ -267,11 +267,20 @@ describe("Batch 1205E: GitHub, Code's sentences and several apps at once", () =>
     fireEvent.click(screen.getByTestId("integration-banner-show"));
     expect(lines()).toHaveLength(3);
   });
+  it("an organization name with a hyphen stays on one line (the text itself is unchanged), and the action buttons of several apps share one width", async () => {
+    mountBanner(world("owner", { github: githubNeeds({ reapprove: "An owner of example-org must approve the new permissions." }), slack: slackConnected({ needsReapproval: true }) }), "owner");
+    await waitFor(() => expect(lines()).toHaveLength(2));
+    const held = screen.getAllByTestId("integration-banner-line")[0]!.querySelector("span[style*='nowrap']");
+    expect(held?.textContent).toBe("example-org");
+    expect(lines()?.[0]).toBe("An owner of example-org must approve the new permissions.");
+    const widths = [screen.getByRole("link", { name: "Review GitHub permissions" }), screen.getByRole("button", { name: "Re-approve Slack" })].map((button) => (button).style.width);
+    expect(widths).toEqual(["14rem", "14rem"]);
+  });
   it("one app alone is the plain layout (no app label, not compact)", async () => {
     mountBanner(world("owner", { slack: slackConnected({ needsReapproval: true }) }), "owner");
     await screen.findByTestId("integration-banner-line");
     expect(screen.queryByTestId("integration-banner-app")).toBeNull();
-    expect(document.querySelector(".rv-banner-lines")?.getAttribute("data-compact")).toBeNull();
+    expect(screen.getByTestId("integration-banner-lines").getAttribute("data-compact")).toBeNull();
   });
   it("a GitHub answer without installation ids (a member's) keeps two suspended accounts as two lines, told apart by name", async () => {
     const row = (accountLogin: string) => ({ accountLogin, status: "suspended", connectedAt: AT, connectedBy: { kind: "operator" } });
@@ -290,7 +299,8 @@ describe("Batch 1205E: GitHub, Code's sentences and several apps at once", () =>
 
 describe("Batch 1205E: coming back from Slack, on whatever page the person was on", () => {
   it("the app shell tells an owner Slack was re-approved on a page that has nothing of its own for it and cleans the address", async () => {
-    const w = world("owner", { slack: slackConnected({ needsReapproval: true }), slackResult: { status: "connected", alreadyConnected: true, workspaceName: "Acme" } });
+    // The fresh status no longer asks for the permission (the real flow: a successful re-approval clears it), so the notice says so.
+    const w = world("owner", { slack: slackConnected(), slackResult: { status: "connected", alreadyConnected: true, workspaceName: "Acme" } });
     const { router } = mountApp(w, "/app/admin/connections?slack=result");
     expect((await screen.findByTestId("connect-return-slack", {}, { timeout: 6000 })).textContent).toContain("Slack re-approved. Rovara can now read direct messages.");
     await waitFor(() => expect(router.state.location.search).toBe(""));

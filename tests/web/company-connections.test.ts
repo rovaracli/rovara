@@ -11,6 +11,7 @@ import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { CompanyConnections } from "../../packages/ui/src/screens/connect/CompanyConnections.js";
+import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -34,7 +35,7 @@ function mount(options: Options = {}) {
     return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
   const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/admin/connections"], children: h(CompanyConnections, { role: options.role ?? "owner" }) }) }) }), { theme: "light" });
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(MemoryRouter, { initialEntries: ["/app/admin/connections"], children: h(CompanyConnections, { role: options.role ?? "owner" }) }) }) }) }), { theme: "light" });
   return { ...f, close() { ui.unmount(); query.clear(); } };
 }
 const sent = (f: ReturnType<typeof mount>, method: string, path: string) => f.request.mock.calls.map(([request]) => request).filter((request) => request.method === method && request.path === path);

@@ -15,9 +15,11 @@ import { ApiError } from "../../api/errors.js";
 import { setupChecklistKey, useSetupChecklistApi } from "../../api/setup-checklist.js";
 import { useAppHost } from "../../host.js";
 import { useNav } from "../account/use-nav.js";
+import { Button as LinkButton } from "@mantine/core";
 import { Banner } from "../../design/Banner.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { Button } from "../../design/Button.js";
-import { VisibleText } from "../../design/VisibleText.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { ConnectStepError } from "./ConnectStepError.js";
 import { needsReapproval, reapproveSentence, type PermissionApp } from "./connection-words.js";
 import { isGithubUrl } from "../../text/links.js";
@@ -118,13 +120,14 @@ function useIntegrationAttention(admin: boolean): { broken: BrokenIntegration[];
 export function useBrokenIntegrations(admin: boolean): BrokenIntegration[] { return useIntegrationAttention(admin).broken; }
 
 /** The button of one banner line: the existing start of that reconnect flow. A refusal is said under it in the flow's own words. */
-function IntegrationActionButton({ item }: { item: BrokenIntegration }) {
+function IntegrationActionButton({ item, compact }: { item: BrokenIntegration; compact: boolean }) {
  const slack = useSlackInstall(), linear = useLinearConnect(), host = useAppHost(), navigate = useNavigate();
  const { kind, label } = item.action, testId = `integration-action-${item.key}`;
- if (kind === "external" && item.action.href !== undefined) return <a className="rv-button rv-button-secondary" data-testid={testId} href={item.action.href} target="_blank" rel="noreferrer noopener">{label}</a>;
- if (kind === "github" || kind === "connections") return <Button variant="secondary" data-testid={testId} onClick={() => { void navigate(kind === "github" ? GITHUB_CONNECT_PATH : CONNECTIONS_PATH); }}>{label}</Button>;
+ const wide = compact ? ACTION_WIDTH : undefined;
+ if (kind === "external" && item.action.href !== undefined) return <LinkButton component="a" variant="default" size="sm" data-testid={testId} href={item.action.href} target="_blank" rel="noreferrer noopener" style={wide === undefined ? undefined : { width: wide }}>{label}</LinkButton>;
+ if (kind === "github" || kind === "connections") return <Button variant="secondary" style={wide === undefined ? undefined : { width: wide }} data-testid={testId} onClick={() => { void navigate(kind === "github" ? GITHUB_CONNECT_PATH : CONNECTIONS_PATH); }}>{label}</Button>;
  const start = kind === "slack" ? slack : linear;
- return <><Button variant="secondary" busy={start.busy} data-testid={testId} onClick={() => { void start.start(); }}>{label}</Button>
+ return <><Button variant="secondary" busy={start.busy} style={wide === undefined ? undefined : { width: wide }} data-testid={testId} onClick={() => { void start.start(); }}>{label}</Button>
   {start.errorValue !== undefined && <ConnectStepError error={start.errorValue} fallback={`Couldn't start that just now. Try Company settings, Connections.`} testId={`${testId}-error`} onSignIn={() => host.signIn(host.currentPath())} />}</>;
 }
 
@@ -144,6 +147,12 @@ function useCoveredByBanner(): (key: string) => boolean {
  return key => cover === "reading" || (cover !== undefined && cover.has(key));
 }
 
+/** The one width of every action button when several apps are listed. */
+const ACTION_WIDTH = "14rem";
+/** Text with the pieces that hold a hyphen between letters (an organization or workspace name such as "example-org") kept on one line; the text itself is unchanged. */
+function NoBreakHyphens({ text }: { text: string }) {
+ return <>{visibleText(text).split(/(\S*[A-Za-z0-9]-[A-Za-z0-9]\S*)/u).map((part, index) => index % 2 === 1 ? <span key={index} style={{ whiteSpace: "nowrap" }}>{part}</span> : part)}</>;
+}
 const needAction = (count: number) => count === 1 ? "A connection needs your action" : `${String(count)} connections need your action`;
 /**
  * The banner on every page (company owners and admins only): one line per connection with its button, until the state clears. "Hide for now" folds it to one line for as long as this page stays open
@@ -161,15 +170,20 @@ export function IntegrationBanner({ admin }: { admin: boolean }) {
   return () => { setBannerCover(undefined); };
  }, [cover]);
  if (!settled || broken.length === 0) return null;
+ const compact = broken.length > 1;
  const folded = hidden !== undefined && broken.every(item => hidden.has(item.key));
- return <div data-testid="integration-banner" data-folded={folded || undefined} style={{ marginBottom: "var(--rv-space-4)" }}>
+ // The shell sits outside the screens' Mantine area, so the banner brings its own (the GitHub link is a Mantine button).
+ return <MantineAppearance><div data-testid="integration-banner" data-folded={folded || undefined} style={{ marginBottom: "var(--rv-space-4)" }}>
   {folded ? <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(undefined)} data-testid="integration-banner-show">Show</Button>} />
    : <Banner tone="warning" title={needAction(broken.length)} action={<Button onClick={() => setHidden(new Set(broken.map(item => item.key)))} data-testid="integration-banner-hide">Hide for now</Button>}>
-    <ul className="rv-banner-lines" data-compact={broken.length > 1 || undefined}>{broken.map(item => <li key={item.key} className="rv-banner-line" data-testid="integration-banner-line" data-app={item.app}>
-     {broken.length > 1 && <strong data-testid="integration-banner-app">{item.app}</strong>}<span><VisibleText text={item.words} /></span><IntegrationActionButton item={item} />
+    <ul data-testid="integration-banner-lines" data-compact={compact || undefined} style={{ listStyle: "none", margin: "var(--rv-space-2) 0 0", padding: 0, display: "grid", gap: compact ? "var(--rv-space-1)" : "var(--rv-space-2)", fontSize: compact ? "var(--rv-font-sm)" : undefined }}>{broken.map(item => <li key={item.key} data-testid="integration-banner-line" data-app={item.app} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--rv-space-2)" }}>
+     {compact && <strong data-testid="integration-banner-app" style={{ flex: "0 0 4.5rem" }}>{item.app}</strong>}
+     <span style={compact ? { flex: "1 1 18rem", minWidth: 0 } : undefined}><NoBreakHyphens text={item.words} /></span>
+     {/* The buttons share one column of one width (right-aligned) when several apps are listed, so they line up whatever their words. */}
+     <span style={compact ? { flex: `0 0 ${ACTION_WIDTH}`, display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap" } : { display: "contents" }}><IntegrationActionButton item={item} compact={compact} /></span>
     </li>)}</ul>
    </Banner>}
- </div>;
+ </div></MantineAppearance>;
 }
 
 /** The Home card: every broken integration the banner does not already show, each with the way out. */

@@ -45,6 +45,25 @@ describe("coming back from Slack", () => {
     fireEvent.click(screen.getByTestId("connect-return-slack-dismiss"));
     expect(screen.queryByTestId("connect-return-slack")).toBeNull();
   });
+  // The return says success, but the fresh status read decides: a status that still asks for the permission (stale, or the approval did not take) keeps the banner and says nothing of success.
+  it("says re-approved only when the fresh status agrees; a status that still asks for the permission shows no success notice", async () => {
+    const asking = { workspace: { teamName: "Acme", state: "connected", needsReapproval: true, reapprove: "Slack needs im:history again.", connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: { kind: "person" } } };
+    const approved = { workspace: { teamName: "Acme", state: "connected", connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: { kind: "person" } } };
+    const done = { status: "connected", alreadyConnected: true, workspaceName: "Acme" };
+    const f = mount("/app?slack=result", { ...slackResult(done), "GET /v1/app/slack": { status: 200, body: asking } });
+    await waitFor(() => expect(where()).toBe("/app"));
+    await waitFor(() => expect(f.calls("GET", "/v1/app/slack")).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByTestId("connect-return-slack")).toBeNull();
+    expect(screen.queryByText(/re-approved/u)).toBeNull();
+    open.pop()!();
+    const g = mount("/app?slack=result", { ...slackResult(done), "GET /v1/app/slack": { status: 200, body: approved } });
+    expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved.");
+    expect(g.calls("GET", "/v1/app/slack")).toBeGreaterThanOrEqual(1);
+    open.pop()!();
+    // The status cannot be read: the result is what is known, so it is said.
+    mount("/app?slack=result", { ...slackResult(done), "GET /v1/app/slack": { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } });
+    expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Slack re-approved.");
+  });
   it("a first install says where Rovara was added; a workspace other than the sign-in's says so with where to undo it", async () => {
     mount("/app?slack=result", slackResult({ status: "connected", alreadyConnected: false, workspaceName: "Acme" }));
     expect((await screen.findByTestId("connect-return-slack")).textContent).toContain("Rovara was added to Acme.");
@@ -94,6 +113,17 @@ describe("coming back from Linear", () => {
     open.pop()!();
     mount("/app?linear=result", linearResult({ status: "connected", reconnected: false, workspaceName: "Acme Linear", urlKey: "acme" }));
     expect((await screen.findByTestId("connect-return-linear")).textContent).toContain("Linear connected to Acme Linear.");
+  });
+  it("says reconnected only when the fresh status agrees; a Linear that still asks for the permission shows no success notice", async () => {
+    const linear = (extra: Record<string, unknown>) => ({ status: 200, body: { status: "connected", workspace: { name: "Acme Linear", urlKey: "acme" }, connectedAt: "2026-12-05T12:00:00.000Z", connectedBy: {}, ...extra } });
+    const done = linearResult({ status: "connected", reconnected: true, workspaceName: "Acme Linear", urlKey: "acme" });
+    mount("/app?linear=result", { ...done, "GET /v1/app/linear": linear({ needsReapproval: true }) });
+    await waitFor(() => expect(where()).toBe("/app"));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(screen.queryByTestId("connect-return-linear")).toBeNull();
+    open.pop()!();
+    mount("/app?linear=result", { ...done, "GET /v1/app/linear": linear({}) });
+    expect((await screen.findByTestId("connect-return-linear")).textContent).toContain("Linear reconnected.");
   });
   it("a refusal says why in Cloud's fixed sentence, and both apps can come back together", async () => {
     mount("/app?linear=other_workspace&slack=result", { ...slackResult({ status: "connected", alreadyConnected: true }) });

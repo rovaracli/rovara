@@ -4,9 +4,11 @@
 // page, and the project's settings tab) keep doing so and are left alone: this notice neither reads nor cleans their address.
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation, useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useIntegrationsApi } from "../../api/integrations.js";
 import { Banner } from "../../design/Banner.js";
 import { Button } from "../../design/Button.js";
-import { LINEAR_CONNECTED_WORDS, LINEAR_RECONNECTED_WORDS, RETURN_FAILED_WORDS, SLACK_ADDED_WORDS, SLACK_MISMATCH_WORDS, SLACK_REAPPROVED_WORDS } from "./connection-words.js";
+import { needsReapproval, LINEAR_CONNECTED_WORDS, LINEAR_RECONNECTED_WORDS, RETURN_FAILED_WORDS, SLACK_ADDED_WORDS, SLACK_MISMATCH_WORDS, SLACK_REAPPROVED_WORDS } from "./connection-words.js";
 import { LINEAR_REFUSALS, useLinearConnectResult } from "./LinearConnect.js";
 import { SLACK_REFUSALS, useSlackConnectResult } from "./SlackConnect.js";
 
@@ -29,6 +31,7 @@ export function ConnectReturnNotice({ admin }: { admin: boolean }) {
  const slackWord = params.get("slack"), linearWord = params.get("linear");
  const active = admin && !drawsOwnReturn(pathname, params);
  const slackOn = active && slackWord !== null, linearOn = active && linearWord !== null;
+ const query = useQueryClient(), api = useIntegrationsApi();
  const slack = useSlackConnectResult(slackOn && slackWord === "result"), linear = useLinearConnectResult(linearOn && linearWord === "result");
  const notices = useSyncExternalStore(subscribe, read, read);
  useEffect(() => () => { put([]); }, []);
@@ -48,8 +51,16 @@ export function ConnectReturnNotice({ admin }: { admin: boolean }) {
   if (slack.isPending) return;
   if (slack.isError) { say({ app: "slack", tone: "danger", text: RETURN_FAILED_WORDS("Slack") }, "slack"); return; }
   const value = slack.data;
+  if (value.status === "connected" && value.mismatch === undefined && value.alreadyConnected) {
+   // A re-approval is said to be done only when the fresh status agrees: a status that still asks for the permission (a stale read, or an approval that did not take) keeps the banner and says nothing of success.
+   let cancelled = false;
+   void query.fetchQuery({ queryKey: ["slack", "workspace"], queryFn: api.slackStatus, staleTime: 0 }).then(fresh => fresh.workspace?.state === "connected" && needsReapproval(fresh.workspace), () => false).then(stillAsking => {
+    if (!cancelled) say(stillAsking ? undefined : { app: "slack", tone: "success", text: SLACK_REAPPROVED_WORDS }, "slack");
+   });
+   return () => { cancelled = true; };
+  }
   say(value.status === "none" ? undefined : value.mismatch !== undefined ? { app: "slack", tone: "warning", text: SLACK_MISMATCH_WORDS(value.workspaceName) }
-   : { app: "slack", tone: "success", text: value.alreadyConnected ? SLACK_REAPPROVED_WORDS : SLACK_ADDED_WORDS(value.workspaceName) }, "slack");
+   : { app: "slack", tone: "success", text: SLACK_ADDED_WORDS(value.workspaceName) }, "slack");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `say` only sets state and the address; it is rebuilt every render.
  }, [slackOn, slackWord, slack.isPending, slack.isError, slack.data]);
  useEffect(() => {
@@ -62,7 +73,14 @@ export function ConnectReturnNotice({ admin }: { admin: boolean }) {
   if (linear.isPending) return;
   if (linear.isError) { say({ app: "linear", tone: "danger", text: RETURN_FAILED_WORDS("Linear") }, "linear"); return; }
   const value = linear.data;
-  say(value.status === "none" ? undefined : { app: "linear", tone: "success", text: value.reconnected ? LINEAR_RECONNECTED_WORDS : LINEAR_CONNECTED_WORDS(value.workspaceName) }, "linear");
+  if (value.status === "connected" && value.reconnected) {
+   let cancelled = false;
+   void query.fetchQuery({ queryKey: ["linear", "status"], queryFn: api.linearStatus, staleTime: 0 }).then(fresh => fresh.status === "connected" && needsReapproval(fresh), () => false).then(stillAsking => {
+    if (!cancelled) say(stillAsking ? undefined : { app: "linear", tone: "success", text: LINEAR_RECONNECTED_WORDS }, "linear");
+   });
+   return () => { cancelled = true; };
+  }
+  say(value.status === "none" ? undefined : { app: "linear", tone: "success", text: LINEAR_CONNECTED_WORDS(value.workspaceName) }, "linear");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
  }, [linearOn, linearWord, linear.isPending, linear.isError, linear.data]);
  if (notices.length === 0) return null;

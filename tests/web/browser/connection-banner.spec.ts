@@ -140,7 +140,7 @@ test("GitHub, Slack and Linear all missing a permission: one compact line each, 
   await expect(banner.getByTestId("integration-banner-line")).toHaveCount(3);
   await expect(banner).toContainText("3 connections need your action");
   await expect(banner.getByTestId("integration-banner-app")).toHaveText(["GitHub", "Slack", "Linear"]);
-  await expect(banner.locator(".rv-banner-lines")).toHaveAttribute("data-compact", "true");
+  await expect(banner.getByTestId("integration-banner-lines")).toHaveAttribute("data-compact", "true");
   await expect(banner.getByRole("link", { name: "Review GitHub permissions" })).toBeVisible();
   await expect(banner.getByRole("button", { name: "Re-approve Slack" })).toBeVisible();
   await expect(banner.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
@@ -150,14 +150,27 @@ test("GitHub, Slack and Linear all missing a permission: one compact line each, 
   await expect(banner.getByTestId("integration-banner-line")).toHaveCount(0);
 });
 
-test("coming back from Slack says it was re-approved, then the address is clean", async ({ page }, info) => {
-  await serve(page, "owner", { slack: STALE_SLACK });
+test("coming back from Slack says it was re-approved, then the address is clean; the banner's Slack line is gone because the fresh status no longer asks", async ({ page }, info) => {
+  // The real flow: Slack's result is kept for this sign-in, and the approved workspace no longer carries `reapprove`. The status is stale until the result has been read.
+  let approved = false;
+  await asRole(page, "owner", STALE_SLACK);
+  await page.unroute("**/v1/web/slack");
+  await page.route("**/v1/web/slack", (route) => route.request().method() === "GET" ? route.fulfill(json(approved ? APPROVED_SLACK : STALE_SLACK)) : route.fallback());
+  await page.route("**/v1/web/slack/install/result", (route) => { approved = true; return route.fulfill(json({ status: "connected", alreadyConnected: true, workspaceName: "Example Slack" })); });
+  await page.goto(`${ROUTES.home}?slack=result`);
+  await expect(page.getByTestId("connect-return-slack")).toContainText("Slack re-approved. Rovara can now read direct messages.");
+  await expect(page).not.toHaveURL(/slack=/u);
+  await expect(page.getByTestId("integration-banner")).toHaveCount(0);
+  await keep(page, info, "slack-reapproved-notice");
+});
+
+test("coming back from Slack with a status that still asks for the permission shows no success notice and keeps the banner", async ({ page }) => {
+  await asRole(page, "owner", STALE_SLACK);
   await page.route("**/v1/web/slack/install/result", (route) => route.fulfill(json({ status: "connected", alreadyConnected: true, workspaceName: "Example Slack" })));
   await page.goto(`${ROUTES.home}?slack=result`);
-  const notice = page.getByTestId("connect-return-slack");
-  await expect(notice).toContainText("Slack re-approved. Rovara can now read direct messages.");
+  await expect(page.getByTestId("integration-banner")).toContainText("Slack needs a new permission");
   await expect(page).not.toHaveURL(/slack=/u);
-  await keep(page, info, "slack-reapproved-notice");
+  await expect(page.getByTestId("connect-return-slack")).toHaveCount(0);
   await page.goto(`${ROUTES.home}?slack=taken`);
   await expect(page.getByTestId("connect-return-slack")).toContainText("This Slack workspace is already connected to another company.");
   await expect(page).not.toHaveURL(/slack=/u);
@@ -165,21 +178,27 @@ test("coming back from Slack says it was re-approved, then the address is clean"
 
 test("the AI and spending page shows friendly model names, with the id kept beside them", async ({ page }, info) => {
   await asRole(page, "owner", APPROVED_SLACK);
-  const names = { "zai.glm-5": "GLM 5", "gpt-5": "GPT-5" };
-  await page.route("**/v1/web/org/agent-models", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, offered: ["zai.glm-5", "gpt-5"], displayNames: names, steps: [
-    { stage: "understand", setting: null, effective: { model: "zai.glm-5", displayName: "GLM 5", companyDefault: true }, refused: false },
-    { stage: "plan", setting: null, effective: { model: "zai.glm-5", displayName: "GLM 5", companyDefault: true }, refused: false },
-    { stage: "build", setting: "gpt-5", effective: { model: "gpt-5", displayName: "GPT-5", companyDefault: false }, refused: false },
-    { stage: "code_review", setting: null, effective: { model: "zai.glm-5", displayName: "GLM 5", companyDefault: true }, refused: false }] })) : route.fallback());
-  await page.route("**/v1/web/org/engine-model", (route) => route.request().method() === "GET" ? route.fulfill(json({ model: "zai.glm-5", source: "install", offered: ["zai.glm-5", "gpt-5"], preselect: "zai.glm-5", canChange: true, displayNames: names })) : route.fallback());
+  // A served page with several models, one discovered with a raw id (us.amazon.ergo-1.0) that Code names "Ergo 1.0".
+  const names = { "us.amazon.ergo-1.0": "Ergo 1.0", "zai.glm-4.7": "GLM 4.7" };
+  const offered = ["claude-sonnet-4-5", "claude-haiku-4-5", "zai.glm-4.7", "us.amazon.ergo-1.0"];
+  const step = (stage: string, model: string, setting: string | null = null) => ({ stage, setting, effective: { model, ...(names[model as keyof typeof names] === undefined ? {} : { displayName: names[model as keyof typeof names] }), companyDefault: setting === null }, refused: false });
+  await page.route("**/v1/web/org/agent-models", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, offered, displayNames: names, steps: [
+    step("understand", "claude-sonnet-4-5"), step("plan", "claude-sonnet-4-5"), step("plan_check", "claude-haiku-4-5"), step("build", "us.amazon.ergo-1.0", "us.amazon.ergo-1.0"),
+    step("code_review", "zai.glm-4.7", "zai.glm-4.7"), step("pull_request", "us.amazon.ergo-1.0")] })) : route.fallback());
+  await page.route("**/v1/web/org/engine-model", (route) => route.request().method() === "GET" ? route.fulfill(json({ model: "claude-sonnet-4-5", source: "install", offered, preselect: "claude-sonnet-4-5", canChange: true, displayNames: names })) : route.fallback());
+  await page.route("**/v1/web/org/agent-ai", (route) => route.request().method() === "GET" ? route.fulfill(json({ source: null, effectiveSource: "rovara", sourceIsDefault: true, version: 1, canChange: true, anthropicKeyConnected: false, bedrockConnected: false, choices: [{ source: "rovara", available: true }, { source: "anthropic_key", available: true }] })) : route.fallback());
+  await page.route("**/v1/web/org/model-sources", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, order: ["rovara", "anthropic_key"], sources: [{ source: "rovara", available: true, connected: true, inOrder: true }, { source: "anthropic_key", available: true, connected: false, inOrder: true }] })) : route.fallback());
+  await page.route("**/v1/web/org/settings", (route) => route.request().method() === "GET" ? route.fulfill(json({ version: 1, settings: { budgets: { companyMonthlyUsdMicros: 500000000 } } })) : route.fallback());
   await page.goto("/app/admin/ai-spending");
   const table = page.getByRole("table", { name: "Effective step models" });
   await expect(table).toBeVisible();
-  await expect(table).toContainText("GLM 5");
-  await expect(table).toContainText("GPT-5");
-  await expect(table.locator('[title="gpt-5"]').first()).toBeVisible();
+  await expect(table).toContainText("Ergo 1.0");
+  await expect(table).toContainText("GLM 4.7");
+  await expect(table).toContainText("Claude Sonnet 4.5");
+  await expect(table.locator('[title="us.amazon.ergo-1.0"]').first()).toBeVisible();
   await expect(table.locator("small.g2-model-id").first()).toBeVisible();
-  await expect(page.getByText("GLM 5, GPT-5")).toBeVisible();
+  await expect(page.getByText("Claude Sonnet 4.5, Claude Haiku 4.5, GLM 4.7, Ergo 1.0")).toBeVisible();
+  await expect(page.getByText("Rovara couldn't read this section")).toHaveCount(0);
   await keep(page, info, "ai-page-friendly-names");
 });
 

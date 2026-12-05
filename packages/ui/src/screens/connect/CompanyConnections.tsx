@@ -3,6 +3,7 @@ import { viewerTime } from "../../design/viewer-time.js";
 // its account name, who connected it and when, its health, Reconnect and Disconnect. Connect: a company owner or admin. Disconnect: a company OWNER only
 // (Cloud checks it before Code is asked; Code checks again). Everything shown is read from Code through Cloud; refusals show Cloud's fixed words.
 import { useState, type ReactNode } from "react";
+import { Button as LinkButton, Group } from "@mantine/core";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../api/onboarding.js";
@@ -10,6 +11,7 @@ import { useIntegrationsApi } from "../../api/integrations.js";
 import { ApiError } from "../../api/errors.js";
 import { isGithubUrl } from "../../text/links.js";
 import { Button } from "../../design/Button.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
@@ -72,7 +74,7 @@ function GithubPermissions({ facts }: { facts: Parameters<typeof needsReapproval
  return <div data-testid="connections-github-reapprove">
   <p><VisibleText text={reapproveSentence("GitHub", facts)} /></p>
   <MissingList missing={facts?.missing} testId="connections-github-missing" />
-  {url !== undefined && isGithubUrl(url) && <div className="rv-connect-actions"><a className="rv-button rv-button-secondary" data-testid="connections-github-review" href={url} target="_blank" rel="noreferrer noopener">Review GitHub permissions</a></div>}
+  {url !== undefined && isGithubUrl(url) && <MantineAppearance><Group gap="sm" mt="xs"><LinkButton component="a" variant="default" data-testid="connections-github-review" href={url} target="_blank" rel="noreferrer noopener">Review GitHub permissions</LinkButton></Group></MantineAppearance>}
  </div>;
 }
 
