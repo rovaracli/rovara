@@ -61,12 +61,16 @@ describe("a plan that was re-written, as recorded on beta", () => {
   expect(said).toHaveLength(1);
   expect(said[0]!.textContent).toContain(CHECKS + " (2 times)");
   expect(said[0]!.querySelector(":scope > time")).not.toBeNull();
+  // G1205-201: the folded line's visible time is the short one every other line uses ("05:01"); the seconds stay in the list of each time and on hover.
+  expect(said[0]!.querySelector(":scope > time")!.textContent).toMatch(/^\d\d:\d\d$/u);
   expect(openLines(log).filter(li => li.textContent.includes(CHECKS))).toHaveLength(3);
   const toggle = within(said[0] as HTMLElement).getByRole("button");
   expect(said[0]!.querySelector('[data-kind="occurrence"]')).toBeNull();
   fireEvent.click(toggle);
   expect(said[0]!.querySelectorAll('[data-kind="occurrence"]')).toHaveLength(2);
   expect(said[0]!.querySelectorAll('[data-kind="occurrence"] time')).toHaveLength(2);
+  for (const time of said[0]!.querySelectorAll('[data-kind="occurrence"] > time')) expect(time.textContent).toMatch(/^\d\d:\d\d:\d\d$/u);
+  expect(said[0]!.getAttribute("title")).toMatch(/^\d\d:\d\d:\d\d$/u);
   expect([...said[0]!.querySelectorAll('[data-kind="occurrence"] li')].every(li => li.textContent === CHECKS)).toBe(true);
  });
 
