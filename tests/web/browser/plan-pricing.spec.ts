@@ -101,7 +101,7 @@ test("the plan card keeps the older Estimate line when Code has not changed its 
   await planCardOnStream(page, { next: { text: "Builds in about 25 minutes, about $3.10, opens a pull request", costUsd: 3.1 }, runEstimate: { ...ESTIMATE, highUsd: 3.1, runLimitUsd: 6.2, stopAtUsd: 6.2 } });
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(`Plan priced whole ${String(Date.now())}`);
-  await expect(page.getByTestId("approval-cost")).toHaveText("Estimate: usually about $1.20, up to $3.10 · Limit set when you approve the plan");
+  await expect(page.getByTestId("approval-cost")).toHaveText("Estimate: usually about $1.20, up to $3.10 · Limit $6.20");
 });
 
 test("a member's plan card carries no dollars: no cost lines at all", async ({ page }) => {

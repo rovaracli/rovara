@@ -45,7 +45,7 @@ it("words the plan card's cost lines: the plan's price and the limit approving s
  expect(planPricedCostLines(undefined, { highUsd: 2.8 })).toEqual(["This plan: about $2.80"]);
  expect(planPricedCostLines(undefined, {})).toEqual([]);
  // The older whole-task line is untouched.
- expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Limit set when you approve the plan");
+ expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Planning limit $6.00");
 });
 
 const card = (nextText: string, extra: Record<string, unknown> = {}) => ({ card: { kind: "approve_plan", next: { text: nextText, ...extra }, ...("runLimit" in extra ? { runLimit: extra["runLimit"] } : {}) }, tabs: undefined, details: [], choices: undefined }) as never;
@@ -89,7 +89,7 @@ it("leaves the limit line out when Code served no limit, rather than guessing on
 });
 it("keeps the older card: no 'This plan' words, so the one Estimate line with its limit", () => {
  renderApproval(card("Builds in about 25 minutes, about $3.10, opens a pull request", { costUsd: 3.1 }), { lowUsd: 1.2, highUsd: 3.1, runLimitUsd: 6.2, stopAtUsd: 6.2, basis: "default", samples: 0 });
- expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $3.10 · Limit set when you approve the plan");
+ expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $3.10 · Planning limit $6.20");
 });
 it("shows a member no dollars: no estimate, no card cost, so no cost lines at all", () => {
  renderApproval(card("Rovara builds the change and opens a pull request"), undefined);

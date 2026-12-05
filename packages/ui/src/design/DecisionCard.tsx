@@ -95,6 +95,9 @@ const PANE_HEADINGS: Record<string, string> = { answer_question: "Question for y
  * Everything else is shown as it was served.
  */
 export function chipWords(chip: ReadDecision["card"]["evidence"][number]): { label: string; value: string } {
+ // Code counts "claims"; a person reads requirements (G1204-132).
+ const claims = /^requirements$/iu.test(chip.label.trim()) ? /^(\d+) claims?$/iu.exec(chip.value.trim()) : null;
+ if (claims !== null) return { label: chip.label, value: claims[1] + (claims[1] === "1" ? " requirement" : " requirements") };
  return /^files named$/iu.test(chip.label.trim()) && /^0 files?$/iu.test(chip.value.trim()) ? { label: "Files", value: "No files named yet" } : { label: chip.label, value: chip.value };
 }
 function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {

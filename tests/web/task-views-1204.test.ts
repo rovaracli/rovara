@@ -291,3 +291,51 @@ describe("G1204-147 the step tabs", () => {
   expect(states).toEqual({ request: "done", spec: "done", build: "current", proof: "todo", pull_request: "todo" });
  });
 });
+
+const money = (spent: number, limit: number | undefined) => ({ version: 1, taskId: "t", currency: "USD", revision: 1, asOf: "2026-12-03T10:00:00.000Z", state: "current", finality: "provisional", terminal: false,
+ spentMicros: { state: "available", value: spent }, stop: { taskMaximumMicros: limit === undefined ? { state: "unavailable" } : { state: "available", value: limit } }, unpricedCalls: { state: "available", value: 0 }, coverage: { awaitingUsageCalls: 0 } }) as never;
+
+describe("limits, over-estimate note and plain words (G1204-123/126/129/132/138/139/140)", () => {
+ it("names the planning limit before approval and the raise after it", async () => {
+  const { costLine, approvalCostLine } = await import("../../packages/ui/src/screens/session/stream/StreamCostLine.js");
+  expect(costLine(money(0, 1_000_000), undefined, false)).toContain("planning limit $1.00");
+  expect(costLine(money(0, 1_000_000), undefined, false, false, false, { quick: true })).toContain("limit $1.00");
+  expect(costLine(money(0, 1_000_000), undefined, false, false, false, { quick: true })).not.toContain("planning limit");
+  const after = costLine(money(0, 5_000_000), undefined, true, false, false, { planningLimit: "$1.00" });
+  expect(after).toContain("limit $5.00 (raised from $1.00 when you approved the plan)");
+  expect(costLine(money(0, 5_000_000), undefined, true, false, false, { planningLimit: "$5.00" })).not.toContain("raised");
+  expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Planning limit $6.00");
+ });
+ it("says in one line when the cost passed the top of the estimate", async () => {
+  const { overEstimateNote } = await import("../../packages/ui/src/screens/session/stream/StreamCostLine.js");
+  expect(overEstimateNote(money(3_500_000, 6_000_000), { lowUsd: 1, highUsd: 3 })).toBe("This task has cost more than its estimate of up to $3.00. It is still inside its limit of $6.00.");
+  expect(overEstimateNote(money(2_000_000, 6_000_000), { lowUsd: 1, highUsd: 3 })).toBeUndefined();
+  expect(overEstimateNote(money(9_000_000, undefined), undefined)).toBeUndefined();
+ });
+ it("uses plain labels and words instead of jargon", async () => {
+  const { stepWords, statusWords, plainEventText } = await import("../../packages/ui/src/screens/session/stream/rail-words.js");
+  const { chipWords } = await import("../../packages/ui/src/design/DecisionCard.js");
+  const { TECHNICAL_NOTE } = await import("../../packages/ui/src/screens/session/stream/critic-text.js");
+  expect(TECHNICAL_NOTE).not.toMatch(/technical/iu);
+  expect(plainEventText("Publish · succeeded")).toBe("Pull request · opened");
+  expect(stepWords("task")).toBe("Working on the task");
+  expect(statusWords("succeeded")).toBe("done");
+  expect(chipWords({ label: "Requirements", value: "4 claims", state: "ok" } as never).value).toBe("4 requirements");
+  expect(chipWords({ label: "Requirements", value: "1 claim", state: "ok" } as never).value).toBe("1 requirement");
+ });
+ it("says Rovara is finishing its GitHub check, not that it needs you", async () => {
+  const { GITHUB_CHECK_WORDS } = await import("../../packages/ui/src/screens/session/MergeSection.js");
+  expect(GITHUB_CHECK_WORDS).toBe("Rovara is finishing its GitHub check (about 5 min). Nothing needed yet.");
+ });
+});
+
+describe("G1204-128 the People panel when sharing is not served", () => {
+ it("treats 503 RUNTIME_UNAVAILABLE as a calm neutral line and keeps real failures red", async () => {
+  const { peopleNotServed, PEOPLE_SOLO_WORDS } = await import("../../packages/ui/src/screens/session/people-failure.js");
+  const { ApiError } = await import("../../packages/ui/src/api/errors.js");
+  expect(PEOPLE_SOLO_WORDS).toBe("Only you are on this task. Sharing isn't available yet.");
+  expect(peopleNotServed(new ApiError(503, "RUNTIME_UNAVAILABLE", "Task People is unavailable in this deployment"))).toBe(true);
+  expect(peopleNotServed(new ApiError(503, "SOMETHING_ELSE", "x"))).toBe(false);
+  expect(peopleNotServed(new ApiError(500, "RUNTIME_UNAVAILABLE", "x"))).toBe(false);
+ });
+});

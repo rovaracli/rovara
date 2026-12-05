@@ -121,7 +121,8 @@ describe("the Plan/Spec tab reads Code's {plan:{...}} answer (audit item 5)", ()
     const answer = await w.send("GET", `/v1/web/tasks/${TASK}/documents/plan`);
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
-      taskId: TASK, document: "plan", version: 1, approved: false, current: true,
+      taskId: TASK, document: "plan", version: 1, versions: [1], approved: false, current: true,
+      checkPlan: [{ id: "proposed-2", label: "Unit tests", does: "runs npx vitest run", direction: "should fail now and pass after the change", builtin: false, claims: ["2"] }],
       notChanging: ["The refund flow stays as it is."],
       risks: ["A slow gateway could keep a retry open for a long time."], cited: ["payments/src/charge.ts:10-24"],
       summary: { headline: "Retry failed payments", checks: ["Unit tests"] },

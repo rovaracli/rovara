@@ -5,7 +5,7 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlan, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
+import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
@@ -16,11 +16,12 @@ import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
-import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
+import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
 import { withoutRepeatedTools } from "./behind-scenes.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 import { stageWords } from "../../../api/learned.js";
+import { PEOPLE_SOLO_WORDS, peopleNotServed } from "../people-failure.js";
 import { PlanSections } from "./PlanSections.js";
 import { PlanView } from "./PlanPanel.js";
 import { usePlanCommenter, type CommentDocument } from "../plan-comment.js";
@@ -163,7 +164,8 @@ export function RailPeople({ session }: { session: ReadSession }) {
    <Text size="sm" component="span"><VisibleText text={person.name} />{person.you ? " (you)" : ""}</Text>
    <Text size="xs" c="dimmed" component="span"> · {person.role}{person.via === undefined ? "" : " · " + person.via}</Text>
   </List.Item>)}</List>
-  {list.isError && !notThere(list.error) && <ReadFailed words="Rovara couldn't read everyone on this task." error={list.error} retry={() => { void list.refetch(); }} />}
+  {list.isError && peopleNotServed(list.error) && <Quiet>{PEOPLE_SOLO_WORDS}</Quiet>}
+  {list.isError && !notThere(list.error) && !peopleNotServed(list.error) && <ReadFailed words="Rovara couldn't read everyone on this task." error={list.error} retry={() => { void list.refetch(); }} />}
  </Stack>;
 }
 
@@ -191,7 +193,7 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
        ? <SafeMarkdown key={index} markdown={part.text} />
        : <Stack key={index} gap={2}><Text size="sm" c="dimmed">{part.label}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={part.text} /></Text></DetailsToggle></Stack>)}</Stack>; }
      case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} times={once.times.get(key) ?? 1} />;
-     case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">Technical note</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
+     case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">{TECHNICAL_NOTE}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
      default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;
     }

@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Alert, Button, Group, Loader, Text } from "@mantine/core";
 import { useLocation } from "react-router";
 import { useTaskDocument } from "../../api/work.js";
 import { ApiError } from "../../api/errors.js";
 import { PlanView } from "../session/stream/PlanPanel.js";
 import { usePlanCommenter } from "../session/plan-comment.js";
-import { TaskMark } from "../session/task-marks.js";
 
 export type TaskDocumentName = "requirements" | "design";
 const WORDS = {
@@ -29,11 +28,7 @@ function Body({ taskId, name, canComment, taskHref }: { taskId: string; name: Ta
  * The task's approved requirements or design on the full task page (G1204-145): one section each, closed until opened or linked to from "Where this task is". It reads the task's stored document, the same read
  * the approval card makes, and only once it is open.
  */
-export function TaskDocumentSection({ taskId, name, canComment, taskHref }: { taskId: string; name: TaskDocumentName; canComment: boolean; taskHref: string }) {
- const location = useLocation(), anchor = documentAnchor(name), linked = location.hash === "#" + anchor, [open, setOpen] = useState(linked);
- useEffect(() => { if (linked) setOpen(true); }, [linked]);
- return <details className="rv-task-section" id={anchor} open={open || undefined} onToggle={event => { setOpen(event.currentTarget.open); }} data-testid={"section-" + name}>
-  <summary><TaskMark kind="chevron" /><strong>{WORDS[name].label}</strong><span className="rv-task-section-summary">{WORDS[name].summary}</span></summary>
-  <div className="rv-task-section-body">{open && <Body taskId={taskId} name={name} canComment={canComment} taskHref={taskHref} />}</div>
- </details>;
+export function TaskDocumentSection({ taskId, name, canComment, taskHref, frame }: { taskId: string; name: TaskDocumentName; canComment: boolean; taskHref: string; /** The page's own section frame, so these look like the other sections. */ frame: (label: string, summary: ReactNode, body: ReactNode, open: boolean, attrs: { id: string; "data-testid": string; onToggle: (event: SyntheticEvent<HTMLDetailsElement>) => void }) => ReactNode }) {
+ const location = useLocation(), anchor = documentAnchor(name), linked = location.hash === "#" + anchor, [toggled, setOpen] = useState<boolean>(), open = toggled ?? linked;
+ return frame(WORDS[name].label, WORDS[name].summary, open ? <Body taskId={taskId} name={name} canComment={canComment} taskHref={taskHref} /> : null, open, { id: anchor, "data-testid": "section-" + name, onToggle: event => { setOpen(event.currentTarget.open); } });
 }

@@ -4,7 +4,7 @@ import { rovaraWords } from "../../../text/rovara-words.js";
 // Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
 
 /** The steps Rovara runs for every task, in the words a person uses. Any other step reads as its own name with the underscores gone. */
-const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", prepare_build: "Installing dependencies for the build", task: "Working on the task", plan_critic: "Checking the plan" };
+const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", prepare_build: "Installing dependencies for the build", task: "Working on the task", plan_critic: "Checking the plan", publish: "Pull request" };
 /** A step's worker name as words: `plan_critic` reads "Checking the plan", an unlisted `deploy_check` reads "Deploy check". */
 export function stepWords(label: string): string { return STEP_NAMES[label.trim().toLowerCase()] ?? spaced(label); }
 /** A worker or tool name with its underscores gone and a capital first letter. */
@@ -15,8 +15,10 @@ function spaced(name: string): string {
 
 const STATUS_NAMES: Readonly<Record<string, string>> = { accepted: "waiting to start", queued: "waiting to start", running: "running", dispatching: "starting", starting: "starting", succeeded: "done", failed: "failed", cancelled: "stopped", canceled: "stopped" };
 /** A step's status as a person says it: `ACCEPTED` reads "waiting to start", `SUCCEEDED` reads "done". */
-export function statusWords(status: string): string {
+export function statusWords(status: string, step?: string): string {
  const lower = status.trim().toLowerCase();
+ // The publish step's "done" is the pull request being opened (G1204-138: "Publish · done" is jargon).
+ if (step !== undefined && step.trim().toLowerCase() === "publish" && lower === "succeeded") return "opened";
  return STATUS_NAMES[lower] ?? lower.replace(/[_-]+/gu, " ");
 }
 
@@ -57,7 +59,7 @@ export function plainEventText(text: string, finished = false, stoppedHere = fal
  if (stage !== null) return (stoppedHere ? "Stopped while " : "Now ") + stageAction(stage[1]!);
  if (/^dispatch(?:ing|ed)\b/iu.test(text.trim())) return "Handing the work to the agent.";
  const named = STEP_STATUS.exec(text.trim());
- if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!);
+ if (named !== null) return stepWords(named[1]!) + " · " + statusWords(named[2]!, named[1]);
  const alone = STEP_ALONE.exec(text.trim());
  if (alone === null) return text;
  const status = alone[1]!.toLowerCase();

@@ -76,7 +76,7 @@ export function ApprovalContext({ session, task, decision, taskHref = "" }: { se
  // Room for the owner's two coming decisions (a plan above $25 says so plainly and only an owner or admin approves it; "Planning needs more than expected" is its own card kind): their words join `planLines` here once Code's shapes are final.
  const fromPlan = kind === "approve_plan" && pricedFromPlan(task, decision.card.next.text);
  const planLines = fromPlan ? planPricedCostLines(task?.runEstimate, { highUsd: decision.card.next.costUsd, omitLimit: runLimitOf(decision.card) !== undefined }) : [];
- const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate);
+ const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate, task?.workflow?.path === "QUICK");
  // Each requirement of the document being approved can be commented on, from the card itself (G1204-146).
  const commentOn = taskId !== undefined && session.you?.actions?.includes("comment") === true ? (kind === "approve_design" ? "design" as const : kind === "approve_plan" ? "plan" as const : "requirements" as const) : undefined;
  if (claims.length === 0 && cost === undefined && planLines.length === 0 && designFace === undefined && commentOn === undefined) return null;

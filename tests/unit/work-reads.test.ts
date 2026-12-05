@@ -103,7 +103,7 @@ describe("the Work page's reads", () => {
     // Only Code's `{ plan: {...} }` reads; the flat contract-v0 shape is not a plan. Unreadable parts are left out, never guessed.
     expect(workPlan({ summary: { headline: 5, checks: ["a", 3] }, requirements: "x", content: { raw: 1 } })).toEqual({});
     expect(workPlan({ plan: { summary: { checks: [{ label: "a" }, { label: 3 }, "b"] }, content: { title: 5, claims: "x", decisions: [{ id: "bad id!", question: "q" }] } } }))
-      .toEqual({ summary: { checks: ["a"] }, requirements: [], questions: [] });
+      .toEqual({ summary: { checks: ["a"] }, requirements: [], questions: [], checkPlan: [{ label: "a" }] });
     expect(WORK_TASKS_MAX).toBe(100);
   });
 });
