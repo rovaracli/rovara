@@ -112,3 +112,32 @@ it("the Inbox still waits for the tasks themselves", async () => {
  const attention = await screen.findByRole("region", { name: "Inbox attention" });
  expect(await within(attention).findByText("Reading your attention items…")).toBeTruthy();
 });
+
+it("the Inbox rows do not move when Home's cards arrive: the 'still checking' note sits below the list, and the Needs-you count shows only once every read is in, and then matches the list", async () => {
+ let release!: () => void;
+ const gate = new Promise<void>(resolve => { release = resolve; });
+ const replies: Record<string, ApiResponse> = {
+  "/v1/app/me": { status: 200, body: meFixture() }, "/v1/app/sessions": { status: 200, body: { tasks: TASKS } }, "/v1/app/decisions": { status: 200, body: decisionsView() }, "/v1/app/involved": { status: 200, body: { tasks: [] } },
+  "/v1/app/home": { status: 200, body: { cards: [], total: 0 } }, "/v1/app/lessons/inbox": { status: 200, body: { state: "on", batches: [], unavailable: [] } }, "/v1/app/inbox": { status: 200, body: { items: [], unread: 0 } },
+  "/v1/app/inbox/project-notices": { status: 200, body: { items: [] } }, "/v1/app/nav": { status: 200, body: navFixture({ projects: [] }) },
+ };
+ const f = fakeHost(async request => {
+  const path = request.path.split("?")[0]!;
+  if (path === "/v1/app/home") await gate;
+  return replies[path] ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+ });
+ renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { initialEntries: ["/app/inbox"], children: h(Routes, {}, h(Route, { path: "/app/inbox", element: h(InboxPreviewScreen) })) }) }) }));
+ const attention = await screen.findByRole("region", { name: "Inbox attention" });
+ await within(attention).findByRole("button", { name: /Add a retry to the billing webhook/u });
+ const note = within(attention).getByTestId("inbox-still-reading"), list = within(attention).getByRole("region", { name: "Attention list" });
+ // The note follows the list in the page, so the rows above it never move when it goes.
+ expect(list.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ const tab = () => within(attention).getByRole("button", { name: /^Needs you/u }).textContent ?? "";
+ expect(tab()).toBe("Needs you");
+ const rowsBefore = within(list).getAllByRole("row").length;
+ release();
+ await waitFor(() => expect(within(attention).queryByTestId("inbox-still-reading")).toBeNull());
+ await waitFor(() => expect(tab()).toMatch(/^Needs you · \d+$/u));
+ expect(within(list).getAllByRole("row").length).toBe(rowsBefore);
+ expect(Number(tab().replace(/\D/gu, ""))).toBe(rowsBefore - 1);
+});

@@ -39,6 +39,7 @@ export const MERGE_STAGE: Readonly<Partial<Record<MergeAskKind, { state: StageSt
  changed: { state: "working", words: "Checking the new head" },
  not_ready: { state: "waiting", words: "Not ready" },
  checking: { state: "working", words: "Checking" },
+ read_failed: { state: "waiting", words: "Couldn't read" },
 };
 /** The merge read's mark for the Pull request stage, only while the workflow waits for a merge. */
 export const mergeStageOf = (facts: StageFacts): { state: StageState; words: string } | undefined => facts.workflow?.stage === "WAIT_FOR_MERGE" && facts.merge !== undefined ? MERGE_STAGE[facts.merge] : undefined;

@@ -4,7 +4,7 @@ import type { MergeReadiness } from "../../../api/session-actions.js";
 import { APPROVAL_WAIT_WORDS, approvalWaitOf, type PullRow } from "../merge-facts.js";
 import { isStillReading } from "../../../text/merge-reading.js";
 
-export type MergeAskKind = "ready" | "draft" | "held" | "approval" | "failing" | "changes" | "conflict" | "changed" | "not_ready" | "checking" | "unknown";
+export type MergeAskKind = "ready" | "draft" | "held" | "approval" | "failing" | "changes" | "conflict" | "changed" | "not_ready" | "checking" | "read_failed" | "unknown";
 export interface MergeAskWords { kind: MergeAskKind; question: string; /** What holds it, or undefined where the card's own reason applies. */ reason: string | undefined; /** The Merge section's lock line, set for every state that is not ready. */ lock: string | undefined }
 export interface MergeAskInput {
  /** The task's open pull requests; empty when the task has not been read. */
@@ -15,12 +15,15 @@ export interface MergeAskInput {
  view: MergeReadiness | undefined;
  /** The merge read is still on its way. */
  reading: boolean;
+ /** The merge read failed (the Merge section's "couldn't read"): nothing else can be said about the pull request, and Merge stays locked. */
+ readFailed?: boolean | undefined;
  /** Code's proof-hold words from the card, when it holds the pull request. */
  held: string | undefined;
  /** The Merge section's draft sentence, for a draft that no proof holds. */
  draftReason: (count: number) => string;
 }
 
+export const READ_FAILED_QUESTION = "Couldn't read the pull request from GitHub. Merge stays locked.";
 export const MERGE_READY_QUESTION = "Ready to merge. Merge it on GitHub.";
 const APPROVAL_LOCK: Readonly<Record<string, string>> = { teammate: "Merge locked until the pull request is approved.", writer: "Merge locked until the pull request is approved.", merger: "Merge locked until a teammate merges." };
 
@@ -28,6 +31,8 @@ export function mergeAskWords(input: MergeAskInput): MergeAskWords {
  const { pulls, merge, view, held } = input;
  const trusted = view?.mayMerge === true, ready = trusted ? view.ready : merge?.ready, message = trusted ? view.message : merge?.message;
  if (pulls.length === 0) return { kind: input.reading ? "checking" : "unknown", question: input.reading ? "Checking whether it can be merged…" : "Open the task to see whether the pull request can be merged.", reason: undefined, lock: undefined };
+ // The Merge section gives a moved head and a part-merged task their own lock ahead of "couldn't read", so the bar does too.
+ if (input.readFailed === true && !pulls.some(pull => pull.drift)) return { kind: "read_failed", question: READ_FAILED_QUESTION, reason: undefined, lock: undefined };
  const many = pulls.length > 1;
  if (pulls.every(pull => pull.tracked?.draft === true)) {
   return { kind: "draft", question: many ? String(pulls.length) + " pull requests are still drafts." : "The pull request is still a draft.", reason: held === undefined ? input.draftReason(pulls.length) : held.trim() + " Mark it ready on GitHub if you have checked it, or ask for changes.", lock: "Merge locked until the pull request is marked ready for review." };

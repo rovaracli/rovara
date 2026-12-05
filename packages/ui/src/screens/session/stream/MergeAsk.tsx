@@ -25,21 +25,30 @@ export function openPulls(task: ReadTask | undefined): Array<{ row: PullRow; url
  return (task === undefined ? [] : pullRowsOf(task, undefined)).filter(row => row.state === "open").map(row => ({ row, url: row.url !== undefined && isGithubUrl(row.url) ? safeExternalUrl(row.url) : undefined }));
 }
 
-/** The merge facts every place reads the same way (the Now bar, the Inbox card and the Pull request stage's mark): the open pull requests and what `mergeAskWords` says of them, from the merge read. */
-export function useMergeAsk(task: ReadTask | undefined, sessionId: string | undefined, card?: ReadDecision["card"]): MergeAskWords {
- const pulls = openPulls(task), { view, reading } = useMergeReadinessView(sessionId ?? "", sessionId === undefined ? undefined : task);
+/** What the bar can do about a failed merge read: read again, through the very query the Merge section's "Read again" runs. */
+export interface MergeAskView extends MergeAskWords { readAgain: (() => void) | undefined; fetching: boolean }
+
+/**
+ * The merge facts every place reads the same way (the Now bar, the Inbox card and the Pull request stage's mark and badge): the open pull requests and what `mergeAskWords` says of them, from the one merge read the Merge
+ * section in the Pull request panel also uses (same query key). A failed read is `read_failed` here exactly when the panel shows its "couldn't read" block, so the bar, the badge and the panel never disagree.
+ */
+export function useMergeAsk(task: ReadTask | undefined, sessionId: string | undefined, card?: ReadDecision["card"]): MergeAskView {
+ const pulls = openPulls(task), { view, reading, failed, readAgain, fetching } = useMergeReadinessView(sessionId ?? "", sessionId === undefined ? undefined : task);
  const held = card?.riskReasons.find(reason => HELD_PREFIX.test(reason.trim()));
- return mergeAskWords({ pulls: pulls.map(pull => pull.row), merge: task?.merge, view, reading: sessionId !== undefined && reading, held, draftReason: count => draftWords(count).replace(/^(?:The pull request is still a draft|\d+ pull requests are still drafts)\.\s*/u, "") });
+ const partlyMerged = task !== undefined && pullRowsOf(task, undefined).some(row => row.state === "merged");
+ const words = mergeAskWords({ pulls: pulls.map(pull => pull.row), merge: task?.merge, view, reading: sessionId !== undefined && reading, readFailed: failed && !partlyMerged, held, draftReason: count => draftWords(count).replace(/^(?:The pull request is still a draft|\d+ pull requests are still drafts)\.\s*/u, "") });
+ return { ...words, readAgain: words.kind === "read_failed" ? readAgain : undefined, fetching };
 }
 
 /** The compact bar (G1204-192): one line for the state, one line for what holds it, and "Open on GitHub" as the one action. The full merge card is in the Pull request panel. */
-function MergeBar({ words, line, label, links, taskHref, hasTask, facts }: { /** The decision's evidence on one line, for a merge card that is ready. */ facts?: ReactNode; words: MergeAskWords; line: string | undefined; label: string; links: Array<{ row: PullRow; url: string | undefined }>; taskHref: string; hasTask: boolean }) {
+function MergeBar({ words, line, label, links, taskHref, hasTask, facts, readAgain, fetching }: { /** Set only when the merge read failed: the button that reads it again. */ readAgain?: (() => void) | undefined; fetching?: boolean | undefined; /** The decision's evidence on one line, for a merge card that is ready. */ facts?: ReactNode; words: MergeAskWords; line: string | undefined; label: string; links: Array<{ row: PullRow; url: string | undefined }>; taskHref: string; hasTask: boolean }) {
  const lock = line !== undefined && line === words.lock;
  return <section data-merge-ask={words.kind} data-merge-bar="" data-compact="" data-testid="merge-ask" aria-label="Pull request">
   <p data-decision-question=""><VisibleText text={words.question} /></p>
   {line !== undefined && <p data-decision-reason="" {...(lock ? { "data-decision-lock": "", "data-testid": "merge-ask-lock" } : {})}><VisibleText text={line} /></p>}
   {facts}
   <Group gap="sm" data-decision-actions="">
+   {readAgain !== undefined && <LinkButton type="button" data-testid="merge-ask-read-again" aria-busy={fetching === true ? true : undefined} onClick={() => { if (fetching !== true) readAgain(); }}>Read again</LinkButton>}
    {links.map(pull => <LinkButton key={pull.row.key} component="a" href={pull.url} target="_blank" rel="noopener noreferrer" aria-label={links.length > 1 ? label + ": " + pull.row.label : undefined}>{links.length > 1 ? label + ": " + pull.row.label : label}</LinkButton>)}
    {links.length === 0 && taskHref !== "" && hasTask && <LinkButton component={Link} to={taskHref + "#pull-request"}>Open the pull request panel</LinkButton>}
   </Group>
@@ -56,7 +65,7 @@ const linksOf = (task: ReadTask | undefined, state: "open" | "merged") => (task 
 export function MergeWaitBar({ task, taskHref, sessionId }: { task: ReadTask; taskHref: string; sessionId: string }) {
  const words = useMergeAsk(task, sessionId);
  if (task.workflow?.stage === "MERGED") return <MergeBar words={{ kind: "ready", question: "Merged on GitHub.", reason: undefined, lock: undefined }} line={NOT_DEPLOYED_WORDS} label="Open on GitHub" links={linksOf(task, "merged")} taskHref={taskHref} hasTask />;
- return <MergeBar words={words} line={words.kind === "ready" ? MERGE_ON_GITHUB_WORDS : words.reason ?? words.lock} label={words.kind === "ready" ? OPEN_TO_MERGE_LABEL : "Open on GitHub"} links={linksOf(task, "open")} taskHref={taskHref} hasTask />;
+ return <MergeBar words={words} line={words.kind === "ready" ? MERGE_ON_GITHUB_WORDS : words.reason ?? words.lock} label={words.kind === "ready" ? OPEN_TO_MERGE_LABEL : "Open on GitHub"} links={linksOf(task, "open")} taskHref={taskHref} hasTask readAgain={words.readAgain} fetching={words.fetching} />;
 }
 
 /**
@@ -71,7 +80,7 @@ export function MergeAsk({ decision, task, taskHref = "", sessionId, details = t
  const ready = words.kind === "ready", reason = ready ? card.recommended.why : words.reason;
  const links = pulls.filter(pull => pull.url !== undefined);
  const label = ready ? OPEN_TO_MERGE_LABEL : "Open on GitHub";
- if (bar) return <MergeBar words={words} line={ready ? reason ?? MERGE_ON_GITHUB_WORDS : words.reason ?? words.lock} label={label} links={links} taskHref={taskHref} hasTask={task !== undefined} facts={ready ? <InlineFacts chips={card.evidence} risk={card.risk} /> : undefined} />;
+ if (bar) return <MergeBar words={words} line={ready ? reason ?? MERGE_ON_GITHUB_WORDS : words.reason ?? words.lock} label={label} links={links} taskHref={taskHref} hasTask={task !== undefined} facts={ready ? <InlineFacts chips={card.evidence} risk={card.risk} /> : undefined} readAgain={words.readAgain} fetching={words.fetching} />;
  return <DecisionFrame as="section" title={card.title} actions={null} data-risk={card.risk} data-compact="" data-merge-ask={words.kind} data-testid="merge-ask">
   <p data-decision-question=""><VisibleText text={words.question} /></p>
   {reason !== undefined && <p data-decision-reason=""><VisibleText text={reason} /></p>}
