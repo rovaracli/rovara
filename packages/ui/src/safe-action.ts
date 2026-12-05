@@ -499,6 +499,8 @@ const FINAL_ACTION_REFUSALS: readonly FinalRefusal[] = [
  [path => MERGE_ACTION.test(path), 400, "CONFIG_INVALID", context => context.pullCount !== undefined && context.pullCount <= 1],
  // Dismiss and snooze (Batch 1204AD) hide an item for the person only and change no task: Cloud checks the body and refuses a Code with no hiding (501 NOT_ON_CODE_YET) before anything is sent on, and Code's own 403 comes before any write.
  [path => INBOX_HIDE_ACTION.test(path), 501, "NOT_ON_CODE_YET"], [path => INBOX_HIDE_ACTION.test(path), 400, "CONFIG_INVALID"], [path => INBOX_HIDE_ACTION.test(path), 403, "FORBIDDEN"],
+ // Code checks every id before it writes anything, so its NOT_FOUND for an item that is no longer in the inbox (Cloud: fixed words), and a 404 with no error body (a route nobody serves), changed nothing.
+ [path => INBOX_HIDE_ACTION.test(path), 404, "NOT_FOUND"], [path => INBOX_HIDE_ACTION.test(path), 404, "REQUEST_FAILED"],
 ];
 /** A proven pre-apply refusal. 401, timeouts, 408, 429, all 5xx and unreadable 2xx are always unknown. */
 export function isFinalActionRefusal(failure: unknown, context: ActionRefusalContext): failure is ApiError {

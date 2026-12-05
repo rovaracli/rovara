@@ -973,11 +973,14 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     hiddenIds.set(person.developerId, hidden);
     const own = [...(inboxRows.get(person.developerId) ?? [])].sort((a, b) => b.atMs - a.atMs);
     const idOf = (row: { taskId: string; kind: string; atMs: number }) => `${sessionOfTask(row.taskId)}.${row.kind}.${String(row.atMs)}`;
+    // Code #1890 says per row which of Dismiss and Snooze it allows: a limit stop neither, a row that still waits for the person Snooze only, a notice both.
+    const allowedOf = (kind: string) => (kind === "paused" ? { dismiss: false, snooze: false } : kind === "needs_you" ? { dismiss: false, snooze: true } : { dismiss: true, snooze: true });
     const rowOfId = (id: string) => own.find((row) => tasks.has(row.taskId) && idOf(row) === id);
     // Code (core/notify/inbox-hide-actions.ts): a hide names rows of the person's own inbox as they are now (the id is `<session>.<kind>.<atMs>` of the row), or the whole call is refused and nothing is written.
     if (method === "POST" && pathname === "/v1/app/inbox/hide") {
       const given = body as { ids?: string[]; mode?: string; until?: string };
       if ((given.ids ?? []).some((id) => rowOfId(id) === undefined)) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Those items are not in your inbox as they were shown. Reload it and try again." } } };
+      if ((given.ids ?? []).some((id) => allowedOf(rowOfId(id)!.kind)[given.mode === "snooze" ? "snooze" : "dismiss"] !== true)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "That item can't be hidden that way." } } };
       for (const id of given.ids ?? []) hidden.set(id, { mode: given.mode ?? "dismiss", ...(given.until === undefined ? {} : { until: given.until }), since: new Date().toISOString() });
       return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }), ...(rowOfId(id)?.kind === "paused" ? { stillBlocking: true } : {}) })) } };
     }
@@ -988,7 +991,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (pathname === "/v1/app/inbox" && method === "GET" && query.get("view") === "hidden" && !hideOff) {
       const items = own.flatMap((row) => {
         const how = hidden.get(idOf(row)), entry = tasks.get(row.taskId);
-        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, ...(row.kind === "paused" ? { stillBlocking: true } : {}) }];
+        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, allowed: allowedOf(row.kind), ...(row.kind === "paused" ? { stillBlocking: true } : {}) }];
       });
       return { status: 200, body: { items } };
     }
@@ -1003,7 +1006,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     const shown = own.filter((row) => tasks.has(row.taskId) && (!hidden.has(idOf(row)) || row.kind === "paused"));
     const page = shown.slice(start, start + limit);
     return { status: 200, body: {
-      items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read })),
+      items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read, allowed: allowedOf(row.kind) })),
       ...(start + limit < shown.length ? { nextCursor: Buffer.from(String(start + limit), "utf8").toString("base64url") } : {}),
       ...(start === 0 ? { unread: shown.filter((row) => !row.read).length } : {}),
     } };

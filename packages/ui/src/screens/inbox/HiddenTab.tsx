@@ -2,12 +2,12 @@ import { Anchor, Box, Group, Paper, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
-import { whenWords, type HideActions, type HiddenEntry } from "../../api/inbox-hide.js";
+import { stillWaits, whenWords, type HideActions, type HiddenEntry } from "../../api/inbox-hide.js";
 import { QueueEmpty } from "../work/queue-preview.js";
 import { withoutKindWord } from "../../text/engine-words.js";
 
 /** How an item is hidden, in words: "Snoozed until Tomorrow 9:00 AM" or "Dismissed". */
-export const hiddenWords = (entry: HiddenEntry, now: Date): string => (entry.hidden.mode === "snooze" && entry.hidden.until !== undefined ? `Snoozed until ${whenWords(new Date(entry.hidden.until), now)}` : entry.hidden.mode === "snooze" ? "Snoozed" : "Dismissed");
+export const hiddenWords = (entry: HiddenEntry, now: Date): string => (entry.hidden.mode === "snooze" && entry.hidden.until !== undefined ? `Snoozed until ${whenWords(new Date(entry.hidden.until), now)}` : entry.hidden.mode === "snooze" ? "Snoozed" : "Dismissed") + (stillWaits(entry) ? ". It still waits for you" : "");
 
 /** The Hidden tab (Batch 1204AD): what this person hid, how, and a Restore for each. A money or safety stop (a spending limit) says it is still blocking when Code says so. */
 export function HiddenTab({ items, actions, now }: { items: readonly HiddenEntry[]; actions: HideActions; now: number }) {

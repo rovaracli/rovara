@@ -16,8 +16,9 @@ beforeEach(() => { forgetPlacedRows(); });
 
 function fakeCode() {
   const calls: Call[] = [];
-  const flags = { mode: "ok" as Mode };
+  const flags = { mode: "ok" as Mode, allowed: undefined as unknown };
   const row = { id: ID, sessionId: codeSessionIdOf(TASK), kind: "done", title: "Review the pull request", status: "Waiting for you.", at: new Date(AT).toISOString(), read: false };
+  const withAllowed = () => (flags.allowed === undefined ? row : { ...row, allowed: flags.allowed });
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input), headers = (init?.headers ?? {}) as Record<string, string>, method = init?.method ?? "GET";
@@ -39,9 +40,9 @@ function fakeCode() {
         if (flags.mode === "ordinary") return respond(200, { items: [row], unread: 1 });
         if (flags.mode === "garbage") return respond(200, { items: "nope" });
         const hidden = flags.mode === "bad-hidden" ? { mode: "forever", since: new Date(AT).toISOString() } : { mode: "snooze", until: "2026-11-18T14:00:00.000Z", since: new Date(AT).toISOString() };
-        return respond(200, { items: [{ ...row, hidden, ...(flags.mode === "new-field" ? { stillBlocking: true, link: "https://evil.example.test" } : {}) }] });
+        return respond(200, { items: [{ ...withAllowed(), hidden, ...(flags.mode === "new-field" ? { stillBlocking: true, link: "https://evil.example.test" } : {}) }] });
       }
-      if (url.pathname === "/v1/app/inbox") return respond(200, { items: [row], unread: 1 });
+      if (url.pathname === "/v1/app/inbox") return respond(200, { items: [withAllowed()], unread: 1 });
     }
     const session = /^\/v1\/app\/sessions\/(ses_[0-9a-z]{20})$/u.exec(url.pathname);
     if (session !== null) return session[1] === codeSessionIdOf(TASK) ? respond(200, { session: { sessionId: session[1], body: { kind: "task", task: { taskId: TASK } } } }) : respond(404, { error: { code: "NOT_FOUND" } });
@@ -97,7 +98,7 @@ describe("Hide: POST /v1/web/inbox/hide", () => {
       ["an id that is not a row's", dismiss({ ids: ["../../x"] })], ["no ids", dismiss({ ids: [] })], ["too many ids", dismiss({ ids: Array.from({ length: 51 }, () => ID) })],
       ["a person named", dismiss({ developerId: ADA })], ["a company named", dismiss({ companyId: COMPANY })], ["a dismiss with an end", dismiss({ until: "2026-11-18T14:00:00.000Z" })],
       ["a snooze with no end", { requestId: REQ, ids: [ID], mode: "snooze" }], ["a snooze that is not a time", snooze("tomorrow")], ["a snooze that already ended", snooze("2026-11-17T11:00:00.000Z")],
-      ["a snooze past a year", snooze("2028-01-01T00:00:00.000Z")], ["a snooze that is not text", snooze(undefined, { until: 5 })],
+      ["a snooze past 30 days (Code refuses it)", snooze("2026-12-18T00:00:00.000Z")], ["a snooze that is not text", snooze(undefined, { until: 5 })],
     ];
     for (const [name, body] of bad) {
       const answer = await call("POST", "/v1/web/inbox/hide", { ...ada, ...(body === undefined ? {} : { body }) });
@@ -203,6 +204,17 @@ describe("Hidden list: GET /v1/web/inbox?view=hidden", () => {
     expect(code.calls.filter((entry) => entry.path.startsWith("/v1/app/inbox"))).toEqual([]);
     await call("GET", "/v1/web/inbox?view=hidden&limit=5&cursor=abc_-9", ada);
     expect(code.calls.filter((entry) => entry.path.startsWith("/v1/app/inbox"))).toEqual([{ method: "GET", path: "/v1/app/inbox?view=hidden&limit=5&cursor=abc_-9" }]);
+  });
+
+  it("passes on what Code allows per row (Dismiss, Snooze) in the list and the hidden list, and nothing when Code sends something else", async () => {
+    const { call, ada, code } = await base();
+    code.flags.allowed = { dismiss: false, snooze: true };
+    expect(InboxPageSchema.parse(json(await call("GET", "/v1/web/inbox?limit=5", ada))).items[0]!.allowed).toEqual({ dismiss: false, snooze: true });
+    expect(InboxHiddenPageSchema.parse(json(await call("GET", "/v1/web/inbox?view=hidden", ada))).items[0]!.allowed).toEqual({ dismiss: false, snooze: true });
+    for (const odd of [{ dismiss: true }, { dismiss: "yes", snooze: true }, { dismiss: true, snooze: true, merge: true }, "all"]) {
+      code.flags.allowed = odd;
+      expect(InboxPageSchema.parse(json(await call("GET", "/v1/web/inbox?limit=5", ada))).items[0]!.allowed, JSON.stringify(odd)).toBeUndefined();
+    }
   });
 
   it("leaves the ordinary inbox read as it was", async () => {

@@ -64,12 +64,25 @@ test("Dismiss takes an update out of the list, Home's count never moves, Undo an
   await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
 });
 
-test("Snooze and Undo; rows that still need the person show no controls", async ({ page }) => {
-  await seed(page, [{ taskTitle: "Fix the README typo", kind: "ready" }, { taskTitle: "Upgrade the date library", kind: "failed" }]);
+test("Snooze and Undo; a row that still waits for the person can only be snoozed, a limit stop not at all, and Home's count never moves", async ({ page }) => {
+  await seed(page, [{ taskTitle: "Fix the README typo", kind: "needs_you" }, { taskTitle: "Upgrade the date library", kind: "paused" }]);
   await page.goto("/app/inbox");
-  await expect(updateRow(page, "Fix the README typo")).toBeVisible();
-  await expect(updateRow(page, "Fix the README typo").getByRole("button", { name: /^(Dismiss|Snooze)$/u })).toHaveCount(0);
+  const needs = page.getByRole("button", { name: /^Needs you · \d+$/u });
+  await expect(needs).toBeVisible();
+  const before = numberIn(await needs.textContent());
+  const waits = updateRow(page, "Fix the README typo");
+  await expect(waits).toBeVisible();
+  await expect(waits.getByRole("button", { name: "Dismiss", exact: true })).toHaveCount(0);
+  await expect(waits.getByRole("button", { name: "Snooze", exact: true })).toHaveCount(1);
   await expect(updateRow(page, "Upgrade the date library").getByRole("button", { name: /^(Dismiss|Snooze)$/u })).toHaveCount(0);
+  // Snoozing the row that still waits hides its notice only: the count of waiting work stays, and the Hidden tab says it still waits.
+  await waits.getByRole("button", { name: "Snooze", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Tomorrow/u }).click();
+  await expect(waits).toHaveCount(0);
+  await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
+  await page.getByRole("button", { name: /^Hidden · 1$/u }).click();
+  await expect(page.getByTestId("hidden-row")).toContainText(/Snoozed until Tomorrow 9:00 AM\. It still waits for you/u);
+  await page.getByRole("button", { name: /^Needs you/u }).click();
   const target = updateRow(page, DONE_A);
   await target.getByRole("button", { name: "Snooze", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Tomorrow/u }).click();
@@ -77,7 +90,7 @@ test("Snooze and Undo; rows that still need the person show no controls", async 
   await expect(target).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(target).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Hidden · 0$/u })).toBeVisible();
+  await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
 });
 
 test("a Code from before hiding shows no Dismiss, no Snooze and no Hidden tab", async ({ page }) => {

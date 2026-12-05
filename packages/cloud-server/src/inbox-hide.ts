@@ -12,8 +12,8 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 const { projectRow, placeSessions, ID, REQUEST_ID, CURSOR, PAGE_MAX, READ_IDS_MAX, notAvailable, badRequest, unreadable, isObj } = inboxShared;
 const MODES = new Set(["dismiss", "snooze"]);
-/** A snooze ends within a year: a longer one is a mistake, not a snooze. */
-const SNOOZE_MAX_MS = 366 * 864e5;
+/** A snooze ends within 30 days (Code refuses a longer one): a longer one is a mistake, not a snooze. */
+const SNOOZE_MAX_MS = 30 * 864e5;
 
 /** An ISO time the page sent, as the ISO string Code is sent; undefined when it is not a time. */
 const isoOf = (value: unknown): string | undefined => {
@@ -84,7 +84,7 @@ async function hiddenPage(context: RouteContext): Promise<RouteAnswer> {
   const places = await placeSessions(context, [...new Set(rows.map((row) => row.sessionId))]);
   const items = rows.flatMap((row) => {
     const open = places.get(row.sessionId);
-    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open, hidden: row.hidden, ...(row.stillBlocking === true ? { stillBlocking: true } : {}) }];
+    return open === undefined ? [] : [{ id: row.id, kind: row.kind, title: row.title, status: row.status, at: row.at, read: row.read, open, hidden: row.hidden, ...(row.allowed === undefined ? {} : { allowed: row.allowed }), ...(row.stillBlocking === true ? { stillBlocking: true } : {}) }];
   });
   return { status: 200, body: { items, ...(cursor === undefined ? {} : { nextCursor: cursor }) } };
 }

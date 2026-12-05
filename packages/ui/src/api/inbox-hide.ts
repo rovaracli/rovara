@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { INBOX_HIDDEN_FOR_YOU_WORDS, INBOX_HIDE_NOT_AVAILABLE_TEXT, INBOX_HIDEABLE_KINDS, INBOX_POLL_MS, InboxHiddenPageReaderSchema, InboxHideResponseReaderSchema, InboxUnhideResponseReaderSchema, type InboxHideMode } from "@agentx/contracts/web";
+import { INBOX_HIDDEN_FOR_YOU_WORDS, INBOX_HIDE_NOT_AVAILABLE_TEXT, INBOX_POLL_MS, InboxHiddenPageReaderSchema, InboxHideResponseReaderSchema, InboxUnhideResponseReaderSchema, type InboxHideMode } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
 import { createApiClient } from "./client.js";
@@ -23,8 +23,10 @@ export interface HiddenEntry {
 export interface HiddenState { available: boolean; items: HiddenEntry[] }
 /** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */
 export interface HideTarget { key: string; kind: string; title: string; status: string; at: string; open: string }
-/** Only a notice that nothing waits on can be hidden: a row whose kind still needs the person (needs_you, ready), is blocking (paused, a limit stop) or failed gets no Dismiss or Snooze. */
-export const hideableKind = (kind: string): boolean => (INBOX_HIDEABLE_KINDS as readonly string[]).includes(kind);
+/** What a row may be hidden by, as Code says per row (`allowed`): a limit stop allows neither, a row that still waits for the person allows Snooze only, a notice allows both. Code silent: neither (nothing is guessed from the kind). */
+export const hideActionsOf = (item: { allowed?: { dismiss: boolean; snooze: boolean } | undefined }): { dismiss: boolean; snooze: boolean } => ({ dismiss: item.allowed?.dismiss === true, snooze: item.allowed?.snooze === true });
+/** A row that still waits for the person even while snoozed: Snooze is all it allows (it can never be dismissed). */
+export const stillWaits = (entry: { kind: string }): boolean => entry.kind === "needs_you";
 /** An inbox row (the id is Code's own, as the inbox list gave it) as what Dismiss and Snooze hide. */
 export const hideTargetOf = (item: { id: string; kind: string; title: string; status: string; at: string; open: string }): HideTarget => ({ key: item.id, kind: item.kind, title: item.title, status: item.status, at: item.at, open: item.open });
 
@@ -42,6 +44,8 @@ export function createInboxHideApi(host: AppHost) {
  };
 }
 
+/** Whether a row leaves the Updates list while hidden: every hidden row does, except a limit stop (kind paused), which Code keeps in the list because the task still cannot spend. */
+export const leavesWhenHidden = (kind: string): boolean => kind !== "paused";
 /** The ids that are hidden now: a dismissed one, and a snoozed one until its time. */
 export const activeHidden = (items: readonly HiddenEntry[], now: number): HiddenEntry[] => items.filter(entry => entry.hidden.mode !== "snooze" || entry.hidden.until === undefined || Date.parse(entry.hidden.until) > now);
 
