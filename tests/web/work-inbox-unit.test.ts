@@ -211,8 +211,7 @@ it("Inbox table J/K selects the matching preview, and a send waits for a press",
   await within(table).findByRole("button", { name: /Add a retry/u });
   const rows = within(table).getAllByRole("row").filter(row => row.querySelector("td") !== null);
   expect(rows.length).toBeGreaterThan(1);
-  // A row now also holds Dismiss and Snooze (Batch 1204AD); the first button is still the row's own.
-  fireEvent.click(within(rows[0]!).getAllByRole("button")[0]!);
+  fireEvent.click(within(rows[0]!).getByRole("button"));
   expect(document.activeElement).toBe(rows[0]);
   fireEvent.keyDown(document.activeElement!, { key: "j" });
   expect(rows[1]!.getAttribute("aria-current")).toBe("true");
