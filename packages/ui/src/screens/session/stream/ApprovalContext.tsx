@@ -10,6 +10,7 @@ import type { ReadTask } from "../workspace-types.js";
 import { runLimitOf } from "../../../api/plan-pick.js";
 import { sectionsOfPlan } from "./plan-sections.js";
 import { approvalCostLine, planPricedCostLines, pricedFromPlan } from "./StreamCostLine.js";
+import { CardComments } from "./CardComments.js";
 
 /** How many claims an approval card lists before "and N more". */
 export const CLAIMS_SHOWN = 3;
@@ -58,7 +59,7 @@ function DesignFace({ parts, decision }: { parts: FacePart[]; decision: ReadDeci
  * What a requirements, design or plan approval card leaves out: the claims being approved (read from the plan document, so the person does not have to open details to see what "1 claim" is),
  * and the task's estimate and limit. Only what was served is shown; nothing is shown when neither is.
  */
-export function ApprovalContext({ session, task, decision }: { session: ReadSession; task: ReadTask | undefined; decision: ReadDecision }) {
+export function ApprovalContext({ session, task, decision, taskHref = "" }: { session: ReadSession; task: ReadTask | undefined; decision: ReadDecision; taskHref?: string }) {
  const kind = decision.card.kind, taskId = task?.taskId;
  const wantsClaims = kind === "approve_requirements" || decision.tabs?.some(tab => tab.id === "requirements") === true;
  // The claims live in the document the card approves: a Full task has its requirements long before any plan exists, so reading "the plan" found nothing and the card said only "3 claims".
@@ -76,12 +77,15 @@ export function ApprovalContext({ session, task, decision }: { session: ReadSess
  const fromPlan = kind === "approve_plan" && pricedFromPlan(task, decision.card.next.text);
  const planLines = fromPlan ? planPricedCostLines(task?.runEstimate, { highUsd: decision.card.next.costUsd, omitLimit: runLimitOf(decision.card) !== undefined }) : [];
  const cost = fromPlan ? undefined : approvalCostLine(session.money, task?.runEstimate);
- if (claims.length === 0 && cost === undefined && planLines.length === 0 && designFace === undefined) return null;
+ // Each requirement of the document being approved can be commented on, from the card itself (G1204-146).
+ const commentOn = taskId !== undefined && session.you?.actions?.includes("comment") === true ? (kind === "approve_design" ? "design" as const : kind === "approve_plan" ? "plan" as const : "requirements" as const) : undefined;
+ if (claims.length === 0 && cost === undefined && planLines.length === 0 && designFace === undefined && commentOn === undefined) return null;
  return <Stack gap="xs" my="xs" data-testid="approval-context">
   {claims.length > 0 && <Stack gap={2}><Text component="h4" size="xs" fw={600} m={0}>What you are approving</Text>
    <List size="sm" spacing={0} aria-label="What you are approving">{claims.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></Stack>}
   {designFace !== undefined && <DesignFace parts={designFace} decision={decision} />}
   {cost !== undefined && <Text size="xs" c="dimmed" data-testid="approval-cost"><VisibleText text={cost} /></Text>}
   {planLines.length > 0 && <Stack gap={0} data-testid="approval-cost">{planLines.map((line, index) => <Text key={index} size="xs" c="dimmed"><VisibleText text={line} /></Text>)}</Stack>}
+  {commentOn !== undefined && <CardComments taskId={taskId!} document={commentOn} taskHref={taskHref} />}
  </Stack>;
 }

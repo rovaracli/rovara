@@ -112,3 +112,5 @@
 .rv-rail-list>li{min-width:0}
 .rv-rail-list .mantine-NavLink-section[data-position=right]{flex:0 0 auto}
 @media(min-width:1180px){.rv-stream:not([data-panel]) .rv-rail-list .mantine-NavLink-body{width:0;min-width:0}}
+/* G1204-144: with a panel open, its tab row stays at the top of the side panel while the panel's content scrolls under it, so a click on another tab never lands on moved content. */
+.rv-stream-rail[data-open] .rv-rail-list{position:sticky;top:0;z-index:3;background:var(--rv-bg-raised);padding-block:2px 6px;margin-block:-2px 0}

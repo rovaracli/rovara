@@ -6,6 +6,7 @@ import { TalkRefFooter } from "./TalkParts.js";
 import { useTaskAction } from "../../api/task-action.js";
 import { createApiClient } from "../../api/client.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
+import { COMMENTS_WHO_READS } from "./plan-comment.js";
 import { steerLookup } from "./stream/steer-lines.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -238,8 +239,7 @@ function TaskPageContents() {
  {(restored === draftKey || talk.request !== undefined || lifecycle?.lock !== undefined || identity.data === undefined) && <TaskDraftReturnView identity={identity.data} subject={identity.data === undefined ? undefined : { ...identity.data, taskId: row?.id ?? id }} state={identity.data === undefined ? { kind: "unknown" } : { ...identity.data, taskId: row?.id ?? id, kind: "restored", text: talk.request !== undefined && typeof talk.request.body.text === "string" ? talk.request.body.text : lifecycle?.lock !== undefined && typeof lifecycle.lock.body["text"] === "string" ? lifecycle.lock.body["text"] : draftReturn?.key === draftKey ? draftReturn.text : drafts[draftKey]?.comment || drafts[draftKey]?.steer || "", operation: sending ? "sending" : talk.request !== undefined || lifecycle?.lock !== undefined ? "unknown" : draftReturn?.key === draftKey ? draftReturn.operation : "unsent" }} />}
  {messageRefusal !== undefined && <p role="alert" className="rv-error"><VisibleText text={messageRefusal.text + " " + messageRefusal.authority} /></p>}
  {talk.request !== undefined && <p role="status" className="rv-talk-unconfirmed">Rovara didn't confirm this message yet. Your text is kept. <Button onClick={() => { void timeline.reloadMessages().catch(() => undefined); }}>Check</Button></p>}
- {!session.you.actions.includes("steer") && session.you.actions.includes("comment") && <p className="rv-talk-note" data-testid="talk-comment-only">You can comment on this task. Comments are for people; Rovara doesn't read them.</p>}
- <TaskHeldStatesView page="talk" label="Earlier messages" onCheck={() => { void Promise.all([read.refetch(), timeline.reload()]).catch(() => undefined); }} />
+ {!session.you.actions.includes("steer") && session.you.actions.includes("comment") && <p className="rv-talk-note" data-testid="talk-comment-only">You can comment on this task. {COMMENTS_WHO_READS}</p>}
  {(() => {
  const latestSteer = [...timeline.messages].reverse().find(message => message.kind === "steer"), ended = commentSeed === undefined && !timeline.error && (lifecycle?.receipt?.kind === "steer" ? lifecycle.receipt.delivery?.state === "not_delivered" : latestSteer?.delivery?.state === "not_delivered");
  const refused = timeline.error instanceof ApiError && [401, 403].includes(timeline.error.status) || lifecycle !== undefined && Object.values(lifecycle.reads).some(value => value.health === "refused");

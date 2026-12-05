@@ -21,6 +21,7 @@ import { DecisionCard } from "../../../design/DecisionCard.js";
 import { useDropDecisionFocus, useFocusedDecisionId } from "../../../design/decision-focus.js";
 import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText, visibleText } from "../../../design/VisibleText.js";
+import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { ConfirmationDialogScope } from "../../../design/ConfirmationDialog.js";
 import { stripTerminalEscapes } from "../../../text/terminal.js";
 import { useDecisionActions } from "../../home/NeedsYou.js";
@@ -229,7 +230,7 @@ function TimelineLine({ event, reviewOver = false, stoppedHere = false, approval
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
   {parts === undefined ? <p><VisibleText text={summary} />{time !== null && " "}{time}</p>
-   : <div>{parts.map((part, index) => part.kind === "prose" ? <p key={index}><VisibleText text={part.text} />{index === 0 && time !== null && " "}{index === 0 && time}</p>
+   : <div>{parts.map((part, index) => part.kind === "prose" ? <div key={index} data-testid="stream-prose" title={at}><SafeMarkdown markdown={part.text} /></div>
     : <DetailsToggle key={index} label={part.label}><Code block><VisibleText text={part.text} /></Code></DetailsToggle>)}</div>}
   {details !== undefined && <DetailsToggle {...(internal ? { label: TECHNICAL_DETAIL } : {})}><Code block><VisibleText text={details} /></Code></DetailsToggle>}
  </li>;
@@ -296,7 +297,7 @@ function PromptDock({ session, task, card, detailsHref, onDecided, readFailed, o
   };
  }, [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} />} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder className="rv-stream-prompt" data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} taskHref={detailsHref} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder className="rv-stream-prompt" data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder className="rv-stream-prompt" data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  // A stopped task already says so in the notice at the top of the page: the dock does not say it a second time (it keeps the link to what the task made, when it made anything).

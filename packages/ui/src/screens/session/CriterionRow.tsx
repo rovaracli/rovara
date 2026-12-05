@@ -4,6 +4,7 @@ import { ApiError } from "../../api/errors.js";
 import type { ReadComment, ReadCriterion, ReadQuestion } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { COMMENTS_WHO_READS } from "./plan-comment.js";
 
 const COMMENT_MAX = 2000;
 
@@ -65,10 +66,11 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
     <CommentLine comment={root} reply={false} onReply={onComment === undefined ? undefined : () => { setWriting({ replyTo: root.commentId });setCommentError(undefined); }} />
     {comments.filter(comment => comment.replyTo === root.commentId).map(reply => <CommentLine key={reply.commentId} comment={reply} reply />)}
    </span>)}
-   {onComment !== undefined && writing === undefined && <span className="rv-criterion-note"><Button variant="quiet" ref={opener} className="rv-criterion-comment-open" aria-label={"Comment on " + criterion.id} onClick={() => { setWriting({});setCommentError(undefined); }}>Comment</Button></span>}
+   {onComment !== undefined && writing === undefined && <span className="rv-criterion-note"><Button variant="quiet" ref={opener} className="rv-criterion-comment-open" aria-label={"Comment on " + criterion.id} onClick={() => { setWriting({});setCommentError(undefined); }}>{comments.length === 0 ? "Comment" : "Comment · " + String(comments.length)}</Button></span>}
    {onComment !== undefined && writing !== undefined && <form className="rv-criterion-form" aria-label={"Comment on " + criterion.id} onSubmit={event => { event.preventDefault();void send(); }}>
     <label className="rv-visually-hidden" htmlFor={"comment-" + criterion.id}>{writing.replyTo === undefined ? "Comment on " : "Reply about "}{criterion.id}</label>
     <textarea ref={field} id={"comment-" + criterion.id} className="rv-input" rows={2} maxLength={COMMENT_MAX} value={draft} onChange={event => setDraft(event.target.value)} placeholder={writing.replyTo === undefined ? "Comment on " + criterion.id : "Reply"} />
+    <span className="rv-muted rv-criterion-note" data-testid="comment-who-reads">{COMMENTS_WHO_READS}</span>
     <span className="rv-criterion-form-actions"><Button type="submit" busy={sending} disabled={draft.trim() === ""}>Send</Button><Button variant="quiet" disabled={sending} onClick={() => { setWriting(undefined);setCommentError(undefined); }}>Cancel</Button></span>
    </form>}
    {commentError !== undefined && (commentError instanceof ApiError && commentError.status === 501 && commentError.code === "NOT_ON_CODE_YET"
