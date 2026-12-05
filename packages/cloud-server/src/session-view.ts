@@ -19,7 +19,7 @@ export interface CodeTask {
   project: string;
   status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
   /** Code 1.21: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
-  queue?: { position: number; aheadOf: string[]; holding?: Array<{ taskId: string; title: string; needsPerson: boolean }> };
+  queue?: { position: number; words?: string; aheadOf: string[]; holding?: Array<{ taskId: string; title: string; needsPerson: boolean }> };
   /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
   queueStopped?: string;
   /** Code: the task started from the line under a limit lowered while it waited (when, the limit in micro-dollars, and Code's page and card sentences). */

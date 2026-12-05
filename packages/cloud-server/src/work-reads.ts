@@ -145,12 +145,12 @@ function queuePositionOf(raw: Record<string, unknown>): number | undefined {
 }
 
 /**
- * What the list says of a task that waits in its person's line (Code 1.21): Code's own place in line when the row carries it, else the reason Code's status line gives. Only a task Code says is queued reads so; every other row has none.
+ * What the list says of a task that waits in its person's line (Code 1.21): Code's own sentence for the place in line (`queue.words`, as sent) when the row carries it, else the place in line in Cloud's words, else the reason Code's status line gives. Only a task Code says is queued reads so; every other row has none.
  */
 function queueLineOf(raw: Record<string, unknown>): string | undefined {
   const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined;
   const position = queue?.["position"];
-  if (typeof position === "number" && Number.isInteger(position) && position >= 1) return queuedLine(position);
+  if (typeof position === "number" && Number.isInteger(position) && position >= 1) return engineText(queue?.["words"], 200) ?? queuedLine(position);
   const view = isRecord(raw["statusView"]) ? raw["statusView"] : undefined;
   if (view?.["state"] !== "queued") return undefined;
   const reason = text(view["reason"], 200);

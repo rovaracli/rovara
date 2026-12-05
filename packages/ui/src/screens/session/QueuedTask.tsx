@@ -66,12 +66,12 @@ export function QueuedStartNotice({ sessionId, position, aheadOf, onCancelled }:
  </Paper>;
 }
 
-/** The task page of a task that waits: its place in line (Code's words), the tasks ahead of it, and Cancel for the person who may cancel it. */
-export function QueuedTaskNotice({ sessionId, position, aheadOf, canCancel, mine }: { sessionId: string; position: number; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
+/** The task page of a task that waits: its place in line (Code's own sentence as sent when its task read carries `queue.words`, else the line Cloud words from the place), the tasks ahead of it, and Cancel for the person who may cancel it. */
+export function QueuedTaskNotice({ sessionId, position, words, aheadOf, canCancel, mine }: { sessionId: string; position: number; words?: string | undefined; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
  const ahead = aheadWords(aheadOf);
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task is queued" data-testid="task-queued">
   <Stack gap="xs">
-   <Text fw={600} data-testid="task-queued-line"><VisibleText text={mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
+   <Text fw={600} data-testid="task-queued-line"><VisibleText text={words !== undefined && words.trim() !== "" ? words : mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
    {ahead !== undefined && <Text size="sm" c="dimmed" data-testid="task-queued-ahead"><VisibleText text={ahead} /></Text>}
    <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit shown when it was queued are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>
    {canCancel && <Group gap="sm"><CancelQueuedButton sessionId={sessionId} /></Group>}
