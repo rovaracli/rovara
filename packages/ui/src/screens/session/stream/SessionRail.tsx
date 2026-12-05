@@ -1,6 +1,6 @@
 import type { SteerLookup } from "./steer-lines.js";
-import { ActionIcon, NavLink, Paper, Text } from "@mantine/core";
-import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, Pencil, Users, X } from "lucide-react";
+import { ActionIcon, NavLink, Paper, Stack, Text } from "@mantine/core";
+import { Activity, ArrowUpRight, CircleCheck, Files, FileText, GitPullRequest, ListChecks, Pencil, Users, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { VisibleText, visibleText } from "../../../design/VisibleText.js";
@@ -12,7 +12,7 @@ import type { useSessionActivity } from "../ActivityPanel.js";
 import { readTask } from "../../../api/work.js";
 import type { ReadTask } from "../workspace-types.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
-import { RailActivity, RailChanges, RailChecks, RailPeople, RailPlan } from "./RailPanels.js";
+import { RailActivity, RailChanges, RailChecks, RailDocument, RailPeople, RailPlan } from "./RailPanels.js";
 
 type View = { session: ReadSession; task: ReadTask | undefined };
 type TabValue = (typeof SESSION_TABS)[number]["value"];
@@ -23,9 +23,11 @@ const served = (value: TabValue, view: View) => SESSION_TABS.find(tab => tab.val
  */
 const ENDED_WITHOUT_ANSWER = new Set(["stopped", "cancelled", "failed"]);
 const madeNothing = (view: View): boolean => view.task !== undefined && ENDED_WITHOUT_ANSWER.has(view.session.status) && !madeChangesProofOrPullRequest(view.task);
-const icons = { plan: FileText, design: Pencil, changes: Files, checks: CircleCheck, "pull-request": GitPullRequest, activity: Activity, people: Users } as const;
+const icons = { requirements: ListChecks, plan: FileText, design: Pencil, changes: Files, checks: CircleCheck, "pull-request": GitPullRequest, activity: Activity, people: Users } as const;
 /** A task that waits in its person's line (Code 1.21), or was stopped before it started, has made nothing: no plan, changes or checks, like no pull request. */
 const waitingInLine = (view: View): boolean => (view.session.status === "waiting" && view.task?.queue !== undefined) || view.task?.queueStopped !== undefined;
+/** Whether Code's workflow holds this document (a Full task keeps its requirements and design after they are approved). */
+const hasDocument = (view: View, name: "requirements" | "design"): boolean => view.task?.workflow?.artifacts.some(artifact => artifact.type === name) === true;
 const NOTHING_YET_WHILE_WAITING = "None yet. This task has not started.";
 const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
@@ -35,8 +37,9 @@ const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
  * task does not carry them); a part with nothing yet says so in its panel.
  */
 export const RAIL_PANELS = [
+ { id: "requirements", label: "Requirements", served: (view: View) => hasDocument(view, "requirements"), empty: "", hiddenUntilServed: true },
+ { id: "design", label: "Design", served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "", hiddenUntilServed: true },
  { id: "plan", label: "Plan", served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
- { id: "design", label: "Design", served: (view: View) => served("design", view), empty: "", hiddenUntilServed: true },
  { id: "changes", label: "Changes", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
  { id: "checks", label: "Checks", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
  { id: "pull-request", label: "Pull request", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
@@ -80,12 +83,12 @@ export function SessionRail({ session, task, activity, detailsHref, open, onOpen
     <h2 id="rv-rail-panel-heading" ref={heading} tabIndex={-1}>{current.label}</h2>
     <ActionIcon type="button" size="sm" variant="subtle" aria-label={"Close " + current.label} onClick={() => onOpen(undefined)}><X {...iconProps} /></ActionIcon>
    </header>
-   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty)}</div>
+   <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, current.served(view) ? undefined : waitingInLine(view) ? NOTHING_YET_WHILE_WAITING : current.empty, detailsHref)}</div>
   </section>}
  </Paper>;
 }
 
-function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, steers: SteerLookup | undefined, empty: string | undefined): ReactNode {
+function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefined, activity: ReturnType<typeof useSessionActivity>, steers: SteerLookup | undefined, empty: string | undefined, taskHref: string): ReactNode {
  if (id === "activity") return <RailActivity activity={activity} steers={steers} />;
  if (id === "people") return <RailPeople key={session.sessionId} session={session} />;
  // The task's id, from the strict reader or, when that one refuses the task, from the tolerant one the full task page uses.
@@ -93,9 +96,12 @@ function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefin
  if (id === "changes") return <RailChanges session={session} task={task} activity={activity.items} />;
  if (empty !== undefined) return <Text size="sm" c="dimmed">{empty}</Text>;
  if (taskId === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
- if (id === "plan") return <RailPlan taskId={taskId} stage={task?.workflow?.stage} items={activity.items} />;
+ const canComment = session.you.actions.includes("comment");
+ if (id === "plan") return <RailPlan taskId={taskId} stage={task?.workflow?.stage} items={activity.items} canComment={canComment} taskHref={taskHref} />;
+ if (id === "requirements") return <RailDocument taskId={taskId} name="requirements" canComment={canComment} taskHref={taskHref} />;
+ // The approved design, then the reviewers' read of it when the task has one.
+ if (id === "design") return <Stack gap="md"><RailDocument taskId={taskId} name="design" canComment={canComment} taskHref={taskHref} />{task?.workflow?.designReview !== undefined && <section aria-label="Design review"><Text size="sm" fw={600}>Design review</Text><DesignTab task={task} /></section>}</Stack>;
  if (id === "checks") return <RailChecks taskId={taskId} />;
  if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
- if (id === "design") return <DesignTab task={task} />;
  return <PullRequestTab task={task} />;
 }

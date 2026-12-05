@@ -30,7 +30,7 @@ export const SetupFailedContext = createContext(false);
 /** A step's status in the page's words; best-effort setup reports the prepare step as done even when one of its steps failed, so with the notice on the page that line says so and links to the notice. */
 export function StepStatusText({ label, status }: { label: string; status: string }) {
  const failed = useContext(SetupFailedContext);
- if (!failed || label.trim().toLowerCase() !== "prepare" || status.trim().toLowerCase() !== "succeeded") return <VisibleText text={statusWords(status)} />;
+ if (!failed || label.trim().toLowerCase() !== "prepare" || status.trim().toLowerCase() !== "succeeded") return <VisibleText text={statusWords(status, label)} />;
  const show = (event: MouseEvent<HTMLAnchorElement>) => {
   const notice = document.getElementById(SETUP_NOTICE_ID);
   if (notice === null) return;

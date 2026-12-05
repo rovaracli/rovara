@@ -1,5 +1,5 @@
 import type { SessionActivityItem } from "@agentx/contracts/web";
-import { foldedText } from "./critic-text.js";
+import { foldedText, TECHNICAL_NOTE } from "./critic-text.js";
 import { isTechnicalNote, statusWords, stepWords } from "./rail-words.js";
 import type { SteerLookup } from "./steer-lines.js";
 
@@ -16,7 +16,7 @@ export function isMetaItem(item: SessionActivityItem, critic: boolean, steers?: 
  return (item.kind === "message" && item.role === "user") || (item.kind === "note" && isTechnicalNote(item.text));
 }
 /** What a meta item is called inside its group. */
-export const metaLabel = (item: MetaItem): string => (item.kind === "message" ? "Instructions given to the agent" : "Technical note");
+export const metaLabel = (item: MetaItem): string => (item.kind === "message" ? "Instructions given to the agent" : TECHNICAL_NOTE);
 /** The group's one header. */
 export const metaHeader = (count: number): string => "Behind the scenes (" + String(count) + ")";
 

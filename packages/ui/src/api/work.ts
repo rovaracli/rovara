@@ -184,7 +184,15 @@ export interface ReadCriterion { id: string; when: string; then: string; taskIds
 export interface ReadRequirement { id: string; title: string; criteria: ReadCriterion[] }
 export interface ReadSpecTask { id: string; title: string; status: "todo" | "running" | "done" | "blocked"; criterionIds: string[] }
 export interface ReadQuestion { questionId: string; text: string; options: Array<{ optionId: string; label: string }>; criterionId: string | undefined; defaultOptionId: string | undefined }
+/** One check the plan will run, in the words Code's plan summary gave it: what it does, the requirements it proves, and what it should do before the change. */
+export interface ReadPlannedCheck { id: string | undefined; label: string; does: string | undefined; direction: string | undefined; builtin: boolean; /** The requirement ids (claims) it proves. */ claims: string[]; /** Anything else it proves ("Not changing 1"), as Code worded it. */ other: string[] }
 export interface ReadPlan {
+ /** The versions of this document Code keeps (a plan rewritten after a review has more than one). Absent when Code names none. */
+ versions?: number[] | undefined;
+ /** The checks the plan will run, with the requirements each proves. Absent when Code's plan names none. */
+ checkPlan?: ReadPlannedCheck[] | undefined;
+ /** The plan's own ordered steps (its work breakdown), one title and a short description each. Absent when the plan has none. */
+ steps?: Array<{ title: string; description: string | undefined }> | undefined;
  version: number | undefined; approved: boolean | undefined; headline: string | undefined; checks: string[]; estimate: string | undefined; runLimitUsd: number | undefined;
  requirements: ReadRequirement[]; tasks: ReadSpecTask[]; questions: ReadQuestion[];
  /** What the plan says it leaves alone ("Not changing"), one sentence each; absent when Code's plan names none. */
@@ -203,6 +211,9 @@ export function readPlan(body: unknown): ReadPlan {
   files: ((items) => (items.length === 0 ? undefined : items))(strings(body["files"])),
   risks: ((items) => (items.length === 0 ? undefined : items))(strings(body["risks"])),
   cited: ((items) => (items.length === 0 ? undefined : items))(strings(body["cited"])),
+  versions: ((items) => (items.length === 0 ? undefined : items))(Array.isArray(body["versions"]) ? body["versions"].filter((entry): entry is number => typeof entry === "number" && Number.isInteger(entry) && entry > 0) : []),
+  checkPlan: ((items) => (items.length === 0 ? undefined : items))(records(body["checkPlan"]).flatMap((check): ReadPlannedCheck[] => { const label = str(check["label"]);return label === undefined ? [] : [{ id: str(check["id"]), label, does: str(check["does"]), direction: str(check["direction"]), builtin: bool(check["builtin"]) === true, claims: strings(check["claims"]), other: strings(check["other"]) }]; })),
+  steps: ((items) => (items.length === 0 ? undefined : items))(records(body["steps"]).flatMap(step => { const title = str(step["title"]);return title === undefined ? [] : [{ title, description: str(step["description"]) }]; })),
   version: num(body["version"]), approved: bool(body["approved"]), headline: str(summary["headline"]), checks: strings(summary["checks"]), estimate: str(body["estimate"]), runLimitUsd: num(body["runLimitUsd"]),
   requirements: records(body["requirements"]).flatMap(requirement => {
    const id = str(requirement["id"]), title = str(requirement["title"]);
@@ -270,12 +281,12 @@ export function readEvents(body: unknown): ReadEvent[] {
  return records(body["events"]).flatMap((event, index) => { const at = str(event["at"]), kind = str(event["kind"]);return at === undefined || kind === undefined ? [] : [{ seq: num(event["seq"]) ?? index, at, kind, text: str(event["text"]), taskItemId: str(event["taskItemId"]), attempt: num(event["attempt"]) }]; });
 }
 
-export interface ReadComment { commentId: string; author: string; text: string; at: string; resolved: boolean; anchor: string | undefined; replyTo: string | undefined }
+export interface ReadComment { commentId: string; author: string; text: string; at: string; resolved: boolean; anchor: string | undefined; replyTo: string | undefined; /** The document the comment is on, when Code names it. */ document?: "requirements" | "design" | "plan" | undefined }
 export function readComments(body: unknown): ReadComment[] {
  if (!isRecord(body) || !Array.isArray(body["comments"])) throw new Error("not a comment list");
  return records(body["comments"]).flatMap(comment => {
   const commentId = str(comment["commentId"]), text = str(comment["text"]), at = str(comment["at"]), author = isRecord(comment["author"]) ? str(comment["author"]["name"]) : undefined;
-  return commentId === undefined || text === undefined || at === undefined ? [] : [{ commentId, author: author ?? "Someone", text, at, resolved: comment["resolved"] === true, anchor: str(comment["anchor"]), replyTo: str(comment["replyTo"]) }];
+  return commentId === undefined || text === undefined || at === undefined ? [] : [{ commentId, author: author ?? "Someone", text, at, resolved: comment["resolved"] === true, anchor: str(comment["anchor"]), replyTo: str(comment["replyTo"]), ...(comment["document"] === "requirements" || comment["document"] === "design" || comment["document"] === "plan" ? { document: comment["document"] } : {}) }];
  });
 }
 
@@ -374,6 +385,23 @@ export function taskStepRows(task: ReadTask | undefined, failed?: ReadonlySet<St
   rows.push({ id: entry.id, name: entry.name, state, ...(state === "done" && ["requirements", "design", "plan_approval"].includes(entry.id) ? { approved: true as const } : {}), ...(state === "attention" && failedHere && own(entry) && reason !== undefined ? { reason } : {}) });
  }
  return rows;
+}
+/** Which of "Where this task is" rows each of the five steps stands for (the step tabs and that list say the same thing, G1204-147). */
+const STEP_ROWS: Record<Exclude<Step, "merged" | "closed">, readonly string[]> = {
+ request: ["request"], spec: ["understand", "requirements", "design", "plan", "plan_check", "plan_approval"], build: ["build"], proof: ["check", "review"], pull_request: ["pull_request"],
+};
+/**
+ * The state of each step tab, read from the rows of "Where this task is" so the two never disagree: a step is done when every row it stands for is done, otherwise the most pressing state among them
+ * (needs attention, blocked, waiting, running). A step none of whose rows is listed is left out (the tab then reads its own state).
+ */
+export function stepStatesFromRows(rows: readonly TaskStepRow[]): Partial<Record<Exclude<Step, "merged" | "closed">, SectionState>> {
+ const out: Partial<Record<Exclude<Step, "merged" | "closed">, SectionState>> = {};
+ for (const [step, ids] of Object.entries(STEP_ROWS) as Array<[Exclude<Step, "merged" | "closed">, readonly string[]]>) {
+  const mine = rows.filter(entry => ids.includes(entry.id));
+  if (mine.length === 0) continue;
+  out[step] = mine.every(entry => entry.state === "done") ? "done" : (["attention", "blocked", "waiting", "current"] as const).find(state => mine.some(entry => entry.state === state)) ?? "todo";
+ }
+ return out;
 }
 /** The sections the served stage proves finished and clean (in the order of STEPS). */
 export function finishedSections(task: ReadTask | undefined, failed?: ReadonlySet<Step>): ReadonlyArray<(typeof STEPS)[number]> { return STEPS.filter(entry => sectionState(task, entry.step, failed) === "done"); }
@@ -528,6 +556,8 @@ export function requirementsWords(requirements: ReadProofRequirements): string {
 export const checksStillRunning = (rows: readonly ProofRowModel[]): boolean => rows.some(row => row.state === "running");
 
 // ---- Hooks ----
+/** `?version=N` for an earlier version of a document; the latest one when none is named. */
+const versionQuery = (version: number | undefined): string => (version === undefined ? "" : "?version=" + String(version));
 export function useWorkApi() {
  const host = useAppHost();
  return useMemo(() => {
@@ -541,9 +571,9 @@ export function useWorkApi() {
     try { return await api.get("/v1/app/involved", { parse: readTaskList }); }
     catch (failure) { if (failure instanceof ApiError && (failure.status === 404 || failure.status === 501)) return [];throw failure; }
    },
-   plan: (id: string) => api.get(taskPath(id) + "/documents/plan", { parse: readPlan }),
+   plan: (id: string, version?: number) => api.get(taskPath(id) + "/documents/plan" + versionQuery(version), { parse: readPlan }),
    /** One stored document of the task (`requirements`, `design` or `plan`): a Full task has its requirements before any plan exists, so a card for them reads this and not the plan. */
-   document: (id: string, name: "requirements" | "design" | "plan") => api.get(taskPath(id) + "/documents/" + name, { parse: readPlan }),
+   document: (id: string, name: "requirements" | "design" | "plan", version?: number) => api.get(taskPath(id) + "/documents/" + name + versionQuery(version), { parse: readPlan }),
    proof: (id: string) => api.get(taskPath(id) + "/evidence", { parse: readProofIndex }),
    events: (id: string) => api.get(taskPath(id) + "/events", { parse: readEvents }),
    comments: (id: string) => api.get(taskPath(id) + "/comments", { parse: readComments }),
@@ -585,7 +615,9 @@ export function useWorkTasks(enabled = true, identity?: SessionIdentity) {
 /** The tasks the person is involved in. Its own read, so a failure here never takes the person's own list with it. */
 export function useInvolvedTasks(enabled = true) { const api = useWorkApi();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }
 export function useTaskPlan(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id], retry: false, enabled: id !== undefined, queryFn: () => api.plan(id!) }); }
-export function useTaskDocument(id: string | undefined, name: "requirements" | "design" | "plan") { const api = useWorkApi();return useQuery({ queryKey: ["work", "document", name, id], retry: false, enabled: id !== undefined, queryFn: () => api.document(id!, name) }); }
+export function useTaskDocument(id: string | undefined, name: "requirements" | "design" | "plan", version?: number) { const api = useWorkApi();return useQuery({ queryKey: ["work", "document", name, id, ...(version === undefined ? [] : [version])], retry: false, enabled: id !== undefined, queryFn: () => api.document(id!, name, version) }); }
+/** An earlier version of the plan (the latest is `useTaskPlan`); it reads only once `version` is named. */
+export function useTaskPlanVersion(id: string | undefined, version: number | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id, version], retry: false, enabled: id !== undefined && version !== undefined, queryFn: () => api.plan(id!, version) }); }
 export function useTaskProof(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 export function useTaskComments(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!) }); }

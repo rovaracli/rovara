@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SESSION_ACTIVITY_POLL_MAX_MS, SESSION_ACTIVITY_POLL_MIN_MS, sessionActivityView, type ActivityEvent, type ActivityOperation, type SessionActivityItem } from "@agentx/contracts/web";
 import { ApiError } from "../../api/errors.js";
+import { firstAnswer, type FirstAnswer } from "../../api/first-answer.js";
 import { createSessionActivityApi, type ActivityPage } from "../../api/session-activity.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
@@ -10,7 +11,7 @@ import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
 import { isTechnicalNote, messageParts, plainNote, promptWords, plainAgentWords, stepWords, withoutRepeatedPlanNotes } from "./stream/rail-words.js";
 import { Stack, Text } from "@mantine/core";
-import { criticOperations, foldedText, TECHNICAL_DETAIL } from "./stream/critic-text.js";
+import { criticOperations, foldedText, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./stream/critic-text.js";
 import { StepStatusText } from "./SetupFailureNotice.js";
 import { steerLead, type SteerLookup } from "./stream/steer-lines.js";
 
@@ -57,10 +58,11 @@ export function nextWait(page: Pick<ActivityPage, "events" | "full">, wait: numb
 /** The shortest wait between two activity reads while the live connection is up (a notice then says when something new came in); without it the contract's own 1 s floor stands. */
 export const SESSION_ACTIVITY_LIVE_POLL_MIN_MS = 3_000;
 
-/** A read of the activity that has had no answer for this long is given up on (a stalled connection never answers, and the loop waits on each read): the panel says it is retrying and asks again, and the old read's answer, if it ever comes, is dropped. */
-export const ACTIVITY_READ_MAX_MS = 20_000;
+/** Once the panel has shown activity, a read of it with no answer for this long is asked again beside it (a stalled connection never answers, and the loop waits on each read): the panel says it is retrying, the old read is not cancelled, and whichever answers first is used. The first read is never given up on. */
+export const ACTIVITY_READ_MAX_MS = 60_000;
 const STUCK = Symbol("stuck");
-function readWithin<T>(read: Promise<T>, ms: number): Promise<T | typeof STUCK> {
+function readWithin<T>(read: Promise<T>, ms: number | undefined): Promise<T | typeof STUCK> {
+ if (ms === undefined) return read;
  return new Promise((resolve, reject) => {
   const timer = setTimeout(() => { resolve(STUCK); }, ms);
   read.then(value => { clearTimeout(timer);resolve(value); }, (error: unknown) => { clearTimeout(timer);reject(error instanceof Error ? error : new Error("Read failed")); });
@@ -104,7 +106,7 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
    <Long label="Arguments" text={item.args} />
    {item.result !== undefined && <Long label={item.status === "failed" ? "Error" : "Result"} text={item.result} />}
   </div></div>;
-  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label="Technical note" text={item.text} folded preview={false} />
+  default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label={TECHNICAL_NOTE} text={item.text} folded preview={false} />
    : <p className="rv-activity-text"><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></p>}</div>;
  }
 }
@@ -116,17 +118,21 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
 export function useSessionActivity(id: string, visible: boolean, live = false) {
  const host = useAppHost(), api = useMemo(() => createSessionActivityApi(host), [host]);
  const [state, setState] = useState<State>({ operations: [], events: [], active: true, load: "loading", trouble: "none" });
- const cursor = useRef<string | undefined>(undefined), [retry, setRetry] = useState(0), liveNow = useRef(live);
+ const cursor = useRef<string | undefined>(undefined), shown = useRef(false), [retry, setRetry] = useState(0), liveNow = useRef(live);
  useEffect(() => { liveNow.current = live; }, [live]);
  const ended = !state.active, stopped = state.load === "unavailable" || state.load === "hidden" || state.trouble === "stopped";
  useEffect(() => {
   if (!visible || ended || stopped) return;
-  let gone = false, timer: ReturnType<typeof setTimeout> | undefined, wait = SESSION_ACTIVITY_POLL_MIN_MS;
+  let gone = false, timer: ReturnType<typeof setTimeout> | undefined, wait = SESSION_ACTIVITY_POLL_MIN_MS, reads: FirstAnswer<ActivityPage> | undefined;
   const tick = async (): Promise<void> => {
    try {
-    const page = await readWithin(api.read(id, cursor.current), ACTIVITY_READ_MAX_MS);
+    // A read that is stuck is not cancelled: the next ask is added beside it and the first answer is used. Nothing is given up on before the first answer.
+    const ask = api.read(id, cursor.current);
+    if (reads === undefined) { const mine = firstAnswer(ask);reads = mine;const clear = () => { if (reads === mine) reads = undefined; };mine.promise.then(clear, clear); } else reads.add(ask);
+    const page = await readWithin(reads.promise, shown.current ? ACTIVITY_READ_MAX_MS : undefined);
     if (gone) return;
     if (page === STUCK) { setState(old => ({ ...old, trouble: "retrying" }));timer = setTimeout(() => { void tick(); }, SESSION_ACTIVITY_POLL_MAX_MS);return; }
+    shown.current = true;
     cursor.current = page.cursor ?? cursor.current;
     // A full page means more is waiting, so the panel reads on even when the session has ended.
     setState(old => ({ operations: page.operations.length > 0 ? page.operations : old.operations, events: keepEvents(old.events, page.events), active: page.active || page.full, load: "ready", trouble: "none" }));

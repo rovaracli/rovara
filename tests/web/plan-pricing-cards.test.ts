@@ -225,7 +225,7 @@ it("the task's runEstimateFromPlan makes the plan card say 'This plan' even when
 });
 it("without the field and without the words, the older whole-task Estimate line stays", () => {
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $2.80 · Limit set when you approve the plan");
+ expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $2.80 · Planning limit $3.90");
 });
 it("an older build with the words only still reads as the plan's price (the fallback)", () => {
  approvalOf("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { runEstimate: ESTIMATE });

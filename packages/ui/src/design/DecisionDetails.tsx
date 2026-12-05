@@ -11,6 +11,8 @@ import { VisibleText } from "./VisibleText.js";
 
 type DocumentName = "requirements" | "design" | "plan";
 const DOCUMENT_OF_KIND: Readonly<Record<string, DocumentName | undefined>> = { approve_requirements: "requirements", approve_design: "design", approve_plan: "plan" };
+/** Code counts "claims"; the drawer says "Requirements: 4" the way a person reads it (G1204-132). */
+export const requirementsLine = (line: string): string => line.replace(/^(Requirements): (\d+) claims?$/iu, (_all, label: string, count: string) => label + ": " + count);
 const DOCUMENT_WORDS: Record<DocumentName, { title: string; claims: string }> = {
  requirements: { title: "The requirements", claims: "What it must do" },
  design: { title: "The design", claims: "What it covers and how it works" },
@@ -58,7 +60,7 @@ export function DecisionDetailsBody({ decision }: { decision: ReadDecision }) {
   {chips.length > 0 && <Stack gap={2}><Text size="sm" fw={600}>Checks and evidence</Text>
    <List size="sm" spacing={2} aria-label="Checks and evidence">{chips.map((chip, index) => <List.Item key={index}><VisibleText text={chip.label + ": " + chip.value} /></List.Item>)}</List></Stack>}
   {groups.map((group, index) => <Stack key={index} gap={2} data-testid="decision-detail-group"><Text size="sm" fw={600}><VisibleText text={group.title} /></Text>
-   <List size="sm" spacing={2} aria-label={group.title}>{group.lines.map((line, at) => <List.Item key={at}><VisibleText text={line} /></List.Item>)}</List></Stack>)}
+   <List size="sm" spacing={2} aria-label={group.title}>{group.lines.map((line, at) => <List.Item key={at}><VisibleText text={requirementsLine(line)} /></List.Item>)}</List></Stack>)}
   {taskId === undefined && groups.length === 0 && chips.length === 0 && <Text size="sm" c="dimmed">Rovara has nothing more to show for this decision.</Text>}
  </Stack>;
 }

@@ -216,7 +216,7 @@ describe("G1204-11 What the agent is doing", () => {
   // The label alone: the prompt's own first line is not drawn beside it.
   for (const summary of log.querySelectorAll("details > summary")) expect(summary.textContent).not.toMatch(/information only|could not be read|^Show the plan as data \{|rovara-route/u);
   expect(log.textContent).not.toContain("Given to the agent");
-  expect(within(log).getAllByText("Technical detail").length).toBeGreaterThanOrEqual(2);
+  expect(within(log).getAllByText("Full text").length).toBeGreaterThanOrEqual(2);
   expect(within(log).getByText("Show the plan as data").closest("summary")!.textContent).toBe("Show the plan as data");
   // The raw text is still there for an engineer, folded.
   expect(log.querySelector('[data-kind="given"] details')).not.toBeNull();

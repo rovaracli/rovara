@@ -4,7 +4,7 @@
 // The page now starts a stuck read again, asks for cards every 10 s whatever the live connection says, and says "Reconnecting" when what it shows is old or the last ask failed.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -23,18 +23,20 @@ const fixture = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json
 const emptyView = { ...(fixture.views["approve_plan"] as object), cards: [], total: 0, details: {}, digests: {} };
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 const never = () => new Promise<never>(() => undefined);
+const APPROVE_PATH = "/v1/app/decisions/approve_plan/plan1/approve";
 const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } };
 const line = (n: number, text: string) => ({ eventId: "evt_" + String(n).padStart(24, "a"), at: "2026-12-04T23:36:" + String(10 + n).padStart(2, "0") + ".000Z", type: "status", codeKind: "progress", text });
 
 /** Every read of `path` is the n-th (counting from 1): `hang(path, n)` never answers it, `fail(path, n)` answers 503. Time is the test's: each read takes a second. */
-type Script = { /** The server offers no live updates: its token route answers 404 (as it does on beta). */ off?: boolean; cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
+type Script = { /** The server offers no live updates: its token route answers 404 (as it does on beta). */ off?: boolean; cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; /** How long an answer takes, in ms (default 1000). */ delay?: (path: string, n: number, seconds: number) => number; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
 function open(script: Script) {
  vi.useFakeTimers();
+ let decided = false;
  const began = Date.now(), counts: Record<string, number> = {}, seconds = () => (Date.now() - began) / 1000;
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!, n = counts[path] = (counts[path] ?? 0) + 1;
   if (script.hang?.(path, n, seconds()) === true) return never();
-  await wait(1000);
+  await wait(script.delay?.(path, n, seconds()) ?? 1000);
   if (script.fail?.(path, n, seconds()) === true) return down;
   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
@@ -42,7 +44,8 @@ function open(script: Script) {
   if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (path.endsWith("/events")) return { status: 200, body: { events: script.lines?.(seconds()) ?? [] } };
   if (path.endsWith("/documents/plan")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "No plan" } } };
-  if (path === "/v1/app/decisions") return { status: 200, body: script.cardAt !== undefined && seconds() >= script.cardAt ? fixture.views["approve_plan"] : emptyView };
+  if (path === APPROVE_PATH && r.method === "POST") { decided = true;return { status: 200, body: { cardId: "approve_plan:plan1", outcome: "approved", remainingTabs: [] } }; }
+  if (path === "/v1/app/decisions") return { status: 200, body: !decided && script.cardAt !== undefined && seconds() >= script.cardAt ? fixture.views["approve_plan"] : emptyView };
   return { status: 200, body: { session: workspaceFixture({ status: "running", ...(script.title === undefined ? {} : { title: script.title(seconds()) }) }) } };
  });
  if (script.off === true) f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
@@ -99,24 +102,28 @@ it("new activity shows within 15 s, with the live connection up and silent", asy
 }, 60_000);
 
 it("a read of cards that never answers does not hold the page: the card still shows", async () => {
- // The second read of the cards (the first poll) never answers; the card appears at 25 s.
+ // The second read of the cards (the first poll) never answers; the card appears at 25 s. A refresh with cards on screen is asked again once it has been stuck for 60 s.
  const page = open({ cardAt: 25, hang: (path, n) => path === "/v1/app/decisions" && n === 2 });
  try {
-  expect(await page.until(approve, 90)).toBeDefined();
+  expect(await page.until(approve, 150)).toBeDefined();
  } finally { page.close(); }
-}, 60_000);
+}, 120_000);
 
 it("a read of the lines that never answers does not hold the page: new activity still shows", async () => {
  const page = open({ lines: seconds => (seconds < 25 ? [line(1, "Writing the first part")] : [line(1, "Writing the first part"), line(2, "Writing the second part")]), hang: (path, n) => path.endsWith("/events") && n === 3 });
  try {
-  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 90)).toBeDefined();
+  expect(await page.until(() => screen.queryByText("Writing the second part") !== null, 150)).toBeDefined();
  } finally { page.close(); }
 }, 60_000);
 
 it("a read of the task that never answers does not hold the page: the task's new title still shows", async () => {
  const page = open({ title: seconds => (seconds < 25 ? "Fix the refund job" : "Fix the refund job and its retries"), hang: (path, n) => path === "/v1/app/sessions/" + SESSION_FIXTURE_ID && n === 2 });
  try {
-  expect(await page.until(() => screen.queryAllByText("Fix the refund job and its retries").length > 0, 120)).toBeDefined();
+  // While the stuck read is out, what was read before stays on screen.
+  await page.until(() => page.seconds() >= 40, 60);
+  expect(screen.queryAllByText("Fix the refund job").length).toBeGreaterThan(0);
+  expect(screen.queryByTestId("session-loading")).toBeNull();
+  expect(await page.until(() => screen.queryAllByText("Fix the refund job and its retries").length > 0, 150)).toBeDefined();
  } finally { page.close(); }
 }, 60_000);
 
@@ -136,5 +143,79 @@ it("says it is reconnecting when asks for new lines keep failing after lines wer
   await page.until(() => screen.queryByText("Writing the first part") !== null, 20);
   expect(await page.until(reconnecting, 40)).toBeDefined();
   expect(screen.queryByText("Writing the first part")).not.toBeNull();
+ } finally { page.close(); }
+}, 60_000);
+
+const SESSION_PATH = "/v1/app/sessions/" + SESSION_FIXTURE_ID;
+const loading = () => screen.queryByTestId("session-loading") !== null;
+
+it("a task read that takes 25 s still renders the page, and says it is slow after 8 s", async () => {
+ const page = open({ delay: path => (path === SESSION_PATH ? 25_000 : 1000) });
+ try {
+  expect(await page.until(() => screen.queryByTestId("session-loading-slow") !== null, 12)).toBeDefined();
+  expect(screen.queryByText("Still loading. This task is taking longer than usual to read.")).not.toBeNull();
+  expect(await page.until(() => screen.queryByTestId("session-dock") !== null, 60)).toBeDefined();
+  expect(loading()).toBe(false);
+  expect(screen.queryByTestId("session-loading-slow")).toBeNull();
+ } finally { page.close(); }
+}, 90_000);
+
+it("a first task read that never gets an answer within a minute is not restarted: its answer still renders the page", async () => {
+ const page = open({ delay: path => (path === SESSION_PATH ? 90_000 : 1000) });
+ try {
+  expect(await page.until(() => screen.queryByTestId("session-dock") !== null, 150)).toBeDefined();
+  expect(page.f.request.mock.calls.filter(call => String((call[0] as { path: string }).path).split("?", 1)[0] === SESSION_PATH).length).toBe(1);
+ } finally { page.close(); }
+}, 120_000);
+
+it("a card waiting for the task shows although the task's own read takes 30 s and its status is old", async () => {
+ // The first task read is quick (status running); every later one takes 30 s. The card appears at 25 s.
+ const page = open({ cardAt: 25, delay: (path, n) => (path === SESSION_PATH && n > 1 ? 30_000 : 1000) });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  expect(approve()).toBe(false);
+  expect(await page.until(approve, 60)).toBeDefined();
+  expect(page.seconds()).toBeLessThan(45);
+  // When the task's own read catches up there is still one card, not two.
+  await page.until(() => false, 40);
+  expect(screen.queryAllByRole("button", { name: "Approve" }).length).toBe(1);
+ } finally { page.close(); }
+}, 90_000);
+
+const decisionReads = (page: ReturnType<typeof open>) => page.f.request.mock.calls.filter(call => String((call[0] as { path: string }).path).split("?", 1)[0] === "/v1/app/decisions").length;
+
+it("a card shows from the cards alone, and Approve works, when the task's read took 30 s and then failed (its status stays old)", async () => {
+ // The first task read is quick (status running); the second takes 30 s and fails (and so do the retries), so the page keeps the old task on screen with no good read of it. The card appears at 70 s, long after the task read went into error.
+ const page = open({ cardAt: 70, delay: (path, n) => (path === SESSION_PATH && n === 2 ? 30_000 : 1000), fail: (path, n) => path === SESSION_PATH && n >= 2 });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  expect(approve()).toBe(false);
+  expect(await page.until(approve, 120)).toBeDefined();
+  expect(screen.queryAllByRole("button", { name: "Approve" }).length).toBe(1);
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  expect(await page.until(() => page.f.request.mock.calls.some(call => (call[0] as { method: string; path: string }).method === "POST" && (call[0] as { path: string }).path === APPROVE_PATH), 10)).toBeDefined();
+  expect(await page.until(() => !approve(), 30)).toBeDefined();
+ } finally { page.close(); }
+}, 150_000);
+
+it("a read of cards stuck past 60 s is asked again without emptying the dock: the card stays, with few requests", async () => {
+ // The card is there from the first read; the second read of the cards never answers and is cancelled and read again at 60 s.
+ const page = open({ cardAt: 0, hang: (path, n) => path === "/v1/app/decisions" && n === 2 });
+ try {
+  expect(await page.until(approve, 20)).toBeDefined();
+  for (let second = 0; second < 110; second++) { await page.until(() => false, 1);expect(approve()).toBe(true); }
+  expect(screen.queryAllByRole("button", { name: "Approve" }).length).toBe(1);
+  // One read at the start, the stuck one, and one restart; later polls every 10 s: no storm.
+  expect(decisionReads(page)).toBeLessThanOrEqual(2 + Math.ceil(130 / 10));
+ } finally { page.close(); }
+}, 150_000);
+
+it("a fast load never shows the slow-load note", async () => {
+ const page = open({});
+ try {
+  let seen = false;
+  for (let second = 0; second < 20; second++) { await page.until(() => false, 1);if (screen.queryByTestId("session-loading-slow") !== null) seen = true; }
+  expect(screen.queryByTestId("session-dock")).not.toBeNull();
+  expect(seen).toBe(false);
  } finally { page.close(); }
 }, 60_000);

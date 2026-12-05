@@ -15,7 +15,7 @@ import { DecisionCard, EVIDENCE_NOT_RECORDED_WORDS, type DecisionCardActions } f
 import { DecisionProblems } from "../../packages/ui/src/design/DecisionProblems.js";
 import { planCheckPointsOf, planCheckPointWords } from "../../packages/ui/src/design/plan-check-points.js";
 import { ApprovalContext, claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
-import { costLine, LIMIT_WHEN_APPROVED_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
+import { costLine } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
 import { plainEventText, shownParts, supersededStepLines, toolSummary, withoutPlanFence } from "../../packages/ui/src/screens/session/stream/rail-words.js";
@@ -95,11 +95,11 @@ it("G1203-23 reads the plan check's points tolerantly and renders none until Cod
  some.unmount();
 });
 
-it("G1203-27 does not show the task maximum as a limit before the plan is approved", () => {
+it("G1203-27 (1204U: planning limit) names the number as the planning limit before the plan is approved, never as the limit", () => {
  const estimate = { lowUsd: 1, highUsd: 3, runLimitUsd: 50 };
  expect(costLine(undefined, estimate)).toContain("limit $50.00");
- expect(costLine(undefined, estimate, false)).toContain(LIMIT_WHEN_APPROVED_WORDS);
- expect(costLine(undefined, estimate, false)).not.toContain("$50.00");
+ expect(costLine(undefined, estimate, false)).toContain("planning limit $50.00");
+ expect(costLine(undefined, estimate, false)).not.toMatch(/(^|[^g] )limit \$50/u);
  expect(planApproved({ card: { kind: "approve_requirements" } } as never)).toBe(false);
  expect(planApproved({ card: { kind: "approve_plan" } } as never)).toBe(false);
  expect(planApproved({ card: { kind: "merge" } } as never)).toBe(true);

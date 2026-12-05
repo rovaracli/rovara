@@ -274,6 +274,35 @@ function citedCode(claims: unknown, found: string[] = []): string[] | undefined 
   return found.length === 0 ? undefined : found;
 }
 
+
+const CHECKS_SHOWN = 20, STEPS_SHOWN = 8;
+/**
+ * The checks the plan says it will run, as Code's plan summary words them (`summary.checks`: what each does, which claims it proves, what it should do on the unchanged code). A claim is named "claim 2";
+ * anything else it proves ("Not changing 1") is kept as the words Code used. Only text is passed on, never a command's arguments or folder.
+ */
+function plannedChecks(value: unknown): Array<Record<string, unknown>> | undefined {
+  const found = list(value, CHECKS_SHOWN).filter(isRecord).flatMap((check) => {
+    const label = text(check["label"], 300);
+    if (label === undefined) return [];
+    const proves = list(check["proves"], 20).flatMap((item) => { const words = text(item, 80); return words === undefined ? [] : [words]; });
+    const claims = proves.flatMap((words) => { const id = /^claim (.+)$/u.exec(words)?.[1]; return id !== undefined && planId(id) !== undefined ? [id] : []; });
+    return [some({
+      id: text(check["checkId"], 80), label, does: builtinWords(check), direction: text(check["direction"], 200), builtin: bool(check["builtin"]),
+      claims: claims.length === 0 ? undefined : claims, other: ((rest) => (rest.length === 0 ? undefined : rest))(proves.filter((words) => !/^claim (.+)$/u.test(words))),
+    })];
+  });
+  return found.length === 0 ? undefined : found;
+}
+/** What a check does, in Code's words; a built-in file check (Code wrote its script) says only that it checks the file, never the script. */
+function builtinWords(check: Record<string, unknown>): string | undefined {
+  return check["builtin"] === true ? text(check["does"], 200)?.replace(/\bsh -c\b.*$/su, "").trim() || undefined : text(check["does"], 200);
+}
+/** The plan's ordered work breakdown, one title and short description each. */
+function plannedSteps(value: unknown): Array<Record<string, unknown>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const found = list(value["items"], STEPS_SHOWN).filter(isRecord).flatMap((item) => { const title = text(item["title"], 120); return title === undefined ? [] : [some({ title, description: text(item["description"], 400) })]; });
+  return found.length === 0 ? undefined : found;
+}
 /**
  * The plan as the spec screen draws it, from Code's answer to `GET /v1/dev/tasks/{t}/plan` (PLANFULLDOC, `aws/task-plan-document.ts`): `{ plan: { taskId, document, version, sha256, approved,
  * current, versions, content, summary } }`. The headline is the plan's title; the checks are the summary's check labels; the requirements are the plan's claims (sub-claims as criteria); the
@@ -289,9 +318,14 @@ export function workPlan(raw: unknown): Record<string, unknown> {
   for (const one of read ?? []) for (const [claim, criterion] of one.under) if (!criterionOf.has(claim)) criterionOf.set(claim, criterion);
   const summary = isRecord(plan["summary"]) ? plan["summary"] : undefined;
   const checks = summary === undefined ? undefined : list(summary["checks"], 20).filter(isRecord).flatMap((check) => { const label = text(check["label"], 300); return label === undefined ? [] : [label]; });
+  const versions = list(plan["versions"], 50).flatMap((version) => (typeof version === "number" && Number.isInteger(version) && version > 0 ? [version] : []));
   return some({
     taskId: text(plan["taskId"], 80), document: text(plan["document"], 40), version: num(plan["version"]), approved: bool(plan["approved"]), current: bool(plan["current"]),
     summary: content === undefined && summary === undefined ? undefined : some({ headline: content === undefined ? undefined : text(content["title"], 300), checks: checks ?? [] }),
+    // The versions of this document Code keeps (so the panel can offer v1 beside v2), the checks the plan will run in Code's own plain words with the claims each proves, and the plan's ordered steps.
+    versions: versions.length === 0 ? undefined : versions,
+    checkPlan: summary === undefined ? undefined : plannedChecks(summary["checks"]),
+    steps: content === undefined ? undefined : plannedSteps(content["workBreakdown"]),
     requirements,
     // What the plan says it leaves alone ("Not changing"), one sentence each, so the plan panels can show it beside the claims.
     notChanging: ((items) => (items.length === 0 ? undefined : items))(content === undefined ? [] : list(content["notChanging"], 20).flatMap((item) => { const words = text(item, 300); return words === undefined ? [] : [words]; })),

@@ -2,7 +2,7 @@
 // Start box and task header (web, 1203): the task header never shows the money held at the start as the limit, says "$0.00 so far" before anything is spent,
 // and a Full task still planning says its limit is set after planning.
 import { expect, it } from "vitest";
-import { costLine, LIMIT_AFTER_PLANNING_WORDS, NOTHING_SPENT_WORDS, SPEND_UPDATING_WORDS, stillPlanning } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
+import { costLine, NOTHING_SPENT_WORDS, SPEND_UPDATING_WORDS, stillPlanning } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 
 const unmeasured = { version: 1, taskId: "t", currency: "USD", revision: 0, asOf: "2026-12-03T10:00:00.000Z", state: "unavailable", finality: "unavailable", terminal: false,
  spentMicros: { state: "unavailable", reason: "not_measured" }, stop: { taskMaximumMicros: { state: "available", value: 10_000 } }, unpricedCalls: { state: "unavailable", reason: "not_measured" }, coverage: { awaitingUsageCalls: 0 } } as never;
@@ -18,11 +18,10 @@ it("G1203-47 says $0.00 so far only for a spend Code proved to be zero; a spend 
  expect(costLine(unreadable, undefined)).toBe("Cost unavailable · limit $0.01");
 });
 
-it("G1203-47 never shows a number as the limit while a Full task is still planning", () => {
+it("G1203-47 (1204U: planning limit) calls the number the planning limit while a Full task is still planning", () => {
  const line = costLine(unmeasured, undefined, true, true);
- expect(line).toBe(SPEND_UPDATING_WORDS + " · " + LIMIT_AFTER_PLANNING_WORDS);
- expect(line).not.toContain("$0.01");
- expect(costLine(unmeasured, { lowUsd: 0.5, highUsd: 0.72, runLimitUsd: 0.01 }, true, true)).not.toMatch(/limit \$|\$0\.01/);
+ expect(line).toBe(SPEND_UPDATING_WORDS + " · planning limit $0.01");
+ expect(costLine(unmeasured, { lowUsd: 0.5, highUsd: 0.72, runLimitUsd: 0.01 }, true, true)).toContain("planning limit $0.01");
  // Once planning is over the server's own limit is shown, exactly.
  expect(costLine(unmeasured, undefined, true, false)).toContain("limit $0.01");
 });

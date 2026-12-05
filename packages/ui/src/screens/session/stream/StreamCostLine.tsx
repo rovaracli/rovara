@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Text } from "@mantine/core";
+import { useAppHost } from "../../../host.js";
 import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
 
 /** The task's own estimate, as the plan carried it (dollars). */
@@ -24,11 +26,14 @@ export function estimateRange(estimate: CostEstimate | undefined): string | unde
  * The one cost line on the task page: what the task has spent so far (the words every task screen uses), its limit, and the estimate Rovara gave when the plan was approved.
  * Only facts Rovara served are told; a part that was not served is left out. Undefined when nothing was served.
  */
-export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true, planning = false, limitStopped = false): string | undefined {
+export function costLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, planApproved = true, planning = false, limitStopped = false, limits: { /** The limit the task held while it planned, remembered from before the plan was approved. */ planningLimit?: string | undefined; /** A Quick task has no plan to approve: its limit is the one limit. */ quick?: boolean | undefined } = {}): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (money === undefined && limit === undefined && range === undefined) return undefined;
- // While a Full task is still planning, the number Rovara holds is not the limit the task will work under, so the line says when the limit is set and never shows that number.
- const limitPart = planning ? LIMIT_AFTER_PLANNING_WORDS : limit === undefined ? undefined : planApproved ? "limit " + limit : LIMIT_WHEN_APPROVED_WORDS;
+ // One limit line (G1204-123 to 143): before the plan is approved the number Rovara holds is the PLANNING limit and says so; after approval it is the limit, and says when it rose and from what.
+ const beforeApproval = planning || !planApproved, planningLimit = limits.planningLimit;
+ const limitPart = limit === undefined ? (beforeApproval ? LIMIT_AFTER_PLANNING_WORDS : undefined)
+  : beforeApproval ? (limits.quick === true ? "limit " + limit : "planning limit " + limit)
+  : "limit " + limit + (planningLimit !== undefined && planningLimit !== limit ? " (raised from " + planningLimit + " when you approved the plan)" : "");
  const parts = [limitStopped ? aboutSpentWords(spentWords_(money)) : spentWords_(money), ...(limitPart === undefined ? [] : [limitPart])];
  // "Cost updating…" and "Cost unavailable" already begin with the word, so the label is not put before them.
  const lead = /^cost\b/iu.test(parts[0]!) ? "" : "Cost: ";
@@ -61,10 +66,10 @@ const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefi
  return limitMicros !== undefined ? limitWords(limitMicros) : estimate?.runLimitUsd !== undefined && !Number.isNaN(microsOfUsd(estimate.runLimitUsd)) ? limitWords(microsOfUsd(estimate.runLimitUsd)) : undefined;
 };
 /** What an approval card says about cost, so the person sees it where they decide: "Estimate: usually about $1.00, up to $3.00 · limit $6.00". Only what was served; undefined when neither is. */
-export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined {
+export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, quick = false): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (limit === undefined && range === undefined) return undefined;
- return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : LIMIT_WHEN_APPROVED_WORDS].filter(part => part !== undefined).join(" · ");
+ return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : quick ? "Limit " + limit : "Planning limit " + limit].filter(part => part !== undefined).join(" · ");
 }
 
 /**
@@ -88,9 +93,26 @@ export function planPricedCostLines(estimate: CostEstimate | undefined, served: 
  ];
 }
 
+/**
+ * G1204-138: a task that has cost more than the top of its estimate says so in one line (and, when it can, that it is still inside its limit). Nothing when no estimate or spend was served, or the spend is inside the estimate.
+ */
+export function overEstimateNote(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined {
+ if (money === undefined || estimate?.highUsd === undefined) return undefined;
+ const spent = taskMoneyValue(money.spentMicros), high = microsOfUsd(estimate.highUsd);
+ if (spent === undefined || Number.isNaN(high) || spent <= high) return undefined;
+ const limit = limitOf(money, estimate), limitMicros = taskMoneyValue(money.stop.taskMaximumMicros) ?? (estimate.runLimitUsd === undefined ? undefined : microsOfUsd(estimate.runLimitUsd));
+ return "This task has cost more than its estimate of up to " + estimateWords(high, high).replace(/^about /u, "") + "." + (limit !== undefined && limitMicros !== undefined && !Number.isNaN(limitMicros) && spent <= limitMicros ? " It is still inside its limit of " + limit + "." : "");
+}
+const planningLimitKey = (sessionId: string): string => "rovara:planning-limit:" + sessionId;
+
 /** The cost line under the task's title: small and quiet, so it is there without competing with the agent's work. */
-export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false, limitStopped = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** A spending limit stopped the task: the spend is told as "about". */ limitStopped?: boolean; /** False while a plan, requirements or design card still waits: the limit is then said to be set when the plan is approved. */ planApproved?: boolean; /** A Full task still planning: its limit is said to be set after planning. */ planning?: boolean; /** The task waits in its person's line (Code 1.21): it holds no workspace and has spent nothing, so the line says that instead of a spend Code has not measured. */ waiting?: boolean }) {
+export function StreamCostLine({ money, estimate, planApproved = true, planning = false, waiting = false, limitStopped = false, sessionId, quick = false }: { money: TaskMoneyV1 | undefined; estimate: CostEstimate | undefined; /** A spending limit stopped the task: the spend is told as "about". */ limitStopped?: boolean; /** False while a plan, requirements or design card still waits: the limit is then the planning limit. */ planApproved?: boolean; /** The task is a Full one that is still planning. */ planning?: boolean; waiting?: boolean; /** The session, so the planning limit seen before approval can be named after it (this browser remembers it). */ sessionId?: string | undefined; quick?: boolean }) {
+ const host = useAppHost(), limit = limitOf(money, estimate), beforeApproval = planning || !planApproved;
+ // The planning limit is remembered from before the plan was approved, so the line can say it rose.
+ useEffect(() => { if (sessionId === undefined || !beforeApproval || quick || limit === undefined) return; try { host.storage.set(planningLimitKey(sessionId), limit); } catch { /* the line then says only the limit */ } }, [host, sessionId, beforeApproval, quick, limit]);
+ let planningLimit: string | undefined;
+ if (sessionId !== undefined && !beforeApproval) try { planningLimit = host.storage.get(planningLimitKey(sessionId)) || undefined; } catch { planningLimit = undefined; }
  // A task that waits in line says "nothing is spent while it waits" in its own card, so the cost line is not said a second time.
- const line = waiting ? undefined : costLine(money, estimate, planApproved, planning, limitStopped);
- return line === undefined ? null : <Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>;
+ const line = waiting ? undefined : costLine(money, estimate, planApproved, planning, limitStopped, { planningLimit, quick }), over = waiting ? undefined : overEstimateNote(money, estimate);
+ return line === undefined ? null : <><Text size="xs" c="dimmed" data-testid="session-cost-line">{line}</Text>{over !== undefined && <Text size="xs" c="dimmed" data-testid="session-over-estimate">{over}</Text>}</>;
 }

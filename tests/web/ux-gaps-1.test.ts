@@ -67,7 +67,7 @@ describe("the agent's activity in plain words", () => {
     expect(message.container.querySelector("details")).toBeNull();
     message.unmount();
     const note = renderUi(h(StreamActivityItem, { item: { kind: "note", operationId: "o", sequence: 2, at: AT, text: "skipped the context file of the-app: no usable base commit" } }));
-    expect(note.container.querySelector("summary")!.textContent).toBe("Technical note");
+    expect(note.container.querySelector("summary")!.textContent).toBe("What Rovara could read of the project");
     expect(note.container.querySelector("details")!.open).toBe(false);
     note.unmount();
   });

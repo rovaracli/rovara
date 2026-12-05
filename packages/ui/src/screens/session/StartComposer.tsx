@@ -324,6 +324,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
  </Stack>;
  return page
-  ? <Flex align="center" justify="center" mih="calc(100dvh - var(--rv-shell-header, 0px) - 2 * var(--mantine-spacing-xl))"><Stack w="100%" maw={640}>{form}</Stack></Flex>
+  ? <Flex align="flex-start" justify="center" pt="max(16px, 14dvh)" mih="calc(100dvh - var(--rv-shell-header, 0px) - 2 * var(--mantine-spacing-xl))"><Stack w="100%" maw={640}>{form}</Stack></Flex>
   : <Paper withBorder component="section" p="lg" bg="var(--rv-bg-raised)">{form}</Paper>;
 }

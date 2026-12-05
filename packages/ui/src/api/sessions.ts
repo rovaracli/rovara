@@ -1,3 +1,4 @@
+import { firstAnswer, type FirstAnswer } from "./first-answer.js";
 import { quietRetryDelay, quietRetry, sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, isLatestSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, hasAcceptedSessionRead, useSessionIdentity } from "./session-safety.js";
 import { mergeTaskMoney, PendingConfirmationReaderSchema, PendingAdminApprovalReaderSchema } from "@agentx/contracts/web";
 import { useEffect, useMemo } from "react";
@@ -55,9 +56,12 @@ export function createSessionApi(host: AppHost) {
  };
 }
 /** Task-page reads add their identity/fence without changing Merge's independent reader. */
-const sharedReads = new WeakMap<AppHost, Map<string, { issue: number; at: number; promise: Promise<ReadSession> }>>();
-/** A read in flight for longer than this is not joined: it may never answer (a stalled connection), and joining it would hold every later read of the task with it. */
-export const SHARED_READ_MAX_MS = 10_000;
+const sharedReads = new WeakMap<AppHost, Map<string, { issue: number; at: number; reads: FirstAnswer<ReadSession> }>>();
+/**
+ * Once a read of the task has been accepted on the page, a refresh in flight for longer than this is asked again beside it (a stalled connection may never answer); the old ask is not cancelled and
+ * whichever answers first is used. Before any read was accepted nothing is restarted: the first load is allowed to finish, however slow.
+ */
+export const SHARED_READ_MAX_MS = 60_000;
 export function createTaskSessionApi(host: AppHost) {
  const api = createApiClient(sessionWriteHost(host));
  return { ...createSessionApi(host),
@@ -69,17 +73,19 @@ export function createTaskSessionApi(host: AppHost) {
   const identity = await readSessionIdentity(host), scope = sessionScope(identity, id);
   let reads = sharedReads.get(host);if (reads === undefined) { reads = new Map();sharedReads.set(host, reads); }
   const inflight = reads.get(scope);
-  if (share && inflight !== undefined && Date.now() - inflight.at < SHARED_READ_MAX_MS && isLatestSessionRead(host, scope, inflight.issue)) return inflight.promise;
-  const issue = beginSessionRead(host, scope);
-  const promise = (async (): Promise<ReadSession> => {
+  const attempt = (issue: number): Promise<ReadSession> => (async () => {
    try {
     const value = (await api.get(sessionPath(id), TolerantSessionResponse, { "x-agentx-task-view": "2" }, { retry: "never" })).session;
     assertSessionIdentity(host, identity);finishSessionRead(host, scope, issue);bindSessionRead(host, identity, id, value);return value;
    } catch (error) { finishSessionRead(host, scope, issue, error);throw error; }
   })();
-  const entry = { issue, at: Date.now(), promise }, clear = () => { if (reads.get(scope) === entry) reads.delete(scope); };
-  reads.set(scope, entry);promise.then(clear, clear);
-  return promise;
+  if (share && inflight !== undefined && isLatestSessionRead(host, scope, inflight.issue)) {
+   if (!hasAcceptedSessionRead(host, identity, id) || Date.now() - inflight.at < SHARED_READ_MAX_MS) return inflight.reads.promise;
+   inflight.at = Date.now();inflight.reads.add(attempt(inflight.issue));return inflight.reads.promise;
+  }
+  const issue = beginSessionRead(host, scope), entry = { issue, at: Date.now(), reads: firstAnswer(attempt(issue)) }, clear = () => { if (reads.get(scope) === entry) reads.delete(scope); };
+  reads.set(scope, entry);entry.reads.promise.then(clear, clear);
+  return entry.reads.promise;
  },
  };
 }
