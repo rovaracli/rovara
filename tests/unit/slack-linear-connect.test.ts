@@ -539,6 +539,21 @@ describe("the company's Slack workspace and disconnect", () => {
     expect((await w.api(nova, "GET", "/slack")).body).toEqual({ error: { code: "RUNTIME_UNAVAILABLE", message: SLACK_WORDS.readUnavailable } });
   });
 
+  // 1205: Code's optional `reapprove` line (a connected workspace that has not approved the permissions Rovara asks for now) reaches the app as the one flag `needsReapproval`; Code's sentence does not.
+  it("passes Code's re-approve line on as the flag needsReapproval (never the sentence), only while connected, and an older Code without it changes nothing", async () => {
+    const w = world();
+    const nova = await w.signIn(NOVA);
+    w.slackOf.set(A, { teamId: "TNOVA1", teamName: "Acme" });
+    const code = (extra: Record<string, unknown>) => w.overrides.set("GET /v1/dev/company/slack", () => respond(200, { workspace: { teamId: "TNOVA1", teamName: "Acme", state: "connected", connectedAt: new Date(START).toISOString(), connectedBy: { kind: "person", name: "nova" }, ...extra } }));
+    code({ reapprove: "This Slack workspace needs to approve Rovara again.", scopes: ["chat:write"] });
+    const answer = await w.api(nova, "GET", "/slack");
+    expect(answer.body).toEqual({ workspace: { teamName: "Acme", state: "connected", needsReapproval: true, connectedAt: new Date(START).toISOString(), connectedBy: { kind: "person", name: "nova" } } });
+    expect(JSON.stringify(answer.body)).not.toContain("approve Rovara again");
+    for (const reapprove of ["", 7, null, true]) { code({ reapprove }); expect(JSON.stringify((await w.api(nova, "GET", "/slack")).body)).not.toContain("needsReapproval"); }
+    code({ state: "disconnected", reapprove: "x" });
+    expect(JSON.stringify((await w.api(nova, "GET", "/slack")).body)).not.toContain("needsReapproval");
+  });
+
   it("disconnect: an owner only (no step-up since owner DEC 254zzz73); a member and an admin are refused before Code is asked; another company's owner never reaches A's", async () => {
     const w = world();
     w.slackOf.set(A, { teamId: "TNOVA1", teamName: "Acme" });
@@ -777,6 +792,19 @@ describe("Connect Linear: start and callback", () => {
 });
 
 describe("the company's Linear connection, disconnect, and a project's team", () => {
+  it("passes Code's re-approve line on as the flag needsReapproval (never the sentence), only for a connected Linear", async () => {
+    const w = world();
+    const nova = await w.signIn(NOVA);
+    const code = (extra: Record<string, unknown>) => w.overrides.set("GET /v1/dev/company/linear", () => respond(200, { status: "connected", statusAt: new Date(START).toISOString(), workspace: { id: "lin-a", name: "Acme Linear", urlKey: "acme" }, connectedAt: new Date(START).toISOString(), connectedBy: { personId: "p".repeat(64), name: "nova" }, ...extra }));
+    code({ reapprove: "Rovara now asks Linear for permissions this workspace has not approved." });
+    const answer = await w.api(nova, "GET", "/linear");
+    expect(answer.body).toEqual({ status: "connected", needsReapproval: true, workspace: { name: "Acme Linear", urlKey: "acme" }, connectedAt: new Date(START).toISOString(), connectedBy: { name: "nova" } });
+    expect(JSON.stringify(answer.body)).not.toContain("not approved");
+    code({});
+    expect(JSON.stringify((await w.api(nova, "GET", "/linear")).body)).not.toContain("needsReapproval");
+    code({ status: "needs_reconnect", reapprove: "x" });
+    expect(JSON.stringify((await w.api(nova, "GET", "/linear")).body)).not.toContain("needsReapproval");
+  });
   it("answers each company only its own connection, without ids or tokens", async () => {
     const w = world();
     const nova = await w.signIn(NOVA), bob = await w.signIn(BOB);

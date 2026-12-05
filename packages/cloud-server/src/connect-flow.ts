@@ -155,6 +155,14 @@ export function displayName(value: unknown, max = 200): string | undefined {
   return typeof value === "string" && value.length > 0 && Array.from(value).length <= max && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
 }
 
+/**
+ * Code's optional `reapprove` line (a connected Slack workspace or Linear connection that has not approved the permissions Rovara asks for now) as the one flag Cloud keeps: `needsReapproval: true`.
+ * Code's sentence is not passed on (the app writes its own words). Absent from an older Code, and for anything that is not a non-empty string, so a Code without it changes nothing.
+ */
+export function reapproveOf(row: Record<string, unknown>): { needsReapproval?: true } {
+  return typeof row.reapprove === "string" && row.reapprove.length > 0 ? { needsReapproval: true } : {};
+}
+
 export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 // ---- Shared by the Slack and Linear routes ------------------------------------------------------------------------------------------------------------------

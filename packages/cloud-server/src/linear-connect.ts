@@ -16,7 +16,7 @@
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
-  oneValue, companyOwnerOnly, startBody, type ConnectAnswer,
+  oneValue, companyOwnerOnly, reapproveOf, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import type { LinearLink } from "./linear-link.js";
 import { engineRefusal } from "./engine-text.js";
@@ -194,7 +194,7 @@ export function createLinearConnect(deps: LinearConnectDeps) {
         const workspace = workspaceOf(answer.workspace);
         if (workspace === undefined || typeof answer.connectedAt !== "string" || !Number.isFinite(Date.parse(answer.connectedAt)) || !isObject(answer.connectedBy)) return failed;
         const name = displayName(answer.connectedBy.name);
-        return { status: 200, body: { status: answer.status, workspace, connectedAt: answer.connectedAt, connectedBy: name === undefined ? {} : { name } } };
+        return { status: 200, body: { status: answer.status, ...(answer.status === "connected" ? reapproveOf(answer) : {}), workspace, connectedAt: answer.connectedAt, connectedBy: name === undefined ? {} : { name } } };
       });
     },
 

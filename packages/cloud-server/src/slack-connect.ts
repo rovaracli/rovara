@@ -18,7 +18,7 @@
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
   CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
-  oneValue, companyOwnerOnly, startBody, type ConnectAnswer,
+  oneValue, reapproveOf, companyOwnerOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import { engineRefusal } from "./engine-text.js";
 import type { CodeSession, SessionStore } from "./sessions.js";
@@ -270,7 +270,7 @@ export function createSlackConnect(deps: SlackConnectDeps) {
         if (workspace === undefined || !isObject(row) || (row.state !== "connected" && row.state !== "disconnected") || typeof row.connectedAt !== "string" || !Number.isFinite(Date.parse(row.connectedAt)) || !isObject(row.connectedBy)) return failed;
         const name = displayName(row.connectedBy.name);
         return { status: 200, body: { workspace: {
-          ...(workspace.teamName === undefined ? {} : { teamName: workspace.teamName }), state: row.state, connectedAt: row.connectedAt,
+          ...(workspace.teamName === undefined ? {} : { teamName: workspace.teamName }), state: row.state, connectedAt: row.connectedAt, ...(row.state === "connected" ? reapproveOf(row) : {}),
           connectedBy: row.connectedBy.kind === "person" ? { kind: "person", ...(name === undefined ? {} : { name }) } : { kind: "operator" },
         } } };
       });

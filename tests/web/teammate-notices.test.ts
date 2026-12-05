@@ -146,11 +146,13 @@ describe("connection notices", () => {
     f.close();
   });
 
-  it("the banner counts them and names the first", async () => {
+  it("the banner counts them and says one line for each, with its button (the full set of states: tests/web/connection-banner.test.ts)", async () => {
     const f = mount(h(IntegrationBanner, { admin: true }), { ...broken });
     const banner = await screen.findByTestId("integration-banner");
-    await waitFor(() => expect(banner.textContent).toContain("4 connections need attention."));
-    expect(screen.getByRole("link", { name: "Company settings, Connections" }).getAttribute("href")).toBe("/app/admin/connections");
+    await waitFor(() => expect(screen.getAllByTestId("integration-banner-line")).toHaveLength(4));
+    expect(screen.getByRole("region", { name: "4 connections need your action" })).toBeTruthy();
+    expect(banner.textContent).toContain("Rovara was removed from Acme.");
+    expect(banner.textContent).toContain("Linear refused Rovara's token for Acme Linear.");
     f.close();
   });
 
@@ -185,7 +187,7 @@ describe("repository notices (DEC 254zc(1))", () => {
   it("the banner counts them with the other broken connections", async () => {
     const f = mount(h(IntegrationBanner, { admin: true }), { repoItems: moved });
     const banner = await screen.findByTestId("integration-banner");
-    await waitFor(() => expect(banner.textContent).toContain("2 connections need attention."));
+    await waitFor(() => expect(banner.textContent).toContain("2 connections need your action"));
     expect(banner.textContent).toContain("acme/payments in payments was moved to another GitHub owner.");
     f.close();
   });

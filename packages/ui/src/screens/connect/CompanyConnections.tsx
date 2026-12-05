@@ -14,6 +14,7 @@ import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { LinearConnectButton } from "./LinearConnect.js";
+import { LINEAR_REAPPROVE_WORDS, SLACK_REAPPROVE_WORDS } from "./connection-words.js";
 import { LinearPeople } from "./LinearPeople.js";
 import { readFailure } from "./read-failure.js";
 import "./connect.css";
@@ -95,8 +96,9 @@ function SlackConnection({ role }: { role: Role }) {
     <p><strong><VisibleText text={ws.teamName ?? "Your Slack workspace"} /></strong> <StatusPill tone={ws.state === "connected" ? "ok" : "bad"} label={ws.state === "connected" ? "Working" : "Removed in Slack"} /></p>
     <p className="rv-connect-note">Added <VisibleText text={`${byWords(ws.connectedBy)} ${when(ws.connectedAt)}`.trim()} />.</p>
     {ws.state === "disconnected" && <p data-testid="connections-slack-broken">Rovara was removed from Slack. Add it again to reconnect.</p>}
+    {ws.state === "connected" && ws.needsReapproval === true && <p data-testid="connections-slack-reapprove">{SLACK_REAPPROVE_WORDS} Until then Rovara works as before.</p>}
    </>}
-   {canConnect && (ws === undefined || ws.state === "disconnected") && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="connections-slack-add" onClick={() => { void install.start(); }}>{ws === undefined ? "Add to Slack" : "Reconnect Slack"}</Button></div>}
+   {canConnect && (ws === undefined || ws.state === "disconnected" || ws.needsReapproval === true) && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="connections-slack-add" onClick={() => { void install.start(); }}>{ws === undefined ? "Add to Slack" : ws.state === "disconnected" ? "Reconnect Slack" : "Re-approve Slack"}</Button></div>}
    {install.error !== undefined && <p role="alert"><VisibleText text={install.error} /></p>}
    {ws !== undefined && ws.state === "connected" && <Disconnect what="Slack" role={role} testId="slack" effect="Rovara leaves the workspace, its bot token is revoked, and every project loses its linked channel." run={async () => {
     const done = await api.slackDisconnect();
@@ -120,6 +122,7 @@ function LinearConnection({ role }: { role: Role }) {
     <p><strong><VisibleText text={data.workspace.name} /></strong> <StatusPill tone={data.status === "connected" ? "ok" : "bad"} label={data.status === "connected" ? "Working" : data.status === "needs_reconnect" ? "Needs reconnecting" : "Disconnected"} /></p>
     {data.connectedAt !== undefined && <p className="rv-connect-note">Connected <VisibleText text={`${data.connectedBy?.name === undefined ? "" : `by ${data.connectedBy.name} `}${when(data.connectedAt)}`} />.</p>}
     {data.status === "needs_reconnect" && <p data-testid="connections-linear-broken">Linear refused Rovara's token. Reconnect Linear.</p>}
+    {data.status === "connected" && data.needsReapproval === true && <p data-testid="connections-linear-reapprove">{LINEAR_REAPPROVE_WORDS} Reconnect Linear to approve it.</p>}
     {data.status === "connected" && <LinearPeople role={role} />}
    </>}
    {canConnect && data.status !== "connected" && <div className="rv-connect-actions"><LinearConnectButton label={data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} /></div>}

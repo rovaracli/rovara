@@ -100,7 +100,8 @@ export const SlackInstallResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("none") }),
   z.object({ status: z.literal("connected"), alreadyConnected: z.boolean(), workspaceName: z.string().optional(), mismatch: z.object({ signedInName: z.string().optional() }).optional() }),
 ]);
-export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ teamName: z.string().optional(), state: z.enum(["connected", "disconnected"]), connectedAt: z.string(), connectedBy: z.object({ kind: z.enum(["person", "operator"]), name: z.string().optional() }) }).nullable() });
+/** `needsReapproval`: Code says the workspace has not approved the permissions Rovara asks for now (its fixed `reapprove` line); Cloud sends it only when true and shows its own words, never Code's. */
+export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ teamName: z.string().optional(), state: z.enum(["connected", "disconnected"]), needsReapproval: z.boolean().optional(), connectedAt: z.string(), connectedBy: z.object({ kind: z.enum(["person", "operator"]), name: z.string().optional() }) }).nullable() });
 export const SlackDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string().optional(), projectsLosingChannel: z.array(z.string()) });
 // Shared Slack channels (Slack Connect, org-shared): `shared: true` marks one that people outside the company can read. Absent from an older Code, which never offered them.
 const SlackChannelSchema = z.object({ id: z.string(), name: z.string(), isPrivate: z.boolean(), shared: z.literal(true).optional() });
@@ -117,7 +118,7 @@ export const LinearConnectResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("none") }),
   z.object({ status: z.literal("connected"), reconnected: z.boolean(), workspaceName: z.string(), urlKey: z.string() }),
 ]);
-export const LinearStatusResponseSchema = z.object({ status: z.enum(["connected", "needs_reconnect", "disconnected"]), workspace: z.object({ name: z.string(), urlKey: z.string() }).optional(), connectedAt: z.string().optional(), connectedBy: z.object({ name: z.string().optional() }).optional() });
+export const LinearStatusResponseSchema = z.object({ status: z.enum(["connected", "needs_reconnect", "disconnected"]), needsReapproval: z.boolean().optional(), workspace: z.object({ name: z.string(), urlKey: z.string() }).optional(), connectedAt: z.string().optional(), connectedBy: z.object({ name: z.string().optional() }).optional() });
 export const LinearDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string(), projects: z.array(z.string()) });
 const LinearTeamSchema = z.object({ id: z.string(), key: z.string(), name: z.string() });
 export const LinearProjectTeamResponseSchema = z.object({ team: LinearTeamSchema.nullable(), teams: z.array(LinearTeamSchema) });
