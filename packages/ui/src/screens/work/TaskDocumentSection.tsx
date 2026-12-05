@@ -21,7 +21,7 @@ function Body({ taskId, name, canComment, taskHref }: { taskId: string; name: Ta
   if (read.error instanceof ApiError && (read.error.status === 404 || read.error.status === 501)) return <Text size="sm" c="dimmed">{WORDS[name].empty}</Text>;
   return <Alert color="red" variant="light" role="alert" p="xs"><Text size="sm">{"Rovara couldn't read the " + WORDS[name].label.toLowerCase() + "."}</Text><Button variant="subtle" size="compact-xs" onClick={() => { void read.refetch(); }}>Try again</Button></Alert>;
  }
- return <PlanView taskId={taskId} plan={read.data} label={WORDS[name].label} document={name} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} />;
+ return <PlanView taskId={taskId} plan={read.data} label={WORDS[name].label} document={name} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} requirementHash={id => documentAnchor("requirements") + "/" + encodeURIComponent(id)} />;
 }
 
 /**
@@ -29,6 +29,6 @@ function Body({ taskId, name, canComment, taskHref }: { taskId: string; name: Ta
  * the approval card makes, and only once it is open.
  */
 export function TaskDocumentSection({ taskId, name, canComment, taskHref, frame }: { taskId: string; name: TaskDocumentName; canComment: boolean; taskHref: string; /** The page's own section frame, so these look like the other sections. */ frame: (label: string, summary: ReactNode, body: ReactNode, open: boolean, attrs: { id: string; "data-testid": string; onToggle: (event: SyntheticEvent<HTMLDetailsElement>) => void }) => ReactNode }) {
- const location = useLocation(), anchor = documentAnchor(name), linked = location.hash === "#" + anchor, [toggled, setOpen] = useState<boolean>(), open = toggled ?? linked;
+ const location = useLocation(), anchor = documentAnchor(name), linked = location.hash.split("/")[0] === "#" + anchor, [toggled, setOpen] = useState<boolean>(), open = toggled ?? linked;
  return frame(WORDS[name].label, WORDS[name].summary, open ? <Body taskId={taskId} name={name} canComment={canComment} taskHref={taskHref} /> : null, open, { id: anchor, "data-testid": "section-" + name, onToggle: event => { setOpen(event.currentTarget.open); } });
 }
