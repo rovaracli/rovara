@@ -191,6 +191,17 @@ export async function liveMembership(client: CodeClient, session: CodeSession): 
   return companyOf(await client.access(session));
 }
 
+/**
+ * A consent start's own check before Code is asked (Code checks it again): the person is a company OWNER or ADMIN now (Code's access check, asked now). A member's crafted start (the banner's
+ * Re-approve or Reconnect button, or Company settings, Connections) is refused here with the same words Code's refusal gives, and Code is never asked to mint a state for them.
+ */
+export async function companyAdminOnly(client: CodeClient, session: CodeSession, adminOnly: string): Promise<ConnectAnswer | undefined> {
+  const membership = await liveMembership(client, session);
+  if (membership === undefined) return connectRefusal(403, "NO_COMPANY", NOT_IN_COMPANY_WORDS);
+  if (!isCompanyAdmin(membership.companyRole)) return connectRefusal(403, "FORBIDDEN", adminOnly);
+  return undefined;
+}
+
 /** A disconnect's own check before Code is asked (Code checks it again): the person is an OWNER of their company now (Code's access check, asked now). */
 export async function companyOwnerOnly(client: CodeClient, session: CodeSession, ownerOnly: string): Promise<ConnectAnswer | undefined> {
   const membership = await liveMembership(client, session);

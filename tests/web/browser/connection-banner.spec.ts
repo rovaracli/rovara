@@ -35,6 +35,11 @@ test("an owner sees the banner on Home, with the Slack line and its button, and 
   await expect(banner.getByTestId("integration-banner-line")).toHaveCount(1);
   await expect(banner).toContainText("Slack needs a new permission so Rovara can read direct messages.");
   await expect(banner.getByRole("button", { name: "Re-approve Slack" })).toBeVisible();
+  // Owner 2026-12-05: said once. Home's "Connection needs attention" card does not repeat what the banner shows.
+  await expect(page.getByTestId("home")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId("integration-notice")).toHaveCount(0);
+  await expect(page.getByText("Slack needs a new permission so Rovara can read direct messages.")).toHaveCount(1);
   await keep(page, info, "connection-banner-owner");
   await page.goto("/app/admin/connections");
   await expect(page.getByTestId("integration-banner")).toContainText("Slack needs a new permission");

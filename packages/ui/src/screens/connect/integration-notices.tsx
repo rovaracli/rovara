@@ -5,7 +5,7 @@
 // 2026-12-05: the banner is the owner's "connections that need you" signal on every page (also inside Company settings), one line per connection with the button that starts the existing reconnect
 // flow (Slack and Linear start their own consent, GitHub opens the connect step). A connection that still works but has not approved the permissions Rovara asks for now (Code's optional `reapprove`
 // line on its Slack and Linear status, which Cloud passes on as `needsReapproval`) is one more line from the SAME reads. The banner can be hidden until the next page load; it is never dismissed for good.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../api/onboarding.js";
@@ -119,6 +119,22 @@ function IntegrationActionButton({ item }: { item: BrokenIntegration }) {
   {start.errorValue !== undefined && <ConnectStepError error={start.errorValue} fallback={`Couldn't start that just now. Try Company settings, Connections.`} testId={`${testId}-error`} onSignIn={() => host.signIn(host.currentPath())} />}</>;
 }
 
+/**
+ * Owner 2026-12-05: say it once. What the banner covers right now, so Home's card does not repeat it: `undefined` while no banner is on the page (Home then shows every line), "reading" while
+ * the banner waits for its reads (Home waits too, so a line never shows on Home and then moves up), else the keys the banner shows (folded or not). One page has one banner (the app shell's).
+ */
+type BannerCover = undefined | "reading" | ReadonlySet<string>;
+let bannerCover: BannerCover;
+const coverListeners = new Set<() => void>();
+function setBannerCover(next: BannerCover): void { bannerCover = next; for (const listener of coverListeners) listener(); }
+const subscribeCover = (listener: () => void) => { coverListeners.add(listener); return () => { coverListeners.delete(listener); }; };
+const readCover = (): BannerCover => bannerCover;
+/** Whether the banner on this page shows (or is about to show) the line `key`. */
+function useCoveredByBanner(): (key: string) => boolean {
+ const cover = useSyncExternalStore(subscribeCover, readCover, readCover);
+ return key => cover === "reading" || (cover !== undefined && cover.has(key));
+}
+
 const needAction = (count: number) => count === 1 ? "A connection needs your action" : `${String(count)} connections need your action`;
 /**
  * The banner on every page (company owners and admins only): one line per connection with its button, until the state clears. "Hide for now" folds it to one line for as long as this page stays open
@@ -128,6 +144,13 @@ const needAction = (count: number) => count === 1 ? "A connection needs your act
 export function IntegrationBanner({ admin }: { admin: boolean }) {
  const { broken, settled } = useIntegrationAttention(admin);
  const [hidden, setHidden] = useState<ReadonlySet<string>>();
+ // What Home must not repeat: one string per state, so the store changes only when the lines do.
+ const cover = !admin ? undefined : settled ? JSON.stringify(broken.map(item => item.key)) : "reading";
+ useEffect(() => {
+  if (cover === undefined) return;
+  setBannerCover(cover === "reading" ? "reading" : new Set(JSON.parse(cover) as string[]));
+  return () => { setBannerCover(undefined); };
+ }, [cover]);
  if (!settled || broken.length === 0) return null;
  const folded = hidden !== undefined && broken.every(item => hidden.has(item.key));
  return <div data-testid="integration-banner" data-folded={folded || undefined} style={{ marginBottom: "var(--rv-space-4)" }}>
@@ -140,9 +163,10 @@ export function IntegrationBanner({ admin }: { admin: boolean }) {
  </div>;
 }
 
-/** The Home card: every broken integration, each with the way out. */
+/** The Home card: every broken integration the banner does not already show, each with the way out. */
 export function IntegrationNoticeCards({ admin }: { admin: boolean }) {
- const broken = useBrokenIntegrations(admin);
+ const covered = useCoveredByBanner();
+ const broken = useBrokenIntegrations(admin).filter(item => !covered(item.key));
  if (broken.length === 0) return null;
  return <ol className="rv-attention-list" aria-label="Connections that need attention">{broken.map(item => <li key={item.key} className="rv-attention-row" data-testid="integration-notice"><article><div className="rv-attention-content">
   <h2>Connection needs attention</h2><p className="rv-attention-reason"><VisibleText text={item.words} /></p>

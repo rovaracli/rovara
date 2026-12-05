@@ -15,8 +15,8 @@
 // secret refuses at start instead of sending the person's code elsewhere.
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import {
-  CONNECT_SECRET, NOT_IN_COMPANY_WORDS, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject, liveMembership,
-  oneValue, companyOwnerOnly, reapproveOf, reapprovalForAdminsOnly, startBody, type ConnectAnswer,
+  CONNECT_SECRET, PROJECT_NAME, askAsBound, codeRefusal, connectCallbackPath, connectRefusal, createConnectFlow, displayName, isObject,
+  oneValue, companyAdminOnly, companyOwnerOnly, reapproveOf, reapprovalForAdminsOnly, startBody, type ConnectAnswer,
 } from "./connect-flow.js";
 import type { LinearLink } from "./linear-link.js";
 import { engineRefusal } from "./engine-text.js";
@@ -157,7 +157,8 @@ export function createLinearConnect(deps: LinearConnectDeps) {
     async start(session: CodeSession, sessionCookie: string, body: unknown): Promise<ConnectAnswer> {
       const start = startBody(body);
       if (start === undefined) return connectRefusal(400, "CONFIG_INVALID", LINEAR_WORDS.noDetails);
-      if (await liveMembership(deps.client, session) === undefined) return connectRefusal(403, "NO_COMPANY", NOT_IN_COMPANY_WORDS);
+      const notAdmin = await companyAdminOnly(deps.client, session, LINEAR_WORDS.adminOnly);
+      if (notAdmin !== undefined) return notAdmin;
       let answer: unknown;
       try {
         answer = await deps.client.json<unknown>(session, `${CODE_LINEAR}/connect`, { method: "POST", body: {} });

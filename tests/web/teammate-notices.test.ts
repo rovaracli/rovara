@@ -122,10 +122,13 @@ describe("in the app", () => {
     f.close();
   });
 
-  it("an owner with a broken connection gets the banner and the Home card", async () => {
+  // Owner 2026-12-05: say it once. The banner shows the connection, so Home's card does not repeat it.
+  it("an owner with a broken connection gets the banner, and Home's card does not repeat it", async () => {
     const f = app("owner", "/app", true);
     expect((await screen.findByTestId("integration-banner")).textContent).toContain("Rovara was removed from Acme.");
-    expect((await screen.findByTestId("integration-notice")).textContent).toContain("Rovara was removed from Acme.");
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    expect(document.body.textContent?.split("Rovara was removed from Acme.").length).toBe(2);
     f.close();
   });
 });

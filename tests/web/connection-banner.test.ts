@@ -110,6 +110,43 @@ describe("who sees the banner", () => {
   });
 });
 
+// Owner 2026-12-05 (screenshots): on Home an owner read the same sentence twice, in the banner and in Home's "Connection needs attention" card. Say it once: while the banner shows a connection, Home's
+// card does not repeat it, folded or not; Home's card stays for anything the banner does not show (it shows every line when no banner is on the page).
+describe("Home says it once", () => {
+  const count = (words: string) => (document.body.textContent ?? "").split(words).length - 1;
+  it("an owner on Home reads the Slack re-approve line once, in the banner with its button, and no Home card repeats it", async () => {
+    mountApp(world("owner", { slack: slackConnected({ needsReapproval: true }) }), "/app");
+    expect(await screen.findByTestId("integration-banner-line")).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    expect(count(SLACK_REAPPROVE_WORDS)).toBe(1);
+    expect(screen.getByRole("button", { name: "Re-approve Slack" })).toBeTruthy();
+  });
+  it("still once when the banner is folded with 'Hide for now', and every line of several stays in the banner only", async () => {
+    mountApp(world("owner", { slack: slackConnected({ needsReapproval: true }), linear: linearConnected({ needsReapproval: true }), github: githubWith("suspended") }), "/app");
+    await waitFor(() => expect(lines()).toHaveLength(3));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    fireEvent.click(screen.getByTestId("integration-banner-hide"));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    expect(count(SLACK_REAPPROVE_WORDS)).toBe(0);
+    expect(screen.getByTestId("integration-banner").textContent).toContain("3 connections need your action");
+  });
+  it("a member on Home sees neither (nothing is asked)", async () => {
+    const w = world("member", { slack: slackConnected({ needsReapproval: true }) });
+    const nav = navFixture({ me: { developerId: "a".repeat(64), name: "Sam", orgRole: "member" }, projects: [{ name: "payments", agents: [] }] });
+    const query = createQueryClient(); query.setQueryData(["nav"], nav);
+    const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app"] });
+    const ui = renderUi(h(AppHostProvider, { host: w.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: w.host, children: h(RouterProvider, { router }) }) }) }));
+    open.push(() => { ui.unmount(); router.dispose(); query.clear(); });
+    await new Promise((done) => setTimeout(done, 400));
+    expect(banner()).toBeNull();
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    expect(askedAny(w)).toBe(false);
+  });
+});
+
 describe("each connection state is one line with its own button", () => {
   it("Slack asks for a new permission: 'Re-approve Slack' starts Slack's consent (the existing Add to Slack start)", async () => {
     const w = world("owner", { slack: slackConnected({ needsReapproval: true }) });
