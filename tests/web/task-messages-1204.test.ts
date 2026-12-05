@@ -65,6 +65,10 @@ it("shows no message box while Code does not take messages (its route is not the
  const answers = mount(building());
  expect(await screen.findByRole("form", { name: MESSAGE_LABEL })).toBeTruthy();
  expect(screen.getByPlaceholderText<HTMLTextAreaElement>(MESSAGE_PLACEHOLDER)).toBeTruthy();
+ // Finding out whether Code takes messages is a read: loading the page sends nothing (no POST of any kind to the messages routes).
+ expect(answers.request.mock.calls.some(([r]) => r.method === "GET" && r.path.endsWith("/task-messages"))).toBe(true);
+ expect(answers.posts("/task-messages")).toEqual([]);
+ expect(answers.posts("/messages")).toEqual([]);
  answers.close();
  // The field itself is the other sign (Code leaves it out until a task has a message, so an empty list counts too): no question is asked.
  const field = mount(building({ messages: [] }), { supported: false });
@@ -88,6 +92,12 @@ it("sends the text once with a request id, clears the box, and shows the message
  const field = within(form).getByPlaceholderText<HTMLTextAreaElement>(MESSAGE_PLACEHOLDER), send = within(form).getByRole<HTMLButtonElement>("button", { name: "Send message" });
  expect(within(form).getByTestId("message-size").textContent).toBe("0 / 2,000");
  expect(send.disabled).toBe(true);
+ // Spaces and line breaks only is no message: the button is off and pressing Enter in the form sends nothing.
+ fireEvent.change(field, { target: { value: "  \n\t  " } });
+ expect(send.disabled).toBe(true);
+ fireEvent.submit(form);
+ await act(async () => { await Promise.resolve(); });
+ expect(f.posts("/task-messages")).toEqual([]);
  fireEvent.change(field, { target: { value: "x".repeat(2001) } });
  expect(within(form).getByTestId("message-size").getAttribute("data-over")).toBe("");
  expect(send.disabled).toBe(true);

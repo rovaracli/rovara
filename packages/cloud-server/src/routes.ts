@@ -203,8 +203,8 @@ const planCardsRead = new WeakMap<RouteContext, Promise<ReadonlySet<string>>>();
  */
 async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTask): Promise<SessionExtras> {
   if (record.owner.developerId !== context.session.access.developerId) {
-    // A live People co-owner may answer review findings or retry a blocked step (Code checks again in the move).
-    return (reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task)) && await coOwnerOf(context, record) ? { coOwner: true } : {};
+    // A live People co-owner may answer review findings, retry a blocked step, and (while the task is open) message Rovara or Stop it (Code checks again in the move).
+    return (reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record) ? { coOwner: true } : {};
   }
   if (waitingPlan(task) === undefined) return {};
   let cards = planCardsRead.get(context);
