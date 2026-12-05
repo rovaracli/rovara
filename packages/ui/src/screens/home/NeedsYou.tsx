@@ -14,7 +14,7 @@ import { EmptyState } from "../../design/EmptyState.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useWorkTasks } from "../../api/work.js";
 import { tasksAsking } from "./HomeQuestions.js";
-import { newestDecisionsFirst, tasksUnread, useHiddenTaskIds } from "../../api/needs-you.js";
+import { newestDecisionsFirst, tasksUnread } from "../../api/needs-you.js";
 
 /** The decisions could not be read: said plainly, with a way to try again. The older Home cards below still show. */
 function DecisionsError({ error, retry, showRetry = true }: { error: unknown; retry: () => void; showRetry?: boolean }) {
@@ -80,9 +80,9 @@ export function DecisionList({ decisions, label, extras }: { decisions: readonly
 
 /** Home's "Needs you": the pending decisions as cards. Nothing shows while the server has none (or the cards are not switched on); a failed read is shown as an error. The older Home cards below still show. */
 export function NeedsYou({ showRetry = true }: { showRetry?: boolean }) {
- const decisions = useDecisions(), hiddenTasks = useHiddenTaskIds();
+ const decisions = useDecisions();
  if (decisions.isError) return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionsError error={decisions.error} retry={() => { void decisions.refetch(); }} showRetry={showRetry} /></section>;
- const pending = newestDecisionsFirst((decisions.data ?? []).filter(decision => decision.card.status === "pending" && !hiddenTasks.has(decision.card.taskId ?? "")));
+ const pending = newestDecisionsFirst((decisions.data ?? []).filter(decision => decision.card.status === "pending"));
  if (pending.length === 0) return null;
  return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionList decisions={pending} label="Decisions waiting for you" /></section>;
 }
@@ -101,7 +101,7 @@ export function TaskDecisions({ taskId, design }: { taskId: string; /** The Desi
  * Understand's questions waiting on the person (Home's "Rovara has questions") need them too; a task list that cannot be read says nothing either way.
  */
 export function NothingNeedsYou() {
- const decisions = useDecisions(), tasks = useWorkTasks(), hiddenTasks = useHiddenTaskIds();
- if (decisions.isPending || tasks.isPending || decisions.isError || tasksUnread(tasks) || (decisions.data ?? []).some(decision => decision.card.status === "pending" && !hiddenTasks.has(decision.card.taskId ?? "")) || tasksAsking(tasks.data).some(task => !hiddenTasks.has(task.taskId))) return null;
+ const decisions = useDecisions(), tasks = useWorkTasks();
+ if (decisions.isPending || tasks.isPending || decisions.isError || tasksUnread(tasks) || (decisions.data ?? []).some(decision => decision.card.status === "pending") || tasksAsking(tasks.data).length > 0) return null;
  return <EmptyState testId="home-empty" title="Nothing needs you right now" description="Your team's work can keep moving." action={<Link to="/app/live">See work in progress</Link>} />;
 }

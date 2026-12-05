@@ -42,9 +42,7 @@ export function HomeScreen() {
 function HomeContent() {
  const host = useAppHost(), query = useQueryClient(), home = useHome(), announce = useAnnounce(), previous = useRef<Array<{ cardId: string; title: string }> | undefined>(undefined);
  const wide = useMediaQuery("(min-width: 1120px)", false, { getInitialValueInEffect: false });
- const { needs, tasks, lessons } = useNeedsYou(), sentAll = home.isError ? undefined : home.data?.cards;
- // A task the person hid (Inbox: Dismiss, Snooze) is not drawn on Home either, nor is its Home card.
- const sent = sentAll === undefined || needs === undefined || needs.hiddenRows.length === 0 ? sentAll : sentAll.filter(card => !needs.hiddenRows.some(row => row.task.sessionId !== undefined && row.task.sessionId === card.sessionId));
+ const { needs, tasks, lessons } = useNeedsYou(), sent = home.isError ? undefined : home.data?.cards;
  // One count and one list for Home, Inbox and the sidebar (api/needs-you.ts): a task that has its own decision card or question is not drawn twice.
  const cards = sent === undefined ? undefined : needs === undefined ? sent : homeCardsToDraw(sent, needs.rows), total = needs?.count ?? home.data?.total ?? 0, hidden = needs?.hidden ?? 0, ready = cards !== undefined;
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);

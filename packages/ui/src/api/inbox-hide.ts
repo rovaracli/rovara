@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { INBOX_HIDDEN_FOR_YOU_WORDS, INBOX_HIDE_NOT_AVAILABLE_TEXT, INBOX_POLL_MS, InboxHiddenPageReaderSchema, InboxHideResponseReaderSchema, InboxUnhideResponseReaderSchema, type InboxHideMode } from "@agentx/contracts/web";
+import { INBOX_HIDDEN_FOR_YOU_WORDS, INBOX_HIDE_NOT_AVAILABLE_TEXT, INBOX_HIDEABLE_KINDS, INBOX_POLL_MS, InboxHiddenPageReaderSchema, InboxHideResponseReaderSchema, InboxUnhideResponseReaderSchema, type InboxHideMode } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createReadClient } from "./read-client.js";
 import { createApiClient } from "./client.js";
@@ -8,8 +8,9 @@ import { ApiError } from "./errors.js";
 import { noteInboxChanged } from "./inbox-changed.js";
 
 /**
- * Dismiss and snooze (Batch 1204AD). A person hides an item for THEMSELVES: the task and its pull request never change. Code keeps the hidden items per person and drops them from the inbox and its
- * counts; this page keeps the person's hidden list in one query (`["inbox","hidden"]`) that the shared "Needs you" list (needs-you.ts) reads, so Home, the sidebar and Inbox all lose a hidden row at once.
+ * Dismiss and snooze (Batch 1204AD). A person hides an inbox UPDATE (a row of Code's own inbox list, by exactly the id Code gave it) for THEMSELVES: the task and its pull request never change. Code keeps the hidden items per person
+ * and drops them from the inbox and its unread count; this page keeps the person's hidden list in one query (`["inbox","hidden"]`) so the Updates list loses a hidden row at once. Nothing here touches "Needs you" or Home:
+ * work that still waits for the person (a plan, a pull request, a limit stop, a failure) is never hideable, and Home's count is the work that waits, not the notices.
  * Everything here is optional on the install: a Code without it answers 404 or 501 (Cloud's 501 NOT_ON_CODE_YET), which turns the controls off.
  */
 export const HIDDEN_KEY = ["inbox", "hidden"] as const;
@@ -21,10 +22,16 @@ export interface HiddenEntry {
 }
 export interface HiddenState { available: boolean; items: HiddenEntry[] }
 /** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */
-export interface HideTarget { key: string; title: string; status: string; at: string; open: string }
+export interface HideTarget { key: string; kind: string; title: string; status: string; at: string; open: string }
+/** Only a notice that nothing waits on can be hidden: a row whose kind still needs the person (needs_you, ready), is blocking (paused, a limit stop) or failed gets no Dismiss or Snooze. */
+export const hideableKind = (kind: string): boolean => (INBOX_HIDEABLE_KINDS as readonly string[]).includes(kind);
+/** An inbox row (the id is Code's own, as the inbox list gave it) as what Dismiss and Snooze hide. */
+export const hideTargetOf = (item: { id: string; kind: string; title: string; status: string; at: string; open: string }): HideTarget => ({ key: item.id, kind: item.kind, title: item.title, status: item.status, at: item.at, open: item.open });
 
-/** Code, or Cloud for it, says this install has no hiding yet. */
-export const hideNotAvailable = (error: unknown): boolean => error instanceof ApiError && (error.status === 404 || error.status === 501 || error.code === "NOT_ON_CODE_YET") && error.code !== "SESSION_NOT_FOUND" && error.code !== "TASK_NOT_FOUND";
+/** Code, or Cloud for it, says this install has no hiding yet: 501, NOT_ON_CODE_YET, or a bare 404 with no error body (a route nobody serves). A 404 NOT_FOUND is about an item, never this. */
+export const hideNotAvailable = (error: unknown): boolean => error instanceof ApiError && (error.status === 501 || error.code === "NOT_ON_CODE_YET" || (error.status === 404 && error.code === "REQUEST_FAILED"));
+/** Code says the item is no longer in the person's inbox as it was shown (a 404 NOT_FOUND that is about the item, not the route): the controls stay. */
+export const hideItemGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404 && error.code === "NOT_FOUND";
 
 export function createInboxHideApi(host: AppHost) {
  const read = createReadClient(host), write = createApiClient(host);
@@ -84,7 +91,7 @@ export function whenWords(until: Date, now: Date): string {
 const TOLD_KEY = "rovara.inbox-hide-told", TOAST_MS = 10_000;
 const setState = (client: QueryClient, change: (state: HiddenState) => HiddenState) => { client.setQueryData<HiddenState>(HIDDEN_KEY, old => change(old ?? { available: true, items: [] })); };
 const without = (state: HiddenState, id: string): HiddenState => ({ ...state, items: state.items.filter(entry => entry.id !== id) });
-const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: "needs_you", title: target.title, status: target.status, at: target.at, read: true, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
+const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: target.kind, title: target.title, status: target.status, at: target.at, read: true, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
 /** Cloud's sentence for a refusal, or ours when it is not one of Cloud's. */
 const failureWords = (error: unknown, fallback: string): string => (hideNotAvailable(error) ? INBOX_HIDE_NOT_AVAILABLE_TEXT : error instanceof ApiError ? error.message : fallback);
 
@@ -111,15 +118,18 @@ export function useHideActions() {
  const hide = useCallback(async (target: HideTarget, mode: InboxHideMode, choice?: { until: Date; words: string }) => {
   const now = new Date(), until = choice?.until.toISOString(), entry = entryOf(target, mode, until, now);
   setFailure(undefined);void client.cancelQueries({ queryKey: HIDDEN_KEY });setState(client, state => ({ ...state, items: [entry, ...without(state, entry.id).items] }));
-  const told = host.storage.get(TOLD_KEY) === "1";if (!told) host.storage.set(TOLD_KEY, "1");
+  const told = host.storage.get(TOLD_KEY) === "1";
   setToast({ message: `${mode === "dismiss" ? "Dismissed" : `Snoozed until ${choice?.words ?? ""}`}${told ? "" : ". " + INBOX_HIDDEN_FOR_YOU_WORDS}`, undo: () => { void restore(entry); } });
   const sent = api.hide({ requestId: crypto.randomUUID(), ids: [target.key], mode, ...(until === undefined ? {} : { until }) });
   inFlight.current.set(target.key, sent);
-  try { await sent;settle(); }
+  // Said once: it is remembered only after Code accepted the hide, so a refused one saves nothing.
+  try { await sent;if (!told) host.storage.set(TOLD_KEY, "1");settle(); }
   catch (error) {
    setToast(undefined);
    if (hideNotAvailable(error)) turnOff();else setState(client, state => without(state, entry.id));
-   setFailure(`${failureWords(error, "Couldn't hide this.")} "${target.title}" is back in your list.`);
+   // An item that has moved on is not "back in your list": the list is read again and drops it.
+   if (hideItemGone(error)) void client.invalidateQueries({ queryKey: ["inbox", "list"] });
+   setFailure(hideItemGone(error) ? failureWords(error, "That item is no longer in your Inbox.") : `${failureWords(error, "Couldn't hide this.")} "${target.title}" is back in your list.`);
   } finally { inFlight.current.delete(target.key); }
  }, [api, client, host, restore, settle, turnOff]);
  return { hide, restore, toast, clearToast: () => { setToast(undefined); }, failure };

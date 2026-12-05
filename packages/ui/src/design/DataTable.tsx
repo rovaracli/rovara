@@ -2,7 +2,7 @@ import { useState, type ReactNode, type KeyboardEvent } from "react";
 import { useDesktopControls } from "./desktop-controls.js";
 import "./parts/table-toast-dialog.css";
 export interface Column<Row> { key: string; title: string; render: (row: Row) => ReactNode }
-export interface DataTableSelection { selectedKey?: string; onSelect: (key: string) => void; onOpen: (key: string) => void; /** A letter pressed on a focused row (lower case), besides J, K and Enter: return true when it was used (the key is then not passed on). */ onKey?: (key: string, pressed: string, row: HTMLTableRowElement) => boolean }
+export interface DataTableSelection { selectedKey?: string; onSelect: (key: string) => void; onOpen: (key: string) => void }
 export interface DataTableProps<Row> { caption: string; columns: readonly Column<Row>[]; rows: readonly Row[]; rowKey: (row: Row) => string; selection?: DataTableSelection }
 
 // Embedded controls keep their own clicks/keys, including descendants of editors.
@@ -18,7 +18,6 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, selection }: Da
  function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, key: string) {
   if (!selection || event.defaultPrevented || isControl(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
   if (event.key === "Enter") { event.preventDefault(); if (!event.repeat) selection.onOpen(key); return; }
-  if (selection.onKey?.(key, event.key.toLowerCase(), event.currentTarget) === true) { event.preventDefault(); return; }
   const direction = event.key === "j" || event.key === "ArrowDown" ? 1 : event.key === "k" || event.key === "ArrowUp" ? -1 : 0;
   if (!direction) return;
   event.preventDefault();

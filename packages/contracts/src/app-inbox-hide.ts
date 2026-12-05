@@ -11,6 +11,12 @@ import { INBOX_READ_IDS_MAX, InboxIdSchema, InboxItemSchema } from "./app-inbox.
 export const INBOX_HIDE_MODES = ["dismiss", "snooze"] as const;
 export type InboxHideMode = (typeof INBOX_HIDE_MODES)[number];
 
+/**
+ * The kinds of inbox row a person may hide. A row whose kind still needs them (needs_you, ready: a plan or decision to answer, a pull request to review), is blocking (paused: a limit stop) or failed is never hidden: those
+ * stay until the work is dealt with, and Home counts that work. Only a finished-work notice (done) can be dismissed or snoozed.
+ */
+export const INBOX_HIDEABLE_KINDS = ["done"] as const;
+
 /** The words said once, in the snooze menu or the toast (the item is hidden for this person only). */
 export const INBOX_HIDDEN_FOR_YOU_WORDS = "Hidden for you only. The task and pull request don't change.";
 /** Shown when Code answers 404 or 501 to a hide, unhide or hidden list: this install's Code does not hide items yet. */

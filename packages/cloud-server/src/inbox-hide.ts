@@ -6,6 +6,7 @@
 //     all say how they are hidden as "Code has no hidden list" (never a list of everything as if it were hidden).
 // Every write is a non-GET under /v1/web, so the handler's CSRF check covers it already.
 import { CodeError } from "./code-client.js";
+import { isCodeRouteMissing, isCoreNotYet, refusalOf } from "./core-task-actions.js";
 import { INBOX_ROUTES, inboxShared } from "./inbox-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -21,7 +22,22 @@ const isoOf = (value: unknown): string | undefined => {
   return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 };
 const idsOf = (value: unknown): string[] | undefined => (Array.isArray(value) && value.length >= 1 && value.length <= READ_IDS_MAX && value.every((id) => typeof id === "string" && ID.test(id)) ? (value as string[]) : undefined);
-const gone = (error: unknown): boolean => error instanceof CodeError && (error.status === 404 || error.status === 501);
+/**
+ * This Code has no hiding: a 501, a NOT_ON_CODE_YET, or a 404 for the route itself (Code's own "route not found", its `route_not_served` reason, "not on this engine yet", or a 404 with no Code error body at all).
+ * A Code that has hiding answers a 404 NOT_FOUND for an item that is not in the inbox as it was shown; that is a refusal about the item, never "not on Code" (Batch 1204AD review).
+ */
+export function gone(error: unknown): boolean {
+  const refusal = refusalOf(error);
+  if (refusal === undefined) return false;
+  if (refusal.status === 501 || refusal.code === "NOT_ON_CODE_YET") return true;
+  if (refusal.status !== 404) return false;
+  const body = (error as CodeError).body, said = isObj(body) && isObj(body["error"]) ? body["error"] : undefined;
+  return said === undefined || isCodeRouteMissing(error) || isCoreNotYet(error) || said["reason"] === "route_not_served";
+}
+/** Code's 404 NOT_FOUND for an item that is not in the person's inbox as shown (it moved on, or it is not theirs): said in one fixed sentence, and the page keeps its controls. */
+export const INBOX_ITEM_GONE_WORDS = "That item is no longer in your Inbox.";
+const itemGone = (error: unknown): boolean => refusalOf(error)?.status === 404 && refusalOf(error)?.code === "NOT_FOUND" && !gone(error);
+const itemGoneAnswer: RouteAnswer = { status: 404, body: { error: { code: "NOT_FOUND", message: INBOX_ITEM_GONE_WORDS } } };
 
 /** `view=hidden` is the only thing that selects the list; `limit` and `cursor` page it; nothing else is read. */
 function hiddenQuery(query: URLSearchParams): { limit: number; cursor?: string } | undefined {
@@ -102,6 +118,7 @@ export const INBOX_HIDE_ROUTES: Route[] = [
         raw = await context.client.json<unknown>(context.session, "/v1/app/inbox/hide", { method: "POST", body: { requestId, ids: list, mode, ...(until === undefined ? {} : { until }) } });
       } catch (error) {
         if (gone(error)) return notAvailable;
+        if (itemGone(error)) return itemGoneAnswer;
         throw error;
       }
       const hidden = isObj(raw) && Array.isArray(raw["hidden"]) && raw["hidden"].length <= READ_IDS_MAX ? (raw["hidden"] as unknown[]) : undefined;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// Batch 1204AD: Inbox dismiss and snooze, hidden for the person only. A hide takes the row out of the shared "Needs you" list at once (Inbox, the Home count and the sidebar) and tells Code; a refusal puts the
-// row back in words; Undo and Restore bring it back; the controls and the Hidden tab exist only while Code answers the hidden list; E and S work on the focused row beside J, K and Enter.
+// Batch 1204AD: Inbox dismiss and snooze, hidden for the person only. Only an Updates row Code's own inbox list gives (by exactly its id) and that nothing waits on (a finished-work notice) can be hidden: a plan, a pull
+// request, a limit stop or a failure never shows Dismiss or Snooze, and hiding never changes Home's count of waiting work. A refusal puts the row back in words; Undo and Restore bring it back; the controls and the Hidden
+// tab exist only while Code answers the hidden list, and nothing unconfirmed is kept when it does not.
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, fireEvent, waitFor, within, act } from "@testing-library/react";
@@ -11,15 +12,13 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
-import { codeSessionIdOf, hideKeyOf, sha256Hex } from "../../packages/ui/src/api/inbox-hide-key.js";
-import { snoozeChoices, whenWords } from "../../packages/ui/src/api/inbox-hide.js";
-import { needsYouOf } from "../../packages/ui/src/api/needs-you.js";
+import { hideableKind, snoozeChoices, whenWords } from "../../packages/ui/src/api/inbox-hide.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { meFixture } from "./support/fixtures.js";
-import { CARDS, ID, TASKS, decisionsView } from "./support/work-fixture.js";
+import { ID, TASKS, decisionsView } from "./support/work-fixture.js";
 
 // Monday 16 November 2026, 10:00 in the viewer's own clock: later today is 1:00 PM, tomorrow 9:00 AM, next week Monday 23 November 9:00 AM.
 const NOW = new Date(2026, 10, 16, 10, 0, 0);
@@ -27,31 +26,37 @@ beforeEach(() => { vi.setSystemTime(NOW); });
 afterEach(() => { vi.useRealTimers();localStorage.clear(); });
 const features = { localAgents: false, admin: true, usage: false, chains: false, describe: false, notices: false };
 const PLAN = TASKS.find(task => task.taskId === ID.plan)!, MERGE = TASKS.find(task => task.taskId === ID.merge)!;
-const keyOf = (task: { taskId: string; updatedAt: string }) => `${codeSessionIdOf(task.taskId)}.needs_you.${String(Date.parse(task.updatedAt))}`;
-const PLAN_KEY = keyOf(PLAN), MERGE_KEY = keyOf(MERGE);
 const SENT = { requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown };
 const ERROR = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 
+// The rows of Code's own inbox list, with the ids Code gives them (`<session>.<kind>.<atMs>`): the page hides a row by exactly that id and never builds one of its own.
+const sessionOf = (n: number) => `ses_${String(n).repeat(20)}`;
+const row = (n: number, kind: string, title: string, atMs: number) => ({ id: `${sessionOf(n)}.${kind}.${String(atMs)}`, kind, title, status: "Waiting for you.", at: new Date(atMs).toISOString(), read: false, open: `/s/${sessionOf(n)}` });
+const AT = Date.UTC(2026, 10, 15, 11, 50);
+const DONE = row(1, "done", "Shipped the billing retry", AT), DONE2 = row(2, "done", "Shipped the search index", AT + 1000), NEEDS = row(3, "needs_you", "Plan waiting on you", AT + 2000);
+const READY = row(4, "ready", "Pull request ready", AT + 3000), PAUSED = row(5, "paused", "Spending limit reached", AT + 4000), FAILED = row(6, "failed", "Upgrade failed", AT + 5000);
+type Row = typeof DONE;
 interface Hidden { id: string; mode: "dismiss" | "snooze"; until?: string; stillBlocking?: boolean }
-const hiddenRow = (entry: Hidden) => {
- const task = [PLAN, MERGE].find(candidate => keyOf(candidate) === entry.id)!;
- return { id: entry.id, kind: "needs_you", title: task.title, status: "Waiting for you.", at: "2026-11-15T11:50:00.000Z", read: true, open: `/t/${task.taskId}`, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() }, ...(entry.stillBlocking === true ? { stillBlocking: true } : {}) };
+const hiddenRow = (entry: Hidden, rows: Row[]) => {
+ const found = rows.find(candidate => candidate.id === entry.id) ?? DONE;
+ return { ...found, read: true, hidden: { mode: entry.mode, ...(entry.until === undefined ? {} : { until: entry.until }), since: NOW.toISOString() }, ...(entry.stillBlocking === true ? { stillBlocking: true } : {}) };
 };
 
-function mount(options: { cards?: typeof CARDS; hidden?: Hidden[]; hiddenAnswer?: () => ApiResponse; hide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; unhide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; path?: string } = {}) {
- const hidden = [...(options.hidden ?? [])];
+function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => ApiResponse; hide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; unhide?: (request: ApiRequest, hidden: Hidden[]) => ApiResponse | Promise<ApiResponse>; path?: string } = {}) {
+ const hidden = [...(options.hidden ?? [])], rows = options.rows ?? [DONE, DONE2];
  const nav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { name: "Acme" }, homeCount: 0, projects: [], shared: { agents: [], sessions: [] }, features });
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path === "/v1/app/sessions") return { status: 200, body: { tasks: [PLAN, MERGE] } };
   if (r.path === "/v1/app/involved") return { status: 200, body: { tasks: [] } };
-  if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView(options.cards ?? []) };
+  if (r.path === "/v1/app/decisions") return { status: 200, body: decisionsView([]) };
   if (r.path === "/v1/app/lessons/inbox") return { status: 200, body: { state: "on", batches: [], unavailable: [] } };
   if (r.path === "/v1/app/inbox/project-notices") return { status: 200, body: { items: [] } };
   if (r.path === "/v1/app/inbox/hide") return (options.hide ?? ((request, list) => { const body = request.body as { ids: string[]; mode: "dismiss" | "snooze"; until?: string };list.push({ id: body.ids[0]!, mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) });return { status: 200, body: { hidden: [{ id: body.ids[0], mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) }] } }; }))(r, hidden);
   if (r.path === "/v1/app/inbox/unhide") return (options.unhide ?? ((request, list) => { const ids = (request.body as { ids: string[] }).ids;for (const id of ids) list.splice(list.findIndex(entry => entry.id === id), 1);return { status: 200, body: { restored: ids } }; }))(r, hidden);
-  if (r.path === "/v1/app/inbox?view=hidden") return options.hiddenAnswer?.() ?? { status: 200, body: { items: hidden.map(hiddenRow) } };
-  if (r.path.startsWith("/v1/app/inbox")) return { status: 200, body: { items: [], unread: 0 } };
+  if (r.path === "/v1/app/inbox?view=hidden") return options.hiddenAnswer?.() ?? { status: 200, body: { items: hidden.map(entry => hiddenRow(entry, rows)) } };
+  // Code's default list leaves out what the person hid, except a limit stop (it keeps blocking).
+  if (r.path.startsWith("/v1/app/inbox")) { const shown = rows.filter(candidate => candidate.kind === "paused" || !hidden.some(entry => entry.id === candidate.id));return { status: 200, body: { items: shown, unread: shown.length } }; }
   return { status: 200, body: r.path === "/v1/app/nav" ? nav : r.path === "/v1/app/home" ? { cards: [], total: 0 } : { notices: [], next: "settled" } };
  });
  const query = createQueryClient();query.setQueryData(["nav"], nav);f.storage.set("rovara.theme", "light");
@@ -60,20 +65,28 @@ function mount(options: { cards?: typeof CARDS; hidden?: Hidden[]; hiddenAnswer?
  const writes = () => f.request.mock.calls.map(([r]) => r).filter(r => r.method === "POST");
  return { ...f, ...view, query, router, hidden, writes, close: () => { view.unmount();router.dispose();query.clear(); } };
 }
-const inRow = (title: string, name: string) => waitFor(() => { const row = rowOf(title)?.closest("tr");if (row === null || row === undefined) throw new Error("no row for " + title);return within(row).getByRole("button", { name }); });
-const dismissButton = (title: string) => inRow(title, "Dismiss");
-const snoozeButton = (title: string) => inRow(title, "Snooze");
-const rowOf = (title: string) => [...document.querySelectorAll<HTMLButtonElement>("button[data-attention-id]")].find(button => button.textContent?.includes(title)) ?? null;
+const updateRow = (title: string) => [...document.querySelectorAll<HTMLElement>("[data-testid='inbox-row']")].find(item => item.textContent?.includes(title)) ?? null;
+const inUpdate = (title: string, name: string) => waitFor(() => { const item = updateRow(title);if (item === null) throw new Error("no update row for " + title);return within(item).getByRole("button", { name }); });
 const homeBadge = () => screen.getByRole("link", { name: /^Home, / });
 const deferred = () => { let resolve!: (answer: ApiResponse) => void;const promise = new Promise<ApiResponse>(done => { resolve = done; });return { promise, resolve }; };
 
-describe("the key a row is hidden by", () => {
- it("is Code's own session sum, worked out in the page: sha256 matches node's, and so does the id of a task's session", () => {
-  for (const text of ["", "abc", "task-session\n" + ID.plan, "é".repeat(40), "x".repeat(55), "y".repeat(56), "z".repeat(64), "w".repeat(300)]) expect(sha256Hex(text), text.slice(0, 8)).toBe(createHash("sha256").update(text, "utf8").digest("hex"));
-  expect(codeSessionIdOf(ID.plan)).toBe(`ses_${createHash("sha256").update(`task-session\n${ID.plan}`, "utf8").digest("hex").slice(0, 20)}`);
-  expect(hideKeyOf({ task: { taskId: ID.plan }, waitingSince: "2026-11-15T11:58:00.000Z" })).toBe(`${codeSessionIdOf(ID.plan)}.needs_you.${String(Date.parse("2026-11-15T11:58:00.000Z"))}`);
-  // A task that waits again, for something new, is another key, so it shows again.
-  expect(hideKeyOf({ task: { taskId: ID.plan }, waitingSince: "2026-11-15T12:30:00.000Z" })).not.toBe(hideKeyOf({ task: { taskId: ID.plan }, waitingSince: "2026-11-15T11:58:00.000Z" }));
+describe("which updates can be hidden", () => {
+ it("is a finished-work notice only: a plan, a pull request, a limit stop, a failure or an unknown kind never is", () => {
+  expect(hideableKind("done")).toBe(true);
+  for (const kind of ["needs_you", "ready", "paused", "failed", "approve_spend", ""]) expect(hideableKind(kind), kind).toBe(false);
+ });
+
+ it("shows Dismiss and Snooze on a done update and on nothing that still needs the person", async () => {
+  const f = mount({ rows: [DONE, NEEDS, READY, PAUSED, FAILED] });
+  await inUpdate(DONE.title, "Dismiss");expect(within(updateRow(DONE.title)!).getByRole("button", { name: "Snooze" })).toBeTruthy();
+  for (const blocked of [NEEDS, READY, PAUSED, FAILED]) { expect(updateRow(blocked.title), blocked.title).not.toBeNull();expect(within(updateRow(blocked.title)!).queryByRole("button", { name: /^(Dismiss|Snooze)$/u }), blocked.title).toBeNull(); }
+  // The tasks that wait for the person (Needs you) carry no controls either, not in the table and not in the detail pane.
+  expect(screen.getAllByRole("button", { name: /^(Dismiss|Snooze)$/u })).toHaveLength(2);
+  f.close();
+  const g = mount({ rows: [], path: "/app/inbox?item=" + ID.plan });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  await waitFor(() => expect(document.querySelector("[data-testid='inbox-attention']")).not.toBeNull());
+  expect(screen.queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();expect(screen.queryByTestId("peek-hide")).toBeNull();g.close();
  });
 });
 
@@ -86,177 +99,141 @@ describe("the snooze choices", () => {
  });
 });
 
-describe("Needs you without what the person hid", () => {
- it("drops a hidden row from the list and the count, and neither its decision nor its Home card comes back as an item of its own", () => {
-  const now = NOW, tasks = [PLAN, MERGE] as never[], rowsFor = (hiddenKeys?: Set<string>) => needsYouOf({ tasks, decisions: [], homeCards: [], homeTotal: 0, batches: [], now, ...(hiddenKeys === undefined ? {} : { hiddenKeys }) });
-  const all = rowsFor(), plan = all.rows.find(row => row.task.taskId === ID.plan)!;
-  expect(all.count).toBe(2);expect(hideKeyOf(plan)).toBe(PLAN_KEY);
-  const some = rowsFor(new Set([PLAN_KEY]));
-  expect(some.count).toBe(1);expect(some.rows.map(row => row.task.taskId)).toEqual([ID.merge]);expect(some.hiddenRows.map(row => row.task.taskId)).toEqual([ID.plan]);
-  // A decision card of the hidden task is not counted again on its own, and a Home card about it is not an item either.
-  const decisions = [{ card: CARDS[0]!, digest: "b".repeat(64) }] as never[];
-  const withCard = needsYouOf({ tasks, decisions, homeCards: [{ cardId: "card:1", sessionId: "ses_zzzzzzzzzzzzzzzzzzzz", title: "x", reason: "y", at: "2026-11-15T11:00:00.000Z", buttons: [] }] as never[], homeTotal: 1, batches: [], now, hiddenKeys: new Set([PLAN_KEY]) });
-  expect(withCard.decisions).toEqual([]);expect(withCard.count).toBe(2);
-  // Nothing hidden matches nothing.
-  expect(rowsFor(new Set(["ses_aaaaaaaaaaaaaaaaaaaa.needs_you.1"])).count).toBe(2);
- });
-});
-
-describe("Dismiss and Snooze on a Needs-you row", () => {
- it("takes the row out at once, before Code answers, and every count with it; the toast says Dismissed with Undo and Undo brings the row back", async () => {
+describe("Dismiss and Snooze on an update", () => {
+ it("takes the row out at once, before Code answers; sends Code's own id for the row; the toast says Dismissed with Undo, and Undo brings it back and unhides that id", async () => {
   const slow = deferred(), f = mount({ hide: async (request, list) => { const answer = await slow.promise;list.push({ id: (request.body as { ids: string[] }).ids[0]!, mode: "dismiss" });return answer; } });
-  await screen.findByRole("button", { name: "Needs you · 2" });await screen.findByRole("link", { name: "Home, 2 waiting" });
-  fireEvent.click(await dismissButton(PLAN.title));
-  // Gone and counted out while Code has not answered yet.
-  await waitFor(() => expect(rowOf(PLAN.title)).toBeNull());
-  expect(screen.getByRole("button", { name: "Needs you · 1" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 1 waiting");expect(screen.getByText(/1 item needs you/u)).toBeTruthy();
+  await inUpdate(DONE2.title, "Dismiss");
+  fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
+  expect(updateRow(DONE2.title)).not.toBeNull();
   const toast = within(screen.getByTestId("hide-toast"));expect(toast.getByText(/^Dismissed/u)).toBeTruthy();expect(toast.getByRole("button", { name: "Undo" })).toBeTruthy();
-  expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/hide", body: { ...SENT, ids: [PLAN_KEY], mode: "dismiss" } })]);
+  // The id is exactly the one Code's inbox list gave the row: its session, its kind and its own time.
+  expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/hide", body: { ...SENT, ids: [DONE.id], mode: "dismiss" } })]);
+  expect(DONE.id).toBe(`${sessionOf(1)}.done.${String(AT)}`);
   expect("until" in (f.writes()[0]!.body as object)).toBe(false);
-  await act(async () => { slow.resolve({ status: 200, body: { hidden: [{ id: PLAN_KEY, mode: "dismiss" }] } });await slow.promise; });
-  expect(rowOf(PLAN.title)).toBeNull();
-  // Undo: the row is back at once and Code is asked to unhide that one id.
+  await act(async () => { slow.resolve({ status: 200, body: { hidden: [{ id: DONE.id, mode: "dismiss" }] } });await slow.promise; });
+  expect(updateRow(DONE.title)).toBeNull();
   fireEvent.click(toast.getByRole("button", { name: "Undo" }));
-  await waitFor(() => expect(rowOf(PLAN.title)).not.toBeNull());
-  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");
+  await waitFor(() => expect(updateRow(DONE.title)).not.toBeNull());
   await waitFor(() => expect(f.writes().map(call => call.path)).toEqual(["/v1/app/inbox/hide", "/v1/app/inbox/unhide"]));
-  expect(f.writes()[1]!.body).toEqual({ ...SENT, ids: [PLAN_KEY] });expect(screen.queryByTestId("hide-toast")).toBeNull();f.close();
+  expect(f.writes()[1]!.body).toEqual({ ...SENT, ids: [DONE.id] });expect(screen.queryByTestId("hide-toast")).toBeNull();f.close();
+ });
+
+ it("never changes Home's count of waiting work: the Needs you tab, the sidebar badge and Home's own count read the same before, during and after a hide", async () => {
+  const f = mount();
+  await screen.findByRole("button", { name: "Needs you · 2" });await screen.findByRole("link", { name: "Home, 2 waiting" });
+  fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
+  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");expect(screen.getByText(/2 items need you/u)).toBeTruthy();
+  f.close();
+  // Home itself, with a notice already hidden for this person.
+  const g = mount({ hidden: [{ id: DONE.id, mode: "dismiss" }], path: "/app" });
+  await waitFor(() => expect(screen.getByTestId("home-count-label").textContent).toContain("2 things need you"));
+  expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");g.close();
  });
 
  it("snoozes until the choice the person picks: the menu names each choice with its time, Code gets the end as an ISO time, and the toast says when", async () => {
   const f = mount();
-  fireEvent.click(await snoozeButton(PLAN.title));
+  fireEvent.click(await inUpdate(DONE.title, "Snooze"));
   const menu = await screen.findByRole("menu", { hidden: true });
   // (jsdom has no animation frames, so Mantine leaves the open menu at display: none; a browser spec sees it shown.)
   expect((await within(menu).findAllByRole("menuitem", { hidden: true })).map(item => item.textContent)).toEqual(["Later today1:00 PM", "Tomorrow9:00 AM", "Next weekMon 9:00 AM"]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: /^Tomorrow/u, hidden: true }));
-  await waitFor(() => expect(rowOf(PLAN.title)).toBeNull());
-  expect(f.writes()[0]!.body).toEqual({ ...SENT, ids: [PLAN_KEY], mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() });
-  expect((await screen.findByTestId("hide-toast")).textContent).toContain("Snoozed until Tomorrow 9:00 AM");
-  expect(screen.getByRole("button", { name: "Needs you · 1" })).toBeTruthy();f.close();
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
+  expect(f.writes()[0]!.body).toEqual({ ...SENT, ids: [DONE.id], mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() });
+  expect((await screen.findByTestId("hide-toast")).textContent).toContain("Snoozed until Tomorrow 9:00 AM");f.close();
  });
 
  it("says once that this is for the person only (the task and pull request don't change), in the first toast and not again", async () => {
   const f = mount();
-  fireEvent.click(await dismissButton(PLAN.title));
+  fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
   expect((await screen.findByTestId("hide-toast")).textContent).toContain(INBOX_HIDDEN_FOR_YOU_WORDS);
-  fireEvent.click(await dismissButton(MERGE.title));
-  await waitFor(() => expect(rowOf(MERGE.title)).toBeNull());
+  await waitFor(() => expect(f.storage.get("rovara.inbox-hide-told")).toBe("1"));
+  fireEvent.click(await inUpdate(DONE2.title, "Dismiss"));
+  await waitFor(() => expect(updateRow(DONE2.title)).toBeNull());
   await waitFor(() => expect(screen.getByTestId("hide-toast").textContent).toContain("Dismissed"));
   expect(screen.getByTestId("hide-toast").textContent).not.toContain("Hidden for you only");f.close();
  });
 
  it("puts the row back, with words, when Code refuses, and leaves no toast to undo", async () => {
   const f = mount({ hide: () => ERROR(403, "FORBIDDEN", "You can't change that.") });
-  await screen.findByRole("button", { name: "Needs you · 2" });
-  fireEvent.click(await dismissButton(PLAN.title));
+  fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
   const alert = await screen.findByTestId("hide-failure");
   expect(alert.textContent).toContain("You can't change that.");expect(alert.textContent).toContain("is back in your list");
-  expect(rowOf(PLAN.title)).not.toBeNull();expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");expect(screen.queryByTestId("hide-toast")).toBeNull();f.close();
+  expect(updateRow(DONE.title)).not.toBeNull();expect(screen.queryByTestId("hide-toast")).toBeNull();f.close();
  });
 
- it("turns the controls off, and still puts the row back, when the hide answers 501 NOT_ON_CODE_YET", async () => {
-  const f = mount({ hide: () => ERROR(501, "NOT_ON_CODE_YET", "Hiding isn't here yet.") });
-  fireEvent.click(await dismissButton(PLAN.title));
-  expect((await screen.findByTestId("hide-failure")).textContent).toContain(INBOX_HIDE_NOT_AVAILABLE_TEXT);
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull());
-  expect(rowOf(PLAN.title)).not.toBeNull();expect(screen.queryByRole("button", { name: /^Hidden/ })).toBeNull();f.close();
+ it("keeps the controls and says the item is gone when Code answers NOT_FOUND for the item (a 404 that is not the route)", async () => {
+  const f = mount({ hide: () => ERROR(404, "NOT_FOUND", "That item is no longer in your Inbox.") });
+  fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
+  const alert = await screen.findByTestId("hide-failure");
+  expect(alert.textContent).toBe("That item is no longer in your Inbox.");
+  expect(screen.queryByTestId("hide-unavailable")).toBeNull();expect(alert.textContent).not.toContain(INBOX_HIDE_NOT_AVAILABLE_TEXT);
+  // The other row still has its controls, and the Hidden tab is still there.
+  expect(await inUpdate(DONE2.title, "Dismiss")).toBeTruthy();expect(screen.getByRole("button", { name: /^Hidden · / })).toBeTruthy();f.close();
  });
 
- it("is also in the detail pane, and a hide there closes the pane", async () => {
-  const f = mount({ path: "/app/inbox?item=" + ID.plan });
-  const peek = await screen.findByTestId("peek-hide");
-  fireEvent.click(within(peek).getByRole("button", { name: "Dismiss" }));
-  await waitFor(() => expect(rowOf(PLAN.title)).toBeNull());
-  expect(screen.queryByTestId("peek-hide")).toBeNull();expect(screen.queryByText(/Rovara can't tell yet which item this link refers to/u)).toBeNull();
-  expect(f.writes()[0]!.body).toEqual({ ...SENT, ids: [PLAN_KEY], mode: "dismiss" });f.close();
+ it("turns the controls off, still puts the row back and keeps nothing, when the hide answers 501 NOT_ON_CODE_YET or a bare 404", async () => {
+  for (const answer of [ERROR(501, "NOT_ON_CODE_YET", "Hiding isn't here yet."), { status: 404, body: "" } as ApiResponse]) {
+   const f = mount({ hide: () => answer });
+   fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
+   expect((await screen.findByTestId("hide-failure")).textContent).toContain(INBOX_HIDE_NOT_AVAILABLE_TEXT);
+   await waitFor(() => expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull());
+   expect(updateRow(DONE.title)).not.toBeNull();expect(screen.queryByRole("button", { name: /^Hidden/ })).toBeNull();
+   // Nothing unconfirmed is saved: no told mark, no hidden entry.
+   expect(f.storage.get("rovara.inbox-hide-told")).toBeUndefined();expect(f.hidden).toEqual([]);f.close();
+  }
  });
 });
 
 describe("the Hidden tab", () => {
  const until = new Date(2026, 10, 17, 9, 0).toISOString();
- it("counts what is hidden and lists each with how: Snoozed until..., Dismissed, and Still blocking spend when the item says so; hidden rows are out of Needs you", async () => {
-  const f = mount({ hidden: [{ id: PLAN_KEY, mode: "snooze", until }, { id: MERGE_KEY, mode: "dismiss", stillBlocking: true }] });
-  const tab = await screen.findByRole("button", { name: "Hidden · 2" });
-  expect(screen.getByRole("button", { name: "Needs you · 0" })).toBeTruthy();expect(rowOf(PLAN.title)).toBeNull();
+ it("counts what is hidden and lists each with how: Snoozed until..., Dismissed, and Still blocking spend when the item says so; hidden notices are out of Updates", async () => {
+  const f = mount({ rows: [DONE, DONE2, PAUSED], hidden: [{ id: DONE.id, mode: "snooze", until }, { id: DONE2.id, mode: "dismiss" }, { id: PAUSED.id, mode: "dismiss", stillBlocking: true }] });
+  const tab = await screen.findByRole("button", { name: "Hidden · 3" });
+  await waitFor(() => expect(updateRow(DONE.title)).toBeNull());expect(updateRow(DONE2.title)).toBeNull();
+  // A limit stop stays in the list even though it is hidden.
+  expect(updateRow(PAUSED.title)).not.toBeNull();
   fireEvent.click(tab);
   const rows = await screen.findAllByTestId("hidden-row");
-  expect(rows.map(row => row.textContent)).toEqual([expect.stringContaining("Snoozed until Tomorrow 9:00 AM"), expect.stringContaining("Dismissed")]);
-  expect(within(rows[1]!).getByTestId("still-blocking").textContent).toBe("Still blocking spend");expect(within(rows[0]!).queryByTestId("still-blocking")).toBeNull();
-  expect(within(rows[0]!).getByRole("button", { name: `Restore: ${PLAN.title}` })).toBeTruthy();f.close();
+  expect(rows.map(item => item.textContent)).toEqual([expect.stringContaining("Snoozed until Tomorrow 9:00 AM"), expect.stringContaining("Dismissed"), expect.stringContaining("Dismissed")]);
+  expect(within(rows[2]!).getByTestId("still-blocking").textContent).toBe("Still blocking spend");expect(within(rows[0]!).queryByTestId("still-blocking")).toBeNull();
+  expect(within(rows[0]!).getByRole("button", { name: `Restore: ${DONE.title}` })).toBeTruthy();f.close();
  });
 
- it("Restore brings the row back to Needs you at once and asks Code to unhide it", async () => {
-  const f = mount({ hidden: [{ id: PLAN_KEY, mode: "snooze", until }] });
+ it("Restore brings the update back at once and asks Code to unhide that id", async () => {
+  const f = mount({ hidden: [{ id: DONE.id, mode: "snooze", until }] });
   fireEvent.click(await screen.findByRole("button", { name: "Hidden · 1" }));
-  fireEvent.click(await screen.findByRole("button", { name: `Restore: ${PLAN.title}` }));
+  fireEvent.click(await screen.findByRole("button", { name: `Restore: ${DONE.title}` }));
   await waitFor(() => expect(screen.queryAllByTestId("hidden-row")).toHaveLength(0));
-  expect(screen.getByRole("button", { name: "Hidden · 0" })).toBeTruthy();expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");
-  await waitFor(() => expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/unhide", body: { ...SENT, ids: [PLAN_KEY] } })]));
-  fireEvent.click(screen.getByRole("button", { name: /^Needs you/ }));expect(await dismissButton(PLAN.title)).toBeTruthy();f.close();
+  expect(screen.getByRole("button", { name: "Hidden · 0" })).toBeTruthy();
+  await waitFor(() => expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/unhide", body: { ...SENT, ids: [DONE.id] } })]));
+  await waitFor(() => expect(updateRow(DONE.title)).not.toBeNull());f.close();
  });
 
  it("keeps the item hidden, and says so, when Restore is refused", async () => {
-  const f = mount({ hidden: [{ id: PLAN_KEY, mode: "dismiss" }], unhide: () => ERROR(403, "FORBIDDEN", "You can't change that.") });
+  const f = mount({ hidden: [{ id: DONE.id, mode: "dismiss" }], unhide: () => ERROR(403, "FORBIDDEN", "You can't change that.") });
   fireEvent.click(await screen.findByRole("button", { name: "Hidden · 1" }));
-  fireEvent.click(await screen.findByRole("button", { name: `Restore: ${PLAN.title}` }));
+  fireEvent.click(await screen.findByRole("button", { name: `Restore: ${DONE.title}` }));
   expect((await screen.findByTestId("hide-failure")).textContent).toContain("is still hidden");
   expect(screen.getAllByTestId("hidden-row")).toHaveLength(1);f.close();
  });
 
  it("does not hide a snooze that has ended", async () => {
-  const f = mount({ hidden: [{ id: PLAN_KEY, mode: "snooze", until: new Date(2026, 10, 16, 9, 0).toISOString() }] });
-  await screen.findByRole("button", { name: "Hidden · 0" });expect(rowOf(PLAN.title)).not.toBeNull();expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();f.close();
- });
-
- it("takes a hidden task's decision card off Home too", async () => {
-  const card = CARDS.find(entry => entry.taskId === ID.plan)!;
-  const f = mount({ cards: [card], path: "/app" });
-  await waitFor(() => expect(within(screen.getByTestId("home")).queryByText(card.title)).not.toBeNull());f.close();
-  const g = mount({ cards: [card], hidden: [{ id: PLAN_KEY, mode: "dismiss" }], path: "/app" });
-  await waitFor(() => expect(screen.getByTestId("home-count-label").textContent).toContain("1 thing needs you"));
-  expect(within(screen.getByTestId("home")).queryByText(card.title)).toBeNull();g.close();
- });
-
- it("takes a hidden task off Home too: its count, and its row", async () => {
-  const f = mount({ hidden: [{ id: PLAN_KEY, mode: "dismiss" }], path: "/app" });
-  await waitFor(() => expect(screen.getByTestId("home-count-label").textContent).toContain("1 thing needs you"));
-  expect(within(screen.getByTestId("home")).queryByText(PLAN.title)).toBeNull();f.close();
+  const f = mount({ hidden: [{ id: DONE.id, mode: "snooze", until: new Date(2026, 10, 16, 9, 0).toISOString() }] });
+  await screen.findByRole("button", { name: "Hidden · 0" });expect(updateRow(DONE.title)).not.toBeNull();f.close();
  });
 });
 
 describe("a Code that cannot hide", () => {
- it("shows no Dismiss, no Snooze, no Hidden tab and no shortcut hint when the hidden list answers 501 NOT_ON_CODE_YET or 404", async () => {
-  for (const status of [501, 404]) {
-   const f = mount({ hiddenAnswer: () => ERROR(status, "NOT_ON_CODE_YET", "no") });
+ it("shows no Dismiss, no Snooze and no Hidden tab when the hidden list answers 501 NOT_ON_CODE_YET or a bare 404, and the Updates still show", async () => {
+  for (const answer of [ERROR(501, "NOT_ON_CODE_YET", "no"), { status: 404, body: "" } as ApiResponse]) {
+   const f = mount({ hiddenAnswer: () => answer });
    expect(await screen.findByRole("button", { name: "Needs you · 2" })).toBeTruthy();
    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/inbox?view=hidden")).toBe(true));
-   await new Promise(done => setTimeout(done, 20));
-   expect(screen.queryByRole("button", { name: /^(Dismiss|Snooze)$/ })).toBeNull();expect(screen.queryByRole("button", { name: /^Hidden/ })).toBeNull();expect(screen.queryByText("dismiss", { selector: "p *" })).toBeNull();
-   expect(rowOf(PLAN.title)).not.toBeNull();f.close();
+   await waitFor(() => expect(screen.queryByRole("button", { name: /^Hidden/ })).toBeNull());
+   expect(screen.queryByRole("button", { name: /^(Dismiss|Snooze)$/ })).toBeNull();
+   expect(updateRow(DONE.title)).not.toBeNull();f.close();
   }
- });
-});
-
-describe("the keyboard", () => {
- it("E dismisses the focused row and focus moves on to its neighbour; the hint names both keys", async () => {
-  const f = mount();
-  await waitFor(() => expect(document.body.textContent).toContain("E dismiss · S snooze"));
-  const rows = await screen.findAllByRole("row"), row = rows.find(candidate => candidate.textContent?.includes(PLAN.title))!;
-  row.focus();fireEvent.keyDown(row, { key: "e" });
-  await waitFor(() => expect(rowOf(PLAN.title)).toBeNull());
-  expect(f.writes()).toEqual([expect.objectContaining({ path: "/v1/app/inbox/hide", body: { ...SENT, ids: [PLAN_KEY], mode: "dismiss" } })]);
-  await waitFor(() => expect(document.activeElement?.textContent).toContain(MERGE.title));f.close();
- });
-
- it("S opens the snooze menu of the focused row, and J, K and Enter still work", async () => {
-  const f = mount();
-  const rows = await screen.findAllByRole("row"), row = rows.find(candidate => candidate.textContent?.includes(PLAN.title))!;
-  row.focus();fireEvent.keyDown(row, { key: "s" });
-  const menu = await screen.findByRole("menu", { hidden: true });expect(await within(menu).findByRole("menuitem", { name: /^Tomorrow/u, hidden: true })).toBeTruthy();expect(f.writes()).toEqual([]);
-  fireEvent.keyDown(menu, { key: "Escape" });await waitFor(() => expect(screen.queryByRole("menu", { hidden: true })).toBeNull());
-  // A letter typed inside a control is the control's own.
-  const button = await dismissButton(PLAN.title);button.focus();fireEvent.keyDown(button, { key: "e" });expect(f.writes()).toEqual([]);
-  fireEvent.keyDown(row, { key: "j" });await waitFor(() => expect(f.router.state.location.search).toContain("item="));f.close();
  });
 });

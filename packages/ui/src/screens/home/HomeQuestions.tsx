@@ -1,5 +1,4 @@
 import { openRoundOf, useWorkTasks, type ReadTask } from "../../api/work.js";
-import { useHiddenTaskIds } from "../../api/needs-you.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { InlineQuestions } from "../work/InlineQuestions.js";
 
@@ -14,7 +13,7 @@ export const tasksAsking = (tasks: readonly ReadTask[] | undefined): ReadTask[] 
  * while none waits, or when the list cannot be read (the Work page says why); the cards above and below are unchanged.
  */
 export function HomeQuestions() {
- const tasks = useWorkTasks(), hiddenTasks = useHiddenTaskIds(), asking = tasksAsking(tasks.data).filter(task => !hiddenTasks.has(task.taskId));
+ const tasks = useWorkTasks(), asking = tasksAsking(tasks.data);
  if (asking.length === 0) return null;
  return <section className="rv-needs-you" aria-label="Rovara has questions"><h2 className="rv-needs-you-title">Rovara has questions</h2>
   <ol className="rv-attention-list" aria-label="Questions waiting for you">{asking.map(task => <li key={task.taskId} className="rv-attention-row" data-task-id={task.taskId}><article><div className="rv-attention-content"><h3><VisibleText text={task.title} /></h3><p className="rv-muted"><VisibleText text={task.project} /></p></div></article><InlineQuestions task={task} /></li>)}</ol>

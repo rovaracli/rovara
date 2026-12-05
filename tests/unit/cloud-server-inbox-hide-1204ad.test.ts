@@ -1,5 +1,5 @@
 // Batch 1204AD: dismiss and snooze, Cloud's side. `POST /v1/web/inbox/hide`, `POST /v1/web/inbox/unhide` and `GET /v1/web/inbox?view=hidden` ask Rovara Code as the signed-in person. Cloud checks the
-// shape the page sends, reads a Code without hiding (404, 501) as one fixed 501 NOT_ON_CODE_YET, never mistakes an older Code's ordinary inbox for a hidden list, and leaves every ordinary inbox read alone.
+// shape the page sends, reads a Code without hiding (501, NOT_ON_CODE_YET, or a 404 for the route itself) as one fixed 501 NOT_ON_CODE_YET, a Code NOT_FOUND for an item as a refusal about the item, never mistakes an older Code's ordinary inbox for a hidden list, and leaves every ordinary inbox read alone.
 import { beforeEach, describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 import { codeSessionIdOf, forgetPlacedRows } from "../../packages/cloud-server/src/inbox-routes.js";
@@ -8,15 +8,16 @@ import { InboxPageSchema } from "../../packages/contracts/src/app-inbox.js";
 
 const CODE = "https://code.example.test", ADA = "a".repeat(64), COMPANY = "org_aaaaaaaaaaaaaaaaaaaa", SES = "ses_aaaaaaaaaaaaaaaaaaaa";
 const TASK = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", REQ = "33333333-3333-4333-8333-333333333333", AT = 1_763_380_800_000;
-const ID = `${codeSessionIdOf(TASK)}.needs_you.${String(AT)}`;
-type Mode = "ok" | "404" | "501" | "ordinary" | "garbage" | "bad-hidden" | "new-field";
+// The id is the one Code's own inbox list gives the row: `<session>.<kind>.<atMs>` of that row (Code core/notify/inbox-rows.ts inboxIdOf), kind `done` being the only kind a person may hide.
+const ID = `${codeSessionIdOf(TASK)}.done.${String(AT)}`;
+type Mode = "ok" | "404" | "bare404" | "reason404" | "item" | "501" | "ordinary" | "garbage" | "bad-hidden" | "new-field";
 interface Call { method: string; path: string; body?: unknown }
 beforeEach(() => { forgetPlacedRows(); });
 
 function fakeCode() {
   const calls: Call[] = [];
   const flags = { mode: "ok" as Mode };
-  const row = { id: ID, sessionId: codeSessionIdOf(TASK), kind: "needs_you", title: "Review the pull request", status: "Waiting for you.", at: new Date(AT).toISOString(), read: false };
+  const row = { id: ID, sessionId: codeSessionIdOf(TASK), kind: "done", title: "Review the pull request", status: "Waiting for you.", at: new Date(AT).toISOString(), read: false };
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input), headers = (init?.headers ?? {}) as Record<string, string>, method = init?.method ?? "GET";
@@ -26,7 +27,11 @@ function fakeCode() {
     if (url.pathname === "/v1/dev/access") return respond(200, { developerId: ADA, displayName: "Ada", administrator: false, companyId: COMPANY, companyRole: "member", projects: [{ name: "payments", access: "developer" }], notices: [] });
     calls.push({ method, path: url.pathname + url.search, ...(bodyText === "" ? {} : { body: JSON.parse(bodyText) as unknown }) });
     if (url.pathname.startsWith("/v1/app/inbox")) {
-      if (flags.mode === "404") return respond(404, { error: { code: "NOT_FOUND", message: "no such route" } });
+      if (flags.mode === "404") return respond(404, { error: { code: "NOT_FOUND", message: "route not found" } });
+      if (flags.mode === "bare404") return new Response("", { status: 404 });
+      if (flags.mode === "reason404") return respond(404, { error: { code: "NOT_FOUND", message: "This path is not served.", reason: "route_not_served" } });
+      // Code's own answer for an id that is not in the person's inbox as it was shown (core/notify/inbox-hide-actions.ts).
+      if (flags.mode === "item" && /\/(?:un)?hide$/u.test(url.pathname)) return respond(404, { error: { code: "NOT_FOUND", message: "Those items are not in your inbox as they were shown. Reload it and try again." } });
       if (flags.mode === "501") return respond(501, { error: { code: "NOT_ON_CORE_ENGINE", message: "Not here" } });
       if (url.pathname === "/v1/app/inbox/hide") return flags.mode === "garbage" ? respond(200, { hidden: "no" }) : respond(200, { hidden: [{ id: ID, mode: (JSON.parse(bodyText) as { mode: string }).mode, ...((JSON.parse(bodyText) as { until?: string }).until === undefined ? {} : { until: (JSON.parse(bodyText) as { until: string }).until }) }] });
       if (url.pathname === "/v1/app/inbox/unhide") return flags.mode === "garbage" ? respond(200, { restored: 3 }) : respond(200, { restored: [ID] });
@@ -102,8 +107,8 @@ describe("Hide: POST /v1/web/inbox/hide", () => {
     expect(code.hideCalls()).toEqual([]);
   });
 
-  it("reads a Code with no hiding (404 or 501) as one fixed 501 NOT_ON_CODE_YET, so the app hides its controls", async () => {
-    for (const mode of ["404", "501"] as const) {
+  it("reads a Code with no hiding (501, a 404 for the route itself, a 404 with no error body) as one fixed 501 NOT_ON_CODE_YET, so the app hides its controls", async () => {
+    for (const mode of ["404", "bare404", "reason404", "501"] as const) {
       const { call, ada, code } = await base();
       code.flags.mode = mode;
       const answer = await call("POST", "/v1/web/inbox/hide", { ...ada, body: dismiss() });
@@ -112,10 +117,35 @@ describe("Hide: POST /v1/web/inbox/hide", () => {
     }
   });
 
+  it("says an item Code no longer has is gone (404 NOT_FOUND, fixed words), never NOT_ON_CODE_YET, so the app keeps its controls", async () => {
+    const { call, ada, code } = await base();
+    code.flags.mode = "item";
+    const answer = await call("POST", "/v1/web/inbox/hide", { ...ada, body: dismiss() });
+    expect(answer.status).toBe(404);
+    expect(json(answer)).toEqual({ error: { code: "NOT_FOUND", message: "That item is no longer in your Inbox." } });
+    expect(answer.body).not.toContain("as they were shown");
+    expect(code.hideCalls()).toHaveLength(1);
+  });
+
   it("refuses an answer it cannot read", async () => {
     const { call, ada, code } = await base();
     code.flags.mode = "garbage";
     expect((await call("POST", "/v1/web/inbox/hide", { ...ada, body: dismiss() })).status).toBe(502);
+  });
+});
+
+describe("The id of a real Code inbox row", () => {
+  it("goes through unchanged: the id the inbox read gives a row is the id Code is asked to hide, unhide and list as hidden", async () => {
+    const { call, ada, code } = await base();
+    const listed = InboxPageSchema.parse(json(await call("GET", "/v1/web/inbox?limit=5", ada))).items[0]!;
+    // Code's own form: `<session>.<kind>.<atMs of the row>`; nothing of it is built or changed here.
+    expect(listed.id).toBe(ID);
+    expect(listed.id).toBe(`${codeSessionIdOf(TASK)}.${listed.kind}.${String(AT)}`);
+    await call("POST", "/v1/web/inbox/hide", { ...ada, body: { requestId: REQ, ids: [listed.id], mode: "dismiss" } });
+    await call("POST", "/v1/web/inbox/unhide", { ...ada, body: { requestId: REQ, ids: [listed.id] } });
+    expect(code.hideCalls().map((entry) => (entry.body as { ids: string[] }).ids)).toEqual([[ID], [ID]]);
+    const hidden = InboxHiddenPageSchema.parse(json(await call("GET", "/v1/web/inbox?view=hidden", ada))).items[0]!;
+    expect(hidden.id).toBe(listed.id);
   });
 });
 

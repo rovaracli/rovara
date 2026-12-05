@@ -966,27 +966,32 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       return found === undefined ? { status: 404, body: { error: { code: "NOT_FOUND", message: "There is no such session." } } } : { status: 200, body: { session: { sessionId: session[1], body: { kind: "task", task: { taskId: found.task.taskId } } } } };
     }
     if (pathname !== "/v1/app/inbox" && pathname !== "/v1/app/inbox/read" && pathname !== "/v1/app/inbox/hide" && pathname !== "/v1/app/inbox/unhide") return undefined;
-    if (inboxOff || (hideOff && (pathname === "/v1/app/inbox/hide" || pathname === "/v1/app/inbox/unhide"))) return gone;
+    // A Code from before hiding answers a route it does not have as Code does: 404 NOT_FOUND "route not found".
+    if (inboxOff) return gone;
+    if (hideOff && (pathname === "/v1/app/inbox/hide" || pathname === "/v1/app/inbox/unhide")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
     const hidden = hiddenIds.get(person.developerId) ?? new Map<string, { mode: string; until?: string; since: string }>();
     hiddenIds.set(person.developerId, hidden);
+    const own = [...(inboxRows.get(person.developerId) ?? [])].sort((a, b) => b.atMs - a.atMs);
+    const idOf = (row: { taskId: string; kind: string; atMs: number }) => `${sessionOfTask(row.taskId)}.${row.kind}.${String(row.atMs)}`;
+    const rowOfId = (id: string) => own.find((row) => tasks.has(row.taskId) && idOf(row) === id);
+    // Code (core/notify/inbox-hide-actions.ts): a hide names rows of the person's own inbox as they are now (the id is `<session>.<kind>.<atMs>` of the row), or the whole call is refused and nothing is written.
     if (method === "POST" && pathname === "/v1/app/inbox/hide") {
       const given = body as { ids?: string[]; mode?: string; until?: string };
+      if ((given.ids ?? []).some((id) => rowOfId(id) === undefined)) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Those items are not in your inbox as they were shown. Reload it and try again." } } };
       for (const id of given.ids ?? []) hidden.set(id, { mode: given.mode ?? "dismiss", ...(given.until === undefined ? {} : { until: given.until }), since: new Date().toISOString() });
-      return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }) })) } };
+      return { status: 200, body: { hidden: (given.ids ?? []).map((id) => ({ id, mode: given.mode, ...(given.until === undefined ? {} : { until: given.until }), ...(rowOfId(id)?.kind === "paused" ? { stillBlocking: true } : {}) })) } };
     }
     if (method === "POST" && pathname === "/v1/app/inbox/unhide") {
       const ids = ((body as { ids?: string[] }).ids ?? []).filter((id) => hidden.delete(id));
       return { status: 200, body: { restored: ids } };
     }
     if (pathname === "/v1/app/inbox" && method === "GET" && query.get("view") === "hidden" && !hideOff) {
-      const items = [...hidden].flatMap(([id, how]) => {
-        const found = [...tasks.values()].find((entry) => sessionOfTask(entry.task.taskId) === id.split(".")[0]);
-        return found === undefined ? [] : [{ id, sessionId: id.split(".")[0], kind: "needs_you", title: found.task.title, status: "Waiting for you.", at: how.since, read: true, hidden: how }];
+      const items = own.flatMap((row) => {
+        const how = hidden.get(idOf(row)), entry = tasks.get(row.taskId);
+        return how === undefined || entry === undefined ? [] : [{ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: entry.task.title, status: "Waiting for you.", at: new Date(row.atMs).toISOString(), read: row.read, hidden: how, ...(row.kind === "paused" ? { stillBlocking: true } : {}) }];
       });
       return { status: 200, body: { items } };
     }
-    const own = [...(inboxRows.get(person.developerId) ?? [])].sort((a, b) => b.atMs - a.atMs);
-    const idOf = (row: { taskId: string; kind: string; atMs: number }) => `${sessionOfTask(row.taskId)}.${row.kind}.${String(row.atMs)}`;
     if (pathname === "/v1/app/inbox/read" && method === "POST") {
       const ids = (body as { ids?: unknown }).ids;
       let marked = 0;
@@ -995,7 +1000,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     }
     if (pathname !== "/v1/app/inbox" || method !== "GET") return undefined;
     const limit = Number(query.get("limit") ?? "20"), start = query.get("cursor") === null ? 0 : Number(Buffer.from(query.get("cursor")!, "base64url").toString("utf8"));
-    const shown = own.filter((row) => tasks.has(row.taskId) && !hidden.has(idOf(row)));
+    const shown = own.filter((row) => tasks.has(row.taskId) && (!hidden.has(idOf(row)) || row.kind === "paused"));
     const page = shown.slice(start, start + limit);
     return { status: 200, body: {
       items: page.map((row) => ({ id: idOf(row), sessionId: sessionOfTask(row.taskId), kind: row.kind, title: tasks.get(row.taskId)!.task.title, status: "Waiting for you.", link: `https://fake-code.invalid/app/sessions/${sessionOfTask(row.taskId)}`, at: new Date(row.atMs).toISOString(), read: row.read })),
