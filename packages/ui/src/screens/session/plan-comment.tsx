@@ -52,12 +52,12 @@ const CLAIM_ID = /^[1-9][0-9]{0,2}(\.[1-9][0-9]{0,2}){0,2}$/u;
  * `document`) as it is. Code's list names the same anchor back, so a passage's thread is found by either form (`commentsOn`).
  */
 export const anchorFor = (id: string): string => CLAIM_ID.test(id) ? "claim:" + id : id;
-/** The `document` anchor: a comment on the whole document (Code names it by leaving the anchor out when it lists it). */
+/** The `document` anchor: a comment on the whole document (Code names it by leaving the anchor out when it lists it, so a thread on it is found by that too). */
 export const WHOLE_DOCUMENT = "document";
 
 /** The comments pinned to one passage of one document. A comment from a Code that names no document is the plan's (the only document that took comments before). */
 export function commentsOn(comments: readonly ReadComment[], document: CommentDocument, anchor: string): ReadComment[] {
- return comments.filter(entry => (entry.anchor === anchor || entry.anchor === anchorFor(anchor)) && (entry.document ?? "plan") === document);
+ return comments.filter(entry => (entry.anchor === anchor || entry.anchor === anchorFor(anchor) || (anchor === WHOLE_DOCUMENT && entry.anchor === undefined)) && (entry.document ?? "plan") === document);
 }
 /** How many comments sit on a document, replies included. */
 export const commentCount = (comments: readonly ReadComment[], document: CommentDocument): number => comments.filter(entry => (entry.document ?? "plan") === document).length;

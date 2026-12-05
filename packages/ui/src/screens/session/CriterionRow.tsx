@@ -37,8 +37,10 @@ function CommentLine({ comment, reply, onReply }: { comment: ReadComment; reply:
  * (a thread: replies sit under the comment they answer). With `onComment` a person can comment on this passage or reply; a route that is not connected says so
  * in its own words and the draft stays.
  */
-export function CriterionRow({ criterion, question, answeredLabel, comments = [], onAnswer, onComment }: {
+export function CriterionRow({ criterion, name, question, answeredLabel, comments = [], onAnswer, onComment }: {
  criterion: ReadCriterion;
+ /** What the row calls itself in the comment box and its buttons, when its id is not a name a person reads (the whole design). Default: the id. */
+ name?: string | undefined;
  /** An open question tied to this criterion; the row asks it in place. */
  question?: ReadQuestion | undefined;
  /** The option the person chose, once they answered: the row says so instead of asking again. */
@@ -48,7 +50,7 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
  onAnswer?: ((questionId: string, optionId: string) => Promise<void>) | undefined;
  onComment?: ((anchor: string, text: string, replyTo?: string) => Promise<void>) | undefined;
 }) {
- const { standing } = useCommentScope(), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
+ const { standing } = useCommentScope(), called = name ?? criterion.id, [busy, setBusy] = useState(false), [error, setError] = useState<string>();
  const [writing, setWriting] = useState<{ replyTo?: string }>(), [draft, setDraft] = useState(""), [sending, setSending] = useState(false), [commentError, setCommentError] = useState<unknown>();
  const open = question !== undefined && answeredLabel === undefined && onAnswer !== undefined;
  // Focus goes into the form when it opens and back to the button that opened it when it closes, so a keyboard user is never dropped on the page.
@@ -74,7 +76,7 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
  const fallback = question?.options.find(option => option.optionId === question.defaultOptionId)?.label;
  const roots = comments.filter(comment => comment.replyTo === undefined || !comments.some(other => other.commentId === comment.replyTo));
  return <div className={`rv-criterion${open ? " q" : ""}`} data-criterion={criterion.id}>
-  <span className="rv-criterion-id">{criterion.id}</span>
+  <span className="rv-criterion-id">{name === undefined ? criterion.id : ""}</span>
   <div className="rv-criterion-text">
    {criterion.when === "" ? <span><VisibleText text={criterion.then} /></span> : <span><em>WHEN</em> <VisibleText text={criterion.when} /> <em>THEN</em> <VisibleText text={criterion.then} />.</span>}
    {open && <span className="rv-criterion-question"><b>Question for you.</b> <VisibleText text={question.text} /><span className="rv-criterion-options">{question.options.map(option => <Button key={option.optionId} busy={busy} onClick={() => { void answer(option.optionId); }}>{option.label}</Button>)}</span>{fallback !== undefined && <span className="rv-muted rv-criterion-note">Leave it, and Rovara uses "{fallback}".</span>}</span>}
@@ -83,10 +85,10 @@ export function CriterionRow({ criterion, question, answeredLabel, comments = []
     <CommentLine comment={root} reply={false} onReply={onComment === undefined ? undefined : () => { setWriting({ replyTo: root.commentId });setCommentError(undefined); }} />
     {comments.filter(comment => comment.replyTo === root.commentId).map(reply => <CommentLine key={reply.commentId} comment={reply} reply />)}
    </span>)}
-   {onComment !== undefined && writing === undefined && <span className="rv-criterion-note"><Button variant="quiet" ref={opener} className="rv-criterion-comment-open" aria-label={"Comment on " + criterion.id} onClick={() => { setWriting({});setCommentError(undefined); }}>{comments.length === 0 ? "Comment" : "Comment · " + String(comments.length)}</Button></span>}
-   {onComment !== undefined && writing !== undefined && <form className="rv-criterion-form" aria-label={"Comment on " + criterion.id} onSubmit={event => { event.preventDefault();void send(); }}>
-    <label className="rv-visually-hidden" htmlFor={"comment-" + criterion.id}>{writing.replyTo === undefined ? "Comment on " : "Reply about "}{criterion.id}</label>
-    <textarea ref={field} id={"comment-" + criterion.id} className="rv-input" rows={2} maxLength={COMMENT_MAX} value={draft} onChange={event => setDraft(event.target.value)} placeholder={writing.replyTo === undefined ? "Comment on " + criterion.id : "Reply"} />
+   {onComment !== undefined && writing === undefined && <span className="rv-criterion-note"><Button variant="quiet" ref={opener} className="rv-criterion-comment-open" aria-label={"Comment on " + called} onClick={() => { setWriting({});setCommentError(undefined); }}>{comments.length === 0 ? "Comment" : "Comment · " + String(comments.length)}</Button></span>}
+   {onComment !== undefined && writing !== undefined && <form className="rv-criterion-form" aria-label={"Comment on " + called} onSubmit={event => { event.preventDefault();void send(); }}>
+    <label className="rv-visually-hidden" htmlFor={"comment-" + criterion.id}>{writing.replyTo === undefined ? "Comment on " : "Reply about "}{called}</label>
+    <textarea ref={field} id={"comment-" + criterion.id} className="rv-input" rows={2} maxLength={COMMENT_MAX} value={draft} onChange={event => setDraft(event.target.value)} placeholder={writing.replyTo === undefined ? "Comment on " + called : "Reply"} />
     <span style={{ display: "block", fontSize: "var(--rv-font-xs)", color: "var(--rv-text-muted)" }} data-testid="comment-who-reads">{commentHeader(standing)}</span>
     <span className="rv-criterion-form-actions"><Button type="submit" busy={sending} disabled={draft.trim() === ""}>Send</Button><Button variant="quiet" disabled={sending} onClick={() => { setWriting(undefined);setCommentError(undefined); }}>Cancel</Button></span>
    </form>}

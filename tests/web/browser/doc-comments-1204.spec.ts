@@ -136,3 +136,39 @@ test("an older Code: the comment boxes are gone and the panel says comments are 
   await expect(panel.getByRole("button", { name: /^Comment on/u })).toHaveCount(0);
   await shot("7-older-code-comments-not-available");
 });
+
+const NEW_DESIGN = { ...DESIGN, approved: false, design: {
+  approach: "A retry loop wraps the charge call and waits longer after each failure.", changes: [{ area: "src/retry.ts", change: "Adds the retry loop.", why: "It is the behaviour asked for." }], interfaces: [{ what: "charge() options", change: "Takes a retry limit." }],
+  alternatives: [{ option: "Retry in the queue worker", whyNot: "It retries charges the caller gave up on." }], risks: [{ risk: "A slow gateway holds a retry open.", mitigation: "Each try has its own timeout." }],
+  covers: [{ requirementId: "1", how: "The loop retries." }, { requirementId: "2", how: "A key stops a second charge." }] } };
+
+test("the new design (approach, changes, trade-offs, risks) takes comments on the whole design and on each requirement it covers; the hint sits with those boxes", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const list: unknown[] = [];
+  await page.route(commentPath, (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: crafted(list, "owner") });
+    const sent = route.request().postDataJSON() as { document: string; text: string; anchor?: string };
+    const saved = review("c-new-" + String(list.length), sent.anchor === "document" ? "document" : (sent.anchor ?? ""), sent.text, { document: sent.document, version: 1, author: { developerId: "d1", name: "Priya" } });
+    list.push(sent.anchor === "document" ? { ...saved, anchor: undefined } : saved);
+    return route.fulfill({ status: 201, json: { comment: saved } });
+  });
+  await openPlan(page, `Comment new design ${String(Date.now())}`);
+  await page.route(/\/tasks\/[^/]+\/documents\/design(\?.*)?$/u, (route) => route.fulfill({ json: NEW_DESIGN }));
+  await page.reload();
+  const shot = shotTo(page, testInfo);
+  await tab(page, "Design").click();
+  const panel = page.locator(".rv-rail-panel");
+  await expect(panel.getByTestId("design-sections")).toBeVisible();
+  await expect(panel.getByTestId("comment-who-reads-panel")).toContainText("Comments here go to Rovara when you press Request changes");
+  await panel.getByRole("button", { name: "Comment on the design" }).click();
+  await panel.getByRole("textbox").first().fill("Why not retry in the queue worker?");
+  await shot("8-new-design-comment-on-whole-design");
+  const posted = page.waitForResponse((response) => commentPath.test(response.url()) && response.request().method() === "POST");
+  await panel.getByRole("button", { name: "Send" }).click();
+  const response = await posted;
+  expect(response.status()).toBe(201);
+  expect(response.request().postDataJSON()).toMatchObject({ document: "design", anchor: "document" });
+  await expect(panel.getByTestId("design-comments").getByText("Why not retry in the queue worker?")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Comment on 2" })).toBeVisible();
+  await shot("9-new-design-boxes-on-requirements-it-covers");
+});

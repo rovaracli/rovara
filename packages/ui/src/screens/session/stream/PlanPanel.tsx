@@ -78,17 +78,19 @@ export function PlanBody({ plan, label = "Plan", document = "plan", comments = [
  const { standing } = useCommentScope(), canComment = onComment !== undefined && !readOnly, count = commentCount(comments, document), others = otherChecks(plan), inRouter = useInRouterContext();
  // A design that carries its own design shows it instead of the requirements again; one written before that (or kept in the older form) shows the requirements as it always did, with a quiet note.
  const design = document === "design" ? plan.design : undefined, olderDesign = document === "design" && design === undefined;
+ // The words about who reads a comment sit only where a box does: a requirement row, or (a design with its own design) a covered requirement or the design as a whole.
+ const hasBoxes = canComment && (design !== undefined || plan.requirements.length > 0);
  return <Stack gap="sm" data-testid={"plan-body-" + document}>
   <Group gap="xs"><Text fw={600} size="sm">{plan.version === undefined ? label : label + " v" + String(plan.version)}</Text>
    {plan.approved !== undefined && <Badge variant="light" color={plan.approved ? "green" : "gray"} style={{ color: "var(--rv-text)" }}>{plan.approved ? "Approved" : "Not approved yet"}</Badge>}
    {!readOnly && <Text size="xs" c="dimmed" data-testid="comment-count">{count === 0 ? "No comments" : count === 1 ? "1 comment" : String(count) + " comments"}</Text>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
-  {canComment && <Text size="xs" c="dimmed" data-testid="comment-who-reads-panel">{commentHeader(standing)}</Text>}
+  {hasBoxes && <Text size="xs" c="dimmed" data-testid="comment-who-reads-panel">{commentHeader(standing)}</Text>}
   {!readOnly && onComment === undefined && standing.role === "viewer" && <Text size="xs" c="dimmed" data-testid="comments-read-only">{COMMENTS_READ_ONLY}</Text>}
   {document === "requirements" && inRouter && <LinkedRequirement />}
   {olderDesign && keptOldLine !== undefined && <Text size="sm" data-testid="design-kept-old"><VisibleText text={keptOldLine} /></Text>}
   {olderDesign && <Text size="xs" c="dimmed" data-testid="design-old-note">{OLD_DESIGN_NOTE}</Text>}
-  {design !== undefined && <DesignSections design={design} requirements={plan.requirements} requirementHash={requirementHash} />}
+  {design !== undefined && <DesignSections design={design} requirements={plan.requirements} requirementHash={requirementHash} comments={comments} onComment={canComment ? onComment : undefined} />}
   {design === undefined && plan.requirements.length > 0 && <Text size="xs" c="dimmed" fw={600} data-testid="plan-list-heading">{LIST_HEADINGS[document]}</Text>}
   {design === undefined && plan.requirements.map(requirement => { const lines = ownCriteria(requirement), proving = checksFor(plan, requirement.id); return <Stack key={requirement.id} gap={4} data-requirement={requirement.id} {...(document === "requirements" ? { id: requirementRowId(requirement.id) } : {})}>
    <CriterionRow criterion={{ id: requirement.id, when: "", then: requirement.title, taskIds: [] }} comments={commentsOn(comments, document, requirement.id)} onComment={canComment ? onComment : undefined} />

@@ -28,7 +28,7 @@ type Role = "owner" | "commenter" | "viewer" | "other" | undefined;
 type Raw = Record<string, unknown>;
 const comment = (id: string, over: Raw = {}): Raw => ({ commentId: id, document: "plan", author: { name: "Sam" }, text: "Say how long", at, rev: 1, resolved: false, anchor: "claim:1", version: 2, ...over });
 
-interface Options { role?: Role; comments?: Raw[]; waiting?: boolean; list?: () => ApiResponse; post?: (path: string, body: unknown) => ApiResponse | Promise<ApiResponse> }
+interface Options { design?: Raw; role?: Role; comments?: Raw[]; waiting?: boolean; list?: () => ApiResponse; post?: (path: string, body: unknown) => ApiResponse | Promise<ApiResponse> }
 function mountRail(options: Options = {}) {
  const live = workspaceFixture({ status: "running", step: "Plan review" }, { workflow: { ...workspaceWorkflow(), stage: "PLAN_REVIEW", state: options.waiting === false ? "RUNNING" : "WAITING", artifacts: art("requirements", "design", "plan") } });
  const comments = [...(options.comments ?? [])], sent: Array<{ path: string; body: unknown }> = [];
@@ -53,7 +53,7 @@ function mountRail(options: Options = {}) {
   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
   if (path === "/v1/app/decisions") return { status: 404, body: {} };
   if (path.endsWith("/documents/requirements")) return { status: 200, body: REQUIREMENTS };
-  if (path.endsWith("/documents/design")) return { status: 200, body: DESIGN };
+  if (path.endsWith("/documents/design")) return { status: 200, body: options.design ?? DESIGN };
   if (path.endsWith("/documents/plan")) return { status: 200, body: PLAN };
   if (path.endsWith("/comments")) return options.list?.() ?? { status: 200, body: { comments, ...(options.role === undefined ? {} : { you: { role: options.role } }) } };
   if (path.endsWith("/evidence")) return { status: 200, body: { items: [] } };
@@ -69,6 +69,10 @@ async function open(name: string) {
  return within(rail).findByRole("region", { name });
 }
 const TASK = "11111111-1111-4111-8111-111111111111";
+const NEW_DESIGN: Raw = { ...DESIGN, approved: false, requirements: [claim("1", "Retries are bounded"), claim("2", "A payment is never charged twice")], design: {
+ approach: "A retry loop wraps the charge call.", changes: [{ area: "repo/shop/src/retry.ts", change: "Adds the retry loop.", why: "It is the behaviour asked for." }], interfaces: [{ what: "charge() options", change: "Takes a retry limit." }],
+ alternatives: [{ option: "Retry in the queue worker", whyNot: "It retries charges the caller gave up on." }], risks: [{ risk: "A slow gateway holds a retry open.", mitigation: "Each try has a timeout." }],
+ covers: [{ requirementId: "1", how: "The loop retries." }, { requirementId: "2", how: "A key stops a second charge." }] } };
 
 describe("what the website reads from Code API 1.27 comments", () => {
  it("keeps version, kind and handled, drops a kind or outcome it does not know, and reads a list from an older Code that sends none", () => {
@@ -244,6 +248,76 @@ describe("who may do what", () => {
   const panel = await open("Plan");
   await waitFor(() => expect(within(panel).getByTestId("comment-who-reads-panel").textContent).toBe(COMMENTS_ARE_NOTES));
   expect(within(panel).queryByRole("button", { name: /^Resolve/u })).toBeNull();
+  f.close();
+ });
+});
+
+describe("comments on a design that carries its own design", () => {
+ it("a new-format design has a comment box on each requirement it covers and one on the whole design, and the words about who reads a comment sit with them", async () => {
+  const f = mountRail({ role: "owner", design: NEW_DESIGN });
+  const panel = await open("Design");
+  await within(panel).findByTestId("design-sections");
+  await waitFor(() => expect(within(panel).getByRole("button", { name: "Comment on the design" })).toBeTruthy());
+  expect(within(panel).getByRole("button", { name: "Comment on 1" })).toBeTruthy();
+  expect(within(panel).getByRole("button", { name: "Comment on 2" })).toBeTruthy();
+  expect(within(panel).getByTestId("comment-who-reads-panel").textContent).toBe(COMMENTS_GO_TO_ROVARA);
+  f.close();
+ });
+ it("a comment on the whole design goes out with Code's document anchor, and a comment on a covered requirement as that claim", async () => {
+  const f = mountRail({ role: "owner", design: NEW_DESIGN });
+  const panel = await open("Design");
+  await waitFor(() => expect(within(panel).getByRole("button", { name: "Comment on the design" })).toBeTruthy());
+  fireEvent.click(within(panel).getByRole("button", { name: "Comment on the design" }));
+  fireEvent.change(within(panel).getByRole("textbox", { name: "Comment on the design" }), { target: { value: "Why not the queue worker?" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(f.sent).toHaveLength(1));
+  expect(f.sent[0]!.body).toMatchObject({ document: "design", text: "Why not the queue worker?", anchor: "document" });
+  await waitFor(() => expect(within(within(panel).getByTestId("design-comments")).getByText(/Why not the queue worker/u)).toBeTruthy());
+  fireEvent.click(within(panel).getByRole("button", { name: "Comment on 2" }));
+  fireEvent.change(within(panel).getByRole("textbox", { name: "Comment on 2" }), { target: { value: "Say what a key is" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(f.sent).toHaveLength(2));
+  expect(f.sent[1]!.body).toMatchObject({ document: "design", text: "Say what a key is", anchor: "claim:2" });
+  await waitFor(() => expect(within(within(panel).getByTestId("design-cover-comments")).getByText(/Say what a key is/u)).toBeTruthy());
+  f.close();
+ });
+ it("threads Code names back on the design (a claim, or no anchor for the whole document) show with their kind, and Rovara's answer", async () => {
+  const f = mountRail({ role: "owner", design: NEW_DESIGN, comments: [
+   comment("c-1", { document: "design", anchor: undefined, text: "Whole design remark", kind: "review", version: 1, handled: { outcome: "changed", reason: "", version: 2 } }),
+   comment("c-2", { document: "design", anchor: "claim:1", text: "About requirement one", kind: "note", version: 1 }),
+  ] });
+  const panel = await open("Design");
+  const whole = await within(panel).findByTestId("design-comments");
+  expect(within(whole).getByText(/Whole design remark/u)).toBeTruthy();
+  expect(within(whole).getByTestId("comment-kind").textContent).toBe(COMMENT_KIND_WORDS.review);
+  expect(within(whole).getByTestId("comment-handled").textContent).toContain("Changed in v2");
+  const covers = within(panel).getByTestId("design-cover-comments");
+  expect(within(covers).getByText(/About requirement one/u)).toBeTruthy();
+  expect(within(covers).getByTestId("comment-kind").textContent).toBe(COMMENT_KIND_WORDS.note);
+  f.close();
+ });
+ it("the hint appears only where a box does: a reader who cannot comment sees the threads and no hint, and an installation without comments shows neither box nor hint", async () => {
+  const viewer = mountRail({ role: "viewer", design: NEW_DESIGN, comments: [comment("c-1", { document: "design", anchor: undefined, text: "Whole design remark", kind: "review", version: 1 })] });
+  const readOnly = await open("Design");
+  await within(readOnly).findByTestId("design-sections");
+  await waitFor(() => expect(within(readOnly).getByText(/Whole design remark/u)).toBeTruthy());
+  expect(within(readOnly).queryByRole("button", { name: /^Comment on/u })).toBeNull();
+  expect(within(readOnly).queryByTestId("comment-who-reads-panel")).toBeNull();
+  viewer.close();
+  const old = mountRail({ role: "owner", design: NEW_DESIGN, list: () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Comments aren't available on this installation yet." } } }) });
+  const none = await open("Design");
+  await within(none).findByTestId("design-sections");
+  await within(none).findByTestId("comments-unavailable");
+  expect(within(none).queryByRole("button", { name: /^Comment on/u })).toBeNull();
+  expect(within(none).queryByTestId("comment-who-reads-panel")).toBeNull();
+  old.close();
+ });
+ it("a design with no requirements and no design of its own has no box, so no hint either", async () => {
+  const f = mountRail({ role: "owner", design: { ...DESIGN, requirements: [] } });
+  const panel = await open("Design");
+  await waitFor(() => expect(within(panel).getByTestId("plan-body-design")).toBeTruthy());
+  expect(within(panel).queryByRole("button", { name: /^Comment on/u })).toBeNull();
+  expect(within(panel).queryByTestId("comment-who-reads-panel")).toBeNull();
   f.close();
  });
 });
