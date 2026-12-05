@@ -32,6 +32,13 @@ export function commentStanding(input: { role: CommentReaderRole | undefined; ap
  const reviewer = input.role === "owner" || input.role === "commenter", unavailable = input.unavailable === true;
  return { role: input.role, goesToRovara: reviewer && input.approved === false && input.waiting !== false, mayComment: input.role !== "viewer" && !unavailable, mayResolve: reviewer && !unavailable, unavailable, version: input.version };
 }
+/**
+ * Whether the task's review is waiting on a document right now: Code's own condition for a comment being sent to Rovara (its stage is the review and its state is waiting). `undefined` when the page has no workflow to read.
+ * A task that is waiting for something else (a question, a build step) is not a review waiting, so the words over a comment box never promise Rovara reads it.
+ */
+export const reviewWaiting = (workflow: { stage?: string | undefined; state?: string | undefined } | undefined): boolean | undefined => workflow === undefined ? undefined : workflow.stage === "PLAN_REVIEW" && workflow.state === "WAITING";
+/** The small label under a comment, from the kind Code decided. A review that is resolved (a person resolved it, it was sent with a decision, or Rovara handled it) is no longer waiting to be read, so it carries no label. */
+export const commentKindLabel = (comment: Pick<ReadComment, "kind" | "resolved">): string | undefined => comment.kind === undefined || (comment.kind === "review" && comment.resolved) ? undefined : COMMENT_KIND_WORDS[comment.kind];
 export const commentHeader = (standing: CommentStanding): string => standing.goesToRovara ? COMMENTS_GO_TO_ROVARA : COMMENTS_ARE_NOTES;
 /** Rovara's answer to a review comment, in the next version: "Changed in v2", "Not changed: <why>" or "Not answered". */
 export function handledWords(handled: ReadCommentHandled): string {
@@ -67,11 +74,16 @@ export const COMMENTS_NOT_AVAILABLE = "Comments aren't available on this install
 // Tasks whose comments this page found refused (one record release says so for the task's three panels and its full page, which each hold their own copy of the hook).
 const refused = new WeakMap<AppHost, Set<string>>(), refusedListeners = new Set<() => void>();
 export const markRefused = (host: AppHost, subject: string) => { let held = refused.get(host);if (held === undefined) { held = new Set();refused.set(host, held); }held.add(subject);for (const listener of refusedListeners) listener(); };
+/**
+ * Whether an answer says the comment routes are not on this Code: Cloud's 501 NOT_ON_CODE_YET, or a 404 on the route itself ("route not found"). Any other 404 (Code's NOT_FOUND for a comment that is not there, no such task) is
+ * about that comment or task, never "not on Code": it hides no box.
+ */
+export const commentRouteMissing = (failure: unknown): boolean => failure instanceof ApiError && (failure.status === 501 || (failure.status === 404 && failure.code === "NOT_FOUND" && failure.message === "route not found"));
 /** Whether this installation cannot take comments on the task: its comments read or a post was answered 501 or 404 (an older Code without the routes). Nothing was saved, so there is nothing to confirm. */
 export function useCommentsUnavailable(subject: string | undefined): boolean {
  const host = useAppHost(), read = useTaskComments(subject);
  const refusedHere = useSyncExternalStore(listener => { refusedListeners.add(listener);return () => { refusedListeners.delete(listener); }; }, () => subject !== undefined && refused.get(host)?.has(subject) === true, () => false);
- return refusedHere || (read.error instanceof ApiError && (read.error.status === 501 || read.error.status === 404));
+ return refusedHere || commentRouteMissing(read.error);
 }
 /**
  * A comment is one line that can be sent again, so a read of the task's comments settles an unconfirmed press: the saved record is released and the person sees the comments as they are. Check does it on demand. It also
@@ -104,7 +116,7 @@ export function usePlanCommenter(taskId: string | undefined, document: CommentDo
   const body = { requestId: crypto.randomUUID(), document, text, anchor: anchorFor(anchor), ...(replyTo === undefined ? {} : { replyTo }) };
   // A Code with no comment routes answers 501 or 404: nothing was saved (the record is released), and this task's comment boxes go away for the rest of the visit.
   const result = await action.run("comment", body, frozen => createApiClient(host).send("POST", "/v1/app/tasks/" + encodeURIComponent(taskId) + "/comments", frozen, { parse: (value: unknown) => value }, { retry: "never", pendingIsUnknown: true })).catch((failure: unknown) => {
-   if (failure instanceof ApiError && (failure.status === 501 || failure.status === 404) && failure.code !== "TASK_NOT_FOUND" && failure.code !== "SESSION_NOT_FOUND") markRefused(host, taskId);
+   if (commentRouteMissing(failure)) markRefused(host, taskId);
    throw failure;
   });
   if (result.kind !== "done") throw new ApiError(409, "PENDING", "Your comment is waiting for confirmation.");

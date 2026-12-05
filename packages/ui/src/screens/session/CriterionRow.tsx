@@ -5,7 +5,7 @@ import { ApiError } from "../../api/errors.js";
 import type { ReadComment, ReadCriterion, ReadQuestion } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
-import { COMMENT_KIND_WORDS, commentHeader, handledWords, useCommentScope } from "./plan-comment.js";
+import { commentHeader, commentKindLabel, handledWords, useCommentScope } from "./plan-comment.js";
 
 const COMMENT_MAX = 2000;
 
@@ -23,10 +23,10 @@ function CommentLine({ comment, reply, onReply }: { comment: ReadComment; reply:
   catch (failure) { setFailed(failure instanceof Error && failure.message !== "" ? failure.message : "Couldn't change this comment. Try again."); }
   finally { setBusy(false); }
  }
- const older = comment.version !== undefined && standing.version !== undefined && comment.version !== standing.version;
+ const kindWords = commentKindLabel(comment), older = comment.version !== undefined && standing.version !== undefined && comment.version !== standing.version;
  return <span className={`rv-criterion-comment${reply ? " reply" : ""}`} data-comment={comment.commentId}>
   <span className="rv-muted rv-criterion-note">{comment.author}: "<VisibleText text={comment.text} />"{comment.resolved ? " · resolved" : ""}{onReply !== undefined && !comment.resolved && <> <Button variant="quiet" className="rv-criterion-reply" aria-label={visibleText("Reply to " + comment.author)} onClick={onReply}>Reply</Button></>}{canResolve && <> <Button variant="quiet" busy={busy} aria-label={visibleText((comment.resolved ? "Unresolve " : "Resolve ") + "the comment by " + comment.author)} onClick={() => { void toggle(); }}>{comment.resolved ? "Unresolve" : "Resolve"}</Button></>}</span>
-  {comment.kind !== undefined && <Text component="span" size="xs" c="dimmed" display="block" data-testid="comment-kind" data-kind={comment.kind}>{COMMENT_KIND_WORDS[comment.kind]}{older && comment.version !== undefined ? " · on v" + String(comment.version) : ""}</Text>}
+  {comment.kind !== undefined && (kindWords !== undefined || older) && <Text component="span" size="xs" c="dimmed" display="block" data-testid="comment-kind" data-kind={comment.kind}>{kindWords ?? ""}{older && comment.version !== undefined ? (kindWords === undefined ? "On v" : " · on v") + String(comment.version) : ""}</Text>}
   {comment.handled !== undefined && <Text component="span" size="xs" display="block" data-testid="comment-handled" data-outcome={comment.handled.outcome}><b>Rovara:</b> <VisibleText text={handledWords(comment.handled)} /></Text>}
   {failed !== undefined && <Text component="span" size="xs" c="red" display="block" role="alert" data-testid="resolve-error"><VisibleText text={failed} /></Text>}
  </span>;

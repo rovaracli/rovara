@@ -9,7 +9,7 @@ import type { ApiResponse } from "../../packages/ui/src/host.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readCommentView } from "../../packages/ui/src/api/work.js";
-import { COMMENT_KIND_WORDS, anchorFor, commentsOn, COMMENTS_ARE_NOTES, COMMENTS_GO_TO_ROVARA, COMMENTS_READ_ONLY, commentStanding, handledWords } from "../../packages/ui/src/screens/session/plan-comment.js";
+import { COMMENT_KIND_WORDS, anchorFor, commentsOn, COMMENTS_ARE_NOTES, COMMENTS_GO_TO_ROVARA, COMMENTS_READ_ONLY, commentKindLabel, commentStanding, handledWords, reviewWaiting } from "../../packages/ui/src/screens/session/plan-comment.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
@@ -28,9 +28,9 @@ type Role = "owner" | "commenter" | "viewer" | "other" | undefined;
 type Raw = Record<string, unknown>;
 const comment = (id: string, over: Raw = {}): Raw => ({ commentId: id, document: "plan", author: { name: "Sam" }, text: "Say how long", at, rev: 1, resolved: false, anchor: "claim:1", version: 2, ...over });
 
-interface Options { design?: Raw; role?: Role; comments?: Raw[]; waiting?: boolean; list?: () => ApiResponse; post?: (path: string, body: unknown) => ApiResponse | Promise<ApiResponse> }
+interface Options { stage?: string; design?: Raw; role?: Role; comments?: Raw[]; waiting?: boolean; list?: () => ApiResponse; post?: (path: string, body: unknown) => ApiResponse | Promise<ApiResponse> }
 function mountRail(options: Options = {}) {
- const live = workspaceFixture({ status: "running", step: "Plan review" }, { workflow: { ...workspaceWorkflow(), stage: "PLAN_REVIEW", state: options.waiting === false ? "RUNNING" : "WAITING", artifacts: art("requirements", "design", "plan") } });
+ const live = workspaceFixture({ status: "running", step: "Plan review" }, { workflow: { ...workspaceWorkflow(), stage: options.stage ?? "PLAN_REVIEW", state: options.waiting === false ? "RUNNING" : "WAITING", artifacts: art("requirements", "design", "plan") } });
  const comments = [...(options.comments ?? [])], sent: Array<{ path: string; body: unknown }> = [];
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!;
@@ -170,6 +170,35 @@ describe("kind labels, header words and Rovara's answers", () => {
   expect((await within(await open("Plan")).findByTestId("comment-who-reads-panel")).textContent).toBe(COMMENTS_GO_TO_ROVARA);
   people.close();
  });
+ it("a review that is resolved or answered no longer says Rovara reads it on Request changes; a note keeps its label; an earlier version says which", async () => {
+  const f = mountRail({ role: "owner", comments: [
+   comment("c-1", { kind: "review", resolved: true, text: "Resolved one", handled: { outcome: "changed", reason: "", version: 3 } }),
+   comment("c-2", { kind: "review", resolved: true, text: "Person resolved", version: 1 }),
+   comment("c-3", { kind: "note", resolved: true, text: "Old note", anchor: "claim:3" }),
+   comment("c-4", { kind: "review", text: "Still open", anchor: "claim:3" }),
+  ] });
+  const panel = await open("Plan");
+  await waitFor(() => expect(within(panel).getAllByTestId("comment-kind")).toHaveLength(3));
+  expect(within(panel).getAllByTestId("comment-kind").map(node => node.textContent)).toEqual(["On v1", COMMENT_KIND_WORDS.note, COMMENT_KIND_WORDS.review]);
+  expect(within(panel).getAllByText(COMMENT_KIND_WORDS.review)).toHaveLength(1);
+  f.close();
+ });
+ it("the label rule and the words 'a review is waiting' come from Code's stage and state, never from the state alone", () => {
+  expect(commentKindLabel({ kind: "review", resolved: true })).toBeUndefined();
+  expect(commentKindLabel({ kind: "review", resolved: false })).toBe(COMMENT_KIND_WORDS.review);
+  expect(commentKindLabel({ kind: "note", resolved: true })).toBe(COMMENT_KIND_WORDS.note);
+  expect(commentKindLabel({ kind: undefined, resolved: false })).toBeUndefined();
+  expect(reviewWaiting({ stage: "PLAN_REVIEW", state: "WAITING" })).toBe(true);
+  expect(reviewWaiting({ stage: "BUILD", state: "WAITING" })).toBe(false);
+  expect(reviewWaiting({ stage: "PLAN", state: "WAITING" })).toBe(false);
+  expect(reviewWaiting({ stage: "PLAN_REVIEW", state: "RUNNING" })).toBe(false);
+  expect(reviewWaiting(undefined)).toBeUndefined();
+ });
+ it("a task that is waiting for something other than the review does not promise Rovara reads a comment on a document that is not yet approved", async () => {
+  const f = mountRail({ role: "owner", stage: "IMPLEMENT" });
+  expect((await within(await open("Plan")).findByTestId("comment-who-reads-panel")).textContent).toBe(COMMENTS_ARE_NOTES);
+  f.close();
+ });
  it("the old sentence that Rovara does not read comments is gone from the box too", async () => {
   const f = mountRail({ role: "owner" });
   const panel = await open("Plan");
@@ -209,6 +238,25 @@ describe("an older Code without comment routes", () => {
   const panel = await open("Plan");
   await waitFor(() => expect(within(panel).getByTestId("comments-unavailable")).toBeTruthy());
   expect(within(panel).queryByRole("button", { name: /^Comment on/u })).toBeNull();
+  f.close();
+ });
+ it("a 404 that is about a comment or a task (Code's NOT_FOUND for a comment that is not there) is not 'not on Code': the boxes stay", async () => {
+  const f = mountRail({ role: "owner", post: () => ({ status: 404, body: { error: { code: "NOT_FOUND", message: "no such comment" } } }) });
+  const panel = await open("Plan");
+  fireEvent.click(await within(panel).findByRole("button", { name: "Comment on 1" }));
+  fireEvent.change(within(panel).getByRole("textbox", { name: "Comment on 1" }), { target: { value: "Use jitter" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(f.sent.length).toBe(1));
+  await waitFor(() => expect(within(panel).getByRole("button", { name: "Send" })).toBeTruthy());
+  expect(within(panel).queryByTestId("comments-unavailable")).toBeNull();
+  expect(within(panel).getByRole("textbox", { name: "Comment on 1" })).toBeTruthy();
+  f.close();
+ });
+ it("a read answered 404 for the task itself does not say comments are not available on this installation", async () => {
+  const f = mountRail({ role: "owner", list: () => ({ status: 404, body: { error: { code: "TASK_NOT_FOUND", message: "no task here that you can see" } } }) });
+  const panel = await open("Plan");
+  await waitFor(() => expect(within(panel).getAllByRole("button", { name: /^Comment on/u }).length).toBeGreaterThan(0));
+  expect(within(panel).queryByTestId("comments-unavailable")).toBeNull();
   f.close();
  });
  it("a post answered 501 saves no unconfirmed record, takes the boxes away and says so", async () => {
