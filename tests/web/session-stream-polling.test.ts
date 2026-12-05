@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // The stream asked for the same things far too often (782 /v1/web requests in 12 minutes in one tab). While the live connection is up a missed notice is rare, so the page asks less
-// often; with no live connection it asks as before. A watching page also asks who you are less often.
+// often for new lines; with no live connection it asks as before. The task and what waits on a person are asked for at the same pace whatever the connection says (a live connection can be up and silent).
+// A watching page also asks who you are less often.
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { SessionStreamScreen, SESSION_LIVE_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, STREAM_POLL_MS } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { SessionStreamScreen, DECISIONS_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, STREAM_POLL_MS } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { nextWait, SESSION_ACTIVITY_LIVE_POLL_MIN_MS } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { SESSION_ACTIVITY_POLL_MIN_MS } from "@agentx/contracts/web";
 import { useSessionIdentity } from "../../packages/ui/src/api/session-safety.js";
@@ -38,25 +39,23 @@ function mount() {
  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 
-it("asks for new lines every 4 s and the task every 15 s without a live connection, and every 10 s and 30 s with one", async () => {
+it("asks for new lines every 4 s without a live connection and every 10 s with one; the task every 15 s and what waits on a person every 10 s whatever the connection says", async () => {
  const delays: number[] = [], real = globalThis.setInterval;
  vi.spyOn(globalThis, "setInterval").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => { if (typeof ms === "number") delays.push(ms);return (real as unknown as (...args: unknown[]) => unknown)(fn, ms, ...rest); }) as typeof setInterval);
- expect([STREAM_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, SESSION_LIVE_POLL_MS]).toEqual([4_000, 15_000, 10_000, 30_000]);
+ expect([STREAM_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, DECISIONS_POLL_MS]).toEqual([4_000, 15_000, 10_000, 10_000]);
  const f = mount();
  try {
   await screen.findByTestId("session-stream");
   await vi.waitFor(() => expect(delays).toContain(STREAM_POLL_MS));
   expect(delays).toContain(SESSION_POLL_MS);
-  // (10 s is also some other timer's, so it is counted: the live pace adds one.)
-  expect(delays).not.toContain(SESSION_LIVE_POLL_MS);
+  expect(delays).not.toContain(30_000);
   const tens = delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length;
-  // The live connection comes up.
+  // The live connection comes up: lines are asked for at the live pace; the task and the cards keep theirs.
   await vi.waitFor(() => expect(f.sockets.length).toBeGreaterThan(0));
   f.sockets[0]!.socket.open();f.sockets[0]!.socket.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });
-  await vi.waitFor(() => expect(delays).toContain(SESSION_LIVE_POLL_MS));
-  expect(delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length).toBe(tens + 1);
-  // What waits on a person is still asked for every 15 s with the connection up (it can drop without saying so), so a new card is never more than that late.
-  expect(delays.slice(delays.lastIndexOf(SESSION_LIVE_POLL_MS))).toContain(SESSION_POLL_MS);
+  await vi.waitFor(() => expect(delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length).toBeGreaterThan(tens));
+  expect(delays).toContain(SESSION_POLL_MS);
+  expect(delays).not.toContain(30_000);
  } finally { f.close(); }
 });
 

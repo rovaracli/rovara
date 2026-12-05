@@ -38,6 +38,7 @@ import { workspaceTask, type ReadTask } from "../workspace-types.js";
 import { usePageVisible } from "../presence.js";
 import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
+import { useAskAgain, useReadsBehind } from "./keep-fresh.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { SessionRail, useRailPanel } from "./SessionRail.js";
 import { ApprovalContext } from "./ApprovalContext.js";
@@ -62,9 +63,10 @@ const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
 /** While the agent works, how often the stream asks for new lines in case a live notice is missed, and how often the session itself is read again. */
 export const STREAM_POLL_MS = 4_000;
 export const SESSION_POLL_MS = 15_000;
-/** The same asks while the live connection is up: a missed notice is then rare, so the page asks less often. */
+/** The ask for new lines while the live connection is up: a missed notice is then rare, so the page asks less often. */
 export const STREAM_LIVE_POLL_MS = 10_000;
-export const SESSION_LIVE_POLL_MS = 30_000;
+/** What waits on a person, whatever the live connection says. */
+export const DECISIONS_POLL_MS = 10_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 const WORKING = new Set(["starting", "running"]);
@@ -103,17 +105,19 @@ function SessionStream({ id }: { id: string }) {
  const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
  useEffect(() => { if (view?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(view.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view?.title]);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
- // A live notice can be missed: while the agent works and the page is in view, new lines and the session are asked for again now and then.
+ // A live notice can be missed (or the live connection can be up and silent): while the agent works and the page is in view, new lines, the task and what waits on a person are asked for again now and then, at paces that do not depend on the live connection except for the quieter ask for lines.
+ // An ask joins a read already in flight, unless that read has been stuck for good (see useAskAgain).
+ const askAgain = useAskAgain(query);
  useEffect(() => {
   if (!visible || !active) return;
-  // A read already in flight is not cancelled by these asks (that restarted a slow read each time): the new ask joins it.
-  const again = { cancelRefetch: false };
-  const lines = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id, "events"] }, again); }, online ? STREAM_LIVE_POLL_MS : STREAM_POLL_MS);
-  const whole = setInterval(() => { void query.invalidateQueries({ queryKey: ["session", id], exact: true }, again); }, online ? SESSION_LIVE_POLL_MS : SESSION_POLL_MS);
-  // What waits on a person is asked for as often as before even while the live connection is up: a connection that dropped without saying so (it is only noticed when its keep-alive is missed) must not hide a new card for long.
-  const waiting = setInterval(() => { void query.invalidateQueries({ queryKey: ["decisions"] }, again); }, SESSION_POLL_MS);
+  const lines = setInterval(() => { askAgain({ queryKey: ["session", id, "events"] }); }, online ? STREAM_LIVE_POLL_MS : STREAM_POLL_MS);
+  const whole = setInterval(() => { askAgain({ queryKey: ["session", id], exact: true }); }, SESSION_POLL_MS);
+  // A card that waits on a person is the one thing the page must never show late, whatever the live connection says (it can drop without saying so).
+  const waiting = setInterval(() => { askAgain({ queryKey: ["decisions"] }); }, DECISIONS_POLL_MS);
   return () => { clearInterval(lines);clearInterval(whole);clearInterval(waiting); };
- }, [visible, active, online, id, query]);
+ }, [visible, active, online, id, askAgain]);
+ // What the page shows is never silently old: when an ask of lines or of cards failed, or nothing was read for a while, the page says it is reconnecting.
+ const behind = useReadsBehind(query, [["session", id, "events"], ["decisions"]], visible && active && ready);
  // `?decision=<card>` names a card to look at; once that card is no longer waiting (decided, or gone), the address stops naming it.
  useEffect(() => { if (focusedCard === undefined || !decisions.isSuccess || decisions.isFetching) return;if (!decisions.data.some(entry => entry.card.id === focusedCard && entry.card.status === "pending")) drop(); }, [focusedCard, decisions.isSuccess, decisions.isFetching, decisions.data, drop]);
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
@@ -155,7 +159,7 @@ function SessionStream({ id }: { id: string }) {
     </ScrollArea.Autosize>
    </Box>
    <Stack className="rv-stream-main" gap="sm" miw={0} flex={wide ? 1 : undefined}>
-    {session === undefined && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch(); }}>Check again</Button></Text>}
+    {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
     <StreamLog session={view} steers={steers} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     <div className="rv-stream-dock" data-testid="session-dock">

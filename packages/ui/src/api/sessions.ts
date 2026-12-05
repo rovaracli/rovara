@@ -55,7 +55,9 @@ export function createSessionApi(host: AppHost) {
  };
 }
 /** Task-page reads add their identity/fence without changing Merge's independent reader. */
-const sharedReads = new WeakMap<AppHost, Map<string, { issue: number; promise: Promise<ReadSession> }>>();
+const sharedReads = new WeakMap<AppHost, Map<string, { issue: number; at: number; promise: Promise<ReadSession> }>>();
+/** A read in flight for longer than this is not joined: it may never answer (a stalled connection), and joining it would hold every later read of the task with it. */
+export const SHARED_READ_MAX_MS = 10_000;
 export function createTaskSessionApi(host: AppHost) {
  const api = createApiClient(sessionWriteHost(host));
  return { ...createSessionApi(host),
@@ -67,7 +69,7 @@ export function createTaskSessionApi(host: AppHost) {
   const identity = await readSessionIdentity(host), scope = sessionScope(identity, id);
   let reads = sharedReads.get(host);if (reads === undefined) { reads = new Map();sharedReads.set(host, reads); }
   const inflight = reads.get(scope);
-  if (share && inflight !== undefined && isLatestSessionRead(host, scope, inflight.issue)) return inflight.promise;
+  if (share && inflight !== undefined && Date.now() - inflight.at < SHARED_READ_MAX_MS && isLatestSessionRead(host, scope, inflight.issue)) return inflight.promise;
   const issue = beginSessionRead(host, scope);
   const promise = (async (): Promise<ReadSession> => {
    try {
@@ -75,7 +77,7 @@ export function createTaskSessionApi(host: AppHost) {
     assertSessionIdentity(host, identity);finishSessionRead(host, scope, issue);bindSessionRead(host, identity, id, value);return value;
    } catch (error) { finishSessionRead(host, scope, issue, error);throw error; }
   })();
-  const entry = { issue, promise }, clear = () => { if (reads.get(scope) === entry) reads.delete(scope); };
+  const entry = { issue, at: Date.now(), promise }, clear = () => { if (reads.get(scope) === entry) reads.delete(scope); };
   reads.set(scope, entry);promise.then(clear, clear);
   return promise;
  },
