@@ -4,7 +4,8 @@
  * Code's own Home cards that are not about one of those tasks, the cards Code's Home counted beyond the ones it sent, and each project's lessons waiting for review.
  * A card about a task already in the list is that task, not a second item.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { LessonInboxBatch } from "@agentx/contracts/code-contract-v0";
 import { useHome, type ReadHomeCard } from "./home.js";
 import { useDecisions } from "./decisions-read.js";
@@ -57,6 +58,17 @@ export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly Re
 /** A task list that failed for a reason other than "this install does not serve it" (404, or Cloud's 501 NOT_ON_CODE_YET): that one is not an error the person can act on, any other is. */
 export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 
+/** What makes two lists the same list: the items in them, so a second screen's equal list never replaces the shared one. */
+const needsKey = (needs: NeedsYou): string => JSON.stringify([needs.count, needs.rows.map(row => [row.task.taskId, row.need, row.decision?.card.id]), needs.cards.map(card => card.cardId), needs.hidden, needs.decisions.map(decision => decision.card.id), needs.batches.map(batch => batch.project)]);
+const slots = new WeakMap<QueryClient, { value: NeedsYou | undefined; listeners: Set<() => void> }>();
+/** The one steady list of this QueryClient, shared by every screen that draws "Needs you" (the sidebar badge, Home, Inbox). */
+function steadySlot(client: QueryClient) {
+ let held = slots.get(client);
+ if (held === undefined) { held = { value: undefined, listeners: new Set() };slots.set(client, held); }
+ const slot = held;
+ return { get: () => slot.value, subscribe: (listener: () => void) => { slot.listeners.add(listener);return () => { slot.listeners.delete(listener); }; }, set: (value: NeedsYou) => { if (slot.value !== undefined && needsKey(slot.value) === needsKey(value)) return;slot.value = value;for (const listener of [...slot.listeners]) listener(); } };
+}
+
 /**
  * The count and the lists, once the reads behind them have settled (a read that failed counts as empty, and its screen says so). `ready` is false until then, so a badge never flashes a partial number.
  * After that the list is steady (G1204-78): it changes only when none of the three reads is in flight, so a read that has landed before the others (a new Home total beside an old task list) never shows as
@@ -66,7 +78,9 @@ export function useNeedsYou(enabled = true) {
  const tasks = useWorkTasks(enabled), decisions = useDecisions(enabled), home = useHome(enabled), lessons = useLessonInbox(enabled);
  // Lessons do not hold the number back: they are a slow read of their own, and the projects' batches join the count as soon as they arrive.
  // Once the three reads have settled once the list stays: a read that is tried again (after an error it reads as pending again) must not make the screens that draw it come and go.
- const [settled, setSettled] = useState(false), [steady, setSteady] = useState<NeedsYou | undefined>(undefined);
+ // The steady list is kept ONCE per QueryClient, not per screen (G1204-189): the sidebar badge and Home read the same object, so one can never say 0 while the other lists six.
+ const client = useQueryClient(), slot = useMemo(() => steadySlot(client), [client]);
+ const steady = useSyncExternalStore(slot.subscribe, slot.get, slot.get), [settled, setSettled] = useState(false);
  if (!settled && enabled && !tasks.isPending && !decisions.isPending && !home.isPending) setSettled(true);
  // A failed read keeps the data it last had (react-query holds it), so it still counts: only a read that never answered counts as empty.
  const candidate = useMemo<NeedsYou | undefined>(() => settled ? needsYouOf({
@@ -74,7 +88,10 @@ export function useNeedsYou(enabled = true) {
   batches: lessons.data?.state === "on" ? lessons.data.batches : [], now: new Date(),
  }) : undefined, [settled, tasks.data, decisions.data, home.data, lessons.data]);
  const inFlight = tasks.isFetching || decisions.isFetching || home.isFetching;
- let needs = steady;
- if (candidate !== undefined && candidate !== steady && (steady === undefined || !inFlight)) { needs = candidate;setSteady(candidate); }
+ const next = candidate !== undefined && (steady === undefined || (!inFlight && needsKey(candidate) !== needsKey(steady))) ? candidate : steady;
+ // What no read has ever answered (every read failed) is not a list worth keeping for the other screens: it is shown by this screen only, as before.
+ const answered = tasks.data !== undefined || decisions.data !== undefined || home.data !== undefined;
+ useEffect(() => { if (answered && next !== undefined && next !== steady) slot.set(next); });
+ const needs = next;
  return { needs, ready: needs !== undefined, tasks, decisions, home, lessons };
 }
