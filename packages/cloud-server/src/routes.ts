@@ -46,6 +46,7 @@ import { LESSONS_ROUTES } from "./lessons-routes.js";
 import { KNOWLEDGE_SWITCH_ROUTES } from "./knowledge-switch-routes.js";
 import { GRADUATION_ROUTES } from "./lessons-graduation-routes.js";
 import { SKILLS_ROUTES } from "./skills-routes.js";
+import { TASK_MESSAGE_ROUTES } from "./task-message-routes.js";
 import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
 import { PROJECT_RULES_ROUTES } from "./project-rules-routes.js";
@@ -203,8 +204,8 @@ const planCardsRead = new WeakMap<RouteContext, Promise<ReadonlySet<string>>>();
  */
 async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTask): Promise<SessionExtras> {
   if (record.owner.developerId !== context.session.access.developerId) {
-    // A live People co-owner may answer review findings or retry a blocked step (Code checks again in the move).
-    return (reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task)) && await coOwnerOf(context, record) ? { coOwner: true } : {};
+    // A live People co-owner may answer review findings, retry a blocked step, and (while the task is open) message Rovara or Stop it (Code checks again in the move).
+    return (reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record) ? { coOwner: true } : {};
   }
   if (waitingPlan(task) === undefined) return {};
   let cards = planCardsRead.get(context);
@@ -1239,6 +1240,7 @@ export const ROUTES: Route[] = [
   ...KNOWLEDGE_SWITCH_ROUTES,
   // Rovara skills (L4-JA): list, one skill with its text, edit, approve (two different people) and retire, as the person; Code decides.
   ...SKILLS_ROUTES,
+  ...TASK_MESSAGE_ROUTES,
   ...HOW_WE_WORK_ROUTES,
   ...PROJECT_RULES_ROUTES,
   // Creating a company (DEC 254a), for a person with no company yet.
