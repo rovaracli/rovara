@@ -63,7 +63,7 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
 
 /**
  * Where Stop is drawn while Rovara works (Batch 1204AE): in the Now bar, apart from the message box. The control itself is the page's own Stop (SessionControls: its audited cancel, its confirmation "Stop this task?", its
- * request and lock); this only says where its button sits. It is offered for the people the session read lets stop it (the owner and a People owner).
+ * request and lock); this only says where its button sits. It is offered only to a person whose session read lists `stop` in `you.actions` (Code's own answer for them); the page guesses nothing from a role.
  */
 function NowStop() {
  const register = useRegisterTaskStopSlot();

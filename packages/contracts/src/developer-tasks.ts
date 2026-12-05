@@ -148,6 +148,8 @@ export const DeveloperTaskViewSchema = z.object({
   }).optional(),
   /** The messages people sent to Rovara while it worked, oldest first, each with whether Rovara has read it (`state`). OPTIONAL and read tolerantly: absent when there are none and from a Code that has no messages, and a value that does not read is left out, so it can never fail the whole task answer. */
   messages: z.array(TaskMessageViewSchema).max(100).optional().catch(undefined),
+  /** Whether the person reading this task may message Rovara now, by Code's own rule for its messages route (the task's owner or a People owner; Rovara Code #1883). OPTIONAL and read tolerantly: anything but a boolean reads as absent. The page shows the message box only for `true`, and no box for `false` or absent. */
+  canMessage: z.boolean().optional().catch(undefined),
   e2ePresentation: z.object({ shared: E2ESharedViewSchema, slackBlocks: z.array(z.unknown()).max(16), pageHtml: z.string().max(65_536), mcp: z.object({ scope: z.string().max(2_000), view: E2ESharedViewSchema }).strict() }).strict().optional(),
   failure: DeveloperTaskFailureSchema.optional(),
   /** Live interaction F1: what the "Fix with agent" button is about, when the task shows an error (a blocked step or a failed run). Fixed codes and ids only, never text; absent when there is no error to fix. */
