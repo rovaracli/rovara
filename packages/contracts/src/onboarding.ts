@@ -91,7 +91,14 @@ export const GithubConnectResultSchema = z.discriminatedUnion("status", [
 export const GithubChooseBodySchema = z.object({ installationId: z.number().int().positive() }).strict();
 export const GithubChooseResponseSchema = GithubConnectedSchema;
 /** The company's connected GitHub accounts (GET /v1/app/github/connections, Code's GET /v1/dev/company/github; any member). */
-export const GithubConnectionsResponseSchema = z.object({ installations: z.array(z.object({ installationId: z.number().int().positive(), accountLogin: z.string(), status: z.enum(["active", "suspended", "uninstalled"]).optional(), accountType: z.enum(["User", "Organization"]).optional(), connectedAt: z.string(), connectedBy: z.union([z.object({ kind: z.literal("person"), name: z.string().optional() }), z.object({ kind: z.literal("operator") })]) })) });
+/**
+ * Batch 1205E: Code's optional re-approve facts, the same three on the Slack, Linear and GitHub company status reads (all optional, so an older Code and a newer one both read). Cloud passes them on for a company
+ * owner or admin only: `reapprove` is a plain sentence, `missing` the human permission names, `reapproveUrl` (GitHub's: the installation settings page where an organization owner approves them) an https github.com address.
+ * `needsReapproval` is the flag the banner has used since 1205D; it is set whenever a sentence or a list of names is.
+ */
+const ReapproveShape = { needsReapproval: z.boolean().optional(), reapprove: z.string().optional(), missing: z.array(z.string()).optional(), reapproveUrl: z.string().optional() };
+/** `installationId` and an operator's `connectedBy` are left out of a member's answer (Code shows them only to owners and admins). */
+export const GithubConnectionsResponseSchema = z.object({ ...ReapproveShape, installations: z.array(z.object({ installationId: z.number().int().positive().optional(), accountLogin: z.string(), status: z.enum(["active", "suspended", "uninstalled"]).optional(), accountType: z.enum(["User", "Organization"]).optional(), connectedAt: z.string(), connectedBy: z.union([z.object({ kind: z.literal("person"), name: z.string().optional() }), z.object({ kind: z.literal("operator") })]).optional() })) });
 /** Guided onboarding PR 11: Add to Slack, a project's Slack channel, Connect Linear and a project's Linear team (Cloud's server answers; names and flags only). */
 const ConnectStartSchema = z.object({ authorizeUrl: z.string(), expiresAt: z.string() });
 export const ConnectStartBodySchema = z.object({ back: z.string().regex(/^\/app(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,99}){0,4}$/).optional() }).strict();
@@ -100,8 +107,8 @@ export const SlackInstallResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("none") }),
   z.object({ status: z.literal("connected"), alreadyConnected: z.boolean(), workspaceName: z.string().optional(), mismatch: z.object({ signedInName: z.string().optional() }).optional() }),
 ]);
-/** `needsReapproval`: Code says the workspace has not approved the permissions Rovara asks for now (its fixed `reapprove` line); Cloud sends it only when true and shows its own words, never Code's. */
-export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ teamName: z.string().optional(), state: z.enum(["connected", "disconnected"]), needsReapproval: z.boolean().optional(), connectedAt: z.string(), connectedBy: z.object({ kind: z.enum(["person", "operator"]), name: z.string().optional() }) }).nullable() });
+/** Re-approve facts (`ReapproveShape`): Code says the workspace has not approved the permissions Rovara asks for now; Cloud sends them only for an owner or admin. */
+export const SlackWorkspaceResponseSchema = z.object({ workspace: z.object({ teamName: z.string().optional(), state: z.enum(["connected", "disconnected"]), ...ReapproveShape, connectedAt: z.string(), connectedBy: z.object({ kind: z.enum(["person", "operator"]), name: z.string().optional() }) }).nullable() });
 export const SlackDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string().optional(), projectsLosingChannel: z.array(z.string()) });
 // Shared Slack channels (Slack Connect, org-shared): `shared: true` marks one that people outside the company can read. Absent from an older Code, which never offered them.
 const SlackChannelSchema = z.object({ id: z.string(), name: z.string(), isPrivate: z.boolean(), shared: z.literal(true).optional() });
@@ -118,7 +125,7 @@ export const LinearConnectResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("none") }),
   z.object({ status: z.literal("connected"), reconnected: z.boolean(), workspaceName: z.string(), urlKey: z.string() }),
 ]);
-export const LinearStatusResponseSchema = z.object({ status: z.enum(["connected", "needs_reconnect", "disconnected"]), needsReapproval: z.boolean().optional(), workspace: z.object({ name: z.string(), urlKey: z.string() }).optional(), connectedAt: z.string().optional(), connectedBy: z.object({ name: z.string().optional() }).optional() });
+export const LinearStatusResponseSchema = z.object({ status: z.enum(["connected", "needs_reconnect", "disconnected"]), ...ReapproveShape, workspace: z.object({ name: z.string(), urlKey: z.string() }).optional(), connectedAt: z.string().optional(), connectedBy: z.object({ name: z.string().optional() }).optional() });
 export const LinearDisconnectResponseSchema = z.object({ status: z.literal("disconnected"), workspaceName: z.string(), projects: z.array(z.string()) });
 const LinearTeamSchema = z.object({ id: z.string(), key: z.string(), name: z.string() });
 export const LinearProjectTeamResponseSchema = z.object({ team: LinearTeamSchema.nullable(), teams: z.array(LinearTeamSchema) });

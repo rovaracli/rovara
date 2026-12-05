@@ -3,6 +3,7 @@ import { viewerTime } from "../../design/viewer-time.js";
 // its account name, who connected it and when, its health, Reconnect and Disconnect. Connect: a company owner or admin. Disconnect: a company OWNER only
 // (Cloud checks it before Code is asked; Code checks again). Everything shown is read from Code through Cloud; refusals show Cloud's fixed words.
 import { useState, type ReactNode } from "react";
+import { Button as LinkButton, Group } from "@mantine/core";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../api/onboarding.js";
@@ -10,11 +11,12 @@ import { useIntegrationsApi } from "../../api/integrations.js";
 import { ApiError } from "../../api/errors.js";
 import { isGithubUrl } from "../../text/links.js";
 import { Button } from "../../design/Button.js";
+import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { LinearConnectButton } from "./LinearConnect.js";
-import { LINEAR_REAPPROVE_WORDS, SLACK_REAPPROVE_WORDS } from "./connection-words.js";
+import { missingLine, needsReapproval, reapproveSentence } from "./connection-words.js";
 import { LinearPeople } from "./LinearPeople.js";
 import { readFailure } from "./read-failure.js";
 import "./connect.css";
@@ -39,6 +41,12 @@ function disconnectWords(error: unknown, what: string): string {
 const when = (at: string) => { const date = new Date(at);return Number.isNaN(date.getTime()) ? "at an unknown time" : `on ${viewerTime(date, { dateStyle: "medium" })}`; };
 const byWords = (by: { kind: string; name?: string | undefined } | undefined) => by === undefined ? "" : by.kind === "operator" ? "by a Rovara operator" : by.name === undefined ? "by a teammate" : `by ${by.name}`;
 
+/** The permission names an app is missing, as a short list under its sentence (nothing when Code sent none). */
+function MissingList({ missing, testId }: { missing: readonly string[] | undefined; testId: string }) {
+ if (missing === undefined || missing.length === 0) return null;
+ return <ul style={{ margin: "var(--rv-space-1) 0 0", paddingLeft: "1.25rem", fontSize: "var(--rv-font-sm)" }} data-testid={testId} aria-label={missingLine(missing)}>{missing.map(name => <li key={name}><VisibleText text={name} /></li>)}</ul>;
+}
+
 /** One "Disconnect" with its confirm, the owner-only rule, and the result. */
 function Disconnect({ what, effect, role, testId, run }: { what: string; effect: string; role: Role; testId: string; run: () => Promise<ReactNode> }) {
  const [confirming, setConfirming] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [done, setDone] = useState<ReactNode>();
@@ -59,6 +67,17 @@ function Disconnect({ what, effect, role, testId, run }: { what: string; effect:
  </div>;
 }
 
+/** GitHub has new permissions the Rovara app needs: Code's plain sentence (or the app's), the names, and the button that opens GitHub's installation settings, where an organization owner approves them. */
+function GithubPermissions({ facts }: { facts: Parameters<typeof needsReapproval>[0] }) {
+ if (!needsReapproval(facts)) return null;
+ const url = facts?.reapproveUrl;
+ return <div data-testid="connections-github-reapprove">
+  <p><VisibleText text={reapproveSentence("GitHub", facts)} /></p>
+  <MissingList missing={facts?.missing} testId="connections-github-missing" />
+  {url !== undefined && isGithubUrl(url) && <MantineAppearance><Group gap="sm" mt="xs"><LinkButton component="a" variant="default" data-testid="connections-github-review" href={url} target="_blank" rel="noreferrer noopener">Review GitHub permissions</LinkButton></Group></MantineAppearance>}
+ </div>;
+}
+
 function GithubConnections({ role }: { role: Role }) {
  const api = useOnboardingApi(), query = useQueryClient();
  const read = useQuery({ queryKey: ["github", "connections"], queryFn: api.githubConnections, retry: false });
@@ -67,21 +86,23 @@ function GithubConnections({ role }: { role: Role }) {
   <h3>GitHub</h3>
   {read.isPending ? <p>Checking GitHub…</p> : read.isError ? <><p data-testid="connections-github-error"><VisibleText text={readFailure(read.error, "The company's GitHub connections could not be read just now; try again.")} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></>
    : read.data.installations.length === 0 ? <><p>GitHub isn't connected. Nothing works without code.</p>{canConnect && <Link className="rv-button rv-button-primary" to="/app/onboard?step=github">Connect GitHub</Link>}</>
-   : <ul className="rv-connect-list">{read.data.installations.map(item => {
+   : <><GithubPermissions facts={read.data} /><ul className="rv-connect-list">{read.data.installations.map(item => {
     const health = item.status === "suspended" ? { label: "Suspended on GitHub", tone: "bad" as const } : item.status === "uninstalled" ? { label: "Removed on GitHub", tone: "bad" as const } : item.status === "active" ? { label: "Working", tone: "ok" as const } : { label: "Connected", tone: "idle" as const };
-    return <li key={item.installationId} data-testid="connections-github-account">
+    const id = item.installationId;
+    return <li key={id ?? item.accountLogin} data-testid="connections-github-account">
      <p><strong><VisibleText text={item.accountLogin} /></strong>{item.accountType === undefined ? "" : item.accountType === "Organization" ? " (organization)" : " (personal account)"} <StatusPill tone={health.tone} label={health.label} /></p>
      <p className="rv-connect-note">Connected <VisibleText text={`${byWords(item.connectedBy)} ${when(item.connectedAt)}`.trim()} />.</p>
      {(item.status === "suspended" || item.status === "uninstalled") && <p data-testid="connections-github-broken">GitHub disconnected. Reconnect it so tasks can reach this account's repos.</p>}
      <div className="rv-connect-actions">{canConnect && item.status !== "active" && item.status !== undefined && <Link className="rv-button" to="/app/onboard?step=github">Reconnect</Link>}</div>
-     <Disconnect what="GitHub" role={role} testId={`github-${String(item.installationId)}`} effect="Rovara stops using its repos. This is refused while projects use them: remove those repos from the projects first." run={async () => {
-      const done = await api.githubDisconnect(item.installationId);
+     {/* A newer Code leaves the installation id out of a member's answer: nothing here can name the installation, so no Disconnect is offered. */}
+     {id !== undefined && <Disconnect what="GitHub" role={role} testId={`github-${String(id)}`} effect="Rovara stops using its repos. This is refused while projects use them: remove those repos from the projects first." run={async () => {
+      const done = await api.githubDisconnect(id);
       void query.invalidateQueries({ queryKey: ["github"] });
       const url = done.uninstallUrl !== undefined && isGithubUrl(done.uninstallUrl) ? done.uninstallUrl : undefined;
       return <><p><VisibleText text={`Disconnected ${done.accountLogin}.`} /></p>{url !== undefined && <p>To remove the Rovara app from GitHub too, <a href={url} target="_blank" rel="noreferrer noopener">open GitHub's settings</a>.</p>}</>;
-     }} />
+     }} />}
     </li>;
-   })}</ul>}
+   })}</ul></>}
  </section>;
 }
 
@@ -96,9 +117,9 @@ function SlackConnection({ role }: { role: Role }) {
     <p><strong><VisibleText text={ws.teamName ?? "Your Slack workspace"} /></strong> <StatusPill tone={ws.state === "connected" ? "ok" : "bad"} label={ws.state === "connected" ? "Working" : "Removed in Slack"} /></p>
     <p className="rv-connect-note">Added <VisibleText text={`${byWords(ws.connectedBy)} ${when(ws.connectedAt)}`.trim()} />.</p>
     {ws.state === "disconnected" && <p data-testid="connections-slack-broken">Rovara was removed from Slack. Add it again to reconnect.</p>}
-    {ws.state === "connected" && ws.needsReapproval === true && <p data-testid="connections-slack-reapprove">{SLACK_REAPPROVE_WORDS} Until then Rovara works as before.</p>}
+    {ws.state === "connected" && needsReapproval(ws) && <><p data-testid="connections-slack-reapprove"><VisibleText text={reapproveSentence("Slack", ws)} /> Until then Rovara works as before.</p><MissingList missing={ws.missing} testId="connections-slack-missing" /></>}
    </>}
-   {canConnect && (ws === undefined || ws.state === "disconnected" || ws.needsReapproval === true) && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="connections-slack-add" onClick={() => { void install.start(); }}>{ws === undefined ? "Add to Slack" : ws.state === "disconnected" ? "Reconnect Slack" : "Re-approve Slack"}</Button></div>}
+   {canConnect && (ws === undefined || ws.state === "disconnected" || needsReapproval(ws)) && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="connections-slack-add" onClick={() => { void install.start(); }}>{ws === undefined ? "Add to Slack" : ws.state === "disconnected" ? "Reconnect Slack" : "Re-approve Slack"}</Button></div>}
    {install.error !== undefined && <p role="alert"><VisibleText text={install.error} /></p>}
    {ws !== undefined && ws.state === "connected" && <Disconnect what="Slack" role={role} testId="slack" effect="Rovara leaves the workspace, its bot token is revoked, and every project loses its linked channel." run={async () => {
     const done = await api.slackDisconnect();
@@ -122,7 +143,7 @@ function LinearConnection({ role }: { role: Role }) {
     <p><strong><VisibleText text={data.workspace.name} /></strong> <StatusPill tone={data.status === "connected" ? "ok" : "bad"} label={data.status === "connected" ? "Working" : data.status === "needs_reconnect" ? "Needs reconnecting" : "Disconnected"} /></p>
     {data.connectedAt !== undefined && <p className="rv-connect-note">Connected <VisibleText text={`${data.connectedBy?.name === undefined ? "" : `by ${data.connectedBy.name} `}${when(data.connectedAt)}`} />.</p>}
     {data.status === "needs_reconnect" && <p data-testid="connections-linear-broken">Linear refused Rovara's token. Reconnect Linear.</p>}
-    {data.status === "connected" && data.needsReapproval === true && <p data-testid="connections-linear-reapprove">{LINEAR_REAPPROVE_WORDS} Reconnect Linear to approve it.</p>}
+    {data.status === "connected" && needsReapproval(data) && <><p data-testid="connections-linear-reapprove"><VisibleText text={reapproveSentence("Linear", data)} /> Reconnect Linear to approve it.</p><MissingList missing={data.missing} testId="connections-linear-missing" /></>}
     {data.status === "connected" && <LinearPeople role={role} />}
    </>}
    {canConnect && data.status !== "connected" && <div className="rv-connect-actions"><LinearConnectButton label={data.workspace === undefined ? "Connect Linear" : "Reconnect Linear"} /></div>}

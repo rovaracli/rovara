@@ -155,26 +155,46 @@ export function displayName(value: unknown, max = 200): string | undefined {
   return typeof value === "string" && value.length > 0 && Array.from(value).length <= max && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
 }
 
+/** What Code says about a connected app that has not approved the permissions Rovara asks for now (Slack, Linear or GitHub), every field optional so an older Code and a newer one both read. */
+export interface ReapproveFacts { needsReapproval?: true; reapprove?: string; missing?: string[]; reapproveUrl?: string }
+/** The most permission names one app lists, and the longest sentence or name kept (anything longer or with control characters is dropped, never cut). */
+export const MISSING_MAX = 12;
+const MISSING_NAME_MAX = 80, REAPPROVE_SENTENCE_MAX = 300;
+/** Only an https address on github.com, with no sign-in, no fragment and no control characters: the page where a GitHub organization owner approves the new permissions. */
+export function githubSettingsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length === 0 || value.length > 500 || /[\p{Cc}\p{Cf}\\\s]/u.test(value) || value.includes("#")) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "github.com" && url.username === "" && url.password === "" && url.href === value ? value : undefined;
+  } catch { return undefined; }
+}
 /**
- * Code's optional `reapprove` line (a connected Slack workspace or Linear connection that has not approved the permissions Rovara asks for now) as the one flag Cloud keeps: `needsReapproval: true`.
- * Code's sentence is not passed on (the app writes its own words). Absent from an older Code, and for anything that is not a non-empty string, so a Code without it changes nothing.
+ * Code's optional re-approve facts on a connected Slack workspace, Linear connection or GitHub status: `reapprove` (a plain sentence), `missing` (human permission names) and, for GitHub, `reapproveUrl`.
+ * Cloud keeps `needsReapproval: true` too, which the banner has used since 1205D. Each part is checked on its own and a part that is not as promised is dropped, so an older Code (none of them), a newer
+ * one, and a malformed one all read; a flag is set only by a non-empty sentence or a non-empty list of names (never by an empty string or an empty list).
  */
-export function reapproveOf(row: Record<string, unknown>): { needsReapproval?: true } {
-  return typeof row.reapprove === "string" && row.reapprove.length > 0 ? { needsReapproval: true } : {};
+export function reapproveOf(row: Record<string, unknown>, options: { url?: boolean } = {}): ReapproveFacts {
+  const sentence = displayName(row.reapprove, REAPPROVE_SENTENCE_MAX);
+  const names = Array.isArray(row.missing) ? (row.missing as unknown[]).slice(0, MISSING_MAX).map((name) => displayName(name, MISSING_NAME_MAX)).filter((name): name is string => name !== undefined) : [];
+  const url = options.url === true ? githubSettingsUrl(row.reapproveUrl) : undefined;
+  const flagged = typeof row.reapprove === "string" && row.reapprove.length > 0 || names.length > 0;
+  return { ...(flagged ? { needsReapproval: true as const } : {}), ...(sentence === undefined ? {} : { reapprove: sentence }), ...(names.length === 0 ? {} : { missing: names }), ...(url !== undefined && flagged ? { reapproveUrl: url } : {}) };
 }
 
+/** Every key of Code's re-approve facts: all of them stay in an answer only for an owner or admin. */
+export const REAPPROVE_KEYS = ["needsReapproval", "reapprove", "missing", "reapproveUrl"] as const;
 /**
- * Who is told: `needsReapproval` stays in a status answer only for a person who is a company owner or admin NOW (Code's access check, asked now, with the person's own token). The status
+ * Who is told: the re-approve facts (`needsReapproval`, `reapprove`, `missing`, `reapproveUrl`) stay in a status answer only for a person who is a company owner or admin NOW (Code's access check, asked now, with the person's own token). The status
  * itself stays readable by any member; this one flag is for the people who can fix it. A person with no company, a member, or an access check that does not read gets the answer without it (never
  * the flag by default). `flagged` names the object that carries it in the answer's body; the check is made only when it is there, so an ordinary read costs nothing more.
  */
 export async function reapprovalForAdminsOnly(client: CodeClient, session: CodeSession, answer: ConnectAnswer, flagged: (body: Record<string, unknown>) => unknown): Promise<ConnectAnswer> {
   if (answer.status !== 200 || !isObject(answer.body)) return answer;
   const holder = flagged(answer.body);
-  if (!isObject(holder) || !("needsReapproval" in holder)) return answer;
+  if (!isObject(holder) || !REAPPROVE_KEYS.some((key) => key in holder)) return answer;
   let role: CompanyMembership["companyRole"] | undefined;
   try { role = (await liveMembership(client, session))?.companyRole; } catch (error) { if (error instanceof SignInEnded) throw error; role = undefined; }
-  if (!isCompanyAdmin(role)) delete holder.needsReapproval;
+  if (!isCompanyAdmin(role)) for (const key of REAPPROVE_KEYS) delete holder[key];
   return answer;
 }
 

@@ -140,7 +140,7 @@ function ReadFailure({ read, row, retry = true, serverWords = false }: { retry?:
 
 function ReadOnly({ model, blocked }: { model: EngineModelRead; blocked: boolean }) {
  const names = useContext(ModelNames), shown = model.model === null ? null : names(model.model);
- return <div data-testid="ai-spend-read-only"><p>{W.model}: <VisibleText text={model.source === "install" ? defaultModelText(shown) : `Your choice: ${shown ?? "unavailable"}`} /></p><p>{blocked ? "Changes are unavailable until the source and spending settings can be checked." : W.readOnly}</p></div>;
+ return <div data-testid="ai-spend-read-only"><p title={model.model ?? undefined}>{W.model}: <VisibleText text={model.source === "install" ? defaultModelText(shown) : `Your choice: ${shown ?? "unavailable"}`} />{model.model !== null && shown !== model.model && <small data-testid="ai-spend-model-id"> {model.model}</small>}</p><p>{blocked ? "Changes are unavailable until the source and spending settings can be checked." : W.readOnly}</p></div>;
 }
 
 type Loaded = { model: EngineModelRead; source: AgentAiRead; settings: CompanySettingsRead };
@@ -256,7 +256,7 @@ function Form({ model, source, settings, setNotice, onSaved, developerId, role, 
   {!compact && !spending && <CompanyAiConnections>{payer}</CompanyAiConnections>}
   {spending && <div data-spend="body">{payer}{limit}</div>}
   {!spending && <StepModelsCard orgId={orgId} developerId={developerId} role={role} compact={compact} companyModel={<>
-  {!compact && <p><VisibleText text={model.source === "install" ? defaultModelText(model.model) : `Your choice: ${model.model ?? "unavailable"}`} /></p>}
+  {!compact && <p title={model.model ?? undefined}><VisibleText text={model.source === "install" ? defaultModelText(model.model === null ? null : names(model.model)) : `Your choice: ${model.model === null ? "unavailable" : names(model.model)}`} />{model.model !== null && names(model.model) !== model.model && <small> {model.model}</small>}</p>}
   {model.model !== null && !model.offered.includes(model.model) && <p role="status">{names(model.model)} is no longer offered for this work. Choose another model.</p>}
   {!compact && <p>Task source: {(source.source ?? source.effectiveSource) === null ? "The current source could not be checked." : sourceLabel((source.source ?? source.effectiveSource)!)}. Model access is checked when used. Price unavailable.</p>}
   <Select label={W.model} value={picked} onValueChange={value => { setModelInteracted(true); setPicked(value); }} options={[{ value: DEFAULT_MODEL, label: defaultModelText(model.source === "install" && model.model !== null ? names(model.model) : null) }, ...model.offered.map(id => ({ value: id, label: names(id) })), ...(model.model !== null && !model.offered.includes(model.model) ? [{ value: model.model, label: `${names(model.model)} (no longer offered)`, disabled: true }] : [])]} disabled={busy || !model.canChange} />
