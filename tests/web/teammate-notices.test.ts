@@ -122,10 +122,13 @@ describe("in the app", () => {
     f.close();
   });
 
-  it("an owner with a broken connection gets the banner and the Home card", async () => {
+  // Owner 2026-12-05: say it once. The banner shows the connection, so Home's card does not repeat it.
+  it("an owner with a broken connection gets the banner, and Home's card does not repeat it", async () => {
     const f = app("owner", "/app", true);
     expect((await screen.findByTestId("integration-banner")).textContent).toContain("Rovara was removed from Acme.");
-    expect((await screen.findByTestId("integration-notice")).textContent).toContain("Rovara was removed from Acme.");
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.queryAllByTestId("integration-notice")).toEqual([]);
+    expect(document.body.textContent?.split("Rovara was removed from Acme.").length).toBe(2);
     f.close();
   });
 });
@@ -146,11 +149,13 @@ describe("connection notices", () => {
     f.close();
   });
 
-  it("the banner counts them and names the first", async () => {
+  it("the banner counts them and says one line for each, with its button (the full set of states: tests/web/connection-banner.test.ts)", async () => {
     const f = mount(h(IntegrationBanner, { admin: true }), { ...broken });
     const banner = await screen.findByTestId("integration-banner");
-    await waitFor(() => expect(banner.textContent).toContain("4 connections need attention."));
-    expect(screen.getByRole("link", { name: "Company settings, Connections" }).getAttribute("href")).toBe("/app/admin/connections");
+    await waitFor(() => expect(screen.getAllByTestId("integration-banner-line")).toHaveLength(4));
+    expect(screen.getByRole("region", { name: "4 connections need your action" })).toBeTruthy();
+    expect(banner.textContent).toContain("Rovara was removed from Acme.");
+    expect(banner.textContent).toContain("Linear refused Rovara's token for Acme Linear.");
     f.close();
   });
 
@@ -185,7 +190,7 @@ describe("repository notices (DEC 254zc(1))", () => {
   it("the banner counts them with the other broken connections", async () => {
     const f = mount(h(IntegrationBanner, { admin: true }), { repoItems: moved });
     const banner = await screen.findByTestId("integration-banner");
-    await waitFor(() => expect(banner.textContent).toContain("2 connections need attention."));
+    await waitFor(() => expect(banner.textContent).toContain("2 connections need your action"));
     expect(banner.textContent).toContain("acme/payments in payments was moved to another GitHub owner.");
     f.close();
   });

@@ -9,7 +9,7 @@
 //   - The outcome stays server-side, sealed, under a key derived from this sign-in's cookie; never in a URL or a log. The landing URL carries one fixed word.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SignInEnded, type CodeClient } from "./code-client.js";
-import { companyOf, type CompanyMembership } from "./company-caller.js";
+import { companyOf, isCompanyAdmin, type CompanyMembership } from "./company-caller.js";
 import { sessionKey, type CodeSession, type SessionStore } from "./sessions.js";
 
 export type ConnectProvider = "slack" | "linear";
@@ -155,6 +155,29 @@ export function displayName(value: unknown, max = 200): string | undefined {
   return typeof value === "string" && value.length > 0 && Array.from(value).length <= max && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
 }
 
+/**
+ * Code's optional `reapprove` line (a connected Slack workspace or Linear connection that has not approved the permissions Rovara asks for now) as the one flag Cloud keeps: `needsReapproval: true`.
+ * Code's sentence is not passed on (the app writes its own words). Absent from an older Code, and for anything that is not a non-empty string, so a Code without it changes nothing.
+ */
+export function reapproveOf(row: Record<string, unknown>): { needsReapproval?: true } {
+  return typeof row.reapprove === "string" && row.reapprove.length > 0 ? { needsReapproval: true } : {};
+}
+
+/**
+ * Who is told: `needsReapproval` stays in a status answer only for a person who is a company owner or admin NOW (Code's access check, asked now, with the person's own token). The status
+ * itself stays readable by any member; this one flag is for the people who can fix it. A person with no company, a member, or an access check that does not read gets the answer without it (never
+ * the flag by default). `flagged` names the object that carries it in the answer's body; the check is made only when it is there, so an ordinary read costs nothing more.
+ */
+export async function reapprovalForAdminsOnly(client: CodeClient, session: CodeSession, answer: ConnectAnswer, flagged: (body: Record<string, unknown>) => unknown): Promise<ConnectAnswer> {
+  if (answer.status !== 200 || !isObject(answer.body)) return answer;
+  const holder = flagged(answer.body);
+  if (!isObject(holder) || !("needsReapproval" in holder)) return answer;
+  let role: CompanyMembership["companyRole"] | undefined;
+  try { role = (await liveMembership(client, session))?.companyRole; } catch (error) { if (error instanceof SignInEnded) throw error; role = undefined; }
+  if (!isCompanyAdmin(role)) delete holder.needsReapproval;
+  return answer;
+}
+
 export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 // ---- Shared by the Slack and Linear routes ------------------------------------------------------------------------------------------------------------------
@@ -166,6 +189,17 @@ export const NOT_IN_COMPANY_WORDS = "You're not in a company yet.";
 /** The live company and role of the person (Code's access check, asked now), or undefined. */
 export async function liveMembership(client: CodeClient, session: CodeSession): Promise<CompanyMembership | undefined> {
   return companyOf(await client.access(session));
+}
+
+/**
+ * A consent start's own check before Code is asked (Code checks it again): the person is a company OWNER or ADMIN now (Code's access check, asked now). A member's crafted start (the banner's
+ * Re-approve or Reconnect button, or Company settings, Connections) is refused here with the same words Code's refusal gives, and Code is never asked to mint a state for them.
+ */
+export async function companyAdminOnly(client: CodeClient, session: CodeSession, adminOnly: string): Promise<ConnectAnswer | undefined> {
+  const membership = await liveMembership(client, session);
+  if (membership === undefined) return connectRefusal(403, "NO_COMPANY", NOT_IN_COMPANY_WORDS);
+  if (!isCompanyAdmin(membership.companyRole)) return connectRefusal(403, "FORBIDDEN", adminOnly);
+  return undefined;
 }
 
 /** A disconnect's own check before Code is asked (Code checks it again): the person is an OWNER of their company now (Code's access check, asked now). */

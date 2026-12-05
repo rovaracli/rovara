@@ -465,7 +465,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/connect/integration-notices.tsx": {
-      "rvClassNames": 7,
+      "rvClassNames": 6,
       "cssImports": 1
     },
     "packages/ui/src/screens/home/FinishSetup.tsx": {

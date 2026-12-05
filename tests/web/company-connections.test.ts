@@ -150,6 +150,21 @@ describe("Connections", () => {
     f.close();
   });
 
+  it("1205: a connected Slack that has not approved the new permission says so with Re-approve Slack, and a connected Linear says so beside its Reconnect", async () => {
+    const f = mount({ slack: { workspace: { teamName: "Acme", state: "connected", needsReapproval: true, connectedAt: AT, connectedBy: { kind: "person", name: "Maya" } } }, linear: { status: "connected", needsReapproval: true, workspace: { name: "Acme Linear", urlKey: "acme" }, connectedAt: AT, connectedBy: { name: "Maya" } } });
+    expect((await screen.findByTestId("connections-slack-reapprove")).textContent).toContain("Slack needs a new permission so Rovara can read direct messages.");
+    expect(screen.getByTestId("connections-slack-add").textContent).toBe("Re-approve Slack");
+    expect((await screen.findByTestId("connections-linear-reapprove")).textContent).toContain("Linear needs a new permission");
+    expect(screen.getByTestId("linear-connect").textContent).toBe("Reconnect Linear");
+    f.close();
+    const g = mount();
+    await screen.findByTestId("connections-slack");
+    expect(screen.queryByTestId("connections-slack-reapprove")).toBeNull();
+    expect(screen.queryByTestId("connections-slack-add")).toBeNull();
+    expect(screen.queryByTestId("connections-linear-reapprove")).toBeNull();
+    g.close();
+  });
+
   it("Slack removed in Slack and Linear refusing the token show Reconnect", async () => {
     const f = mount({ slack: { workspace: { teamName: "Acme", state: "disconnected", connectedAt: AT, connectedBy: { kind: "person" } } }, linear: { status: "needs_reconnect", workspace: { name: "Acme Linear", urlKey: "acme" } } });
     expect(await screen.findByTestId("connections-slack-broken")).toBeTruthy();

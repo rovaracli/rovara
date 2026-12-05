@@ -16,8 +16,8 @@ const Sidebar = lazy(async () => ({ default: (await import("./Sidebar.js")).Side
 import { NewSessionLink } from "./NewSessionLink.js";
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
-// Guided onboarding PR 13: the admins' "connection needs attention" banner, its own chunk. Web app only (Connections lives in the web admin area), and not inside
-// the admin area, where Company settings, Connections already shows the same state.
+// Guided onboarding PR 13: the admins' "connections need your action" banner, its own chunk, on every page (the admin area too: the owner should not have to find it). Web app only (Connections lives in
+// the web admin area). It reads the same connection state as Company settings, Connections.
 const IntegrationBanner = lazy(async () => ({ default: (await import("../screens/connect/integration-notices.js")).IntegrationBanner }));
 import { PageError } from "./ErrorBoundary.js";
 /** This browser remembers whether the person collapsed the sidebar. */
@@ -74,7 +74,7 @@ function WorkspaceShell() {
   <Box component="main" id="main" ref={main} tabIndex={-1} className="rv-shell-main" miw={0} flex={1} data-bleed={bleed || undefined}>
    <Container size={1360} fluid={bleed} px={bleed ? 0 : desktop ? "var(--rv-page-gutter)" : "md"} py={bleed ? 0 : desktop ? "xl" : "lg"}>
     <NamePrompt me={nav.data.me} /><TrialBanner state={nav.data.org.trial?.state} />
-    <Suspense fallback={null}><IntegrationBanner admin={host.kind === "web" && !location.pathname.startsWith("/app/admin") && (nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin")} /></Suspense>
+    <Suspense fallback={null}><IntegrationBanner admin={host.kind === "web" && (nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin")} /></Suspense>
     <Outlet />
    </Container>
   </Box>
