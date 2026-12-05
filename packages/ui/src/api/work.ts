@@ -141,7 +141,9 @@ function queueLineOf(raw: Record<string, unknown>): string | undefined {
  const served = str(raw["queueLine"]);
  if (served !== undefined && served.length > 0 && served.length <= 300 && !/[\p{Cc}\p{Cf}]/u.test(served)) return served;
  const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined, position = queue === undefined ? undefined : num(queue["position"]);
- return position !== undefined && Number.isInteger(position) && position >= 1 ? queuedLine(position) : undefined;
+ if (position === undefined || !Number.isInteger(position) || position < 1) return undefined;
+ const words = queue === undefined ? undefined : str(queue["words"]);
+ return words !== undefined && words.trim().length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : queuedLine(position);
 }
 export function readTask(raw: unknown): ReadTask | undefined {
  if (!isRecord(raw)) return undefined;

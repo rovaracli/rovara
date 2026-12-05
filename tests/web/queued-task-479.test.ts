@@ -54,6 +54,29 @@ it("shows Queued with the place in line, the tasks ahead and Cancel on the task 
  f.close();
 });
 
+it("reads Code's words on a list row as the row's line, and the old line without them", () => {
+ const words = "Waiting for a free run slot (2nd in line). Starts automatically.";
+ expect(readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, words, aheadOf: [] } })!.queueLine).toBe(words);
+ expect(readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, aheadOf: [] } })!.queueLine).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+ expect(readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, words: "x\u202ey", aheadOf: [] } })!.queueLine).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+});
+
+it("shows Code's own words for the place in line as sent, in the same line, and the old line when Code sent none", async () => {
+ const words = "Waiting for a free run slot (2nd in line). Starts automatically.";
+ const f = mount(waiting({ queue: { ...QUEUE, words } }));
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe(words);
+ expect(screen.getAllByTestId("task-queued-line")).toHaveLength(1);
+ expect(screen.getByTestId("task-queued-ahead").textContent).toBe("Ahead of it: Add a retry, Fix duplicate refunds");
+ f.close();
+ const base = waiting({ queue: { ...QUEUE, words } });
+ const other = mount({ ...base, you: { ...base.you, owner: false } });
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe(words);
+ other.close();
+ const old = mount(waiting({ queue: QUEUE }));
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
+ old.close();
+});
+
 it("says nothing about 'your' tasks to someone reading another person's queued task", async () => {
  const base = waiting();
  const f = mount({ ...base, you: { ...base.you, owner: false } });

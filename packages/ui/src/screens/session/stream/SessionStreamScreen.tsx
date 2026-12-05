@@ -145,7 +145,7 @@ function SessionStream({ id }: { id: string }) {
   {setupOverlay}
   <StreamHeader session={view} controls={controls} />
   <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
-  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} aheadOf={queued.aheadOf} canCancel={actionsOf.includes("stop")} mine={view.you.owner} />}
+  {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} words={queued.words} aheadOf={queued.aheadOf} canCancel={actionsOf.includes("stop")} mine={view.you.owner} />}
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
