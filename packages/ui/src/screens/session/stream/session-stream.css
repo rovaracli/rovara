@@ -130,5 +130,22 @@
 .rv-stream-jump{box-shadow:0 2px 8px rgb(0 0 0 / 15%)}
 @media(min-width:1180px){
  [data-stream-cols]{flex-direction:row-reverse}
- .rv-stream-rail.mantine-Paper-root{width:clamp(340px,42%,520px);position:sticky;top:calc(var(--rv-stream-top,44px) + 8px);align-self:flex-start;max-height:calc(100dvh - var(--rv-stream-top,44px) - 24px);overflow-y:auto}
+ .rv-stream-rail.mantine-Paper-root{width:clamp(300px,36%,440px);position:sticky;top:calc(var(--rv-stream-top,44px) + 8px);align-self:flex-start;max-height:calc(100dvh - var(--rv-stream-top,44px) - 24px);overflow-y:auto}
 }
+
+/* The Now bar is a bar (fixes to #508): the question, one line of reason, the key facts on one line, the buttons. */
+.rv-rail-panel>header .rv-button-with-reason{margin-left:auto}
+.rv-rail-panel>header [data-panel-close]{min-height:28px;padding:0 var(--rv-space-2);font-size:var(--rv-font-sm)}
+[data-now] [data-compact] .rv-decision-frame-header{padding:0;margin:0 0 2px}
+[data-now] [data-compact] .rv-decision-frame-title{font-size:var(--rv-font-sm);font-weight:600;color:var(--rv-text-muted);margin:0}
+[data-now] [data-compact] .rv-decision-frame-body{gap:2px}
+[data-now] [data-compact] .rv-decision-question,[data-now] [data-compact] [data-decision-question]{margin:0;font-size:var(--rv-font-lg);font-weight:600;color:var(--rv-text)}
+[data-now] [data-compact] [data-decision-reason],[data-now] [data-compact] [data-decision-facts],[data-now] [data-compact] [data-decision-next]{margin:0;font-size:var(--rv-font-md);color:var(--rv-text-muted)}
+[data-now] [data-compact] [data-decision-facts]{color:var(--rv-text)}
+@media(min-width:601px){[data-now] [data-compact] [data-decision-reason]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+[data-now] [data-compact] .rv-decision-actions,[data-now] [data-compact] [data-decision-actions]{margin-top:var(--rv-space-2);gap:var(--rv-space-2)}
+[data-now] [data-compact] [data-testid=decision-problems]{margin:2px 0 0}
+[data-now] [data-testid=card-comments]{margin:0}
+[data-now] [data-testid=card-comments] button{min-height:28px;padding:0;margin:0}
+[data-now] [data-compact] .rv-decision-frame-body>.rv-decision-actions{margin-top:var(--rv-space-3)}
+[data-now] [data-merge-ask=draft] [data-decision-reason]{white-space:normal;overflow:visible;text-overflow:clip}

@@ -13,6 +13,7 @@ import type { ReadTask } from "../workspace-types.js";
 import { taskEnding } from "../TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { ApprovalContext } from "./ApprovalContext.js";
+import { MergeAsk } from "./MergeAsk.js";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
@@ -42,7 +43,8 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
  const actionsFor = useDecisionActions();
  const actions = useMemo(() => (card === undefined ? undefined : afterDecision(actionsFor(card), onDecided)), [card, actionsFor, onDecided]);
  if (task !== undefined && openQuestionsOf(task) !== undefined) return <Paper withBorder data-prompt="questions"><UnderstandQuestions session={session} task={task} tabs /></Paper>;
- if (card !== undefined && actions !== undefined) return <Paper withBorder data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} context={<ApprovalContext session={session} task={task} decision={card} taskHref={taskHref} />} /></Paper>;
+ if (card !== undefined && card.card.kind === "merge") return <Paper withBorder data-prompt="decision"><MergeAsk decision={card} task={task} taskHref={taskHref} /></Paper>;
+ if (card !== undefined && actions !== undefined) return <Paper withBorder data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} compact context={<ApprovalContext session={session} task={task} decision={card} taskHref={taskHref} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder data-prompt="merge"><MergeSection sessionId={session.sessionId} task={task} /></Paper>;
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).

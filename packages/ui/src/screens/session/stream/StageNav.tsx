@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTaskDocument, useTaskPlan, readTask } from "../../../api/work.js";
 import type { ReadDecision } from "../../../api/decisions.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
@@ -14,7 +14,10 @@ import type { SteerLookup } from "./steer-lines.js";
  * being worked on) until a person picks one (the address's hash, so back and a link work). The marks come from the workflow's stage, the waiting card and each document's own approved flag.
  */
 export function StageNav({ bar, session, task, card, cardsRead, activity, steers, taskHref, children }: { /** The Now bar: it and the stage row stay together at the top of the screen while the story scrolls. */ bar: ReactNode; session: ReadSession; task: ReadTask | undefined; card: ReadDecision | undefined; /** The cards have been read (or failed), so the stage that needs the person is known. */ cardsRead: boolean; activity: ReturnType<typeof useSessionActivity>; steers?: SteerLookup | undefined; taskHref: string; children: ReactNode }) {
- const [picked, setPicked] = useRailPanel(), view = { session, task };
+ const [picked, pick] = useRailPanel(), view = { session, task };
+ // The panel can be closed so the story has the whole width; picking a stage in the row opens it again.
+ const [closed, setClosed] = useState(false);
+ const setPicked = (next: RailPanel | undefined) => { setClosed(false); pick(next); };
  // The side panel sticks under the bar and the row, whatever height they have (the row's own height is part of it).
  const top = useRef<HTMLDivElement | null>(null);
  useEffect(() => {
@@ -42,10 +45,10 @@ export function StageNav({ bar, session, task, card, cardsRead, activity, steers
  return <>
   <div data-stream-top="" ref={top}>
    {bar}
-   <StageRow stages={stages} states={states} unserved={unserved} selected={selected} onSelect={setPicked} />
+   <StageRow stages={stages} states={states} unserved={unserved} selected={closed ? undefined : selected} onSelect={setPicked} />
   </div>
-  <div data-stream-cols="" data-panel={selected}>
-   <StagePanel session={session} task={task} activity={activity} taskHref={taskHref} panel={selected} state={selected !== undefined && isStage(selected) ? states[selected] : undefined} steers={steers} />
+  <div data-stream-cols="" data-panel={closed ? undefined : selected} data-panel-closed={closed || undefined}>
+   {!closed && <StagePanel onClose={() => { setClosed(true); }} session={session} task={task} activity={activity} taskHref={taskHref} panel={selected} state={selected !== undefined && isStage(selected) ? states[selected] : undefined} steers={steers} />}
    {children}
   </div>
  </>;

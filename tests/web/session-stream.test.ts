@@ -155,7 +155,12 @@ it("shows the stage row under the Now bar; a stage opens its panel beside the st
  expect(panel.textContent).toContain("acme/payments #42");
  expect(f.router.state.location.hash).toBe("#pull-request");
  expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("true");
- expect(within(rail).queryByRole("button", { name: /^Close/u })).toBeNull();
+ // The panel can be closed so the story has the whole width, and picking a stage opens it again.
+ fireEvent.click(within(rail).getByRole("button", { name: "Close the Pull request panel" }));
+ await waitFor(() => { expect(screen.queryByRole("complementary", { name: "About this session" })).toBeNull(); });
+ expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("false");
+ fireEvent.click(within(row).getByRole("tab", { name: /^Pull request/u }));
+ expect(await screen.findByRole("complementary", { name: "About this session" })).toBeTruthy();
  f.close();
 });
 

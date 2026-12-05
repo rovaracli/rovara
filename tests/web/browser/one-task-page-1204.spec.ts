@@ -128,6 +128,11 @@ test("the Inbox shows the same decision, approves it in place and leaves a recei
   const decision = preview.getByTestId("inbox-decision");
   await expect(decision.getByText("Approve this plan and start the build?")).toBeVisible();
   await expect(decision.getByRole("button", { name: "Request changes" })).toBeVisible();
+  // The facts are on one line (no label over a value), and the build time is said once.
+  await expect(decision.locator("[data-decision-facts]")).toBeVisible();
+  await expect(decision.locator("dt")).toHaveCount(0);
+  const next = (await decision.locator("[data-decision-next]").textContent()) ?? "";
+  expect(next.match(/minutes/gu)?.length).toBe(1);
   await shot(page, "inbox-approve");
   await decision.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.poll(() => waiting.sent).toEqual(["approve"]);

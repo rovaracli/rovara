@@ -18,7 +18,7 @@ import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
 import { PlanFeatureLine } from "./PlanFeatureLine.js";
 import { nextWords } from "../text/task-words.js";
-import { DecisionProblems, RISK_REASONS_TITLE } from "./DecisionProblems.js";
+import { DecisionProblems, RISK_REASONS_TITLE, isRealReason } from "./DecisionProblems.js";
 import { planCheckPointsOf } from "./plan-check-points.js";
 import { TaskMark } from "../screens/session/task-marks.js";
 import { useRegisterTaskPlanNoteSlot, useRegisterTaskChip } from "../screens/session/task-slots.js";
@@ -100,6 +100,19 @@ export function chipWords(chip: ReadDecision["card"]["evidence"][number]): { lab
  if (claims !== null) return { label: chip.label, value: claims[1] + (claims[1] === "1" ? " requirement" : " requirements") };
  return /^files named$/iu.test(chip.label.trim()) && /^0 files?$/iu.test(chip.value.trim()) ? { label: "Files", value: "No files named yet" } : { label: chip.label, value: chip.value };
 }
+/** One evidence chip as one short phrase: "Proof 4/4", "CI passing", "4 requirements", "1 file". The label is not said twice ("Requirements: 4 requirements"). */
+export function factWords(chip: ReadDecision["card"]["evidence"][number]): string {
+ const { label, value } = chipWords(chip), tail = STATE_WORDS[chip.state] ?? "";
+ const proof = /^(\d+) proven(?: or passed)?, (\d+) failed, (\d+) not tested/iu.exec(value.trim());
+ if (/^proof$/iu.test(label.trim()) && proof !== null) { const [, proven, failed, untested] = proof, total = Number(proven) + Number(failed) + Number(untested); return "Proof " + String(proven) + "/" + String(total) + (Number(failed) > 0 ? " (" + String(failed) + " failed)" : "") + tail; }
+ const named = label.trim().replace(/ named$/iu, ""), singular = named.toLowerCase().replace(/s$/u, "");
+ return (singular !== "" && value.toLowerCase().includes(singular) ? value : named + " " + value) + tail;
+}
+/** The card's key facts on one line, the risk last ("Proof 4/4 · CI passing · Low risk"). */
+export function InlineFacts({ chips, risk }: { chips: ReadDecision["card"]["evidence"]; risk: string }) {
+ const facts = [...chips.filter(chip => !/^risk$/iu.test(chip.label.trim())).map(factWords), RISK_WORDS[risk] ?? "Risk unknown"];
+ return <p data-decision-facts="">{facts.join(" \u00b7 ")}</p>;
+}
 function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  if (chips.length === 0) return null;
  return <dl className="rv-decision-evidence">{chips.map((chip, index) => { const words = chipWords(chip);return <div key={index} data-state={chip.state}><dt><VisibleText text={words.label} /></dt><dd><VisibleText text={words.value + (STATE_WORDS[chip.state] ?? "")} /></dd></div>; })}</dl>;
@@ -113,7 +126,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
-export function DecisionCard({ decision, actions, pane, context }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode }) {
+export function DecisionCard({ decision, actions, pane, context, compact = false }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode; /** The task page's Now bar: a bar, not a card. The question, one line of reason, the key facts on one line and the buttons; the rest is behind "Open the details". */ compact?: boolean }) {
  const page = useTaskPagePolicy();
  const { card, tabs, details, digest } = decision, host = useAppHost(), actionsRef = useRef(actions);
  useEffect(() => { actionsRef.current = actions; }, [actions]);
@@ -327,7 +340,7 @@ export function DecisionCard({ decision, actions, pane, context }: { decision: R
     <div className="rv-plan-note-slot" ref={registerPlanNote} />
     {pane.outcome !== undefined && <p className="rv-ds-lead rv-decision-outcome"><strong>Outcome:</strong> <VisibleText text={pane.outcome} /></p>}
    </> : <p className="rv-decision-summary"><VisibleText text={card.question} /></p>}
-   {taskPlan && card.riskReasons.length > 0 && <><h4>Risks to know before you decide</h4><ul className="rv-ds-risks">{card.riskReasons.map((reason, index) => <li key={index}><TaskMark kind="attention" /><span><VisibleText text={reason} /></span></li>)}</ul></>}
+   {taskPlan && card.riskReasons.some(isRealReason) && <><h4>Risks to know before you decide</h4><ul className="rv-ds-risks">{card.riskReasons.filter(isRealReason).map((reason, index) => <li key={index}><TaskMark kind="attention" /><span><VisibleText text={reason} /></span></li>)}</ul></>}
    {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
    {pane.evalResult !== undefined && <EvalResult {...pane.evalResult} failed />}
    {/* One grey line for the risk; the numbered "1 Review the plan / 2 Approve plan" steps only repeated the title and the button. */}
@@ -360,13 +373,15 @@ export function DecisionCard({ decision, actions, pane, context }: { decision: R
    {taskPlan && pinnedApprove}
   </DecisionFrame>;
  }
- return <DecisionFrame title={card.title} meta={RISK_WORDS[card.risk] ?? "Risk unknown"} actions={null} className="rv-decision" data-risk={card.risk} {...swipe} {...focusProps}>
+ return <DecisionFrame title={card.title} {...(compact ? {} : { meta: RISK_WORDS[card.risk] ?? "Risk unknown" })} actions={null} className="rv-decision" data-risk={card.risk} {...(compact ? { "data-compact": "" } : {})} {...swipe} {...focusProps}>
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
-  <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>
-  <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>
+  {compact ? <p data-decision-reason=""><VisibleText text={card.recommended.action === "approve" ? card.recommended.why : "Recommended: " + card.recommended.action + ". " + card.recommended.why} /></p>
+   : <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>}
+  {compact && tabs === undefined && <InlineFacts chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} risk={card.risk} />}
+  {compact ? <p data-decision-next="">Next: <VisibleText text={nextWords(card.next.text)} /></p> : <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>}
   {context}
   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
-  {tabs === undefined ? <><Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} /><DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <><Chips chips={item.evidence} /><DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
+  {tabs === undefined ? <>{!compact && <Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} />}<DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <>{compact ? <InlineFacts chips={item.evidence} risk={card.risk} /> : <Chips chips={item.evidence} />}<DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}

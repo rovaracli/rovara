@@ -20,7 +20,7 @@ const doc = (name: string, approved: boolean) => {
   return { taskId: "x", document: name, version: 1, approved, current: true, versions: [1], summary: { headline: words.headline, checks: [] }, requirements: words.claims.map((claim, index) => ({ id: String(index + 1), title: claim, criteria: [{ id: String(index + 1), when: "", then: claim, taskIds: [] }] })), notChanging: [], files: name === "requirements" ? [] : ["src/retry.ts"], risks: [], cited: [] };
 };
 
-interface Scene { name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; proof?: boolean }
+interface Scene { name: string; viewport?: { width: number; height: number }; path: "FULL" | "QUICK"; stage: string; state: string; status: string; docs: Docs; approved: Docs; card?: string; changes?: boolean; pr?: boolean; draft?: boolean; proof?: boolean }
 async function setUp(page: Page, scene: Scene): Promise<void> {
   await page.setViewportSize(scene.viewport ?? { width: 1280, height: 800 });
   let taskId!: (id: string) => void;
@@ -35,6 +35,7 @@ async function setUp(page: Page, scene: Scene): Promise<void> {
     task.workflow = { ...(task.workflow ?? {}), path: scene.path, stage: scene.stage, state: scene.state, artifacts: held.map((name, index) => artifact(name, index)) };
     if (scene.changes === true) task.changedFiles = [{ repository: "acme/payments", path: "src/retry.ts", added: 31, removed: 4 }, { repository: "acme/payments", path: "tests/retry.test.ts", added: 58, removed: 0 }];
     if (scene.pr === true) task.pullRequests = [{ repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "open" }];
+    if (scene.pr === true) (task as Record<string, unknown>)["mergeTracking"] = [{ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: task.taskId, repositoryId: "acme/payments", number: 42, version: 1, headSha: "a".repeat(40), draft: scene.draft === true, state: "open", baseBranch: "main", ci: "passing", ciBasis: "required", checksEverSeen: true, failingChecks: [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z" }];
     await route.fulfill({ response, json: body });
   });
   for (const name of ["requirements", "design", "plan"] as const) {
@@ -52,6 +53,8 @@ async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env["UX_SHOTS"];
   if (dir === undefined) return;
   mkdirSync(dir, { recursive: true });
+  // The side navigation fills in a moment after the page loads: a kept screen is taken once it has.
+  if ((page.viewportSize()?.width ?? 0) >= 900) await expect(page.getByRole("navigation", { name: "Workspace" })).toBeVisible();
   // The page scrolls to the card that waits; the kept screen starts at the top.
   await page.evaluate(() => { window.scrollTo(0, 0); const main = document.querySelector("main"); if (main !== null) main.scrollTop = 0; });
   await page.screenshot({ path: join(dir, `${name}.png`) });
@@ -105,9 +108,68 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   const task = await open(page, "Pull request ready");
   expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=done Proof=done Pull request=need");
   await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
-  await expect(task.nowBar.getByText("Merge this pull request?")).toBeVisible();
+  // Rovara never merges: the bar names GitHub and offers no Approve (fix 3 of the review).
+  await expect(task.nowBar.getByText("Merge this pull request?")).toHaveCount(0);
+  await expect(task.nowBar.getByRole("button", { name: /^(Approve|Merge)/u })).toHaveCount(0);
+  await expect(task.nowBar).not.toContainText("The pull request is merged into the base branch");
+  const toMerge = task.nowBar.getByRole("link", { name: "Open on GitHub to merge" });
+  await expect(toMerge).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
+  await expect(task.nowBar).toContainText("Rovara doesn't merge here");
+  // "The pull request is low risk." is not a reason (fix 4); the facts are on one line (fix 2, 6).
+  await expect(task.nowBar).not.toContainText("Why this needs a look");
+  await expect(task.nowBar.locator("[data-decision-facts]")).toHaveText("Proof 4/4 \u00b7 Review no concerns \u00b7 CI passing \u00b7 Low risk");
   await expect(task.panel.getByRole("region", { name: "Pull request", exact: true })).toContainText("acme/payments #42");
+  // The side navigation is whole on this screen (fix 5).
+  await expect(page.getByRole("link", { name: "Inbox" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Work", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Home/u }).first()).toBeVisible();
   await shot(page, "full-pull-request-ready");
+});
+
+test("a draft pull request says it is a draft and offers no merge", async ({ page }) => {
+  await setUp(page, { name: "draft", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, draft: true, proof: true, card: "merge" });
+  const task = await open(page, "Draft pull request");
+  await expect(task.nowBar.getByText("The pull request is still a draft.")).toBeVisible();
+  await expect(task.nowBar).toContainText("ready for review");
+  await expect(task.nowBar.getByRole("button", { name: /^(Approve|Merge)/u })).toHaveCount(0);
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toHaveCount(0);
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub", exact: true })).toBeVisible();
+  await shot(page, "full-pull-request-draft");
+});
+
+test("the story is the wide column, the stage row is on screen at 1280 by 800, and the panel closes", async ({ page }) => {
+  await setUp(page, { name: "wide", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, card: "merge" });
+  const task = await open(page, "Wide story");
+  await expect(task.stageRow).toBeInViewport({ ratio: 1 });
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toBeInViewport({ ratio: 1 });
+  const story = await page.locator(".rv-stream-main").boundingBox(), panel = await task.panel.boundingBox();
+  expect(story).not.toBeNull(); expect(panel).not.toBeNull();
+  const share = story!.width / (story!.width + panel!.width);
+  expect(share).toBeGreaterThanOrEqual(0.6); expect(share).toBeLessThanOrEqual(0.7);
+  expect(panel!.x).toBeGreaterThan(story!.x);
+  await shot(page, "desktop-1280-both-columns");
+  await task.panel.getByRole("button", { name: /^Close the .* panel$/u }).click();
+  await expect(task.panel).toHaveCount(0);
+  const wide = await page.locator(".rv-stream-main").boundingBox();
+  expect(wide!.width).toBeGreaterThan(story!.width + panel!.width - 40);
+  await shot(page, "desktop-1280-panel-closed");
+  await task.stage("Pull request").click();
+  await expect(task.panel).toBeVisible();
+});
+
+test("a Full approval card is a bar: facts on one line, the comment button sits under its list", async ({ page }) => {
+  await setUp(page, { name: "bar", path: "FULL", stage: "UNDERSTAND", state: "WAITING", status: "needs_person", docs: { requirements: true }, approved: { requirements: false }, card: "approve_requirements" });
+  const task = await open(page, "Bar");
+  await expect(task.nowBar.locator("[data-decision-facts]")).toContainText("4 requirements");
+  await expect(task.nowBar.locator("dt")).toHaveCount(0);
+  await expect(task.nowBar).not.toContainText("Recommended:");
+  await expect(task.stageRow).toBeInViewport({ ratio: 1 });
+  // The Comment button is part of the list it comments on: it starts right under the last line, with no empty band.
+  const list = await task.nowBar.getByRole("list", { name: "What you are approving" }).boundingBox(), comment = await task.nowBar.getByRole("button", { name: /^Comment/u }).boundingBox();
+  expect(comment!.y - (list!.y + list!.height)).toBeLessThan(16);
+  // And no empty band under it: the buttons follow within a line's height.
+  const approve = await task.nowBar.getByRole("button", { name: "Approve", exact: true }).boundingBox();
+  expect(approve!.y - (comment!.y + comment!.height)).toBeLessThan(24);
 });
 
 test("a Quick task has four stages and its plan waits on the one approval", async ({ page }) => {

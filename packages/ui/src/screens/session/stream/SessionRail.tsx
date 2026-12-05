@@ -1,5 +1,6 @@
 import type { SteerLookup } from "./steer-lines.js";
 import { Paper, Stack, Text } from "@mantine/core";
+import { Button } from "../../../design/Button.js";
 import { type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { ReadSession } from "../SessionHeader.js";
@@ -59,7 +60,7 @@ const headWords = (id: RailPanel, state: StageState | undefined): string | undef
  * The side panel (Batch 1204Y): what the selected stage made (its document, its changes, its proof, its pull request) next to the story. The stage row above picks the stage; the panel reads the same documents the task page
  * reads (the session read of a task does not carry them). A stage with nothing yet says what will be there.
  */
-export function StagePanel({ session, task, activity, taskHref, panel, state, steers }: { steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; taskHref: string; panel: RailPanel | undefined; /** The stage's state, for the head. */ state?: StageState | undefined }) {
+export function StagePanel({ onClose, session, task, activity, taskHref, panel, state, steers }: { onClose?: (() => void) | undefined; steers?: SteerLookup | undefined; session: ReadSession; task: ReadTask | undefined; activity: ReturnType<typeof useSessionActivity>; taskHref: string; panel: RailPanel | undefined; /** The stage's state, for the head. */ state?: StageState | undefined }) {
  const view = { session, task };
  const current = RAIL_PANELS.find(candidate => candidate.id === panel);
  if (current === undefined) return <Paper component="aside" withBorder className="rv-stream-rail" aria-label="About this session" data-testid="stage-panel-loading"><div className="rv-rail-panel-body"><Text size="sm" c="dimmed" role="status">Opening the stage that matters now…</Text></div></Paper>;
@@ -71,6 +72,7 @@ export function StagePanel({ session, task, activity, taskHref, panel, state, st
    <header>
     <h2 id="rv-rail-panel-heading">{isStage(current.id) ? STAGE_LABEL[current.id] : current.label}</h2>
     {head !== undefined && <span className="rv-rail-panel-state" data-state={state}>{head}</span>}
+    {onClose !== undefined && <Button variant="quiet" data-panel-close="" aria-label={"Close the " + (isStage(current.id) ? STAGE_LABEL[current.id] : current.label) + " panel"} onClick={onClose}>Close</Button>}
    </header>
    <div className="rv-rail-panel-body">{panelBody(current.id, session, task, activity, steers, empty, taskHref)}</div>
   </section>

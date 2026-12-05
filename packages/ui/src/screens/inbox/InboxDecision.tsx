@@ -1,5 +1,6 @@
 import { DecisionCard } from "../../design/DecisionCard.js";
-import type { ReadDecision } from "../../api/decisions.js";
+import { decisionOpenTarget, type ReadDecision } from "../../api/decisions.js";
+import { MergeAsk } from "../session/stream/MergeAsk.js";
 import { afterDecision, useDecisionActions, type DecidedOutcome } from "../home/NeedsYou.js";
 
 /**
@@ -8,5 +9,6 @@ import { afterDecision, useDecisionActions, type DecidedOutcome } from "../home/
  */
 export default function InboxDecision({ decision, onDecided }: { decision: ReadDecision; onDecided: (outcome: DecidedOutcome) => void }) {
  const actionsFor = useDecisionActions();
- return <div data-qp-decision="" data-testid="inbox-decision"><DecisionCard key={decision.card.id} decision={decision} actions={afterDecision(actionsFor(decision), onDecided)} /></div>;
+ const open = decisionOpenTarget(decision.card, "");
+ return <div data-qp-decision="" data-testid="inbox-decision">{decision.card.kind === "merge" ? <MergeAsk decision={decision} taskHref={open?.kind === "internal" ? open.to : ""} /> : <DecisionCard compact key={decision.card.id} decision={decision} actions={afterDecision(actionsFor(decision), onDecided)} />}</div>;
 }
