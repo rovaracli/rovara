@@ -54,6 +54,8 @@ const DRAFT_SOON_WORDS = "Rovara takes it out of draft in a few minutes, once it
 export const draftWords = (count: number, passed = false): string => passed ? (count === 1 ? "The pull request is still a draft. " : String(count) + " pull requests are still drafts. ") + (count === 1 ? DRAFT_SOON_WORDS : DRAFT_SOON_WORDS.replace("takes it out", "takes them out")) : (count === 1 ? "The pull request is still a draft." : String(count) + " pull requests are still drafts.") + " Rovara marks " + (count === 1 ? "it" : "them") + " ready for review when its checks pass, unless the company's agents are set to Suggest only: then a person marks " + (count === 1 ? "it" : "them") + " ready on GitHub.";
 /** G1204-139: the minutes between the last check passing and Rovara taking the pull request out of draft are Rovara's, not the person's. */
 export const GITHUB_CHECK_WORDS = "Rovara is finishing its GitHub check (about 5 min). Nothing needed yet.";
+/** G1204-188: a person who cannot merge in the app (Code serves no readiness for them) is still told why a draft pull request cannot be merged, and where to change it. */
+export const draftOnGithubWords = (count: number): string => count === 1 ? "This pull request is a draft on GitHub. Mark it ready for review there, then merge it there." : "These pull requests are drafts on GitHub. Mark them ready for review there, then merge them there.";
 const NOT_INCLUDED = "Merging puts the code in main. It doesn't deploy it.";
 
 /** A read that did not answer (network, throttle, server fault) is "could not read", not "not allowed": only the route being absent or refused leaves the plain GitHub links. */
@@ -347,6 +349,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const draftOnly = openRows.length > 0 && openRows.every(row => row.tracked?.draft === true);
  // The task is past its checks and reviews (the pull request step has begun) and nothing on the pull request is failing, waiting or asking for changes: only Rovara's own take-out-of-draft is left.
  const draftChecksPassed = draftOnly && (task.workflow?.stage === "PULL_REQUEST" || task.workflow?.stage === "WAIT_FOR_MERGE") && openRows.every(row => row.tracked !== undefined && row.tracked.ci !== "failing" && row.tracked.ci !== "pending" && row.tracked.review !== "changes_requested" && row.tracked.review !== "requested");
+ // Every open pull request is a draft and nothing else holds it (no blocked result, no one else's approval to wait for): where the app cannot merge, the card still says the pull request is a draft.
+ const draftToSay = draftOnly && (kind === "github" || kind === "github_not_ready") && !openRows.some(row => detailOf(row, true)?.some(fact => fact.tone === "bad")) && approvalWaitOf(kind === "github_not_ready" ? merge?.message : undefined) === undefined;
  const blockers = taskPage ? openRows.flatMap(row => (detailOf(row, true) ?? []).filter(fact => fact.tone === "bad").map(fact => ({ label: fact.label, words: fact.value, pull: row.label, url: row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url) }))) : [];
  // The pull request waits on another person's approval (Code's fixed words for it): the page says so in its header and its tracker too, not "Needs you" (G1204-64).
  const approvalWaitAsked = kind === "not_ready" ? approvalWaitOf(view?.message) : kind === "github_not_ready" ? approvalWaitOf(merge?.message) : undefined, approvalWait = blockers.length === 0 ? approvalWaitAsked : undefined;
@@ -373,7 +377,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   read_failed: "Rovara couldn't read this from GitHub just now",
   ready: "Ready to merge",
   not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : blockers.length === 0 && draftChecksPassed ? GITHUB_CHECK_WORDS : blockers.length > 0 ? "Not ready to merge: " + String(blockers.length) + (blockers.length === 1 ? " required result is blocked" : " required results are blocked") : "Not ready to merge" + (view?.message ? "." : ""),
-  github: "Merge it on GitHub",
+  github: draftToSay ? "Not ready to merge" : "Merge it on GitHub",
   github_ready: "Ready to merge on GitHub",
   github_not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : "Not ready to merge.",
  } as Record<string, string>)[kind];
@@ -389,9 +393,9 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   read_failed: "That is not a pass and not a failure. Merge stays locked until Rovara can read it.",
   ready: "Everything required is in for the head Rovara has checked.",
   not_ready: blockers.length > 0 ? "Merge stays locked until every blocked result below is resolved." : draftOnly ? (draftChecksPassed ? undefined : draftWords(openRows.length)) : view?.message,
-  github: "You can't merge this here. Open the pull request on GitHub to merge it.",
+  github: draftToSay ? draftOnGithubWords(openRows.length) : "You can't merge this here. Open the pull request on GitHub to merge it.",
   github_ready: undefined,
-  github_not_ready: merge?.message,
+  github_not_ready: draftToSay ? draftOnGithubWords(openRows.length) : merge?.message,
  } as Record<string, string | undefined>)[kind];
  // The one thing the person can do while it waits: open the pull request on GitHub, to send the link or see who was asked.
  const approvalUrl = approvalWait === undefined ? undefined : openRows.map(row => row.url).find(link => link !== undefined && isGithubUrl(link));

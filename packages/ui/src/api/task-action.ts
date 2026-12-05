@@ -118,6 +118,11 @@ function markInFlight(host: AppHost, scope: string, delta: 1 | -1) {
  signal();
 }
 export const isFinalTaskActionRefusal = (failure: unknown): boolean => isFinalActionRefusal(failure, { route: actionErrorRoutes.get(failure as ApiError) ?? "" });
+/**
+ * A comment is one harmless line that can be sent again. A plain refusal (the route is not served here, the person may not, the task or the text is refused: 400, 403, 404, 422, 501) says nothing was saved, so it
+ * must not leave a saved "unknown" record behind: that record put "Rovara didn't confirm this yet" on every document panel of the task (G1204-187). A lost answer, a timeout or a 5xx stays unknown.
+ */
+export const isFinalCommentRefusal = (failure: unknown): boolean => isFinalTaskActionRefusal(failure) || failure instanceof ApiError && [400, 403, 404, 422, 501].includes(failure.status) && !isCsrfFailure(failure);
 /** Frozen body + one-shot send. A route's documented refusal alone may release it. */
 export async function runTaskAction<T>(host: AppHost, scope: string, action: string, body: Record<string, unknown> & { requestId: string }, send: (request: FrozenSessionRequest) => Promise<T>, stateScope: string | null = scope, refusalNow: () => string | undefined = () => undefined, definitiveRefusal: (failure: unknown) => boolean = isFinalTaskActionRefusal): Promise<T> {
  const records = taskActionRecords(host);
@@ -180,7 +185,7 @@ export function useTaskAction(host: AppHost, subject: string, enabled = true) {
     assertSessionIdentity(host, identity.data!);const value = await send(request.body as typeof body);assertSessionIdentity(host, identity.data!);
     if (typeof value === "object" && value !== null && (("kind" in value && ["needs_confirmation", "needs_admin_approval"].includes(String(value.kind))) || ("status" in value && value.status === "PENDING"))) { waiting = { value };throw new ApiError(202, "PENDING", "This change is waiting for confirmation."); }
     return value;
-   }, saved.scope, () => { try { assertSessionIdentity(host, identity.data!);return undefined; } catch { return "Identity changed. Check this page again."; } });
+   }, saved.scope, () => { try { assertSessionIdentity(host, identity.data!);return undefined; } catch { return "Identity changed. Check this page again."; } }, action === "comment" ? isFinalCommentRefusal : undefined);
    } catch (error) { if (waiting !== undefined) return waiting.value;throw error; }
   },
  };
