@@ -16,6 +16,7 @@ import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { ApiError } from "../../packages/ui/src/api/errors.js";
 
 afterEach(() => { vi.useRealTimers(); });
 const fixture = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, unknown> };
@@ -26,7 +27,7 @@ const down = { status: 503, body: { error: { code: "UPSTREAM", message: "Try aga
 const line = (n: number, text: string) => ({ eventId: "evt_" + String(n).padStart(24, "a"), at: "2026-12-04T23:36:" + String(10 + n).padStart(2, "0") + ".000Z", type: "status", codeKind: "progress", text });
 
 /** Every read of `path` is the n-th (counting from 1): `hang(path, n)` never answers it, `fail(path, n)` answers 503. Time is the test's: each read takes a second. */
-type Script = { cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
+type Script = { /** The server offers no live updates: its token route answers 404 (as it does on beta). */ off?: boolean; cardAt?: number; lines?: (seconds: number) => unknown[]; title?: (seconds: number) => string; hang?: (path: string, n: number, seconds: number) => boolean; fail?: (path: string, n: number, seconds: number) => boolean };
 function open(script: Script) {
  vi.useFakeTimers();
  const began = Date.now(), counts: Record<string, number> = {}, seconds = () => (Date.now() - began) / 1000;
@@ -44,6 +45,7 @@ function open(script: Script) {
   if (path === "/v1/app/decisions") return { status: 200, body: script.cardAt !== undefined && seconds() >= script.cardAt ? fixture.views["approve_plan"] : emptyView };
   return { status: 200, body: { session: workspaceFixture({ status: "running", ...(script.title === undefined ? {} : { title: script.title(seconds()) }) }) } };
  });
+ if (script.off === true) f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  /** Lets `limit` seconds pass, one at a time, until `done` holds; the seconds it took, or undefined. */
@@ -69,6 +71,19 @@ it("a decision that appears later shows its card within 15 s, with the live conn
   expect(await page.until(() => page.seconds() >= 40, 60)).toBeDefined();
   expect(await page.until(approve, 30)).toBeDefined();
   expect(page.seconds() - 40).toBeLessThanOrEqual(15);
+ } finally { page.close(); }
+}, 60_000);
+
+it("a decision that appears later shows its card within 15 s when the server offers no live updates (the token route answers 404)", async () => {
+ const page = open({ off: true, cardAt: 40 });
+ try {
+  await page.until(() => screen.queryByTestId("session-dock") !== null, 20);
+  expect(page.f.sockets.length).toBe(0);
+  const polled = page.f.request.mock.calls.filter(call => String((call[0] as { path: string }).path).split("?", 1)[0] === "/v1/app/decisions").length;
+  expect(await page.until(() => page.seconds() >= 40, 60)).toBeDefined();
+  expect(await page.until(approve, 30)).toBeDefined();
+  expect(page.seconds() - 40).toBeLessThanOrEqual(15);
+  expect(page.f.request.mock.calls.filter(call => String((call[0] as { path: string }).path).split("?", 1)[0] === "/v1/app/decisions").length).toBeGreaterThan(polled + 2);
  } finally { page.close(); }
 }, 60_000);
 
