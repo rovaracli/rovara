@@ -9,7 +9,7 @@ import { h } from "./support/h.js";
 describe("plan criterion comment availability", () => {
  it("shows the approved inline notice only for the explicit unavailable-route answer", () => {
   renderUi(h(PlanCriterionCommentAvailabilityView, { error: new ApiError(501, "NOT_ON_CODE_YET", "private route detail"), conversationHref: "/app/sessions/ses_123" }));
-  expect(screen.getByTestId("criterion-comment-unavailable").textContent).toBe("Comments on the spec are not available on this installation. The plan was not changed. Open the task conversation");
+  expect(screen.getByTestId("criterion-comment-unavailable").textContent).toBe("Comments aren't available on this installation yet. Open the task conversation");
   expect(screen.getByRole("link", { name: "Open the task conversation" }).getAttribute("href")).toBe("/app/sessions/ses_123");
   expect(screen.queryByText("private route detail")).toBeNull();
  });

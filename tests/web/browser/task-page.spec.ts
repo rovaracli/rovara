@@ -112,7 +112,7 @@ test("Stop on a task started in Cloud asks Code to stop it, and the task says so
   await expect(page.getByText("Stop requested.")).toBeVisible();
 });
 
-test("Continue in my tool and a comment on a criterion say not connected yet, and keep the draft", async ({ page }) => {
+test("Continue in my tool says not connected yet, and a comment on a criterion is saved through Cloud and shows under it", async ({ page }) => {
   // DEC 254zzz374: Continue is for a task that is running (or approved); a task waiting at plan review refuses it, see the next test.
   const running = await openFromWork(page, RUNNING_TASK);
   await running.taskAction("Continue in my tool");
@@ -124,8 +124,9 @@ test("Continue in my tool and a comment on a criterion say not connected yet, an
   const box = spec.getByRole("textbox", { name: "Comment on 1.1" });
   await box.fill("Count the retries");
   await spec.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByTestId("criterion-comment-unavailable").first()).toContainText("not available on this installation");
-  await expect(box).toHaveValue("Count the retries");
+  // Batch 1204AG: Cloud now has the comment route, so the comment is saved (it answered 501 before) and the thread shows under the criterion.
+  await expect(spec.getByText("Count the retries")).toBeVisible();
+  await expect(page.getByTestId("criterion-comment-unavailable")).toHaveCount(0);
 });
 
 test("a task waiting at plan review refuses Continue in my tool with \"Approve the plan first\" and sends nothing", async ({ page }) => {

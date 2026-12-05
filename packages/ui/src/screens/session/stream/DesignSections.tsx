@@ -1,8 +1,10 @@
 import { Badge, Group, List, Stack, Text } from "@mantine/core";
 import { Link, useInRouterContext } from "react-router";
-import type { ReadRequirement } from "../../../api/work.js";
+import type { ReadComment, ReadRequirement } from "../../../api/work.js";
 import { repositoryRelative, type ReadDesign } from "../../../api/plan-design.js";
 import { VisibleText } from "../../../design/VisibleText.js";
+import { CriterionRow } from "../CriterionRow.js";
+import { WHOLE_DOCUMENT, commentsOn, type PostComment } from "../plan-comment.js";
 
 /** The line a design written before Rovara wrote full designs carries under its requirements. */
 export const OLD_DESIGN_NOTE = "This design was written before Rovara wrote full designs.";
@@ -22,8 +24,14 @@ function RequirementChip({ id, hash, title }: { id: string; hash: string; title:
 /**
  * A design's own design, as sections in order: Approach, What changes, Interfaces (only when it names some), Considered and not chosen, Risks, and Covers requirements (chips that open each requirement
  * in the Requirements panel). A section the design does not have is not drawn. Paths are shown repository-relative. `requirementHash` is the address (without `#`) of a requirement in the Requirements panel.
+ *
+ * Comments: Code anchors a comment to a numbered claim of the document (`claim:<id>`), a decision, a check, or the whole document, and a design's sections (approach, changes, interfaces, alternatives, risks) have no
+ * ids of their own. So each requirement the design covers takes comments on that requirement's claim, and the design as a whole takes one box (`document`). With no `onComment` (a reader who cannot comment, or
+ * an installation without comments) no box is drawn, and a thread that is already there still reads.
  */
-export function DesignSections({ design, requirements, requirementHash }: { design: ReadDesign; requirements: readonly ReadRequirement[]; requirementHash: (id: string) => string }) {
+export function DesignSections({ design, requirements, requirementHash, comments = [], onComment }: { design: ReadDesign; requirements: readonly ReadRequirement[]; requirementHash: (id: string) => string; comments?: readonly ReadComment[]; onComment?: PostComment | undefined }) {
+ const whole = commentsOn(comments, "design", WHOLE_DOCUMENT);
+ const covered = design.covers.map(cover => ({ cover, thread: commentsOn(comments, "design", cover.requirementId) })).filter(entry => onComment !== undefined || entry.thread.length > 0);
  return <Stack gap="sm" data-testid="design-sections">
   {design.approach !== undefined && <Stack gap={2} data-testid="design-approach"><Heading>Approach</Heading><Text size="sm"><VisibleText text={design.approach} /></Text></Stack>}
   {design.changes.length > 0 && <Stack gap={2} data-testid="design-changes"><Heading>What changes</Heading>
@@ -45,5 +53,9 @@ export function DesignSections({ design, requirements, requirementHash }: { desi
    </List.Item>)}</List></Stack>}
   {design.covers.length > 0 && <Stack gap={4} data-testid="design-covers"><Heading>Covers requirements</Heading>
    <Group gap={6} role="group" aria-label="Covers requirements">{design.covers.map(cover => <RequirementChip key={cover.requirementId} id={cover.requirementId} hash={requirementHash(cover.requirementId)} title={[requirements.find(requirement => requirement.id === cover.requirementId)?.title, cover.how].filter((part): part is string => part !== undefined).join(": ") || undefined} />)}</Group></Stack>}
+ {covered.length > 0 && <Stack gap={4} data-testid="design-cover-comments"><Text size="xs" c="dimmed" fw={600}>Comments on the requirements it covers</Text>
+   {covered.map(({ cover, thread }) => <CriterionRow key={cover.requirementId} criterion={{ id: cover.requirementId, when: "", then: cover.how ?? requirements.find(requirement => requirement.id === cover.requirementId)?.title ?? "", taskIds: [] }} comments={thread} onComment={onComment} />)}</Stack>}
+  {(onComment !== undefined || whole.length > 0) && <Stack gap={4} data-testid="design-comments"><Text size="xs" c="dimmed" fw={600}>Comments on the whole design</Text>
+   <CriterionRow criterion={{ id: WHOLE_DOCUMENT, when: "", then: "The design as a whole", taskIds: [] }} name="the design" comments={whole} onComment={onComment} /></Stack>}
  </Stack>;
 }

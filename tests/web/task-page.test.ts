@@ -107,7 +107,7 @@ it("uses the F318 catalogue notice only for an explicit not-served comment answe
   fireEvent.click(screen.getByRole("button", { name: /Comment on R1.1/u }));
   fireEvent.change(screen.getByRole("textbox", { name: "Comment on R1.1" }), { target: { value: "Please clarify" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect((await screen.findByTestId("criterion-comment-unavailable")).textContent).toContain("The plan was not changed.");
+  expect((await screen.findByTestId("criterion-comment-unavailable")).textContent).toContain("Comments aren't available on this installation yet.");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment on R1.1" }).value).toBe("Please clarify");
   f.unmount();
 });

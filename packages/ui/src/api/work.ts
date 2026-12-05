@@ -285,13 +285,38 @@ export function readEvents(body: unknown): ReadEvent[] {
  return records(body["events"]).flatMap((event, index) => { const at = str(event["at"]), kind = str(event["kind"]);return at === undefined || kind === undefined ? [] : [{ seq: num(event["seq"]) ?? index, at, kind, text: str(event["text"]), taskItemId: str(event["taskItemId"]), attempt: num(event["attempt"]) }]; });
 }
 
-export interface ReadComment { commentId: string; author: string; text: string; at: string; resolved: boolean; anchor: string | undefined; replyTo: string | undefined; /** The document the comment is on, when Code names it. */ document?: "requirements" | "design" | "plan" | undefined }
+/** How Rovara handled a review comment in the version it wrote next (Code API 1.27): changed, not changed (with why), or it did not say. */
+export interface ReadCommentHandled { outcome: "changed" | "not_changed" | "not_answered"; reason: string; version: number }
+export interface ReadComment {
+ commentId: string; author: string; text: string; at: string; resolved: boolean; anchor: string | undefined; replyTo: string | undefined;
+ /** The document the comment is on, when Code names it. */ document?: "requirements" | "design" | "plan" | undefined;
+ /** The version of the document the comment is on, when Code names it. */ version?: number | undefined;
+ /** `review`: Rovara reads it when the owner presses Request changes. `note`: for people only, Rovara never reads it. Absent from an older Code: nothing is claimed. */ kind?: "review" | "note" | undefined;
+ /** What Rovara did with a review comment in the next version. Absent until a new version answers. */ handled?: ReadCommentHandled | undefined;
+}
+/** What the reader is on the task, from Cloud's list: an owner or a People commenter may resolve and their comments are reviews; a People viewer reads only; `other` is a stored share or Slack channel reader (their comments are notes). */
+export type CommentReaderRole = "owner" | "commenter" | "viewer" | "other";
+export interface ReadCommentView { comments: ReadComment[]; role: CommentReaderRole | undefined }
+const HANDLED_OUTCOMES = ["changed", "not_changed", "not_answered"] as const;
+const handledOf = (value: unknown): ReadCommentHandled | undefined => {
+ if (!isRecord(value)) return undefined;
+ const outcome = HANDLED_OUTCOMES.find(name => name === value["outcome"]), version = num(value["version"]);
+ return outcome === undefined || version === undefined ? undefined : { outcome, reason: str(value["reason"]) ?? "", version };
+};
 export function readComments(body: unknown): ReadComment[] {
  if (!isRecord(body) || !Array.isArray(body["comments"])) throw new Error("not a comment list");
  return records(body["comments"]).flatMap(comment => {
   const commentId = str(comment["commentId"]), text = str(comment["text"]), at = str(comment["at"]), author = isRecord(comment["author"]) ? str(comment["author"]["name"]) : undefined;
-  return commentId === undefined || text === undefined || at === undefined ? [] : [{ commentId, author: author ?? "Someone", text, at, resolved: comment["resolved"] === true, anchor: str(comment["anchor"]), replyTo: str(comment["replyTo"]), ...(comment["document"] === "requirements" || comment["document"] === "design" || comment["document"] === "plan" ? { document: comment["document"] } : {}) }];
+  if (commentId === undefined || text === undefined || at === undefined) return [];
+  const kind = comment["kind"] === "review" || comment["kind"] === "note" ? comment["kind"] : undefined, version = num(comment["version"]), handled = handledOf(comment["handled"]);
+  return [{ commentId, author: author ?? "Someone", text, at, resolved: comment["resolved"] === true, anchor: str(comment["anchor"]), replyTo: str(comment["replyTo"]), ...(comment["document"] === "requirements" || comment["document"] === "design" || comment["document"] === "plan" ? { document: comment["document"] } : {}), ...(version === undefined ? {} : { version }), ...(kind === undefined ? {} : { kind }), ...(handled === undefined ? {} : { handled }) }];
  });
+}
+/** The comments and what the reader is on the task. An older Cloud names no role: nothing is claimed about the reader. */
+export function readCommentView(body: unknown): ReadCommentView {
+ const comments = readComments(body), you = isRecord(body) && isRecord(body["you"]) ? body["you"]["role"] : undefined;
+ const role = you === "owner" || you === "commenter" || you === "viewer" || you === "other" ? you : undefined;
+ return { comments, role };
 }
 
 // ---- What a task is (the row) ----
@@ -580,7 +605,7 @@ export function useWorkApi() {
    document: (id: string, name: "requirements" | "design" | "plan", version?: number) => api.get(taskPath(id) + "/documents/" + name + versionQuery(version), { parse: readPlan }),
    proof: (id: string) => api.get(taskPath(id) + "/evidence", { parse: readProofIndex }),
    events: (id: string) => api.get(taskPath(id) + "/events", { parse: readEvents }),
-   comments: (id: string) => api.get(taskPath(id) + "/comments", { parse: readComments }),
+   comments: (id: string) => api.get(taskPath(id) + "/comments", { parse: readCommentView }),
    /** What is left of the company's budget this month (Cloud's own read, contract v0 `OrgSpendSummaryAddition`); undefined when Cloud does not serve it or the company has no budget. */
    remainingUsd: async (): Promise<number | undefined> => {
     try { return await api.get("/v1/app/org/spend", { parse: (body: unknown) => (isRecord(body) ? num(body["remainingUsd"]) : undefined) }); }
@@ -624,5 +649,9 @@ export function useTaskDocument(id: string | undefined, name: "requirements" | "
 export function useTaskPlanVersion(id: string | undefined, version: number | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id, version], retry: false, enabled: id !== undefined && version !== undefined, queryFn: () => api.plan(id!, version) }); }
 export function useTaskProof(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
-export function useTaskComments(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!) }); }
+/** A task's comments and what the reader is on it come from one read; the two hooks share its cache entry. */
+const useCommentView = <T,>(id: string | undefined, select: (view: ReadCommentView) => T) => { const api = useWorkApi();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!), select }); };
+const commentsOf = (view: ReadCommentView) => view.comments, roleOf = (view: ReadCommentView) => view.role;
+export const useTaskComments = (id: string | undefined) => useCommentView(id, commentsOf);
+export const useCommentReaderRole = (id: string | undefined) => useCommentView(id, roleOf);
 export function useOrgSpend() { const api = useWorkApi();return useQuery({ queryKey: ["work", "org-spend"], retry: false, queryFn: api.remainingUsd }); }
