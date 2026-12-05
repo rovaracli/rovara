@@ -50,6 +50,7 @@ import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
 import { PROJECT_RULES_ROUTES } from "./project-rules-routes.js";
 import { INBOX_ROUTES } from "./inbox-routes.js";
+import { INBOX_HIDE_ROUTES } from "./inbox-hide.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
 import { REPORT_ROUTES } from "./report-routes.js";
 import { PLAN_FEATURE_ROUTES } from "./plan-feature-routes.js";
@@ -1255,6 +1256,8 @@ export const ROUTES: Route[] = [
   // Rovara's outbound addresses (L4-EGR): a read for company owners and admins, answered by Code as the person.
   ...EGRESS_ADDRESSES_ROUTES,
   // The in-app inbox (web task channel K5): Code's C7 routes, as the person.
+  // Dismiss and snooze (Batch 1204AD): stands before INBOX_ROUTES, which it hands every ordinary inbox read to.
+  ...INBOX_HIDE_ROUTES,
   ...INBOX_ROUTES,
   // The project setup checklist and the hosted setup run (guided onboarding PR 9): Code decides who may; Cloud passes the person's token and fixed words.
   ...SETUP_CHECKLIST_ROUTES,

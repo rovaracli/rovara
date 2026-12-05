@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { INBOX_HIDDEN_FOR_YOU_WORDS, INBOX_HIDE_NOT_AVAILABLE_TEXT, INBOX_POLL_MS, InboxHiddenPageReaderSchema, InboxHideResponseReaderSchema, InboxUnhideResponseReaderSchema, type InboxHideMode } from "@agentx/contracts/web";
+import { useAppHost, type AppHost } from "../host.js";
+import { createReadClient } from "./read-client.js";
+import { createApiClient } from "./client.js";
+import { ApiError } from "./errors.js";
+import { noteInboxChanged } from "./inbox-changed.js";
+
+/**
+ * Dismiss and snooze (Batch 1204AD). A person hides an item for THEMSELVES: the task and its pull request never change. Code keeps the hidden items per person and drops them from the inbox and its
+ * counts; this page keeps the person's hidden list in one query (`["inbox","hidden"]`) that the shared "Needs you" list (needs-you.ts) reads, so Home, the sidebar and Inbox all lose a hidden row at once.
+ * Everything here is optional on the install: a Code without it answers 404 or 501 (Cloud's 501 NOT_ON_CODE_YET), which turns the controls off.
+ */
+export const HIDDEN_KEY = ["inbox", "hidden"] as const;
+export interface HiddenEntry {
+ id: string; kind: string; title: string; status: string; at: string; read: boolean; open: string;
+ hidden: { mode: string; until?: string | undefined; since: string; stillBlocking?: boolean | undefined };
+ /** A money or safety stop (a spending limit) that keeps blocking after it is hidden, when Code says so. */
+ stillBlocking?: boolean | undefined;
+}
+export interface HiddenState { available: boolean; items: HiddenEntry[] }
+/** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */
+export interface HideTarget { key: string; title: string; status: string; at: string; open: string }
+
+/** Code, or Cloud for it, says this install has no hiding yet. */
+export const hideNotAvailable = (error: unknown): boolean => error instanceof ApiError && (error.status === 404 || error.status === 501 || error.code === "NOT_ON_CODE_YET") && error.code !== "SESSION_NOT_FOUND" && error.code !== "TASK_NOT_FOUND";
+
+export function createInboxHideApi(host: AppHost) {
+ const read = createReadClient(host), write = createApiClient(host);
+ return {
+  hidden: () => read.get("/v1/app/inbox?view=hidden", InboxHiddenPageReaderSchema),
+  hide: (body: { requestId: string; ids: string[]; mode: InboxHideMode; until?: string }) => write.sendAnswer("POST", "/v1/app/inbox/hide", body, InboxHideResponseReaderSchema),
+  unhide: (body: { requestId: string; ids: string[] }) => write.sendAnswer("POST", "/v1/app/inbox/unhide", body, InboxUnhideResponseReaderSchema),
+ };
+}
+
+/** The ids that are hidden now: a dismissed one, and a snoozed one until its time. */
+export const activeHidden = (items: readonly HiddenEntry[], now: number): HiddenEntry[] => items.filter(entry => entry.hidden.mode !== "snooze" || entry.hidden.until === undefined || Date.parse(entry.hidden.until) > now);
+
+/**
+ * The person's hidden list. `canHide` is false until Code has answered, and for good when it says it has no hiding (the controls and the Hidden tab then do not draw). A failed read keeps the last list,
+ * and a person whose read has never answered still gets the controls: a hide that Code refuses says so in words.
+ */
+export function useHiddenInbox(enabled = true) {
+ const host = useAppHost(), api = useMemo(() => createInboxHideApi(host), [host]), web = host.kind === "web";
+ const query = useQuery({
+  enabled: enabled && web, queryKey: HIDDEN_KEY, retry: false, refetchOnWindowFocus: false,
+  queryFn: async (): Promise<HiddenState> => {
+   try { return { available: true, items: (await api.hidden()).items }; }
+   catch (error) { if (hideNotAvailable(error)) return { available: false, items: [] };throw error; }
+  },
+  refetchInterval: current => (current.state.data?.available === false ? false : INBOX_POLL_MS),
+ });
+ const data = query.data;
+ // Recounted whenever the list is read again, so a snooze that has ended stops hiding its row.
+ const items = useMemo(() => (data === undefined ? [] : activeHidden(data.items, new Date().getTime())), [data, query.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+ const keys = useMemo(() => new Set(items.map(entry => entry.id)), [items]);
+ return { query, items, keys, canHide: web && (data !== undefined ? data.available : query.isError) };
+}
+
+/** The three snooze choices for a moment `now`, in the person's own clock: later today (3 hours on, to the half hour, only while it is still today), tomorrow 9:00 AM, next Monday 9:00 AM. */
+export interface SnoozeChoice { key: "later" | "tomorrow" | "week"; label: string; until: Date; /** The time as the menu says it ("9:00 AM", "Mon 9:00 AM"). */ time: string }
+const clock = (date: Date): string => date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+export function snoozeChoices(now: Date): SnoozeChoice[] {
+ const later = new Date(now.getTime() + 3 * 36e5);later.setSeconds(0, 0);later.setMinutes(later.getMinutes() <= 30 ? (later.getMinutes() === 0 ? 0 : 30) : 60);
+ const tomorrow = new Date(now);tomorrow.setDate(now.getDate() + 1);tomorrow.setHours(9, 0, 0, 0);
+ const week = new Date(now);week.setDate(now.getDate() + (((1 - now.getDay() + 7) % 7) || 7));week.setHours(9, 0, 0, 0);
+ return [
+  ...(sameDay(later, now) ? [{ key: "later" as const, label: "Later today", until: later, time: clock(later) }] : []),
+  { key: "tomorrow", label: "Tomorrow", until: tomorrow, time: clock(tomorrow) },
+  { key: "week", label: "Next week", until: week, time: `${week.toLocaleDateString("en-US", { weekday: "short" })} ${clock(week)}` },
+ ];
+}
+/** When a snooze ends, in words: "Today 3:30 PM", "Tomorrow 9:00 AM", "Mon 9:00 AM" within the week, otherwise "Dec 14 9:00 AM". */
+export function whenWords(until: Date, now: Date): string {
+ if (sameDay(until, now)) return `Today ${clock(until)}`;
+ const next = new Date(now);next.setDate(now.getDate() + 1);
+ if (sameDay(until, next)) return `Tomorrow ${clock(until)}`;
+ return until.getTime() - now.getTime() < 6 * 864e5 ? `${until.toLocaleDateString("en-US", { weekday: "short" })} ${clock(until)}` : `${until.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${clock(until)}`;
+}
+
+const TOLD_KEY = "rovara.inbox-hide-told", TOAST_MS = 10_000;
+const setState = (client: QueryClient, change: (state: HiddenState) => HiddenState) => { client.setQueryData<HiddenState>(HIDDEN_KEY, old => change(old ?? { available: true, items: [] })); };
+const without = (state: HiddenState, id: string): HiddenState => ({ ...state, items: state.items.filter(entry => entry.id !== id) });
+const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: "needs_you", title: target.title, status: target.status, at: target.at, read: true, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
+/** Cloud's sentence for a refusal, or ours when it is not one of Cloud's. */
+const failureWords = (error: unknown, fallback: string): string => (hideNotAvailable(error) ? INBOX_HIDE_NOT_AVAILABLE_TEXT : error instanceof ApiError ? error.message : fallback);
+
+/**
+ * Hide, undo and restore. A hide takes the row out of the shared list at once (the hidden list in the query cache is changed first), then asks Code; if Code refuses the row comes back and a sentence says why
+ * (and a Code with no hiding turns the controls off). The toast carries Undo, which asks Code to bring the row back the same way. The sentence "Hidden for you only..." is said once, in the first toast.
+ */
+export function useHideActions() {
+ const host = useAppHost(), api = useMemo(() => createInboxHideApi(host), [host]), client = useQueryClient();
+ const [toast, setToast] = useState<{ message: string; undo: () => void } | undefined>(), [failure, setFailure] = useState<string>();
+ const inFlight = useRef(new Map<string, Promise<unknown>>());
+ // The toast stays long enough to Undo, then goes.
+ useEffect(() => { if (toast === undefined) return;const timer = setTimeout(() => { setToast(undefined); }, TOAST_MS);return () => { clearTimeout(timer); }; }, [toast]);
+ const settle = useCallback(() => { noteInboxChanged();void client.invalidateQueries({ queryKey: HIDDEN_KEY });void client.invalidateQueries({ queryKey: ["inbox", "list"] }); }, [client]);
+ const turnOff = useCallback(() => { setState(client, () => ({ available: false, items: [] })); }, [client]);
+ const restore = useCallback(async (entry: HiddenEntry) => {
+  setFailure(undefined);setToast(undefined);setState(client, state => without(state, entry.id));
+  try { await inFlight.current.get(entry.id)?.catch(() => undefined);await api.unhide({ requestId: crypto.randomUUID(), ids: [entry.id] });settle(); }
+  catch (error) {
+   if (hideNotAvailable(error)) turnOff();else setState(client, state => ({ ...state, items: [entry, ...without(state, entry.id).items] }));
+   setFailure(`${failureWords(error, "Couldn't bring this back.")} "${entry.title}" is still hidden.`);
+  }
+ }, [api, client, settle, turnOff]);
+ const hide = useCallback(async (target: HideTarget, mode: InboxHideMode, choice?: { until: Date; words: string }) => {
+  const now = new Date(), until = choice?.until.toISOString(), entry = entryOf(target, mode, until, now);
+  setFailure(undefined);void client.cancelQueries({ queryKey: HIDDEN_KEY });setState(client, state => ({ ...state, items: [entry, ...without(state, entry.id).items] }));
+  const told = host.storage.get(TOLD_KEY) === "1";if (!told) host.storage.set(TOLD_KEY, "1");
+  setToast({ message: `${mode === "dismiss" ? "Dismissed" : `Snoozed until ${choice?.words ?? ""}`}${told ? "" : ". " + INBOX_HIDDEN_FOR_YOU_WORDS}`, undo: () => { void restore(entry); } });
+  const sent = api.hide({ requestId: crypto.randomUUID(), ids: [target.key], mode, ...(until === undefined ? {} : { until }) });
+  inFlight.current.set(target.key, sent);
+  try { await sent;settle(); }
+  catch (error) {
+   setToast(undefined);
+   if (hideNotAvailable(error)) turnOff();else setState(client, state => without(state, entry.id));
+   setFailure(`${failureWords(error, "Couldn't hide this.")} "${target.title}" is back in your list.`);
+  } finally { inFlight.current.delete(target.key); }
+ }, [api, client, host, restore, settle, turnOff]);
+ return { hide, restore, toast, clearToast: () => { setToast(undefined); }, failure };
+}
+export type HideActions = ReturnType<typeof useHideActions>;

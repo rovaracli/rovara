@@ -13,12 +13,16 @@ import { useLessonInbox } from "./learned-read.js";
 import { useWorkTasks, workRows, type ReadTask, type WorkRow } from "./work-read.js";
 import type { ReadDecision } from "./decisions.js";
 import { ApiError } from "./errors.js";
+import { hideKeyOf } from "./inbox-hide-key.js";
+import { useHiddenInbox } from "./inbox-hide.js";
 
 export interface NeedsYou {
  /** The person's tasks that ask for them, in the Work page's order. */
  rows: WorkRow[];
  /** Code's Home cards about something that is not one of those tasks (a card for a task is the task's row). */
  cards: ReadHomeCard[];
+ /** The "Needs you" tasks the person hid (dismissed, or snoozed until later): out of `rows` and the count, and their Home cards are not drawn either. */
+ hiddenRows: WorkRow[];
  /** Cards Code's Home counted but did not send (it sends a fixed number). */
  hidden: number;
  /** Projects with lessons waiting for review. */
@@ -33,14 +37,16 @@ export interface NeedsYou {
 }
 const covered = (rows: readonly WorkRow[], sessionId: string | undefined): boolean => sessionId !== undefined && rows.some(row => row.task.sessionId === sessionId);
 
-export function needsYouOf({ tasks, decisions, homeCards, homeTotal, batches, now }: { tasks: readonly ReadTask[]; decisions: readonly ReadDecision[]; homeCards: readonly ReadHomeCard[]; homeTotal: number; batches: readonly LessonInboxBatch[]; now: Date }): NeedsYou {
- const rows = workRows(tasks, decisions, now).filter(row => row.group === "you");
- const cards = homeCards.filter(card => !covered(rows, card.sessionId));
+export function needsYouOf({ tasks, decisions, homeCards, homeTotal, batches, now, hiddenKeys }: { tasks: readonly ReadTask[]; decisions: readonly ReadDecision[]; homeCards: readonly ReadHomeCard[]; homeTotal: number; batches: readonly LessonInboxBatch[]; now: Date; /** The ids the person hid (inbox-hide-key.ts): a row hidden for them leaves the list and the count, and is not counted again as its decision or its Home card. */ hiddenKeys?: ReadonlySet<string> }): NeedsYou {
+ const asking = workRows(tasks, decisions, now).filter(row => row.group === "you");
+ const hiddenRows = hiddenKeys === undefined || hiddenKeys.size === 0 ? [] : asking.filter(row => hiddenKeys.has(hideKeyOf(row))), rows = hiddenRows.length === 0 ? asking : asking.filter(row => !hiddenRows.includes(row));
+ // A hidden task still "covers" its Home card and its decision card, so neither comes back as an item of its own.
+ const cards = homeCards.filter(card => !covered(asking, card.sessionId));
  // Cards beyond the ones Code sent can't be matched to a task: they are counted as sent. A task's row and its card are one item, so only the unsent remainder is added.
  const hidden = Math.max(0, homeTotal - homeCards.length);
- const carried = new Set(rows.flatMap(row => row.decision === undefined ? [] : [row.decision.card.id]));
+ const carried = new Set(asking.flatMap(row => row.decision === undefined ? [] : [row.decision.card.id]));
  const unpaired = decisions.filter(decision => decision.card.status === "pending" && !carried.has(decision.card.id));
- return { rows, cards, hidden, batches: [...batches], decisions: unpaired, count: rows.length + cards.length + hidden + unpaired.length + batches.length };
+ return { rows, hiddenRows, cards, hidden, batches: [...batches], decisions: unpaired, count: rows.length + cards.length + hidden + unpaired.length + batches.length };
 }
 
 /** The decision cards waiting on the person, the one that started waiting most recently first (an old test task never sits above today's, G1204-107). Equal times keep the order Code sent. */
@@ -59,7 +65,7 @@ export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly Re
 export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 
 /** What makes two lists the same list: what the screens draw from them (not the minute-old ages, which each screen computes at its own moment), so a second screen's equal list never replaces the shared one and a changed title or line still does. */
-const needsKey = (needs: NeedsYou): string => JSON.stringify([needs.count, needs.rows.map(row => ({ ...row, age: undefined, minutes: undefined })), needs.cards, needs.hidden, needs.decisions, needs.batches]);
+const needsKey = (needs: NeedsYou): string => JSON.stringify([needs.count, needs.rows.map(row => ({ ...row, age: undefined, minutes: undefined })), needs.cards, needs.hidden, needs.decisions, needs.batches, needs.hiddenRows.map(row => row.id)]);
 const slots = new WeakMap<QueryClient, { value: NeedsYou | undefined; listeners: Set<() => void> }>();
 /** The one steady list of this QueryClient, shared by every screen that draws "Needs you" (the sidebar badge, Home, Inbox). */
 function steadySlot(client: QueryClient) {
@@ -75,7 +81,7 @@ function steadySlot(client: QueryClient) {
  * a number of its own, and a read that fails keeps the answer it last had instead of counting as empty.
  */
 export function useNeedsYou(enabled = true) {
- const tasks = useWorkTasks(enabled), decisions = useDecisions(enabled), home = useHome(enabled), lessons = useLessonInbox(enabled);
+ const tasks = useWorkTasks(enabled), decisions = useDecisions(enabled), home = useHome(enabled), lessons = useLessonInbox(enabled), hiddenList = useHiddenInbox(enabled), hiddenKeys = hiddenList.keys;
  // Lessons do not hold the number back: they are a slow read of their own, and the projects' batches join the count as soon as they arrive.
  // Once the three reads have settled once the list stays: a read that is tried again (after an error it reads as pending again) must not make the screens that draw it come and go.
  // The steady list is kept ONCE per QueryClient, not per screen (G1204-189): the sidebar badge and Home read the same object, so one can never say 0 while the other lists six.
@@ -85,8 +91,8 @@ export function useNeedsYou(enabled = true) {
  // A failed read keeps the data it last had (react-query holds it), so it still counts: only a read that never answered counts as empty.
  const candidate = useMemo<NeedsYou | undefined>(() => settled ? needsYouOf({
   tasks: tasks.data ?? [], decisions: decisions.data ?? [], homeCards: home.data?.cards ?? [], homeTotal: home.data?.total ?? 0,
-  batches: lessons.data?.state === "on" ? lessons.data.batches : [], now: new Date(),
- }) : undefined, [settled, tasks.data, decisions.data, home.data, lessons.data]);
+  batches: lessons.data?.state === "on" ? lessons.data.batches : [], now: new Date(), hiddenKeys,
+ }) : undefined, [settled, tasks.data, decisions.data, home.data, lessons.data, hiddenKeys]);
  const inFlight = tasks.isFetching || decisions.isFetching || home.isFetching;
  const next = candidate !== undefined && (steady === undefined || (!inFlight && needsKey(candidate) !== needsKey(steady))) ? candidate : steady;
  // What no read has ever answered (every read failed) is not a list worth keeping for the other screens: it is shown by this screen only, as before.
@@ -94,4 +100,11 @@ export function useNeedsYou(enabled = true) {
  useEffect(() => { if (answered && next !== undefined && next !== steady) slot.set(next); });
  const needs = next;
  return { needs, ready: needs !== undefined, tasks, decisions, home, lessons };
+}
+
+/** The tasks the person hid from "Needs you" (dismissed, or snoozed until later), for the Home lists that draw a task's own decision card or questions: a hidden task is not drawn there either. */
+const NO_TASKS: ReadonlySet<string> = new Set();
+export function useHiddenTaskIds(): ReadonlySet<string> {
+ const { needs } = useNeedsYou(), rows = needs?.hiddenRows;
+ return useMemo(() => (rows === undefined || rows.length === 0 ? NO_TASKS : new Set(rows.map(row => row.task.taskId))), [rows]);
 }

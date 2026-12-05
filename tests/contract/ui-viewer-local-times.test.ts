@@ -25,6 +25,8 @@ const isoCallExceptions = new Map([
  ["api/admin-report.ts:rangeBounds:from:newDate(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1)).toISOString()", "Report query lower bound"],
  ["api/admin-report.ts:rangeBounds:to:newDate(start-1).toISOString()", "Report query upper bound"],
  ["api/admin-report.ts:rangeBounds:from:newDate(now.getTime()-90*DAY).toISOString()", "Report query lower bound"],
+ ["api/inbox-hide.ts:entryOf:since:now.toISOString()", "Hidden-list entry made for the row at once, before Code answers; shown only as the words whenWords makes from it"],
+ ["api/inbox-hide.ts:until:until=choice?.until.toISOString()", "Snooze end sent to Code as an ISO instant; the person picked it by its local clock time"],
  ["api/task-action.ts:pendingNow:startedAt:newDate(p.startedAt).toISOString()", "Pending-action recovery record"],
  ["api/task-action.ts:runTaskAction:startedAt:newDate(request.startedAt).toISOString()", "Pending-action recovery record"],
  ["api/task-action.ts:useTaskAction:startedAt:newDate(saved.request.startedAt).toISOString()", "Pending-action recovery record"],

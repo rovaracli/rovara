@@ -414,6 +414,7 @@ const ANSWERS_ACTION = /^(?:\/sessions\/ses_[0-9a-z]{20}|\/tasks\/[0-9a-f-]{36})
 // Only the document gate is audited here. Other card handlers may have provider effects.
 const DOCUMENT_ACTION = /^\/decisions\/(approve_requirements|approve_plan|approve_design)\/[A-Za-z0-9_-]{1,150}\/(approve|request-changes|reject)$/u;
 const MERGE_ACTION = /^\/sessions\/ses_[0-9a-z]{20}\/merge$/u;
+const INBOX_HIDE_ACTION = /^\/inbox\/(?:hide|unhide)$/u;
 const ownerOrAnswer = (path: string): boolean => SESSION_ACTION.test(path) || ANSWERS_ACTION.test(path);
 const documented = (path: string): boolean => ownerOrAnswer(path) || DOCUMENT_ACTION.test(path);
 // These exact sentences belong to Cloud's validation BEFORE its Code call. The
@@ -496,6 +497,8 @@ const FINAL_ACTION_REFUSALS: readonly FinalRefusal[] = [
  [path => MERGE_ACTION.test(path), 409, "IDEMPOTENCY_CONFLICT"], [path => MERGE_ACTION.test(path), 403, "FORBIDDEN"],
  [path => MERGE_ACTION.test(path), 404, "TASK_NOT_FOUND"], [path => MERGE_ACTION.test(path), 404, "SESSION_NOT_FOUND"],
  [path => MERGE_ACTION.test(path), 400, "CONFIG_INVALID", context => context.pullCount !== undefined && context.pullCount <= 1],
+ // Dismiss and snooze (Batch 1204AD) hide an item for the person only and change no task: Cloud checks the body and refuses a Code with no hiding (501 NOT_ON_CODE_YET) before anything is sent on, and Code's own 403 comes before any write.
+ [path => INBOX_HIDE_ACTION.test(path), 501, "NOT_ON_CODE_YET"], [path => INBOX_HIDE_ACTION.test(path), 400, "CONFIG_INVALID"], [path => INBOX_HIDE_ACTION.test(path), 403, "FORBIDDEN"],
 ];
 /** A proven pre-apply refusal. 401, timeouts, 408, 429, all 5xx and unreadable 2xx are always unknown. */
 export function isFinalActionRefusal(failure: unknown, context: ActionRefusalContext): failure is ApiError {

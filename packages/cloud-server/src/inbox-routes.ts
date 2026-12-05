@@ -247,3 +247,6 @@ export const INBOX_ROUTES: Route[] = [
     },
   },
 ];
+
+/** What the dismiss and snooze routes (inbox-hide.ts) share with this file, so the row shape, its id rules and where a row opens stay defined once. */
+export const inboxShared = { projectRow, placeSessions, ID, REQUEST_ID, CURSOR, PAGE_MAX, READ_IDS_MAX, notAvailable, badRequest, unreadable, isObj };
