@@ -48,7 +48,8 @@ export type RailPanel = (typeof RAIL_PANELS)[number]["id"];
 /** The open panel is the address's hash (`#changes`), so the back button closes it and a link can open it. */
 export function useRailPanel(): [RailPanel | undefined, (next: RailPanel | undefined) => void] {
  const location = useLocation(), navigate = useNavigate();
- const open = RAIL_PANELS.find(panel => "#" + panel.id === location.hash)?.id;
+ // `#requirements/2` is the Requirements panel with requirement 2 in view (the chips of a design link to it).
+ const open = RAIL_PANELS.find(panel => "#" + panel.id === location.hash.split("/")[0])?.id;
  const set = (next: RailPanel | undefined) => { void navigate({ pathname: location.pathname, search: location.search, hash: next === undefined ? "" : "#" + next }, { preventScrollReset: true }); };
  return [open, set];
 }
@@ -93,7 +94,7 @@ function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefin
  if (id === "plan") return <RailPlan taskId={taskId} stage={task?.workflow?.stage} items={activity.items} canComment={canComment} taskHref={taskHref} />;
  if (id === "requirements") return <RailDocument taskId={taskId} name="requirements" canComment={canComment} taskHref={taskHref} />;
  // The approved design, then the reviewers' read of it when the task has one.
- if (id === "design") return <Stack gap="md"><RailDocument taskId={taskId} name="design" canComment={canComment} taskHref={taskHref} />{task?.workflow?.designReview !== undefined && <section aria-label="Design review"><Text size="sm" fw={600}>Design review</Text><DesignTab task={task} /></section>}</Stack>;
+ if (id === "design") return <Stack gap="md"><RailDocument taskId={taskId} name="design" canComment={canComment} taskHref={taskHref} items={activity.items} />{task?.workflow?.designReview !== undefined && <section aria-label="Design review"><Text size="sm" fw={600}>Design review</Text><DesignTab task={task} /></section>}</Stack>;
  if (id === "checks") return <RailChecks taskId={taskId} />;
  if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
  return <PullRequestTab task={task} />;
