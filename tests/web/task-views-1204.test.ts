@@ -68,9 +68,14 @@ describe("G1204-145 Requirements and Design are viewable after approval", () => 
   const requirements = await open("Requirements");
   await waitFor(() => expect(requirements.textContent).toContain("Retries are bounded"));
   expect(requirements.textContent).toContain("A payment is never charged twice");
+  // Each panel draws its own document under its own heading, never another's.
+  expect(requirements.textContent).toContain("What it must do");
+  expect(requirements.textContent).not.toContain("src/retry.ts");
   expect(f.request.mock.calls.some(([r]) => r.path.endsWith("/documents/requirements"))).toBe(true);
   const design = await open("Design");
   await waitFor(() => expect(design.textContent).toContain("Retry with a growing wait"));
+  expect(design.textContent).toContain("How it will work");
+  expect(design.textContent).not.toContain("Retries are bounded");
   expect(design.textContent).toContain("src/retry.ts");
   expect(design.textContent).toContain("A slow gateway could hold a retry open.");
   f.close();

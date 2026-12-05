@@ -92,7 +92,7 @@ export function RailChanges({ session, task, activity }: { session: ReadSession;
    : <><Text size="sm" fw={600}>{files.length === 1 ? "1 file changed" : String(files.length) + " files changed"}</Text>
     <List listStyleType="none" spacing={4}>{files.map(file => <List.Item key={(file.repository ?? "") + ":" + file.path}>
      <Text size="sm" component="span"><VisibleText text={file.path} /></Text>
-     {file.added !== undefined && <Text size="xs" c="dimmed" component="span"> · {file.added} added, {file.removed ?? 0} removed</Text>}
+     {file.added !== undefined && <Text size="xs" component="span" data-testid="file-counts" aria-label={String(file.added) + " lines added, " + String(file.removed ?? 0) + " removed"}> · <Text component="span" size="xs" c="green.8">+{file.added}</Text> <Text component="span" size="xs" c="red.8">−{file.removed ?? 0}</Text></Text>}
      {several && file.repository !== undefined && <Text size="xs" c="dimmed" component="span"> · <VisibleText text={file.repository} /></Text>}
     </List.Item>)}</List></>}
   {pulls.length > 0 && <Group gap="xs" aria-label="Available pull request diffs">{pulls.flatMap(pull => pull.repository === undefined || pull.number === undefined ? [] : [{ repository: pull.repository, number: pull.number }]).map(pull =>

@@ -7,6 +7,8 @@ import { COMMENTS_WHO_READS, commentCount, commentsOn, type CommentDocument, typ
 import { PlanSection } from "./PlanSections.js";
 import { planChanges } from "./plan-diff.js";
 
+/** The line over a document's requirement list, in the words of the approval card: what the requirements say, how the design works, what the plan does. */
+const LIST_HEADINGS: Record<CommentDocument, string> = { requirements: "What it must do", design: "How it will work", plan: "What it will do" };
 const ITEM_WORDS = { todo: "Not started", running: "Working", done: "Done", blocked: "Blocked" } as const;
 
 /** One acceptance line. An empty condition leaves out the "When" prefix, so there is no stray "When , ". */
@@ -52,6 +54,7 @@ export function PlanBody({ plan, label = "Plan", document = "plan", comments = [
    {!readOnly && <Text size="xs" c="dimmed" data-testid="comment-count">{count === 0 ? "No comments" : count === 1 ? "1 comment" : String(count) + " comments"}</Text>}</Group>
   {plan.headline !== undefined && <Text size="sm"><VisibleText text={plan.headline} /></Text>}
   {canComment && <Text size="xs" c="dimmed" data-testid="comment-who-reads-panel">{COMMENTS_WHO_READS}</Text>}
+  {plan.requirements.length > 0 && <Text size="xs" c="dimmed" fw={600} data-testid="plan-list-heading">{LIST_HEADINGS[document]}</Text>}
   {plan.requirements.map(requirement => { const lines = ownCriteria(requirement), proving = checksFor(plan, requirement.id); return <Stack key={requirement.id} gap={4} data-requirement={requirement.id}>
    <CriterionRow criterion={{ id: requirement.id, when: "", then: requirement.title, taskIds: [] }} comments={commentsOn(comments, document, requirement.id)} onComment={canComment ? onComment : undefined} />
    {lines.map(criterion => <CriterionRow key={criterion.id} criterion={criterion} comments={commentsOn(comments, document, criterion.id)} onComment={canComment ? onComment : undefined} />)}
