@@ -26,8 +26,22 @@ it("company progress uses observed connections and never invents an overall perc
  const f = mount("/app/onboard");
  expect(await screen.findByText("GitHub connected")).toBeTruthy();
  expect(await screen.findByText("Slack not added (optional)")).toBeTruthy();
- expect(document.querySelector("#g5-company-setup .rv-status-chip")?.getAttribute("data-state")).toBe("unknown");
+ // The steps are known, so the card says nothing is unknown (Batch 1205G review): no Unknown chip beside a known GitHub and Slack.
+ expect(document.querySelector("#g5-company-setup .rv-status-chip")).toBeNull();
  expect(document.querySelector("progress")).toBeNull(); f.close();
+});
+it("says one truthful GitHub state: the installations read counts when the connections read is empty, and 'not connected yet' is the plain words for none", async () => {
+ const installs = { installations: [{ installationId: 1001, accountLogin: "example", accountType: "Organization", repositorySelection: "selected", status: "active", repositories: [] }] };
+ const withInstalls = mount("/app/onboard", r => r.path === "/v1/app/github/connections" ? { status: 200, body: { installations: [] } } : r.path === "/v1/app/github/installations" ? { status: 200, body: installs } : respond(r));
+ expect(await screen.findByText("GitHub connected")).toBeTruthy();
+ expect(screen.getByText("Installed on example")).toBeTruthy();
+ expect(document.body.textContent).not.toContain("No GitHub connections returned");
+ expect(document.querySelector("#g5-company-setup .rv-status-chip")).toBeNull();
+ withInstalls.close();
+ const none = mount("/app/onboard", r => r.path === "/v1/app/github/connections" ? { status: 200, body: { installations: [] } } : r.path === "/v1/app/github/installations" ? { status: 200, body: { installations: [] } } : respond(r));
+ expect(await screen.findByText("GitHub not connected yet")).toBeTruthy();
+ expect(document.body.textContent).not.toContain("No GitHub connections returned");
+ none.close();
 });
 it.each(["/v1/app/projects/web/setup-status", "/v1/app/agents?scope=all", "/v1/app/github/connections", "/v1/app/slack"])("R1 drops cached setup facts after %s fails", async endpoint => {
  let failed = false;

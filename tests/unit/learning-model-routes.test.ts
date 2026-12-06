@@ -221,6 +221,15 @@ describe("Code's refusals show Code's own sentence (400/403/503); a 404 and a 5x
 });
 
 describe("Code's learning-model answer is checked", () => {
+  // Code 1.31 (PrepLabsAI/Rovara-Code #1900): the read may carry `displayNames` (a name per id). It is passed on when valid and never makes the read "couldn't be read".
+  it("passes Code's displayNames on, keeping only valid ones, and an older Code's answer is unchanged", () => {
+    const base = { model: "claude-haiku-5-5", source: "install", offered: ["claude-haiku-5-5", "claude-sonnet-5-5"], preselect: "claude-haiku-5-5" };
+    expect(learningModelView({ ...base, displayNames: { "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "x".repeat(101), "bad id!": "Nope" } })).toEqual({ ...base, displayNames: { "claude-haiku-5-5": "Claude Haiku 5.5" } });
+    expect(learningModelView({ ...base, displayNames: "nope" })).toEqual(base);
+    expect(learningModelView({ ...base, extra: 1 })).toBeUndefined();
+    expect(learningModelView(base)).toEqual(base);
+  });
+
   it("passes Code's real answers through, including no Claude model offered and a broken install default", () => {
     // The real "no Claude model offered" answer with no default either: not a Code scenario, but the same rule (model null, nothing offered, nothing to preselect).
     expect(learningModelView({ model: null, source: "install", offered: [], preselect: null })).toEqual({ model: null, source: "install", offered: [], preselect: null });

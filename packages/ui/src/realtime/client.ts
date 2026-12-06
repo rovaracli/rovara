@@ -59,6 +59,8 @@ export function createRealtimeClient(host: AppHost, options: { onNotice: (notice
  return {
  start() { if (running) return;running = true;options.onStatus("connecting");void connect(); },
  stop() { running = false;generation++;clearTimeout(retryTimer);clearInterval(offTimer);offTimer = undefined;disconnect();sessions.clear();seen.clear();revisions.clear();token = "";org = undefined; },
+ /** The page came back to view, or the network came back: a connection that is not up is tried again now instead of after its backoff (a hidden tab's timers run late and its socket may have died unnoticed). */
+ wake() { if (!running || ready || withoutLiveUpdates.has(host)) return;attempt = 0;clearTimeout(retryTimer);void connect(); },
  subscribeSession(id: string) { if (!SessionIdSchema.safeParse(id).success) return;sessions.add(id);if (org !== undefined) subscribe(sessionChannel(org, id)); },
  unsubscribeSession(id: string) { if (!SessionIdSchema.safeParse(id).success) return;sessions.delete(id);if (org === undefined) return;const channel = sessionChannel(org, id), subscription = subscriptions.get(channel);if (subscription !== undefined) { socket?.send(JSON.stringify({ type: "unsubscribe", id: subscription }));subscriptions.delete(channel); } },
  };

@@ -65,6 +65,12 @@ function mountPage(respond: Respond) {
 }
 
 describe("readers", () => {
+ it("show the friendly name Code served for an id (displayNames), and the readable fallback for any other", () => {
+  const read = readLearningModel({ model: HAIKU, source: "install", offered: [HAIKU, "us.amazon.ergo-1.0"], preselect: HAIKU, canChange: true, displayNames: { "us.amazon.ergo-1.0": "Ergo 1.0" } });
+  expect(read.offered).toEqual([HAIKU, "us.amazon.ergo-1.0"]);
+  expect(learningModelLabel("us.amazon.ergo-1.0")).toBe("Ergo 1.0");
+  expect(learningModelLabel(HAIKU)).toBe("Claude Haiku 5.5");
+ });
  it("read only the shape Cloud sends, and name Claude models readably", () => {
   expect(readLearningModel(view(HAIKU, "install"))).toEqual({ model: HAIKU, source: "install", offered: [SONNET, HAIKU], preselect: HAIKU, canChange: true });
   expect(readLearningModel(view(null, "install", { offered: [] }))).toMatchObject({ model: null, offered: [], preselect: null });

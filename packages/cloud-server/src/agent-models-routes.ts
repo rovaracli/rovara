@@ -77,19 +77,27 @@ export function modelNameOf(value: unknown): string | undefined {
   return modelIdentityOf(value["modelId"]).provider === value["provider"] ? value["modelId"] : undefined;
 }
 
+/** A model's friendly name as Code's newer reads send it next to the model id (`displayName`): one plain line of up to 100 characters (Code's MODEL_DISPLAY_NAME_MAX); anything else is left out and the id shows alone. */
+export function modelDisplayName(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 && Array.from(value).length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
+}
+/** The most friendly names one answer carries (the offered list is at most OFFERED_MAX, plus the settings and the steps' models). */
+const DISPLAY_NAMES_MAX = 600;
+
 export interface AgentModelStep {
   stage: AgentModelStage;
   /** The model the company set for this step (null: none; it follows the company's model). */
   setting: string | null;
   /** The model the step runs on now, why, and its list price per million tokens when Code knows it. Null when no model can run it (`refused`). */
-  effective: { model: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
+  effective: { model: string; displayName?: string; companyDefault: boolean; priceUsdPerMillion?: { input: number; output: number } } | null;
   refused: boolean;
 }
 /** What the card says about a live model (optional on an offered row; only the facts a row carries are kept). */
 export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true }
-export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts> }
+/** `displayNames`: a model id's friendly name, for the offered models and the models the steps are set to (Code's optional `displayName` next to a model id). A model without one is shown by its id. */
+export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string> }
 
-function stepOf(value: unknown): AgentModelStep | undefined {
+function stepOf(value: unknown, names: Map<string, string>): AgentModelStep | undefined {
   if (!plain(value) || !isStage(value["stage"])) return undefined;
   const settingRaw = value["setting"];
   let setting: string | null = null;
@@ -99,6 +107,8 @@ function stepOf(value: unknown): AgentModelStep | undefined {
       const name = modelNameOf(settingRaw["model"]);
       if (name === undefined) return undefined;
       setting = name;
+      const shown = modelDisplayName(settingRaw["displayName"]);
+      if (shown !== undefined) names.set(name, shown);
     }
   }
   let effective: AgentModelStep["effective"] = null;
@@ -113,7 +123,9 @@ function stepOf(value: unknown): AgentModelStep | undefined {
       if (!plain(price) || !money(price["input"]) || !money(price["output"])) return undefined;
       priceUsdPerMillion = { input: price["input"], output: price["output"] };
     }
-    effective = { model, companyDefault: COMPANY_MODEL_REASONS.has(raw["reason"]), ...(priceUsdPerMillion === undefined ? {} : { priceUsdPerMillion }) };
+    const displayName = modelDisplayName(raw["displayName"]);
+    if (displayName !== undefined) names.set(model, displayName);
+    effective = { model, ...(displayName === undefined ? {} : { displayName }), companyDefault: COMPANY_MODEL_REASONS.has(raw["reason"]), ...(priceUsdPerMillion === undefined ? {} : { priceUsdPerMillion }) };
   }
   const refusal = value["refusal"];
   if (refusal !== undefined && !plain(refusal)) return undefined;
@@ -140,6 +152,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
   if (!plain(state) || !whole(state["revision"], Number.MAX_SAFE_INTEGER - 1) || !Array.isArray(state["steps"]) || state["steps"].length > AGENT_MODEL_STAGES.length) return undefined;
   if (!plain(offered) || offered["version"] !== 1 || !Array.isArray(offered["models"]) || offered["models"].length === 0 || offered["models"].length > OFFERED_MAX) return undefined;
   const names: string[] = [];
+  const displayNames = new Map<string, string>();
   const facts: Record<string, AgentModelFacts> = {};
   // DEC 254zzz96 (2): the gateway's list price of an offered model, when it published one (Code passes it through untouched).
   const listPrices = new Map<string, { input: number; output: number }>();
@@ -155,18 +168,26 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
       facts[entry["model"]] = { ...(entry["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(entry["free"] === true ? { free: true as const } : {}), ...(entry["tested"] === true ? { tested: true as const } : {}) };
     }
     names.push(entry["model"]);
+    const shown = modelDisplayName(entry["displayName"]);
+    if (shown !== undefined) displayNames.set(entry["model"], shown);
   }
   if (new Set(names).size !== names.length) return undefined;
+  // Code 1.31: `state.models` (the models a step could be set to) names each model too; read tolerantly, only what is valid.
+  if (Array.isArray(state["models"])) for (const entry of (state["models"] as unknown[]).slice(0, OFFERED_MAX)) {
+    if (!plain(entry) || typeof entry["model"] !== "string" || !MODEL_NAME.test(entry["model"]) || displayNames.has(entry["model"])) continue;
+    const shown = modelDisplayName(entry["displayName"]);
+    if (shown !== undefined) displayNames.set(entry["model"], shown);
+  }
   const steps: AgentModelStep[] = [];
   for (const raw of state["steps"] as unknown[]) {
-    const step = stepOf(raw);
+    const step = stepOf(raw, displayNames);
     if (step === undefined || steps.some((seen) => seen.stage === step.stage)) return undefined;
     // Code's own price for the step wins; else the gateway's list price of the model the step runs on.
     const listed = step.effective === null || step.effective.priceUsdPerMillion !== undefined ? undefined : listPrices.get(step.effective.model);
     steps.push(listed === undefined ? step : { ...step, effective: { ...step.effective!, priceUsdPerMillion: listed } });
   }
   steps.sort((a, b) => AGENT_MODEL_STAGES.indexOf(a.stage) - AGENT_MODEL_STAGES.indexOf(b.stage));
-  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }) };
+  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }), ...(displayNames.size === 0 || displayNames.size > DISPLAY_NAMES_MAX ? {} : { displayNames: Object.fromEntries(displayNames) }) };
 }
 
 const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);

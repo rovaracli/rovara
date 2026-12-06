@@ -1,5 +1,6 @@
 // DEC 254zzz63 (Code #1075): the model the company's lessons learn with, for the card in Company settings, AI. Cloud answers from Rovara Code as the signed-in person
 // (packages/cloud-server/src/learning-model-routes.ts). The reader is total over untrusted data: a body that is not the shape throws ("couldn't be read"), never half drawn.
+import { friendlyModelName, rememberModelNames } from "./model-names.js";
 export const LEARNING_MODEL_PATH = "/v1/app/org/learning-model";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -24,11 +25,15 @@ export function readLearningModel(body: unknown): LearningModelRead {
  if (!(model === null || (typeof model === "string" && MODEL_ID.test(model))) || (source !== "company" && source !== "install") || typeof canChange !== "boolean") throw bad();
  if (!Array.isArray(offered) || !offered.every(id => typeof id === "string" && MODEL_ID.test(id)) || new Set(offered).size !== offered.length) throw bad();
  if (!(preselect === null || (typeof preselect === "string" && offered.includes(preselect))) || (preselect === null && offered.length > 0)) throw bad();
+ // Code 1.31: the name people read for each id, by id; optional (an id without one shows as before).
+ rememberModelNames(isRecord(body["displayNames"]) ? body["displayNames"] : undefined);
  return { model, source, offered: (offered as string[]).slice(), preselect, canChange };
 }
 
-/** "claude-haiku-5-5" reads "Claude Haiku 5.5"; any other id is shown as it is. */
+/** The served friendly name when there is one; else "claude-haiku-5-5" reads "Claude Haiku 5.5"; any other id is shown as it is. */
 export function learningModelLabel(id: string): string {
+ const served = friendlyModelName(id);
+ if (served !== undefined) return served;
  const match = /^claude-([a-z]+)-(\d+)-(\d+)$/u.exec(id);
  return match === null ? id : `Claude ${match[1]!.charAt(0).toUpperCase()}${match[1]!.slice(1)} ${match[2]!}.${match[3]!}`;
 }

@@ -69,7 +69,9 @@ export function useWikiSources(project: string, id: string, enabled: boolean) {
  return useQuery({ queryKey: [...wikiKey(project), "sources", id], enabled, queryFn: () => api.sources(project, id), staleTime: 60_000, retry: false });
 }
 /** Whether the project page offers the Wiki tab: once the list has been read, or when it could not be read for a reason worth retrying. Not offered while Code has no wiki, or the person has no wiki to see (4xx). */
-export const wikiOffered = (query: { isSuccess: boolean; isError: boolean; error: unknown }): boolean => query.isSuccess || (query.isError && !wikiAbsent(query.error) && !(query.error instanceof ApiError && query.error.status >= 400 && query.error.status < 500));
+/** A list already read stays offered through a refresh that fails for a passing reason (busy, a dropped connection, a server fault): only a refusal (sign-in, no access, gone, not served) takes the tab away, so it never flickers off on first load. */
+const keptThroughRefresh = (query: { isError: boolean; error: unknown; data?: unknown }): boolean => query.data !== undefined && !(query.isError && query.error instanceof ApiError && [401, 403, 404, 501].includes(query.error.status));
+export const wikiOffered = (query: { isSuccess: boolean; isError: boolean; error: unknown; data?: unknown }): boolean => query.isSuccess || keptThroughRefresh(query) || (query.isError && !wikiAbsent(query.error) && !(query.error instanceof ApiError && query.error.status >= 400 && query.error.status < 500));
 
 /** A correction refusal's words as the server sent them (Code's own sentence, or Cloud's), as plain text; the fallback when there are none. */
 export function fixedCorrectionWords(error: unknown, fallback: string): string { return serverWords(error, fallback); }

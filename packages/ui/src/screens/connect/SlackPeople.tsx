@@ -43,7 +43,7 @@ export function SlackPeople({ role }: { role: "owner" | "admin" | "member" }) {
  const { people } = read.data;
  return <div data-testid="slack-people">
   <h4>People linked: <span data-testid="slack-people-count">{people.length}</span></h4>
-  <p>Members who linked their own Slack account. Rovara runs what that Slack account asks as them.</p>
+  <p>Members who linked their own Slack account. Messages from a linked Slack account count as that person in Rovara.</p>
   {people.length === 0 ? <p>No one has linked a Slack account yet.</p> : <ul>{people.map(person => <Person key={person.personId} person={person} onRemoved={() => { void query.invalidateQueries({ queryKey: ["slack", "people"] }); }} />)}</ul>}
  </div>;
 }

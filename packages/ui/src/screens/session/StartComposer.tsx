@@ -21,7 +21,7 @@ import { paths } from "../../paths.js";
 import { agentAllows } from "../agents/agent-access.js";
 import { AnswerView } from "../answers/AnswerView.js";
 import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
-import { A, taskTextFromAnswer } from "../answers/answer-text.js";
+import { A, namesAChange, taskTextFromAnswer } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
 import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startUpTo } from "../project/StartEstimateComparison.js";
@@ -155,7 +155,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     const before = preview?.project === project ? preview.quote : undefined;
     if (before !== undefined) {
      const refreshed = await code.previewStart(project, undefined, { quoteVersion: 2, inputText: text });
-     if (refreshed?.kind !== "comparison") { setCostChange("Cost comparison unavailable. Start again to continue with spending checked when work starts.");setPreview(undefined);return; }
+     // The comparison is optional (spending is checked again when work starts): one that cannot be read now never asks for a second press. Start goes on without it.
+     if (refreshed?.kind !== "comparison") { setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined; }
+     else {
      setPreview({ project, inputText: text, quote: refreshed });lastQuote.current = refreshed;lastQuoteText.current = text;
      const selected = path ?? reviewPath ?? "quick";
      const changed = quoteCostSummary(before) !== quoteCostSummary(refreshed);
@@ -163,6 +165,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      const shown = preview?.inputText === text;
      if (changed || (selected === "full" && reviewPath !== "full" && !shown)) {
       setCostChange(changed ? "Cost estimate changed. " + quoteCostSummary(before) + " → " + quoteCostSummary(refreshed) + ". Review before starting." : "Full path selected. Review before starting.");setReviewPath(selected);return;
+     }
      }
     }
    }
@@ -211,7 +214,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    if (suggestion.kind === "small_talk") setSaid(START_SMALL_TALK_WORDS[suggestion.smallTalk === "greeting" || suggestion.smallTalk === "thanks" || suggestion.smallTalk === "help" || suggestion.smallTalk === "ack" ? suggestion.smallTalk : "help"]);
    // No classifier is set up here: the box does what it always did.
    else if (suggestion.classifier === "unavailable") next = "legacy";
-   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: "answer", why: "failed" });
+   // The classifier is Code's (this box only shows its answer): when it fails and the words name a file or a change, "Make the change" is the suggested choice, never "Just answer".
+   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: namesAChange(text) ? "quick" : "answer", why: "failed" });
    else if (suggestion.pick === "quick") { setSuggested("quick");next = "start-quick"; }
    else if (suggestion.pick === "full") { setSuggested("full");setOffer({ text: text.trim(), pick: "full", why: "large" }); }
    else next = "answer";
@@ -230,7 +234,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }
  const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
  const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
- const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
+ const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: offer?.why === "failed" && offer.pick === "quick" ? A.CHOICE_MAKE_CHANGE : A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
 
  const noProject = page && projects.isSuccess && projectOptions.length === 0;
  const projectError = project !== undefined && overview.isError;
@@ -311,7 +315,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
   {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
    <Stack gap="sm">
-    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></Text>
+    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : offer.pick === "quick" ? A.CARD_FAILED_CHANGE : A.CARD_FAILED} /></Text>
     <Group gap="xs">{choices.map(pick => <Button key={pick} variant={pick === offer.pick ? "filled" : "default"}
      data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>
      {choiceWords[pick]}{pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}

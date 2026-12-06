@@ -129,6 +129,6 @@ export function useSkill(project: string, name: string, enabled = true) { const 
  * Whether the project page offers the Skills tab: once the list has been read, or when it could not be read for a reason worth retrying. Not offered while Code does not serve the routes (501), the answer cannot be read, lessons are off or
  * the person has no skills to see (any 4xx).
  */
-export const skillsOffered = (query: { isSuccess: boolean; isError: boolean; error: unknown }): boolean => query.isSuccess || (query.isError && !(query.error instanceof ApiError && (query.error.status === 501 || query.error.code === "INVALID_RESPONSE" || (query.error.status >= 400 && query.error.status < 500))));
+export const skillsOffered = (query: { isSuccess: boolean; isError: boolean; error: unknown; data?: unknown }): boolean => query.isSuccess || (query.data !== undefined && !(query.isError && query.error instanceof ApiError && [401, 403, 404, 501].includes(query.error.status))) || (query.isError && !(query.error instanceof ApiError && (query.error.status === 501 || query.error.code === "INVALID_RESPONSE" || (query.error.status >= 400 && query.error.status < 500))));
 /** A refusal's own words (Cloud's and Code's fixed sentences), else the fallback. */
 export const skillFailureWords = (error: unknown, fallback: string): string => (error instanceof ApiError && error.status !== 502 && error.message !== "" ? error.message : fallback);

@@ -73,12 +73,12 @@ it("renders nothing and blocks nothing when closed", () => {
  p.unmount();
 });
 
-it("estimates setup from elapsed time: 90% at the usual three minutes, never past 95% on time alone", () => {
+it("estimates setup from elapsed time: 90% at the usual five minutes, never past 95% on time alone", () => {
  expect(setupPercent(0)).toBe(0);
  expect(setupPercent(-5_000)).toBe(0);
- expect(setupPercent(90_000)).toBe(45);
- expect(setupPercent(180_000)).toBe(90);
- expect(setupPercent(540_000)).toBe(95);
+ expect(setupPercent(150_000)).toBe(45);
+ expect(setupPercent(300_000)).toBe(90);
+ expect(setupPercent(900_000)).toBe(95);
  expect(setupPercent(Number.POSITIVE_INFINITY)).toBe(0);
  expect(setupPercent(10 * 60 * 60_000)).toBe(95);
 });

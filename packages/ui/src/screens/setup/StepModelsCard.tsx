@@ -98,7 +98,7 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
     {!compact && <p><VisibleText text={current} /></p>}
     {data.canChange && step.setting !== null && <Button disabled={busy} onClick={() => { void change(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
     {(!compact || step.refused || runs === null || facts !== undefined) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
-     : <>Runs on <VisibleText text={names(runs.model)} />{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
+     : <>Runs on <span title={runs.model}><VisibleText text={names(runs.model)} />{names(runs.model) !== runs.model && <small data-testid={`step-model-id-${group.stage}`}> {runs.model}</small>}</span>{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
     {results.filter(result => result.stage !== group.stage).map(result => <div key={result.stage} data-testid={`step-model-${result.stage}`}>
      {data.canChange
       ? <Select label={COMPANION_LABEL[result.stage] ?? result.stage} value={result.setting ?? SAME} disabled={busy} onValueChange={value => { void change(result.stage, value); }}

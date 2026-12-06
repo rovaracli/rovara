@@ -17,7 +17,7 @@ export interface CodeTask {
   taskId: string;
   title: string;
   project: string;
-  status: "STARTING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
+  status: "STARTING" | "RUNNING" | "SUCCEEDED" | "ANSWERED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "CLOSED";
   /** Code 1.21: set while the task waits in its person's queue (every open-task place was taken): its place in line and the titles ahead of it. It holds no workspace and has spent nothing. */
   queue?: { position: number; words?: string; aheadOf: string[]; holding?: Array<{ taskId: string; title: string; needsPerson: boolean }> };
   /** Code 1.21: why a task that waited in line was stopped before it started (Code's own sentence; the task is closed and spent nothing). */
@@ -98,7 +98,7 @@ export function sessionStatus(task: CodeTask): SessionStatus {
   // A limit stop is "stopped" with its reason (the session says `stoppedBy`), not "cancelled": nobody pressed Cancel.
   if (limitStopped(task)) return "stopped";
   const statuses: Record<CodeTask["status"], SessionStatus> = {
-    STARTING: "starting", RUNNING: "running", SUCCEEDED: "succeeded", FAILED: "failed", INTERRUPTED: "failed", CANCELLED: "cancelled", CLOSED: "stopped",
+    STARTING: "starting", RUNNING: "running", SUCCEEDED: "succeeded", ANSWERED: "succeeded", FAILED: "failed", INTERRUPTED: "failed", CANCELLED: "cancelled", CLOSED: "stopped",
   };
   // Object.hasOwn: a status word such as "constructor" must not find a function on the table.
   return Object.hasOwn(statuses, task.status) ? statuses[task.status] : "unknown";

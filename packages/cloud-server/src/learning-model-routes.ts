@@ -14,6 +14,7 @@
 //   - Code's refusals reach the app as the fixed sentences below, never Code's or the browser's text.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
+import { modelDisplayName } from "./agent-models-routes.js";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -47,10 +48,13 @@ const plain = (value: unknown): value is Plain => value !== null && typeof value
 const exactly = (value: Plain, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const tooLarge = (body: unknown) => Buffer.byteLength(JSON.stringify(body) ?? "", "utf8") > BODY_BYTES_MAX;
 
-export interface LearningModelAnswer { model: string | null; source: "company" | "install"; offered: string[]; preselect: string | null }
+export interface LearningModelAnswer { model: string | null; source: "company" | "install"; offered: string[]; preselect: string | null; displayNames?: Record<string, string> }
 /** Code's learning-model view, strictly (Code's CompanyLearningModelViewSchema and its preselect rule): undefined when anything is off. */
 export function learningModelView(value: unknown): LearningModelAnswer | undefined {
-  if (!plain(value) || !exactly(value, ["model", "source", "offered", "preselect"])) return undefined;
+  // Code 1.31 adds an optional `displayNames` (the name people read for each id, by id); an older Code sends none.
+  if (!plain(value)) return undefined;
+  const { displayNames: namesOf, ...core } = value;
+  if (!exactly(core, ["model", "source", "offered", "preselect"])) return undefined;
   const { model, source, offered, preselect } = value;
   if (!(model === null || (typeof model === "string" && MODEL_ID.test(model)))) return undefined;
   if (source !== "company" && source !== "install") return undefined;
@@ -59,7 +63,9 @@ export function learningModelView(value: unknown): LearningModelAnswer | undefin
   // Code preselects the model when it is offered, else the gateway's first Claude model, else nothing.
   const expected = model !== null && offered.includes(model) ? model : (offered[0] as string | undefined) ?? null;
   if (preselect !== expected) return undefined;
-  return { model, source, offered: (offered as string[]).slice(), preselect: expected };
+  const displayNames: Record<string, string> = {};
+  if (plain(namesOf)) for (const [id, shown] of Object.entries(namesOf).slice(0, OFFERED_MAX + 2)) if (MODEL_ID.test(id) && modelDisplayName(shown) !== undefined) displayNames[id] = shown as string;
+  return { model, source, offered: (offered as string[]).slice(), preselect: expected, ...(Object.keys(displayNames).length === 0 ? {} : { displayNames }) };
 }
 
 /** Code's refusal of the learning-model routes, in Cloud's fixed words. Code answers this path's 404 only when it doesn't serve it (no gateway wired, or not on Code yet): "not available yet". */

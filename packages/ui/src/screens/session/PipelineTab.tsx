@@ -19,7 +19,7 @@ const FixWithAgentPanel = lazy(async () => ({ default: (await import("./FixWithA
 const STAGES = ["Understand", "Plan", "Plan check", "Build", "Check", "Review", "Pull request", "Merge"];
 const STAGE_WORDS: Record<string, string> = { UNDERSTAND: "Understand", PLAN: "Plan", PLAN_REVIEW: "Plan check", IMPLEMENT: "Build", VERIFY: "Check", REVIEW: "Review", PULL_REQUEST: "Pull request", WAIT_FOR_MERGE: "Merge", MERGED: "Merge" };
 /** What a starting session is doing before its first stage: Code is preparing the workspace (the repository and its dev container). */
-export const SETTING_UP = "Setting up the workspace: getting the repository and its dev container ready. This usually takes 2 to 3 minutes.";
+export const SETTING_UP = "Setting up the workspace: getting the repository and its dev container ready. This usually takes 4 to 6 minutes.";
 const stepWords: Record<string, string> = { pending: "Not started", running: "Working", waiting: "Waiting", done: "Finished", failed: "Failed" };
 export function PipelineTab({ session, task, onComment, receiptInPage = false, reviewInPage = false }: { receiptInPage?: boolean; /** The task page draws the review decision at its top. */ reviewInPage?: boolean; session: ReadSession; task?: ReadTask | undefined; onComment?: CommentOnPart | undefined }) {
  const page = useTaskPagePolicy();

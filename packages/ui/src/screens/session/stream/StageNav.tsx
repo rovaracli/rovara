@@ -4,6 +4,7 @@ import type { ReadDecision } from "../../../api/decisions.js";
 import type { useSessionActivity } from "../ActivityPanel.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
+import { isAnswered } from "../AnsweredSection.js";
 import { RAIL_PANELS, StagePanel, isStage, useRailPanel, type RailPanel } from "./SessionRail.js";
 import { StageRow } from "./StageRow.js";
 import { defaultStage, mergeStageOf, stageStates, stagesOf, type StageFacts } from "./stages.js";
@@ -31,7 +32,9 @@ export function StageNav({ bar, session, task, card, cardsRead, activity, steers
   return () => { watch.disconnect(); };
  }, []);
  const taskId = task?.taskId ?? (session.body.kind === "task" ? readTask(session.body.task)?.taskId : undefined);
- const stages = stagesOf(task?.workflow), has = (name: string) => task?.workflow?.artifacts.some(artifact => artifact.type === name) === true;
+ // A task Rovara answered without changing code has no requirements, plan, changes, proof or pull request: the row shows none of them, and the page opens on Activity.
+ const answered = isAnswered(task) && session.status === "succeeded";
+ const stages = answered ? [] : stagesOf(task?.workflow), has = (name: string) => task?.workflow?.artifacts.some(artifact => artifact.type === name) === true;
  // Each document's own read says whether it is approved; a document the workflow does not hold is not read.
  const requirements = useTaskDocument(stages.includes("requirements") && has("requirements") ? taskId : undefined, "requirements");
  const design = useTaskDocument(stages.includes("design") && has("design") ? taskId : undefined, "design");
@@ -45,7 +48,7 @@ export function StageNav({ bar, session, task, card, cardsRead, activity, steers
  const unserved = new Set<RailPanel>(RAIL_PANELS.filter(panel => !panel.served(view)).map(panel => panel.id));
  const onRow = (panel: RailPanel | undefined): panel is RailPanel => panel !== undefined && (!isStage(panel) || stages.includes(panel));
  // Until the cards and the documents are read the stage that matters is not known, so the panel waits rather than open on one and move.
- const selected = onRow(picked) ? picked : cardsRead && !reading ? defaultStage(stages, states) : undefined;
+ const selected = onRow(picked) ? picked : answered ? "activity" as const : cardsRead && !reading ? defaultStage(stages, states) : undefined;
  return <>
   <div data-stream-top="" ref={top}>
    {bar}

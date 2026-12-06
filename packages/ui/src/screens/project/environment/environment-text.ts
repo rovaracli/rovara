@@ -1,11 +1,11 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
-import { limitWords, spentWords, type EnvironmentState, type RunView } from "@agentx/contracts/web";
+import { spentWords, type EnvironmentState, type RunView } from "@agentx/contracts/web";
 import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
 export const STATE_LABEL: Readonly<Record<EnvironmentState, { label: string; tone: Tone }>> = {
  set_up: { label: "Saved", tone: "good" },
- not_set_up: { label: "Not set up", tone: "neutral" },
+ not_set_up: { label: "Not saved", tone: "neutral" },
  unreadable: { label: "Can't read", tone: "bad" },
  address_changed: { label: "Other address", tone: "warn" },
  too_large: { label: "Too large", tone: "warn" },
@@ -23,13 +23,18 @@ const ASK_WORDS: Readonly<Record<string, string>> = { token: "a package token", 
 const joinWords = (parts: readonly string[]) => parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]!}`;
 /** What a repository that needs a person waits for, in a few words ("a package token"), or undefined when it waits for nothing. */
 export const waitingFor = (repo: RunView["repos"][number]): string | undefined => repo.readiness.key === "needs_you" && repo.asks.length > 0 ? joinWords([...new Set(repo.asks.map(ask => ASK_WORDS[ask.kind] ?? ASK_WORDS["choice"]!))]) : undefined;
+/** The one status line for a setup that stopped on a project secret: what to add, then the one step after it. */
+export const secretHeadline = (names: readonly string[], canEdit: boolean): string => canEdit ? `Add the ${names.length === 1 ? "secret" : "secrets"} ${joinWords(names)}, then Get ready again.` : `A project administrator needs to add the ${names.length === 1 ? "secret" : "secrets"} ${joinWords(names)}, then run Get ready again.`;
 /** The one headline of the tab once a Get ready run has been read: it says what the RESULT is (ready, needs you, failed), never how many steps were tried, so it cannot disagree with the report below it. */
-export function resultHeadline(view: Pick<RunView, "status" | "repos">, saved: number, total: number): string | undefined {
+export function resultHeadline(view: Pick<RunView, "status" | "repos"> & Partial<Pick<RunView, "report">>, saved: number, total: number, needsOutput?: { secrets: readonly string[]; service: boolean }, canEdit = true): string | undefined {
  if (view.status === "none") return undefined;
  if (view.status === "running") return "Rovara is getting this project ready.";
  if (view.status === "stopped") return "The run was stopped before it finished.";
  if (view.repos.length === 0) return view.status === "done" ? headline(saved, total) : "The run could not finish.";
  const keys = view.repos.map(repo => repo.readiness.key), failed = keys.filter(key => key === "failed").length, needs = keys.filter(key => key === "needs_you").length;
+ // What the setup's own output names wins over the generic words: a missing secret or a service the project needs is the one thing to do next.
+ if (needsOutput !== undefined && needsOutput.secrets.length > 0) return secretHeadline(needsOutput.secrets, canEdit);
+ if (needsOutput?.service === true) return RUN.serviceNeeded;
  if (view.status === "failed" && failed === 0 && needs === 0) return "The run could not finish.";
  if (needs > 0) {
   const kinds = [...new Set(view.repos.flatMap(repo => repo.readiness.key === "needs_you" ? repo.asks.map(ask => ASK_WORDS[ask.kind] ?? ASK_WORDS["choice"]!) : []))];
@@ -37,6 +42,9 @@ export function resultHeadline(view: Pick<RunView, "status" | "repos">, saved: n
  }
  if (failed > 0) return `Failed: ${failed === view.repos.length && failed === 1 ? "the repository" : `${String(failed)} of ${String(view.repos.length)} repositories`} could not be set up.`;
  if (keys.some(key => key === "getting_ready" || key === "not_started")) return "Not finished: some repositories have not been run yet.";
+ // Install passed but a saved check did not: not "Ready", whatever the readiness words say.
+ const checkFailed = view.report?.validation.filter(row => row.checks.failed > 0).map(row => row.repo) ?? [];
+ if (checkFailed.length > 0) return `Install passed, but a check failed in ${joinWords(checkFailed)}.`;
  const limited = keys.some(key => key === "works_with_limits");
  return `${limited ? "Ready, with limits" : "Ready"}${saved >= total && total > 0 ? ". The setup is saved." : ". Save the setup below to keep it."}`;
 }
@@ -86,8 +94,9 @@ export const WORDS = {
  readFailed: "Couldn't read the environment. Try again.", retry: "Try again",
  reconnecting: (time: string) => `Updated ${time}, reconnecting`,
  startTask: "Start a task",
- repo: "Repository", status: "Status", detail: "Detail", action: "Install script",
+ repo: "Repository", status: "Saved setup", detail: "Detail", action: "Install script",
  notSetUp: (canEdit: boolean) => canEdit ? "No saved setup yet. Use Add install script to save one." : "No saved setup yet. A project admin can add one.",
+ notSavedYet: "No saved setup yet.",
  view: "View install script", edit: "Edit install script", add: "Add install script",
  detailSaved: (revision: number, lines: number, checks: number) => `Revision ${String(revision)}. ${plural(lines, "install line", "install lines")} and ${plural(checks, "check", "checks")} saved with this script.${checks === 0 ? " The checks tasks run are listed in How we work." : ""}`,
  drawerTitle: (repo: string) => `Install script: ${repo}`,
@@ -110,6 +119,8 @@ export const RUN = {
  addPackageToken: "Add a package token", addOrReplaceToken: "Add or replace the package token", addToken: "Add the package token", tokenCardTitle: "Private packages", hideTokenCard: "Hide the token form", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet. Skip it for now: tasks still read and edit this repository.",
  skippedToken: "Not tested (no package token). Setup is finished for the rest, and tasks can start: they read and edit this repository but never test it.",
  start: "Get ready", starting: "Starting", stop: "Stop", stopping: "Stopping",
+ serviceNeeded: "This project needs a database service. Rovara can't start services yet.",
+ serviceDetail: "Checks that need it can't run. You can still start a task: it reads and edits this repository, but runs no checks against the database.",
  title: "Getting ready",
  status: { running: "Rovara is getting this project ready.", done: "The run finished.", stopped: "The run was stopped.", failed: "The run could not finish." } as Readonly<Record<string, string>>,
  todos: (done: number, total: number, skipped: number) => `${String(done)} of ${String(total)} steps done${skipped > 0 ? `, ${String(skipped)} skipped` : ""}`,
@@ -122,7 +133,8 @@ export const RUN = {
  savedSince: "Saved since this run started. Review the draft against it before you save.", reviewedHere: "Saved. Edit it any time with Edit install script.", savedAsRevision: (revision: number) => `Saved as revision ${String(revision)}`, newer: "A newer setup is saved. Press Review to read it before you save.",
  damaged: "Part of this draft could not be read, so it is saved only through Review.", reading: "Reading.", journalFailed: "Couldn't read the commands. Try again.", stopFailed: "Couldn't stop. Try again.",
  checkResult: (status: string, seconds: number | undefined) => `${status === "passed" ? "passed" : status === "failed" ? "failed" : status === "slow" ? "slow" : status}${seconds === undefined ? "" : ` (took ${String(Math.round(seconds))} s)`}`,
- costLine: (run: number) => `Free unless a step needs fixing. Then at most ${limitWords(run * 10_000)}.`,
+ // Code serves no cap for a run (its limit is a fixed number inside Code, not a field), so no figure is said here: what a run used is shown on the run itself.
+ costLine: () => "Free unless a step needs fixing.",
  terminal: "What each command printed, read only.", terminalNone: "No commands have run yet.", terminalNoneDone: "This run recorded no command output.", terminalOpen: "Show commands", terminalClose: "Hide commands",
  startFailed: "Couldn't start. Try again.",
  // PR2b (SESSION-2): Continue, the message box, the cost across presses, the chips and the end report. Code's headline, readiness words and "what to do next" sentences are shown as Code wrote them; these are the labels around them.

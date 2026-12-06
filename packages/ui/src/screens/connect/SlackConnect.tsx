@@ -65,13 +65,19 @@ export function AddToSlackStep({ skipped = false, onSkip, onUndoSkip }: { skippe
  </section>;
 }
 
+/** This sign-in's kept outcome of Slack's round trip, read once (the server hands it over once; one key, so every reader of it shares the one answer). A connected answer re-reads the workspace. */
+export function useSlackConnectResult(enabled: boolean) {
+ const api = useIntegrationsApi(), query = useQueryClient();
+ return useQuery({ queryKey: ["slack", "connect-result"], enabled, queryFn: async () => { const value = await api.slackResult();if (value.status === "connected") void query.invalidateQueries({ queryKey: ["slack", "workspace"] });return value; }, retry: false, staleTime: Infinity, gcTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+}
+
 /** What Slack's return came back with (`slack=<word>` on the landing address). Refusals are fixed sentences with "Try again". */
 export function SlackConnectResult({ outcome }: { outcome: string }) {
  const api = useIntegrationsApi(), query = useQueryClient();
  const [kept, setKept] = useState(false), [disconnect, setDisconnect] = useState<{ busy: boolean; done?: string; error?: string }>({ busy: false });
  // Own words only: a crafted `?…=toString` must not find Object.prototype's members.
  const refusal = Object.hasOwn(SLACK_REFUSALS, outcome) ? SLACK_REFUSALS[outcome] : undefined;
- const result = useQuery({ queryKey: ["slack", "connect-result"], enabled: outcome === "result", queryFn: async () => { const value = await api.slackResult();if (value.status === "connected") void query.invalidateQueries({ queryKey: ["slack", "workspace"] });return value; }, retry: false, staleTime: Infinity, gcTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+ const result = useSlackConnectResult(outcome === "result");
  async function doDisconnect() {
   setDisconnect({ busy: true });
   try { const value = await api.slackDisconnect();setDisconnect({ busy: false, done: `Rovara was removed from ${workspaceWords(value.workspaceName)}.` });void query.invalidateQueries({ queryKey: ["slack"] , predicate: item => item.queryKey[1] !== "connect-result" }); }

@@ -1,7 +1,8 @@
 // Guided onboarding PR 10 in the browser, on the pretend Code: the repository picker (multi-select, search, "In project X" marks, paging), the question "Do these repos
 // work together?", one project from several repos, and the bulk progress table for separate projects, with Code's reasons for the ones it refused.
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { HomePage, RepoPickerPage, resetCreatedProjects } from "./pages/index.js";
+import { HomePage, RepoPickerPage, expectFitsNarrow, resetCreatedProjects } from "./pages/index.js";
 
 test.beforeEach(async ({ page }) => {
   const home = new HomePage(page);
@@ -9,6 +10,39 @@ test.beforeEach(async ({ page }) => {
   await home.expectLoaded();
 });
 test.afterEach(async ({ page }) => { await resetCreatedProjects(page); });
+
+test("the picker says why a repo may be missing and where to change it", async ({ page }) => {
+  const picker = new RepoPickerPage(page);
+  await picker.open();
+  await expect(picker.repository("web")).toBeVisible();
+  const note = page.getByTestId("missing-repo-note");
+  await expect(note).toContainText("Don't see a repo? Rovara can only see repos the GitHub App is installed on.");
+  await expect(note).toContainText("Change which repos");
+  const dir = process.env["SETUP_SHOTS"];
+  if (dir !== undefined) for (const [label, width] of [["1280", 1280], ["390", 390]] as const) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(250); await page.screenshot({ path: join(dir, `repo-picker-${label}.png`), fullPage: true }); }
+});
+
+// Batch 1205G (review): one truthful GitHub state, and a button that matches what is ticked.
+test("the company card and step 1 agree about GitHub, and the button matches the ticked boxes (disabled at none)", async ({ page }) => {
+  const picker = new RepoPickerPage(page);
+  await picker.open();
+  await expect(picker.repository("web")).toBeVisible();
+  await expect(page.getByTestId("onboard-step-github")).toContainText("Done");
+  await expect(page.locator("[aria-labelledby=g5-company-setup]")).toContainText("GitHub connected");
+  await expect(page.locator("body")).not.toContainText("No GitHub connections returned");
+  await expect(page.locator("#g5-company-setup")).not.toContainText("Unknown");
+  const create = page.getByRole("button", { name: /^Create/ });
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveText("Create project");
+  await expect(picker.picked).toHaveText("No repositories picked yet.");
+  await expectFitsNarrow(page);
+  await picker.pick("billing");
+  await expect(create).toBeEnabled();
+  await expect(create).toHaveText("Create 1 project");
+  await picker.repository("billing").uncheck();
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveText("Create project");
+});
 
 test("the picker lists the company's repositories with 'In project X' marks, searches and pages", async ({ page }) => {
   const picker = new RepoPickerPage(page);

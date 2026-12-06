@@ -31,16 +31,19 @@ test("No feature files none in one press", async ({ page }) => {
   await seed(page, { features: FEATURES, filed: { taskId: TASK, featureId: F_CHECKOUT, source: "tracker" } });
   await new HomePage(page).open();
   await page.getByTestId("plan-feature").getByRole("button", { name: "No feature" }).click();
-  await expect(page.getByTestId("plan-feature").getByText("Feature: No feature")).toBeVisible();
-  await expect(page.getByTestId("plan-feature").getByRole("button", { name: "No feature" })).toHaveCount(0);
+  // A task under no feature says nothing about it (Batch 1205G, gap 19): no "Feature: No feature" line, no No feature button, and a way to file it.
+  const box = page.getByTestId("plan-feature");
+  await expect(box.getByRole("button", { name: "Add to a feature" })).toBeVisible();
+  await expect(box.getByText("Feature: No feature")).toHaveCount(0);
+  await expect(box.getByRole("button", { name: "No feature" })).toHaveCount(0);
 });
 
 test("an admin may make a new feature from Change; the task is filed under it", async ({ page }) => {
   await seed(page, { features: FEATURES });
   await new HomePage(page).open();
   const box = page.getByTestId("plan-feature");
-  await expect(box.getByText("Feature: No feature")).toBeVisible();
-  await box.getByRole("button", { name: "Change" }).click();
+  await expect(box.getByText("Feature: No feature")).toHaveCount(0);
+  await box.getByRole("button", { name: "Add to a feature" }).click();
   await box.getByLabel("Or make a new feature").fill("Checkout v3");
   await box.getByRole("button", { name: "Make it and use it" }).click();
   await expect(page.getByTestId("plan-feature").getByText("Feature: Checkout v3 (chosen)")).toBeVisible();

@@ -80,7 +80,9 @@ test("a developer reads a run that is going: the summary and the kept chip, but 
   await setEnvironment(page, { repos: REPOS, run: run("running", [kept, repo("api", "not_started", { draft: undefined })]) });
   const env = new EnvironmentPage(page);
   await env.open();
-  await expect(page.getByTestId("run-headline")).toHaveText("1 of 2 repositories are ready.");
+  // One headline for the tab (the result), not a second line of Code's counts under it.
+  await expect(env.headline).toHaveText("Rovara is getting this project ready.");
+  await expect(page.getByTestId("run-headline")).toHaveCount(0);
   await expect(page.getByTestId("run-kept-web")).toBeVisible();
   for (const id of ["run-message", "run-stop", "run-continue"]) await expect(page.getByTestId(id)).toHaveCount(0);
   await bothThemes(page, "session2-running-member");
@@ -94,13 +96,14 @@ test("after a stop: the report in Code's words, Continue says at least how many 
   });
   const env = new EnvironmentPage(page);
   await env.open();
-  await expect(page.getByTestId("run-headline")).toHaveText("1 of 2 repositories are ready.");
+  await expect(env.headline).toHaveText("The run was stopped before it finished.");
+  await expect(page.getByTestId("run-headline")).toHaveCount(0);
   await expect(page.getByTestId("run-report-web")).toContainText("Install lines passed");
   await expect(page.getByTestId("run-report-web")).toContainText("Checked on a clean copy");
   await expect(page.getByTestId("run-report-api")).toContainText("Skipped");
   await expect(page.getByTestId("run-action-api")).toHaveText("api (Continue) Press Continue to run the repositories that are not finished.");
   await expect(page.getByTestId("run-continue-left")).toHaveText("Continue runs at least 1 repository: api.");
-  await expect(page.getByTestId("run-continue-cost")).toHaveText("Free unless a step needs fixing. Then at most $3.00.");
+  await expect(page.getByTestId("run-continue-cost")).toHaveText("Free unless a step needs fixing.");
   await page.getByTestId("run-continue-note").fill("api needs the private registry flag");
   await bothThemes(page, "session2-stopped-report-continue");
   await page.getByTestId("run-continue-press").click();
