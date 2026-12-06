@@ -156,6 +156,9 @@ async function results(page: Page, task: SessionPage) {
 }
 
 test.describe("Task page: review results", () => {
+  // The task page keeps polling its session; a poll still in flight when the test ends must not fail the test. Every assertion has already run.
+  test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
   test("round one: Must fix (sent back to Build) apart from Notes (added to the pull request)", async ({ page }) => {
     const task = await openReviewed(page, { stage: "REVIEW", state: "WAITING", reviews: [report("CRITIC", [serious, note]), report("SECURITY", [])] });
     const region = await results(page, task);
