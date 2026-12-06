@@ -91,7 +91,7 @@ describe("Account: how you sign in, and your accounts in other tools", () => {
    const tools = screen.getByRole("heading", { name: "Your accounts in other tools" }).closest("section")!;
    expect(screen.queryByRole("heading", { name: "Signing in and identities" })).toBeNull();
    expect(await within(signIn).findByRole("button", { name: "Connect Slack" })).toBeTruthy();
-   expect(within(signIn).getByText("Connect Slack lets you sign in with Slack. Your Slack account below is how Rovara knows your Slack messages are you.")).toBeTruthy();
+   expect(within(signIn).getByText("Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.")).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your Slack account" })).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your GitHub account" })).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your Linear account" })).toBeTruthy();

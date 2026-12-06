@@ -74,7 +74,7 @@ function AccountBody() {
     <Appearance />
    </Rows></Section>
    <Section title="How you sign in">
-    <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. Your Slack account below is how Rovara knows your Slack messages are you." />
+    <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below." />
    </Section>
    <Section title="Your accounts in other tools">
     <Rows label="Identities">
