@@ -35,6 +35,27 @@ function proofRequirements(value: unknown): { requirements?: { total: number; pr
   return { requirements: { total, proven, results } };
 }
 
+/** What Code 1.36's checks read (`GET /v1/dev/tasks/{t}/checks`) says about a check that gave no verdict on the change: why it could not run (Code's words after "couldn't run: "), or that it was already failing. */
+interface CheckWhy { couldntRun?: string; alreadyFailing?: true }
+const COULDNT_RUN_PREFIX = /^couldn['\u2019]t run:\s*/iu;
+/**
+ * Best effort and read-only: a Code that does not serve the read (older, not served yet, or the person may not see the checks) leaves the proof index as it was. Keyed by the check's label, which is how both reads name a check.
+ * A row whose state is `unverified` is "couldn't run" (its `reason` is Code's sentence "couldn't run: <why>", shown without the prefix); `known_failing` is "already failing before this change". No other row is touched.
+ */
+async function checkReasons(client: RouteContext["client"], session: RouteContext["session"], taskId: string): Promise<Map<string, CheckWhy>> {
+  const found = new Map<string, CheckWhy>();
+  let answer: unknown;
+  try { answer = await client.json<unknown>(session, `/v1/dev/tasks/${encodeURIComponent(taskId)}/checks`); } catch { return found; }
+  const checks = isRecord(answer) && isRecord(answer["checks"]) ? answer["checks"] : undefined;
+  for (const row of list(checks?.["rows"], 200).filter(isRecord)) {
+    const label = text(row["label"], 300)?.trim(), state = text(row["state"], 40), reason = text(row["reason"], 200)?.replace(COULDNT_RUN_PREFIX, "").trim();
+    if (label === undefined || label === "" || found.has(label)) continue;
+    if (state === "unverified") found.set(label, { couldntRun: reason === undefined || reason === "" ? "no reason was recorded" : reason });
+    else if (state === "known_failing") found.set(label, { alreadyFailing: true });
+  }
+  return found;
+}
+
 /** How many failing tests the proof index passes on (Code's own limit, TE-A6). The rest are counted, never dropped silently. */
 export const PROOF_FAILURES_MAX = 10;
 /** How many of the person's newest sessions the list matches to tasks (a bound on the store read, like Home's). */
@@ -434,7 +455,10 @@ const WORK_READS: Route[] = [
     // likely broke each, at most ten (plain text as Code worded it; the page draws it as text). Code's refusal, its 404 and 501 included, reaches the page as Code worded it.
     method: "GET", path: new RegExp(`^/tasks/${TASK_ID}/evidence$`, "iu"),
     answer: async ({ client, session, params }) => {
-      const answer = await client.json<{ taskId?: unknown; items?: unknown[]; failures?: unknown[]; failuresNotListed?: unknown; requirements?: unknown }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/evidence`);
+      const [answer, reasons] = await Promise.all([
+        client.json<{ taskId?: unknown; items?: unknown[]; failures?: unknown[]; failuresNotListed?: unknown; requirements?: unknown }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/evidence`),
+        checkReasons(client, session, params[0]!),
+      ]);
       const failures = Array.isArray(answer.failures) ? answer.failures.filter(isRecord).flatMap((row) => {
         const check = text(row["check"], 200), test = text(row["test"], 300), cause = text(row["cause"], 500);
         return check === undefined || test === undefined || cause === undefined ? [] : [{ check, test, cause }];
@@ -444,11 +468,16 @@ const WORK_READS: Route[] = [
       const notListed = (sent !== undefined && Number.isInteger(sent) && sent > 0 ? Math.min(sent, 100_000) : 0) + (failures.length - shown.length);
       return ok({
         taskId: text(answer.taskId, 80) ?? params[0],
-        items: list(answer.items, 200).filter(isRecord).map((item) => some({
-          id: text(item["id"], 40), sha256: text(item["sha256"], 80), title: text(item["title"], 300), kind: text(item["kind"], 60), verdict: text(item["verdict"], 20),
-          criterionIds: list(item["criterionIds"], 50).flatMap((id) => (typeof id === "string" ? [id.slice(0, 40)] : [])),
-          commit: text(item["commit"], 80), stale: bool(item["stale"]), passed: num(item["passed"]), total: num(item["total"]), bar: num(item["bar"]),
-        })),
+        items: list(answer.items, 200).filter(isRecord).map((item) => {
+          const title = text(item["title"], 300), why = title === undefined ? undefined : reasons.get(title.trim());
+          return some({
+            id: text(item["id"], 40), sha256: text(item["sha256"], 80), title, kind: text(item["kind"], 60), verdict: text(item["verdict"], 20),
+            criterionIds: list(item["criterionIds"], 50).flatMap((id) => (typeof id === "string" ? [id.slice(0, 40)] : [])),
+            commit: text(item["commit"], 80), stale: bool(item["stale"]), passed: num(item["passed"]), total: num(item["total"]), bar: num(item["bar"]),
+            // Code 1.36 (the checks read): a check that could not run says why, one that failed before the change too says so. Passed on as Code worded them, joined by the check's label.
+            couldntRun: why?.couldntRun, alreadyFailing: why?.alreadyFailing === true ? true : undefined,
+          });
+        }),
         ...(shown.length === 0 ? {} : { failures: shown }),
         ...(notListed === 0 ? {} : { failuresNotListed: notListed }),
         ...proofRequirements(answer.requirements),

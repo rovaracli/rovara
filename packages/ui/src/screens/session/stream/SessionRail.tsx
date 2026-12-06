@@ -96,7 +96,7 @@ function panelBody(id: RailPanel, session: ReadSession, task: ReadTask | undefin
  if (id === "requirements") return <RailDocument taskId={taskId} name="requirements" canComment={canComment} taskHref={taskHref} waiting={waiting} />;
  // The approved design, then the reviewers' read of it when the task has one.
  if (id === "design") return <Stack gap="md"><RailDocument taskId={taskId} name="design" canComment={canComment} taskHref={taskHref} items={activity.items} waiting={waiting} />{task?.workflow?.designReview !== undefined && <section aria-label="Design review"><Text size="sm" fw={600}>Design review</Text><DesignTab task={task} /></section>}</Stack>;
- if (id === "checks") return <RailChecks taskId={taskId} />;
+ if (id === "checks") return <RailChecks taskId={taskId} project={session.project} />;
  if (task === undefined) return <Text size="sm" c="dimmed">Nothing to show yet.</Text>;
  return <PullRequestTab task={task} sessionId={session.sessionId} />;
 }

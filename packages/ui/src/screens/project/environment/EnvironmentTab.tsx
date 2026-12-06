@@ -1,7 +1,7 @@
 // The project's Environment tab (ENV-UI, replaces the Setup tab): a sentence, then one row per repository with its status, and each saved install script one press away. Admins can start Get ready, which runs on this tab:
 // to-dos, each repository's draft in Code's words, and Save. Everything Code says about a repository is shown as Code wrote it. It draws only what Code serves: no builds yet. Mantine only.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Alert, Button, Drawer, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { scanAbsent, useEnvironment, useEnvironmentRun, useRunControls, useRunJournal } from "../../../api/environment.js";
@@ -19,7 +19,7 @@ import { RepoTable } from "./RepoTable.js";
 import { ProjectSecrets } from "./ProjectSecrets.js";
 import { setupNeeds } from "./setup-output.js";
 import { SetupNeeds, needsAttention } from "./SetupNeeds.js";
-import { serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
+import { PROJECT_SECRET_NAME, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
 import { LATEST_SETUP, RUN, WORDS, headline, resultHeadline } from "./environment-text.js";
 
@@ -30,7 +30,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
  const hostAsks = useHostAsks(project, run.data?.status === "running");
  const secretsApi = useProjectSecretsApi(), secrets = useQuery({ queryKey: projectSecretsKey(project), queryFn: () => secretsApi.read(project), retry: false });
  // A banner's "Add it" opens the form with that name: a new ask (its count) makes a fresh form, so a second press after Cancel opens it again.
- const [askSecret, setAskSecret] = useState<{ name: string; n: number }>(), [terminalOpen, setTerminalOpen] = useState(false), askFor = (name: string) => { setAskSecret(old => ({ name, n: (old?.n ?? 0) + 1 })); };
+ // A task page's "Add NAME" button arrives as `?tab=environment&secret=NAME`: the same form, opened with that name filled in (only a well-formed name).
+ const [params] = useSearchParams(), linked = params.get("secret"), [askSecret, setAskSecret] = useState<{ name: string; n: number } | undefined>(() => linked !== null && PROJECT_SECRET_NAME.test(linked) ? { name: linked, n: 1 } : undefined), [terminalOpen, setTerminalOpen] = useState(false), askFor = (name: string) => { setAskSecret(old => ({ name, n: (old?.n ?? 0) + 1 })); };
  const [open, setOpen] = useState<{ repo: string; proposal?: Proposal }>(), [saved, setSaved] = useState<string>(), [reviewed, setReviewed] = useState<ReadonlyMap<string, number>>(new Map());
  const { data, staleSince } = servedReadState(read);
  // When a run ends, the repositories' read is fetched again: what a repository waits for (a package token) is derived from the run's rows.

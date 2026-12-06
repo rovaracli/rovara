@@ -122,6 +122,8 @@ export const TestingRowSchema = z
     reason: TestingReasonSchema.optional(),
     /** Tests that passed in a passed row, for the one-line summary ("37 passed"). */
     passedTests: z.number().int().min(0).max(TESTING_PASSED_DETAIL_MAX).optional(),
+    /** Code API 1.36: a blocked row that could not run: why, in Code's own plain words ("pnpm isn't installed", "needs secret NAME"). */
+    detail: line(160).optional(),
   })
   .strict()
   .superRefine((row, context) => {
