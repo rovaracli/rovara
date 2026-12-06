@@ -30,6 +30,8 @@ export const stateWords = (state: StageState): string => STATE_WORDS[state];
  */
 export const MERGE_STAGE: Readonly<Partial<Record<MergeAskKind, { state: StageState; words: string }>>> = {
  ready: { state: "need", words: "Ready" },
+ // This page's own Merge press was answered: the stage is done at once, without waiting for the task's tracking.
+ merged: { state: "done", words: "Merged" },
  draft: { state: "waiting", words: "Draft" },
  held: { state: "waiting", words: "Proof held" },
  approval: { state: "waiting", words: "Waiting on a teammate" },

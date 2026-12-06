@@ -54,14 +54,14 @@ it("mounted Merge cannot clear pending from an accepted record whose exact readb
  const f = setup(async () => success);f.mount();const button = await confirm(), original = Storage.prototype.setItem.bind(localStorage);
  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name, value) { original(name, name.startsWith("rovara.merge.accepted.v1:") ? JSON.stringify({ ...JSON.parse(value) as Record<string, unknown>, words: "altered" }) : value); });
  fireEvent.click(button);
- await waitFor(() => expect(screen.getByRole("heading", { name: /Merge accepted/u })).toBeTruthy());
+ await waitFor(() => expect(screen.getByRole("heading", { name: /^Merged/u })).toBeTruthy());
  expect(localStorage.getItem(key)).not.toBeNull();expect(f.posts()).toHaveLength(1);
 });
 it("F1: mounted Merge keeps an exact stored answer accepted when pending clear fails, across reload without another POST", async () => {
  const f = setup(async () => success), first = f.mount(), button = await confirm(), remove = Storage.prototype.removeItem.bind(localStorage);
  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, name) { if (name === key) throw new Error("pending clear denied");remove(name); });
  fireEvent.click(button);
- await waitFor(() => expect(screen.getByRole("heading", { name: "Merge accepted" })).toBeTruthy());
+ await waitFor(() => expect(screen.getByRole("heading", { name: "Merged" })).toBeTruthy());
  expect(screen.getByText("Merged acme/payments #42.")).toBeTruthy();
  expect(screen.queryByText(/couldn't save it|isn't confirmed yet/u)).toBeNull();
  const pending = localStorage.getItem(key);expect(pending).not.toBeNull();
@@ -69,7 +69,7 @@ it("F1: mounted Merge keeps an exact stored answer accepted when pending clear f
  first.unmount();
  const readinessBeforeReload = f.request.mock.calls.filter(([request]) => request.path.endsWith("/merge") && request.method !== "POST").length;
  f.mount();
- await screen.findByRole("heading", { name: "Merge accepted" });
+ await screen.findByRole("heading", { name: "Merged" });
  expect(screen.getByText("Merged acme/payments #42.")).toBeTruthy();
  expect(screen.queryByText(/couldn't save it|isn't confirmed yet/u)).toBeNull();
  expect(screen.queryByRole("button", { name: /^Merge #42/u })).toBeNull();
@@ -88,7 +88,7 @@ it.each(["write refused", "readback differs"])("F1/P1-1: mounted Merge with answ
  // Even failed candidate cleanup must not let a mismatched answer settle pending.
  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, name) { if (name.startsWith("rovara.merge.accepted.v1:")) throw new Error("cleanup denied");remove(name); });
  fireEvent.click(button);
- await screen.findByRole("heading", { name: "Merge accepted (this browser couldn't save it)" });
+ await screen.findByRole("heading", { name: "Merged (this browser couldn't save it)" });
  expect(screen.getByText("Merged acme/payments #42.")).toBeTruthy();
  const pending = localStorage.getItem(key);expect(pending).not.toBeNull();expect(f.posts()).toHaveLength(1);
  first.unmount();f.mount();
@@ -108,15 +108,15 @@ it.each(["changed request id", "unavailable pending", "unreadable pending"])("N1
  });
  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, name) { if (fault !== "changed request id" && name.startsWith("rovara.merge.accepted.v1:")) throw new Error("cleanup denied");remove(name); });
  fireEvent.click(button);
- await screen.findByRole("heading", { name: /Merge accepted/u });
+ await screen.findByRole("heading", { name: /^Merged/u });
  expect(f.posts()).toHaveLength(1);
  const pendingRaw = read(key);expect(pendingRaw).not.toBeNull();
  first.unmount();
  if (fault === "unavailable pending") vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, name) { if (name === key) throw new Error("read denied");return read(name); });
  if (fault === "unreadable pending") write(key, "unreadable");
  f.mount();
- await screen.findByRole("heading", { name: /Merge accepted|The result isn't confirmed yet|Merge is locked in this browser/u });
- expect(f.posts()).toHaveLength(1);expect(screen.queryByRole("heading", { name: /Merge accepted/u })).toBeNull();
+ await screen.findByRole("heading", { name: /^Merged|The result isn't confirmed yet|Merge is locked in this browser/u });
+ expect(f.posts()).toHaveLength(1);expect(document.querySelector('[data-state="accepted"]')).toBeNull();
  expect(screen.getByRole("heading", { name: fault === "changed request id" ? "The result isn't confirmed yet" : "Merge is locked in this browser" })).toBeTruthy();
  expect(screen.queryByText("NOT THE SERVER ANSWER")).toBeNull();expect(screen.queryByText("Merged acme/payments #42.")).toBeNull();
  const merge = await screen.findByRole<HTMLButtonElement>("button", { name: /^Merge #42/u });
@@ -156,7 +156,7 @@ it("Edge-B: received MERGED then read CLOSED tells the truth, keeps pending and 
  let denied = false;
  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, name) { if (name === key && !denied) { denied = true;throw new Error("pending clear denied once"); }remove(name); });
  fireEvent.click(button);
- await screen.findByRole("heading", { name: "Merge accepted" });
+ await screen.findByRole("heading", { name: "Merged" });
  expect(screen.getByText("Merged acme/payments #42.")).toBeTruthy();
  const frozen = localStorage.getItem(key);expect(frozen).not.toBeNull();
  closed = true;first.show();
@@ -185,14 +185,14 @@ it("Edge-B: received MERGED then read CLOSED tells the truth, keeps pending and 
 it("legacy candidate: unavailable pending cannot display a tampered pre-upgrade receipt or send after reload", async () => {
  const f = setup(async () => success), first = f.mount(), button = await confirm(), remove = Storage.prototype.removeItem.bind(localStorage), read = Storage.prototype.getItem.bind(localStorage);
  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, name) { if (name === key) throw new Error("pending retained");remove(name); });
- fireEvent.click(button);await screen.findByRole("heading", { name: "Merge accepted" });
+ fireEvent.click(button);await screen.findByRole("heading", { name: "Merged" });
  const acceptedKey = "rovara.merge.accepted.v1:" + subject, raw = JSON.parse(read(acceptedKey)!) as Record<string, unknown>;
  first.unmount();delete raw.__safeActionCanonical;
  localStorage.setItem(acceptedKey, JSON.stringify({ ...raw, requestId: "22222222-2222-4222-8222-222222222222", words: "NOT THE SERVER ANSWER" }));
  const frozen = read(key);expect(frozen).not.toBeNull();
  vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, name) { if (name === key) throw new Error("pending unavailable");return read(name); });
- f.mount();await screen.findByRole("heading", { name: /Merge accepted|Merge is locked in this browser/u });
- expect(screen.queryByRole("heading", { name: /Merge accepted/u })).toBeNull();
+ f.mount();await screen.findByRole("heading", { name: /^Merged|Merge is locked in this browser/u });
+ expect(document.querySelector('[data-state="accepted"]')).toBeNull();
  expect(screen.getByRole("heading", { name: "Merge is locked in this browser" })).toBeTruthy();
  expect(screen.queryByText("NOT THE SERVER ANSWER")).toBeNull();
  const merge = await screen.findByRole<HTMLButtonElement>("button", { name: /^Merge #42/u });expect(merge.disabled).toBe(true);fireEvent.click(merge);
