@@ -76,6 +76,8 @@ it("one source of truth: the bar's words come from the same merge read the panel
  expect(github).toMatchObject({ kind: "ready", question: "Ready to merge. Merge it on GitHub." });
  expect(github.mergeHere).toBeUndefined();
  expect(mergeAskWords({ ...base, view: undefined, merge: { ready: true } }).mergeHere).toBeUndefined();
+ // While the merge read is on its way the bar waits; it does not say GitHub and then change to Merge.
+ expect(mergeAskWords({ ...base, view: undefined, merge: { ready: true }, reading: true })).toMatchObject({ kind: "checking" });
  // A merge press that was answered says Merged for the bar, and the stage badge is done.
  expect(mergeAskWords({ ...base, view: READY as never, accepted: true })).toMatchObject({ kind: "merged", question: "Merged." });
  const facts = { merge: "merged" as const, workflow: { stage: "WAIT_FOR_MERGE" }, approved: {} };

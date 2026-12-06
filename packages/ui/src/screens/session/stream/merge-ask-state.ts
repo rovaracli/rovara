@@ -56,6 +56,8 @@ export function mergeAskWords(input: MergeAskInput): MergeAskWords {
  if (pulls.some(pull => pull.tracked?.branch === "conflicted")) return { kind: "conflict", question: "The pull request conflicts with its base branch.", reason: undefined, lock: "Merge locked until the conflict is resolved." };
  const wait = approvalWaitOf(message);
  if (wait !== undefined) return { kind: "approval", question: APPROVAL_WAIT_WORDS[wait], reason: undefined, lock: APPROVAL_LOCK[wait]! };
+ // The merge read is still on its way: the task's own `ready` can't say whether this person merges here or on GitHub yet, so the bar waits for the same read the panel uses instead of saying GitHub and then changing.
+ if (ready === true && !trusted && input.reading && view === undefined) return { kind: "checking", question: "Checking whether it can be merged…", reason: undefined, lock: undefined };
  if (ready === true) return trusted ? { kind: "ready", question: MERGE_READY_HERE_QUESTION, reason: undefined, lock: undefined, mergeHere: true } : { kind: "ready", question: MERGE_READY_QUESTION, reason: undefined, lock: undefined };
  if (ready === false) {
   if (isStillReading(message)) return { kind: "checking", question: "Checking whether it can be merged…", reason: undefined, lock: undefined };
