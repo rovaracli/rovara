@@ -119,6 +119,8 @@ for (const entry of ENTRIES) {
   await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
   expect(f.posts(CODE)).toHaveLength(1);
   expect(f.posts("/answers")).toHaveLength(1);
+  // The hint's read of the text is reused by Start: one suggestion, so a hint never uses up the allowance Start needs.
+  expect(f.posts("/code/suggest")).toHaveLength(1);
   f.close();
  });
 

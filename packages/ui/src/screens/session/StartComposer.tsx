@@ -138,7 +138,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }, [code, project, projectAllowsStart, isCode, asked, text, tooLong, recheck]);
 
  // The instant answer is a side hint: once typing pauses, a question is answered beside the box. It never starts anything, never locks Start, and a hint that cannot be had is simply not shown.
- const hinted = useRef<string | undefined>(undefined);
+ const hinted = useRef<string | undefined>(undefined), hintSuggestion = useRef<{ key: string; value: Awaited<ReturnType<typeof answers.suggest>> } | undefined>(undefined);
  useEffect(() => {
   const question = text.trim();
   if (!isCode || project === undefined || !projectAllowsStart || locked || offer !== undefined || question.length < HINT_MIN_CHARS || hinted.current === project + "\u0000" + question) return;
@@ -148,6 +148,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    void (async () => {
     try {
      const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: question });
+     // Start reuses this read for the same text, so a hint never spends a second suggestion (and its rate allowance) when the button is pressed.
+     if (suggestion.classifier === "ok") hintSuggestion.current = { key: project + "\u0000" + question, value: suggestion };
      if (!live || suggestion.kind === "small_talk" || suggestion.classifier !== "ok" || suggestion.pick !== "answer") return;
      const value = await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) });
      if (live) setAnswer({ question, value });
@@ -229,7 +231,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   sending.current = true;setBusy(true);setSuggesting(true);setError(undefined);setSaid(undefined);setOffer(undefined);setAnswer(undefined);
   let next: "legacy" | "start-quick" | undefined;
   try {
-   const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
+   const hintKey = project + "\u0000" + text.trim();
+   const suggestion = hintSuggestion.current?.key === hintKey ? hintSuggestion.current.value : await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
    if (suggestion.kind === "small_talk") setSaid(START_SMALL_TALK_WORDS[suggestion.smallTalk === "greeting" || suggestion.smallTalk === "thanks" || suggestion.smallTalk === "help" || suggestion.smallTalk === "ack" ? suggestion.smallTalk : "help"]);
    // No classifier is set up here: the box does what it always did.
    else if (suggestion.classifier === "unavailable") next = "legacy";
