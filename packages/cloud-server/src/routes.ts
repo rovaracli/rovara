@@ -13,7 +13,7 @@ import { approvalUrl, blockedReview, blockedStepRetry, feedbackChoice, followSta
 import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, acceptOnPage, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
 import type { PresenceBoard } from "./presence.js";
 import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
-import type { CloudAuditStore } from "./audit-log.js";
+import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
@@ -64,7 +64,7 @@ import { TASK_LOG_ROUTES } from "./task-log-routes.js";
 import { SESSION_ACTIVITY_ROUTES } from "./session-activity-routes.js";
 import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
-import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
+import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, isProjectAdministrator, refused } from "./company-caller.js";
 import { parseAnswersBody } from "./answers.js";
 import { peopleConfirmAddress } from "./people-confirm.js";
 
@@ -208,7 +208,10 @@ const planCardsRead = new WeakMap<RouteContext, Promise<ReadonlySet<string>>>();
 async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTask): Promise<SessionExtras> {
   if (record.owner.developerId !== context.session.access.developerId) {
     // A live People co-owner may answer review findings, retry a blocked step, and (while the task is open) message Rovara or Stop it (Code checks again in the move).
-    return (reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record) ? { coOwner: true } : {};
+    if ((reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record)) return { coOwner: true };
+    // A company owner or a project admin may accept (only) review findings: the page is told which, so it offers Accept and not Send back.
+    const role = reviewChoices(task) === undefined ? undefined : await findingsRoleOf(context, record);
+    return role === "org_owner" || role === "project_admin" ? { acceptRole: role } : {};
   }
   if (waitingPlan(task) === undefined) return {};
   let cards = planCardsRead.get(context);
@@ -219,6 +222,35 @@ async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTa
 /** Whether this person may make an owner's move on the session's task from Cloud: its owner, or a co-owner on Code's People list (Code checks again either way). */
 const ownerOrCoOwner = async (context: RouteContext, record: WorkSession): Promise<boolean> =>
   record.owner.developerId === context.session.access.developerId || await coOwnerOf(context, record);
+
+/**
+ * Who may answer a task's blocking review findings (owner decision G1206, Code #1916): the task's owner or a co-owner (`task_owner`), an owner of the company (`org_owner`), or an
+ * administrator of the task's project (`project_admin`). The last two may only accept: Send back is paid coding, which stays the owner's. The company role and the project grant are
+ * Code's access check made now (`companyCaller`), never the sign-in's stored copy; a read that fails, or a person of another company, is "none". Code checks the same rule again in its own route.
+ */
+type FindingsRole = "task_owner" | "org_owner" | "project_admin";
+async function findingsRoleOf(context: RouteContext, record: WorkSession): Promise<FindingsRole | undefined> {
+  if (await ownerOrCoOwner(context, record)) return "task_owner";
+  let who: Awaited<ReturnType<typeof companyCaller>>;
+  try { who = await companyCaller(context); } catch (error) {
+    if (error instanceof SignInEnded) throw error;
+    return undefined;
+  }
+  if (refused(who) || (record.companyId !== undefined && record.companyId !== who.companyId)) return undefined;
+  return who.companyRole === "owner" ? "org_owner" : isProjectAdministrator(who, record.project) ? "project_admin" : undefined;
+}
+
+/**
+ * Cloud's audit line for an accepted review finding set: who, as what (`task_owner`, `org_owner` or `project_admin`), on which task. Written after Code took the accept (Code writes its own record with the same role), never in
+ * a way that undoes it: a store that is absent or fails leaves a log line, as the company routes do. The role is not sent to Code: Code reads it again itself, for the same person, from its own access records.
+ */
+async function recordFindingsAccept(context: RouteContext, record: WorkSession, role: FindingsRole): Promise<void> {
+  const companyId = record.companyId ?? companyOf(context.session.access)?.companyId;
+  if (context.audit === undefined || companyId === undefined) return;
+  try {
+    await recordCloudAction(context.audit, { companyId, actor: { developerId: context.session.access.developerId, name: context.session.access.displayName, type: "person" }, action: "task.findings.accepted", via: "web", subject: `task:${record.taskId}`, project: record.project, detail: `role:${role}` }, context.now);
+  } catch { console.log(JSON.stringify({ event: "cloud.audit_failed", action: "task.findings.accepted", companyId })); }
+}
 
 /** The session as the app reads it, for this person now. */
 async function viewOf(context: RouteContext, record: WorkSession, task: CodeTask, people?: Awaited<ReturnType<typeof peopleOf>>) {
@@ -925,7 +957,7 @@ export const ROUTES: Route[] = [
       if (input.note !== undefined && (typeof input.note !== "string" || input.note.trim().length > 1000)) return badRequest("The note is at most 1,000 characters.");
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to send back right now." } } };
-      if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding.` } } };
+      if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding. A project admin or an org owner can accept the findings.` } } };
       if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 0 || typeof input.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(input.candidateDigest)) return badRequest("This page is out of date. Reload to continue.");
       const note = typeof input.note === "string" && input.note.trim() !== "" ? input.note.trim() : "Fix the review findings.";
       const { task } = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(found.record.taskId)}/workflow/send-back`, {
@@ -947,7 +979,8 @@ export const ROUTES: Route[] = [
       if (reason === "" || reason.length > 500) return badRequest("Give a reason of up to 500 characters for accepting the findings.");
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to accept right now." } } };
-      if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can accept these findings.` } } };
+      const role = await findingsRoleOf(context, found.record);
+      if (role === undefined) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name}, a co-owner, a project admin or an org owner can accept these findings.` } } };
       if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 0 || typeof input.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(input.candidateDigest)) return badRequest("This page is out of date. Reload to continue.");
       const accept: FindingsAccept = { requestId: input.requestId, expectedRevision: input.expectedRevision as number, candidateDigest: input.candidateDigest, resolutions: choices.findings.map((finding) => ({ findingId: finding.findingId, action: "ACCEPT", note: reason })) };
       let task: CodeTask;
@@ -962,6 +995,7 @@ export const ROUTES: Route[] = [
         if ("answer" in done) return done.answer;
         task = done.task;
       }
+      await recordFindingsAccept(context, found.record, role);
       return ok({ session: await viewOf(context, found.record, task, await peopleOf(context, found.record)) });
     },
   },

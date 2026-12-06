@@ -148,6 +148,76 @@ describe("the security tier (#1919)", () => {
  });
 });
 
+describe("who may answer a review block (owner decision G1206)", () => {
+ const VIEWER = { level: "view", owner: false, following: false, actions: ["watch"] };
+ const withBlock = (you: Record<string, unknown>) => fixtureWith(blockedByFindings(FINDINGS), task => { task["blocked"] = blockedWords(); }, you);
+
+ it("an org owner and a project admin are offered Accept only, with the reason Send back is not theirs", async () => {
+  for (const acceptRole of ["org_owner", "project_admin"]) {
+   mount(withBlock({ ...VIEWER, acceptRole }));
+   const region = await screen.findByRole("region", { name: "Review findings" });
+   expect(within(region).getByRole("button", { name: "Accept and open the pull request" }), acceptRole).toBeTruthy();
+   expect(within(region).queryByRole("button", { name: "Send back to coding" }), acceptRole).toBeNull();
+   expect(within(region).getByTestId("review-accept-only").textContent).toBe("You can accept these as a project admin or an org owner. Only the task owner or a co-owner can send them back to coding.");
+   expect(within(region).getByRole("textbox", { name: /Your note/u }).closest("div")!.textContent).toContain("Why these are fine to ship (required).");
+   cleanup();
+  }
+ });
+ it("a word this page does not know grants nothing, and the task's owner and a co-owner keep both moves with no accept-only line", async () => {
+  // A newer Cloud's word, put in after the strict fixture parse as the reader would meet it.
+  const newer = withBlock(VIEWER) as unknown as { you: Record<string, unknown> };
+  newer.you["acceptRole"] = "something_new";
+  mount(newer);
+  expect(screen.queryByRole("region", { name: "Review findings" })).toBeNull();
+  cleanup();
+  for (const you of [{ level: "edit", owner: true, following: false, actions: ["watch"] }, { ...VIEWER, coOwner: true }]) {
+   mount(withBlock(you));
+   const region = await screen.findByRole("region", { name: "Review findings" });
+   expect(within(region).getByRole("button", { name: "Send back to coding" })).toBeTruthy();
+   expect(within(region).getByRole("button", { name: "Accept and open the pull request" })).toBeTruthy();
+   expect(within(region).queryByTestId("review-accept-only")).toBeNull();
+   cleanup();
+  }
+ });
+ it("Send back is not offered to an admin even if Code names it for them", async () => {
+  mount(withBlock({ ...VIEWER, acceptRole: "project_admin" }));
+  const region = await screen.findByRole("region", { name: "Review findings" });
+  expect(blockedWords().actions).toContain("task.send_back");
+  expect(within(region).queryByRole("button", { name: /Send back/u })).toBeNull();
+ });
+});
+
+describe("a Code without the new fields (current production) renders exactly as before", () => {
+ it("a review block with no findings, acceptBy or move list: both moves, no 'Who can accept', no admin line, no empty block, and no gate read", async () => {
+  const { cell } = mount(fixtureWith(blockedByFindings(FINDINGS), task => { task["blocked"] = { reason: "Stopped by review.", next: "Look at the findings." }; }));
+  const region = await screen.findByRole("region", { name: "Review findings" });
+  expect(within(region).getByRole("button", { name: "Send back to coding" })).toBeTruthy();
+  expect(within(region).getByRole("button", { name: "Accept and open the pull request" })).toBeTruthy();
+  expect(within(region).queryByTestId("review-accept-by")).toBeNull();
+  expect(within(region).queryByTestId("review-accept-only")).toBeNull();
+  expect(within(region).getByRole("textbox", { name: /Your note/u }).closest("div")!.textContent).toContain("For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required).");
+  expect(screen.queryByTestId("security-tier")).toBeNull();
+  expect(screen.queryByTestId("review-gated")).toBeNull();
+  expect(screen.queryByTestId("task-blocked-findings")).toBeNull();
+  expect(cell.request.mock.calls.some(([input]) => String((input as { path: string }).path).endsWith("/evidence"))).toBe(false);
+ });
+ it("a plain block shows only Code's reason and next step, as before", () => {
+  mountNotice({ reason: "The check failed.", next: "Retry this step.", actions: ["step.retry", "task.close"] });
+  expect(screen.getByTestId("task-blocked-reason").textContent).toBe("The check failed.");
+  expect(screen.queryByTestId("task-blocked-findings")).toBeNull();
+  expect(screen.queryByTestId("task-blocked-accept-by")).toBeNull();
+ });
+ it("a block that names no moves is not taken for a review block", () => {
+  mountNotice({ reason: "Stopped.", next: "n" });
+  expect(screen.queryByTestId("task-blocked-accept-by")).toBeNull();
+  expect(screen.getByTestId("task-blocked-reason").textContent).toBe("Stopped.");
+ });
+ it("an owner's session view without acceptRole reads, and keeps no such key", () => {
+  const session = SessionViewReaderSchema.parse(workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS)));
+  expect(session.you).not.toHaveProperty("acceptRole");
+ });
+});
+
 describe("the readers keep working when Code adds these fields", () => {
  it("a task with blocked.findings, a review marker and flow.securityReview reads, and keeps the fields", () => {
   const raw = fixtureWith(blockedByFindings(FINDINGS), (task, workflow) => {

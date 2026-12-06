@@ -72,6 +72,8 @@ export const SessionViewSchema = z
     // `mayMerge`: set (true) only where the level alone would hide Merge from someone the server lets press it: a task's effective project maintainer or an org admin who reads it at `view`.
     // `coOwner`: set (true) only for someone who is not the session's owner but is an owner on the task's People list while review findings wait (they may send back or accept them).
     you: z.object({ level: z.enum(SESSION_LEVELS), owner: z.boolean(), following: z.boolean(), actions: z.array(SessionActionSchema).max(SESSION_ACTIONS.length), mayMerge: z.literal(true).optional(), coOwner: z.literal(true).optional(),
+      /** Set only for someone who is not the owner or a co-owner but is an owner of the company or an administrator of the task's project while review findings wait: they may accept them, never send them back (owner decision G1206). */
+      acceptRole: z.enum(["org_owner", "project_admin"]).optional(),
       /** Set (the words table's `OWNER_LEFT_PROJECT_WORDS`) only where the task's owner no longer holds the task's project and the reader is not the owner. Plain words. */
       ownerLeft: z.string().min(1).max(400).optional(),
       /** Set (Rovara Code's words table `chargedToWords`, "Charged to <name>") only for a reader who may see the task's money, on a task that is not ended. Accepted so Cloud stays compatible with Code's TASK-TAKEOVER; Cloud does not show it yet. Same bounds as Code's (1 to 260). */
