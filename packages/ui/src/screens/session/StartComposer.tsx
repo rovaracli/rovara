@@ -20,8 +20,7 @@ import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { agentAllows } from "../agents/agent-access.js";
 import { AnswerView } from "../answers/AnswerView.js";
-import { StartedNotes, useStartFromAnswer } from "../answers/AnswerBox.js";
-import { A, namesAChange, taskTextFromAnswer } from "../answers/answer-text.js";
+import { A, namesAChange } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
 import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startUpTo } from "../project/StartEstimateComparison.js";
@@ -53,14 +52,16 @@ function useRunsLine(project: string | undefined, agents: readonly { agentId: st
  return name === undefined ? undefined : "Runs: " + name + " (Rovara Code)";
 }
 
-/** The answer the box gave in place, with its one "Start a Quick task" button (its own start, so a project is always known here). */
-function AnswerPanel({ project, answer, canStart, repositories }: { project: string; answer: { question: string; value: AnswerResponse } | undefined; canStart: boolean; repositories: React.ComponentProps<typeof AnswerView>["repositories"] }) {
- const fromAnswer = useStartFromAnswer(project);
+/** How long typing must pause, and how much must be typed, before the instant answer is tried (G1205-245). */
+const HINT_DELAY_MS = 900, HINT_MIN_CHARS = 12;
+
+/**
+ * The instant answer: a side hint beside the box, with no button of its own. The one Start button below the box is the only way to start, so it always starts the task (G1205-245).
+ */
+function AnswerPanel({ project, answer, repositories }: { project: string; answer: { question: string; value: AnswerResponse } | undefined; repositories: React.ComponentProps<typeof AnswerView>["repositories"] }) {
  return <>
   {answer !== undefined && answer.question.length > 1_000 && <Text size="sm" c="dimmed" data-testid="start-clipped">Only the first 1,000 characters of your text were asked.</Text>}
-  {answer !== undefined && <AnswerView project={project} answer={answer.value} repositories={repositories} {...(canStart && answer.value.action !== undefined
-   ? { onStart: () => { void fromAnswer.start(taskTextFromAnswer(answer.question, answer.value)); }, starting: fromAnswer.busy } : {})} />}
-  <StartedNotes started={fromAnswer} />
+  {answer !== undefined && <AnswerView project={project} answer={answer.value} repositories={repositories} />}
  </>;
 }
 
@@ -101,8 +102,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const [queued, setQueued] = useState<{ sessionId: string | undefined; position: number; aheadOf: string[] }>();
  const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
- // The note about a task started from an answer stays until the person changes the text: a new epoch is a fresh panel.
- const [notesEpoch, setNotesEpoch] = useState(0);
  const [recheck, setRecheck] = useState(0), [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
  const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
  // What the box is doing for the person while Start waits (the button shows only a spinner), and the text whose cost estimate is still being worked out.
@@ -137,6 +136,28 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   }, delay);
   return () => { live = false;clearTimeout(timer);abort.abort(); };
  }, [code, project, projectAllowsStart, isCode, asked, text, tooLong, recheck]);
+
+ // The instant answer is a side hint: once typing pauses, a question is answered beside the box. It never starts anything, never locks Start, and a hint that cannot be had is simply not shown.
+ const hinted = useRef<string | undefined>(undefined), hintSuggestion = useRef<{ key: string; value: Awaited<ReturnType<typeof answers.suggest>> } | undefined>(undefined);
+ useEffect(() => {
+  const question = text.trim();
+  if (!isCode || project === undefined || !projectAllowsStart || locked || offer !== undefined || question.length < HINT_MIN_CHARS || hinted.current === project + "\u0000" + question) return;
+  let live = true;
+  const timer = setTimeout(() => {
+   hinted.current = project + "\u0000" + question;
+   void (async () => {
+    try {
+     const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: question });
+     // Start reuses this read for the same text, so a hint never spends a second suggestion (and its rate allowance) when the button is pressed.
+     if (suggestion.classifier === "ok") hintSuggestion.current = { key: project + "\u0000" + question, value: suggestion };
+     if (!live || suggestion.kind === "small_talk" || suggestion.classifier !== "ok" || suggestion.pick !== "answer") return;
+     const value = await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) });
+     if (live) setAnswer({ question, value });
+    } catch { /* no hint */ }
+   })();
+  }, HINT_DELAY_MS);
+  return () => { live = false;clearTimeout(timer); };
+ }, [answers, project, projectAllowsStart, isCode, locked, offer, text]);
 
  /** What the last project or workflow left on screen belongs to it alone. */
  function forget() {
@@ -199,7 +220,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   catch (failure) { setError(fixedAnswerWords(failure, A.FAILED)); }
   finally { sending.current = false;setBusy(false);setWorking(undefined); }
  }
- /** The first press: ask what the text needs, then do the one obvious thing (small change: Quick, as Slack does; question or unclear: answer first) or show the card. */
+ /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
   if (blocked || sending.current || project === undefined) return;
   // Another workflow's runs have no Quick/Full and no classifier: the press starts them.
@@ -208,9 +229,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   // A path the person picked is the answer: no classifier, no card.
   if (chosen !== undefined) { void start(chosen);return; }
   sending.current = true;setBusy(true);setSuggesting(true);setError(undefined);setSaid(undefined);setOffer(undefined);setAnswer(undefined);
-  let next: "legacy" | "start-quick" | "answer" | undefined;
+  let next: "legacy" | "start-quick" | undefined;
   try {
-   const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
+   const hintKey = project + "\u0000" + text.trim();
+   const suggestion = hintSuggestion.current?.key === hintKey ? hintSuggestion.current.value : await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
    if (suggestion.kind === "small_talk") setSaid(START_SMALL_TALK_WORDS[suggestion.smallTalk === "greeting" || suggestion.smallTalk === "thanks" || suggestion.smallTalk === "help" || suggestion.smallTalk === "ack" ? suggestion.smallTalk : "help"]);
    // No classifier is set up here: the box does what it always did.
    else if (suggestion.classifier === "unavailable") next = "legacy";
@@ -218,7 +240,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: namesAChange(text) ? "quick" : "answer", why: "failed" });
    else if (suggestion.pick === "quick") { setSuggested("quick");next = "start-quick"; }
    else if (suggestion.pick === "full") { setSuggested("full");setOffer({ text: text.trim(), pick: "full", why: "large" }); }
-   else next = "answer";
+   // A question is answered beside the box as it is typed (a side hint); Start itself always starts the task, Quick unless the person picked Full (G1205-245).
+   else next = "start-quick";
   } catch (failure) {
    // A suggestion that cannot be had never blocks the work or guesses a path: the person chooses. A rate refusal says so in its own fixed words, and the choice stays open.
    // A Code that does not serve the suggestion route (by its code, never its words): the box starts as it always did.
@@ -230,7 +253,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   } finally { sending.current = false;setBusy(false);setSuggesting(false); }
   if (next === "legacy") void start();
   else if (next === "start-quick") void start("quick");
-  else if (next === "answer") void ask(text.trim());
  }
  const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
  const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
@@ -267,7 +289,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {...(page ? { "aria-label": label } : { label })}
      placeholder={page ? "Describe what you want to build, investigate, or fix" : "Describe a change or ask about this project"} rows={3} resize={page ? "none" : "vertical"}
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
-     onChange={event => { setText(event.currentTarget.value);setNotesEpoch(epoch => epoch + 1);setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
+     onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
     {/* The choice is on the page from the start, before a project is picked (then it only waits): a start box with no Quick or Full left people unsure what Start would do. */}
     {isCode && (projectAllowsStart || (page && projects.isSuccess && project === undefined && !noProject)) && <Fieldset legend="How should Rovara run it?" disabled={locked || !projectAllowsStart} data-testid="start-path" variant="unstyled" p={0} m={0}>
@@ -322,7 +344,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
     </Button>)}</Group>
    </Stack>
   </Paper>}
-  {project !== undefined && <AnswerPanel key={project + ":" + notesEpoch} project={project} answer={answer} canStart={canStart} repositories={repositories} />}
+  {project !== undefined && <AnswerPanel project={project} answer={answer} repositories={repositories} />}
   {opening && !busy && <Text size="sm" role="status" data-testid="session-opening">{OPENING_TASK}</Text>}
   {accepted && !opening && queued === undefined && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}

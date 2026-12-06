@@ -18,7 +18,7 @@ export class ShellPage {
     this.newSession = page.getByRole("link", { name: "New session", exact: true });
     this.workspaceNewSession = page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: "New session", exact: true });
     this.expandSidebar = page.getByRole("button", { name: "Expand sidebar" });
-    this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Work" });
+    this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Work", exact: true });
   }
   /** Signed in as this person: their name is on the account menu. */
   async expectSignedInAs(name: string): Promise<void> {

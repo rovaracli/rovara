@@ -60,15 +60,25 @@ test("a Code that does not serve answers shows the fixed words, not a dead end",
   await expect(ask.error).toHaveText("Answers aren't available on this Rovara yet.");
 });
 
-test("the start box: a small change starts Quick at once; a question is answered and nothing starts; a larger change offers Full", async ({ page }) => {
+test("the start box: a question shows its instant answer as a side hint, and Start still starts exactly one task (G1205-245)", async ({ page }) => {
   const project = new ProjectPage(page);
   await setAnswers(page, PROJECT, { answers: "answered", suggest: { kind: "question", classifier: "ok", pick: "answer" } });
+  const posts: string[] = [];
+  page.on("request", (request) => { if (request.method() === "POST") posts.push(new URL(request.url()).pathname); });
   await project.open(PROJECT);
   await project.text.fill("How do refunds work?");
-  await project.start.click();
   await expect(page.getByTestId("answer")).toContainText("Refunds go out to the payment provider");
+  // The answer box has no start button of its own: Start below the box is the one way to start.
+  await expect(page.getByTestId("answer-start-task")).toHaveCount(0);
   await expect(page).not.toHaveURL(SessionPage.SHARE_ADDRESS);
+  expect(posts.filter((path) => path.endsWith("/code"))).toHaveLength(0);
+  await startsInThisTab(page, () => project.start.click());
+  await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
+  expect(posts.filter((path) => path.endsWith("/code"))).toHaveLength(1);
+});
 
+test("the start box: a small change starts Quick at once; a larger change offers Full", async ({ page }) => {
+  const project = new ProjectPage(page);
   await setAnswers(page, PROJECT, { answers: "answered", suggest: { kind: "large_change", classifier: "ok", pick: "full" } });
   await project.open(PROJECT);
   await project.text.fill("Rewrite the billing module");
