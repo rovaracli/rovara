@@ -79,6 +79,12 @@ describe("a Slack link opened by a person in no company (G1205-241)", () => {
   await waitFor(() => expect(m.host.signOut).toHaveBeenCalledOnce());
   m.close();
  });
+ it("a look-alike address (/app/account/slack/linked) still moves to the no-company page", async () => {
+  const m = start("/app/account/slack/linked");
+  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));
+  expect(screen.queryByTestId("slack-link-no-company")).toBeNull();
+  m.close();
+ });
  it("every other address still moves to the no-company page", async () => {
   const m = start("/app/home");
   await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));

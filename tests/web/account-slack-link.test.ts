@@ -11,7 +11,7 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
-import { SLACK_LINK_ERROR_CODES, expiresIn, readMySlackLinks, readPendingSlackLink, readSlackLinked, readSlackLinkedState, readSlackPeople, readSlackUnlinked, slackLinkedNotice } from "../../packages/ui/src/api/slack-person-link.js";
+import { SLACK_DECLINED_NOTICE, SLACK_LINK_ERROR_CODES, expiresIn, readMySlackLinks, readPendingSlackLink, readSlackLinked, readSlackDeclinedState, readSlackLinkedState, readSlackPeople, readSlackUnlinked, slackLinkedNotice } from "../../packages/ui/src/api/slack-person-link.js";
 import { readPeopleConfirm, readPeopleConfirmed } from "../../packages/ui/src/api/people-confirm.js";
 import { CompanyConnections } from "../../packages/ui/src/screens/connect/CompanyConnections.js";
 import { SLACK_LINK_WORDS } from "../../packages/cloud-server/src/index.js";
@@ -72,7 +72,11 @@ describe("the readers", () => {
  it("reads the notice's state strictly and says the sentence the owner asked for", () => {
   expect(readSlackLinkedState({ slackLinked: { name: "Nova R", workspace: "Acme Workspace" } })).toEqual({ name: "Nova R", workspace: "Acme Workspace" });
   for (const bad of [null, {}, { slackLinked: "x" }, { slackLinked: { name: "", workspace: "W" } }, { slackLinked: { name: "a‮b", workspace: "W" } }]) expect(readSlackLinkedState(bad)).toBeUndefined();
-  expect(slackLinkedNotice({ name: "Nova R", workspace: "Acme Workspace" })).toBe("Slack linked: Nova R in Acme Workspace. Go back to Slack and send your message again.");
+  expect(slackLinkedNotice({ name: "Nova R", workspace: "Acme Workspace" })).toBe("Slack user Nova R in Acme Workspace is now linked to your Rovara account. Go back to Slack and send your message again.");
+ });
+ it("reads the declined state strictly", () => {
+  expect(readSlackDeclinedState({ slackDeclined: true })).toBe(true);
+  for (const bad of [null, {}, { slackDeclined: "yes" }, { slackDeclined: false }]) expect(readSlackDeclinedState(bad)).toBe(false);
  });
  it("says how long the link has left", () => {
   const now = Date.parse("2026-12-05T12:00:00Z");
@@ -221,18 +225,20 @@ describe("the confirm page", () => {
    fireEvent.click(await screen.findByRole("button", { name: CONNECT }));
    await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));
    expect(writes(f)).toEqual([expect.objectContaining({ method: "POST", path: `${PENDING_PATH}/confirm`, body: {} })]);
-   expect((await screen.findByTestId("slack-link-notice")).textContent).toBe("Slack linked: Nova R in Acme Workspace. Go back to Slack and send your message again.");
+   expect((await screen.findByTestId("slack-link-notice")).textContent).toBe("Slack user Nova R in Acme Workspace is now linked to your Rovara account. Go back to Slack and send your message again.");
    expect(f.router.state.location.search).toBe("");
    await waitFor(() => expect(f.router.state.location.state).toBeNull());
   } finally { f.close(); }
  });
- it("Not me sends nothing and goes to Account", async () => {
+ it("Not me sends nothing, goes to Account and says nothing was linked", async () => {
   const f = open(r => (r.path === "/v1/app/me/slack-links" ? ok(NONE) : ok({})));
   try {
    fireEvent.click(await screen.findByRole("button", { name: "Not me" }));
    await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));
    expect(writes(f)).toHaveLength(0);
-   expect(screen.queryByTestId("slack-link-notice")).toBeNull();
+   expect((await screen.findByTestId("slack-link-notice")).textContent).toBe(SLACK_DECLINED_NOTICE);
+   expect(SLACK_DECLINED_NOTICE).toMatch(/^Nothing was linked\./u);
+   await waitFor(() => expect(f.router.state.location.state).toBeNull());
   } finally { f.close(); }
  });
  it("a reload after the token was removed says the link has run out, and asks Code nothing", async () => {

@@ -78,8 +78,8 @@ export function SlackLinkConfirmPage() {
   <Notice tone="caution" testId="slack-confirm-warning">{WARNING}</Notice>
   {problem !== undefined && <p role="alert" className="g5-dialog-alert" data-testid="slack-confirm-problem"><VisibleText text={problem} /></p>}
   <div className="g5-actions">
-   <Button variant="primary" busy={busy} data-testid="slack-confirm-yes" onClick={() => { void confirm(link); }}>{`Connect Slack user ${visibleText(link.slackDisplayName ?? link.slackUserMasked)} to your Rovara account in ${visibleText(link.companyName)}`}</Button>
-   <Button disabled={busy} data-testid="slack-confirm-no" onClick={() => { void navigate(GO_ACCOUNT); }}>Not me</Button>
+   <Button variant="primary" className="g5-wrap-button" busy={busy} data-testid="slack-confirm-yes" onClick={() => { void confirm(link); }}>{`Connect Slack user ${visibleText(link.slackDisplayName ?? link.slackUserMasked)} to your Rovara account in ${visibleText(link.companyName)}`}</Button>
+   <Button disabled={busy} data-testid="slack-confirm-no" onClick={() => { void navigate(GO_ACCOUNT, { replace: true, state: { slackDeclined: true } }); }}>Not me</Button>
   </div>
  </div>);
 }

@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "../../api/client.js";
 import { ApiError } from "../../api/errors.js";
-import { MY_SLACK_LINKS_PATH, mySlackLinkPath, readMySlackLinks, readSlackLinkedState, readSlackUnlinked, slackLinkedNotice, type SlackLink } from "../../api/slack-person-link.js";
+import { MY_SLACK_LINKS_PATH, SLACK_DECLINED_NOTICE, mySlackLinkPath, readMySlackLinks, readSlackDeclinedState, readSlackLinkedState, readSlackUnlinked, slackLinkedNotice, type SlackLink } from "../../api/slack-person-link.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
@@ -19,13 +19,17 @@ const HOW = "Message Rovara in Slack and tap the link it sends you.";
 
 export function SlackLinkRow() {
  const host = useAppHost(), api = createApiClient(host), query = useQueryClient(), location = useLocation(), navigate = useNavigate();
- const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | undefined>(() => { const linked = readSlackLinkedState(location.state); return linked === undefined ? undefined : { tone: "ok", text: slackLinkedNotice(linked) }; });
+ const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | undefined>(() => {
+  const linked = readSlackLinkedState(location.state);
+  if (linked !== undefined) return { tone: "ok", text: slackLinkedNotice(linked) };
+  return readSlackDeclinedState(location.state) ? { tone: "ok", text: SLACK_DECLINED_NOTICE } : undefined;
+ });
  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<string>(), [unlinking, setUnlinking] = useState<SlackLink>();
  const read = useScopedRead(MY_SLACK_LINKS_PATH, { parse: readMySlackLinks });
  const writable = useWritable(read), noteWrite = useNoteWrite();
  // The notice is read once, then the history state is cleared so a reload never says it again.
  useEffect(() => {
-  if (readSlackLinkedState(location.state) === undefined) return;
+  if (readSlackLinkedState(location.state) === undefined && !readSlackDeclinedState(location.state)) return;
   void navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
  }, []); // eslint-disable-line react-hooks/exhaustive-deps
  async function remove(link: SlackLink) {

@@ -32,7 +32,8 @@ function Startup({ createRouter }: { createRouter: AppRouterFactory }) {
  // DEC 253z: Code names no company for the person: the onboarding page, never the app.
  const noCompany = nav.error instanceof ApiError && nav.error.code === "NO_COMPANY";
  // A Slack link opened by someone in no company says so on its own page (who can invite them) instead of moving to "Create your company".
- const slackLink = noCompany && host.currentPath().startsWith(SLACK_LINK_PAGE);
+ const onLinkPage = (path: string) => { const at = path.split(/[?#]/u)[0]!; return at === SLACK_LINK_PAGE || at.startsWith(`${SLACK_LINK_PAGE}/`); };
+ const slackLink = noCompany && onLinkPage(host.currentPath());
  useEffect(() => { if (noCompany && !slackLink) host.navigate("/app/no-company"); }, [host, noCompany, slackLink]);
  if (router !== undefined) return <RouterProvider router={router} />;
  const waiting = <main className="rv-entry"><Skeleton label="Loading workspace" /></main>;

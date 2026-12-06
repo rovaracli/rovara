@@ -68,7 +68,7 @@ test("link your Slack account from a Slack DM's link, see Linked in Account, see
   await page.goto(`${CONFIRM}/${token}`);
   await page.getByRole("button", { name: CONNECT }).click();
   await page.waitForURL((url) => url.pathname === ROUTES.account && url.search === "");
-  await expect(connect.slackLinkNotice).toHaveText("Slack linked: Priya R in Example Slack. Go back to Slack and send your message again.");
+  await expect(connect.slackLinkNotice).toHaveText("Slack user Priya R in Example Slack is now linked to your Rovara account. Go back to Slack and send your message again.");
   await shot(page, "success-notice");
   await expect(connect.slackDisplay).toHaveText("Priya R");
   await expect(row).toContainText("Linked");
@@ -139,6 +139,7 @@ test("a link that ran out, a Slack account someone else linked, and a different 
   await page.getByRole("button", { name: "Not me" }).click();
   await page.waitForURL((url) => url.pathname === ROUTES.account);
   await expect(page.getByRole("listitem", { name: "Your Slack account" })).toContainText("Not linked.");
+  await expect(connect.slackLinkNotice).toContainText("Nothing was linked.");
 });
 
 test("a member never reaches the Connections page, so Rovara never asks for People linked; Account still shows the member's own Slack row", async ({ page }) => {
@@ -183,4 +184,25 @@ test("signed in through an identity that is in no company: the page says so, nam
   await expect(page.getByRole("button")).toHaveText(["Sign out"]);
   await expect(page.getByText(/sign in with slack|create your company|environment/iu)).toHaveCount(0);
   await shot(page, "confirm-not-in-company");
+});
+
+test("at phone width (390) the confirm page and the no-company page do not scroll sideways and the long button text wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
+  await page.goto(`${CONFIRM}/${await makeSlackLink(page, { reset: true, display: "Priya R" })}`);
+  const yes = page.getByRole("button", { name: CONNECT });
+  await expect(yes).toBeVisible();
+  expect(await noSideScroll()).toBe(true);
+  // Wrapped: the label is taller than one line, stays inside the button, and the button inside the screen.
+  const box = (await yes.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.height).toBeGreaterThan(48);
+  expect(await yes.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && getComputedStyle(element).whiteSpace !== "nowrap")).toBe(true);
+  await new HomePage(page).open();
+  await new HomePage(page).expectLoaded();
+  await setNoCompany(page, true);
+  await page.goto(`${CONFIRM}/${await makeSlackLink(page, { display: "Priya R" })}`);
+  await expect(page.getByTestId("slack-link-no-company")).toBeVisible();
+  expect(await noSideScroll()).toBe(true);
 });
