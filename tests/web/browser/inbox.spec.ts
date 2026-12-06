@@ -56,7 +56,7 @@ test("a Code with no inbox hides the badge and the screen says so in one sentenc
   await seedInbox(page, { off: true });
   try {
     await page.goto("/app");
-    await expect(page.getByRole("complementary").getByRole("link", { name: "Work" })).toBeVisible();
+    await expect(page.getByRole("complementary").getByRole("link", { name: "Work", exact: true })).toBeVisible();
     const inbox = new InboxPage(page);
     await expect(inbox.navLink).toHaveCount(0);
     await inbox.open();
