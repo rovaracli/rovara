@@ -32,11 +32,11 @@ const REFUSAL_WORDS = Object.keys(SLACK_LINK_REFUSALS) as SlackLinkRefusalWord[]
 
 /** Cloud's fixed sentences. Cloud shows only these. A name is added only when Code sent one that reads as a name. */
 export const SLACK_LINK_WORDS = Object.freeze({
-  expiredOrUsed: "This link has expired or was already used. Go back to Slack and send Rovara a new message to get a fresh link.",
+  expiredOrUsed: "This link has expired or was already used. To get a new link, send any message to Rovara in Slack.",
   wrongCompany: (workspaceCompany?: string, signedInCompany?: string) => workspaceCompany !== undefined && signedInCompany !== undefined
     ? `This Slack workspace belongs to ${workspaceCompany}. You are signed in to ${signedInCompany}. Sign in with your ${workspaceCompany} account to link it.`
     : "This Slack workspace belongs to a different company than the one you are signed in to. Sign in with your account for that company to link it.",
-  noCompany: "You're not in a company yet, so there is nothing to link. Ask a company admin for an invite.",
+  noCompany: "You're not in a company yet, so there is nothing to link. Ask a company owner or admin for an invite.",
   linkedToOther: "That Slack account is already linked to another person in your company. Ask a company owner or admin to remove the old link.",
   alreadyYours: "This Slack account is already linked to you.",
   alreadyHaveOther: (name?: string) => name === undefined
@@ -50,7 +50,7 @@ export const SLACK_LINK_WORDS = Object.freeze({
   readUnavailable: "Your Slack link could not be read just now; try again.",
   unlinkUnavailable: "Your Slack account could not be unlinked just now; try again.",
   noDetails: "Linking your Slack account takes no details.",
-  badToken: "This link is not one Rovara can read. Go back to Slack and send Rovara a new message to get a fresh link.",
+  badToken: "This link is not one Rovara can read. To get a new link, send any message to Rovara in Slack.",
   adminOnly: "Only a company owner or admin can see or remove Slack links.",
   peopleUnavailable: "The company's Slack links could not be read just now; try again.",
   removeUnavailable: "That Slack link could not be removed just now; try again.",

@@ -1,7 +1,7 @@
 // The Slack link confirm page, `/app/account/slack/link/<token>`: the address a Slack DM sends a person who messaged Rovara before Rovara knew which person they are. It opens in the app, so the person is signed in
 // with the app's own sign-in (a signed-out browser goes through the normal sign-in and comes back to this same path) and sees which Slack account it is before saying yes.
 // The token is read once (held in memory) and then removed from the address, so it is not in the history, a reload or a Referer; the page is served with no-referrer and no-store. The preview changes nothing;
-// the confirm is one POST (Cloud checks the CSRF header). Nothing is linked unless the person presses "Link this Slack account". Every refusal is one plain sentence, from Cloud's fixed words.
+// the confirm is one POST (Cloud checks the CSRF header). Nothing is linked unless the person presses the one confirm button ("Connect Slack user X to your Rovara account in Company Y"). Every refusal is one plain sentence, from Cloud's fixed words.
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Stack } from "@mantine/core";
@@ -13,6 +13,7 @@ import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
 import { PageHeader } from "../../design/PageHeader.js";
 import { Loading, Notice, VisibleText } from "./parts.js";
+import { visibleText } from "../../design/VisibleText.js";
 import { STALE_REFUSAL, useReadIdentity, useWritable } from "./read-model.js";
 
 const TITLE = "Link this Slack account to you?";
@@ -77,7 +78,7 @@ export function SlackLinkConfirmPage() {
   <Notice tone="caution" testId="slack-confirm-warning">{WARNING}</Notice>
   {problem !== undefined && <p role="alert" className="g5-dialog-alert" data-testid="slack-confirm-problem"><VisibleText text={problem} /></p>}
   <div className="g5-actions">
-   <Button variant="primary" busy={busy} data-testid="slack-confirm-yes" onClick={() => { void confirm(link); }}>Link this Slack account</Button>
+   <Button variant="primary" busy={busy} data-testid="slack-confirm-yes" onClick={() => { void confirm(link); }}>{`Connect Slack user ${visibleText(link.slackDisplayName ?? link.slackUserMasked)} to your Rovara account in ${visibleText(link.companyName)}`}</Button>
    <Button disabled={busy} data-testid="slack-confirm-no" onClick={() => { void navigate(GO_ACCOUNT); }}>Not me</Button>
   </div>
  </div>);

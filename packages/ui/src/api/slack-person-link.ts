@@ -85,7 +85,7 @@ export type SlackLinkErrorCode = (typeof SLACK_LINK_ERROR_CODES)[number];
 export const isSlackLinkErrorCode = (value: string): value is SlackLinkErrorCode => (SLACK_LINK_ERROR_CODES as readonly string[]).includes(value);
 
 /** The words for a link that has no token (the page was reloaded after the token was removed from the address), or one that has run out. */
-export const EXPIRED_WORDS = "This link has expired or was already used. Go back to Slack and send Rovara a new message to get a fresh link.";
+export const EXPIRED_WORDS = "This link has expired or was already used. To get a new link, send any message to Rovara in Slack.";
 export const TEMPORARY_WORDS = "Linking didn't go through and nothing changed. Try again, or send Rovara a new message in Slack.";
 export const NOT_AVAILABLE_WORDS = "Linking your Slack account isn't available yet.";
 

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // SLACK-LINK-L1: "You're not in a company yet" tells a person who already uses Rovara with GitHub what to do (a Slack sign-in is a different person until it is connected from
 // Account, Sign-in methods). The words are exact and promise nothing more: no linking from any Slack workspace, no matching by email.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { App } from "../../packages/ui/src/App.js";
+import { SLACK_LINK_NO_COMPANY_WORDS } from "../../packages/ui/src/screens/onboarding/CompanyScreens.js";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -52,6 +54,35 @@ describe("You're not in a company yet (SLACK-LINK-L1)", () => {
   expect(await screen.findByTestId("no-company-create")).toBeTruthy();
   await waitFor(() => expect(m.request.mock.calls.some(([request]) => request.path === "/v1/app/me/sign-in-workspace")).toBe(true));
   expect(screen.queryByTestId("no-company-sign-out")).toBeNull();
+  m.close();
+ });
+});
+
+// G1205-241: a Slack link opened by someone Rovara knows no company for (a separate identity) says so on the link's page, names who can invite them, and offers no sign-in with Slack and no new company.
+describe("a Slack link opened by a person in no company (G1205-241)", () => {
+ const start = (path: string) => {
+  const f = fakeHost(async () => ({ status: 403, body: { error: { code: "NO_COMPANY", message: "You're not in a company yet." } } }));
+  const navigate = vi.fn<(path: string) => void>();
+  f.host.currentPath = () => path;
+  f.host.navigate = navigate;
+  const view = renderUi(h(App, { host: f.host, createRouter: routes => createMemoryRouter(routes, { initialEntries: [path] }) }));
+  return { ...f, navigate, close: () => view.unmount() };
+ };
+ it("says they are not in a company, who can invite them, and offers only Sign out", async () => {
+  const m = start("/app/account/slack/link/" + "T".repeat(32));
+  expect((await screen.findByTestId("slack-link-no-company")).textContent).toContain(SLACK_LINK_NO_COMPANY_WORDS);
+  expect(SLACK_LINK_NO_COMPANY_WORDS).toContain("Ask a company owner or admin to invite you");
+  expect(screen.getAllByRole("button").map(button => button.textContent)).toEqual(["Sign out"]);
+  expect(document.body.textContent ?? "").not.toMatch(/sign in with slack|create your company|environment/iu);
+  expect(m.navigate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId("slack-link-no-company-sign-out"));
+  await waitFor(() => expect(m.host.signOut).toHaveBeenCalledOnce());
+  m.close();
+ });
+ it("every other address still moves to the no-company page", async () => {
+  const m = start("/app/home");
+  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));
+  expect(screen.queryByTestId("slack-link-no-company")).toBeNull();
   m.close();
  });
 });

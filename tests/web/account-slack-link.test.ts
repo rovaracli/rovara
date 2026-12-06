@@ -33,6 +33,7 @@ const NONE = { links: [] };
 const LINKED = { links: [{ linkId: LINK, teamId: TEAM, workspaceName: "Acme Workspace", slackUserMasked: "U0N…XYZ", slackDisplayName: "Nova R", linkedAt: AT }] };
 const pending = (extra: Record<string, unknown> = {}) => ({ workspaceName: "Acme Workspace", slackDisplayName: "Nova R", slackUserMasked: "U0N…XYZ", companyName: "Acme", expiresAt: IN_TEN(), emailMatch: "match", ...extra });
 const refusal = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
+const CONNECT = "Connect Slack user Nova R to your Rovara account in Acme";
 const PENDING_PATH = `/v1/app/me/slack-links/pending/${TOKEN}`;
 
 function mount(path: string, respond: (r: ApiRequest) => ApiResponse | Promise<ApiResponse>, role: "owner" | "admin" | "member" = "member") {
@@ -193,8 +194,9 @@ describe("the confirm page", () => {
    expect(screen.getByTestId("slack-confirm-warning").getAttribute("data-tone")).toBe("caution");
    expect(screen.getByTestId("slack-confirm-warning").getAttribute("role")).toBe("note");
    expect(screen.getByTestId("slack-confirm-warning").textContent).toBe("Only confirm if you just messaged Rovara from that Slack account and it sent you this link. If someone sent you this link, close this page.");
-   expect(screen.getByRole("button", { name: "Link this Slack account" })).toBeTruthy();
+   expect(screen.getByRole("button", { name: CONNECT })).toBeTruthy();
    expect(screen.getByRole("button", { name: "Not me" })).toBeTruthy();
+   expect(document.body.textContent).not.toContain("Environment");
    expect(writes(f)).toHaveLength(0);
    await expectNoAxeViolations(document.body);
   } finally { f.close(); }
@@ -213,10 +215,10 @@ describe("the confirm page", () => {
   const f = mount(`/app/account/slack/link/${TOKEN}`, r => (r.path === PENDING_PATH ? ok(pending({ slackDisplayName: undefined, companyName: "<i>Acme</i>" })) : ok({})));
   try { expect((await screen.findByTestId("slack-confirm-body")).textContent).toContain("Slack user (U0N…XYZ) in Acme Workspace will be linked to Priya in <i>Acme</i>."); } finally { f.close(); }
  });
- it("Link this Slack account posts an empty body once, goes to Account and says what was linked", async () => {
+ it("the confirm button posts an empty body once, goes to Account and says what was linked", async () => {
   const f = open(r => (r.method === "POST" && r.path === `${PENDING_PATH}/confirm` ? ok({ linked: true, workspaceName: "Acme Workspace", slackDisplayName: "Nova R" }) : r.path === "/v1/app/me/slack-links" ? ok(LINKED) : ok({})));
   try {
-   fireEvent.click(await screen.findByRole("button", { name: "Link this Slack account" }));
+   fireEvent.click(await screen.findByRole("button", { name: CONNECT }));
    await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));
    expect(writes(f)).toEqual([expect.objectContaining({ method: "POST", path: `${PENDING_PATH}/confirm`, body: {} })]);
    expect((await screen.findByTestId("slack-link-notice")).textContent).toBe("Slack linked: Nova R in Acme Workspace. Go back to Slack and send your message again.");
@@ -237,12 +239,14 @@ describe("the confirm page", () => {
   const f = mount("/app/account/slack/link", () => ok({}));
   try {
    expect(await words("EXPIRED_OR_USED")).toBe(SLACK_LINK_WORDS.expiredOrUsed);
+   expect(SLACK_LINK_WORDS.expiredOrUsed).toContain("send any message to Rovara in Slack");
+   expect(document.body.textContent).not.toContain("Environment");
    expect(f.request.mock.calls.some(([r]) => r.path.includes("slack-links"))).toBe(false);
   } finally { f.close(); }
  });
  it("a link whose time is up says it has expired", async () => {
   const f = mount(`/app/account/slack/link/${TOKEN}`, r => (r.path === PENDING_PATH ? ok(pending({ expiresAt: new Date(Date.now() - 1000).toISOString() })) : ok({})));
-  try { expect(await words("EXPIRED_OR_USED")).toBe(SLACK_LINK_WORDS.expiredOrUsed); expect(screen.queryByRole("button", { name: "Link this Slack account" })).toBeNull(); } finally { f.close(); }
+  try { expect(await words("EXPIRED_OR_USED")).toBe(SLACK_LINK_WORDS.expiredOrUsed); expect(screen.queryByRole("button", { name: CONNECT })).toBeNull(); } finally { f.close(); }
  });
  const SENTENCES: Record<string, string> = {
   EXPIRED_OR_USED: SLACK_LINK_WORDS.expiredOrUsed, WRONG_COMPANY: SLACK_LINK_WORDS.wrongCompany("Other Co", "Acme"), NO_COMPANY: SLACK_LINK_WORDS.noCompany, LINKED_TO_OTHER: SLACK_LINK_WORDS.linkedToOther,
@@ -252,7 +256,7 @@ describe("the confirm page", () => {
   const f = mount(`/app/account/slack/link/${TOKEN}`, r => (r.path === PENDING_PATH ? refusal(409, code, SENTENCES[code]!) : ok({})));
   try {
    expect(await words(code)).toBe(SENTENCES[code]);
-   expect(screen.queryByRole("button", { name: "Link this Slack account" })).toBeNull();
+   expect(screen.queryByRole("button", { name: CONNECT })).toBeNull();
    fireEvent.click(screen.getByRole("button", { name: "Go to Account" }));
    await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));
    expect(writes(f)).toHaveLength(0);
@@ -265,7 +269,7 @@ describe("the confirm page", () => {
  it("the confirm's own refusal (linked to someone else after the preview) replaces the page with its sentence", async () => {
   const f = open(r => (r.method === "POST" ? refusal(409, "LINKED_TO_OTHER", SENTENCES.LINKED_TO_OTHER!) : ok({})));
   try {
-   fireEvent.click(await screen.findByRole("button", { name: "Link this Slack account" }));
+   fireEvent.click(await screen.findByRole("button", { name: CONNECT }));
    expect(await words("LINKED_TO_OTHER")).toBe(SENTENCES.LINKED_TO_OTHER);
    expect(f.router.state.location.pathname).toBe("/app/account/slack/link");
   } finally { f.close(); }
@@ -274,11 +278,11 @@ describe("the confirm page", () => {
   let fail = true;
   const f = open(r => (r.method === "POST" ? (fail ? refusal(503, "RUNTIME_UNAVAILABLE", "SECRET") : ok({ linked: true, workspaceName: "Acme Workspace" })) : ok({})));
   try {
-   fireEvent.click(await screen.findByRole("button", { name: "Link this Slack account" }));
+   fireEvent.click(await screen.findByRole("button", { name: CONNECT }));
    expect((await screen.findByTestId("slack-confirm-problem")).textContent).toBe("Linking didn't go through and nothing changed. Try again, or send Rovara a new message in Slack.");
    expect(document.body.textContent).not.toContain("SECRET");
    fail = false;
-   fireEvent.click(screen.getByRole("button", { name: "Link this Slack account" }));
+   fireEvent.click(screen.getByRole("button", { name: CONNECT }));
    await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));
   } finally { f.close(); }
  });
