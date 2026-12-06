@@ -567,8 +567,7 @@ const gaveNoVerdict = (item: ReadProofItem): boolean => item.couldntRun !== unde
 /** Why a requirement Code did not count as tested is not proven. "No check covered it" only when no check is linked to it: a linked check that ran, could not run or was already failing is said as that. */
 function notTestedWhy(linked: readonly ReadProofItem[]): string {
  if (linked.length === 0) return "No check covered it.";
- const couldnt = linked.find(item => item.couldntRun !== undefined);
- if (couldnt?.couldntRun !== undefined) return "Its check couldn't run: " + couldnt.couldntRun + ".";
+ if (linked.some(item => item.couldntRun !== undefined)) return "Its check couldn't run.";
  if (linked.some(item => item.alreadyFailing === true)) return "Its check was already failing before this change.";
  return linked.some(item => item.verdict === "pass") ? "Checked, but Rovara's count did not show it proven." : "Rovara's checks did not show it proven.";
 }

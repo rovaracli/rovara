@@ -70,7 +70,8 @@ test("a check that could not run says why, never FAILED, and Add opens the secre
   await expect(checks.nth(0)).not.toContainText("Failed");
   await expect(checks.nth(1)).toContainText("Passed");
   await expect(checks.nth(2)).toContainText("Already failing before this change");
-  await expect(panel.locator("li[data-requirement='2']")).toContainText("Its check couldn't run: needs secret E2E_DUMMY_API_TOKEN.");
+  await expect(panel.getByText("3 checks: 1 passed, 1 couldn't run, 1 already failing")).toBeVisible();
+  await expect(panel.locator("li[data-requirement='2']")).toContainText("Its check couldn't run.");
   await expect(panel.locator("li[data-requirement='2']")).not.toContainText("No check covered it");
   await shot(page, panel, "proof-rail");
   // The full task page's Proof section says the same.
@@ -90,12 +91,16 @@ test("a check that could not run says why, never FAILED, and Add opens the secre
   await expect(page).toHaveURL(/\/app\/projects\/[^/?]+\?tab=environment&secret=E2E_DUMMY_API_TOKEN/u);
   await expect(page.getByTestId("project-secrets-form")).toBeVisible();
   await expect(page.getByTestId("project-secrets-name")).toHaveValue("E2E_DUMMY_API_TOKEN");
+  // Focus lands in the first empty field (the value: the name is already there), and Cancel puts it back on a control that exists.
+  await expect(page.getByTestId("project-secrets-value")).toBeFocused();
   await shot(page, page.getByTestId("project-secrets"), "secrets-form-prefilled");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("project-secrets-add")).toBeFocused();
 });
 
 test("a Blocked task says why in plain words, with one primary button for the next move", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  // The session read of a started task, made to read as Code 1.34 sends a task blocked on a missing project secret.
+  // The session read of a started task, made to read as Code 1.34 sends a task blocked because the change broke a check (a missing secret never blocks a task).
   await page.route(/\/v1\/web\/sessions\/ses_[^/?]+(\?.*)?$/u, async (route) => {
     if (route.request().method() !== "GET") { await route.fallback(); return; }
     const response = await route.fetch();
@@ -104,7 +109,7 @@ test("a Blocked task says why in plain words, with one primary button for the ne
     if (task !== undefined) {
       task["status"] = "RUNNING";
       task["workflow"] = { ...(task["workflow"] as Record<string, unknown> | undefined), stage: "VERIFY", state: "BLOCKED", revision: 9, blockReason: "the checks couldn't run" };
-      task["blocked"] = { reason: "Missing project secret E2E_DUMMY_API_TOKEN", next: "Add it as a project secret, then retry this step.", actions: ["secret.add", "step.retry"], missingSecrets: ["E2E_DUMMY_API_TOKEN"], failedCheck: { name: "npm test", output: "Error: project secret E2E_DUMMY_API_TOKEN is missing" } };
+      task["blocked"] = { reason: 'The change broke the check "npm test".', next: "Retry this step, or change the plan.", actions: ["step.retry", "plan.change"], failedCheck: { name: "npm test", output: "1 failing: parses an empty line" } };
       body.session!.status = "needs_person";
     }
     await route.fulfill({ response, json: body });
@@ -114,13 +119,12 @@ test("a Blocked task says why in plain words, with one primary button for the ne
   await project.startWork(`Blocked reason ${String(Date.now())}`);
   const notice = page.getByTestId("task-ended-notice");
   await expect(notice).toContainText("This task is blocked");
-  await expect(page.getByTestId("task-blocked-reason")).toHaveText("Missing project secret E2E_DUMMY_API_TOKEN");
-  await expect(page.getByTestId("task-blocked-next")).toHaveText("Add it as a project secret, then retry this step.");
-  await expect(page.getByTestId("task-blocked-action").getByRole("button")).toHaveCount(1);
+  await expect(page.getByTestId("task-blocked-reason")).toHaveText('The change broke the check "npm test".');
+  await expect(page.getByTestId("task-blocked-next")).toHaveText("Retry this step, or change the plan.");
+  // Nothing about a secret, and no Add button: a missing secret never blocks a task. (The buttons themselves are the page's own Retry and Close, covered in blocked-reason-1205h.test.ts.)
+  await expect(notice).not.toContainText("secret");
+  await expect(notice.getByRole("button", { name: /^Add / })).toHaveCount(0);
   await shot(page, notice, "blocked-notice");
-  await page.getByRole("button", { name: "Add E2E_DUMMY_API_TOKEN" }).click();
-  await expect(page).toHaveURL(/tab=environment&secret=E2E_DUMMY_API_TOKEN/u);
-  await expect(page.getByTestId("project-secrets-name")).toHaveValue("E2E_DUMMY_API_TOKEN");
 });
 
 test("the Environment repo table stacks at 390 wide: Detail wraps and nothing scrolls sideways", async ({ page }) => {

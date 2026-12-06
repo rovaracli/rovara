@@ -9,7 +9,6 @@ import { Button } from "../../design/Button.js";
 import { useTaskCloseEntry, useTaskRetryEntry } from "./task-slots.js";
 import { taskWords } from "../../text/task-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
-import { addSecretPath } from "./CheckReason.js";
 
 /** What the ending is read from: the task as the page has it (the Work list's row, or the session's own read), which both carry these fields. */
 export interface EndingFacts {
@@ -20,8 +19,8 @@ export interface EndingFacts {
  /** Code API 1.34: why a Blocked task is blocked and what to do next (`blocked` on the task read): Code's own sentences, as sent. */
  blocked?: BlockedWhy | undefined;
 }
-/** The task read's `blocked` member: one plain reason, the next step in words and as action ids, the failed check's name and output tail, and the project secrets that were missing. */
-export interface BlockedWhy { reason?: string | undefined; next?: string | undefined; actions?: readonly string[] | undefined; failedCheck?: { name?: string | undefined; output?: string | undefined } | undefined; missingSecrets?: readonly string[] | undefined }
+/** The task read's `blocked` member: one plain reason, the next step in words and as action ids, and the failed check's name and output tail. A missing secret never blocks a task (it reads "Couldn't run: needs secret NAME" on the check), so no secret is read here. */
+export interface BlockedWhy { reason?: string | undefined; next?: string | undefined; actions?: readonly string[] | undefined; failedCheck?: { name?: string | undefined; output?: string | undefined } | undefined }
 /** A check that failed: its name, and its output summary when Code serves one. */
 export type FailedCheck = { label: string; summary: string | undefined };
 export type TaskEnding = { kind: "failed" | "stopped"; reason: string | undefined; checks?: readonly FailedCheck[]; /** Code's own words for a Blocked task (reason, next step), when it sent them. */ blocked?: BlockedWhy };
@@ -107,33 +106,30 @@ function LimitStopNotice({ stop }: { stop: LimitStop }) {
  </Alert>;
 }
 
-export function TaskEndedNotice({ ending, hasThread, actions, limit, project }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined; project?: string | undefined }) {
+export function TaskEndedNotice({ ending, hasThread, actions, limit }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined }) {
  if (limit !== undefined && ending.kind === "stopped") return <LimitStopNotice stop={limit} />;
- return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} project={project} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
+ return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
 }
 
-/** The one primary action of a Blocked task: the first move Code names that this page can make. Add the project secret opens the secrets form with the name filled in; Retry and Close are the page's own handlers. */
-type BlockedAction = { kind: "secret"; name: string } | { kind: "retry" } | { kind: "close" } | undefined;
-function blockedAction(blocked: BlockedWhy, actions: readonly string[] | undefined, project: string | undefined, canRetry: boolean, canClose: boolean): BlockedAction {
+/** The one primary action of a Blocked task: the first move Code names that this page can make. Retry and Close are the page's own handlers. */
+type BlockedAction = { kind: "retry" } | { kind: "close" } | undefined;
+function blockedAction(blocked: BlockedWhy, actions: readonly string[] | undefined, canRetry: boolean, canClose: boolean): BlockedAction {
  for (const id of blocked.actions ?? []) {
-  const name = blocked.missingSecrets?.[0];
-  if (id === "secret.add" && name !== undefined && project !== undefined) return { kind: "secret", name };
   if (id === "step.retry" && canRetry && actions?.includes("retry") === true) return { kind: "retry" };
   if (id === "task.close" && canClose && actions?.includes("close") === true) return { kind: "close" };
  }
  return undefined;
 }
 
-/** A Blocked task, in Code's own words: why (one sentence), what to do next, one primary button, and the failed check's last output behind a disclosure. */
-function BlockedNotice({ blocked, actions, project }: { blocked: BlockedWhy; actions: readonly string[] | undefined; project: string | undefined }) {
- const retry = useTaskRetryEntry(), close = useTaskCloseEntry(), navigate = useNavigate();
- const action = blockedAction(blocked, actions, project, retry !== undefined, close !== undefined);
+/** A Blocked task (one Code reports as Blocked, with its own reason), in Code's own words: why (one sentence), what to do next, one primary button, and the failed check's last output behind a disclosure. */
+function BlockedNotice({ blocked, actions }: { blocked: BlockedWhy; actions: readonly string[] | undefined }) {
+ const retry = useTaskRetryEntry(), close = useTaskCloseEntry();
+ const action = blockedAction(blocked, actions, retry !== undefined, close !== undefined);
  const output = blocked.failedCheck?.output;
  return <Alert color="orange" role="status" title="This task is blocked" data-testid="task-ended-notice" my="xs">
   <Text size="sm" data-testid="task-blocked-reason"><VisibleText text={blocked.reason ?? ""} /></Text>
   {blocked.next !== undefined && <Text size="sm" mt={4} data-testid="task-blocked-next"><VisibleText text={blocked.next} /></Text>}
   {action !== undefined && <Group mt="xs" data-testid="task-blocked-action">
-   {action.kind === "secret" && <Button variant="primary" onClick={() => { void navigate(addSecretPath(project!, action.name)); }}>{"Add " + action.name}</Button>}
    {action.kind === "retry" && retry !== undefined && <Button variant="primary" disabled={retry.disabled} {...(retry.disabled && retry.why !== undefined ? { lockedReason: retry.why } : {})} onClick={retry.onSelect}>Retry this step</Button>}
    {action.kind === "close" && close !== undefined && <Button variant="primary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
   </Group>}

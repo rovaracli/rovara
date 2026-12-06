@@ -41,7 +41,7 @@ it("shows the result in fixed words with one row per check and its command", () 
  const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent));
  expect(rows).toEqual([
   ["Unit testsCommandpytest -q", "passed (37 tests)"],
-  ["IntegrationCommandpytest tests/integration", "blocked: the check runner failed"],
+  ["IntegrationCommandpytest tests/integration", "Couldn't run: the check runner failed"],
   ["Full test suiteCommandall tests", "pending: the full suite has not finished yet"],
  ]);
  f.close();

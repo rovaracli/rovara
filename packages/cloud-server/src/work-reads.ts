@@ -50,7 +50,7 @@ async function checkReasons(client: RouteContext["client"], session: RouteContex
   for (const row of list(checks?.["rows"], 200).filter(isRecord)) {
     const label = text(row["label"], 300)?.trim(), state = text(row["state"], 40), reason = text(row["reason"], 200)?.replace(COULDNT_RUN_PREFIX, "").trim();
     if (label === undefined || label === "" || found.has(label)) continue;
-    if (state === "unverified") found.set(label, { couldntRun: reason === undefined || reason === "" ? "it did not run" : reason });
+    if (state === "unverified") found.set(label, { couldntRun: reason === undefined || reason === "" ? "no reason was recorded" : reason });
     else if (state === "known_failing") found.set(label, { alreadyFailing: true });
   }
   return found;

@@ -27,7 +27,7 @@ import { PlanView } from "./PlanPanel.js";
 import { DESIGN_KEPT_OLD_MARK } from "./DesignSections.js";
 import { usePlanCommenter, type CommentDocument } from "../plan-comment.js";
 import { sectionsOfDraft } from "./plan-sections.js";
-import { CheckReason, checkBadge } from "../CheckReason.js";
+import { CheckReason, checkBadge, recordedResultsWords } from "../CheckReason.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -127,9 +127,10 @@ function RailRequirements({ requirements, plan, items }: { requirements: ReadPro
 
 function CheckRow({ item, project }: { item: ReadProofItem; project: string | undefined }) {
  const badge = checkBadge({ verdict: item.verdict, ...(item.couldntRun === undefined ? {} : { couldntRun: item.couldntRun }), ...(item.alreadyFailing === true ? { alreadyFailing: true as const } : {}) });
+ const noted = item.couldntRun !== undefined || item.alreadyFailing === true;
  return <List.Item data-check-state={item.couldntRun !== undefined ? "couldnt_run" : item.alreadyFailing === true ? "already_failing" : item.verdict}>
   <Group gap="xs" wrap="wrap"><Text size="sm" component="span"><VisibleText text={item.title} /></Text>
-   <Badge variant="light" color={badge.color}>{badge.label}</Badge>
+   {!noted && <Badge variant="light" color={badge.color}>{badge.label}</Badge>}
    {item.stale && <Text size="xs" c="dimmed" component="span">Out of date</Text>}
    {item.passed !== undefined && item.total !== undefined && <Text size="xs" c="dimmed" component="span">{item.passed} of {item.total} passed</Text>}</Group>
   <CheckReason why={item} project={project} />
@@ -146,7 +147,7 @@ export function RailChecks({ taskId, project }: { taskId: string; project?: stri
  // Code's count of the requirements (the pull request description's) when it sends one; the page's own criteria count only for an older Code.
  const counted = countedRequirements(requirements);
  return <Stack gap="sm">
-  <Text size="sm" fw={600}>{items.length === 1 ? "1 recorded result" : String(items.length) + " recorded results"}</Text>
+  <Text size="sm" fw={600}>{recordedResultsWords(items)}</Text>
   {counted !== undefined ? <Quiet>{requirementsWords(counted)}{checksStillRunning(rows) ? ". Still running" : ""}</Quiet> : total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
   {counted !== undefined && <RailRequirements requirements={counted} plan={plan.data?.requirements ?? []} items={items} />}
   {counted !== undefined && <Text size="xs" c="dimmed">Checks that ran</Text>}

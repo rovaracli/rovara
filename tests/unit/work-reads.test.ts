@@ -258,9 +258,9 @@ describe("the proof index's failing tests (TE-A6) and Code's own access rule", (
       }
     });
 
-    it("an unverified row with no reason says it did not run, and a row of another label is not matched", async () => {
+    it("an unverified row with no reason says none was recorded, and a row of another label is not matched", async () => {
       const body = (await answerWith(async () => ({ checks: { rows: [{ label: "npm test", state: "unverified" }, { label: "something else", state: "unverified", reason: "couldn't run: x" }] } }))).body as { items: Array<Record<string, unknown>> };
-      expect(body.items[0]).toMatchObject({ couldntRun: "it did not run" });
+      expect(body.items[0]).toMatchObject({ couldntRun: "no reason was recorded" });
       expect(body.items.slice(1).every((item) => item["couldntRun"] === undefined)).toBe(true);
     });
   });
