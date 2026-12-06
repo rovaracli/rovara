@@ -251,11 +251,15 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
 
   describe("G1206: a project admin or an org owner may accept, never send back; who accepted and as what is audited", () => {
     /** Code answers `/v1/dev/access` as the person: the company, the role in it and the project grant they signed in with. Everything else is the owner-flow's pretend Code. */
-    const withAccess = (page: Answer) => (call: Call): Answer | undefined => {
+    // Code API 1.39 (#1916) names `findings.accept` on the review block; `older: true` is a Code before it (no `blocked` member), which keeps the owner rule.
+    const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner, a project admin or an org owner, on the task page." };
+    const withAccess = (page: Answer, options: { older?: boolean; tokenRoute?: Answer } = {}) => (call: Call): Answer | undefined => {
       if (call.method === "POST" && call.path === "/v1/dev/access") {
         const role = ROLES[call.who as Role];
         return role === undefined ? undefined : { status: 200, body: { developerId: role.id, displayName: call.who, administrator: false, companyId: role.companyId, companyRole: role.companyRole, projects: [{ name: "payments", access: role.project }], notices: [] } };
       }
+      if (options.older !== true && call.who !== "eve" && call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: { ...blocked, blocked: reviewBlock } } };
+      if (options.tokenRoute !== undefined && call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings`) return options.tokenRoute;
       return coreCode(page)(call);
     };
     const body = { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Accepted: the risk is understood." };
@@ -303,6 +307,29 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       const headers = await w.signIn("mia", 30);
       expect((await w.send("POST", ACCEPT, body, headers)).status).toBe(404);
       expect(w.asked(/review-findings$/u)).toEqual([]);
+    });
+
+    it("an older Code (no `findings.accept` on the block) keeps the owner rule: a project admin and an org owner are not offered Accept and are refused before Code is asked", async () => {
+      for (const who of ["pia", "olu"] as const) {
+        const w = setUp(P.taskId, withAccess(P.accepted, { older: true }), true);
+        const headers = await w.signIn(who, 30);
+        expect(SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session.you, who).not.toHaveProperty("acceptRole");
+        expect(await w.send("POST", ACCEPT, body, headers), who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada, a co-owner, a project admin or an org owner can accept these findings." } } });
+        expect(w.asked(/review-findings$/u), who).toEqual([]);
+      }
+      // The owner's accept on an older Code is unchanged.
+      const w = setUp(P.taskId, withAccess(P.accepted, { older: true }), true);
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
+    });
+
+    it("Cloud allows but Code's own rule refuses: never a silent failure. The page route's 'no such task' is fixed words; the token route's stays Code's own (it may follow a commit, so the press is held), and no audit row is written", async () => {
+      const page = setUp(P.taskId, withAccess(missingTask(P.taskId)), true);
+      expect(await page.send("POST", ACCEPT, body, await page.signIn("pia", 30))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } });
+      expect((await page.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
+      const token = setUp(P.taskId, withAccess(P.accepted, { tokenRoute: missingTask(P.taskId) }), true);
+      const res = await token.send("POST", ACCEPT, body, await token.signIn("pia", 30));
+      expect([res.status, res.body.error?.code]).toEqual([404, "TASK_NOT_FOUND"]);
+      expect((await token.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
     });
 
     it("Send back stays the owner's and a co-owner's: a project admin and an org owner are refused, and Code is not asked", async () => {

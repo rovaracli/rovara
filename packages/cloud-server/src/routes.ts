@@ -210,7 +210,7 @@ async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTa
     // A live People co-owner may answer review findings, retry a blocked step, and (while the task is open) message Rovara or Stop it (Code checks again in the move).
     if ((reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record)) return { coOwner: true };
     // A company owner or a project admin may accept (only) review findings: the page is told which, so it offers Accept and not Send back.
-    const role = reviewChoices(task) === undefined ? undefined : await findingsRoleOf(context, record);
+    const role = reviewChoices(task) === undefined ? undefined : await findingsRoleOf(context, record, task);
     return role === "org_owner" || role === "project_admin" ? { acceptRole: role } : {};
   }
   if (waitingPlan(task) === undefined) return {};
@@ -229,8 +229,10 @@ const ownerOrCoOwner = async (context: RouteContext, record: WorkSession): Promi
  * Code's access check made now (`companyCaller`), never the sign-in's stored copy; a read that fails, or a person of another company, is "none". Code checks the same rule again in its own route.
  */
 type FindingsRole = "task_owner" | "org_owner" | "project_admin";
-async function findingsRoleOf(context: RouteContext, record: WorkSession): Promise<FindingsRole | undefined> {
+async function findingsRoleOf(context: RouteContext, record: WorkSession, task: CodeTask): Promise<FindingsRole | undefined> {
   if (await ownerOrCoOwner(context, record)) return "task_owner";
+  // A Code that takes the wider rule names `findings.accept` on the review block (Code API 1.39, #1916). An older Code keeps the owner rule, so nobody else is offered Accept there.
+  if (!codeTakesWiderAccept(task)) return undefined;
   let who: Awaited<ReturnType<typeof companyCaller>>;
   try { who = await companyCaller(context); } catch (error) {
     if (error instanceof SignInEnded) throw error;
@@ -238,6 +240,13 @@ async function findingsRoleOf(context: RouteContext, record: WorkSession): Promi
   }
   if (refused(who) || (record.companyId !== undefined && record.companyId !== who.companyId)) return undefined;
   return who.companyRole === "owner" ? "org_owner" : isProjectAdministrator(who, record.project) ? "project_admin" : undefined;
+}
+
+/** Whether Code's task read names `findings.accept` among the review block's moves (`blocked.actions`, Code API 1.39): only such a Code lets a project admin or an org owner accept. */
+function codeTakesWiderAccept(task: CodeTask): boolean {
+  const blocked = (task as { blocked?: unknown }).blocked;
+  const actions = typeof blocked === "object" && blocked !== null ? (blocked as { actions?: unknown }).actions : undefined;
+  return Array.isArray(actions) && actions.includes("findings.accept");
 }
 
 /**
@@ -979,7 +988,7 @@ export const ROUTES: Route[] = [
       if (reason === "" || reason.length > 500) return badRequest("Give a reason of up to 500 characters for accepting the findings.");
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to accept right now." } } };
-      const role = await findingsRoleOf(context, found.record);
+      const role = await findingsRoleOf(context, found.record, found.task);
       if (role === undefined) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name}, a co-owner, a project admin or an org owner can accept these findings.` } } };
       if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 0 || typeof input.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(input.candidateDigest)) return badRequest("This page is out of date. Reload to continue.");
       const accept: FindingsAccept = { requestId: input.requestId, expectedRevision: input.expectedRevision as number, candidateDigest: input.candidateDigest, resolutions: choices.findings.map((finding) => ({ findingId: finding.findingId, action: "ACCEPT", note: reason })) };
