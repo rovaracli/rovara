@@ -208,7 +208,7 @@ export const PROOF_FAILURES_SHOWN = 10;
 /** One failing test as Code words it: its check, the test, and the change that likely broke it or "unknown (...)". Plain text only. */
 export interface ReadProofFailure { check: string; test: string; cause: string }
 /** The proof index: its items, and (TE-A6) the failing tests with their likely causes, at most ten, with how many more there are. A Code without the failures sends none. */
-export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements }
+export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements; reviewGates?: ReadReviewGate[] }
 /** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
 export interface ReadProofRequirements { total: number; proven: number; results: ReadRequirementResult[] }
 /** One requirement's result as Code's table words it: `proven`, `passed` (passed its checks, not proven), `failed`, `partly_tested`, `not_tested`. `basis: "file_content"` marks one proven by reading the file. */
@@ -222,6 +222,12 @@ export function readProofRequirements(body: unknown): ReadProofRequirements | un
  const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }) }]; });
  return { total, proven, results };
 }
+/** A review that is not rated to block (Code: no silent weak gate): its role, the model, the rating, and Code's own sentence with what to change. Shown as sent; a row missing a part is left out. */
+export interface ReadReviewGate { role: "code" | "security"; model: string; rating: string; line: string }
+export function readReviewGates(body: unknown): ReadReviewGate[] {
+ const sent = isRecord(body) && Array.isArray(body["reviewGates"]) ? records(body["reviewGates"]) : [];
+ return sent.slice(0, 4).flatMap(row => { const role = row["role"], model = str(row["model"]), rating = str(row["rating"]), line = str(row["line"]); return (role !== "code" && role !== "security") || model === undefined || rating === undefined || line === undefined ? [] : [{ role, model: model.slice(0, 120), rating: rating.slice(0, 20), line: line.slice(0, 300) }]; });
+}
 export function readProofIndex(body: unknown): ReadProofIndex {
  const items = readProof(body), raw = isRecord(body) && Array.isArray(body["failures"]) ? records(body["failures"]) : [];
  const failures = raw.flatMap(row => { const check = str(row["check"]), test = str(row["test"]), cause = str(row["cause"]);return check === undefined || test === undefined || cause === undefined ? [] : [{ check: check.slice(0, 200), test: test.slice(0, 300), cause: cause.slice(0, 500) }]; });
@@ -229,8 +235,8 @@ export function readProofIndex(body: unknown): ReadProofIndex {
  const shown = failures.slice(0, PROOF_FAILURES_SHOWN);
  // What Code did not list, plus anything past the limit here: the rest is always counted, never dropped silently.
  const notListed = (sent !== undefined && Number.isInteger(sent) && sent > 0 ? Math.min(sent, 100_000) : 0) + (failures.length - shown.length);
- const requirements = readProofRequirements(body);
- return { items, failures: shown, failuresNotListed: notListed, ...(requirements === undefined ? {} : { requirements }) };
+ const requirements = readProofRequirements(body), reviewGates = readReviewGates(body);
+ return { items, failures: shown, failuresNotListed: notListed, ...(requirements === undefined ? {} : { requirements }), ...(reviewGates.length === 0 ? {} : { reviewGates }) };
 }
 
 export interface ReadEvent { seq: number; at: string; kind: string; text: string | undefined; taskItemId: string | undefined; attempt: number | undefined }

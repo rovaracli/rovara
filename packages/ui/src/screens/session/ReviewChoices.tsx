@@ -48,6 +48,12 @@ export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findin
  return findings.length === 0 || expectedRevision === undefined || candidateDigest === undefined ? undefined : { findings, expectedRevision, candidateDigest };
 }
 
+/** The moves Code names for a review block (`blocked.actions`, Code 1.39): Accept and Send back are offered only when named. A Code that sends no list (an older one) leaves both as before. */
+export function reviewMoves(task: ReadTask): { accept: boolean; sendBack: boolean; acceptBy: string | undefined } {
+ const ids = task.blocked?.actions, acceptBy = task.blocked?.acceptBy?.trim();
+ return { accept: ids === undefined || ids.includes("findings.accept"), sendBack: ids === undefined || ids.includes("task.send_back"), acceptBy: acceptBy === "" ? undefined : acceptBy };
+}
+
 /**
  * Shown only to the owner (or a co-owner) of a task stopped at review with blocking findings; everyone else, and every other task, sees nothing.
  * `onPage`: the task page draws it at the top, in the same frame as the plan, merge and pull request cards, instead of under "More about this task".
@@ -56,10 +62,10 @@ export function ReviewChoices({ session, task, onPage = false }: { session: Read
  if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
  if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
  const facts = reviewPanelFacts(session, task);
- return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} onPage={onPage} />;
+ return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} {...reviewMoves(task)} onPage={onPage} />;
 }
 
-function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean }) {
+function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage, accept, sendBack, acceptBy }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean; accept: boolean; sendBack: boolean; acceptBy: string | undefined }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const [outOfDate, setOutOfDate] = useState(false);
  const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [done, setDone] = useState<string>();
@@ -95,10 +101,11 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
  const heading = "The reviews found " + (findings.length === 1 ? "1 problem" : String(findings.length) + " problems") + " Rovara couldn't fix by itself";
  const body = <>
   <ul>{findings.map((finding, index) => <li key={index}><span className="rv-muted">{finding.role === "SECURITY" ? "Security review" : "Code review"}{finding.file === undefined ? "" : " · " + finding.file + (finding.line === undefined ? "" : ":" + String(finding.line))}</span> <VisibleText text={finding.text} /></li>)}</ul>
-  <TextArea label="Your note" hint="For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
+  {acceptBy !== undefined && <p style={{ color: "var(--rv-text-muted)" }} data-testid="review-accept-by">Who can accept: <VisibleText text={acceptBy} /></p>}
+  <TextArea label="Your note" hint={sendBack && accept ? "For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." : accept ? "Why these are fine to ship (required)." : "What the coding agent should do (optional)."} value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
   {outOfDate ? <p role="alert">This page is out of date. Reload to continue. <a href={"/s/" + encodeURIComponent(sessionId)}>Reload</a></p> : <div className="rv-actions">
-   <Button busy={busy === "send"} disabled={action.locked || busy !== undefined} onClick={() => { void run("send"); }}>Send back to coding</Button>
-   <Button busy={busy === "accept"} disabled={action.locked || busy !== undefined || note.trim() === "" || note.trim().length > 500} onClick={() => { void run("accept"); }}>{security ? "Accept, including the security finding, and open the pull request" : "Accept and open the pull request"}</Button>
+   {sendBack && <Button busy={busy === "send"} disabled={action.locked || busy !== undefined} onClick={() => { void run("send"); }}>Send back to coding</Button>}
+   {accept && <Button busy={busy === "accept"} disabled={action.locked || busy !== undefined || note.trim() === "" || note.trim().length > 500} onClick={() => { void run("accept"); }}>{security ? "Accept, including the security finding, and open the pull request" : "Accept and open the pull request"}</Button>}
   </div>}
   <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId)} check={() => query.invalidateQueries({ queryKey: ["session", sessionId] })} />
   {error && <p role="alert"><VisibleText text={error} /></p>}{done && <p role="status"><VisibleText text={done} /></p>}
