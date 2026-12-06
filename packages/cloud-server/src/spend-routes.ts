@@ -1,6 +1,8 @@
 // Company Spending uses the gateway's enforced month, with the existing read-only meter permission.
 // The company and role come only from Code's fresh access check; browser selectors are refused.
+import { monthlyForecast } from "@agentx/contracts";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
+import { sendMonthlyAlerts } from "./monthly-alerts.js";
 import { ensureCompanySettings } from "./company-store.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 const failure = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
@@ -22,6 +24,9 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
   if (totals === undefined) return { status: 200, body: { month, empty: true } };
   if (![totals.spentMicros, totals.reservedMicros, totals.committed].every(whole) || (totals.provisionalMicros !== undefined && !whole(totals.provisionalMicros))) return unavailable();
   const limit = settings.settings.budgets.companyMonthlyUsdMicros;
+  // The 80% and 100% alerts (once per month each) and the forecast, from the same read: the rule is Code's (monthly-limit-alerts.ts).
+  await sendMonthlyAlerts({ store: backend.store, audit: context.audit, companyId: who.companyId, month, usedMicros: totals.committed, limitMicros: limit, now: context.now, ...(backend.log === undefined ? {} : { log: backend.log }) });
+  const forecast = monthlyForecast({ spentMicros: totals.spentMicros, now: context.now(), ...(limit === null ? {} : { limitMicros: limit }) });
   // Meter-to-display mapping (dynamo-meter #close): spent includes estimatedMicros
   // settlements; estimatedMicros is a subset, not an extra charge or a confirmed total.
   // Provisional cut-offs remain in reservedMicros, not spentMicros. "Not yet confirmed"
@@ -31,6 +36,11 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
    month, spentThisMonthUsd: totals.spentMicros / 1_000_000, heldUsd: totals.reservedMicros / 1_000_000,
    ...(limit === null ? {} : { limitUsd: limit / 1_000_000, remainingUsd: (limit - totals.committed) / 1_000_000 }),
    ...(totals.provisionalMicros === undefined ? {} : { provisionalMicros: totals.provisionalMicros }),
+   // Where the month is heading at this pace (decision 6): the page shows the projected total and, when the limit would be reached first, the day. `runsOutOn` is the field the page already reads.
+   ...(forecast === undefined ? {} : {
+    monthlyForecast: { projectedUsd: forecast.projectedMicros / 1_000_000, dailyRateUsd: forecast.dailyRateMicros / 1_000_000, daysLeft: forecast.daysLeft, ...(forecast.runsOutOn === undefined ? {} : { runsOutOn: forecast.runsOutOn }) },
+    ...(forecast.runsOutOn === undefined ? {} : { runsOutOn: forecast.runsOutOn }),
+   }),
   } };
  } catch { return unavailable(); }
 }
@@ -53,6 +63,8 @@ async function budgetStatus(context: RouteContext): Promise<RouteAnswer> {
   if (context.now().toISOString().slice(0, 7) !== month) return unavailable();
   const limit = settings.settings.budgets.companyMonthlyUsdMicros;
   if (totals !== undefined && !whole(totals.committed)) return unavailable();
+  // Any member's work list asks this, so the alerts do not wait for an owner or admin to open the spending page. Best effort and answered after the yes or no is known.
+  if (totals !== undefined) await sendMonthlyAlerts({ store: backend.store, audit: context.audit, companyId: who.companyId, month, usedMicros: totals.committed, limitMicros: limit, now: context.now, ...(backend.log === undefined ? {} : { log: backend.log }) });
   return { status: 200, body: { month, usedUp: limit !== null && (totals?.committed ?? 0) >= limit } };
  } catch { return unavailable(); }
 }

@@ -1,0 +1,60 @@
+// The company's default task limit (owner decisions 2026-12-06, "task ceiling"), on Spending limits. Every task starts with a flat limit: the project's own, else this default, else $10. "Keep going" adds half of it
+// (at least $5); the task's owner may take a task to twice the limit, a company owner or admin beyond. Company owners change the default; an admin sees it. The server decides who may and applies the company's rules.
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { TASK_LIMIT_PATH, parseTaskLimit, readTaskLimit, type TaskLimitRead } from "../../../api/admin-task-limit.js";
+import { createApiClient } from "../../../api/client.js";
+import { ApiError } from "../../../api/errors.js";
+import { useAppHost } from "../../../host.js";
+import { Button } from "../../../design/Button.js";
+import { Money } from "../../../design/Money.js";
+import { TextField } from "../../../design/TextField.js";
+import { VisibleText } from "../../../design/VisibleText.js";
+import { ReadSection, useAdminRead } from "../models/read.js";
+import { AdminSection } from "../parts.js";
+
+const reader = { parse: readTaskLimit };
+export const TASK_LIMIT_WORDS = Object.freeze({
+ title: "Default task limit",
+ about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner can take it up to twice the limit; past that only a company owner or admin can.",
+ ownerOnly: "Only a company owner can change the default.",
+ bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. Leave it empty to use $10.",
+ saved: "Saved. The new default applies to tasks that start from now on.",
+ stopLow: "The hard stop per task is below twice this limit, so a raise someone approves with Keep going would be refused by the model gateway. Raise or clear the hard stop first.",
+});
+const W = TASK_LIMIT_WORDS;
+
+export function TaskLimitSection() {
+ const read = useAdminRead("task-limit", TASK_LIMIT_PATH, reader, { stable: true });
+ return <ReadSection read={read} label="Default task limit">{limit => <Editor limit={limit} reload={() => { void read.refetch(); }} />}</ReadSection>;
+}
+
+function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void }) {
+ const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), query = useQueryClient();
+ const [amount, setAmount] = useState(limit.defaultUsd === null ? "" : String(limit.defaultUsd)), [busy, setBusy] = useState(false), [notice, setNotice] = useState<{ ok: boolean; text: string }>();
+ const asked = parseTaskLimit(amount);
+ async function save() {
+  if (asked === undefined) return;
+  setBusy(true); setNotice(undefined);
+  try {
+   await api.sendAnswer("PUT", TASK_LIMIT_PATH, { expectedVersion: limit.version, defaultUsd: asked }, { parse: answer => answer }, { retry: "never" });
+   setNotice({ ok: true, text: W.saved });
+   await query.invalidateQueries({ queryKey: ["admin", "lane-c", "task-limit"] }); reload();
+  } catch (error) { setNotice({ ok: false, text: error instanceof ApiError ? error.message : "Couldn't save that. Try again." }); } finally { setBusy(false); }
+ }
+ return <AdminSection title={W.title} note={W.about}>
+  {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid="task-limit-notice"><VisibleText text={notice.text} /></p>}
+  <ul data-testid="task-limit-facts">
+   <li data-testid="task-limit-ceiling">A task starts with <Money usd={limit.ceilingUsd} />{limit.defaultUsd === null ? " (nothing saved, so the $10 default applies)" : ""}.</li>
+   <li data-testid="task-limit-step">Keep going adds <Money usd={limit.keepGoingStepUsd} />; the task's owner can go up to <Money usd={limit.ownerUpToUsd} />.</li>
+   <li data-testid="task-limit-hard-stop">Hard stop per task on the model gateway: {limit.hardStopUsd === null ? "none" : <Money usd={limit.hardStopUsd} />}.</li>
+  </ul>
+  {!limit.hardStopHoldsRaises && <p role="alert" data-testid="task-limit-stop-low"><VisibleText text={W.stopLow} /></p>}
+  {limit.canChange
+   ? <form aria-label="Change the default task limit" onSubmit={event => { event.preventDefault(); void save(); }}>
+    <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : {})} />
+    <Button variant="primary" busy={busy} disabled={asked === undefined || asked === limit.defaultUsd} onClick={() => { void save(); }}>Save</Button>
+   </form>
+   : <p className="rv-muted" data-testid="task-limit-owner-only">{W.ownerOnly}</p>}
+ </AdminSection>;
+}

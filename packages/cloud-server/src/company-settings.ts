@@ -7,7 +7,7 @@
 // Everything here is total over untrusted data: `validateCompanySettings` reads a request body or a stored row and either returns the
 // whole document or one fixed problem (never the input, never a partial document). `loosens` is conservative: a change counts as
 // loosening unless every part of it is the same or provably stricter.
-import { DEFAULT_ORG_MONTHLY_BUDGET_USD } from "@agentx/contracts";
+import { DEFAULT_ORG_MONTHLY_BUDGET_USD, KEEP_GOING_OWNER_MULTIPLE, taskCeilingUsd } from "@agentx/contracts";
 import { answerFor, type CompanyRules, type DecisionRule } from "./policy-hook.js";
 
 export const COMPANY_SETTINGS_LIMITS = Object.freeze({
@@ -41,6 +41,12 @@ export interface CompanyBudgets {
    * learning spend counts in). Raising it is loosening.
    */
   learningMonthlyUsdMicros: number;
+  /**
+   * The company's DEFAULT task limit (owner decisions 2026-12-06, "task ceiling"), in micro-dollars: what a task of a project that sets none starts with. Absent or null: Code's bootstrap ($10).
+   * Only a company owner changes it (Code's `company.task_limit_default`). It is NOT `taskUsdMicros`: that is the gateway's hard stop per task (the safety net), which refuses a call over it whatever
+   * a person allowed, so it has to stay at or above what "Keep going" may add (`taskStopHoldsRaises`). Kept apart so a raise a person approved is never stopped by the gateway again.
+   */
+  taskDefaultUsdMicros?: number | null;
 }
 /** DEC 226: $20 a month, in micro-dollars (the gateway's LEARNING_DEFAULT_MONTH_MICROS; a contract test holds the two together). */
 export const LEARNING_DEFAULT_MONTHLY_USD_MICROS = 20_000_000;
@@ -236,7 +242,8 @@ export function validateCompanySettings(value: unknown): SettingsCheck {
   const budgetFields = ["companyMonthlyUsdMicros", "memberMonthlyUsdMicros", "projectMonthlyUsdMicros", "taskUsdMicros"] as const;
   // The learning cap is the one optional budget field: a stored row or a client from before it existed reads as the default, held under
   // the company monthly cap (never above it), so an older document can never carry more than a new one could.
-  if (!plainObject(budgets) || !keysAre(budgets, [...budgetFields, "learningMonthlyUsdMicros"], budgetFields) || budgetFields.some((name) => !usdOrNull(budgets[name]))) {
+  if (!plainObject(budgets) || !keysAre(budgets, [...budgetFields, "learningMonthlyUsdMicros", "taskDefaultUsdMicros"], budgetFields) || budgetFields.some((name) => !usdOrNull(budgets[name]))
+    || (Object.hasOwn(budgets, "taskDefaultUsdMicros") && !usdOrNull(budgets["taskDefaultUsdMicros"]))) {
     return problem("budgets: each of companyMonthlyUsdMicros, memberMonthlyUsdMicros, projectMonthlyUsdMicros, taskUsdMicros is micro-dollars or null");
   }
   const companyCap = budgets["companyMonthlyUsdMicros"] as number | null;
@@ -251,7 +258,7 @@ export function validateCompanySettings(value: unknown): SettingsCheck {
     settings: {
       featureGates: { ...(gates as Record<string, boolean>) }, websiteCeiling, instructions, evalBudgetUsdMicros: evalBudget,
       start: { allow: start["allow"], maxEstimateUsdMicros: start["maxEstimateUsdMicros"] }, decisions, locks: { ...(locks as Record<string, LockValue>) },
-      budgets: { ...Object.fromEntries(budgetFields.map((name) => [name, budgets[name]])), learningMonthlyUsdMicros: learning } as unknown as CompanyBudgets,
+      budgets: { ...Object.fromEntries(budgetFields.map((name) => [name, budgets[name]])), learningMonthlyUsdMicros: learning, ...(budgets["taskDefaultUsdMicros"] === undefined ? {} : { taskDefaultUsdMicros: budgets["taskDefaultUsdMicros"] }) } as unknown as CompanyBudgets,
     },
   };
 }
@@ -292,7 +299,10 @@ export function loosens(current: CompanySettings, next: CompanySettings): boolea
   if (next.decisions.some((rule) => !before.has(canonical(rule)) && governsSettings(rule.what))) return true;
   if (canonical(next.locks) !== canonical(current.locks)) return true;
   const caps = ["companyMonthlyUsdMicros", "memberMonthlyUsdMicros", "projectMonthlyUsdMicros", "taskUsdMicros", "learningMonthlyUsdMicros"] as const;
-  return caps.some((name) => !capNotLooser(next.budgets[name], current.budgets[name]));
+  if (caps.some((name) => !capNotLooser(next.budgets[name], current.budgets[name]))) return true;
+  // The default task limit is not in this list on purpose: a company owner changes it alone (owner decisions 2026-12-06), and what it can do is bounded by the hard stop per task above, which a second admin still guards
+  // (a default needs a hard stop of at least twice itself: `taskStopHoldsRaises`).
+  return false;
 }
 
 /**
@@ -331,3 +341,19 @@ export function settingsDecision(current: CompanySettings, loosening: boolean, s
   if (minApprovers > 2) return { allow: false };
   return { allow: true, secondPerson: answer["secondPerson"] === true || minApprovers === 2 };
 }
+
+/** The company's default task limit as the settings hold it: micro-dollars, or null when none is saved (Code's bootstrap then stands). */
+export const taskDefaultMicrosOf = (budgets: Pick<CompanyBudgets, "taskDefaultUsdMicros">): number | null => budgets.taskDefaultUsdMicros ?? null;
+/** The limit a task of a project that sets none starts with, in dollars: the company's default, else the bootstrap (Code's `taskCeilingUsd`, the one rule). */
+export const companyCeilingUsd = (budgets: Pick<CompanyBudgets, "taskDefaultUsdMicros">): number => {
+  const micros = taskDefaultMicrosOf(budgets);
+  return taskCeilingUsd({ companyUsd: micros === null ? null : micros / 1_000_000 });
+};
+/** The most a task's own owner may take it to (twice its ceiling, Code's `KEEP_GOING_OWNER_MULTIPLE`), in micro-dollars. */
+export const ownerRaiseMicros = (ceilingUsd: number): number => Math.round(ceilingUsd * KEEP_GOING_OWNER_MULTIPLE * 1_000_000);
+/**
+ * Whether the gateway's hard stop per task (`taskUsdMicros`) leaves room for what the task's owner may approve with "Keep going" (twice the ceiling). The gateway refuses a call over its stop whatever a person allowed, so a stop below that
+ * would turn an approved raise into a second dead end. No stop (null) always holds. Beyond twice the ceiling only a company owner or admin raises, and a stop they set on purpose is theirs to keep.
+ */
+export const taskStopHoldsRaises = (budgets: Pick<CompanyBudgets, "taskUsdMicros" | "taskDefaultUsdMicros">): boolean =>
+  budgets.taskUsdMicros === null || budgets.taskUsdMicros >= ownerRaiseMicros(companyCeilingUsd(budgets));

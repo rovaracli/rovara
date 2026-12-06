@@ -255,7 +255,8 @@ describe("recording a Cloud action", () => {
       "agent_ai.bedrock.checked", "agent_ai.bedrock.connected", "agent_ai.bedrock.recovered", "agent_ai.bedrock.removed", "agent_ai.bedrock.rotated",
       "agent_ai.endpoint.connected", "agent_ai.endpoint.removed", "agent_ai.endpoint.rotated",
       "agent_ai.source.changed",
-      "company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.signin_client.changed",
+      // "company.budget.alert" and "company.task_limit.changed" were added on purpose (owner decisions 2026-12-06, cost controls): the monthly 80% / 100% warnings and a change of a task limit.
+      "company.budget.alert", "company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.signin_client.changed", "company.task_limit.changed",
       "hook.decide.answered", "hook.decide.unanswered", "hook.start.answered", "hook.start.unanswered", "hook.values.answered", "hook.values.unanswered",
       "install.rovara_ai.changed",
       "learning_ai.key.connected", "learning_ai.key.removed", "learning_ai.key.rotated", "learning_ai.vertex.connected", "learning_ai.vertex.removed", "learning_ai.vertex.rotated",

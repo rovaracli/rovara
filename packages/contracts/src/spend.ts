@@ -8,14 +8,10 @@ import { DEFAULT_MEMBER_MONTHLY_BUDGET_USD, DEFAULT_ORG_MONTHLY_BUDGET_USD } fro
 import type { ChainId } from "./chains.js";
 import type { OrgId } from "./org.js";
 
-/** A run's limit is its estimate's high end times this. */
-export const RUN_LIMIT_MULTIPLIER = 2;
 /** A run limit above this needs the project's lead to approve. */
 export const LEAD_APPROVAL_THRESHOLD_USD = 10;
 /** A run limit above this needs an org admin to approve. */
 export const ADMIN_APPROVAL_THRESHOLD_USD = 100;
-/** The share of a budget at which people are warned. */
-export const BUDGET_WARNING_RATIO = 0.8;
 /** The most a single run may be limited to, whoever approves it. */
 export const MAX_RUN_LIMIT_USD = 1000;
 
@@ -93,9 +89,6 @@ export const heldPlanStartKey = (orgId: string, taskId: string): { pk: string; s
 export const runLimitAskedKey = (orgId: string, taskId: string): { pk: string; sk: string } => ({ pk: `RUN_LIMIT_ASKED#${orgId}`, sk: taskId });
 /** How long after one new ask the owner may make the next. */
 export const RUN_LIMIT_ASK_COOLDOWN_MS = 10 * 60_000;
-
-/** The limit on a workflow task's planning phase, before a plan is approved. */
-export const DEFAULT_PLANNING_LIMIT_USD = { QUICK: 2, FULL: 6 } as const;
 
 /** A member's monthly allowance for test runs of draft agents, and the most one test run may spend. */
 export const TESTING_ALLOWANCE_USD = 10;
@@ -177,11 +170,7 @@ export const FINALIZE_DELAY_MS = 120_000;
 export const KEY_EXPIRY_GRACE_MS = 600_000;
 /** A finalized key keeps settling this long, for a request that outlived the block. */
 export const FINALIZED_SETTLE_WINDOW_MS = 24 * 60 * 60 * 1000;
-/** The share of a budget at which each alert is written (`budgetAlertKey` level). */
-export const BUDGET_ALERT_LEVELS = [
-  { level: "80", ratio: BUDGET_WARNING_RATIO },
-  { level: "100", ratio: 1 },
-] as const;
+// The share of the month's limit at which each alert is written (80% and 100%) is Code's `MONTHLY_ALERT_LEVELS` (monthly-limit-alerts.ts); a task's limit is Code's task ceiling (task-ceiling.ts).
 
 /** The counters beside the scopes' own: what a model source, a model and a ChatGPT plan used, and an agent's spend by where the run came from. None has a limit. */
 export const sourceCounter = (sourceId: string): string => `SOURCE#${sourceId}`;
@@ -203,15 +192,12 @@ export function spendOriginKind(origin: string): SpendOriginKind {
 
 // ---- project AI settings and the org's spend policy (Task 28)
 
-export const PLANNING_LIMIT_MIN_USD = 0.5;
-export const PLANNING_LIMIT_MAX_USD = 50;
 /** The largest monthly amount a setting may carry; the model proxy's protocol refuses more. */
 export const MAX_SPEND_SETTING_USD = 1_000_000;
 
 const Amount = z.number().finite().min(0).max(MAX_SPEND_SETTING_USD);
-const PlanningLimit = z.number().finite().min(PLANNING_LIMIT_MIN_USD).max(PLANNING_LIMIT_MAX_USD);
 
-/** A project's AI settings: its own monthly budget, whether it pays for its tasks, the model sources it prefers and its planning limits. */
+/** A project's AI settings: its own monthly budget, whether it pays for its tasks and the model sources it prefers. */
 export const ProjectAiSettingsSchema = z.object({
   /** Preserved by ordinary settings changes; only a separately reviewed writer may change it. */
   taskStopPolicy: TaskStopProjectPolicySchema.optional(),
@@ -221,7 +207,6 @@ export const ProjectAiSettingsSchema = z.object({
   sourceOrder: z.array(ModelSourceIdSchema).max(20).superRefine((order, context) => {
     if (new Set(order).size !== order.length) context.addIssue({ code: "custom", message: "must not repeat a source" });
   }).optional(),
-  planningLimitUsd: z.object({ QUICK: PlanningLimit.optional(), FULL: PlanningLimit.optional() }).strict().optional(),
   /**
    * Owner decision 3 (option E): when the project pays, the most a run limit may be for the member who approves the plan to accept it themselves. Above it a
    * `run_limit` request goes to the project's maintainers. Absent: the org's lead threshold. Never more than the org's admin threshold (saving more is refused, and an older
@@ -240,7 +225,6 @@ export const defaultProjectAiSettings = (): ProjectAiSettings => ({ projectPays:
 export const SpendPolicyFieldsSchema = z.object({
   leadApprovalThresholdUsd: Amount,
   adminApprovalThresholdUsd: Amount,
-  runLimitMultiplier: z.number().finite().min(1).max(5),
   testingAllowanceUsd: Amount,
   perTestCapUsd: Amount,
   /** The most one person's agent budgets may total in a month, counted across every agent they own. */
@@ -264,7 +248,6 @@ export const memberAcceptRunLimitUsd = (settings: { memberAcceptRunLimitUpToUsd?
 export const defaultSpendPolicy = (): SpendPolicy => ({
   leadApprovalThresholdUsd: LEAD_APPROVAL_THRESHOLD_USD,
   adminApprovalThresholdUsd: ADMIN_APPROVAL_THRESHOLD_USD,
-  runLimitMultiplier: RUN_LIMIT_MULTIPLIER,
   testingAllowanceUsd: TESTING_ALLOWANCE_USD,
   perTestCapUsd: PER_TEST_CAP_USD,
   ownerAgentBudgetCapUsd: DEFAULT_OWNER_AGENT_BUDGET_CAP_USD,
@@ -362,11 +345,6 @@ export interface SpendRequestRecord {
   dueAt?: string;
   /** Why an EXPIRED request ended before its time: the task went on without it, the task closed, the person its change names left, the agent came to count for another owner than the one the change was summed for, or everyone who could decide it left. */
   endedBecause?: "continued" | "task_closed" | "target_left" | "owner_moved" | "approver_left" | "figures_changed" | "spending_rules_changed";
-}
-
-/** What a paused run asks for by default: half its limit again, rounded up to whole dollars, and never less than $5. */
-export function suggestedTopUpUsd(limitUsd: number): number {
-  return Math.max(5, Math.ceil(limitUsd * 0.5));
 }
 
 // ---- monthly requests (Task 33)

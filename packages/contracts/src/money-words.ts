@@ -37,7 +37,16 @@ export const planNeedsAdminWords = (showMoney: boolean): string => (showMoney ? 
 export const WHO_APPROVES_LABEL = "Who approves";
 export const WHO_APPROVES_ADMIN_VALUE = "A company owner or admin";
 
-/** The card a task waits on when its planning used what it was allowed before its plan was approved (Code `PLANNING_MORE_TITLE`, `planningMoreQuestion`). */
+/**
+ * The card a task waits on when it reached its limit (owner decision 2026-12-06, Code PR 1923 `KEEP_GOING_TITLE`, `keepGoingQuestion`): the question names the amount for a person who may see money, and only says more is asked for to anyone else.
+ * Its buttons are Keep going (adds that amount) and Close task.
+ */
+export const KEEP_GOING_TITLE = "Keep going?";
+export const KEEP_GOING_LABEL = "Keep going";
+export const keepGoingQuestion = (moreUsd?: number): string => (moreUsd === undefined ? KEEP_GOING_TITLE + " This task reached its limit." : KEEP_GOING_TITLE + " This task reached its limit. Add $" + moreUsd.toFixed(2) + " more?");
+/** The line for a person who may not answer the card because the amount takes the task past twice its limit: a company owner or admin must. */
+export const KEEP_GOING_NEEDS_ADMIN_WORDS = "This would take the task past twice its limit, so only a company owner or admin can allow it. Ask one of them, or close the task.";
+/** What an older Code (before Code PR 1923) says for a task whose planning used what it was allowed: the same decision under its old title. Read only, so a card from an older Code still draws; new Code never sends it. */
 export const PLANNING_MORE_TITLE = "Planning needs more than expected";
 export const planningMoreQuestion = (moreUsd?: number): string => PLANNING_MORE_TITLE + ": allow " + (moreUsd === undefined ? "more" : "up to $" + moreUsd.toFixed(2) + " more") + "?";
 /** The planning card's two buttons (Code `DECISION_LABELS.allowMore` and `closeTask`): Approve adds one planning allowance and goes on; the reject ends the task. */

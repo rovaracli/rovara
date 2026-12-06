@@ -16,9 +16,10 @@
 // invite and never logs it. An older Code answers no `invite`: the link then carries Cloud's own token, as before, and the join relies on
 // Code's email check alone. An `invite` that doesn't read is never used: the pre-approval is withdrawn and the admin told.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { MAX_RUN_LIMIT_USD, TASK_CEILING_BOOTSTRAP_USD, ceilingChangeDetails, keepGoingMoreUsd } from "@agentx/contracts";
 import { CodeError } from "./code-client.js";
 import { COMPANY_NAME_FALLBACK, companyCaller, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
-import { canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, validateCompanySettings } from "./company-settings.js";
+import { type CompanySettings, canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, companyCeilingUsd, ownerRaiseMicros, taskDefaultMicrosOf, taskStopHoldsRaises, validateCompanySettings } from "./company-settings.js";
 import {
   CompanyStoreConflict, INVITE_DAYS, OPEN_INVITES_MAX, PENDING_CHANGE_DAYS, companySettings,
   type CompanyStore, type InviteRecord, type PendingSettingsChange,
@@ -55,6 +56,8 @@ const WORDS = Object.freeze({
   pendingExists: refusal(409, "CONFLICT", "Another settings change is waiting for approval. Approve or withdraw it first."),
   unreadable: refusal(503, "RUNTIME_UNAVAILABLE", "The company settings couldn't be read. Ask an installation administrator to check them."),
   noChange: refusal(404, "NOT_FOUND", "That change isn't waiting any more."),
+  defaultOwnerOnly: refusal(403, "FORBIDDEN", "Only a company owner can change the company's default task limit."),
+  stopBelowRaise: refusal(409, "CONFLICT", "The hard stop per task is below twice the default task limit, so a raise someone approves with Keep going would be refused. Raise or clear the hard stop first."),
   noInvite: refusal(404, "NOT_FOUND", "That invite doesn't exist."),
   unusable: refusal(404, "NOT_FOUND", "This invite can't be used. Ask your company admin for a new one."),
   tooMany: refusal(409, "CONFLICT", "Your company has too many open invites. Withdraw some first."),
@@ -146,6 +149,10 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
   if (current === undefined) return WORDS.unreadable;
   // The gateway refuses every AI call of a company with no monthly limit, so "no limit" is not a choice: a limit that is set can be changed or raised, never removed.
   if (next.budgets.companyMonthlyUsdMicros === null && current.settings.budgets.companyMonthlyUsdMicros !== null) return LIMIT_REQUIRED;
+  // The company's default task limit is a company owner's alone (Code's `company.task_limit_default`); an admin may change every other budget as before.
+  if (taskDefaultMicrosOf(next.budgets) !== taskDefaultMicrosOf(current.settings.budgets) && who.companyRole !== "owner") return WORDS.defaultOwnerOnly;
+  // With a default saved, the gateway's hard stop must leave room for the raises that default allows (the stop is only ever the safety net).
+  if (next.budgets.taskDefaultUsdMicros != null && !taskStopHoldsRaises(next.budgets)) return WORDS.stopBelowRaise;
   const loosening = loosens(current.settings, next);
   // The company's current rules decide: a second admin approves (the proposer need not be a decider) or this admin decides now.
   const required = settingsDecision(current.settings, loosening, "requirement", who.developerId);
@@ -183,6 +190,60 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
   const gate = gateChange(current.settings, next);
   await audited(context, who, canonical(next.budgets) === canonical(current.settings.budgets) ? "company.rules.changed" : "company.budget.changed", gate === undefined ? undefined : `feature_gate:${gate.gate}`, auditDetail(gate, alone));
   return ok({ companyId: who.companyId, version, settings: next });
+}
+
+// ---- The company's default task limit (owner decisions 2026-12-06, "task ceiling") ----
+//
+//   GET /org/task-limit                                 a company owner or admin reads it: the default, the limit a task starts with, what "Keep going" adds, and whether the gateway's hard stop leaves room for it
+//   PUT /org/task-limit {expectedVersion, defaultUsd}   a company owner alone (Code's `company.task_limit_default`); `defaultUsd` null removes it (Code's $10 bootstrap stands)
+// It is one field of the company's settings (`budgets.taskDefaultUsdMicros`), saved by the same decision as PUT /org/settings (the company's loosening rules, a second admin where they say so, the settings version), so there is one
+// way to change it. A saved change is audited as `company.task_limit.changed` with the figure before and after (Code's `ceilingChangeDetails`).
+
+function taskLimitView(who: Caller, current: { version: number; settings: CompanySettings }) {
+  const budgets = current.settings.budgets, ceilingUsd = companyCeilingUsd(budgets), defaultMicros = taskDefaultMicrosOf(budgets);
+  return {
+    companyId: who.companyId, version: current.version, canChange: who.companyRole === "owner", defaultUsd: defaultMicros === null ? null : defaultMicros / 1_000_000, ceilingUsd, bootstrapUsd: TASK_CEILING_BOOTSTRAP_USD,
+    keepGoingStepUsd: keepGoingMoreUsd(ceilingUsd), ownerUpToUsd: ownerRaiseMicros(ceilingUsd) / 1_000_000,
+    hardStopUsd: budgets.taskUsdMicros === null ? null : budgets.taskUsdMicros / 1_000_000, hardStopHoldsRaises: taskStopHoldsRaises(budgets),
+  };
+}
+
+async function readTaskLimit(context: RouteContext): Promise<RouteAnswer> {
+  const who = await admin(context);
+  if ("status" in who) return who;
+  const current = await companySettings(who.backend.store, who.companyId);
+  if (current === undefined) return WORDS.unreadable;
+  return ok(taskLimitView(who, current));
+}
+
+const TASK_LIMIT_INVALID = bad(`Send { expectedVersion, defaultUsd }: an amount in dollars above 0 and up to ${String(MAX_RUN_LIMIT_USD)} with at most two decimals, or null.`);
+async function changeTaskLimit(context: RouteContext): Promise<RouteAnswer> {
+  const who = await admin(context);
+  if ("status" in who) return who;
+  // The role first: an admin learns nothing more, and nothing is read or written.
+  if (who.companyRole !== "owner") return WORDS.defaultOwnerOnly;
+  const body = context.body;
+  if (tooLarge(body)) return WORDS.tooLarge;
+  if (!plainObject(body) || !keysAre(body, ["expectedVersion", "defaultUsd"]) || typeof body["expectedVersion"] !== "number" || !Number.isSafeInteger(body["expectedVersion"]) || body["expectedVersion"] < 0) return TASK_LIMIT_INVALID;
+  const asked = body["defaultUsd"];
+  const cents = typeof asked === "number" ? Math.round(asked * 100) : undefined;
+  if (asked !== null && (typeof asked !== "number" || cents === undefined || !Number.isFinite(asked) || Math.abs(cents - asked * 100) > 1e-6 || cents <= 0 || cents > MAX_RUN_LIMIT_USD * 100)) return TASK_LIMIT_INVALID;
+  const current = await companySettings(who.backend.store, who.companyId);
+  if (current === undefined) return WORDS.unreadable;
+  if (current.version !== body["expectedVersion"]) return WORDS.conflict;
+  const before = taskDefaultMicrosOf(current.settings.budgets);
+  const afterMicros = cents === undefined ? null : cents * 10_000;
+  if (before === afterMicros) return ok(taskLimitView(who, current));
+  const rest: CompanySettings["budgets"] = { ...current.settings.budgets };
+  delete rest.taskDefaultUsdMicros;
+  const next = { ...current.settings, budgets: { ...rest, ...(afterMicros === null ? {} : { taskDefaultUsdMicros: afterMicros }) } };
+  const answer = await changeSettings({ ...context, body: { expectedVersion: current.version, settings: next } });
+  if (answer.status !== 200) return answer;
+  const saved = await companySettings(who.backend.store, who.companyId);
+  if (saved === undefined) return WORDS.unreadable;
+  const details = ceilingChangeDetails({ scope: "company", beforeUsd: before === null ? null : before / 1_000_000, afterUsd: afterMicros === null ? null : afterMicros / 1_000_000 });
+  await audited(context, who, "company.task_limit.changed", "task_limit:company", `scope=${String(details["scope"])} beforeUsd=${String(details["beforeUsd"])} afterUsd=${String(details["afterUsd"])}`);
+  return ok(taskLimitView(who, saved));
 }
 
 async function approveChange(context: RouteContext): Promise<RouteAnswer> {
@@ -553,6 +614,8 @@ export const COMPANY_ROUTES: Route[] = [
   { method: "POST", path: /^\/org\/settings\/pending\/(chg_[0-9a-z]{20})\/approve$/u, answer: approveChange },
   { method: "POST", path: /^\/org\/settings\/pending\/(chg_[0-9a-z]{20})\/withdraw$/u, answer: withdrawChange },
   { method: "GET", path: /^\/org\/budget-settings$/u, answer: budgetSettings },
+  { method: "GET", path: /^\/org\/task-limit$/u, answer: readTaskLimit },
+  { method: "PUT", path: /^\/org\/task-limit$/u, answer: changeTaskLimit },
   { method: "GET", path: /^\/org\/profile$/u, answer: readProfile },
   { method: "PATCH", path: /^\/org$/u, answer: renameCompany },
   { method: "GET", path: /^\/org\/invites$/u, answer: listInvites },

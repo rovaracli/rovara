@@ -19,8 +19,9 @@ import { VisibleText } from "../../design/VisibleText.js";
 const PER_TASK_MAX_USD = 1_000_000;
 export const PROJECT_SPEND_WORDS = Object.freeze({
  title: "AI and spend limit",
+ about: "A task asks to keep going when it reaches its limit. That adds half the limit (at least $5); the task's owner can go up to twice the limit, a company owner or admin beyond.",
  same: "Same as company",
- sameText: "Each task is held to the company's per-task limit.",
+ sameText: "Each task starts with the company's default task limit.",
  own: "Set for this project",
  perTask: "Per-task limit (USD)",
  badAmount: "The per-task limit must be an amount in dollars, like 5 or 12.50, up to 1,000,000.",
@@ -47,6 +48,9 @@ export function limitBelowFloor(limitUsd: number | undefined, floorMicros: numbe
 }
 const W = PROJECT_SPEND_WORDS;
 const money = (usd: number) => { const micros = microsOfUsd(usd); return Number.isNaN(micros) ? "an amount that is not available" : limitWords(micros); };
+/** What a task starts with and what Keep going adds, in the one set of words (Code's rule, read from Cloud). Nothing when an older Cloud did not send it. */
+export const ceilingWords = (ceiling: SpendLimitsRead["ceiling"]): string | undefined => ceiling === undefined ? undefined
+ : `A task here starts with ${money(ceiling.usd)}${ceiling.source === "bootstrap" ? " (the default, since neither the project nor the company set one)" : ""}. Keep going adds ${money(ceiling.keepGoingStepUsd)}; the task's owner can go up to ${money(ceiling.ownerUpToUsd)}.`;
 
 /** Mantine controls need the provider; the project page has it, and a section mounted alone (a test, the setup step) gets its own. */
 export function ProjectSpendLimits(props: { project: string; developerId: string }) { return <MantineAppearance><ProjectSpendLimitsView {...props} /></MantineAppearance>; }
@@ -81,7 +85,7 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
   } finally { setBusy(false); }
  }
  if (!limits.canChange) {
-  return <div data-testid="project-spend-read-only"><p>Per-task limit: <b>{limits.perTask.sameAsCompany ? W.same : limits.perTask.usd === null ? "No limit of its own" : money(limits.perTask.usd)}</b></p>{applied !== undefined && <Text component="p" c="dimmed">{applied}</Text>}<p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p><p>{W.readOnly}</p></div>;
+  return <div data-testid="project-spend-read-only"><p>Per-task limit: <b>{limits.perTask.sameAsCompany ? W.same : limits.perTask.usd === null ? "No limit of its own" : money(limits.perTask.usd)}</b></p>{applied !== undefined && <Text component="p" c="dimmed">{applied}</Text>}{ceilingWords(limits.ceiling) !== undefined && <Text component="p" c="dimmed" data-testid="project-spend-ceiling">{ceilingWords(limits.ceiling)}</Text>}<p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p><p>{W.readOnly}</p></div>;
  }
  return <>
   <Fieldset legend="Per-task limit" variant="unstyled" p={0} disabled={busy} aria-label="Per-task limit" styles={{ legend: { fontWeight: 600, paddingInline: 0, marginBottom: "var(--mantine-spacing-sm)" } }}>
@@ -95,6 +99,7 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
   </Fieldset>
   {!same && <TextField label={W.perTask} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} {...(usd === undefined && amount !== "" ? { error: W.badAmount } : {})} />}
   {tooLow && <p role="status" data-testid="project-spend-low">{W.tooLow}</p>}
+  {ceilingWords(limits.ceiling) !== undefined && <Text component="p" c="dimmed" data-testid="project-spend-ceiling">{ceilingWords(limits.ceiling)} {W.about}</Text>}
   {applied !== undefined && <Text component="p" c="dimmed" data-testid="project-spend-applied">{applied}</Text>}
   <p>{W.monthly} <Link to="/app/admin/money/limits">Open Spending limits</Link>.</p>
   <p><Button variant="primary" busy={busy} disabled={!same && usd === undefined} onClick={() => { void save(); }}>Save</Button></p>

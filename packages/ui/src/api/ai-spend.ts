@@ -46,6 +46,8 @@ export interface SpendLimitsRead {
  perTask: { sameAsCompany: true; usd: null } | { sameAsCompany: false; usd: number | null };
  /** The per-task limit that applies now, in dollars (null: no fixed amount, Rovara's estimate applies); undefined when Cloud didn't say. */
  appliedUsd: number | null | undefined;
+ /** What a task of this project starts with, and what "Keep going" adds (Cloud's `ceiling`, owner decisions 2026-12-06); absent from an older Cloud. */
+ ceiling?: { usd: number; source: "project" | "company" | "bootstrap"; keepGoingStepUsd: number; ownerUpToUsd: number } | undefined;
  canChange: boolean;
 }
 export function readSpendLimits(body: unknown): SpendLimitsRead {
@@ -57,7 +59,11 @@ export function readSpendLimits(body: unknown): SpendLimitsRead {
   : per["sameAsCompany"] === false && (per["usd"] === null || money(per["usd"])) ? { sameAsCompany: false as const, usd: per["usd"] } : undefined;
  if (perTask === undefined) throw new Error("not spending limits");
  const applied = body["appliedUsd"];
- return { project: body["project"], revision: body["revision"], perTask, appliedUsd: applied === null || money(applied) ? applied : undefined, canChange: body["canChange"] };
+ const c = body["ceiling"];
+ const source = (["project", "company", "bootstrap"] as const).find(known => isRecord(c) && c["source"] === known);
+ const ceiling = isRecord(c) && money(c["usd"]) && source !== undefined && money(c["keepGoingStepUsd"]) && money(c["ownerUpToUsd"])
+  ? { usd: c["usd"], source, keepGoingStepUsd: c["keepGoingStepUsd"], ownerUpToUsd: c["ownerUpToUsd"] } : undefined;
+ return { project: body["project"], revision: body["revision"], perTask, appliedUsd: applied === null || money(applied) ? applied : undefined, ...(ceiling === undefined ? {} : { ceiling }), canChange: body["canChange"] };
 }
 
 /** A dollar amount typed by a person: up to two decimals, at most `max`. undefined is "not an amount". */

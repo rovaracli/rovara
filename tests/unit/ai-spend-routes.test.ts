@@ -258,7 +258,7 @@ describe("a project's per-task limit", () => {
   it("reads 'Same as company' with what applies; who may change it follows the person's live roles; another company's project is 'not found'", async () => {
     const w = setUp();
     const pam = await w.as("pam"), cal = await w.as("cal"), ada = await w.as("ada"), bea = await w.as("bea");
-    expect((await w.send("GET", LIMITS("payments"), pam)).body).toEqual({ project: "payments", revision: 2, perTask: { sameAsCompany: true, usd: null }, appliedUsd: A_TASK_LIMIT_USD, canChange: true });
+    expect((await w.send("GET", LIMITS("payments"), pam)).body).toEqual({ project: "payments", revision: 2, perTask: { sameAsCompany: true, usd: null }, appliedUsd: A_TASK_LIMIT_USD, ceiling: { usd: 10, source: "bootstrap", keepGoingStepUsd: 5, ownerUpToUsd: 20 }, canChange: true });
     expect((await w.send("GET", LIMITS("payments"), cal)).body).toMatchObject({ canChange: false });
     // Code lets a live company owner or admin change a project's per-task limit (project-settings.ts, L2-5 b), and this page changes only that: they are offered it (audit 12d).
     expect((await w.send("GET", LIMITS("payments"), ada)).body).toMatchObject({ canChange: true });
@@ -275,7 +275,7 @@ describe("a project's per-task limit", () => {
     const pam = await w.as("pam", 10);
     const set = await w.send("PUT", `${LIMITS("payments")}?company=${B}`, pam, { expectedRevision: 2, perTaskUsd: 12.5 });
     expect(set.status).toBe(200);
-    expect(set.body).toEqual({ project: "payments", revision: 3, perTask: { sameAsCompany: false, usd: 12.5 }, appliedUsd: 12.5, canChange: true });
+    expect(set.body).toEqual({ project: "payments", revision: 3, perTask: { sameAsCompany: false, usd: 12.5 }, appliedUsd: 12.5, ceiling: { usd: 12.5, source: "project", keepGoingStepUsd: 6.25, ownerUpToUsd: 25 }, canChange: true });
     const put = w.codeCalls(CODE_SETTINGS, "PUT");
     expect(put).toEqual([expect.objectContaining({ path: "/v1/dev/projects/payments/settings", search: "", authorization: `Bearer ${pam.token}`, body: { expectedRevision: 2, overrides: { real_check: "their_ci_fix", model_budget_usd: 12.5 } } })]);
     const same = await w.send("PUT", LIMITS("payments"), pam, { expectedRevision: 3, perTaskUsd: null });
@@ -287,6 +287,33 @@ describe("a project's per-task limit", () => {
     expect(w.codeCalls(CODE_SETTINGS, "PUT")).toHaveLength(writes);
     // Company B's project is untouched.
     expect(w.settings.get("ledger")).toEqual({ overrides: {}, revision: 0 });
+  });
+
+  it("the task limit editor (owner decisions 2026-12-06): a project's maintainer sets it, a plain member is refused and Code is not asked; the change is audited with the figure before and after", async () => {
+    const w = setUp();
+    const pam = await w.as("pam"), cal = await w.as("cal");
+    // Plain project member (a developer on the project): refused by Cloud, nothing written, nothing audited.
+    expect((await w.send("PUT", LIMITS("payments"), cal, { expectedRevision: 2, perTaskUsd: 8 })).body).toEqual(AI_SPEND_ANSWERS.projectNotAllowed.body);
+    expect(w.codeCalls(CODE_SETTINGS)).toEqual([]);
+    expect((await w.audit.read(A, { max: 50 })).rows).toEqual([]);
+    // The project's maintainer (its administrator in Code's words) sets it: the card's ceiling follows, and the audit says before and after.
+    const set = await w.send("PUT", LIMITS("payments"), pam, { expectedRevision: 2, perTaskUsd: 8 });
+    expect(set.status).toBe(200);
+    expect(set.body["ceiling"]).toEqual({ usd: 8, source: "project", keepGoingStepUsd: 5, ownerUpToUsd: 16 });
+    expect((await w.audit.read(A, { max: 50 })).rows.map((row) => [row.action, row.subject, row.project, row.detail, row.actor.developerId])).toEqual([["company.task_limit.changed", "task_limit:project:payments", "payments", "scope=project beforeUsd=null afterUsd=8", PEOPLE["pam"]!.id]]);
+    // The same value again writes nothing and audits nothing more.
+    await w.send("PUT", LIMITS("payments"), pam, { expectedRevision: 3, perTaskUsd: 8 });
+    expect((await w.audit.read(A, { max: 50 })).rows).toHaveLength(1);
+  });
+
+  it("the ceiling a project follows is the company's default when it saved one, else $10; Keep going adds half of it (at least $5) and the owner may go to twice it", async () => {
+    const w = setUp();
+    const pam = await w.as("pam");
+    expect((await w.send("GET", LIMITS("payments"), pam)).body["ceiling"]).toEqual({ usd: 10, source: "bootstrap", keepGoingStepUsd: 5, ownerUpToUsd: 20 });
+    const stored = await w.companies.settings(A);
+    const base = { ...(await import("../../packages/cloud-server/src/company-settings.js")).defaultCompanySettings() };
+    await w.companies.putSettings(A, { ...base, budgets: { ...base.budgets, taskDefaultUsdMicros: 30_000_000 } }, stored?.version ?? 0, "ada", "2026-11-17T12:00:00.000Z");
+    expect((await w.send("GET", LIMITS("payments"), pam)).body["ceiling"]).toEqual({ usd: 30, source: "company", keepGoingStepUsd: 15, ownerUpToUsd: 60 });
   });
 
   it("a plain project user is refused by Cloud (Code not asked); a company owner who isn't the project's admin is refused by Code; both in fixed words", async () => {

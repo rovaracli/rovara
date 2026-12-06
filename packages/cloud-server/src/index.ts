@@ -29,7 +29,7 @@ export {
   type CompanyAuditDeps, type CompanyAuditEngineStatus, type CompanyAuditEntry, type CompanyAuditPage, type EngineAuditPageQuery, type EngineAuditSource, type EnginePageResult, type EngineRecord, type ParsedAuditQuery,
 } from "./company-audit.js";
 export {
-  CODE_LOCK_FIELDS, COMPANY_MONTHLY_DEFAULT_USD_MICROS, COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, canonical, defaultCompanySettings, foldInstruction, gateChange, governsSettings, hookRulesOf, loosens, settingsDecision, validateCompanySettings,
+  CODE_LOCK_FIELDS, COMPANY_MONTHLY_DEFAULT_USD_MICROS, COMPANY_SETTINGS_LIMITS, DEFAULT_COMPANY_SETTINGS, LEARNING_DEFAULT_MONTHLY_USD_MICROS, canonical, companyCeilingUsd, defaultCompanySettings, taskStopHoldsRaises, foldInstruction, gateChange, governsSettings, hookRulesOf, loosens, settingsDecision, validateCompanySettings,
   type CompanyBudgets, type CompanyInstruction, type CompanySettings, type LockValue, type SettingsCheck, type SettingsDecision, type WebsiteCeiling,
 } from "./company-settings.js";
 export {
@@ -50,6 +50,7 @@ export { LEARNING_MODEL_ANSWERS, LEARNING_MODEL_CODE_PATH, LEARNING_MODEL_ROUTES
 export { AGENT_MODELS_ANSWERS, AGENT_MODELS_CODE_PATH, AGENT_MODELS_ROUTES, AGENT_MODELS_WORDS, AGENT_MODEL_STAGES, agentModelsChange, agentModelsRefusal, agentModelsView, modelIdentityOf, modelNameOf } from "./agent-models-routes.js";
 export { EGRESS_ADDRESSES_CODE_PATH, EGRESS_ADDRESSES_ROUTES, EGRESS_ANSWERS, EGRESS_WORDS, egressAddressesView } from "./egress-addresses-routes.js";
 export { SPEND_LIMIT_ROUTES, SPEND_LIMIT_WORDS, dollarsToMicros } from "./spend-limits-routes.js";
+export { alertPercent, sendMonthlyAlerts, type MonthlyAlertInput } from "./monthly-alerts.js";
 export { BEDROCK_BYO_ROUTES, BEDROCK_NO_QUOTA_STEPS, BEDROCK_NOT_ENABLED_STEPS, BEDROCK_OWNER, BEDROCK_SOURCE_ID, bedrockConnected, type BedrockBackend, type BedrockChoice, type BedrockSetupView } from "./bedrock-byo-routes.js";
 export { COMPANY_KEY_PROVIDERS, LEARNING_AI_OWNER, LEARNING_AI_PROVIDERS, LEARNING_AI_ROUTES, LEARNING_PAUSE_WORDS, learningSourceId } from "./learning-ai-routes.js";
 export {

@@ -5,6 +5,8 @@ const KNOWN: Readonly<Record<string, string>> = {
  "company.rules.proposed": "Proposed a change to the company rules",
  "company.rules.withdrawn": "Withdrew a proposed change to the company rules",
  "company.budget.changed": "Changed the company's monthly limit",
+ "company.budget.alert": "Warned owners and admins about the company's monthly limit",
+ "company.task_limit.changed": "Changed a task limit",
  "company.invite.created": "Invited someone to the company",
  "company.invite.revoked": "Cancelled an invite",
  "company.signin_client.changed": "Changed how people sign in",
