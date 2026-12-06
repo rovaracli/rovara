@@ -322,10 +322,10 @@ it("B4/N2: a saved 'Merged' answer retires, for good, only to a task read ISSUED
  expect(await screen.findByText("Merged acme/payments #42.")).toBeTruthy();
  // It answers late with a disagreeing task whose tracking time is far in the future: issued before the answer, so it cannot contradict it.
  await slow.deliver({ mergeTracking: [tracked({ headSha: HEAD_B, observedAt: "2099-01-01T00:00:00.000Z" })] });
- expect(headline()).toBe("Merge accepted");
+ expect(headline()).toBe("Merged");
  // A read issued after the answer that shows the pull request open does.
  await t.read(A, { mergeTracking: [tracked({ headSha: HEAD_B, observedAt: "2000-01-01T00:00:00.000Z" })] });
- await waitFor(() => expect(headline()).not.toBe("Merge accepted"));
+ await waitFor(() => expect(region().getAttribute("data-state")).not.toBe("accepted"));
  expect(screen.queryByText("Merged acme/payments #42.")).toBeNull();
  expect(region().textContent).toContain("A later read shows a different head for a pull request this merge covered, so the earlier answer no longer applies.");
  // Older facts delivered afterwards do not bring it back.
@@ -649,7 +649,7 @@ async function lagRounds(query: ReturnType<typeof createQueryClient>, w: ReturnT
  // Real refetches (and the section's own reads) all say: open, same head. The lag must not retire the answer or offer Merge.
  for (let round = 0; round < 3; round += 1) { await query.invalidateQueries({ queryKey: ["session", A] });await new Promise(resolve => setTimeout(resolve, 120)); }
  expect(screen.queryByText("Merged acme/payments #42.")).not.toBeNull();
- expect(headline()).toBe("Merge accepted");
+ expect(headline()).toBe("Merged");
  expect(region().textContent).toContain("Rovara's tracking hasn't recorded it yet");
  expect(screen.queryAllByRole("button", { name: /^Merge #42/u })).toHaveLength(0);
  expect(readinessReads()).toBe(before);
@@ -717,7 +717,7 @@ it("L1: 400 CONFIG_INVALID is final only for a single-PR press; for a multi-PR p
  expect(w.posts()).toHaveLength(1);
 });
 
-it("H1/reload: the accepted answer survives a reload and a second tab during Code's tracking lag: still 'Merge accepted', Merge locked, no readiness read, ONE POST in total", async () => {
+it("H1/reload: the accepted answer survives a reload and a second tab during Code's tracking lag: still 'Merged' (accepted), Merge locked, no readiness read, ONE POST in total", async () => {
  let pressed = false;
  const w = world({ readiness: () => ready(), press: () => { pressed = true;return merged; }, session: () => pressed ? {} : undefined });
  const first = w.tab(A);
@@ -730,7 +730,7 @@ it("H1/reload: the accepted answer survives a reload and a second tab during Cod
  const reloaded = w.tab(A), second = w.tab(A);
  await waitFor(() => expect(screen.getAllByRole("region", { name: "Merge" })).toHaveLength(2));
  await new Promise(resolve => setTimeout(resolve, 200));
- for (const section of screen.getAllByRole("region", { name: "Merge" })) { expect(section.querySelector(".rv-merge-state")!.textContent).toBe("Merge accepted");expect(within(section).queryAllByRole("button", { name: /^Merge #42/u })).toHaveLength(0); }
+ for (const section of screen.getAllByRole("region", { name: "Merge" })) { expect(section.querySelector(".rv-merge-state")!.textContent).toBe("Merged");expect(within(section).queryAllByRole("button", { name: /^Merge #42/u })).toHaveLength(0); }
  expect(readinessReads()).toBe(before);
  expect(w.posts()).toHaveLength(1);
  reloaded.unmount();second.unmount();
@@ -763,7 +763,7 @@ it("L4: when storage refuses the accepted-answer write, the in-memory state says
  w.tab(A);
  await press();
  expect(await screen.findByText("Merged acme/payments #42.")).toBeTruthy();
- expect(headline()).toBe("Merge accepted (this browser couldn't save it)");
+ expect(headline()).toBe("Merged (this browser couldn't save it)");
  expect(screen.queryAllByRole("button", { name: /^Merge #42/u })).toHaveLength(0);
  expect(localStorage.getItem(acceptedKey)).toBeNull();
  expect(w.posts()).toHaveLength(1);
@@ -776,12 +776,12 @@ it("B1: Check announces what its OWN task read returned: a failed or refused rea
   const w = world({ readiness: () => ready(), press: () => state === "accepted" ? merged : lost });
   const t = w.tab(A);
   await press();
-  await waitFor(() => expect(headline()).toBe(state === "accepted" ? "Merge accepted" : UNSURE));
+  await waitFor(() => expect(headline()).toBe(state === "accepted" ? "Merged" : UNSURE));
   fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
   const note = await waitFor(() => { const status = screen.getAllByRole("status").map(node => node.textContent ?? "").find(text => /couldn't read this just now/u.test(text)); expect(status).toBeDefined();return status!; });
   expect(note).toContain("Nothing else changed.");
   expect(region().textContent).not.toMatch(/Rovara read again|hasn't recorded the merge yet/u);
-  expect(headline()).toBe(state === "accepted" ? "Merge accepted" : UNSURE);
+  expect(headline()).toBe(state === "accepted" ? "Merged" : UNSURE);
   expect(w.posts()).toHaveLength(1);
   t.unmount();
  }
@@ -899,7 +899,7 @@ it("P1-1: when the accepted-answer write fails, the saved press stays: a reload 
  const first = w.tab(A);
  await press();
  expect(await screen.findByText("Merged acme/payments #42.")).toBeTruthy();
- expect(headline()).toBe("Merge accepted (this browser couldn't save it)");
+ expect(headline()).toBe("Merged (this browser couldn't save it)");
  // Nothing may release the saved press while only memory knows the answer (neither the direct clear nor the settle effect).
  await new Promise(resolve => setTimeout(resolve, 50));
  expect(localStorage.getItem(pendingKey)).not.toBeNull();
@@ -1104,7 +1104,7 @@ it("P2 (Sol): a retired memory-only acceptance does not leave an enabled Merge t
  // A later read, issued after the answer was observed, shows #42 still open at a NEW head with a new digest: the old answer is retired.
  head = HEAD_B;
  await t.read(A, { mergeTracking: [tracked({ headSha: HEAD_B, decisionDigest: "c".repeat(64) })] });
- await waitFor(() => expect(region().textContent).not.toContain("Merge accepted"));
+ await waitFor(() => expect(region().getAttribute("data-state")).not.toBe("accepted"));
  const button = await screen.findByRole("button", { name: /^Merge #42/u });
  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
  await press();

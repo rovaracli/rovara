@@ -119,9 +119,11 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   await expect(task.nowBar.getByText("Merge this pull request?")).toHaveCount(0);
   await expect(task.nowBar.getByRole("button", { name: /^(Approve|Merge)/u })).toHaveCount(0);
   await expect(task.nowBar).not.toContainText("The pull request is merged into the base branch");
-  const toMerge = task.nowBar.getByRole("link", { name: "Open on GitHub to merge" });
-  await expect(toMerge).toHaveAttribute("href", "https://github.com/acme/payments/pull/42");
-  // The bar is compact (G1204-192): the state line, one reason line, the facts on one line and the one link; "Rovara doesn't merge here" is in the panel.
+  // The merge read here says this person can merge in Rovara (G1205-249), so the bar says Ready to merge and its one action is Merge #42, which opens the panel's confirm. Where merging is on GitHub only, see merge-banner-249.spec.ts.
+  await expect(task.nowBar.getByRole("link", { name: "Merge #42" })).toBeVisible();
+  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toHaveCount(0);
+  await expect(task.nowBar).not.toContainText("Rovara doesn't merge here");
+  // The bar is compact (G1204-192): the state line, one reason line, the facts on one line and the one link.
   await expect(task.nowBar).not.toContainText("What would be merged");
   // "The pull request is low risk." is not a reason (fix 4); the facts are on one line (fix 2, 6).
   await expect(task.nowBar).not.toContainText("Why this needs a look");
@@ -215,7 +217,7 @@ test("the story is the wide column, the stage row is on screen at 1280 by 800, a
   await setUp(page, { name: "wide", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: true }, card: "merge" });
   const task = await open(page, "Wide story");
   await expect(task.stageRow).toBeInViewport({ ratio: 1 });
-  await expect(task.nowBar.getByRole("link", { name: "Open on GitHub to merge" })).toBeInViewport({ ratio: 1 });
+  await expect(task.nowBar.getByRole("link", { name: "Merge #42" })).toBeInViewport({ ratio: 1 });
   const story = await page.locator(".rv-stream-main").boundingBox(), panel = await task.panel.boundingBox();
   expect(story).not.toBeNull(); expect(panel).not.toBeNull();
   const share = story!.width / (story!.width + panel!.width);

@@ -95,15 +95,35 @@ it("held proof says so and locks Merge", async () => {
  noMergeLink();
 });
 
-it("ready only when the merge read says ready: then it offers Open on GitHub to merge, and no lock line", async () => {
+it("ready, and this person can merge in Rovara (the merge read says mayMerge): it says Ready to merge and offers Merge, not GitHub", async () => {
  const f = setup({ readiness: { status: 200, body: READY } });
  await waitFor(() => expect(bar().dataset["mergeAsk"]).toBe("ready"));
- expect(bar().textContent).toContain("Ready to merge. Merge it on GitHub.");
+ expect(bar().textContent).toContain("Ready to merge.");
+ expect(bar().textContent).not.toContain("Merge it on GitHub");
+ expect(bar().textContent).not.toContain("Rovara doesn't merge here");
  expect(screen.queryByTestId("merge-ask-lock")).toBeNull();
- expect(screen.getByRole("link", { name: "Open on GitHub to merge" }).getAttribute("href")).toBe(URL);
+ noMergeLink();
+ expect(screen.getByRole("link", { name: "Merge #42" }).getAttribute("href")).toBe("/app/sessions/" + SESSION_FIXTURE_ID + "#pull-request");
  expect(f.mergeReads()).toBe(1);
 });
 
+it("ready, but this person cannot merge in Rovara (mayMerge false): it says Merge it on GitHub and opens the pull request", async () => {
+ setup({ merge: { ready: true }, readiness: { status: 200, body: { ...READY, mayMerge: false } } });
+ await waitFor(() => expect(bar().dataset["mergeAsk"]).toBe("ready"));
+ expect(bar().textContent).toContain("Ready to merge. Merge it on GitHub.");
+ expect(bar().textContent).toContain("Rovara doesn't merge here.");
+ expect(screen.queryByTestId("merge-ask-lock")).toBeNull();
+ expect(screen.queryByRole("link", { name: "Merge #42" })).toBeNull();
+ expect(screen.getByRole("link", { name: "Open on GitHub to merge" }).getAttribute("href")).toBe(URL);
+});
+
+it("ready, and the merge read is not served at all: the task's own ready fact says Merge it on GitHub", async () => {
+ setup({ merge: { ready: true } });
+ await waitFor(() => expect(bar().dataset["mergeAsk"]).toBe("ready"));
+ expect(bar().textContent).toContain("Ready to merge. Merge it on GitHub.");
+ expect(screen.queryByRole("link", { name: "Merge #42" })).toBeNull();
+ expect(screen.getByRole("link", { name: "Open on GitHub to merge" }).getAttribute("href")).toBe(URL);
+});
 it("with no answer yet it does not claim ready; with none ever served it says to merge on GitHub", async () => {
  setup({});
  expect(bar().textContent).not.toContain("Ready to merge");

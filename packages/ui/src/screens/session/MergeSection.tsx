@@ -30,7 +30,8 @@ import { BranchStatusLine } from "./BranchStatusLine.js";
 import { fencedRead, fencedReadiness, observeRecord, useFence } from "./merge-fence.js";
 import { createSessionApi } from "../../api/sessions.js";
 import { useTaskPlan } from "../../api/work.js";
-import { mergeActionRecords, claimLockSupported, clearAccepted, readAcceptedNow, useAccepted, type AcceptedAnswer, allMerged, clearPending, headsMoved, usePending } from "./merge-pending.js";
+import { mergeActionRecords, claimLockSupported, clearAccepted, readAcceptedNow, useAccepted, type AcceptedAnswer, acceptedCovers, allMerged, clearPending, headsMoved, usePending } from "./merge-pending.js";
+import { subscribeMergeConfirmAsk, takeMergeConfirmAsk, mergeConfirmAsked } from "./merge-open-request.js";
 
 const RISK_WORDS = { low: "Low risk", medium: "Medium risk", high: "High risk" } as const;
 /** The level the server named; a level this build does not know is "unknown": no risk line is drawn for it and it never equals a known risk, and a press needs a known risk (`pressBound`), so it never sends (it is not read as medium: the page must not say a level Code did not). */
@@ -65,10 +66,11 @@ function rowChip(row: PullRow, ready: boolean | undefined, held: boolean, accept
  if (row.state === "merged") return { tone: "ok", words: "Merged on GitHub" };
  if (row.state === "closed") return { tone: "idle", words: "Closed" };
  if (row.state === "unknown") return { tone: "idle", words: "State not read yet" };
+ // This page's own Merge press was answered for this pull request: it is merged, whatever the task's tracking (or its lack of a row for it) still says.
+ if (accepted) return { tone: "ok", words: "Merged" };
  const item = row.tracked;
  if (item === undefined) return { tone: "idle", words: "Open" };
  if (item.draft) return { tone: "idle", words: "Draft" };
- if (accepted) return { tone: "wait", words: "Merge accepted" };
  if (held) return { tone: "wait", words: "Result unknown" };
  if (row.drift) return { tone: "wait", words: "Head changed" };
  if (item.ci === "failing" || item.review === "changes_requested" || item.branch === "conflicted") return { tone: "bad", words: "Blocked" };
@@ -104,10 +106,10 @@ function PullItem({ row, ready, held, accepted, many, index, taskPage, receipt =
  const url = row.url === undefined || !isGithubUrl(row.url) ? undefined : safeExternalUrl(row.url), chip = rowChip(row, ready, held, accepted), item = row.tracked;
  const detail = detailOf(row, taskPage)?.filter(fact => !taskPage || fact.tone !== "bad" || fact.label === "Head on GitHub");
  const merged = item !== undefined && item.state === "merged" ? [...(receipt ? [{ label: "Merged by", value: <HeldState /> }, { label: "Checks and reviews", value: <HeldState /> }] : []), { label: receipt ? "Merged head" : "Head", value: <><Sha value={item.headSha} />{receipt ? " · the head that was checked" : null}</> }, ...(receipt ? ["Merge commit", "Plan", "Changed", "Cost", "Told"].map(label => ({ label, value: label === "Plan" && planVersion !== undefined ? "v" + String(planVersion) : <HeldState /> })) : []), ...(receipt ? [] : [{ label: taskPage ? "Last seen on GitHub" : "Tracked from GitHub", value: taskPage ? <time dateTime={item.observedAt}>{clockTime(item.observedAt)}</time> : <RelativeTime at={item.observedAt} /> }])] : undefined;
- return <li className={receipt ? "rv-merge-pr rv-merge-pr-receipt" : "rv-merge-pr"} data-state={row.state}>
+ return <li className={receipt ? "rv-merge-pr rv-merge-pr-receipt" : "rv-merge-pr"} data-state={accepted ? "merged" : row.state}>
   <div className="rv-merge-pr-head">{many && <span className="rv-merge-order" aria-hidden="true">{index + 1}</span>}<h3><VisibleText text={row.label} /></h3>{!(taskPage && chip.words === "Blocked") && <MergeChip tone={chip.tone}>{chip.words}</MergeChip>}
-   {row.state === "open" && (url === undefined ? null : <a className="rv-merge-link" href={url} target="_blank" rel="noopener noreferrer">Open on GitHub: <VisibleText text={row.label} /></a>)}
-   {row.state === "open" && url === undefined && <span className="rv-merge-muted"><VisibleText text={"Open on GitHub: " + row.label} /></span>}</div>
+   {row.state === "open" && !accepted && (url === undefined ? null : <a className="rv-merge-link" href={url} target="_blank" rel="noopener noreferrer">Open on GitHub: <VisibleText text={row.label} /></a>)}
+   {row.state === "open" && !accepted && url === undefined && <span className="rv-merge-muted"><VisibleText text={"Open on GitHub: " + row.label} /></span>}</div>
   {branch !== undefined && row.state === "open" && !accepted && !held && <BranchStatusLine sessionId={sessionId} line={branch} drift={row.drift} {...(onBranchAsked === undefined ? {} : { onDone: onBranchAsked })} />}
   {row.drift && !taskPage && <p>Rovara's latest read shows a different head than the one checked. Every result shown is kept for reference and doesn't count for the new head.</p>}
   {(detail ?? merged) && <Facts rows={detail ?? merged!} />}
@@ -142,16 +144,18 @@ export function MergeSection(props: { sessionId: string; task: ReadTask }) {
  * The merge read the Now bar needs (Batch 1204Y fixes): the very query MergeSection makes (same key, same function, so a mounted Merge section and the bar share one request and the bar adds no polling), or nothing when
  * there is nothing open to merge. `view` is undefined while it is read, when the read failed or was refused, and when it does not bind a press: then the bar falls back to the task's own merge facts, as the section does.
  */
-export function useMergeReadinessView(sessionId: string, task: ReadTask | undefined): { view: MergeReadiness | undefined; reading: boolean; /** The read failed in the way the Merge section calls "couldn't read" (the same test), so the bar and the stage badge say so too. */ failed: boolean; /** Reads again: the very query the Merge section's "Read again" runs. */ readAgain: () => void; /** A read is on its way now. */ fetching: boolean } {
+export function useMergeReadinessView(sessionId: string, task: ReadTask | undefined): { view: MergeReadiness | undefined; reading: boolean; /** The read failed in the way the Merge section calls "couldn't read" (the same test), so the bar and the stage badge say so too. */ failed: boolean; /** This page's own Merge press was answered and covers every open pull request. */ accepted: boolean; /** Reads again: the very query the Merge section's "Read again" runs. */ readAgain: () => void; /** A read is on its way now. */ fetching: boolean } {
  const host = useAppHost(), meApi = useMemo(() => createApiClient(host), [host]), api = useMemo(() => createSessionActions(host), [host]);
  const me = useQuery({ queryKey: identityKeyOf(sessionId), enabled: task !== undefined, retry: false, refetchOnWindowFocus: false, queryFn: async () => meApi.get("/v1/app/me", AppMeResponseReaderSchema) });
  const subject = me.isError ? undefined : subjectFrom(me.data, sessionId), fence = useFence(subject ?? "unread");
  const basis = task === undefined ? "" : taskBasisOf(task);
- const on = task !== undefined && claimLockSupported() && subject !== undefined && !mergedEverywhere(task) && openPullRequestsOf(task).length > 0;
+ // This page's own Merge press was answered for every open pull request: the bar and the stage badge say Merged from that answer, and nothing is read again for a merge that is done.
+ const answered = useAccepted(subject), accepted = task !== undefined && acceptedCovers(answered, pullRowsOf(task, undefined).filter(row => row.state === "open"));
+ const on = task !== undefined && claimLockSupported() && subject !== undefined && !accepted && !mergedEverywhere(task) && openPullRequestsOf(task).length > 0;
  const readiness = useQuery({ queryKey: ["session", sessionId, "merge", subject ?? "unread", basis], enabled: on, retry: false, refetchOnWindowFocus: false, gcTime: 0, queryFn: async () => fencedReadiness(fence, () => api.mergeReadiness(sessionId)) });
  const answer = readiness.isError || fence.readinessDenied !== undefined ? undefined : readiness.data;
  const view = answer !== undefined && answer.mayMerge === true && answer.ready === true && !pressBound(answer) ? undefined : answer;
- return { view, reading: task !== undefined && (me.isPending || (on && readiness.isPending)), failed: on && readiness.isError && couldNotRead(readiness.error), readAgain: () => { void readiness.refetch(); }, fetching: readiness.isFetching };
+ return { view, reading: task !== undefined && (me.isPending || (on && readiness.isPending)), failed: on && readiness.isError && couldNotRead(readiness.error), accepted, readAgain: () => { void readiness.refetch(); }, fetching: readiness.isFetching };
 }
 
 /** The meaningful facts of the task a session read returned (undefined if the body is not a task session). */
@@ -314,6 +318,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
     if (next.risk === undefined) throw new Error("unreachable: a press is only offered with a risk level");
     const result = await api.merge(sessionId, next.requestId, { expectedHeads: next.heads, risk: next.risk });
     if (result.kind !== "done") throw new ApiError(502, "INVALID_RESPONSE", "Rovara answered Merge in an unexpected way. Reload this page.");
+    // The answer is known: the confirm closes now, before anything is recorded or read again.
+    setOpen(false);
     const answer: AcceptedAnswer = { v: 1, subject, requestId: next.requestId, acceptedAt: new Date().toISOString(), words: doneWords(result.value.pullRequests), keys: result.value.pullRequests.map(pull => pull.repositoryId + "#" + String(pull.number)), heads: next.heads };
     // Kept in storage so a reload or another tab cannot offer Merge again for pull requests Code already said are merged; in memory if storage refuses.
     // The saved press is released only once the accepted answer is stored AND read back exactly (P1-1). If it can't be, the saved press stays: a reload or another tab still sees it and sends nothing; this page shows the answer from memory.
@@ -355,6 +361,21 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  // An open confirmation becomes inert, and says why, the instant the latest read drops the authority or what was shown moves (R6c).
  const dialogPulls = view?.pullRequests ?? (shown?.heads ?? []).map(({ repositoryId, number }) => ({ repositoryId, number }));
  const inertWhy = !open ? undefined : saved !== undefined ? "Code has already answered that these are merged. Nothing was sent." : readiness.isError ? "Rovara's latest read failed, so Merge isn't available. Nothing was sent." : view === undefined ? "Rovara hasn't read the latest state yet. Nothing was sent." : view.mayMerge !== true ? "You can't merge this task now. Nothing was sent." : view.ready !== true ? (view.message ?? "It isn't ready to merge now.") + " Nothing was sent." : stale ? "What you were shown has changed on GitHub. Nothing was merged. Close this and read it again." : merge?.risk !== undefined && view.risk !== undefined && levelOf(merge.risk) !== view.risk ? "The risk shown for this merge doesn't match what Code says now. Nothing was sent. Close this and read it again." : lock !== undefined && !(busy && lock.kind === "unresolved") ? lock.words : undefined;
+ // The Now bar's "Merge #4" button asks for THIS confirm (one confirm, one press path). It opens only when the Merge button here would be pressable: a locked, unread or settled section takes the ask and opens nothing, and the lock line
+ // says why. The ask waits for the readiness read, since the bar also opens this panel.
+ const [askTick, setAskTick] = useState(0);
+ useEffect(() => subscribeMergeConfirmAsk(() => { setAskTick(count => count + 1); }), []);
+ useEffect(() => {
+  if (!mergeConfirmAsked(sessionId)) return;
+  if (readinessOn && readiness.isPending) return;
+  // Taken and answered in a timer, never in the effect body: the ask stays for the next run if anything it depends on changes first.
+  const timer = setTimeout(() => {
+   takeMergeConfirmAsk(sessionId);
+   if (!mayPress || lock !== undefined || busy || open) return;
+   setShown(shownOf(rows, view));setOpen(true);
+  }, 0);
+  return () => { clearTimeout(timer); };
+ }, [askTick, readinessOn, readiness.status, mayPress, lock, busy, open]); // eslint-disable-line react-hooks/exhaustive-deps
  const everyMerged = merged || saved !== undefined;
  const partial = !everyMerged && mergedRows.length > 0 && openRows.length > 0;
  const waiting = saved !== undefined && !recorded && !merged;
@@ -385,7 +406,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
  const headline = ({
   merged: receipt ? "#" + String(mergedRows[0]!.number) + " is merged" + mergedInto : "Merged",
-  accepted: "Merge accepted" + (storedAccepted === undefined && memoryDone !== undefined ? " (this browser couldn't save it)" : ""),
+  // The press was answered: Code said these are merged, so the panel says Merged at once, without waiting for the task's tracking to record it.
+  accepted: "Merged" + (storedAccepted === undefined && memoryDone !== undefined ? " (this browser couldn't save it)" : ""),
   unknown: "The result isn't confirmed yet",
   storage: "Merge is locked in this browser",
   partial: String(mergedRows.length) + " of " + String(mergedRows.length + openRows.length) + " pull requests " + (mergedRows.length === 1 ? "is" : "are") + " merged on GitHub",
@@ -397,11 +419,11 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   github_ready: "Ready to merge on GitHub",
   github_not_ready: approvalWait !== undefined ? APPROVAL_WAIT_WORDS[approvalWait] : "Not ready to merge.",
  } as Record<string, string>)[kind];
- const tone = ({ accepted: "wait", merged: "ok", ready: "ok", github_ready: "ok", unknown: "wait", storage: "wait", changed: "wait", partial: "wait", read_failed: "wait", not_ready: approvalWait !== undefined ? "idle" : "wait", github_not_ready: approvalWait !== undefined ? "idle" : "wait", github: "idle" } as Record<string, "ok" | "wait" | "idle">)[kind]!;
- const chipWords = ({ accepted: "Waiting for Rovara", merged: "Merged", ready: "Ready to merge", github_ready: "Ready to merge", unknown: "Unknown", storage: "Locked", changed: "Locked", partial: "Partly merged", read_failed: "Unknown", not_ready: approvalWait === "merger" ? "Waiting for merge" : approvalWait !== undefined ? "Waiting for approval" : "Blocked", github_not_ready: approvalWait === "merger" ? "Waiting for merge" : approvalWait !== undefined ? "Waiting for approval" : "Blocked", github: "Merge on GitHub" } as Record<string, string>)[kind]!;
+ const tone = ({ accepted: "ok", merged: "ok", ready: "ok", github_ready: "ok", unknown: "wait", storage: "wait", changed: "wait", partial: "wait", read_failed: "wait", not_ready: approvalWait !== undefined ? "idle" : "wait", github_not_ready: approvalWait !== undefined ? "idle" : "wait", github: "idle" } as Record<string, "ok" | "wait" | "idle">)[kind]!;
+ const chipWords = ({ accepted: "Merged", merged: "Merged", ready: "Ready to merge", github_ready: "Ready to merge", unknown: "Unknown", storage: "Locked", changed: "Locked", partial: "Partly merged", read_failed: "Unknown", not_ready: approvalWait === "merger" ? "Waiting for merge" : approvalWait !== undefined ? "Waiting for approval" : "Blocked", github_not_ready: approvalWait === "merger" ? "Waiting for merge" : approvalWait !== undefined ? "Waiting for approval" : "Blocked", github: "Merge on GitHub" } as Record<string, string>)[kind]!;
  const changedRow = openRows.find(row => row.drift);
  const lede = ({
-  accepted: "Code answered that these are merged, and GitHub reports them merged. Rovara's tracking hasn't recorded it yet, so the pull request below can still show as open. Merge stays locked until it has. " + NOT_INCLUDED,
+  accepted: "Code answered that these are merged, and GitHub reports them merged. Rovara's tracking hasn't recorded it yet, so a read of the task can still show the pull request as open for a moment. Merge stays locked until it has. " + NOT_INCLUDED,
   merged: saved !== undefined ? "Code answered that these are merged, and GitHub reports them merged. Code's answer doesn't say whether this press or an earlier merge did it. " + NOT_INCLUDED : (receipt ? "Confirmed by GitHub" + (confirmedAt === undefined ? "" : " at " + confirmedAt) + ". Nothing was deployed; deploying is separate." : (taskPage ? "GitHub shows this pull request merged. It doesn't say who pressed Merge. " : "GitHub shows every pull request merged. Rovara read this from GitHub; it doesn't say who pressed Merge. ") + NOT_INCLUDED),
   storage: stored.kind === "unreadable" ? "A merge request saved in this browser can't be read, so Rovara can't tell whether one is unresolved. Merge it on GitHub." : "This browser's storage can't be read, so Rovara can't be sure an earlier merge wasn't sent. Merge it on GitHub, or allow site storage for Rovara and reload.",
   partial: "Merged on GitHub: " + mergedRows.map(row => row.label).join(", ") + ". Still open: " + openRows.map(row => row.label).join(", ") + ". Rovara read this from GitHub; it doesn't say who merged what. " + NOT_INCLUDED,
@@ -445,7 +467,7 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   {saved && <p role="status" className="rv-merge-receipt-line"><VisibleText text={saved.words} /></p>}
   {retiredNote && <p role="status" className="rv-merge-muted">{retiredNote.why === "closed" ? "A later read shows a pull request this merge covered closed without a merge, so the earlier answer no longer applies." : "A later read shows a different head for a pull request this merge covered, so the earlier answer no longer applies."}</p>}
   <Panel {...(taskPage ? { className: receipt ? "rv-merge-panel rv-merge-panel-receipt" : "rv-merge-panel" } : {})}>
-  {taskPage && !receipt && rows.length > 0 && <h3 className="rv-merge-would">{mergedRows.length > 0 && openRows.length === 0 ? "What was merged" : kind === "ready" ? "You are merging" : "What would be merged"}</h3>}
+  {taskPage && !receipt && rows.length > 0 && <h3 className="rv-merge-would">{(mergedRows.length > 0 && openRows.length === 0) || waiting ? "What was merged" : kind === "ready" ? "You are merging" : "What would be merged"}</h3>}
   {rows.length > 0 && <ol className="rv-merge-prs" aria-label="Pull requests to merge">{rows.map((row, index) => <PullItem key={row.key} row={row} ready={rowReady} held={active !== undefined} accepted={saved !== undefined && saved.keys.includes(row.key)} many={rows.length > 1} index={index} taskPage={taskPage} receipt={receipt} planVersion={planVersion} sessionId={sessionId} branch={view?.branch?.find(line => pullKey(line.repositoryId, line.number) === row.key)} onBranchAsked={() => { void readiness.refetch(); }} />)}</ol>}
   {kind === "ready" && lock === undefined && <div className="rv-merge-authorize"><p><strong>You authorize</strong> {openRows.map(row => row.githubHead ?? row.checkedHead).filter(head => head !== undefined).length > 0 ? "merging " + openRows.map(row => { const head = row.githubHead ?? row.checkedHead; return head === undefined ? row.label : "head " + shortSha(head) + " of " + row.label; }).join(", ") + into + "." : "merging the open pull request" + (openRows.length === 1 ? "" : "s") + into + "."}</p><p className="rv-merge-muted">Not included: deploying. If the head changes before GitHub merges, nothing is merged and you are asked again.</p></div>}
   {(mayPress || open) && <div className="rv-merge-actions"><Dialog className={taskPage ? "rv-merge-dialog" : ""} title={"Merge " + what + "?"} description="Rovara asks GitHub to merge it now, with the project's merge method. GitHub's branch rules, required reviews and required checks still apply." open={open} onOpenChange={value => { if (busy) return; if (value) setShown(shownOf(rows, view)); setOpen(value); }}
