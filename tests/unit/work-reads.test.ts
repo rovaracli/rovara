@@ -221,7 +221,48 @@ describe("the proof index's failing tests (TE-A6) and Code's own access rule", (
     expect(body.items).toEqual([{ id: "evidence:0", title: "pytest -q", kind: "test_report", verdict: "fail", criterionIds: [] }]);
     expect(body.failures).toEqual(rows(10));
     expect(body.failuresNotListed).toBe(7);
-    expect(seen).toEqual([`/v1/dev/tasks/${TASK_IDS.planReview}/evidence`]);
+    // The proof index, and (Code 1.36) the checks read for the reasons a check gave no verdict; nothing of the browser's query reaches either.
+    expect(seen).toEqual([`/v1/dev/tasks/${TASK_IDS.planReview}/evidence`, `/v1/dev/tasks/${TASK_IDS.planReview}/checks`]);
+  });
+
+  describe("Code 1.36: a check that could not run, or was already failing (Batch 1205H)", () => {
+    const items = [
+      { id: "check:0", title: "npm test", kind: "check_result", verdict: "fail", criterionIds: ["2"] },
+      { id: "check:1", title: "README mentions the change", kind: "check_result", verdict: "pass", criterionIds: ["1"] },
+      { id: "check:2", title: "Lint", kind: "check_result", verdict: "fail", criterionIds: [] },
+      { id: "check:3", title: "Type check", kind: "check_result", verdict: "fail", criterionIds: [] },
+    ];
+    const checks = { checks: { rows: [
+      { id: "npm-test", label: "npm test", state: "unverified", reason: "couldn't run: needs secret E2E_DUMMY_API_TOKEN" },
+      { id: "readme", label: "README mentions the change", state: "passed" },
+      { id: "lint", label: "Lint", state: "known_failing", reason: "already failing before this change" },
+      { id: "types", label: "Type check", state: "failed" },
+    ] } };
+    const answerWith = (read: () => Promise<unknown>) => evidenceRoute.answer({ client: { json: async (_session: unknown, path: string) => (path.endsWith("/checks") ? read() : { taskId: TASK_IDS.planReview, items }) }, session: { access: { developerId: "d".repeat(64) } }, params: [TASK_IDS.planReview], query: new URLSearchParams() } as unknown as RouteContext);
+
+    it("adds the reason Code gave to the check it names, and says nothing about a check that passed or failed on the change", async () => {
+      const body = (await answerWith(async () => checks)).body as { items: Array<Record<string, unknown>> };
+      expect(body.items[0]).toMatchObject({ title: "npm test", verdict: "fail", couldntRun: "needs secret E2E_DUMMY_API_TOKEN" });
+      expect(body.items[0]).not.toHaveProperty("alreadyFailing");
+      expect(body.items[1]).not.toHaveProperty("couldntRun");
+      expect(body.items[2]).toMatchObject({ title: "Lint", alreadyFailing: true });
+      expect(body.items[2]).not.toHaveProperty("couldntRun");
+      expect(body.items[3]).not.toHaveProperty("couldntRun");
+      expect(body.items[3]).not.toHaveProperty("alreadyFailing");
+    });
+
+    it("a Code with no checks read (older, not served, or the person may not see it) leaves the proof index exactly as it was", async () => {
+      for (const read of [async () => { throw new Error("ROUTE_NOT_SERVED"); }, async () => ({}), async () => ({ checks: { rows: "no" } }), async () => null]) {
+        const body = (await answerWith(read)).body as { items: Array<Record<string, unknown>> };
+        expect(body.items).toEqual(items);
+      }
+    });
+
+    it("an unverified row with no reason says it did not run, and a row of another label is not matched", async () => {
+      const body = (await answerWith(async () => ({ checks: { rows: [{ label: "npm test", state: "unverified" }, { label: "something else", state: "unverified", reason: "couldn't run: x" }] } }))).body as { items: Array<Record<string, unknown>> };
+      expect(body.items[0]).toMatchObject({ couldntRun: "it did not run" });
+      expect(body.items.slice(1).every((item) => item["couldntRun"] === undefined)).toBe(true);
+    });
   });
 
   it("drops a failure that is not three strings, bounds each text, and adds no failures key when Code sent none (an older Code)", async () => {

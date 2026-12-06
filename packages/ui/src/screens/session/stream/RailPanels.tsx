@@ -27,6 +27,7 @@ import { PlanView } from "./PlanPanel.js";
 import { DESIGN_KEPT_OLD_MARK } from "./DesignSections.js";
 import { usePlanCommenter, type CommentDocument } from "../plan-comment.js";
 import { sectionsOfDraft } from "./plan-sections.js";
+import { CheckReason, checkBadge } from "../CheckReason.js";
 
 // The session page's right-hand panels. Each reads the task the way the full task page reads it: Code's session read of a task carries none of the plan, the proof or the
 // changed files, so the plan comes from the plan document, the checks from the proof index, the people from the people list and the files from what Code lists and what the agent edited.
@@ -124,18 +125,18 @@ function RailRequirements({ requirements, plan, items }: { requirements: ReadPro
  </Stack>;
 }
 
-const VERDICT = { pass: { label: "Passed", color: "green" }, fail: { label: "Failed", color: "red" }, unknown: { label: "Not decided", color: "gray" } } as const;
-function CheckRow({ item }: { item: ReadProofItem }) {
- const verdict = VERDICT[item.verdict];
- return <List.Item>
+function CheckRow({ item, project }: { item: ReadProofItem; project: string | undefined }) {
+ const badge = checkBadge({ verdict: item.verdict, ...(item.couldntRun === undefined ? {} : { couldntRun: item.couldntRun }), ...(item.alreadyFailing === true ? { alreadyFailing: true as const } : {}) });
+ return <List.Item data-check-state={item.couldntRun !== undefined ? "couldnt_run" : item.alreadyFailing === true ? "already_failing" : item.verdict}>
   <Group gap="xs" wrap="wrap"><Text size="sm" component="span"><VisibleText text={item.title} /></Text>
-   <Badge variant="light" color={verdict.color}>{verdict.label}</Badge>
+   <Badge variant="light" color={badge.color}>{badge.label}</Badge>
    {item.stale && <Text size="xs" c="dimmed" component="span">Out of date</Text>}
    {item.passed !== undefined && item.total !== undefined && <Text size="xs" c="dimmed" component="span">{item.passed} of {item.total} passed</Text>}</Group>
+  <CheckReason why={item} project={project} />
  </List.Item>;
 }
 /** The checks: the proof index the task page counts, with how many criteria it proves. */
-export function RailChecks({ taskId }: { taskId: string }) {
+export function RailChecks({ taskId, project }: { taskId: string; project?: string | undefined }) {
  const proof = useTaskProof(taskId), plan = useTaskPlan(taskId);
  if (proof.isPending) return <Loading label="Loading the checks" />;
  if (proof.isError) return notThere(proof.error) ? <Quiet>No checks have run yet.</Quiet> : <ReadFailed words="Rovara couldn't read the checks." error={proof.error} retry={() => { void proof.refetch(); }} />;
@@ -149,7 +150,7 @@ export function RailChecks({ taskId }: { taskId: string }) {
   {counted !== undefined ? <Quiet>{requirementsWords(counted)}{checksStillRunning(rows) ? ". Still running" : ""}</Quiet> : total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
   {counted !== undefined && <RailRequirements requirements={counted} plan={plan.data?.requirements ?? []} items={items} />}
   {counted !== undefined && <Text size="xs" c="dimmed">Checks that ran</Text>}
-  <List listStyleType="none" spacing={6}>{items.map(item => <CheckRow key={item.id} item={item} />)}</List>
+  <List listStyleType="none" spacing={6}>{items.map(item => <CheckRow key={item.id} item={item} project={project} />)}</List>
   {(failures.length > 0 || failuresNotListed > 0) && <Stack gap={2}><Text size="xs" c="dimmed">Failing tests</Text>
    <List size="xs" spacing={2}>{failures.map((row, index) => <List.Item key={index}><VisibleText text={row.test + " (" + row.check + "): " + row.cause} /></List.Item>)}</List>
    {failuresNotListed > 0 && <Quiet>and {failuresNotListed} more not listed</Quiet>}</Stack>}

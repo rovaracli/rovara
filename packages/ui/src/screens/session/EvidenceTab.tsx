@@ -10,6 +10,7 @@ import { useAppHost } from "../../host.js";
 import { DataTable } from "../../design/DataTable.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { TaskCheckOutcomeView, taskNotVerified } from "./TaskCheckOutcomeView.js";
+import { ALREADY_FAILING_WORDS, AddSecretButtons, couldntRunWords } from "./CheckReason.js";
 import { TaskEvidenceRequirementGapsView } from "./TaskEvidenceRequirementGapsView.js";
 import { TaskEvidenceDependencyAccessView } from "./TaskEvidenceDependencyAccessView.js";
 import { EvidenceArtifactExpiryView } from "./EvidenceArtifactExpiryView.js";
@@ -20,16 +21,16 @@ const resultWords: Record<string, string> = { PASS: "Passed", FAILED: "Failed", 
 type ProofTable = NonNullable<ReadTask["proofTable"]>;
 type Testing = NonNullable<ReadTask["testing"]>;
 // Setup and test health SH19: the four test results with one row per check, in the contract's fixed words (the pull request's Testing section says the same). Every word is fixed; a check's label and command are the approved check's own.
-function TestingSection({ testing }: { testing: Testing }) {
+function TestingSection({ testing, project }: { testing: Testing; project: string | undefined }) {
  // A reader that meets a word it does not know (a newer server) says "unavailable" instead of guessing.
  const words = (map: Readonly<Record<string, string>>, key: string, fallback: string) => map[key] ?? fallback;
- const resultOf = (row: Testing["rows"][number]) => words(TESTING_ROW_STATUS_LABELS, row.status, "status unavailable") + (row.status === "passed" && row.passedTests !== undefined ? " (" + row.passedTests + " tests)" : "") + (row.reason === undefined ? "" : ": " + words(TESTING_REASON_TEXT, row.reason, "reason unavailable"));
+ const resultOf = (row: Testing["rows"][number]) => row.status === "blocked" && row.detail !== undefined ? couldntRunWords(row.detail) : row.status === "known_failing" ? ALREADY_FAILING_WORDS : words(TESTING_ROW_STATUS_LABELS, row.status, "status unavailable") + (row.status === "passed" && row.passedTests !== undefined ? " (" + row.passedTests + " tests)" : "") + (row.reason === undefined ? "" : ": " + words(TESTING_REASON_TEXT, row.reason, "reason unavailable"));
  const known = testing.result !== "unknown" && testing.rows.every(row => row.status !== "unknown");
  return <section aria-label="Test result">{known && <p>{testingSummary(testing as Parameters<typeof testingSummary>[0])}</p>}
   {testing.rows.length > 0 && <DataTable caption="Checks and their results" rowKey={row => row.label + ":" + row.command} rows={testing.rows} columns={[
    // The check's label first and, when Rovara wrote the command itself, what it does; the raw command stays one click away.
    { key: "check", title: "Check", render: row => <><VisibleText text={row.label} />{row.what !== undefined && <span style={{ display: "block", color: "var(--rv-text-muted)" }} data-testid="check-what"><VisibleText text={row.what} /></span>}<details><summary>Command</summary><code style={{ overflowWrap: "anywhere" }}><VisibleText text={row.command} /></code></details></> },
-   { key: "result", title: "Result", render: row => resultOf(row) },
+   { key: "result", title: "Result", render: row => <>{resultOf(row)}{row.status === "blocked" && <AddSecretButtons reason={row.detail} project={project} />}</> },
   ]} />}</section>;
 }
 const proofResultWords: Record<string, string> = { proven: "Proven", passed: "Passed", failed: "Failed", partly_tested: "Partly tested", not_tested: "Not tested" };
@@ -143,7 +144,7 @@ export function EvidenceTab({ task, sessionId }: { task: ReadTask; sessionId?: s
  const earlier = task.testing === undefined && verification !== undefined && workflow?.candidate?.digest !== verification.candidateDigest;
  // Playbook P2: the reviewer model lines are the pull request's (Trust fix A2's), carried by the view; this page chooses and counts nothing.
  // RULING Q34: use the real aggregate and canonical workflow receipts; pageHtml and invented per-case notes never enter the UI.
- return <section aria-label="Test evidence"><TaskHeldStatesView page="proof" notVerified={taskNotVerified(task)} onCheck={() => { void query?.invalidateQueries({ queryKey: ["session"] });void query?.invalidateQueries({ queryKey: ["work", "proof", task.taskId] }); }} />{task.testingNotice !== undefined && <TaskSiteEvidence task={task} />}<TaskCheckOutcomeView task={task} showProof={false} testingDetails={task.testing && <TestingSection testing={task.testing} />} />{shared && <><h2>End-to-end evidence</h2><p><VisibleText text={shared.e2e.label} /></p><p>{resultWords[shared.e2e.status] ?? "Status unavailable"}</p><dl className="rv-evidence-counts"><div><dt>Cases executed</dt><dd>{shared.e2e.executedCases}</dd></div><div><dt>Required criteria verified</dt><dd>{shared.e2e.qualifiedCriteria} of {shared.e2e.requiredCriteria}</dd></div><div><dt>Result groups received</dt><dd>{shared.e2e.receivedGroups} of {shared.e2e.expectedGroups}</dd></div></dl>{shared.e2e.unexercisedBehaviors.length > 0 && <><h3>Not exercised</h3><ul>{shared.e2e.unexercisedBehaviors.map((text, index) => <li key={index}><VisibleText text={text} /></li>)}</ul></>}</>}
+ return <section aria-label="Test evidence"><TaskHeldStatesView page="proof" notVerified={taskNotVerified(task)} onCheck={() => { void query?.invalidateQueries({ queryKey: ["session"] });void query?.invalidateQueries({ queryKey: ["work", "proof", task.taskId] }); }} />{task.testingNotice !== undefined && <TaskSiteEvidence task={task} />}<TaskCheckOutcomeView task={task} showProof={false} testingDetails={task.testing && <TestingSection testing={task.testing} project={task.project} />} />{shared && <><h2>End-to-end evidence</h2><p><VisibleText text={shared.e2e.label} /></p><p>{resultWords[shared.e2e.status] ?? "Status unavailable"}</p><dl className="rv-evidence-counts"><div><dt>Cases executed</dt><dd>{shared.e2e.executedCases}</dd></div><div><dt>Required criteria verified</dt><dd>{shared.e2e.qualifiedCriteria} of {shared.e2e.requiredCriteria}</dd></div><div><dt>Result groups received</dt><dd>{shared.e2e.receivedGroups} of {shared.e2e.expectedGroups}</dd></div></dl>{shared.e2e.unexercisedBehaviors.length > 0 && <><h3>Not exercised</h3><ul>{shared.e2e.unexercisedBehaviors.map((text, index) => <li key={index}><VisibleText text={text} /></li>)}</ul></>}</>}
  {task.proofTable && <ProofSection proof={task.proofTable} earlier={earlier} taskId={task.taskId} evidenceHead={task.evidence?.candidateDigest ?? verification?.candidateDigest ?? (task.testing === undefined ? undefined : workflow?.candidate?.digest)} />}
  {task.evidence && <EvidenceSections evidence={task.evidence} taskId={task.taskId} />}
 

@@ -3,8 +3,9 @@ import { PROOF_FAILURES_SHOWN, checksStillRunning, countedRequirements, provenCo
 import { EvalResult } from "../../design/EvalResult.js";
 import { StatusPill, type StatusTone } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
-import { Text } from "@mantine/core";
+import { List, Text } from "@mantine/core";
 import { useId, type ReactNode } from "react";
+import { ALREADY_FAILING_WORDS, CheckReason, couldntRunWords } from "./CheckReason.js";
 
 const STATE: Record<ProofState, { tone: StatusTone; label: string }> = {
  not_run: { tone: "idle", label: "Not run" }, running: { tone: "run", label: "Running" }, partly: { tone: "run", label: "Some checks" }, pass: { tone: "ok", label: "Pass" }, fail: { tone: "bad", label: "Fail" }, stale: { tone: "wait", label: "Out of date" },
@@ -51,6 +52,15 @@ export function FailingTests({ failures, notListed = 0 }: { failures: readonly R
  </div>;
 }
 
+/** The checks that gave no verdict on the change, said plainly above the table: why each could not run (with an Add button for a missing project secret), or that it was already failing. A check that could not run is never listed as failed. */
+function CheckNotes({ items, project }: { items: readonly ReadProofItem[]; project: string | undefined }) {
+ const noted = items.filter(item => item.couldntRun !== undefined || item.alreadyFailing === true);
+ if (noted.length === 0) return null;
+ return <List listStyleType="none" spacing={4} my="sm" aria-label="Checks with no verdict on this change" data-testid="proof-check-notes">{noted.map(item => <List.Item key={item.id} data-check-note={item.couldntRun !== undefined ? "couldnt_run" : "already_failing"}>
+  <b><VisibleText text={item.title} /></b> <CheckReason why={item} project={project} size="sm" />
+ </List.Item>)}</List>;
+}
+
 /** Every requirement Code counted, one row each in Code's order, so the rows add up to the count in the heading. */
 function RequirementsTable({ requirements, plan, items }: { requirements: ReadProofRequirements; plan: readonly ReadRequirement[]; items: readonly ReadProofItem[] }) {
  const rows = requirementRows(requirements, plan, items), missing = requirementsNotListed(requirements);
@@ -59,14 +69,15 @@ function RequirementsTable({ requirements, plan, items }: { requirements: ReadPr
 }
 
 /** The proof table: one row per criterion, then what else was checked, then the failing tests. A check that ran on older code says so, because a new push makes proof out of date. */
-export function ProofStep({ rows, items, heading = "Proof", failures = [], failuresNotListed = 0, requirements, plan = [] }: { rows: readonly ProofRowModel[]; items: readonly ReadProofItem[]; heading?: string; failures?: readonly ReadProofFailure[] | undefined; failuresNotListed?: number | undefined; requirements?: ReadProofRequirements | undefined; plan?: readonly ReadRequirement[] | undefined }) {
+export function ProofStep({ rows, items, heading = "Proof", failures = [], failuresNotListed = 0, requirements, plan = [], project }: { project?: string | undefined; rows: readonly ProofRowModel[]; items: readonly ReadProofItem[]; heading?: string; failures?: readonly ReadProofFailure[] | undefined; failuresNotListed?: number | undefined; requirements?: ReadProofRequirements | undefined; plan?: readonly ReadRequirement[] | undefined }) {
  const [proven, total] = provenCount(rows), counted = countedRequirements(requirements), commit = items.find(item => item.commit !== undefined)?.commit, stale = rows.some(row => row.state === "stale");
  const also = items.filter(item => item.criterionIds.length === 0);
  return <section aria-label={heading} className="rv-proof">
   <div className="rv-section-head"><h3>{heading}</h3><span>{counted === undefined ? total === 0 ? "No criteria yet" : <StatusPill tone={proven === total ? "ok" : "idle"} label={`${proven} of ${total} criteria proven`} /> : <><StatusPill tone={counted.proven === counted.total ? "ok" : "idle"} label={requirementsWords(counted)} />{checksStillRunning(rows) && <> <StatusPill tone="run" label="Still running" /></>}</>}</span></div>
   {commit !== undefined && <p className="rv-muted rv-proof-note">Checked on commit <span className="mono">{commit.slice(0, 7)}</span>. {stale ? "Some of it ran on older code and is out of date." : "A new push makes this proof out of date until the checks run again."}</p>}
+  <CheckNotes items={items} project={project} />
   {counted !== undefined ? <RequirementsTable requirements={counted} plan={plan} items={items} /> : rows.length > 0 && <ProofTable caption="Proof for each acceptance criterion" first="Criterion">{rows.map(row => <ProofRow key={row.criterion.id} row={row} />)}</ProofTable>}
-  {also.length > 0 && <p className="rv-muted rv-proof-also"><b>Also checked.</b> {also.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
+  {also.length > 0 && <p className="rv-muted rv-proof-also"><b>Also checked.</b> {also.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.couldntRun !== undefined ? " (" + couldntRunWords(item.couldntRun).toLowerCase() + ")" : item.alreadyFailing === true ? " (" + ALREADY_FAILING_WORDS.toLowerCase() + ")" : item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
   <FailingTests failures={failures} notListed={failuresNotListed} />
  </section>;
 }

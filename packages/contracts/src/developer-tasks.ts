@@ -238,6 +238,15 @@ export const DeveloperTaskViewSchema = z.object({
     stage: z.enum(["setup", "readiness"]), step: z.number().int().min(1).max(10_001), reason: z.enum(["exited", "timed_out", "killed", "could_not_run"]),
     exitCode: z.number().int().min(-1).max(255).optional(), command: z.string().min(1).max(120).optional(), outputTail: z.string().min(1).max(2_048).optional(),
   }).optional().catch(undefined),
+  /**
+   * Code API 1.34: why a task is Blocked ("Needs a person"), as the task read says it: one plain sentence, the next action in words and as ids (`step.retry`, `plan.change`, `secret.add`, `task.close`; a newer Code may name more), the failed check's
+   * name with the last lines of its output (secrets removed) and the project secret names that were missing. Read tolerantly: a value this release cannot read is absent.
+   */
+  blocked: z.object({
+    reason: z.string().min(1).max(400).optional(), next: z.string().min(1).max(300).optional(), actions: z.array(z.string().max(40)).max(8).optional(),
+    failedCheck: z.object({ name: z.string().max(200).optional(), output: z.string().max(2_000).optional() }).optional().catch(undefined),
+    missingSecrets: z.array(z.string().max(80)).max(8).optional().catch(undefined),
+  }).optional().catch(undefined),
   /** Plan 6, Task 12 (version 2 only, like `verificationReport`): the review round whose problems are being fixed, with the sentence the thread says. */
   reviewRound: z.object({ round: z.number().int().min(1).max(100), max: z.number().int().min(1).max(5), message: z.string().min(1).max(200) }).strict().optional(),
   /**

@@ -144,6 +144,10 @@ export const VerificationResultsSchema = z.object({
     broken: z.literal(true).optional(),
     /** The check's process never started (the worker failed to start it, EAGAIN say): nothing is wrong with it, and a retry may run it. */
     neverStarted: z.literal(true).optional(),
+    /** Code API 1.36: the check failed, and it failed the same way on the unchanged code (Code measured that before the change): not the change's failure. */
+    alreadyFailing: z.literal(true).optional(),
+    /** Code API 1.36: why the check could not run, in Code's own plain words ("pnpm isn't installed", "needs secret NAME"); only on a result that could not run. */
+    reason: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
     /** General fakes (DEC 234, slice 2): a Rovara-made fake answered an outside call of this check. The check is never change proof (the proof table reads it as a `made_by_rovara` dependency). Absent on every other result. */
     madeByRovara: z.literal(true).optional(),
   }).strict()).max(100),

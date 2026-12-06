@@ -236,7 +236,7 @@ export function readPlan(body: unknown): ReadPlan {
 }
 
 /** One item of the proof index. `id` is the item's key: Code's item id, or its stored output's digest when Code sends no id (made unique with `#n` when repeated). `sha256` is there only when Code kept the check's output. */
-export interface ReadProofItem { id: string; sha256: string | undefined; title: string; kind: string; verdict: ProofItem["verdict"]; criterionIds: string[]; commit: string | undefined; stale: boolean; passed: number | undefined; total: number | undefined; bar: number | undefined }
+export interface ReadProofItem { id: string; sha256: string | undefined; title: string; kind: string; verdict: ProofItem["verdict"]; criterionIds: string[]; commit: string | undefined; stale: boolean; passed: number | undefined; total: number | undefined; bar: number | undefined; /** Code 1.36: why the check could not run, in Code's words ("needs secret NAME"); the check gave no verdict on the change. */ couldntRun?: string | undefined; /** Code 1.36: the check failed before the change too. */ alreadyFailing?: true | undefined }
 export function readProof(body: unknown): ReadProofItem[] {
  if (!isRecord(body) || !Array.isArray(body["items"])) throw new Error("not a proof index");
  const seen = new Map<string, number>();
@@ -247,7 +247,7 @@ export function readProof(body: unknown): ReadProofItem[] {
   // Every item is kept (an older Code may send two checks with the same output digest); a repeated key gets a suffix so each still has its own.
   const repeat = seen.get(id) ?? 0;
   seen.set(id, repeat + 1);
-  return [{ id: repeat === 0 ? id : `${id}#${String(repeat)}`, sha256, title, kind, verdict, criterionIds: strings(item["criterionIds"]), commit: str(item["commit"]), stale: item["stale"] === true, passed: num(item["passed"]), total: num(item["total"]), bar: num(item["bar"]) }];
+  return [{ id: repeat === 0 ? id : `${id}#${String(repeat)}`, sha256, title, kind, verdict, criterionIds: strings(item["criterionIds"]), commit: str(item["commit"]), stale: item["stale"] === true, passed: num(item["passed"]), total: num(item["total"]), bar: num(item["bar"]), ...opt("couldntRun", ((why) => (why !== undefined && why.trim() !== "" && why.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(why) ? why.trim() : undefined))(str(item["couldntRun"]))), ...(item["alreadyFailing"] === true ? { alreadyFailing: true as const } : {}) }];
  });
 }
 
@@ -552,9 +552,9 @@ export function proofRows(requirements: readonly ReadRequirement[], items: reado
   const mine = items.filter(item => item.criterionIds.includes(criterion.id));
   let state: ProofState;
   if (mine.length === 0) state = tasks.some(task => task.status === "running" && (task.criterionIds.includes(criterion.id) || criterion.taskIds.includes(task.id))) ? "running" : "not_run";
-  else if (mine.some(item => item.verdict === "fail")) state = "fail";
+  else if (mine.some(item => item.verdict === "fail" && !gaveNoVerdict(item))) state = "fail";
   else if (mine.some(item => item.stale)) state = "stale";
-  else if (mine.every(item => item.verdict === "pass")) state = "pass";
+  else if (mine.every(item => item.verdict === "pass" && !gaveNoVerdict(item))) state = "pass";
   else state = "partly";
   return { criterion, items: mine, state };
  });
@@ -562,15 +562,25 @@ export function proofRows(requirements: readonly ReadRequirement[], items: reado
 export function provenCount(rows: readonly ProofRowModel[]): [number, number] { return [rows.filter(row => row.state === "pass").length, rows.length]; }
 /** Code's count is shown only with the list of requirements it counted (no list means no way to show which is which, so the page keeps its own criteria table and words). */
 export const countedRequirements = (requirements: ReadProofRequirements | undefined): ReadProofRequirements | undefined => (requirements !== undefined && requirements.total > 0 && requirements.results.length > 0 ? requirements : undefined);
+/** A check Code says gave no verdict on the change: it could not run, or it failed before the change too. It is neither a pass nor this change's failure. */
+const gaveNoVerdict = (item: ReadProofItem): boolean => item.couldntRun !== undefined || item.alreadyFailing === true;
+/** Why a requirement Code did not count as tested is not proven. "No check covered it" only when no check is linked to it: a linked check that ran, could not run or was already failing is said as that. */
+function notTestedWhy(linked: readonly ReadProofItem[]): string {
+ if (linked.length === 0) return "No check covered it.";
+ const couldnt = linked.find(item => item.couldntRun !== undefined);
+ if (couldnt?.couldntRun !== undefined) return "Its check couldn't run: " + couldnt.couldntRun + ".";
+ if (linked.some(item => item.alreadyFailing === true)) return "Its check was already failing before this change.";
+ return linked.some(item => item.verdict === "pass") ? "Checked, but Rovara's count did not show it proven." : "Rovara's checks did not show it proven.";
+}
 /** What a requirement's result says in plain words: a short label, its tone, and why (a result that is not "proven" always says why, and a passing check is never called a pass here). */
 export interface RequirementWords { tone: "ok" | "idle" | "bad" | "wait"; label: string; why: string }
-export function requirementResultWords(result: ReadRequirementResult): RequirementWords {
+export function requirementResultWords(result: ReadRequirementResult, linked: readonly ReadProofItem[] = []): RequirementWords {
  switch (result.result) {
   case "proven": return { tone: "ok", label: "Proven", why: result.basis === "file_content" ? "Proven by reading the file." : "Proven by its checks." };
   case "passed": return { tone: "idle", label: "Not proven", why: "Checked, but this kind of check can't prove it." };
   case "failed": return { tone: "bad", label: "Failed", why: "A check of it failed." };
   case "partly_tested": return { tone: "wait", label: "Partly tested", why: "Part of it was not checked." };
-  case "not_tested": return { tone: "idle", label: "Not proven", why: "No check covered it." };
+  case "not_tested": return { tone: "idle", label: "Not proven", why: notTestedWhy(linked) };
   default: return { tone: "idle", label: "Not proven", why: "Rovara's checks did not show it proven." };
  }
 }
@@ -579,7 +589,7 @@ export interface RequirementRowModel { id: string; text: string; items: ReadProo
 export function requirementRows(requirements: ReadProofRequirements, plan: readonly ReadRequirement[], items: readonly ReadProofItem[]): RequirementRowModel[] {
  const text = new Map<string, string>();
  for (const requirement of plan) { text.set(requirement.id, requirement.title); for (const criterion of requirement.criteria) if (!text.has(criterion.id)) text.set(criterion.id, criterion.then); }
- return requirements.results.map(result => ({ id: result.id, text: text.get(result.id) ?? "Requirement " + result.id, items: items.filter(item => item.criterionIds.includes(result.id)), result, words: requirementResultWords(result) }));
+ return requirements.results.map(result => { const mine = items.filter(item => item.criterionIds.includes(result.id)); return { id: result.id, text: text.get(result.id) ?? "Requirement " + result.id, items: mine, result, words: requirementResultWords(result, mine) }; });
 }
 /** How many requirements Code counted that its list does not show (the count never silently disagrees with the rows). */
 export const requirementsNotListed = (requirements: ReadProofRequirements): number => Math.max(0, requirements.total - requirements.results.length);
