@@ -6,7 +6,7 @@ export const SETUP_TITLE = "Setting up your task";
 /** The one step Code reports before a task's first stage: its workspace (the repository and its dev container) is being prepared. */
 export const SETUP_STEP = "Getting the repository and its dev container ready";
 /** Code serves no setup percentage: the bar is the time since the task started against the usual setup time, and the screen says so. */
-export const SETUP_NOTE = "Estimated from the usual setup time of 2 to 3 minutes. This closes by itself when the workspace is ready.";
+export const SETUP_NOTE = "Estimated from the usual setup time of 4 to 6 minutes. This closes by itself when the workspace is ready.";
 /** Past the usual setup time the estimate has run out: the bar stops claiming a percentage and the panel says so. */
 export const SETUP_LATE = "Taking longer than usual";
 export const SETUP_LATE_NOTE = "Setup is still going. It can take a few more minutes. This closes by itself when the workspace is ready, and you can use the rest of the app meanwhile.";
@@ -20,9 +20,11 @@ export const SETUP_RETRY_MS = 3_000;
 export const SETUP_ESCAPE = "Show the task";
 /** How often the page reads the task again while it is set up, in case a realtime notice is missed. */
 export const SETUP_POLL_MS = 5_000;
-const USUAL_MS = 180_000;
+/** The bar reaches 90% at the usual setup time (5 minutes: a real setup takes 4 to 6, Batch 1205G, gap 22), so "Taking longer than usual" waits until 8. */
+const USUAL_MS = 300_000;
+export const SETUP_LATE_MS = 480_000;
 /** Whether a setup that began `elapsedMs` ago has run past the usual setup time. */
-export const setupIsLate = (elapsedMs: number): boolean => Number.isFinite(elapsedMs) && elapsedMs > USUAL_MS;
+export const setupIsLate = (elapsedMs: number): boolean => Number.isFinite(elapsedMs) && elapsedMs > SETUP_LATE_MS;
 
 /**
  * The bar's position, from how long the task has been setting up: 90% at the usual setup time, then a slow creep to 95%. It never reaches 100%

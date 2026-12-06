@@ -50,3 +50,36 @@ export class EnvironmentPage {
   row(repo: string): Locator { return this.page.getByTestId(`environment-repo-${repo}`); }
   openScript(repo: string): Locator { return this.page.getByTestId(`environment-open-${repo}`); }
 }
+
+/** Sets a project's pretend secrets on the pretend Code (names with their state and revision; never a value), or makes the read fail. Nothing given empties the list. */
+export async function setProjectSecrets(page: Page, options: { list?: Array<{ name: string; state: "set" | "being_removed" | "not_set"; revision: number; setAt?: string }>; failRead?: { status: number; code: string; message: string } } = {}, project = PROJECT): Promise<void> {
+  const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/project-secrets`, { data: { project, ...options } });
+  expect(answer.status()).toBe(200);
+}
+/** The secret writes (Add, Replace, Remove) that reached the pretend Code, oldest first. */
+export async function projectSecretWrites(page: Page, project = PROJECT): Promise<Array<{ method: string; name: string; body: Record<string, unknown>; person: string }>> {
+  const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/project-secrets`, { data: { project, read: true } });
+  return ((await answer.json()) as { writes: Array<{ method: string; name: string; body: Record<string, unknown>; person: string }> }).writes;
+}
+
+/**
+ * At 390 CSS pixels wide nothing is wider than the screen: the page does not scroll sideways, and no element reaches past the right edge unless a scrolling box of its own (a table wrapper) holds it. Returns the width to 1280 after.
+ * `within`: a test id to check inside (the whole page when absent).
+ */
+export async function expectFitsNarrow(page: Page, within?: string): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.waitForTimeout(200);
+  const wide = await page.evaluate((scope) => {
+    const limit = window.innerWidth + 1, found: string[] = [];
+    if (document.documentElement.scrollWidth > limit) found.push(`page scrolls sideways: ${String(document.documentElement.scrollWidth)} > ${String(window.innerWidth)}`);
+    const root = scope === undefined ? document.body : document.querySelector(`[data-testid="${scope}"]`) ?? document.body;
+    const scrolls = (el: Element | null) => { for (let up = el; up !== null && up !== document.body; up = up.parentElement) { const x = getComputedStyle(up).overflowX; if (x === "auto" || x === "scroll" || x === "hidden") return true; } return false; };
+    for (const el of root.querySelectorAll("*")) {
+      const box = el.getBoundingClientRect();
+      if (box.width > 0 && box.right > limit && !scrolls(el.parentElement)) found.push(`${el.tagName.toLowerCase()}${el.getAttribute("data-testid") === null ? "" : `[${el.getAttribute("data-testid")!}]`} reaches ${String(Math.round(box.right))}`);
+    }
+    return found.slice(0, 5);
+  }, within);
+  expect(wide).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+}

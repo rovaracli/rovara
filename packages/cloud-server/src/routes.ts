@@ -35,6 +35,7 @@ import { ENVIRONMENT_ROUTES } from "./environment-routes.js";
 import { WIKI_CORRECTION_ROUTES } from "./wiki-corrections-routes.js";
 import { WIKI_SETUP_ROUTES } from "./wiki-setup-routes.js";
 import { EVAL_CHECK_ROUTES } from "./eval-check-routes.js";
+import { PROJECT_SECRETS_ROUTES } from "./project-secrets-routes.js";
 import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
@@ -1246,6 +1247,7 @@ export const ROUTES: Route[] = [
   ...TASK_MESSAGE_ROUTES,
   ...HOW_WE_WORK_ROUTES,
   ...PROJECT_RULES_ROUTES,
+  ...PROJECT_SECRETS_ROUTES,
   // Creating a company (DEC 254a), for a person with no company yet.
   ...ONBOARDING_ROUTES,
   ...MEMBER_ROUTES,

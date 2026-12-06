@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { VisibleText, visibleText } from "./VisibleText.js";
 import "./parts/chips-buttons.css";
 
-export type StatusChipState = "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "closed" | "waiting" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
+export type StatusChipState = "answered" | "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "closed" | "waiting" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
 export type StatusChipProps = { state: Exclude<StatusChipState, "waiting_for"> } | { state: "waiting_for"; waitingFor: string };
 const COPY = {
  queued: { label: "Queued", hue: "idle", icon: "clock", description: "Waiting in line. Starts by itself when a place frees up." },
@@ -12,6 +12,7 @@ const COPY = {
  running: { label: "Running", hue: "running", icon: "activity", description: "Working. Nothing needed from you." },
  checking: { label: "Checking", hue: "running", icon: "search", description: "Running checks and reviews on the change." },
  ready_to_merge: { label: "Ready to merge", hue: "ok", icon: "tick", description: "Every required check and review is in for this version." },
+ answered: { label: "Answered", hue: "ok", icon: "circle-tick", description: "Rovara answered the question. No code changed." },
  done: { label: "Done", hue: "ok", icon: "circle-tick", description: "Finished without a merge: an answer, or no change needed." },
  closed: { label: "Closed", hue: "idle", icon: "stop", description: "Closed by a person. No more work will run on it." },
  waiting: { label: "Waiting", hue: "idle", icon: "clock", description: "Paused at a step until something else happens. Nothing needed from you." },

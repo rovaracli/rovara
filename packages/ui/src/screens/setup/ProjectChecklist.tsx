@@ -5,7 +5,7 @@
 // not the project's admin) sees it read-only with "Ask your company's admins to finish setup". The setup run, the AI evals, the Slack channel and the Linear team
 // are not here any more (owner 2026-11-29: tasks run without setup; Slack, Linear and the optional extras live on the project's Settings tab).
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProjectSetupChecklist, SetupRowState, SetupSkippableRow } from "@agentx/contracts/web";
 import { useEnvironment } from "../../api/environment.js";
@@ -46,7 +46,7 @@ function AdminNames() {
 
 /** The project's setup checklist. `place` "project": shown on the project page, and nothing once every row is done or skipped. */
 export function ProjectChecklist({ project, place = "project", canStartWork, hasOpenTask }: { project: string; place?: "project" | "onboard"; /** The page's own say-so that this reader may start work (the project overview's `you.canStartWork`). With it, a first task is never held back by a step that is only optional. */ canStartWork?: boolean; /** The project page sees a task of this person's that is queued or running. Code's checklist counts only tasks it has started, so a task waiting in line would leave "Start your first task" asking for a task that already exists: any task marks the step Done. */ hasOpenTask?: boolean }) {
- const api = useSetupChecklistApi(), query = useQueryClient(), environment = useEnvironment(project);
+ const api = useSetupChecklistApi(), query = useQueryClient(), environment = useEnvironment(project), navigate = useNavigate();
  const status = useQuery({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false });
  const [busy, setBusy] = useState<SetupSkippableRow>(), [error, setError] = useState<string>();
  if (status.isError && checklistAbsent(status.error)) return null;
@@ -67,6 +67,8 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
  const next = progress.next, saved = environment.data?.repos.filter(repo => repo.state === "set_up").length, repoCount = environment.data?.repos.length;
  // Repos is Done once they are connected; whether their install setup is saved is the Environment tab's story, said here in its words and never a step that blocks the first task (tasks run without it).
  const environmentLine = saved === undefined || repoCount === undefined || repoCount === 0 ? undefined : saved === repoCount ? "Install setup: saved." : saved === 0 ? "Install setup: not saved yet. Tasks still run." : `Install setup: saved for ${String(saved)} of ${String(repoCount)} repos.`;
+ // Creating a project does not run its setup (Code starts none): until a setup is saved the page says so, never "Everything needed is done" beside an Environment that says "Not saved".
+ const needsSetup = saved !== undefined && repoCount !== undefined && repoCount > 0 && saved === 0;
  const startable = data.firstTask.canStart || (canStartWork === true && next === "firstTask");
  const open = (row: ShownRow) => row === next || (row === "invites" && data.invites.state === "optional" && canChange);
  return <section className="rv-checklist" id={CHECKLIST_ID} aria-labelledby="rv-checklist-heading" data-testid="project-checklist">
@@ -92,7 +94,7 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
      : <><p>Bring teammates in with an invite link.</p><div className="rv-connect-actions">{admin && <Link className="rv-button" to="/app/admin/invites">Invite teammates</Link>}{canChange && data.invites.state === "optional" && <Button busy={busy === "invites"} data-testid="checklist-skip-invites" onClick={() => { void skip("invites", true); }}>Set up later</Button>}</div></>}
    </Row>
    <Row name="firstTask" state={data.firstTask.state} open={open("firstTask")}>
-    {data.firstTask.hasTask ? <p>Work has started here.</p> : startable ? <><p>Everything needed is done.</p><Link className="rv-button rv-button-primary" data-testid="checklist-start-task" to={`/app/projects/${encodeURIComponent(project)}#start-work`}>Start your first task</Link></> : <p>Finish the steps above first.</p>}
+    {data.firstTask.hasTask ? <p>Work has started here.</p> : startable ? <>{needsSetup ? <><p data-testid="checklist-next-setup">Next: set up the project. Rovara has not run it yet. Setup installs the repos' dependencies so tasks can run checks.</p><div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}><Button variant="primary" data-testid="checklist-set-up" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}?tab=environment`); }}>Set up the project</Button><Button data-testid="checklist-start-task" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}#start-work`); }}>Start a task without setup</Button></div></> : <><p>Everything needed is done.</p><Link className="rv-button rv-button-primary" data-testid="checklist-start-task" to={`/app/projects/${encodeURIComponent(project)}#start-work`}>Start your first task</Link></>}</> : <p>Finish the steps above first.</p>}
    </Row>
   </ol>
  </section>;

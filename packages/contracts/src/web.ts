@@ -181,6 +181,7 @@ export * from "./app-known-failing.js";
 export * from "./app-saved-env.js";
 export * from "./app-environment.js";
 export * from "./app-project-rules.js";
+export * from "./app-project-secrets.js";
 export { findingBlocks, findingAccepted } from "./task-workflow.js";
 export * from "./app-second-review.js";
 

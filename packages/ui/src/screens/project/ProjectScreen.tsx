@@ -98,7 +98,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  if (read.isPending) return <><ProjectLoading waitingFor={waitedFor === project && slowFor !== project} />{slowFor === project && <Text size="sm" c="dimmed" role="status" mt="md">This is taking longer than usual. Asking again.</Text>}</>;
  const newAppAvailable = read.error instanceof ApiError && read.error.code === "INVALID_RESPONSE" && read.error.message === "Rovara Cloud was updated. Reload this page to continue.";
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
- const data = read.data, selected = address.tab;
+ const data = read.data, selected = address.tab, role = me.isPending && ready ? undefined : roleWords(me.data?.developer.orgRole, data.you.role);
  // A task closed from its card leaves the list at once; the project's reads are asked again behind it (the card is not kept until a reload).
  const running = data.running.filter(tile => !closed.has(tile.sessionId));
  const closedHere = (sessionId: string) => { setClosed(old => new Set(old).add(sessionId));void query.invalidateQueries({ queryKey: ["project", project] });void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["nav"] }); };
@@ -127,7 +127,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
     </span>)}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
-    {roleWords(me.data?.developer.orgRole, data.you.role) !== undefined && <Text span data-testid="project-role">You: {roleWords(me.data?.developer.orgRole, data.you.role)}</Text>}
+    {/* The role waits for who you are: showing the project role first and the company role a moment later was the flicker (Batch 1205G, gap 20). */}
+    {role !== undefined && <Text span data-testid="project-role">You: {role}</Text>}
    </Group>
   </Stack>
   <Tabs value={selected} onChange={value => { if (value !== null) void navigate({ search: tabSearch(value as ProjectTabId) }, { replace: true }); }} keepMounted={false}>

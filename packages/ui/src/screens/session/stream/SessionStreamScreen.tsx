@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Code, Group, Paper, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
@@ -60,6 +60,8 @@ import "./session-stream.css";
 const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
 /** While the agent works, how often the stream asks for new lines in case a live notice is missed, and how often the session itself is read again. */
 export const STREAM_POLL_MS = 4_000;
+/** How often a failed read of the activity is tried again by itself. */
+export const TIMELINE_RECOVER_MS = 8_000;
 export const SESSION_POLL_MS = 15_000;
 /** The ask for new lines while the live connection is up: a missed notice is then rare, so the page asks less often. */
 export const STREAM_LIVE_POLL_MS = 10_000;
@@ -104,7 +106,11 @@ function SessionStream({ id }: { id: string }) {
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
  const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
  useEffect(() => { if (view?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(view.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view?.title]);
- useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });realtime.subscribeSession(id);realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
+ const live = useRef<ReturnType<typeof createRealtimeClient>>(undefined);
+ useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });live.current = realtime;realtime.subscribeSession(id);realtime.start();return () => { live.current = undefined;realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
+ // A hidden tab's live connection dies without saying so and its retry timers run late: coming back to the page (or the network coming back) tries the connection again at once, so "Reconnecting" does not wait for a reload.
+ useEffect(() => { if (visible) live.current?.wake(); }, [visible, ready]);
+ useEffect(() => { const wake = () => { live.current?.wake(); }; globalThis.addEventListener?.("online", wake);return () => { globalThis.removeEventListener?.("online", wake); }; }, []);
  // A live notice can be missed (or the live connection can be up and silent): while the agent works and the page is in view, new lines, the task and what waits on a person are asked for again now and then, at paces that do not depend on the live connection except for the quieter ask for lines.
  // An ask joins a read already in flight, unless that read has been stuck for good (see useAskAgain).
  const askAgain = useAskAgain(query);
@@ -117,6 +123,10 @@ function SessionStream({ id }: { id: string }) {
   return () => { clearInterval(lines);clearInterval(whole);clearInterval(waiting); };
  }, [visible, active, online, id, askAgain]);
  // What the page shows is never silently old: when an ask of lines or of cards failed, or nothing was read for a while, the page says it is reconnecting.
+ // A failed read of the activity is tried again by itself every few seconds while the page is in view (a task that has ended is no longer asked for by the polls above), so "couldn't read the agent's activity" never waits for a reload.
+ const reloadTimeline = useEffectEvent(() => timeline.reload());
+ const timelineFailed = timeline.error !== null;
+ useEffect(() => { if (!timelineFailed || !visible || !ready) return;const timer = setInterval(() => { void reloadTimeline().catch(() => undefined); }, TIMELINE_RECOVER_MS);return () => { clearInterval(timer); }; }, [timelineFailed, visible, ready]);
  const behind = useReadsBehind(query, [["session", id, "events"], ["decisions"]], visible && active && ready);
  // `?decision=<card>` names a card to look at; once that card is no longer waiting (decided, or gone), the address stops naming it.
  useEffect(() => { if (focusedCard === undefined || !decisions.isSuccess || decisions.isFetching) return;if (!decisions.data.some(entry => entry.card.id === focusedCard && entry.card.status === "pending")) drop(); }, [focusedCard, decisions.isSuccess, decisions.isFetching, decisions.data, drop]);

@@ -9,6 +9,8 @@ import { TaskActionNotice } from "./TaskActionNotice.js";
 import { TALK_COMMENTS_ARE_NOTES, useCommentRecordRelease } from "./plan-comment.js";
 import { steerLookup } from "./stream/steer-lines.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createSessionApi } from "../../api/sessions.js";
+import { createEnvironmentApi } from "../../api/environment.js";
 import { Link, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
@@ -99,6 +101,14 @@ function TaskPageContents() {
  const identity = useSessionIdentity(host), slotChip = useTaskChip(), feedbackRefused = useTaskFeedbackRefused();
  const tasks = useWorkTasks(byTask && identity.data !== undefined, identity.data), decisions = useDecisions(), listed = byTask ? tasks.data?.find(entry => entry.taskId.toLowerCase() === id.toLowerCase()) : undefined;
  const sessionId = bySession ? id : listed?.sessionId;
+ // A task Code started itself (a setup run) has no Cloud session yet, so its page would say "started in another tool" and offer no Stop or steering. When the task is the project's own setup run it is a Rovara task: Cloud finds or makes its session, and the page goes there (Batch 1205G, gap 17). Any other task without a session is left alone.
+ const needsSession = byTask && tasks.isSuccess && listed !== undefined && listed.sessionId === undefined, setupProject = listed?.project;
+ useEffect(() => {
+  if (!needsSession || setupProject === undefined) return undefined;
+  let live = true;
+  createEnvironmentApi(host).run(setupProject).then(run => run.taskId?.toLowerCase() === id.toLowerCase() ? createSessionApi(host).openTask(id) : undefined).then(opened => { if (live && opened !== undefined) host.navigate("/s/" + opened); }, () => undefined);
+  return () => { live = false; };
+ }, [needsSession, setupProject, host, id]);
  const scope = identity.data === undefined || sessionId === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, sessionId);
  const lifecycle = useTalkState(host, scope), read = useSession(sessionId ?? "", sessionId !== undefined, scope);
  const [shareRequest, setShareRequest] = useState(0), [open, setOpen] = useState(false), [connection, setConnection] = useState("connecting");

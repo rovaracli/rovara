@@ -2,7 +2,7 @@
 // repository's next step, the delivery reason) is shown as Code wrote it; Cloud adds only labels and fixed sentences. A Code without these members shows none of them. Mantine only.
 import { useRef, useState } from "react";
 import { Alert, Button, Group, Stack, Table, Text, Textarea, Title, VisuallyHidden } from "@mantine/core";
-import { RUN_BUDGET_CENTS, RUN_MESSAGE_MAX, RUN_NOTE_MAX, mayMessage, serves2, type RunMessageAnswer, type RunReport, type RunView } from "@agentx/contracts/web";
+import { RUN_MESSAGE_MAX, RUN_NOTE_MAX, mayMessage, serves2, type RunMessageAnswer, type RunReport, type RunView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, useRunControls, type StartMore } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -18,7 +18,7 @@ export function ContinueBar({ view, lead, disabled, pending, error, onContinue }
   <Text size="sm" data-testid="run-continue-left">{RUN.continueLeft(left)}</Text>
   <Text size="sm" c="dimmed">{RUN.continueKept}</Text>
   <Textarea label={RUN.noteLabel} description={RUN.noteHelp} value={note} maxLength={RUN_NOTE_MAX} rows={3} onChange={event => { setNote(event.currentTarget.value); }} data-testid="run-continue-note" />
-  <Group><Button variant={lead ? "filled" : "default"} loading={pending} disabled={disabled} onClick={() => { onContinue({ continueOf: taskId, ...(trimmed === "" ? {} : { note: trimmed }) }); }} data-testid="run-continue-press">{pending ? RUN.continuing : RUN.continue}</Button><Text size="xs" c="dimmed" data-testid="run-continue-cost">{RUN.costLine(RUN_BUDGET_CENTS.run)}</Text></Group>
+  <Group><Button variant={lead ? "filled" : "default"} loading={pending} disabled={disabled} onClick={() => { onContinue({ continueOf: taskId, ...(trimmed === "" ? {} : { note: trimmed }) }); }} data-testid="run-continue-press">{pending ? RUN.continuing : RUN.continue}</Button><Text size="xs" c="dimmed" data-testid="run-continue-cost">{RUN.costLine()}</Text></Group>
   {error !== undefined && <Alert color="red" role="alert" data-testid="run-continue-failed"><Text size="sm"><VisibleText text={error} /></Text></Alert>}
  </Stack>;
 }
@@ -61,8 +61,8 @@ export function MessageBox({ project, view }: { project: string; view: RunView }
 /** The end of the run in Code's fixed words: what each repository proved, and what a person does next. Cloud words only the labels. */
 /** A skipped step reads quiet and neutral, with what it waits for, so it cannot be mistaken for a failure; a step that ran is said plainly. */
 const muted = (words: string, skipped: boolean, waiting: string | undefined) => skipped ? <Text span size="sm" c="dimmed">{waiting === undefined ? words : RUN.skippedWaiting(waiting)}</Text> : words;
-export function ReportBlock({ report, saved, inline, waiting }: { report: RunReport; /** Repositories whose next step is drawn in place above (a package token): not said again here. */ inline?: ReadonlySet<string>; /** What a repository waits for ("a package token"): said where a step was skipped. */ waiting?: ReadonlyMap<string, string>; /** Per repository, when and how its setup was saved (the saved revision's own words), said beside Code's "saved earlier" count. */ saved?: ReadonlyMap<string, string> }) {
- const next = report.actionRequired.filter(action => !(action.fix === "ask" && inline?.has(action.repo) === true));
+export function ReportBlock({ report, saved, inline, waiting, savedRepos, skipNext = false }: { report: RunReport; /** The page's one status line already says what to do next (a secret to add): the report's own "what to do next" is not said again. */ skipNext?: boolean; /** Repositories whose setup is saved now: Code's "Save" step for one is done and is not said again (the report was written before the save). */ savedRepos?: ReadonlySet<string>; /** Repositories whose next step is drawn in place above (a package token): not said again here. */ inline?: ReadonlySet<string>; /** What a repository waits for ("a package token"): said where a step was skipped. */ waiting?: ReadonlyMap<string, string>; /** Per repository, when and how its setup was saved (the saved revision's own words), said beside Code's "saved earlier" count. */ saved?: ReadonlyMap<string, string> }) {
+ const next = report.actionRequired.filter(action => !(action.fix === "ask" && inline?.has(action.repo) === true) && !(action.fix === "save" && savedRepos?.has(action.repo) === true));
  return <Stack gap="sm" data-testid="run-report">
   <Title order={4}>{RUN.reportTitle}</Title>
   {report.validation.length > 0 && <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="run-report-table">
@@ -75,7 +75,7 @@ export function ReportBlock({ report, saved, inline, waiting }: { report: RunRep
     <Table.Td>{row.sources === "" ? <VisuallyHidden>none</VisuallyHidden> : <VisibleText text={row.sources} />}{saved?.get(row.repo) !== undefined && /saved/iu.test(row.sources) && <Text size="xs" c="dimmed" data-testid={`run-report-saved-${row.repo}`}>Setup {saved.get(row.repo)}.</Text>}</Table.Td>
    </Table.Tr>)}</Table.Tbody>
   </Table></Table.ScrollContainer>}
-  {report.actionRequired.length === 0 ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>
+  {skipNext ? null : report.actionRequired.every(action => action.fix === "save" && savedRepos?.has(action.repo) === true) ? <Text size="sm" data-testid="run-report-nothing">{RUN.reportNothing}</Text>
    : next.length === 0 ? null
    : <Stack gap={4} data-testid="run-report-actions"><Text size="sm" fw={600}>{RUN.reportNext}</Text>{next.map((action, index) => <Text key={`${action.repo}:${String(index)}`} size="sm" data-fix={action.fix} data-testid={`run-action-${action.repo}`}>
     <Text span fw={600}><VisibleText text={action.repo} /></Text> <Text span c="dimmed">({RUN.fix[action.fix]})</Text> <VisibleText text={codeWords(action.words)} />
