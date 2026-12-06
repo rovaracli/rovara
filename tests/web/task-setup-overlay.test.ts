@@ -16,7 +16,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 type Session = ReturnType<typeof workspaceFixture>;
-const starting = () => workspaceFixture({ status: "starting", createdAt: new Date(Date.now() - 90_000).toISOString() }, { status: "STARTING" });
+const starting = () => workspaceFixture({ status: "starting", createdAt: new Date(Date.now() - 150_000).toISOString() }, { status: "STARTING" });
 
 function mount(first: Session | "unreadable") {
  let live: Session | "unreadable" = first;
@@ -49,7 +49,7 @@ it("shows the setup inside the page, with the step and an estimated percentage, 
 });
 
 it("says it is taking longer than usual, with no frozen percentage, once the usual setup time has passed", async () => {
- const f = mount(workspaceFixture({ status: "starting", createdAt: new Date(Date.now() - 400_000).toISOString() }, { status: "STARTING" }));
+ const f = mount(workspaceFixture({ status: "starting", createdAt: new Date(Date.now() - 500_000).toISOString() }, { status: "STARTING" }));
  const panel = await screen.findByRole("region", { name: SETUP_TITLE });
  expect(panel.textContent).toContain(SETUP_LATE);
  expect(panel.textContent).not.toContain("%");

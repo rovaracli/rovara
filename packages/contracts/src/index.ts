@@ -193,6 +193,7 @@ export * from "./saved-env-image.js";
 export * from "./app-saved-env.js";
 export * from "./app-environment.js";
 export * from "./app-project-rules.js";
+export * from "./app-project-secrets.js";
 export * from "./app-design-review-company.js";
 
 // Setup and test health: setup recipes and their fingerprint (SH4).

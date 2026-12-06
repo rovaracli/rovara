@@ -27,7 +27,7 @@ test("the owner sees every state in Code's words, edits api's install script and
   const env = new EnvironmentPage(page);
   await env.open();
   await expect(env.headline).toHaveText("1 of 4 repositories have a saved setup.");
-  await expect(env.row("web")).toContainText("Not set up");
+  await expect(env.row("web")).toContainText("Not saved");
   await expect(env.row("web")).toContainText("No saved setup yet. Use Add install script to save one.");
   await expect(env.row("web")).not.toContainText("Get ready");
   await expect(env.row("api")).toContainText("Revision 1. 2 install lines and 1 check saved with this script.");

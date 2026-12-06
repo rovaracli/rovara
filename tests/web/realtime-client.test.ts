@@ -77,3 +77,38 @@ it("asks for a live-updates token only once per page load when the server says t
  expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(onStatus.mock.calls.map(([status]) => status as string)).toEqual(["connecting", "off"]);second.stop();
  const other = fakeHost();other.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "x"));const fresh = createRealtimeClient(other.host, { onNotice: vi.fn(), onStatus: vi.fn() });fresh.start();await settle();expect(other.realtimeToken).toHaveBeenCalledTimes(1);fresh.stop();
 });
+
+// Batch 1205G, gap 18: a live page whose stream dropped comes back by itself. The session's channel is subscribed again on the new connection and its notices arrive, with no reload.
+it("a dropped stream is reconnected by itself, subscribes the same session channel again and delivers its notices (no reload)", async () => {
+ clock();const f = fakeHost(), notices: unknown[] = [], statuses: string[] = [];
+ const client = createRealtimeClient(f.host, { onNotice: notice => notices.push(notice), onStatus: status => statuses.push(status) });client.start();client.subscribeSession(SID);await settle();
+ const first = f.sockets[0]!.socket;first.open();first.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });await settle();
+ expect(statuses.at(-1)).toBe("online");
+ // The stream drops without the page doing anything.
+ first.fail();expect(statuses.at(-1)).toBe("reconnecting");expect(f.sockets).toHaveLength(1);
+ await vi.advanceTimersByTimeAsync(1_000);
+ expect(f.sockets).toHaveLength(2);
+ const second = f.sockets[1]!.socket;second.open();second.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });await settle();
+ expect(statuses.at(-1)).toBe("online");
+ const channels = second.sent.filter(message => message.type === "subscribe").map(message => message.channel);
+ expect(channels).toContain("/rovara/o-aaaaaaaaaaaaaaaaaaaa/s/s-aaaaaaaaaaaaaaaaaaaa");
+ const id = second.sent.find(message => message.type === "subscribe" && message.channel === "/rovara/o-aaaaaaaaaaaaaaaaaaaa/s/s-aaaaaaaaaaaaaaaaaaaa")!.id;
+ second.message({ type: "data", id, event: [JSON.stringify({ type: "session.updated", sessionId: SID, revision: 9 })] });
+ expect(notices).toHaveLength(1);expect(notices[0]).toMatchObject({ type: "session.updated", sessionId: SID, revision: 9 });
+ client.stop();
+});
+it("waking a connection that is not up (page back in view, network back) tries at once instead of after a long backoff, and does nothing while it is up", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new Error("offline"));
+ const client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn() });client.start();client.subscribeSession(SID);await settle();
+ // Several failed tries push the next delay out to 30 seconds.
+ for (const delay of [1000, 2000, 5000, 10000]) await vi.advanceTimersByTimeAsync(delay);
+ const before = f.realtimeToken.mock.calls.length;
+ f.realtimeToken.mockResolvedValue({ token: "fixture-realtime-value", expiresAt: new Date(Date.now() + 900_000).toISOString(), endpoint: REALTIME_ENDPOINT, channels: { user: USER_CHANNEL, projects: { web: PROJECT_CHANNEL } } });
+ client.wake();await settle();
+ expect(f.realtimeToken.mock.calls.length).toBe(before + 1);expect(f.sockets).toHaveLength(1);
+ const socket = f.sockets[0]!.socket;socket.open();socket.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });await settle();
+ expect(socket.sent.some(message => message.type === "subscribe" && message.channel === "/rovara/o-aaaaaaaaaaaaaaaaaaaa/s/s-aaaaaaaaaaaaaaaaaaaa")).toBe(true);
+ // Up: waking again opens nothing new.
+ client.wake();await settle();expect(f.sockets).toHaveLength(1);expect(f.realtimeToken.mock.calls.length).toBe(before + 1);
+ client.stop();
+});

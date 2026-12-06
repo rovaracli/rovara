@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react";
+import { useEffect, useEffectEvent, useId } from "react";
 import { NavLink, useMatch } from "react-router";
 import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Skeleton, Stack, Text } from "@mantine/core";
 import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
@@ -19,6 +19,8 @@ import { AccountMenu } from "./AccountMenu.js";
 import { NewSessionLink } from "./NewSessionLink.js";
 
 type SidebarProps = { nav: ReadAppNav; onNavigate?: () => void; agentDirectoryOffered?: boolean; collapsed?: boolean; currentProject?: string | undefined };
+/** How often a failed read of the sidebar (the Workspace list, the Home number) is asked for again. */
+export const SIDEBAR_RETRY_MS = 10_000;
 const iconProps = { size: 16, strokeWidth: 1.7, "aria-hidden": true } as const;
 
 export function Sidebar(props: SidebarProps) {
@@ -35,6 +37,13 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
  // A failed read is shown as "?" (never a number, never the loading skeleton) and said once per failure in the console, so it is never silent (G1205).
  const failedReads = [needTasks.isError ? "tasks" : "", needDecisions.isError ? "decisions" : "", needHome.isError ? "home" : ""].filter(name => name !== "").join(",");
  useEffect(() => { if (web && failedReads !== "") console.warn("rovara.home_count_unchecked", { reads: failedReads }); }, [web, failedReads]);
+ // A read that failed is asked for again by itself (Batch 1205G, gap 21): the Home number and the Workspace list came back only on a reload before.
+ const retryNeeds = useEffectEvent((reads: string) => { if (reads.includes("tasks")) void needTasks.refetch(); if (reads.includes("decisions")) void needDecisions.refetch(); if (reads.includes("home")) void needHome.refetch(); });
+ useEffect(() => {
+  if (!web || failedReads === "") return undefined;
+  const timer = setInterval(() => { retryNeeds(failedReads); }, SIDEBAR_RETRY_MS);
+  return () => { clearInterval(timer); };
+ }, [web, failedReads]);
  const unread = inbox.data?.unread ?? 0;
  // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
  const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
@@ -114,7 +123,14 @@ function ActiveWork({ onNavigate }: { onNavigate: (() => void) | undefined }) {
  const tasks = useWorkTasks();
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
  // The rows are not known yet: their place is kept, so the menu does not jump when they arrive.
- if (tasks.data === undefined) return tasks.isLoading ? <Box mih={24} aria-hidden="true" /> : null;
+ const { refetch } = tasks, failed = tasks.isError;
+ useEffect(() => {
+  if (!failed) return undefined;
+  const timer = setInterval(() => { void refetch(); }, SIDEBAR_RETRY_MS);
+  return () => { clearInterval(timer); };
+ }, [failed, refetch]);
+ // A list that could not be read says so and is asked for again (it used to draw nothing, an empty Workspace, until a reload).
+ if (tasks.data === undefined) return tasks.isLoading ? <Box mih={24} aria-hidden="true" /> : tasks.isError ? <Text size="sm" c="dimmed" px="xs" data-testid="sidebar-work-failed">Couldn't read your tasks. Trying again.</Text> : null;
  const now = new Date();
  const rows = tasks.data.map(task => workRow(task, undefined, now)).filter(row => row.group !== "done" && row.group !== "stopped")
   .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));

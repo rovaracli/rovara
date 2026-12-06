@@ -58,3 +58,33 @@ test("a return with no Cloud cookie, another state, or a replay does nothing but
   await expect(github.refused).toHaveText("Start again from Rovara.");
   expect(page.url()).not.toContain(state);
 });
+
+// Batch 1205G: "Add another GitHub account or organization". Code binds more than one installation to a company, so the second connect is a normal connect: GitHub's install page opens, the return lands on the same page as the first
+// one ("Connected to second-org", never "Start again from Rovara"), and the Connections list then holds both accounts.
+test("Add another GitHub account: the new organization appears after the return, beside the first, with no 'Start again'", async ({ page }) => {
+  const github = new GithubConnectPage(page);
+  await page.goto(`${ROUTES.firstDay}?step=github`);
+  const first = await github.pressConnect();
+  await github.returnFromGithub({ installation_id: "5001", setup_action: "install", code: FAKE_GITHUB_CODES.connected, state: first });
+  await expect(github.connected).toHaveText("Connected to example");
+  await page.goto(ROUTES.admin.connections);
+  const section = page.getByTestId("connections-github");
+  await expect(section).toContainText("example");
+  await expect(section).not.toContainText("second-org");
+  const add = page.getByTestId("connections-github-add");
+  await expect(add).toHaveText("Add another GitHub account or organization");
+  let state: string | undefined;
+  await page.route("https://github.com/**", async (route) => { state = new URL(route.request().url()).searchParams.get("state") ?? undefined; await route.fulfill({ status: 200, contentType: "text/html", body: "<title>GitHub</title>" }); });
+  await add.click();
+  await page.waitForURL((url) => url.hostname === "github.com");
+  await page.unroute("https://github.com/**");
+  expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+  expect(state).not.toBe(first);
+  await github.returnFromGithub({ installation_id: "5003", setup_action: "install", code: FAKE_GITHUB_CODES.connected, state: state! });
+  await expect(github.connected).toHaveText("Connected to second-org");
+  await expect(github.refused).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe("?github=result");
+  await page.goto(ROUTES.admin.connections);
+  await expect(page.getByTestId("connections-github")).toContainText("example");
+  await expect(page.getByTestId("connections-github")).toContainText("second-org");
+});

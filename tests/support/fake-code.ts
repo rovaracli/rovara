@@ -661,6 +661,28 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (!person.administrator && roleIn(person, name) !== "administrator") return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "not_delivered", at: now().toISOString(), reason: "only a project administrator can message a getting-ready run" } } };
     return { status: 200, body: { messageId: "msg_aaaaaaaaaaaaaaaaaaaa", kind: "steer", delivery: { state: "delivered", at: now().toISOString() } } };
   };
+  // Batch 1205G: a project's secrets (`GET /v1/dev/projects/{p}/secrets`, `PUT|DELETE .../secrets/{NAME}`), names only. Anyone who may use the project reads (`canEdit` is the administrator's), a company admin or the project's
+  // administrator writes. A value is kept nowhere: only the name, its revision and when it was set. A write over another revision is CHANGE_STALE. Set by the specs through /__fake/project-secrets; every write is kept in `writes`.
+  interface FakeSecret { name: string; state: "set" | "being_removed" | "not_set"; revision: number; setAt?: string }
+  interface FakeSecrets { list: FakeSecret[]; writes: Array<{ method: string; name: string; body: unknown; person: string }>; failRead?: FakeFailure }
+  const projectSecrets = new Map<string, FakeSecrets>();
+  const secretsOf = (name: string): FakeSecrets => { let one = projectSecrets.get(name); if (one === undefined) { one = { list: [], writes: [] }; projectSecrets.set(name, one); } return one; };
+  const secretsAnswer = (method: string, path: string, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
+    const match = /^\/v1\/dev\/projects\/([^/]+)\/secrets(?:\/([^/]+))?$/u.exec(path);
+    if (match === null) return undefined;
+    const name = decodeURIComponent(match[1]!), secret = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+    if (project(name) === undefined || companyless.has(person.developerId) || !wikiReads(person, name)) return failure(404, "NOT_FOUND", "project not found");
+    const one = secretsOf(name), mayWrite = person.administrator || roleIn(person, name) === "administrator";
+    if (method === "GET" && secret === undefined) return one.failRead === undefined ? { status: 200, body: { secrets: one.list, canEdit: mayWrite } } : failure(one.failRead.status, one.failRead.code, one.failRead.message);
+    if (secret === undefined || (method !== "PUT" && method !== "DELETE")) return undefined;
+    one.writes.push({ method, name: secret, body, person: person.key });
+    if (!mayWrite) return failure(403, "FORBIDDEN", "Only a company owner or admin, or this project's administrator, can change the project's secrets.");
+    const current = one.list.find((entry) => entry.name === secret), request = body as { expectedRevision?: number };
+    if ((current?.revision ?? 0) !== request.expectedRevision) return failure(409, "CHANGE_STALE", "This secret changed since you loaded it. Reload and try again.");
+    const next: FakeSecret = method === "PUT" ? { name: secret, state: "set", revision: (current?.revision ?? 0) + 1, setAt: now().toISOString() } : { name: secret, state: "being_removed", revision: current?.revision ?? 0, ...(current?.setAt === undefined ? {} : { setAt: current.setAt }) };
+    one.list = [...one.list.filter((entry) => entry.name !== secret), ...(method === "DELETE" ? [] : [next])];
+    return { status: 200, body: next };
+  };
   const environmentAnswer = (method: string, path: string, search: URLSearchParams, person: Person, body: unknown): { status: number; body: unknown } | undefined => {
     const match = /^\/v1\/dev\/projects\/([^/]+)\/environment(?:\/([^/]+(?:\/[^/]+)?))?$/u.exec(path);
     if (match === null) return undefined;
@@ -1689,8 +1711,10 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       }
       if (body.code !== FAKE_GITHUB_CODES.connected || body.installationId === undefined) return failure(403, "FORBIDDEN", "Start again from Rovara.");
       const already = githubBound.has(body.installationId);
-      githubBound.set(body.installationId, { accountLogin: "example", connectedAt: iso(), by: person });
-      return { body: { status: "connected", alreadyConnected: already, installation: { installationId: body.installationId, accountLogin: "example", accountType: "Organization" }, githubUser } };
+      // A second account or organization (installation 5003) is bound beside the first one: Code binds more than one installation to a company.
+      const accountLogin = body.installationId === 5003 ? "second-org" : "example";
+      githubBound.set(body.installationId, { accountLogin, connectedAt: iso(), by: person });
+      return { body: { status: "connected", alreadyConnected: already, installation: { installationId: body.installationId, accountLogin, accountType: "Organization" }, githubUser } };
     },
     "company.github.choose": ({ body, person }) => {
       const kept = githubTickets.get(body.ticket);
@@ -2290,6 +2314,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           savedEnvModes.set(given.project, given.mode as SavedEnvMode);
           return send(200, { mode: given.mode });
         }
+        if (method === "POST" && url.pathname === "/__fake/project-secrets") {
+          // Batch 1205G: sets one project's pretend secrets (`list`, `failRead`), or with `read: true` answers the writes that arrived.
+          const given = JSON.parse(await readBody(request)) as Record<string, unknown>;
+          if (typeof given["project"] !== "string" || project(given["project"]) === undefined) return send(400, { error: { code: "CONFIG_INVALID", message: "project" } });
+          if (given["read"] === true) return send(200, { writes: secretsOf(given["project"]).writes });
+          projectSecrets.delete(given["project"]);
+          const one = secretsOf(given["project"]);
+          if (Array.isArray(given["list"])) one.list = given["list"] as FakeSecret[];
+          if (typeof given["failRead"] === "object" && given["failRead"] !== null) one.failRead = given["failRead"] as FakeFailure;
+          return send(200, { project: given["project"] });
+        }
         if (method === "POST" && url.pathname === "/__fake/environment") {
           // ENV-UI PR1: sets one project's pretend Environment: `repos` (each row as Code serves it), `scans` (repo -> { status?, body }), `failRead`, `failPut`; `read: true` answers the saves that arrived.
           const given = JSON.parse(await readBody(request)) as Record<string, unknown>;
@@ -2626,6 +2661,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           let parsed: unknown = {};
           if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = sessionMessageAnswer(url.pathname, who, parsed);
+          if (answered !== undefined) return send(answered.status, answered.body);
+        }
+        if (url.pathname.startsWith("/v1/dev/projects/") && /\/secrets(?:\/|$)/u.test(url.pathname)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: unknown = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = secretsAnswer(method, url.pathname, who, parsed);
           if (answered !== undefined) return send(answered.status, answered.body);
         }
         if (url.pathname.startsWith("/v1/dev/projects/") && /\/environment(?:\/|$)/u.test(url.pathname)) {

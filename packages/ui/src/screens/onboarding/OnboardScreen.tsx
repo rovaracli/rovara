@@ -11,6 +11,9 @@ import { GithubConnectResult, TRIAL_USED } from "./steps/GithubConnectResult.js"
 import { AddToSlackStep, SlackConnectResult, useSlackWorkspace } from "../connect/SlackConnect.js";
 import { LinearConnectResult } from "../connect/LinearConnect.js";
 import { useAppHost } from "../../host.js";
+import { createApiClient } from "../../api/client.js";
+import { AGENT_AI_PATH, readAgentAi } from "../../api/admin-agent-ai.js";
+import { paths } from "../../paths.js";
 import { RepositoriesStep } from "./steps/RepositoriesStep.js";
 import { AgentsStep } from "./steps/AgentsStep.js";
 import { AiSpendStep } from "../setup/AiSpendStep.js";
@@ -46,7 +49,10 @@ export function OnboardScreen({embedded=false}:{embedded?:boolean}={}){
  const requested=keys.indexOf(params.get("step")??"");
  // The first company step that isn't done, from real state; a step asked for by address is shown once GitHub is connected (nothing works without code).
  // GitHub counts as ready once an installation is active (its repos can be listed); a connection alone marks the step Done.
- const githubReady=active.length>0,firstOpen=!githubReady?0:!slackDone&&!slackLater?1:2;
+ // A step that is already done is not shown again: a company that saved its AI choice goes on to Pick repos (Batch 1205G, gap 13). The saved choice is read only once GitHub is ready and Slack is settled, so a company still at an earlier step never waits for it.
+ const githubReady=active.length>0,beforeAi=!githubReady||(!slackDone&&!slackLater);
+ const host=useAppHost(),aiRead=useQuery({queryKey:["onboard","agent-ai"],enabled:canAdd&&!beforeAi,retry:false,queryFn:()=>createApiClient(host).get(AGENT_AI_PATH,{parse:readAgentAi})}),aiDone=aiRead.data?.source!=null;
+ const firstOpen=!githubReady?0:!slackDone&&!slackLater?1:aiDone?3:2;
  // Back from Slack (`slack=<word>`): the Slack step shows its outcome.
  const step=!githubReady&&requested!==0?0:requested>=0?requested:params.has("slack")?1:firstOpen;
  function go(index:number){const next=new URLSearchParams();next.set("step",keys[index]!);setParams(next);}
@@ -54,8 +60,11 @@ export function OnboardScreen({embedded=false}:{embedded?:boolean}={}){
  if(me.isPending)return <Skeleton label="Loading onboarding"/>;
  if(me.isError)return <section><PageHeader title="Couldn't load your account"/><Button onClick={()=>{void me.refetch();}}>Try again</Button></section>;
  // A person who is not an owner or admin: the company member list is admin-only on Code (a plain member is answered 404 by design), so it is never asked for here and no admin is named.
+ // The saved AI choice is being read for a company at the AI step: wait for it rather than show a step that may already be done.
+ const waitingForAi=canAdd&&!beforeAi&&aiRead.isPending&&requested<0&&projectName===undefined;
+ if(waitingForAi)return <Skeleton label="Checking your setup"/>;
  if(!canAdd)return <section><PageHeader title="Onboard a project" focusOnMount/><p>Only owners and admins can add projects. Ask your organization owner or an admin to add one.</p></section>;
- const results=<>{githubOutcome==="trial_used"&&<aside className="rv-trial-banner"><p>{TRIAL_USED}</p></aside>}<GithubConnectResult outcome={githubOutcome}/><SlackConnectResult outcome={params.get("slack")??""}/><LinearConnectResult outcome={params.get("linear")??""}/></>;
+ const results=<>{githubOutcome!==""&&githubDone&&<p><Link to={paths.admin.connections}>Back to Connections</Link></p>}{githubOutcome==="trial_used"&&<aside className="rv-trial-banner"><p>{TRIAL_USED}</p></aside>}<GithubConnectResult outcome={githubOutcome}/><SlackConnectResult outcome={params.get("slack")??""}/><LinearConnectResult outcome={params.get("linear")??""}/></>;
  // A project: its checklist, or one of the older single-project steps asked for by address.
  if(projectName!==undefined){
   const back=<p><Link to={"/app/projects/"+encodeURIComponent(projectName)}>Back to the project's checklist</Link></p>;

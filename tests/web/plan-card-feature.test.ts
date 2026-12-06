@@ -60,10 +60,16 @@ describe("the plan card's feature line", () => {
     expect(f.request).not.toHaveBeenCalled();
   });
 
-  it("a task with no feature has no No feature button; a card with no planFeature, a merge card and a decided plan card show no line", () => {
+  it("a task with no feature says nothing about it (no \"Feature: No feature\" line) and has no No feature button; the person who may change it gets Add to a feature", () => {
     setup(decisionOf({ planFeature: planFeature({ feature: null, line: "Feature: No feature" }) }), () => undefined);
-    expect(within(screen.getByTestId("plan-feature")).queryByRole("button", { name: "No feature" })).toBeNull();
-    expect(within(screen.getByTestId("plan-feature")).getByRole("button", { name: "Change" })).toBeTruthy();
+    const box = screen.getByTestId("plan-feature");
+    expect(box.textContent).not.toContain("No feature");
+    expect(within(box).queryByRole("button", { name: "No feature" })).toBeNull();
+    expect(within(box).getByRole("button", { name: "Add to a feature" })).toBeTruthy();
+  });
+  it("a task with no feature that this person may not change draws no line at all", () => {
+    setup(decisionOf({ planFeature: planFeature({ feature: null, line: "Feature: No feature", canChange: false, canCreate: false }) }), () => undefined);
+    expect(screen.queryByTestId("plan-feature")).toBeNull();
   });
 
   it("draws nothing for a card that is not a pending plan card with a feature view (on either card)", () => {

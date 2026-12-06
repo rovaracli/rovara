@@ -15,6 +15,7 @@ import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useSlackInstall } from "./SlackConnect.js";
+import { useGithubConnect } from "../onboarding/steps/ConnectGithubStep.js";
 import { LinearConnectButton } from "./LinearConnect.js";
 import { missingLine, needsReapproval, reapproveSentence } from "./connection-words.js";
 import { LinearPeople } from "./LinearPeople.js";
@@ -81,7 +82,7 @@ function GithubPermissions({ facts }: { facts: Parameters<typeof needsReapproval
 function GithubConnections({ role }: { role: Role }) {
  const api = useOnboardingApi(), query = useQueryClient();
  const read = useQuery({ queryKey: ["github", "connections"], queryFn: api.githubConnections, retry: false });
- const canConnect = role === "owner" || role === "admin";
+ const canConnect = role === "owner" || role === "admin", github = useGithubConnect();
  return <section className="rv-connect-row" aria-label="GitHub" data-testid="connections-github">
   <h3>GitHub</h3>
   {read.isPending ? <p>Checking GitHub…</p> : read.isError ? <><p data-testid="connections-github-error"><VisibleText text={readFailure(read.error, "The company's GitHub connections could not be read just now; try again.")} /></p><Button onClick={() => { void read.refetch(); }}>Try again</Button></>
@@ -102,8 +103,17 @@ function GithubConnections({ role }: { role: Role }) {
       return <><p><VisibleText text={`Disconnected ${done.accountLogin}.`} /></p>{url !== undefined && <p>To remove the Rovara app from GitHub too, <a href={url} target="_blank" rel="noreferrer noopener">open GitHub's settings</a>.</p>}</>;
      }} />}
     </li>;
-   })}</ul></>}
+   })}</ul>{canConnect && <AddAnotherGithub github={github} />}</>}
  </section>;
+}
+
+/** Another GitHub account or organization (Code binds more than one installation to a company): GitHub's install page opens for the person to pick the account, and the app comes back to the list to connect. An app already installed on GitHub but not shown here is found by the second button. */
+function AddAnotherGithub({ github }: { github: ReturnType<typeof useGithubConnect> }) {
+ return <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }} data-testid="connections-github-add-another">
+  <Button variant="primary" busy={github.busy} data-testid="connections-github-add" onClick={() => { void github.start("install"); }}>Add another GitHub account or organization</Button>
+  <Button busy={github.busy} data-testid="connections-github-find" onClick={() => { void github.start("authorize"); }}>Installed it on GitHub already? Show my accounts</Button>
+  {github.error !== undefined && <p role="alert" data-testid="connections-github-add-error"><VisibleText text={github.error} /></p>}
+ </div>;
 }
 
 function SlackConnection({ role }: { role: Role }) {

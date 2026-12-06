@@ -80,7 +80,7 @@ it("every tab shows the same name and the same tab row: Tasks, Environment, How 
    expect(within(screen.getByRole("tablist", { name: "Project" })).getAllByRole("tab").map(tab => tab.textContent), address).toEqual(["Tasks", "Environment", "How we work", "Settings"]);
    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
-   expect(screen.getByTestId("project-role").textContent).toBe("You: Maintainer");
+   expect((await screen.findByTestId("project-role")).textContent).toBe("You: Maintainer");
    expect(screen.queryByRole("tab", { name: "Overview" })).toBeNull();
   } finally { f.close(); }
  }

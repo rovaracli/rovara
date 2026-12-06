@@ -7,6 +7,9 @@ export const ANSWERED_HEADING = "Rovara answered this. No code was changed.";
 /** Hosted Code serves no change-anyway route (L4-TA5b, 2026-11-18), so this page starts nothing from here: it says where to go instead, in fixed words. */
 export const FOLLOW_UP_WORDS = "To change this after it's answered, start a follow-up task.";
 
+/** Whether the task ended Answered (Code outcome ANSWERED): Rovara answered and no code changed. The same on the old shape (status succeeded) and the new `answered` state, which arrives with the same workflow outcome. */
+export const isAnswered = (task: Pick<ReadTask, "workflow"> | undefined): boolean => task?.workflow?.outcome === "ANSWERED";
+
 /** The answer Understand gave, for a task that ended Answered (a model's words: shown only as plain text). Undefined for any other task. */
 export function answeredOf(task: ReadTask | undefined) {
  const workflow = task?.workflow, assessment = workflow?.intent?.assessment;

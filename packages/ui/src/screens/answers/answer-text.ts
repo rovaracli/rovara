@@ -27,11 +27,21 @@ export const A = {
   BUTTON_ANSWERING: "Looking for an answer...",
   CARD_LARGE: "This looks like a bigger change. Full is suggested; the choice is yours.",
   CARD_FAILED: "I couldn't tell what this needs. Choose how to handle it.",
+  CARD_FAILED_CHANGE: "This reads like a change to make. Make the change is suggested; the choice is yours.",
+  CHOICE_MAKE_CHANGE: "Make the change",
   CHOICE_ANSWER: "Just answer",
   CHOICE_QUICK: "Start a Quick task",
   CHOICE_FULL: "Start a Full task",
   RECOMMENDED: "suggested",
 } as const;
+
+/** Whether the words ask for a change: they name a file (a path or a name with an extension) or begin with an action. A question is never one. Used only when Code's classifier could not decide. */
+export function namesAChange(text: string): boolean {
+  const words = text.trim();
+  if (words === "" || /\?\s*$/u.test(words)) return false;
+  if (/(?:^|[\s"'`(])(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,7}(?=$|[\s"'`),.:;])/u.test(words) && /[A-Za-z]/u.test(words)) return true;
+  return /^(?:please\s+)?(?:add|fix|update|change|rename|remove|delete|create|write|implement|refactor|replace|move|bump|document|edit|make|set|upgrade|migrate|extract|convert|drop|append|insert)\b/iu.test(words);
+}
 
 /** The most of the person's own words a task started from an answer carries (the start box allows 4,000 in all, with the answer's share below). */
 const QUESTION_IN_TASK_MAX = 2_000;

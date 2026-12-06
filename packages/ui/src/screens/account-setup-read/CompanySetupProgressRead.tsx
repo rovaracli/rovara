@@ -1,4 +1,4 @@
-import { GithubConnectionsResponseReaderSchema, SlackWorkspaceResponseReaderSchema } from "@agentx/contracts/web";
+import { GithubConnectionsResponseReaderSchema, GithubInstallationsResponseReaderSchema, SlackWorkspaceResponseReaderSchema } from "@agentx/contracts/web";
 import { methodName } from "../../api/sign-ins.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { PageHeader } from "../../design/PageHeader.js";
@@ -15,13 +15,18 @@ export function CompanySetupProgressRead({ actions = false }: { actions?: boolea
  const me = useReadIdentity();
  const github = useScopedRead("/v1/app/github/connections", GithubConnectionsResponseReaderSchema);
  const slack = useScopedRead("/v1/app/slack", SlackWorkspaceResponseReaderSchema);
+ // One GitHub state: the connections read and the installations read are the same company's GitHub, and the live steps below count either. Either one saying "active" is Connected (never "none" beside a Done step).
+ const installs = useScopedRead("/v1/app/github/installations", GithubInstallationsResponseReaderSchema);
+ const installedOn = installs.data?.installations.find(item => item.status === "active")?.accountLogin;
+ // The Unknown chip says a fact could not be read; once the steps are known there is nothing unknown to say.
+ const unreadable = (github.isError || github.failureCount > 0 || github.isPending) || (slack.isError || slack.failureCount > 0 || slack.isPending);
  const via = me.identities[0], who = via?.login ?? via?.email;
  return <>
   <PageHeader title="Company setup progress" breadcrumbs={[{ label: "Company setup" }]} description="This part happens once. Next is the project checklist for your first project." />
   <ReconnectingLine />
   <div className="g5-main g5-stack">
    <div className="g5-checklist-phone"><Section title="Project checklist" note="first project"><Rows label="Project checklist steps">{STEPS.map((step, index) => <Row key={step} lead={<span className="g5-dot" aria-hidden="true">{index + 1}</span>} title={step} />)}</Rows></Section></div>
-   <Panel className="g5-card" aria-labelledby="g5-company-setup"><h2 id="g5-company-setup"><VisibleText text={me.org.name} /> setup <Unknown /></h2>
+   <Panel className="g5-card" aria-labelledby="g5-company-setup"><h2 id="g5-company-setup"><VisibleText text={me.org.name} /> setup{unreadable && <> <Unknown /></>}</h2>
     <Rows label="Observed connections">
      <Row mark="ok" title="Your account" detail={<>{me.developer.email === undefined ? "Signed in" : <VisibleText text={me.developer.email} />}{via === undefined ? "" : <>, signed in with {methodName(via.provider)}{who === undefined ? "" : <> as <VisibleText text={who} /></>}</>}. Changed in Account.</>} />
      <Row mark="ok" title={<>Company <VisibleText text={me.org.name} /></>} detail={<>You are {ROLE[me.developer.orgRole] ?? "a member"}. The name is changed in Company, Settings.</>} />
@@ -29,7 +34,8 @@ export function CompanySetupProgressRead({ actions = false }: { actions?: boolea
       const active = data.installations.find(item => item.status === undefined || item.status === "active");
       return active !== undefined
        ? <RowBody mark="ok" title="GitHub connected" detail={<>Installed on <VisibleText text={active.accountLogin} /></>} aside={`Connected ${localClock(active.connectedAt)}`} />
-       : data.installations.length === 0 ? <RowBody mark="idle" title="No GitHub connections returned" />
+       : installedOn !== undefined ? <RowBody mark="ok" title="GitHub connected" detail={<>Installed on <VisibleText text={installedOn} /></>} />
+       : data.installations.length === 0 ? (installs.isPending ? <RowBody mark="idle" title="Checking GitHub…" /> : <RowBody mark="idle" title="GitHub not connected yet" detail="Connect GitHub in step 1 below." />)
         : <RowBody mark="idle" title="GitHub readiness: Can't tell yet. No active connection was confirmed." />;
      }}</ReadState>
      <ReadState query={slack} label="company Slack connection" rowLabel="Company Slack">{data => data.workspace?.state === "connected"

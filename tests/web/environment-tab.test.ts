@@ -68,7 +68,7 @@ describe("Environment tab: an admin", () => {
     const api = within(screen.getByTestId("environment-repo-api")), web = within(screen.getByTestId("environment-repo-web"));
     expect(api.getByText("Saved")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-api").textContent).toBe("Revision 3. 2 install lines and 1 check saved with this script.");
-    expect(web.getByText("Not set up")).toBeTruthy();
+    expect(web.getByText("Not saved")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Add install script to save one.");
     expect(screen.queryByText(/Get ready/u)).toBeNull();
     expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
@@ -419,7 +419,8 @@ describe("Environment tab: the Get ready run", () => {
   it("shows the finished run: to-dos, each repository in Code's words, the proposed lines with where each came from, and the commands' checks", async () => {
     const f = mount({ run: draftFixture() });
     expect((await screen.findByTestId("run-todo-count")).textContent).toBe("3 of 5 steps done, 1 skipped");
-    expect(screen.getByTestId("run-status").textContent).toBe("The run finished.");
+    // One status (Batch 1205G): the headline says the result; the old "The run finished." line is not drawn over it.
+    expect(screen.queryByTestId("run-status")).toBeNull();
     const api = within(screen.getByTestId("run-repo-api"));
     expect(api.getByText("Ready")).toBeTruthy();
     expect(api.getByText("Code's detail for ready.")).toBeTruthy();
@@ -665,12 +666,13 @@ describe("Environment tab: the Get ready run", () => {
     expect(screen.queryByTestId("run-review-api")).toBeNull();
     f.close();
   });
-  it("the Terminal view shows the commands the run ran, read only, with terminal escapes removed, and reads them only once opened", async () => {
+  it("the Terminal view shows the commands the run ran, read only, with terminal escapes removed, and reads them once (a finished run is read once for what it says is needed, and opening the view asks nothing more)", async () => {
     const f = mount({ run: draftFixture(), journal: { entries: [{ n: 1, command: "npm ci", exitCode: 0, tail: "\u001b[32madded 12 packages\u001b[0m" }, { n: 2, command: "npm test", exitCode: 1, tail: "1 failed" }], hosts: [] } });
     await screen.findByTestId("run-terminal");
-    expect(f.state.journals).toHaveLength(0);
+    await waitFor(() => expect(f.state.journals).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Show commands" }));
     const commands = await screen.findAllByTestId("run-command");
+    expect(f.state.journals).toHaveLength(1);
     expect(commands.map(one => one.textContent)).toEqual(["$ npm ciadded 12 packagesExit code 0", "$ npm test1 failedExit code 1"]);
     expect(within(screen.getByTestId("run-terminal")).queryAllByRole("textbox")).toHaveLength(0);
     f.close();
@@ -733,7 +735,7 @@ describe("Environment tab: Get ready review fixes", () => {
   });
   it("F3: before Get ready is pressed it says what the AI may cost, from the one copied constant", async () => {
     const f = mount({ run: runView("none", []) });
-    expect((await screen.findByTestId("environment-ai-cost")).textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
+    expect((await screen.findByTestId("environment-ai-cost")).textContent).toBe("Free unless a step needs fixing.");
     f.close();
     const member = mount({ canEdit: false, run: runView("none", []) });
     await screen.findByTestId("environment-headline");
@@ -809,8 +811,8 @@ describe("Environment tab: one story (batch 1203)", () => {
     const f = mount({ run: stoppedAtToken(), nav: adminNav("owner"), extra: registriesExtra });
     expect((await screen.findByTestId("environment-headline")).textContent).toBe("Needs you: a package token.");
     expect(screen.queryByText("No setup is saved yet.")).toBeNull();
-    // The bare word under "The run finished." is gone.
-    expect(screen.getByTestId("run-status").textContent).toBe("The run finished.");
+    // "The run finished." is no longer drawn beside the headline: one status.
+    expect(screen.queryByTestId("run-status")).toBeNull();
     expect(screen.queryByTestId("run-stop-words")).toBeNull();
     f.close();
   });
@@ -839,7 +841,7 @@ describe("Environment tab: one story (batch 1203)", () => {
     expect(screen.getByTestId("run-ask-skip-api").getAttribute("data-variant")).toBe("subtle");
     // One money line, next to Continue, not at the top as well.
     expect(screen.queryByTestId("environment-ai-cost")).toBeNull();
-    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
+    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing.");
     f.close();
   });
   it("a ready run says Ready, and Continue leads once nothing waits for the person", async () => {
@@ -855,10 +857,11 @@ describe("Environment tab: Continue", () => {
   it("after a Stop it says how many repositories Continue runs AT LEAST, what it may cost for this press and what is kept; one press sends continueOf = the run's task id and nothing else", async () => {
     const f = mount({ run: stoppedAfterOne(), start: () => ({ status: 200, body: { sessionId: SES, taskId: "t2", repos: [{ repo: "web" }], carried: [{ repo: "api" }] } }) });
     expect((await screen.findByTestId("run-continue-left")).textContent).toBe("Continue runs at least 1 repository: web.");
-    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing. Then at most $3.00.");
+    expect(screen.getByTestId("run-continue-cost").textContent).toBe("Free unless a step needs fixing.");
     expect(screen.getByTestId("run-continue").textContent).toContain("Repositories that already worked are kept, at no cost, when their code, setup and machine are unchanged. Rovara says which after you press.");
     expect(screen.getByTestId("run-continue").textContent).not.toContain("cost nothing");
-    expect(screen.getByTestId("run-headline").textContent).toBe("1 of 2 repositories are ready.");
+    // One status: Code's own count line is not drawn under the tab's headline any more.
+    expect(screen.queryByTestId("run-headline")).toBeNull();
     fireEvent.click(screen.getByTestId("run-continue-press"));
     await waitFor(() => expect(f.state.starts).toHaveLength(1));
     expect(f.state.starts[0]!.body).toMatchObject({ continueOf: "t1" });
@@ -933,7 +936,8 @@ describe("Environment tab: Continue", () => {
   });
   it("an empty report headline does not hide the summary's", async () => {
     const f = mount({ run: v2("done", [runRepo("api", "ready")], { report: { headline: "", validation: [], actionRequired: [] } }) });
-    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    expect(await screen.findByTestId("environment-headline")).toBeTruthy();
+    expect(screen.queryByTestId("run-headline")).toBeNull();
     f.close();
   });
 });
@@ -1051,7 +1055,8 @@ describe("Environment tab: the end report, the row chips and the save over the r
     actionRequired: [{ repo: "web", fix: "update", words: "Press Update with Rovara to try again. You can add a note about what to try." }, { repo: "api", fix: "save", words: "Review the setup Rovara found and save it." }] };
   it("draws Code's report: the headline, what each repository proved, and what to do next in Code's own words with the kind of fix", async () => {
     const f = mount({ run: v2("done", [runRepo("api", "ready"), runRepo("web", "failed")], { report, continue: { available: false, repos: [] } }) });
-    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    expect(await screen.findByTestId("environment-headline")).toBeTruthy();
+    expect(screen.queryByTestId("run-headline")).toBeNull();
     const api = within(screen.getByTestId("run-report-api")), web = within(screen.getByTestId("run-report-web"));
     expect(api.getByText("Install lines passed")).toBeTruthy();
     expect(within(screen.getByTestId("run-report-web")).getByText("No checks")).toBeTruthy();
@@ -1077,7 +1082,8 @@ describe("Environment tab: the end report, the row chips and the save over the r
     expect((await screen.findByTestId("run-report-nothing")).textContent).toBe("Nothing is left to do.");
     f.close();
     const running = mount({ run: v2("running", [runRepo("api", "ready")], { report: undefined }) });
-    expect((await screen.findByTestId("run-headline")).textContent).toBe("1 of 2 repositories are ready.");
+    expect(await screen.findByTestId("environment-headline")).toBeTruthy();
+    expect(screen.queryByTestId("run-headline")).toBeNull();
     expect(screen.queryByTestId("run-report")).toBeNull();
     running.close();
   });
@@ -1135,7 +1141,7 @@ describe("Environment tab: a run that ends while the page is open", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(3_100);
     await vi.advanceTimersByTimeAsync(3_100);
-    await waitFor(() => expect(screen.getByTestId("run-status").textContent).toBe("The run finished."));
+    await waitFor(() => expect(screen.queryByTestId("run-status")).toBeNull());
     expect(screen.queryByTestId("run-stop")).toBeNull();
     hidden.mockRestore();
     f.close();

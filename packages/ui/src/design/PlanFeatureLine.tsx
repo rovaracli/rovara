@@ -24,6 +24,9 @@ export function PlanFeatureLine({ card }: { card: ReadDecisionCard }) {
  const feature = card.kind === "approve_plan" && card.status === "pending" ? card.planFeature : undefined, taskId = card.taskId;
  if (feature === undefined) return null;
  const controls = feature.canChange && taskId !== undefined;
+ // A task under no feature says nothing ("Feature: No feature" on every plan was noise, Batch 1205G, gap 19): the line shows only when there is a feature, and a person who may file the task gets "Add to a feature".
+ const none = feature.feature === null;
+ if (none && !controls && !saved) return null;
  const run = async (work: () => Promise<void>) => {
   if (busy) return;
   setBusy(true);setError(undefined);setSaved(false);
@@ -38,9 +41,9 @@ export function PlanFeatureLine({ card }: { card: ReadDecisionCard }) {
  });
  const clean = name.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/gu, " ").trim();
  return <div className="rv-plan-feature" data-testid="plan-feature">
-  <p className="rv-plan-feature-line"><VisibleText text={feature.line} />{saved && <span role="status"> Saved.</span>}</p>
+  {(!none || saved) && <p className="rv-plan-feature-line">{!none && <VisibleText text={feature.line} />}{saved && <span role="status"> Saved.</span>}</p>}
   {controls && mode === "idle" && <div className="rv-plan-feature-actions">
-   <Button busy={busy} onClick={() => { void open(); }}>Change</Button>
+   <Button busy={busy} onClick={() => { void open(); }}>{none ? "Add to a feature" : "Change"}</Button>
    {feature.feature !== null && <Button busy={busy} onClick={() => { void run(async () => { await api.set(taskId, null);await done(); }); }}>No feature</Button>}
   </div>}
   {controls && mode === "pick" && choices !== undefined && <div className="rv-plan-feature-pick">

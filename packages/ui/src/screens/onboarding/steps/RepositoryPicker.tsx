@@ -4,6 +4,7 @@ import { useOnboardingApi } from "../../../api/onboarding.js";
 import { Button } from "../../../design/Button.js";
 import { TextField } from "../../../design/TextField.js";
 import { VisibleText } from "../../../design/VisibleText.js";
+import { MissingRepoNote } from "./MissingRepoNote.js";
 import { BulkProgressTable, type BulkRow } from "./BulkProgressTable.js";
 import { PICK_MAX, SEPARATE_ABOVE, answeredTogether, retryable, type Together } from "./repo-choice.js";
 const PAGE=50;
@@ -23,13 +24,14 @@ export function RepositoryPicker({onCreated}:{onCreated:(name:string)=>void}){
  function toggle(fullName:string,on:boolean){setSelected(list=>on?(list.includes(fullName)||list.length>=PICK_MAX?list:[...list,fullName]):list.filter(entry=>entry!==fullName));changed();}
  async function run(repositories:string[],separate:boolean,requestId:string){setBusy(true);setError(undefined);try{if(separate){const result=await api.createSeparate({requestId,repositories});setRows(previous=>mergeRows(previous,result.results));setIntent(crypto.randomUUID());setRetryId(crypto.randomUUID());void client.invalidateQueries({queryKey:["onboard","repository-choices"]});}else{const result=await api.createOne({requestId,repositories,...(name?{name}:{})});void client.invalidateQueries({queryKey:["onboard","repository-choices"]});onCreated(result.project.definition.name);}}catch(e){setError(wordsOf(e,"Couldn't create the projects."));}finally{setBusy(false);}}
  const create=()=>run(selected,count>1&&together==="separate",intent);
- const label=count<=1?"Create 1 project":together==="separate"?`Create ${String(count)} projects`:`Create project with ${String(count)} repos`;
+ const label=count===0?"Create project":count===1?"Create 1 project":together==="separate"?`Create ${String(count)} projects`:`Create project with ${String(count)} repos`;
  if(rows!==undefined)return <BulkProgressTable rows={rows} busy={busy} error={error} onSetUp={onCreated} onPickAgain={repository=>{setRetryId(crypto.randomUUID());setRows(undefined);setSelected([repository]);setAnswer("one");setName("");setError(undefined);changed();}} onRetry={()=>{const again=rows.filter(row=>row.outcome!=="created"&&retryable(String(row.reason))).map(row=>row.repository);void run(again,true,retryId);}}/>;
  return <form onSubmit={event=>{event.preventDefault();void create();}}>
   <TextField label="Search repositories" type="search" value={search} onChange={event=>setSearch(event.target.value)} maxLength={100} hint="Part of a name, such as billing or acme/web."/>
   {choices.isPending?<p role="status">Loading repositories</p>:choices.isError?<><p role="alert"><VisibleText text={wordsOf(choices.error,"Couldn't load repositories.")}/></p><Button onClick={()=>{void choices.refetch();}}>Try again</Button></>:listed.length===0?<p role="status">{q?"No repositories match that search.":"No repositories yet. Add repositories to your GitHub connection, then check again."}</p>:<fieldset data-testid="repository-list"><legend>Repositories</legend>{listed.map(item=><label className="rv-onboarding-choice" key={item.githubRepositoryId}><input type="checkbox" value={item.fullName} checked={selected.includes(item.fullName)} disabled={!selected.includes(item.fullName)&&count>=PICK_MAX} onChange={event=>toggle(item.fullName,event.target.checked)}/><VisibleText text={item.fullName}/>{item.private&&<>{" "}<span className="rv-muted">private</span></>}{item.projects.length>0&&<>{" "}<span className="rv-onboarding-mark">In project <VisibleText text={item.projects.join(", ")}/></span></>}</label>)}</fieldset>}
   {choices.hasNextPage&&<Button busy={choices.isFetchingNextPage} onClick={()=>{void choices.fetchNextPage();}}>Show more repositories</Button>}
   {incomplete&&<p className="rv-muted">GitHub lists only the first 100 repositories of an account. Search by name to find the others.</p>}
+  <MissingRepoNote/>
   <p role="status" data-testid="picked-count">{count===0?"No repositories picked yet.":`${String(count)} ${count===1?"repository":"repositories"} picked${count>=PICK_MAX?" (the most one step takes)":""}.`}</p>
   {count>1&&<fieldset data-testid="together"><legend>Do these repos work together?</legend>
    <label className="rv-onboarding-choice"><input type="radio" name="together" value="one" checked={together==="one"} onChange={()=>{setAnswer("one");changed();}}/><span><strong>Yes, one project.</strong> Rovara can change them together in one task.</span></label>

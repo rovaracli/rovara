@@ -81,6 +81,8 @@ export interface ReadTask {
 export interface ReadRoundQuestion { id: string; text: string; options?: ReadonlyArray<{ id: string; label: string }>; recommended?: string; answered: boolean }
 export interface ReadRound { round: number; questions: readonly ReadRoundQuestion[] }
 /** The workflow's outcomes as a short status label (Code's WorkflowSnapshot `outcome`); any other word shows no label. */
+/** What the Work list says of a task that ended Answered (nothing was built, so nothing "finished"). */
+export const ANSWERED_ROW_WORDS = "Answered. No code changed.";
 export const OUTCOME_WORDS: Readonly<Record<string, string>> = Object.freeze({ PASSED: "Passed", SKIPPED: "Skipped", CHANGES_REQUESTED: "Changes requested", REJECTED: "Rejected", MERGED: "Merged", CLOSED: "Closed", ANSWERED: "Answered" });
 const QUESTION_ID = /^q[1-3]$/u, OPTION_ID = /^[a-d]$/u;
 /** A round as Cloud passes it on; anything not in that shape is no round (the row then sends the person to the task's page). */
@@ -490,6 +492,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  }
  if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
+ // A task Rovara answered without changing code is "Answered", never "Finished" (Code outcome ANSWERED on the old shape: status SUCCEEDED; or its own ANSWERED status).
+ if (task.outcome === "ANSWERED" || task.workflow?.outcome === "ANSWERED" || (task.status as string | undefined) === "ANSWERED") return { ...base, ...none, group: "done", tone: "ok", line: ANSWERED_ROW_WORDS };
  // A task whose own view the list could not read may be waiting between steps: it is not called finished.
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };

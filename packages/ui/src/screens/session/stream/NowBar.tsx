@@ -11,6 +11,8 @@ import { UnderstandQuestions, openQuestionsOf } from "../UnderstandQuestions.js"
 import { hasMergeSection } from "../MergeSection.js";
 import type { ReadTask } from "../workspace-types.js";
 import { taskEnding } from "../TaskEndedNotice.js";
+import { answeredOf, isAnswered } from "../AnsweredSection.js";
+import { plainAnswerText } from "@agentx/contracts/web";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { ApprovalContext } from "./ApprovalContext.js";
 import { MergeAsk, MergeWaitBar } from "./MergeAsk.js";
@@ -24,6 +26,9 @@ export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finis
 export const NOW_READING_WORDS = "Checking what needs you…";
 /** What the bar says when nothing is asked of the person and no other line fits. */
 export const NOW_NOTHING_WORDS = "Nothing needs you right now.";
+/** A task Rovara answered without changing code: what the bar says, and where the answer is when its text was not served. */
+export const NOW_ANSWERED_WORDS = "Answered. No code changed.";
+export const NOW_ANSWER_IN_ACTIVITY_WORDS = "The answer is in Activity.";
 
 /**
  * The Now bar (Batch 1204Y): the one current decision, with its buttons, or what Rovara is doing now. It is the first thing under the header, in a slot with a reserved height that is always there, so it never moves and
@@ -48,6 +53,11 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
  if (card !== undefined && actions !== undefined) return <Paper withBorder data-prompt="decision"><DecisionCard key={card.card.id} decision={card} actions={actions} compact context={<ApprovalContext session={session} task={task} decision={card} taskHref={taskHref} />} /></Paper>;
  if (hasPrFeedback(session)) return <Paper withBorder data-prompt="feedback"><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={readFailed} onCheck={onCheck} /></Suspense></Paper>;
  if (task !== undefined && hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return <Paper withBorder data-prompt="merge"><MergeWaitBar sessionId={session.sessionId} task={task} taskHref={taskHref} /></Paper>;
+ // A task Rovara answered without changing code says so, with the answer: nothing was built, so nothing says "finished".
+ if (session.status === "succeeded" && isAnswered(task)) {
+  const answer = answeredOf(task);
+  return <div data-prompt="status" data-testid="now-answered" role="status"><p data-now-title="">{NOW_ANSWERED_WORDS}</p>{answer === undefined ? <p>{NOW_ANSWER_IN_ACTIVITY_WORDS}</p> : <p data-testid="now-answered-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={plainAnswerText(answer.answer)} /></p>}</div>;
+ }
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
  const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
  const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
