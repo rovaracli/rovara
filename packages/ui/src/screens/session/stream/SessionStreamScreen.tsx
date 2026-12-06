@@ -47,7 +47,7 @@ import { MessageLine, TaskMessageBox } from "./TaskMessages.js";
 import { MESSAGE_READ_ONLY_WORDS, type ShownMessage } from "./task-message-words.js";
 import { criticOperations, failedSteps, FILE_WORDS, foldedText, INTERNAL_PATH, retriedFailures, TECHNICAL_DETAIL } from "./critic-text.js";
 import { FirstUpdateNote, RestartNote, decidedWhile, type DecidedWhile } from "./WaitingNotes.js";
-import { SetupFailedContext, SetupFailureNotice, SetupLine } from "../SetupFailureNotice.js";
+import { SetupFailedContext, SetupFailureNotice, SetupLine, setupFailedOf } from "../SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "../TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
@@ -162,7 +162,7 @@ function SessionStream({ id }: { id: string }) {
   <SessionControls key={id} id={id} agent={view.agent?.name ?? "The agent"} actions={actionsOf} following={view.you.following} where={view.where} status={view.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The page, top to bottom: the header, the Now bar (the one decision, or what Rovara is doing), the stage row, then the story (wide) beside the open stage's panel.
- return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={task?.setupFailure !== undefined}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream">
+ return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={setupFailedOf(task)}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream">
   {setupOverlay}
   <StreamHeader session={view} controls={controls} />
   <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} sessionId={id} quick={task?.workflow?.path === "QUICK"} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
@@ -171,7 +171,7 @@ function SessionStream({ id }: { id: string }) {
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} />}
-  {task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
+  {setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
   <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
    <Stack className="rv-stream-main" gap="sm" miw={0}>
     {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}

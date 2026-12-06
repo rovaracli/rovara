@@ -341,6 +341,17 @@ it("a task closed by a person with no merged pull request still reads as stopped
  f.close();
 });
 
+it("G1205-246 shows no red setup-failed notice on the details page of an Answered task", async () => {
+ const setupFailure = { stage: "setup", step: 2, reason: "exited", exitCode: 127, command: "npm ci", outputTail: "npm: command not found" };
+ const session = sessionFixture({ body: { kind: "task", task: taskFixture({ setupFailure, setupRecheck: "Setup did not finish; work continues.", workflow: { ...workspaceWorkflow(), stage: "CLOSED", state: "COMPLETE", definitionVersion: "1.1.0", outcome: "ANSWERED" } }) } });
+ const f = setup([], undefined, session);
+ await screen.findByRole("heading", { name: "Fix duplicate refunds" });
+ expect(screen.queryByTestId("task-setup-failure")).toBeNull();
+ expect(screen.queryByText(/Project setup failed/u)).toBeNull();
+ expect(screen.queryByText(/work continues/u)).toBeNull();
+ f.close();
+});
+
 it("SETUP-STEP-ERROR-1201 shows the step that stopped the task's setup near the top of the page, above the log sections", async () => {
  const setupFailure = { stage: "setup", step: 9, reason: "exited", exitCode: 2, command: "uv sync", outputTail: "error: no solution found" };
  const session = sessionFixture({ body: { kind: "task", task: taskFixture({ setupFailure }) } });

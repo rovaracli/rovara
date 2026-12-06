@@ -24,13 +24,23 @@ export function setupFailureEnding(failure: SetupFailure): string {
 /** The anchor of the notice on the page, so a step line can lead to it. */
 export const SETUP_NOTICE_ID = "task-setup-failure-notice";
 
-/** True while the page draws the setup-failure notice, so the "Getting the project ready" line can say a step failed and lead to it. */
-export const SetupFailedContext = createContext(false);
+/**
+ * What the page shows of a failed setup step: `true` while it draws the notice (so the "Getting the project ready" line can say a step failed and lead to it), `"quiet"` for a task that ended
+ * Answered (Code outcome ANSWERED: nothing was built, so a setup step that did not finish is not a failure to the person: no notice, only a quiet line inside Activity), `false` for none.
+ */
+export const SetupFailedContext = createContext<boolean | "quiet">(false);
+
+/** The setup-failure state of a task page: an Answered task never shows the red notice (G1205-246). */
+export const setupFailedOf = (task: { setupFailure?: unknown; workflow?: { outcome?: string | undefined } | undefined } | undefined): boolean | "quiet" => task?.setupFailure === undefined ? false : task.workflow?.outcome === "ANSWERED" ? "quiet" : true;
+
+/** The quiet line in Activity on an Answered task whose setup step did not finish. */
+export const QUIET_SETUP_WORDS = "finished; a setup step did not complete, and this answer did not need it";
 
 /** A step's status in the page's words; best-effort setup reports the prepare step as done even when one of its steps failed, so with the notice on the page that line says so and links to the notice. */
 export function StepStatusText({ label, status }: { label: string; status: string }) {
  const failed = useContext(SetupFailedContext);
  if (!failed || label.trim().toLowerCase() !== "prepare" || status.trim().toLowerCase() !== "succeeded") return <VisibleText text={statusWords(status, label)} />;
+ if (failed === "quiet") return <VisibleText text={QUIET_SETUP_WORDS} />;
  const show = (event: MouseEvent<HTMLAnchorElement>) => {
   const notice = document.getElementById(SETUP_NOTICE_ID);
   if (notice === null) return;

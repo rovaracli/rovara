@@ -73,6 +73,12 @@ const startBox = async (f: ReturnType<typeof mount>, value: string) => {
   return f;
 };
 
+// The instant answer is a side hint: it runs once typing pauses (G1205-245), so these only type and wait for it.
+const typeAndWait = async (f: ReturnType<typeof mount>, value: string) => {
+  fireEvent.change(await screen.findByTestId("start-work-text"), { target: { value } });
+  return { f, answer: await screen.findByTestId("answer", {}, { timeout: 4_000 }) };
+};
+
 describe("the Ask box on the wiki tab", () => {
   it("asks once and shows the answer first: text with source marks, four sources, one wiki link, the honesty line, one fixed button, no cost", async () => {
     const f = mount();
@@ -236,19 +242,19 @@ describe("the start box with answers on (DEC 173)", () => {
     f.close();
   });
 
-  it("a question is answered in place and nothing is started", async () => {
-    const f = await startBox(mount({ suggest: () => json(200, { kind: "question", classifier: "ok", pick: "answer" }) }, "project"), "How do refunds work?");
-    const answer = await screen.findByTestId("answer");
+  it("a question is answered beside the box as it is typed, starts nothing, and Start then starts the task", async () => {
+    const { f, answer } = await typeAndWait(mount({ suggest: () => json(200, { kind: "question", classifier: "ok", pick: "answer" }) }, "project"), "How do refunds work?");
     expect(answer.textContent).toContain("Refunds last thirty days.");
     expect(f.posts("/code")).toEqual([]);
     expect(f.posts("/answers")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("start-work-submit"));
+    await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
     f.close();
   });
 
-  it("an unclear message is answered first and ends in the one button", async () => {
-    const f = await startBox(mount({ suggest: () => json(200, { kind: "unclear", classifier: "ok", pick: "answer" }) }, "project"), "refunds?");
-    const answer = await screen.findByTestId("answer");
-    expect(within(answer).getAllByRole("button").map((button) => button.textContent)).toEqual(["Start a Quick task", "Not right"]);
+  it("an unclear message is answered beside the box with no start button of its own (Start is the one way to start)", async () => {
+    const { f, answer } = await typeAndWait(mount({ suggest: () => json(200, { kind: "unclear", classifier: "ok", pick: "answer" }) }, "project"), "refunds? what about them");
+    expect(within(answer).getAllByRole("button").map((button) => button.textContent)).toEqual(["Not right"]);
     expect(f.posts("/code")).toEqual([]);
     f.close();
   });
@@ -315,12 +321,11 @@ describe("the start box with answers on (DEC 173)", () => {
 });
 
 describe("a long request", () => {
-  it("is told that only its first 1,000 characters were asked, and starting from the answer keeps the whole question", async () => {
-    const f = await startBox(mount({ suggest: () => json(200, { kind: "question", classifier: "ok", pick: "answer" }) }, "project"), "Why? " + "z".repeat(1_500));
-    await screen.findByTestId("answer");
+  it("is told that only its first 1,000 characters were asked, and Start keeps the whole question", async () => {
+    const { f } = await typeAndWait(mount({ suggest: () => json(200, { kind: "question", classifier: "ok", pick: "answer" }) }, "project"), "Why? " + "z".repeat(1_500));
     expect(screen.getByTestId("start-clipped").textContent).toBe("Only the first 1,000 characters of your text were asked.");
     expect((f.posts("/answers")[0]!.body as { question: string }).question.length).toBe(1_000);
-    fireEvent.click(screen.getByRole("button", { name: "Start a Quick task" }));
+    fireEvent.click(screen.getByTestId("start-work-submit"));
     await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
     expect((f.posts("/code")[0]!.body as { input: { text: string } }).input.text).toContain("z".repeat(1_400));
     f.close();

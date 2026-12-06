@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { QUIET_SETUP_WORDS } from "../../packages/ui/src/screens/session/SetupFailureNotice.js";
 import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { FIRST_UPDATE_LATE_WORDS, FIRST_UPDATE_WORDS } from "../../packages/ui/src/screens/session/stream/WaitingNotes.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -199,6 +200,20 @@ it("SETUP-NOTICE-STREAM-1202 shows no notice when the setup finished, and the de
  expect(await screen.findAllByTestId("task-setup-failure")).toHaveLength(1);
  expect(screen.queryByTestId("session-stream")).toBeNull();
  details.close();
+});
+
+// G1205-246: a task that ended Answered changed no code, so a setup step that did not finish is not a failure: no red notice, only a quiet line inside Activity.
+const answeredFailedSetup = () => workspaceFixture({ status: "succeeded" }, { status: "CLOSED", setupFailure: SETUP_FAILURE, setupRecheck: "Setup did not finish; work continues.", workflow: { ...workspaceWorkflow(), stage: "CLOSED", state: "COMPLETE", definitionVersion: "1.1.0", outcome: "ANSWERED" } });
+
+it("G1205-246 shows no red setup-failed notice on an Answered task, only a quiet line inside Activity", async () => {
+ const f = mount(answeredFailedSetup(), { activity: PREPARE_DONE });
+ const step = await screen.findByText(/Getting the project ready/u, { selector: "li" });
+ expect(step.textContent).toBe("Getting the project ready · " + QUIET_SETUP_WORDS);
+ expect(within(step).queryByRole("link")).toBeNull();
+ expect(screen.queryByTestId("task-setup-failure")).toBeNull();
+ expect(screen.queryByTestId("task-setup-evidence")).toBeNull();
+ expect(screen.queryByText(/Project setup failed/u)).toBeNull();
+ f.close();
 });
 
 it("SETUP-NOTICE-STREAM-1202 says the 'Getting the project ready' step finished with a failed step, and links it to the notice", async () => {

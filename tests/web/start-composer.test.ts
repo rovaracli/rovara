@@ -93,13 +93,43 @@ for (const entry of ENTRIES) {
   f.close();
  });
 
- it(entry + ": the Ask suggestion path answers a question in place and starts nothing, without the nav saying answers are on", async () => {
-  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } } : request.path.endsWith("/answers") ? { status: 200, body: { answerId: "a1234567890", outcome: "answered", text: "Refunds last thirty days.", citations: [], claims: 0 } } : started() });
+ const QUESTION = { kind: "question", classifier: "ok", pick: "answer" }, ANSWER = { answerId: "a1234567890", threadId: "t-1234", outcome: "answered", text: "Refunds last thirty days.", unconfirmed: [], honesty: "I checked the code.", wikiPages: [], sources: [], action: { kind: "quick_task", label: "Start a Quick task", title: "Change the refund window" } };
+ const answering = (request: ApiRequest): ApiResponse => request.path.endsWith("/code/suggest") ? { status: 200, body: QUESTION } : request.path.endsWith("/answers") ? { status: 200, body: ANSWER } : started();
+
+ it(entry + ": Start on a question starts a Quick task at once, never stopping at an answer (G1205-245)", async () => {
+  const f = mount(entry, { reply: answering }), navigate = vi.spyOn(f.host, "navigate");
   await type("How do refunds work?");
   fireEvent.click(submit());
-  await waitFor(() => expect(f.posts("/code/suggest")).toHaveLength(1));
-  await waitFor(() => expect(f.posts("/answers")).toHaveLength(1));
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect(f.posts(CODE)[0]).toMatchObject({ body: { path: "quick", input: { text: "How do refunds work?" } } });
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+  expect(f.posts("/answers")).toHaveLength(0);
+  f.close();
+ });
+
+ it(entry + ": the instant answer is a side hint as the text is typed, has no start button of its own, and Start still starts the task exactly once (G1205-245)", async () => {
+  const f = mount(entry, { reply: answering }), navigate = vi.spyOn(f.host, "navigate");
+  await type("How do refunds work?");
+  expect(await screen.findByTestId("answer", {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.getByText("Refunds last thirty days.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Start a Quick task" })).toBeNull();
   expect(f.posts(CODE)).toHaveLength(0);
+  // Three presses (the owner's repro): the first starts the task and the box stays locked, so the work is never sent twice and nothing is asked again.
+  fireEvent.click(submit());fireEvent.click(submit());fireEvent.click(submit());
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+  expect(f.posts(CODE)).toHaveLength(1);
+  expect(f.posts("/answers")).toHaveLength(1);
+  f.close();
+ });
+
+ it(entry + ": with an answer showing, Start sends the Quick or Full the person picked", async () => {
+  const f = mount(entry, { reply: answering });
+  await type("How do refunds work?");
+  await screen.findByTestId("answer", {}, { timeout: 4000 });
+  fireEvent.click(radio(/^Full/u));
+  fireEvent.click(submit());
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect(f.posts(CODE)[0]).toMatchObject({ body: { path: "full" } });
   f.close();
  });
 
@@ -175,26 +205,6 @@ for (const entry of ENTRIES) {
   fireEvent.click(submit());
   await screen.findByTestId("start-choice-card");
   expect(f.posts(CODE)).toHaveLength(0);
-  f.close();
- });
-
- it(entry + ": the notes of a start made from an answer stay until the text changes", async () => {
-  let gate: (response: ApiResponse) => void = () => undefined, hold = false;
-  const answer = { answerId: "a1234567890", threadId: "t-1234", outcome: "answered", text: "Refunds last thirty days.", unconfirmed: [], honesty: "I checked the code.", wikiPages: [], sources: [], action: { kind: "quick_task", label: "Start a Quick task", title: "Change the refund window" } };
-  const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? (hold ? new Promise<ApiResponse>(resolve => { gate = resolve; }) : { status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } }) : request.path.endsWith("/answers") ? { status: 200, body: answer } : started() });
-  const field = await box();
-  await type("How do refunds work?");
-  fireEvent.click(submit());
-  fireEvent.click(await screen.findByRole("button", { name: "Start a Quick task" }));
-  await screen.findByTestId("session-opening");
-  // The next press clears the answer, but not the note about the task started from it.
-  hold = true;
-  fireEvent.click(submit());
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Start a Quick task" })).toBeNull());
-  expect(screen.getByTestId("session-opening")).toBeTruthy();
-  gate({ status: 200, body: { kind: "question", classifier: "ok", pick: "answer" } });
-  fireEvent.change(field, { target: { value: "Something else" } });
-  await waitFor(() => expect(screen.queryByTestId("session-opening")).toBeNull());
   f.close();
  });
 

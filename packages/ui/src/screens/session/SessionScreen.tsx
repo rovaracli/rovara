@@ -16,7 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
 import { createTaskSessionApi, useSession, useSessionTimeline } from "../../api/sessions.js";
 import { useDecisions } from "../../api/decisions.js";
-import { SetupFailedContext, SetupFailureNotice, SetupLine } from "./SetupFailureNotice.js";
+import { SetupFailedContext, SetupFailureNotice, SetupLine, setupFailedOf } from "./SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "./TaskEndedNotice.js";
 import { madeChangesProofOrPullRequest } from "./stream/made-anything.js";
 import { readTask, taskMerged, useTaskPlan, useWorkApi, useWorkTasks, workRow, type WorkRow } from "../../api/work.js";
@@ -278,7 +278,7 @@ function TaskPageContents() {
  const mergeChip: "merged" | "needs_you" | "ready_to_merge" | "checking" | "running" | "stopped" | "blocked" | "waiting_for_merge" | "waiting_for_owner" | "waiting_for_approval" | "waiting_for_merger" | undefined = fullTask !== undefined && taskMerged(fullTask) ? "merged" : slotChip ?? (feedbackOn ? prFeedbackPageChip(session, feedbackRefused) : undefined) ?? (row?.decision !== undefined && row.group === "you" ? "needs_you" : undefined);
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
  const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
- return <SetupFailedContext.Provider value={task?.setupFailure !== undefined}><section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
+ return <SetupFailedContext.Provider value={setupFailedOf(task)}><section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
   {setupOverlay}
   {refreshNote && <Text size="sm" c="dimmed" role="status" data-testid="task-refresh-note">Couldn't refresh this task, retrying. Showing the last update. <Button variant="quiet" busy={(bySession ? read : tasks).isFetching} onClick={() => { void (bySession ? read : tasks).refetch(); }}>Check again</Button></Text>}
   {session !== undefined ? <SessionHeader session={session} onAction={() => undefined} controls={controls} facts={false} {...(mergeChip === undefined ? {} : { chipState: mergeChip })} workHref={row === undefined ? paths.live : paths.live + "?task=" + encodeURIComponent(row.id)} />
@@ -287,7 +287,7 @@ function TaskPageContents() {
   {controlsFailed && <TaskControlsReadRecoveryView reloadControls={() => { void read.refetch(); }}>{null}</TaskControlsReadRecoveryView>}
   {session?.status === "starting" && row !== undefined && <TaskStartReceiptView outcome={{ kind: "confirmed", request: { id: row.id, text: row.title, textKind: "task-title" }, currentPhase: "accepted", phases: [{ kind: "accepted" }] }} />}
   {session !== undefined && task !== undefined && <TalkPlanChangeHandoffView onPage={row?.decision?.card.kind === "approve_plan" && row.decision.card.status === "pending"} hideNote={planChange !== undefined} session={session} decision={!decisions.isError ? decisions.data?.find(entry => entry.card.taskId === task.taskId && entry.card.kind === "approve_plan") : undefined} origin={host.origin} read={decisions.isError || decisions.failureCount > 0 ? "unavailable" : "current"} onReload={() => { void decisions.refetch(); }} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={task?.hasThread === true} actions={session?.you.actions} limit={session === undefined ? undefined : limitStopOf(session, madeChangesProofOrPullRequest(task))} />}{session !== undefined && <MoneyBanners session={session} />}{task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={task?.hasThread === true} actions={session?.you.actions} limit={session === undefined ? undefined : limitStopOf(session, madeChangesProofOrPullRequest(task))} />}{session !== undefined && <MoneyBanners session={session} />}{setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}{connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting. Showing the last update.</p>}
   {(row === undefined || hasAnswer) && conversation !== false && <div className="rv-task-bar">{conversation}</div>}
   {designTask !== undefined && <DesignActions task={designTask} sessionKey={designKey} />}
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}
