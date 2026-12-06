@@ -54,6 +54,9 @@ export function companyOf(access: CodeAccess | undefined): CompanyMembership | u
 /** Owner or admin of their company. */
 export const isCompanyAdmin = (role: CompanyRole | undefined): boolean => role === "owner" || role === "admin";
 
+/** The project's administrator by Code's access answer made now ("administrator" access on that project). */
+export const isProjectAdministrator = (who: Pick<CompanyCaller, "access">, project: string): boolean => who.access.projects.some((entry) => entry.name === project && entry.access === "administrator");
+
 /** The company name to show: Code's, else the fixed fallback. */
 export const companyNameOf = (membership: CompanyMembership): string => membership.companyName ?? COMPANY_NAME_FALLBACK;
 

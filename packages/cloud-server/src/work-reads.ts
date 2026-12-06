@@ -42,10 +42,10 @@ const COULDNT_RUN_PREFIX = /^couldn['\u2019]t run:\s*/iu;
  * Best effort and read-only: a Code that does not serve the read (older, not served yet, or the person may not see the checks) leaves the proof index as it was. Keyed by the check's label, which is how both reads name a check.
  * A row whose state is `unverified` is "couldn't run" (its `reason` is Code's sentence "couldn't run: <why>", shown without the prefix); `known_failing` is "already failing before this change". No other row is touched.
  */
-async function checkReasons(client: RouteContext["client"], session: RouteContext["session"], taskId: string): Promise<Map<string, CheckWhy>> {
+async function checkReasons(client: RouteContext["client"], session: RouteContext["session"], taskId: string): Promise<{ reasons: Map<string, CheckWhy>; gates: ReviewGate[] }> {
   const found = new Map<string, CheckWhy>();
   let answer: unknown;
-  try { answer = await client.json<unknown>(session, `/v1/dev/tasks/${encodeURIComponent(taskId)}/checks`); } catch { return found; }
+  try { answer = await client.json<unknown>(session, `/v1/dev/tasks/${encodeURIComponent(taskId)}/checks`); } catch { return { reasons: found, gates: [] }; }
   const checks = isRecord(answer) && isRecord(answer["checks"]) ? answer["checks"] : undefined;
   for (const row of list(checks?.["rows"], 200).filter(isRecord)) {
     const label = text(row["label"], 300)?.trim(), state = text(row["state"], 40), reason = text(row["reason"], 200)?.replace(COULDNT_RUN_PREFIX, "").trim();
@@ -53,7 +53,18 @@ async function checkReasons(client: RouteContext["client"], session: RouteContex
     if (state === "unverified") found.set(label, { couldntRun: reason === undefined || reason === "" ? "no reason was recorded" : reason });
     else if (state === "known_failing") found.set(label, { alreadyFailing: true });
   }
-  return found;
+  return { reasons: found, gates: reviewGatesOf(checks?.["reviews"]) };
+}
+
+/** A review that cannot block (Code's "no silent weak gate", the review row's `gate`): which review, the model, the rating, and Code's sentence (what to change), as sent. */
+export interface ReviewGate { role: "code" | "security"; model: string; rating: string; line: string }
+function reviewGatesOf(reviews: unknown): ReviewGate[] {
+  return list(reviews, 4).filter(isRecord).flatMap((row) => {
+    const gate = row["gate"], role = row["role"];
+    if ((role !== "code" && role !== "security") || !isRecord(gate)) return [];
+    const model = text(gate["model"], 120), rating = text(gate["rating"], 20), line = text(gate["line"], 300);
+    return model === undefined || rating === undefined || line === undefined ? [] : [{ role, model, rating, line }];
+  });
 }
 
 /** How many failing tests the proof index passes on (Code's own limit, TE-A6). The rest are counted, never dropped silently. */
@@ -455,7 +466,7 @@ const WORK_READS: Route[] = [
     // likely broke each, at most ten (plain text as Code worded it; the page draws it as text). Code's refusal, its 404 and 501 included, reaches the page as Code worded it.
     method: "GET", path: new RegExp(`^/tasks/${TASK_ID}/evidence$`, "iu"),
     answer: async ({ client, session, params }) => {
-      const [answer, reasons] = await Promise.all([
+      const [answer, { reasons, gates }] = await Promise.all([
         client.json<{ taskId?: unknown; items?: unknown[]; failures?: unknown[]; failuresNotListed?: unknown; requirements?: unknown }>(session, `/v1/dev/tasks/${encodeURIComponent(params[0]!)}/evidence`),
         checkReasons(client, session, params[0]!),
       ]);
@@ -481,6 +492,7 @@ const WORK_READS: Route[] = [
         ...(shown.length === 0 ? {} : { failures: shown }),
         ...(notListed === 0 ? {} : { failuresNotListed: notListed }),
         ...proofRequirements(answer.requirements),
+        ...(gates.length === 0 ? {} : { reviewGates: gates }),
       });
     },
   },

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { VisibleText } from "../../design/VisibleText.js";
-import { MUST_FIX, NOTES, STILL_OPEN, reviewResults, roleWords, stoppedWords, type EarlierResult, type ResultFinding } from "./review-results.js";
+import { MUST_FIX, NOTES, STILL_OPEN, reviewResults, roleWords, securityTierOf, securityTierWords, stoppedWords, type EarlierResult, type ResultFinding } from "./review-results.js";
+import type { ReadReviewGate } from "../../api/work.js";
 import type { ReadTask } from "./workspace-types.js";
 
 const MUTED: CSSProperties = { color: "var(--rv-text-muted)" }, LIST: CSSProperties = { margin: "4px 0 0", paddingLeft: 20 }, BOX: CSSProperties = { border: "1px solid var(--rv-border)", borderRadius: 8, padding: "12px 16px", margin: "12px 0" };
@@ -19,8 +20,8 @@ function Earlier({ items }: { items: readonly EarlierResult[] }) {
  * The results of the reviews of the task's current code, for anyone who can read the task: serious findings (sent back to Build) apart from notes (added to the pull request); in round two each earlier serious
  * finding as Fixed or Not fixed with the reviewer's evidence; and, for a task stopped with serious findings open, a plain "Stopped" line. It never says the work is clean when serious findings are open.
  */
-export function ReviewResults({ task }: { task: ReadTask }) {
- const model = reviewResults(task);
+export function ReviewResults({ task, gates }: { task: ReadTask; gates?: readonly ReadReviewGate[] | undefined }) {
+ const model = reviewResults(task, gates);
  if (model === undefined) return null;
  // On a stopped task nothing was sent back to Build: what is left is still open.
  const heading = model.stopped === undefined ? MUST_FIX : STILL_OPEN;
@@ -31,6 +32,13 @@ export function ReviewResults({ task }: { task: ReadTask }) {
   {model.earlier.length > 0 && <div><h4>Earlier serious findings</h4><Earlier items={model.earlier} /></div>}
   {(model.mustFix.length > 0 || model.stopped === undefined || model.unfinished) && <div><h4>{heading}</h4>{model.mustFix.length === 0 ? <p style={MUTED}>{model.unfinished ? "None found, but a review did not finish." : "None."}</p> : <Findings items={model.mustFix} label={heading} />}</div>}
   {model.notes.length > 0 && <div><h4>{NOTES}</h4><Findings items={model.notes} label={NOTES} /></div>}
+  {model.gated.map(review => <div key={review.role} data-testid="review-gated"><h4>{review.heading}</h4><p style={MUTED}><VisibleText text={review.line} /></p>{review.notes.length > 0 && <Findings items={review.notes} label={review.heading} />}</div>)}
   {model.unfinished && <p style={MUTED}>A review of this code did not finish, so these lists may be incomplete.</p>}
  </section>;
+}
+
+/** How deep the security review went and why, from the task's own record (`flow.securityReview`); nothing when the task has none. */
+export function SecurityTierLine({ task }: { task: ReadTask }) {
+ const tier = securityTierOf(task);
+ return tier === undefined ? null : <p style={MUTED} data-testid="security-tier"><VisibleText text={securityTierWords(tier)} /></p>;
 }

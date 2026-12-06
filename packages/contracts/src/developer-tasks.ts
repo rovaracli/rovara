@@ -245,6 +245,15 @@ export const DeveloperTaskViewSchema = z.object({
   blocked: z.object({
     reason: z.string().min(1).max(400).optional(), next: z.string().min(1).max(300).optional(), actions: z.array(z.string().max(40)).max(8).optional(),
     failedCheck: z.object({ name: z.string().max(200).optional(), output: z.string().max(2_000).optional() }).optional().catch(undefined),
+    /**
+     * Code API 1.39 (a task held back by a review): the blocking findings (at most 5; a short `title`, the review it came from `code` or `security`, `risk: true` for a risk, and `file` and `line` when the reviewer said where),
+     * how many more there are, and who can accept them as a sentence. `actions` then also names `findings.accept` and `task.send_back`. All optional and read tolerantly: a value this release cannot read is absent.
+     */
+    findings: z.array(z.object({
+      title: z.string().max(200).optional(), role: z.string().max(20).optional(), risk: z.boolean().optional(), file: z.string().max(300).optional(), line: z.number().int().positive().optional(),
+    }).passthrough()).max(5).optional().catch(undefined),
+    moreFindings: z.number().int().min(1).max(100).optional().catch(undefined),
+    acceptBy: z.string().max(300).optional().catch(undefined),
   }).optional().catch(undefined),
   /** Plan 6, Task 12 (version 2 only, like `verificationReport`): the review round whose problems are being fixed, with the sentence the thread says. */
   reviewRound: z.object({ round: z.number().int().min(1).max(100), max: z.number().int().min(1).max(5), message: z.string().min(1).max(200) }).strict().optional(),

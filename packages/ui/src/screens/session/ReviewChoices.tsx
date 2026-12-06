@@ -19,6 +19,13 @@ import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadSession } from "./SessionHeader.js";
 import type { ReadTask } from "./workspace-types.js";
 
+/** Who may answer the findings (owner decision G1206): the owner or a co-owner may accept or send back; an org owner or a project admin may only accept (the server says which, in `you.acceptRole`). Any other word reads as nobody. */
+export const mayAnswer = (you: ReadSession["you"]): boolean => you.owner || you.coOwner === true || mayAcceptOnly(you);
+export const mayAcceptOnly = (you: ReadSession["you"]): boolean => !you.owner && you.coOwner !== true && (you.acceptRole === "org_owner" || you.acceptRole === "project_admin");
+
+/** The panel renders under the pages and in tests with no Mantine provider, so its muted lines use the design token directly (as ReviewResults does). */
+const MUTED = { color: "var(--rv-text-muted)" } as const;
+
 type Finding = { role: "CRITIC" | "SECURITY"; text: string; file?: string | undefined; line?: number | undefined };
 
 /** The blocking findings of the current code, by Code's rule (`findingBlocks`): introduced by this change and not advisory or a note (a security finding and a HIGH finding always block). */
@@ -43,9 +50,16 @@ export function blockingFindings(task: ReadTask): Finding[] {
 
 /** What the panel needs, or undefined when this person or this task shows none: the owner (or a co-owner) of a task stopped at review with blocking findings and a readable revision and candidate. */
 export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findings: Finding[]; expectedRevision: number; candidateDigest: string } | undefined {
- if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return undefined;
+ if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return undefined;
  const findings = blockingFindings(task), expectedRevision = task.workflow.revision, candidateDigest = task.workflow.candidate?.digest;
  return findings.length === 0 || expectedRevision === undefined || candidateDigest === undefined ? undefined : { findings, expectedRevision, candidateDigest };
+}
+
+/** The moves Code names for a review block (`blocked.actions`, Code 1.39): Accept and Send back are offered only when named. A Code that sends no list (an older one) leaves both as before. */
+export function reviewMoves(task: ReadTask, acceptOnly = false): { accept: boolean; sendBack: boolean; acceptBy: string | undefined } {
+ const ids = task.blocked?.actions, acceptBy = task.blocked?.acceptBy?.trim();
+ // Someone who may only accept (an org owner or a project admin) is never offered Send back, whatever Code names: Code refuses it for them.
+ return { accept: ids === undefined || ids.includes("findings.accept"), sendBack: !acceptOnly && (ids === undefined || ids.includes("task.send_back")), acceptBy: acceptBy === "" ? undefined : acceptBy };
 }
 
 /**
@@ -53,13 +67,13 @@ export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findin
  * `onPage`: the task page draws it at the top, in the same frame as the plan, merge and pull request cards, instead of under "More about this task".
  */
 export function ReviewChoices({ session, task, onPage = false }: { session: ReadSession; task: ReadTask; onPage?: boolean }) {
- if (!(session.you.owner || session.you.coOwner === true) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
+ if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
  if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
  const facts = reviewPanelFacts(session, task);
- return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} onPage={onPage} />;
+ return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} {...reviewMoves(task, mayAcceptOnly(session.you))} acceptOnly={mayAcceptOnly(session.you)} onPage={onPage} />;
 }
 
-function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean }) {
+function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage, accept, sendBack, acceptBy, acceptOnly }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean; accept: boolean; sendBack: boolean; acceptBy: string | undefined; acceptOnly: boolean }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const [outOfDate, setOutOfDate] = useState(false);
  const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [done, setDone] = useState<string>();
@@ -78,7 +92,7 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
     if (answer.kind !== "done") throw new ApiError(202, "PENDING", "Rovara didn't confirm this yet.");return answer;
    }, async () => {
     const latest = await createTaskSessionApi(host).read(sessionId), task = latest.body.kind === "task" ? latest.body.task : undefined;
-    if (!(latest.you.owner || latest.you.coOwner === true) || task === undefined || JSON.stringify(blockingFindings(task)) !== JSON.stringify(findings) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") throw new ApiError(403, "FORBIDDEN", "These findings or your permissions changed. Read the current task before deciding.");
+    if (!mayAnswer(latest.you) || task === undefined || JSON.stringify(blockingFindings(task)) !== JSON.stringify(findings) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") throw new ApiError(403, "FORBIDDEN", "These findings or your permissions changed. Read the current task before deciding.");
    });
    if (result.kind !== "done") throw new ApiError(409, "PENDING", "This is waiting for confirmation. Refresh to check.");
    setDone(kind === "send" ? "Sent back to coding." : "Accepted. Rovara is opening the pull request.");
@@ -95,10 +109,12 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
  const heading = "The reviews found " + (findings.length === 1 ? "1 problem" : String(findings.length) + " problems") + " Rovara couldn't fix by itself";
  const body = <>
   <ul>{findings.map((finding, index) => <li key={index}><span className="rv-muted">{finding.role === "SECURITY" ? "Security review" : "Code review"}{finding.file === undefined ? "" : " · " + finding.file + (finding.line === undefined ? "" : ":" + String(finding.line))}</span> <VisibleText text={finding.text} /></li>)}</ul>
-  <TextArea label="Your note" hint="For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
+  {acceptBy !== undefined && <p style={MUTED} data-testid="review-accept-by">Who can accept: <VisibleText text={acceptBy} /></p>}
+  {acceptOnly && <p style={MUTED} data-testid="review-accept-only">You can accept these as a project admin or an org owner. Only the task owner or a co-owner can send them back to coding.</p>}
+  <TextArea label="Your note" hint={sendBack && accept ? "For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." : accept ? "Why these are fine to ship (required)." : "What the coding agent should do (optional)."} value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
   {outOfDate ? <p role="alert">This page is out of date. Reload to continue. <a href={"/s/" + encodeURIComponent(sessionId)}>Reload</a></p> : <div className="rv-actions">
-   <Button busy={busy === "send"} disabled={action.locked || busy !== undefined} onClick={() => { void run("send"); }}>Send back to coding</Button>
-   <Button busy={busy === "accept"} disabled={action.locked || busy !== undefined || note.trim() === "" || note.trim().length > 500} onClick={() => { void run("accept"); }}>{security ? "Accept, including the security finding, and open the pull request" : "Accept and open the pull request"}</Button>
+   {sendBack && <Button busy={busy === "send"} disabled={action.locked || busy !== undefined} onClick={() => { void run("send"); }}>Send back to coding</Button>}
+   {accept && <Button busy={busy === "accept"} disabled={action.locked || busy !== undefined || note.trim() === "" || note.trim().length > 500} onClick={() => { void run("accept"); }}>{security ? "Accept, including the security finding, and open the pull request" : "Accept and open the pull request"}</Button>}
   </div>}
   <TaskActionNotice key={action.pendingKey} pending={action.unconfirmed} recovery={action.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId)} check={() => query.invalidateQueries({ queryKey: ["session", sessionId] })} />
   {error && <p role="alert"><VisibleText text={error} /></p>}{done && <p role="status"><VisibleText text={done} /></p>}

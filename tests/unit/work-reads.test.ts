@@ -265,6 +265,23 @@ describe("the proof index's failing tests (TE-A6) and Code's own access rule", (
     });
   });
 
+  describe("a review that is not rated to block (Code: no silent weak gate)", () => {
+    const items = [{ id: "check:0", title: "npm test", kind: "check_result", verdict: "pass", criterionIds: [] }];
+    const gate = { model: "provider-x/model-y", rating: "notes only", line: "Security review by Model Y (not yet rated for security review): findings shown as notes, not blocking. To make it block, choose a model rated for this job." };
+    const answerWith = (read: () => Promise<unknown>) => evidenceRoute.answer({ client: { json: async (_session: unknown, path: string) => (path.endsWith("/checks") ? read() : { taskId: TASK_IDS.planReview, items }) }, session: { access: { developerId: "d".repeat(64) } }, params: [TASK_IDS.planReview], query: new URLSearchParams() } as never);
+
+    it("passes on the review row's gate, by role, as Code sent it", async () => {
+      const body = (await answerWith(async () => ({ checks: { reviews: [{ role: "code", state: "passed", findings: [] }, { role: "security", state: "passed", findings: [], gate }] } }))).body as { reviewGates?: unknown };
+      expect(body.reviewGates).toEqual([{ role: "security", ...gate }]);
+    });
+
+    it("says nothing when no review has a gate, the gate is unreadable, or the checks read is not served", async () => {
+      for (const read of [async () => ({ checks: { reviews: [{ role: "code", state: "passed" }] } }), async () => ({ checks: { reviews: [{ role: "security", gate: { model: 3 } }, { role: "other", gate }, { role: "code", gate: "x" }] } }), async () => { throw new Error("ROUTE_NOT_SERVED"); }, async () => ({ checks: { reviews: "no" } })]) {
+        expect((await answerWith(read)).body).toEqual({ taskId: TASK_IDS.planReview, items });
+      }
+    });
+  });
+
   it("drops a failure that is not three strings, bounds each text, and adds no failures key when Code sent none (an older Code)", async () => {
     const odd = await answerFrom({ items: [], failures: [{ check: "c", test: 5, cause: "x" }, "text", null, { check: "c".repeat(400), test: "t".repeat(400), cause: "u".repeat(900) }], failuresNotListed: "3" });
     const body = odd.body as { failures: Array<{ check: string; test: string; cause: string }> };

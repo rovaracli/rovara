@@ -12,7 +12,8 @@ import { AnsweredSection } from "./AnsweredSection.js";
 import { ModelFallbackNotes } from "./ModelFallbackNotes.js";
 import { LoadedKnowledgePanel } from "./LoadedKnowledgePanel.js";
 import { ReviewChoices } from "./ReviewChoices.js";
-import { ReviewResults } from "./ReviewResults.js";
+import { ReviewResults, SecurityTierLine } from "./ReviewResults.js";
+import { useTaskProof } from "../../api/work.js";
 import { visibleAnchor, workflowStateWords, type ReadTask, type CommentOnPart } from "./workspace-types.js";
 // Fix with agent is its own chunk: it is fetched only where the session view offers it.
 const FixWithAgentPanel = lazy(async () => ({ default: (await import("./FixWithAgentPanel.js")).FixWithAgentPanel }));
@@ -23,12 +24,16 @@ export const SETTING_UP = "Setting up the workspace: getting the repository and 
 const stepWords: Record<string, string> = { pending: "Not started", running: "Working", waiting: "Waiting", done: "Finished", failed: "Failed" };
 export function PipelineTab({ session, task, onComment, receiptInPage = false, reviewInPage = false }: { receiptInPage?: boolean; /** The task page draws the review decision at its top. */ reviewInPage?: boolean; session: ReadSession; task?: ReadTask | undefined; onComment?: CommentOnPart | undefined }) {
  const page = useTaskPagePolicy();
+ // Which reviews cannot block comes from Code's checks read (through the proof index); asked only for a task whose reviews carry Code's gate marker.
+ const gateMarked = (task?.workflow?.reviews ?? []).some(review => (review as { reviewGate?: unknown }).reviewGate !== undefined);
+ const gates = useTaskProof(gateMarked ? task?.taskId : undefined).data?.reviewGates;
  if (session.body.kind === "chain") return <ChainSections session={session} />;
  // While the session is starting, Code is still setting up its workspace: no stage has begun, so none is marked and the page says what is happening.
  const settingUp = session.status === "starting";
  const blockReason = task?.workflow?.state === "BLOCKED" && typeof task.workflow.blockReason === "string" && task.workflow.blockReason !== "" ? task.workflow.blockReason : undefined;
  return <section aria-label="Work progress">{task?.workflow && <><ol className="rv-pipeline" aria-label="Task stages">{STAGES.map(stage => <li key={stage} {...(!settingUp && STAGE_WORDS[task.workflow!.stage] === stage ? { "aria-current": "step" as const } : {})}>{stage}</li>)}</ol><p className="rv-muted" role="status">{settingUp ? SETTING_UP : blockReason === undefined ? workflowStateWords(task.workflow.state) : <VisibleText text={"Stopped: " + taskWords(blockReason, noChangeHasThread(task?.share))} />}</p></>}
- {task && <ReviewResults task={task} />}
+ {task && <SecurityTierLine task={task} />}
+ {task && <ReviewResults task={task} gates={gates} />}
  {task && !reviewInPage && <ReviewChoices session={session} task={task} />}
  {task && <ModelFallbackNotes task={task} />}
  {task && <NoChangeSection task={task} />}

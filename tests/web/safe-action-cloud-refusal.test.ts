@@ -25,7 +25,8 @@ for (const action of ["stop", "close", "take-over", "retry", "send-back", "accep
 }
 for (const action of ["retry", "send-back", "accept-findings"]) {
  const path = route(action);
- const message = action === "retry" ? "Only Ada can retry this session." : `Only Ada or a co-owner can ${action === "send-back" ? "send this back to coding" : "accept these findings"}.`;
+ // G1206: a project admin or an org owner may accept (never send back), and Cloud's refusal says so.
+ const message = action === "retry" ? "Only Ada can retry this session." : action === "send-back" ? "Only Ada or a co-owner can send this back to coding. A project admin or an org owner can accept the findings." : "Only Ada, a co-owner, a project admin or an org owner can accept these findings.";
  add(path, 403, "FORBIDDEN", "owner", message);
  add(path, 409, "CONFLICT", "nothing", action === "retry" ? "There's nothing to retry on this session right now." : `There are no review findings to ${action === "send-back" ? "send back" : "accept"} right now.`);
 }

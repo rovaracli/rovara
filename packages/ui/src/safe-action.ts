@@ -475,7 +475,7 @@ const FINAL_ACTION_REFUSALS: readonly FinalRefusal[] = [
   // Core retry's missing-session projection and page-findings' post-commit
   // access reload are both remapped to FORBIDDEN by Cloud's fallback adapter.
   if (path.endsWith("/retry")) return /^Only [\s\S]+ can retry this session\.$/u.test(failure.message);
-  if (path.endsWith("/accept-findings")) return /^Only [\s\S]+ or a co-owner can accept these findings\.$/u.test(failure.message);
+  if (path.endsWith("/accept-findings")) return /^Only [\s\S]+ (?:or a co-owner|a co-owner, a project admin or an org owner) can accept these findings\.$/u.test(failure.message);
   return true;
  }],
  [path => DOCUMENT_ACTION.test(path), 404, "NOT_FOUND"],

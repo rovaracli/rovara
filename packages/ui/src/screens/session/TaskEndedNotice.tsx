@@ -1,5 +1,6 @@
 // A task that stopped or failed says so at the top of its page ("This task stopped" / "This task failed"), with the reason in plain words and what to do next,
 // so a person does not have to scroll to the bottom to find out. Drawn on both views (the live stream and the full task page) from the same facts.
+import type { ReactNode } from "react";
 import { Alert, Code, Group, Stack, Text } from "@mantine/core";
 import { Link, useNavigate } from "react-router";
 import { limitWords, spentWords, taskMoneyValue, type TaskMoneyV1 } from "@agentx/contracts/web";
@@ -20,7 +21,13 @@ export interface EndingFacts {
  blocked?: BlockedWhy | undefined;
 }
 /** The task read's `blocked` member: one plain reason, the next step in words and as action ids, and the failed check's name and output tail. A missing secret never blocks a task (it reads "Couldn't run: needs secret NAME" on the check), so no secret is read here. */
-export interface BlockedWhy { reason?: string | undefined; next?: string | undefined; actions?: readonly string[] | undefined; failedCheck?: { name?: string | undefined; output?: string | undefined } | undefined }
+export interface BlockedWhy {
+ reason?: string | undefined; next?: string | undefined; actions?: readonly string[] | undefined; failedCheck?: { name?: string | undefined; output?: string | undefined } | undefined;
+ /** A review block (Code 1.39): the blocking findings, how many more there are, and who can accept them (Code's sentence). */
+ findings?: ReadonlyArray<{ title?: string | undefined; role?: string | undefined; risk?: boolean | undefined; file?: string | undefined; line?: number | undefined }> | undefined; moreFindings?: number | undefined; acceptBy?: string | undefined;
+}
+/** Whether Code says this block is a review block: it names a move only a review block has. */
+export const isReviewBlock = (blocked: BlockedWhy | undefined): boolean => blocked?.actions?.some(id => id === "findings.accept" || id === "task.send_back") === true;
 /** A check that failed: its name, and its output summary when Code serves one. */
 export type FailedCheck = { label: string; summary: string | undefined };
 export type TaskEnding = { kind: "failed" | "stopped"; reason: string | undefined; checks?: readonly FailedCheck[]; /** Code's own words for a Blocked task (reason, next step), when it sent them. */ blocked?: BlockedWhy };
@@ -106,9 +113,10 @@ function LimitStopNotice({ stop }: { stop: LimitStop }) {
  </Alert>;
 }
 
-export function TaskEndedNotice({ ending, hasThread, actions, limit }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined }) {
+/** `decision`: the owner's review decision (the findings, a note, Send back to coding, Accept), drawn inside a review block by a page that has no decision card of its own. */
+export function TaskEndedNotice({ ending, hasThread, actions, limit, decision }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined; decision?: ReactNode }) {
  if (limit !== undefined && ending.kind === "stopped") return <LimitStopNotice stop={limit} />;
- return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
+ return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} decision={decision} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
 }
 
 /** The one primary action of a Blocked task: the first move Code names that this page can make. Retry and Close are the page's own handlers. */
@@ -122,19 +130,33 @@ function blockedAction(blocked: BlockedWhy, actions: readonly string[] | undefin
 }
 
 /** A Blocked task (one Code reports as Blocked, with its own reason), in Code's own words: why (one sentence), what to do next, one primary button, and the failed check's last output behind a disclosure. */
-function BlockedNotice({ blocked, actions }: { blocked: BlockedWhy; actions: readonly string[] | undefined }) {
+function BlockedNotice({ blocked, actions, decision }: { blocked: BlockedWhy; actions: readonly string[] | undefined; decision?: ReactNode }) {
  const retry = useTaskRetryEntry(), close = useTaskCloseEntry();
  const action = blockedAction(blocked, actions, retry !== undefined, close !== undefined);
  const output = blocked.failedCheck?.output;
  return <Alert color="orange" role="status" title="This task is blocked" data-testid="task-ended-notice" my="xs">
   <Text size="sm" data-testid="task-blocked-reason"><VisibleText text={blocked.reason ?? ""} /></Text>
   {blocked.next !== undefined && <Text size="sm" mt={4} data-testid="task-blocked-next"><VisibleText text={blocked.next} /></Text>}
+  {isReviewBlock(blocked) && <ReviewBlockDetails blocked={blocked} decided={decision !== undefined} />}
+  {decision}
   {action !== undefined && <Group mt="xs" data-testid="task-blocked-action">
    {action.kind === "retry" && retry !== undefined && <Button variant="primary" disabled={retry.disabled} {...(retry.disabled && retry.why !== undefined ? { lockedReason: retry.why } : {})} onClick={retry.onSelect}>Retry this step</Button>}
    {action.kind === "close" && close !== undefined && <Button variant="primary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
   </Group>}
   {output !== undefined && output !== "" && <details data-testid="task-blocked-output"><summary>{blocked.failedCheck?.name === undefined ? "Last output of the check" : "Last output of " + blocked.failedCheck.name}</summary><Code block style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}><VisibleText text={output} /></Code></details>}
  </Alert>;
+}
+
+/** A review block's findings (Code's own list, risks first) and who can accept them. The findings are left out when the decision card below lists them. */
+function ReviewBlockDetails({ blocked, decided }: { blocked: BlockedWhy; decided: boolean }) {
+ const findings = blocked.findings ?? [];
+ return <>
+  {!decided && findings.length > 0 && <Stack gap={2} mt="xs" data-testid="task-blocked-findings">
+   {findings.map((finding, index) => <Text key={index} size="sm"><Text span size="sm" c="dimmed">{finding.role === "security" ? "Security review" : "Code review"}{finding.risk === true ? " (risk)" : ""}{finding.file === undefined ? "" : " · " + finding.file + (finding.line === undefined ? "" : ":" + String(finding.line))}</Text>{" "}<VisibleText text={finding.title ?? ""} /></Text>)}
+   {blocked.moreFindings !== undefined && <Text size="sm" c="dimmed">{"and " + String(blocked.moreFindings) + " more"}</Text>}
+  </Stack>}
+  {blocked.acceptBy !== undefined && blocked.acceptBy.trim() !== "" && <Text size="sm" mt={4} data-testid="task-blocked-accept-by">Who can accept: <VisibleText text={blocked.acceptBy} /></Text>}
+ </>;
 }
 
 function PlainEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
