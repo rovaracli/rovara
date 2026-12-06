@@ -85,7 +85,7 @@ export type SlackLinkErrorCode = (typeof SLACK_LINK_ERROR_CODES)[number];
 export const isSlackLinkErrorCode = (value: string): value is SlackLinkErrorCode => (SLACK_LINK_ERROR_CODES as readonly string[]).includes(value);
 
 /** The words for a link that has no token (the page was reloaded after the token was removed from the address), or one that has run out. */
-export const EXPIRED_WORDS = "This link has expired or was already used. Go back to Slack and send Rovara a new message to get a fresh link.";
+export const EXPIRED_WORDS = "This link has expired or was already used. To get a new link, send any message to Rovara in Slack.";
 export const TEMPORARY_WORDS = "Linking didn't go through and nothing changed. Try again, or send Rovara a new message in Slack.";
 export const NOT_AVAILABLE_WORDS = "Linking your Slack account isn't available yet.";
 
@@ -96,7 +96,10 @@ export function readSlackLinkedState(state: unknown): SlackLinkedState | undefin
  const name = isRecord(inner) ? text(inner["name"]) : undefined, workspace = isRecord(inner) ? text(inner["workspace"]) : undefined;
  return name === undefined || workspace === undefined ? undefined : { name, workspace };
 }
-export const slackLinkedNotice = (linked: SlackLinkedState) => `Slack linked: ${linked.name} in ${linked.workspace}. Go back to Slack and send your message again.`;
+export const slackLinkedNotice = (linked: SlackLinkedState) => `Slack user ${linked.name} in ${linked.workspace} is now linked to your Rovara account. Go back to Slack and send your message again.`;
+/** "Not me": Account is told nothing was linked (carried in the router's history state, like the linked notice). */
+export const SLACK_DECLINED_NOTICE = "Nothing was linked. That Slack account is not connected to your Rovara account, and the link stops working on its own when its time is up.";
+export const readSlackDeclinedState = (state: unknown): boolean => isRecord(state) && state["slackDeclined"] === true;
 
 /** "expires in N minutes", from the instant Code gave and the moment this page was opened. undefined: it has run out already. */
 export function expiresIn(expiresAt: string, now: number): string | undefined {

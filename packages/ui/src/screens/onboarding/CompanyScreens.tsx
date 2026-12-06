@@ -1,6 +1,6 @@
 // DEC 253z onboarding screens: a person Code names no company for ("You're not in a company yet"), creating a company with an operator's
 // invite code (DEC 254a), and joining one from an invite link. None needs the app's navigation (the person has no company yet).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
@@ -24,6 +24,8 @@ const SignInWorkspaceSchema = z.object({ slackTeamId: z.string().optional() }).p
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
 const CreatedSchema = z.object({ companyId: z.string().regex(/^org_[0-9a-z]{20}$/u), signInAgain: z.literal(true) }).strict();
 
+const AuthActions = ({ children }: { children: ReactNode }) => <div className="rv-auth-actions">{children}</div>;
+
 export function NoCompanyScreen() {
   const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), [outFailed, setOutFailed] = useState(false);
   // Which way this person signed in: a Slack workspace id means a Slack sign-in (this read needs no company).
@@ -37,13 +39,30 @@ export function NoCompanyScreen() {
       footer={<p data-testid="no-company-invite">Have an invite? Open the link you were sent.</p>}
     >
       <PageHeader title="You're not in a company yet" description={slack ? NO_COMPANY_SLACK_WORDS : "Rovara works inside a company: its people, projects and rules."} focusOnMount />
-      <div className="rv-auth-actions">
+      <AuthActions>
         {slack && <Button variant="primary" data-testid="no-company-sign-out" onClick={() => { void signOut(); }}>Sign out</Button>}
         <Button variant={slack ? "secondary" : "primary"} data-testid="no-company-create" onClick={() => host.navigate("/app/create-company")}>Create your company</Button>
-      </div>
+      </AuthActions>
       {outFailed && <Text size="sm" role="alert" data-testid="no-company-sign-out-failed">Couldn't sign out. Try again.</Text>}
       {/* SLACK-LINK-L1: the common reason for landing here is a Slack sign-in by someone who already has a Rovara account that signs in with GitHub (a sign-in is matched by its exact identity, never by email). */}
       <p className="rv-auth-message" data-testid="no-company-github">{NO_COMPANY_GITHUB_WORDS}</p>
+    </AuthStage>
+  );
+}
+
+/**
+ * A Slack link opened by a signed-in person who is in no company (G1205-241: they had signed in through a separate identity, so Rovara knows no company for them). Said on the link's own page, in place:
+ * who can invite them, and that they can sign out and sign in the way they usually do. It offers no sign-in of its own (never "Sign in with Slack": that makes or uses a different identity) and no "Create your company".
+ */
+export const SLACK_LINK_NO_COMPANY_WORDS = "You're not in a company yet, so this Slack account can't be linked. Ask a company owner or admin to invite you, then open the link again. If you already have a Rovara account, sign out and sign in the way you usually do.";
+export function SlackLinkNoCompanyScreen() {
+  const host = useAppHost(), [outFailed, setOutFailed] = useState(false);
+  const signOut = async () => { setOutFailed(false); try { await host.signOut(); } catch { setOutFailed(true); } };
+  return (
+    <AuthStage testId="slack-link-no-company" eyebrow="Rovara">
+      <PageHeader title="You're not in a company yet" description={SLACK_LINK_NO_COMPANY_WORDS} focusOnMount />
+      <AuthActions><Button variant="primary" data-testid="slack-link-no-company-sign-out" onClick={() => { void signOut(); }}>Sign out</Button></AuthActions>
+      {outFailed && <Text size="sm" role="alert" data-testid="slack-link-no-company-sign-out-failed">Couldn't sign out. Try again.</Text>}
     </AuthStage>
   );
 }
@@ -66,9 +85,9 @@ export function CreateCompanyScreen() {
       <form onSubmit={event => { event.preventDefault(); void create(); }}>
         <TextField label="Company name" data-testid="create-company-name" value={name} maxLength={80} autoComplete="organization" onChange={event => setName(event.target.value)} />
         <TextField label="Invite code" data-testid="create-company-code" value={code} maxLength={128} autoComplete="off" spellCheck={false} onChange={event => setCode(event.target.value)} />
-        <div className="rv-auth-actions">
+        <AuthActions>
           <Button type="submit" variant="primary" data-testid="create-company-submit" busy={busy} disabled={!name.trim() || !code.trim()}>Create</Button>
-        </div>
+        </AuthActions>
       </form>
       {error !== undefined && <p className="rv-auth-notice" data-tone="danger" role="alert" data-testid="create-company-error"><VisibleText text={error} /></p>}
     </AuthStage>

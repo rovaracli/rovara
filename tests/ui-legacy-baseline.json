@@ -509,7 +509,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/onboarding/CompanyScreens.tsx": {
-      "rvClassNames": 8,
+      "rvClassNames": 7,
       "cssImports": 1
     },
     "packages/ui/src/screens/onboarding/OnboardScreen.tsx": {

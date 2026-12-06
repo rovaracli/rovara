@@ -146,6 +146,9 @@
 .g5-card>.g5-rows{margin:0}
 .g5-actions{display:flex;align-items:center;gap:var(--rv-space-4);flex-wrap:wrap}
 .g5-actions a.rv-button{text-decoration:none}
+/* A button whose words are long (the Slack link's confirm names the Slack user and the company): the words wrap and the button grows, never clipped, never wider than the screen. */
+.rv-button.g5-wrap-button{height:auto;max-width:100%;padding-block:var(--rv-space-2);line-height:1.35;text-align:center}
+.g5-wrap-button .mantine-Button-inner,.g5-wrap-button .mantine-Button-label{height:auto;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:center}
 .g5-next{border-top:1px solid var(--rv-border);margin-top:var(--rv-space-3);padding-top:var(--rv-space-5)}
 .g5-next h3{font-size:var(--rv-font-xl);margin:0 0 10px;font-weight:600}
 .g5-next p{color:var(--rv-text-muted);font-size:var(--rv-font-lg);line-height:1.6;margin:0}
