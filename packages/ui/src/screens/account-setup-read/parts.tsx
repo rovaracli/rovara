@@ -138,8 +138,9 @@ export function Loading({ children }: { children: ReactNode }) {
 export { VisibleText };
 
 /** A notice line after an action or a return from a provider: one fixed sentence, ok or bad. */
-export function Notice({ tone, testId, children }: { tone: "ok" | "bad"; testId?: string; children: ReactNode }) {
- return <p className="g5-notice" data-tone={tone} role={tone === "ok" ? "status" : "alert"} {...(testId === undefined ? {} : { "data-testid": testId })}>{tone === "ok" ? <Mark tone="ok" /> : <Mark tone="attention" />}<span>{children}</span></p>;
+/** `caution` is a plain heads-up (neutral look, not an error): the warning on a confirm page. */
+export function Notice({ tone, testId, children }: { tone: "ok" | "bad" | "caution"; testId?: string; children: ReactNode }) {
+ return <p className="g5-notice" data-tone={tone} role={tone === "ok" ? "status" : tone === "caution" ? "note" : "alert"} {...(testId === undefined ? {} : { "data-testid": testId })}>{tone === "ok" ? <Mark tone="ok" /> : <Mark tone="attention" />}<span>{children}</span></p>;
 }
 /** A part Rovara Code does not serve yet: said once, nothing guessed. `row` draws it as one list row. */
 export function NotOnCode({ what, row = false, level = 3 }: { what: string; row?: boolean; level?: 2 | 3 }) {

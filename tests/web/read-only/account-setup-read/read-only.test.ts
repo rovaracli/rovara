@@ -32,8 +32,11 @@ const WRITERS: Record<string, RegExp> = {
  "AutomationKeysReadScreen.tsx": /NameForm|\.send(?:Answer)?\(/,
  "GithubAccountReadScreen.tsx": /createScriptTokenApi|NameForm/,
  "LinearLinkRow.tsx": /createScriptTokenApi|NameForm/,
+ "SlackLinkRow.tsx": /createScriptTokenApi|NameForm/,
+ "SlackLinkConfirmPage.tsx": /createScriptTokenApi|NameForm/,
+ "PeopleConfirmPage.tsx": /createScriptTokenApi|NameForm/,
 };
-it("mounted area imports no writer API or writer screen outside the four live account files", () => {
+it("mounted area imports no writer API or writer screen outside the live account files", () => {
  const root = resolve("packages/ui/src/screens/account-setup-read");
  const files = readdirSync(root).filter(f => /\.tsx?$/.test(f));
  for (const file of files) {

@@ -637,6 +637,70 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     }
     return undefined;
   };
+  /**
+   * Code's person Slack links (SLACK-LINK 1205F): `GET /v1/dev/me/slack-links`, the pending link's preview and confirm, the person's own unlink, the admin's `/v1/dev/company/slack/people[/{id}]`, and the People confirm
+   * read (`/v1/dev/me/people-confirm/{task}.{request}`). A spec stands in for the Slack DM that makes a pending link through `/__fake/slack-link-pending`. Code's rules are kept: single use, ten minutes, the
+   * company that owns the workspace, one Slack account per person per workspace, first link wins, admins only list and remove.
+   */
+  const SLACK_ME = "/v1/dev/me/slack-links", SLACK_PEOPLE = "/v1/dev/company/slack/people", PEOPLE_CONFIRM = "/v1/dev/me/people-confirm";
+  interface SlackAccountLink { linkId: string; teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; linkedAt: string }
+  const slackAccountLinks = new Map<string, SlackAccountLink[]>();
+  const slackPendingLinks = new Map<string, { teamId: string; workspaceName: string; slackUserMasked: string; slackDisplayName?: string; emailMatch: string; expiresAt: number; refuse?: string }>();
+  const SLACK_REFUSAL_STATUS: Record<string, number> = { expired_or_used: 410, not_set_up: 503 };
+  const slackRefusal = (word: string, extra: Record<string, unknown> = {}) => ({ status: SLACK_REFUSAL_STATUS[word] ?? 409, body: { error: word, ...extra } });
+  const slackPendingFor = (token: string, person: Person) => {
+    const pending = slackPendingLinks.get(token);
+    if (pending === undefined || pending.expiresAt <= now().getTime()) return { refusal: slackRefusal("expired_or_used") };
+    if (pending.refuse !== undefined) return { refusal: slackRefusal(pending.refuse) };
+    if (companyless.has(person.developerId)) return { refusal: slackRefusal("no_company") };
+    if (companyOfPerson(person) !== FAKE_COMPANY_ID) return { refusal: slackRefusal("wrong_company", { companyName: "Example Co" }) };
+    for (const [owner, links] of slackAccountLinks) {
+      if (links.some((link) => link.teamId === pending.teamId && link.slackUserMasked === pending.slackUserMasked)) return { refusal: slackRefusal(owner === person.developerId ? "already_yours" : "linked_to_other") };
+    }
+    const mine = (slackAccountLinks.get(person.developerId) ?? []).find((link) => link.teamId === pending.teamId);
+    if (mine !== undefined) return { refusal: slackRefusal("already_have_other", { slackDisplayName: mine.slackDisplayName ?? mine.slackUserMasked }) };
+    return { pending };
+  };
+  const slackLinkAnswer = (method: string, pathname: string, person: Person): { status?: number; body: unknown } | undefined => {
+    if (pathname === SLACK_ME && method === "GET") return { body: { links: slackAccountLinks.get(person.developerId) ?? [] } };
+    const pendingMatch = new RegExp(`^${SLACK_ME}/pending/([A-Za-z0-9_-]{1,64})(/confirm)?$`, "u").exec(pathname);
+    if (pendingMatch !== null) {
+      const checked = slackPendingFor(pendingMatch[1]!, person);
+      if (checked.refusal !== undefined) return checked.refusal;
+      const pending = checked.pending;
+      if (pendingMatch[2] === undefined && method === "GET") return { body: { workspaceName: pending.workspaceName, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), slackUserMasked: pending.slackUserMasked, companyName: FAKE_COMPANY_NAME, expiresAt: new Date(pending.expiresAt).toISOString(), emailMatch: pending.emailMatch } };
+      if (pendingMatch[2] !== undefined && method === "POST") {
+        slackPendingLinks.delete(pendingMatch[1]!);
+        slackAccountLinks.set(person.developerId, [...(slackAccountLinks.get(person.developerId) ?? []), { linkId: `lnk_${randomUUID().replace(/-/gu, "")}`, teamId: pending.teamId, workspaceName: pending.workspaceName, slackUserMasked: pending.slackUserMasked, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }), linkedAt: iso() }]);
+        return { body: { linked: true, workspaceName: pending.workspaceName, ...(pending.slackDisplayName === undefined ? {} : { slackDisplayName: pending.slackDisplayName }) } };
+      }
+      return undefined;
+    }
+    const mine = new RegExp(`^${SLACK_ME}/([A-Z0-9]{6,16})/([^/]+)$`, "u").exec(pathname);
+    if (mine !== null && method === "DELETE") {
+      const linkId = mine[2]!, before = slackAccountLinks.get(person.developerId) ?? [], after = before.filter((link) => !(link.teamId === mine[1] && link.linkId === linkId));
+      slackAccountLinks.set(person.developerId, after);
+      return { body: { unlinked: after.length !== before.length } };
+    }
+    const removing = new RegExp(`^${SLACK_PEOPLE}/([a-f0-9]{64})$`, "u").exec(pathname);
+    if ((pathname === SLACK_PEOPLE && method === "GET") || (removing !== null && method === "DELETE")) {
+      if (!person.administrator || companyless.has(person.developerId)) return failure(403, "FORBIDDEN", "Only a company owner or admin can see or remove Slack links.");
+      if (removing !== null) return { body: { unlinked: slackAccountLinks.delete(removing[1]!) } };
+      return { body: { people: [...slackAccountLinks].flatMap(([personId, links]) => links.map((link) => ({ personId, name: [PRIYA, SAM, ZED].find((one) => one.developerId === personId)?.name, slackUserMasked: link.slackUserMasked, ...(link.slackDisplayName === undefined ? {} : { slackDisplayName: link.slackDisplayName }), linkedAt: link.linkedAt }))) } };
+    }
+    const confirming = new RegExp(`^${PEOPLE_CONFIRM}/([0-9a-f-]{36})\\.([0-9a-f-]{36})$`, "u").exec(pathname);
+    if (confirming !== null) {
+      const meta = pendingPeopleMeta.get(confirming[2]!);
+      if (meta === undefined || meta.taskId !== confirming[1] || meta.developerId !== person.developerId) return failure(404, "NOT_FOUND", "no such request");
+      if (method === "GET") return { body: meta.done ? { status: "complete" } : { status: "pending", effect: meta.effect, requestedBy: person.name, companyName: FAKE_COMPANY_NAME, expiresAt: meta.expiresAt } };
+      if (method === "POST") {
+        if (meta.done || Date.parse(meta.expiresAt) <= now().getTime()) return failure(409, "IDEMPOTENCY_CONFLICT", "changed");
+        pendingPeople.get(confirming[2]!)?.(); pendingPeople.delete(confirming[2]!); meta.done = true;
+        return { body: { status: "COMMITTED" } };
+      }
+    }
+    return undefined;
+  };
   const roleIn = (person: Person, name: string) => project(name)?.members.get(person.developerId);
   // ENV-UI PR1 (Code API 1.7, ENVREC and SCAN): each project's saved Environment per repository (`GET/PUT /v1/dev/projects/{p}/environment[/{repo}]`) and the free scan (`.../environment/scan?repo=`). Set by the specs through
   // /__fake/environment: the repositories' states, the scan answer per repository (or a refusal, e.g. 404 as a Code without the scan answers), and `failRead` / `failPut`. Every save that arrives is kept in `puts`. Code's rules are kept:
@@ -1106,11 +1170,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     };
   };
   const pendingPeople = new Map<string, () => void>();
-  const proposePeople = (entry: { owner: Person; task: TaskView }, person: Person, requestId: string, apply: () => void, needsConfirm: boolean) => {
+  /** What a waiting People change would do, who it is for and when it ends: Code's own People confirm read (`/v1/dev/me/people-confirm/{task}.{request}`). */
+  const pendingPeopleMeta = new Map<string, { taskId: string; effect: string; developerId: string; expiresAt: string; done: boolean }>();
+  const proposePeople = (entry: { owner: Person; task: TaskView }, person: Person, requestId: string, apply: () => void, needsConfirm: boolean, effect = "Change a person's role on this task.") => {
     const commit = () => { apply(); peopleOf(entry.task.taskId).revision += 1; };
     if (!needsConfirm) { commit(); return { body: { change: { status: "COMMITTED", view: peopleView(entry, person) } } }; }
+    const expiresAt = new Date(now().getTime() + 600_000).toISOString();
     pendingPeople.set(requestId, commit);
-    return { body: { change: { status: "PENDING", requestId, confirmationUrl: `https://fake-code.invalid/review/${entry.task.taskId}/task/people/confirm/${requestId}`, expiresAt: new Date(now().getTime() + 600_000).toISOString() } } };
+    pendingPeopleMeta.set(requestId, { taskId: entry.task.taskId, effect, developerId: person.developerId, expiresAt, done: false });
+    return { body: { change: { status: "PENDING", requestId, confirmationUrl: `https://fake-code.invalid/review/${entry.task.taskId}/task/people/confirm/${requestId}`, expiresAt } } };
   };
   // Code's REAL plan answer (`{ plan: TaskPlanDocumentView }`, tests/fixtures/code-answers.ts, made by Code's own readTaskPlanDocument): only the task id, the digest the fake's
   // decision cards bind to and whether it was approved are this task's. Its claims ("1", "1.1", "2") are the criteria the proof index below points at.
@@ -1532,13 +1600,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     "tasks.people.role": (context) => ownerTask(context, (entry) => {
       const state = peopleOf(entry.task.taskId);
       if (context.body.expectedPeopleRevision !== state.revision) return failure(409, "CHANGE_STALE", "Task access changed before the role could be saved");
-      return proposePeople(entry, context.person, context.body.requestId, () => { state.roles.set(context.body.personId, context.body.role); }, context.body.role === "owner");
+      return proposePeople(entry, context.person, context.body.requestId, () => { state.roles.set(context.body.personId, context.body.role); }, context.body.role === "owner", `Change ${PEOPLE.find((one) => personIdOf(one) === context.body.personId)?.name ?? "a person"} to ${context.body.role === "denied" ? "Removed access" : context.body.role.charAt(0).toUpperCase() + context.body.role.slice(1)}.`);
     }),
     "tasks.people.takeOwnership": (context) => taskOr404(context, (entry) => {
       if (entry.owner.developerId === context.person.developerId) return failure(409, "CONFLICT", "You already own this task.");
       const state = peopleOf(entry.task.taskId);
       if (context.body.expectedPeopleRevision !== state.revision) return failure(409, "CHANGE_STALE", "Task access changed before the role could be saved");
-      return proposePeople(entry, context.person, context.body.requestId, () => { entry.owner = context.person; }, false);
+      return proposePeople(entry, context.person, context.body.requestId, () => { entry.owner = context.person; }, false, "Take ownership of this task.");
     }),
     // The planned C4 routes: the owner's candidates are the project's people not yet on the task; an add of an owner waits for the confirm step.
     "tasks.people.candidates": (context) => ownerTask(context, (entry) => ({ body: { candidates: { candidates: PEOPLE.filter((one) => roleIn(one, entry.task.project) !== undefined && !peopleListed(entry).some((listed) => listed.developerId === one.developerId)).map((one) => ({ developerId: one.developerId, name: one.name })), complete: true } } })),
@@ -1547,7 +1615,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
       if (who === undefined || roleIn(who, entry.task.project) === undefined) return failure(403, "TASK_ACCESS_DENIED", "That person can't be added to this task");
       const state = peopleOf(entry.task.taskId);
       if (context.body.expectedPeopleRevision !== state.revision) return failure(409, "CHANGE_STALE", "Task access changed before the role could be saved");
-      return proposePeople(entry, context.person, context.body.requestId, () => { state.roles.set(personIdOf(who), context.body.role); state.listed.add(who.developerId); }, context.body.role === "owner");
+      return proposePeople(entry, context.person, context.body.requestId, () => { state.roles.set(personIdOf(who), context.body.role); state.listed.add(who.developerId); }, context.body.role === "owner", `Change ${who.name} to ${context.body.role.charAt(0).toUpperCase() + context.body.role.slice(1)}.`);
     }),
     "tasks.people.request": (context) => taskOr404(context, () => ({ body: { change: { requestId: context.params["requestId"] ?? "", status: "COMMITTED" } } })),
     "tasks.readers.list": (context) => ownerTask(context, ({ task }) => ({ body: { readers: [...(readers.get(task.taskId)?.values() ?? [])] } })),
@@ -2254,8 +2322,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           // No request id: every waiting change is confirmed.
           const waiting = requestId === undefined ? [...pendingPeople.keys()] : pendingPeople.has(requestId) ? [requestId] : [];
           if (waiting.length === 0) return send(404, { error: { code: "NOT_FOUND", message: "no waiting change" } });
-          for (const id of waiting) { pendingPeople.get(id)?.(); pendingPeople.delete(id); }
+          for (const id of waiting) { pendingPeople.get(id)?.(); pendingPeople.delete(id); const meta = pendingPeopleMeta.get(id); if (meta !== undefined) meta.done = true; }
           return send(200, { confirmed: waiting.length });
+        }
+        // A Slack DM's link, made by a spec: a pending Slack link for a Slack user (default: one that has not linked yet, whose email matches). `refuse` makes Code answer that word; `expiresInMs` shortens or ends it;
+        // `reset` forgets every Slack link and pending link first.
+        if (method === "POST" && url.pathname === "/__fake/slack-link-pending") {
+          const wanted = JSON.parse(await readBody(request)) as { display?: string; masked?: string; emailMatch?: string; refuse?: string; expiresInMs?: number; reset?: boolean; teamId?: string; workspaceName?: string };
+          if (wanted.reset === true) { slackAccountLinks.clear(); slackPendingLinks.clear(); }
+          const token = randomBytes(24).toString("base64url");
+          slackPendingLinks.set(token, { teamId: wanted.teamId ?? "TFAKEWS01", workspaceName: wanted.workspaceName ?? "Example Slack", slackUserMasked: wanted.masked ?? "U01…K3M", ...(wanted.display === undefined ? {} : { slackDisplayName: wanted.display }), emailMatch: wanted.emailMatch ?? "match", expiresAt: now().getTime() + (wanted.expiresInMs ?? 600_000), ...(wanted.refuse === undefined ? {} : { refuse: wanted.refuse }) });
+          return send(200, { token });
         }
         if (method === "POST" && url.pathname === "/__fake/no-company") {
           const on = (JSON.parse(await readBody(request)) as { on?: unknown }).on;
@@ -2680,6 +2757,13 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = environmentAnswer(method, url.pathname, url.searchParams, who, parsed);
           if (answered !== undefined) return send(answered.status, answered.body);
+        }
+        if (url.pathname === SLACK_ME || url.pathname.startsWith(`${SLACK_ME}/`) || url.pathname === SLACK_PEOPLE || url.pathname.startsWith(`${SLACK_PEOPLE}/`) || url.pathname.startsWith(`${PEOPLE_CONFIRM}/`)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          const answered = slackLinkAnswer(method, url.pathname, who);
+          if (answered !== undefined) return send(answered.status ?? 200, answered.body);
         }
         if (url.pathname === LINEAR_ME || url.pathname.startsWith(`${LINEAR_ME}/`) || url.pathname === LINEAR_PEOPLE || url.pathname.startsWith(`${LINEAR_PEOPLE}/`)) {
           const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];

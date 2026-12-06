@@ -17,6 +17,7 @@ import { SlackLearningSwitch } from "../account/SlackLearningSwitch.js";
 import { NameReadRow } from "./NameReadRow.js";
 import { GithubLinkReadPanel } from "./GithubLinkReadPanel.js";
 import { LinearLinkRow } from "./LinearLinkRow.js";
+import { SlackLinkRow } from "./SlackLinkRow.js";
 import { Foot, GuardedSubmit, Pill, Row, Rows, Section, VisibleText } from "./parts.js";
 import { ReconnectingLine } from "./reconnecting.js";
 import { COULDNT_REFRESH, rereadFailed, useNoteWrite, useReadIdentity, useWritable } from "./read-model.js";
@@ -72,9 +73,12 @@ function AccountBody() {
     {email !== undefined && <Row title={<VisibleText text={email} />} detail="Comes from your sign-in. It can't be edited here." />}
     <Appearance />
    </Rows></Section>
-   <Section title="Signing in and identities">
-    <ConnectedSignIns />
+   <Section title="How you sign in">
+    <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below." />
+   </Section>
+   <Section title="Your accounts in other tools">
     <Rows label="Identities">
+    <SlackLinkRow />
     <GithubLinkReadPanel />
     <LinearLinkRow />
    </Rows></Section>

@@ -10,6 +10,7 @@ import {
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { LINEAR_PEOPLE_PATH, linearPersonPath, readLinearPeople, readLinearUnlinked } from "./linear-link.js";
+import { SLACK_PEOPLE_PATH, readSlackPeople, readSlackUnlinked, slackPersonPath } from "./slack-person-link.js";
 
 export function createIntegrationsApi(host: AppHost) {
  const api = createApiClient(host), never = { retry: "never" as const };
@@ -33,6 +34,8 @@ export function createIntegrationsApi(host: AppHost) {
   linearStatus: () => api.get("/v1/app/linear", LinearStatusResponseReaderSchema),
   linearDisconnect: () => api.sendAnswer("DELETE", "/v1/app/linear", undefined, LinearDisconnectResponseReaderSchema, never),
   linearPeople: () => api.get(LINEAR_PEOPLE_PATH, { parse: readLinearPeople }),
+  slackPeople: () => api.get(SLACK_PEOPLE_PATH, { parse: readSlackPeople }),
+  slackRemovePerson: (personId: string) => api.sendAnswer("DELETE", slackPersonPath(personId), undefined, { parse: readSlackUnlinked }, never),
   linearRemovePerson: (personId: string) => api.sendAnswer("DELETE", linearPersonPath(personId), undefined, { parse: readLinearUnlinked }, never),
   projectTeam: (name: string) => api.get(`${project(name)}/linear`, LinearProjectTeamResponseReaderSchema),
   pickTeam: (name: string, teamId: string) => api.sendAnswer("PUT", `${project(name)}/linear`, LinearPickBodySchema.parse({ teamId }), LinearPickResponseReaderSchema, never),

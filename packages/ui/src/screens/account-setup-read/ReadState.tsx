@@ -12,6 +12,8 @@ export interface ReadStateProps<T> {
  shell?: (node: ReactNode) => ReactNode;
  /** The whole outcome sits in ONE list row with this name, so the row is the same element while it loads, fails or shows. */
  rowLabel?: string;
+ /** The row's visible title for the loading and unknown outcomes, so a row never loses its name (`rowLabel` gives it by default). */
+ unknownTitle?: string;
 }
 /**
  * One place for every read outcome, on the SHARED policy (servedReadState + isAccessEnded, DEC 254zzz324; no local rule here).
@@ -19,8 +21,9 @@ export interface ReadStateProps<T> {
  * an access signal adds one "Updated HH:MM · Reconnecting" line. 401, 403, 404 and the shared access codes clear them behind the access-ended block.
  * `page` reads own the whole page body and show the 4e error block; `section` reads stay inside their section.
  */
-function Outcome<T>({ query, label, children, refresh = false, variant = "section", code = "READ-FAILED", shell }: ReadStateProps<T>) {
+function Outcome<T>({ query, label, children, refresh = false, variant = "section", code = "READ-FAILED", shell, unknownTitle }: ReadStateProps<T>) {
  const wrap = (node: ReactNode) => shell === undefined ? node : shell(node);
+ const titled = (node: ReactNode) => wrap(unknownTitle === undefined ? node : <div className="g5-row-main"><h3>{unknownTitle}</h3>{node}</div>);
  const { data, staleSince } = servedFacts(query);
  const line = useReconnectingLine(staleSince), wroteSafe = useWroteSafe();
  const retry = () => { void query.refetch(); };
@@ -28,10 +31,10 @@ function Outcome<T>({ query, label, children, refresh = false, variant = "sectio
  if (query.isError || query.failureCount > 0) {
   const denied = isAccessEnded(query.error) || isAccessEnded(query.failureReason);
   const sentence = `Can't tell yet: ${denied ? "access to this information could not be confirmed." : `${label} couldn't be read.`}`;
-  return variant === "page" ? <ErrorBlock code={code} happened={sentence} busy={query.isFetching} onRetry={retry} {...(wroteSafe === undefined ? {} : { safe: wroteSafe })} /> : wrap(<SectionUnknown busy={query.isFetching} onRetry={retry}>{sentence}</SectionUnknown>);
+  return variant === "page" ? <ErrorBlock code={code} happened={sentence} busy={query.isFetching} onRetry={retry} {...(wroteSafe === undefined ? {} : { safe: wroteSafe })} /> : titled(<SectionUnknown busy={query.isFetching} onRetry={retry}>{sentence}</SectionUnknown>);
  }
- return wrap(<Loading>{`Checking ${label}… Can't tell yet.`}</Loading>);
+ return titled(<Loading>{`Checking ${label}… Can't tell yet.`}</Loading>);
 }
 export function ReadState<T>(props: ReadStateProps<T>) {
- return props.rowLabel === undefined ? <Outcome {...props} /> : <li className="g5-row" aria-label={props.rowLabel}><Outcome {...props} /></li>;
+ return props.rowLabel === undefined ? <Outcome {...props} /> : <li className="g5-row" aria-label={props.rowLabel}><Outcome {...props} unknownTitle={props.unknownTitle ?? props.rowLabel} /></li>;
 }

@@ -1,5 +1,6 @@
 // Guided onboarding PR 11: Add to Slack, a project's Slack channel and its Linear team (onboarding and Project settings), and the two providers' returns.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { FAKE_CODE_URL } from "./lessons.js";
 
 /** Slack's and Linear's `code` values the pretend Code understands (tests/support/fake-code.ts FAKE_SLACK_CODES, FAKE_LINEAR_CODES). */
 export const FAKE_SLACK_CODES = { connected: "fakeslackok", other: "fakeslackother" } as const;
@@ -36,6 +37,15 @@ export class ConnectPage {
   readonly linearUnlink: Locator;
   readonly linearPeople: Locator;
   readonly linearPeopleCount: Locator;
+  /** Account's "Your Slack account" row, the confirm page a Slack DM's link opens, and the Connections Slack card's "People linked". */
+  readonly slackLinkNotice: Locator;
+  readonly slackDisplay: Locator;
+  readonly slackUnlink: Locator;
+  readonly slackPeople: Locator;
+  readonly slackPeopleCount: Locator;
+  readonly slackConfirm: Locator;
+  readonly slackConfirmReady: Locator;
+  readonly slackConfirmRefused: Locator;
   readonly teamSelect: Locator;
   readonly teamSave: Locator;
   readonly team: Locator;
@@ -70,6 +80,14 @@ export class ConnectPage {
     this.linearUnlink = page.getByRole("button", { name: "Unlink your Linear account" });
     this.linearPeople = page.getByTestId("linear-people");
     this.linearPeopleCount = page.getByTestId("linear-people-count");
+    this.slackLinkNotice = page.getByTestId("slack-link-notice");
+    this.slackDisplay = page.getByTestId("slack-display");
+    this.slackUnlink = page.getByRole("button", { name: /^Unlink your Slack account/u });
+    this.slackPeople = page.getByTestId("slack-people");
+    this.slackPeopleCount = page.getByTestId("slack-people-count");
+    this.slackConfirm = page.getByTestId("slack-confirm");
+    this.slackConfirmReady = page.getByTestId("slack-confirm-ready");
+    this.slackConfirmRefused = page.getByTestId("slack-confirm-refused");
     this.teamSelect = page.getByLabel("Linear team");
     this.teamSave = page.getByTestId("linear-team-save");
     this.team = page.getByTestId("linear-team");
@@ -93,4 +111,11 @@ export class ConnectPage {
   async returnFrom(provider: "slack" | "linear", query: Record<string, string>): Promise<void> {
     await this.page.goto(`/api/connect/${provider}/callback?${new URLSearchParams(query).toString()}`);
   }
+}
+
+/** What the pretend Code needs to stand in for a Slack DM: a pending link for a Slack user, made through /__fake/slack-link-pending. Returns the token the DM's link carries. */
+export async function makeSlackLink(page: Page, options: { display?: string; masked?: string; emailMatch?: string; refuse?: string; expiresInMs?: number; reset?: boolean } = {}): Promise<string> {
+  const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/slack-link-pending`, { data: options });
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as { token: string }).token;
 }

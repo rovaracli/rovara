@@ -207,11 +207,11 @@ describe("People on a session: reading", () => {
 });
 
 describe("People on a session: changes", () => {
-  it("forwards a role change to Code exactly, and answers a pending change with the address of Code's confirm page", async () => {
+  it("forwards a role change to Code exactly, and answers a pending change with the address of the app's own confirm page", async () => {
     const { call, ada, code } = await base();
     const answer = await call("POST", path("/role"), { ...ada, body: roleBody() });
     expect(answer.status).toBe(202);
-    expect(SessionPeopleChangeResponseSchema.parse(json(answer))).toEqual({ status: "PENDING", requestId: REQ, confirmUrl: `${CODE}/review/${TASK_A}/task/people/confirm/${REQ}`, expiresAt: "2026-11-17T13:00:00.000Z" });
+    expect(SessionPeopleChangeResponseSchema.parse(json(answer))).toEqual({ status: "PENDING", requestId: REQ, confirmUrl: `https://cloud.example.test/app/people/confirm/${TASK_A}.${REQ}`, expiresAt: "2026-11-17T13:00:00.000Z" });
     const sent = code.peopleCalls();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ method: "POST", path: `/v1/dev/tasks/${TASK_A}/people/role`, token: "ada-access" });
@@ -270,7 +270,7 @@ describe("People on a session: changes", () => {
     const answer = await call("POST", path("/role"), { ...ada, body: roleBody() });
     expect(answer.status).toBe(202);
     expect(answer.body).not.toContain("evil.example.test");
-    expect(json(answer)["confirmUrl"]).toBe(`${CODE}/review/${TASK_A}/task/people/confirm/${REQ}`);
+    expect(json(answer)["confirmUrl"]).toBe(`https://cloud.example.test/app/people/confirm/${TASK_A}.${REQ}`);
   });
 
   it("takes ownership: a committed take-over makes the person the session's owner, a pending one changes nothing in Cloud", async () => {

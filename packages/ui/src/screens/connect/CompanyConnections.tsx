@@ -19,6 +19,7 @@ import { useGithubConnect } from "../onboarding/steps/ConnectGithubStep.js";
 import { LinearConnectButton } from "./LinearConnect.js";
 import { missingLine, needsReapproval, reapproveSentence } from "./connection-words.js";
 import { LinearPeople } from "./LinearPeople.js";
+import { SlackPeople } from "./SlackPeople.js";
 import { readFailure } from "./read-failure.js";
 import "./connect.css";
 
@@ -128,6 +129,7 @@ function SlackConnection({ role }: { role: Role }) {
     <p className="rv-connect-note">Added <VisibleText text={`${byWords(ws.connectedBy)} ${when(ws.connectedAt)}`.trim()} />.</p>
     {ws.state === "disconnected" && <p data-testid="connections-slack-broken">Rovara was removed from Slack. Add it again to reconnect.</p>}
     {ws.state === "connected" && needsReapproval(ws) && <><p data-testid="connections-slack-reapprove"><VisibleText text={reapproveSentence("Slack", ws)} /> Until then Rovara works as before.</p><MissingList missing={ws.missing} testId="connections-slack-missing" /></>}
+    {ws.state === "connected" && <SlackPeople role={role} />}
    </>}
    {canConnect && (ws === undefined || ws.state === "disconnected" || needsReapproval(ws)) && <div className="rv-connect-actions"><Button variant="primary" busy={install.busy} data-testid="connections-slack-add" onClick={() => { void install.start(); }}>{ws === undefined ? "Add to Slack" : ws.state === "disconnected" ? "Reconnect Slack" : "Re-approve Slack"}</Button></div>}
    {install.error !== undefined && <p role="alert"><VisibleText text={install.error} /></p>}

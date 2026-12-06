@@ -4,9 +4,10 @@
 //   - the task id comes from Cloud's own record of the session (`ses_...` in the path), never from the browser;
 //   - each body is checked at runtime against a strict schema, and a bad one gets fixed words that echo nothing and reaches Code never;
 //   - Code's answers are read against the shape Cloud expects and projected to the fields the app reads (nothing else is passed on);
-//   - the address of Code's confirm page is built here from Code's own base address, the task id and the proposal's id, never taken from Code's answer.
+//   - the address of the confirm page is built here from the app's own address, the task id and the proposal's id, never taken from Code's answer.
 // Every write is a non-GET under /v1/web, so the handler's CSRF check (the `x-rovara-csrf` header against the sign-in's token) covers it already.
 import { CodeError, SignInEnded } from "./code-client.js";
+import { peopleConfirmAddress } from "./people-confirm.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import type { WorkSession } from "./work-sessions.js";
 
@@ -77,9 +78,9 @@ export function projectView(value: unknown): PeopleView | undefined {
 const recordOf = (context: RouteContext): Promise<WorkSession | undefined> => context.work.get(context.params[0]!);
 const peoplePath = (record: WorkSession, suffix = "") => `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/people${suffix}`;
 
-/** Code's confirm page for a proposal, on Code's own address. Undefined when the task id is not the id Code uses (nothing safe to link to). */
+/** The confirm page for a proposal: this app's own page (`/app/people/confirm/<task>.<request>`, people-confirm.ts), built from the app's address. Undefined when the task id is not the id Code uses (nothing safe to link to). */
 function confirmAddress(context: RouteContext, record: WorkSession, requestId: string): string | undefined {
-  return UUID.test(record.taskId) && UUID.test(requestId) ? `${context.client.baseUrl}/review/${record.taskId.toLowerCase()}/task/people/confirm/${requestId.toLowerCase()}` : undefined;
+  return peopleConfirmAddress(context.origin, record.taskId, requestId);
 }
 
 /** Sends one change to Code and shapes its answer: done (the list now), or pending (where to confirm). */

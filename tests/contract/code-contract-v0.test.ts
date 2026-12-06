@@ -32,7 +32,7 @@ describe("code contract v0 tables", () => {
   it("makes each Code-owned must-pass web route name the Code route that backs it, except the ones Code has no route for yet", () => {
     const unbacked = APP_ROUTES.filter((route) => route.owner === "code" && route.screen !== "later" && route.codeRoutes.length === 0).map((route) => `${route.method} ${route.path}`);
     // Known gaps, to be given a Code route (or moved to Cloud) at the week-2 checkpoint.
-    expect(unbacked.sort()).toEqual(["GET /v1/app/github/requests", "POST /v1/app/me/identities/github", "POST /v1/app/me/identities/slack", "POST /v1/app/projects/{p}/code/suggest"].sort());
+    expect(unbacked.sort()).toEqual(["GET /v1/app/github/requests", "POST /v1/app/me/identities/github", "POST /v1/app/projects/{p}/code/suggest"].sort());
   });
 
   it("counts what the report says", () => {
@@ -93,7 +93,8 @@ describe("code contract v0 tables", () => {
     // PRICING-CLOUD-A-1202: plus the member-safe "this month's budget is used up" read: 1 row (200 → 201).
     // WHAT-ROVARA-MAY-DO (1203): plus the company's maximum autonomy, read and changed through Code's own route as the person: 2 rows (201 → 203; they were listed as later rows before).
     // LINEAR-ACCOUNT-LINK-1203: plus the person's own Linear account link (read, link, unlink) and the admin's list of who linked and Remove, passed to Code's /v1/dev/me/tracker-accounts/linear and /v1/dev/company/linear/people routes as the person: 5 rows (203 → 208).
-    expect(counts.appCloudServerToday).toBe(208);
+    // SLACK-LINKING-1205F: plus the person's own Slack account link (read, the confirm page's preview and confirm, unlink), the admin's list of who linked and Remove, and the People confirm page's read and confirm (the never-built `identities/slack` rows are gone): 8 rows (208 → 216).
+    expect(counts.appCloudServerToday).toBe(216);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

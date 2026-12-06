@@ -1,0 +1,151 @@
+// "Your Slack account" in the browser, on the pretend Code: a Slack DM's link (a stand-in makes the pending link) opens the confirm page in the app, the person confirms, Account says "Slack linked" and then shows
+// Linked, the admin sees the person under "People linked" on the Slack card and removes the link, and Account is back to "Not linked". Also the refusals a person can meet (a link that ran out, a Slack account
+// someone else already linked) and the member's view of Connections. The pretend Code keeps its Slack state for the run, so these run in order; screens are kept when UX_SHOTS names a folder.
+import { expect, test } from "@playwright/test";
+import { ConnectPage, FAKE_SLACK_CODES, ROUTES, makeSlackLink, setFakePerson } from "./pages/index.js";
+import { shot } from "./pages/shot.js";
+
+test.describe.configure({ mode: "serial" });
+test.afterEach(async ({ page }) => { await setFakePerson(page, "priya"); });
+// The pretend Code does not serve the reads beside the Slack row (connected sign-ins, the person's GitHub link, the Slack learning switch), so Account would show them as "not connected yet". They are answered here as a
+// working Code would, so the screens show the page as a person sees it: a Rovara sign-in with Connect Slack and Connect GitHub, GitHub not linked, learning on.
+test.beforeEach(async ({ page }) => {
+  const answer = (pattern: string, body: unknown) => page.route(pattern, (route) => route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }) : route.fallback());
+  await answer("**/v1/web/me/sign-ins", { signIns: [{ method: "cloud", primary: true }] });
+  await answer("**/v1/web/me/github", { linked: false });
+  await answer("**/v1/web/me/lessons-slack", { optOut: false });
+});
+
+const CONFIRM = "/app/account/slack/link";
+
+test("link your Slack account from a Slack DM's link, see Linked in Account, see it under People linked, remove it", async ({ page, baseURL }) => {
+  const connect = new ConnectPage(page);
+  // The company's Slack workspace first (the Slack card's People linked shows while Rovara is in the workspace). slack-linear.spec.ts starts from "not connected", so it is disconnected again at the end.
+  await page.goto(ROUTES.admin.connections);
+  const card = page.getByTestId("connections-slack");
+  await expect(card).toBeVisible();
+  let connectedHere = false;
+  if (await card.getByTestId("connections-slack-add").isVisible()) {
+    connectedHere = true;
+    const company = await connect.pressAndStopAt(card.getByTestId("connections-slack-add"), "slack.com");
+    await connect.returnFrom("slack", { code: FAKE_SLACK_CODES.connected, state: company.state });
+    await page.waitForURL((url) => url.pathname === ROUTES.admin.connections);
+  }
+  await makeSlackLink(page, { reset: true }).then(() => undefined);
+  await expect(connect.slackPeople).toContainText("No one has linked a Slack account yet.");
+
+  // Account before: no Connect button, a line saying how to link from Slack, and the plain line under Connected sign-ins.
+  await page.goto(ROUTES.account);
+  const row = page.getByRole("listitem", { name: "Your Slack account" });
+  await expect(row).toContainText("Not linked. Message Rovara in Slack and tap the link it sends you.");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  // The explainer sits inside the "How you sign in" card, under Connected sign-ins; GitHub and Linear rows keep their names.
+  const signIn = page.getByRole("region", { name: "How you sign in" });
+  await expect(signIn.getByTestId("signins-explain")).toHaveText("Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.");
+  await expect(signIn.getByRole("button", { name: "Connect Slack" })).toBeVisible();
+  await expect(signIn.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Your GitHub account" })).toContainText("No GitHub account connected");
+  await shot(page, "account-not-linked");
+
+  // The DM's link opens the confirm page; the token leaves the address at once.
+  const token = await makeSlackLink(page, { display: "Priya R", emailMatch: "match" });
+  await page.goto(`${CONFIRM}/${token}`);
+  await expect(connect.slackConfirmReady).toBeVisible();
+  await expect(page).toHaveURL(`${baseURL}${CONFIRM}`);
+  await expect(page.getByTestId("slack-confirm-body")).toHaveText("Slack user Priya R (U01…K3M) in Example Slack will be linked to Priya in Example Co. After that, Rovara runs what that Slack user asks as you, in the projects you can use.");
+  await expect(page.getByTestId("slack-confirm-email")).toHaveText("Their Slack email matches yours.");
+  await expect(page.getByTestId("slack-confirm-expires")).toContainText("expires in");
+  await shot(page, "confirm-email-match");
+  // Reloading after the token left the address says the link is used up.
+  await page.reload();
+  await expect(connect.slackConfirmRefused).toHaveAttribute("data-state", "EXPIRED_OR_USED");
+
+  // Confirm for real: Account says what was linked, then shows Linked.
+  await page.goto(`${CONFIRM}/${token}`);
+  await page.getByRole("button", { name: "Link this Slack account" }).click();
+  await page.waitForURL((url) => url.pathname === ROUTES.account && url.search === "");
+  await expect(connect.slackLinkNotice).toHaveText("Slack linked: Priya R in Example Slack. Go back to Slack and send your message again.");
+  await shot(page, "success-notice");
+  await expect(connect.slackDisplay).toHaveText("Priya R");
+  await expect(row).toContainText("Linked");
+  await expect(connect.slackUnlink).toBeVisible();
+  await shot(page, "account-linked");
+  // A reload says nothing more of the link (the notice was in the history state, never in the address).
+  await page.reload();
+  await expect(connect.slackDisplay).toBeVisible();
+  await expect(connect.slackLinkNotice).toHaveCount(0);
+
+  // The same link again is used up; a second link for the same Slack user says it is already hers.
+  await page.goto(`${CONFIRM}/${token}`);
+  await expect(connect.slackConfirmRefused).toHaveAttribute("data-state", "EXPIRED_OR_USED");
+  const again = await makeSlackLink(page, { display: "Priya R" });
+  await page.goto(`${CONFIRM}/${again}`);
+  await expect(connect.slackConfirmRefused).toHaveAttribute("data-state", "ALREADY_YOURS");
+  await expect(page.getByTestId("slack-confirm-words")).toHaveText("This Slack account is already linked to you.");
+
+  // The admin's list, then Remove.
+  await page.goto(ROUTES.admin.connections);
+  await expect(connect.slackPeopleCount).toHaveText("1");
+  await expect(connect.slackPeople).toContainText("Slack account Priya R (U01…K3M)");
+  await shot(page, "connections-slack-people-linked");
+  await page.getByTestId("slack-person-remove").click();
+  await page.getByTestId("slack-person-remove-confirm").click();
+  await expect(connect.slackPeopleCount).toHaveText("0");
+
+  // Account is back to Not linked; link again from a fresh link and unlink it from Account.
+  await page.goto(ROUTES.account);
+  await expect(row).toContainText("Not linked.");
+  await page.goto(`${CONFIRM}/${await makeSlackLink(page, { display: "Priya R" })}`);
+  await page.getByRole("button", { name: "Link this Slack account" }).click();
+  await expect(connect.slackDisplay).toHaveText("Priya R");
+  await connect.slackUnlink.click();
+  const dialog = page.getByRole("dialog", { name: "Unlink this Slack account?" });
+  await expect(dialog).toContainText("Rovara will stop running Slack messages from it as you. You can link it again any time.");
+  await dialog.getByRole("button", { name: "Unlink Slack account" }).click();
+  await expect(connect.slackLinkNotice).toHaveText("Your Slack account is unlinked.");
+  await expect(row).toContainText("Not linked.");
+
+  if (connectedHere) {
+    await page.goto(ROUTES.admin.connections);
+    await card.getByTestId("slack-disconnect").click();
+    await card.getByTestId("slack-disconnect-confirm").click();
+    await expect(card.getByTestId("connections-slack-add")).toBeVisible();
+  }
+});
+
+test("a link that ran out, a Slack account someone else linked, and a different email are said in plain words", async ({ page }) => {
+  const connect = new ConnectPage(page);
+  const expired = await makeSlackLink(page, { reset: true, expiresInMs: 1 });
+  await page.waitForTimeout(50);
+  await page.goto(`${CONFIRM}/${expired}`);
+  await expect(connect.slackConfirmRefused).toHaveAttribute("data-state", "EXPIRED_OR_USED");
+  await expect(page.getByTestId("slack-confirm-words")).toHaveText("This link has expired or was already used. Go back to Slack and send Rovara a new message to get a fresh link.");
+  await shot(page, "confirm-expired");
+
+  await page.goto(`${CONFIRM}/${await makeSlackLink(page, { refuse: "linked_to_other" })}`);
+  await expect(connect.slackConfirmRefused).toHaveAttribute("data-state", "LINKED_TO_OTHER");
+  await expect(page.getByTestId("slack-confirm-words")).toHaveText("That Slack account is already linked to another person in your company. Ask a company owner or admin to remove the old link.");
+  await shot(page, "confirm-linked-to-other");
+  await page.getByRole("button", { name: "Go to Account" }).click();
+  await page.waitForURL((url) => url.pathname === ROUTES.account);
+
+  await page.goto(`${CONFIRM}/${await makeSlackLink(page, { emailMatch: "different" })}`);
+  await expect(page.getByTestId("slack-confirm-email")).toHaveText("Their Slack email is different from yours.");
+  await page.getByRole("button", { name: "Not me" }).click();
+  await page.waitForURL((url) => url.pathname === ROUTES.account);
+  await expect(page.getByRole("listitem", { name: "Your Slack account" })).toContainText("Not linked.");
+});
+
+test("a member never reaches the Connections page, so Rovara never asks for People linked; Account still shows the member's own Slack row", async ({ page }) => {
+  await setFakePerson(page, "sam");
+  const asked: string[] = [];
+  page.on("request", (request) => { const path = new URL(request.url()).pathname; if (path.startsWith("/v1/web/company/slack/people")) asked.push(path); });
+  await page.goto(ROUTES.admin.connections);
+  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await expect(page.getByTestId("slack-people")).toHaveCount(0);
+  await shot(page, "connections-member-view");
+  await page.goto(ROUTES.account);
+  await expect(page.getByRole("listitem", { name: "Your Slack account" })).toContainText("Not linked.");
+  await shot(page, "account-member-view");
+  expect(asked).toEqual([]);
+});
