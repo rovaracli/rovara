@@ -1,5 +1,5 @@
 // The company's default task limit (owner decisions 2026-12-06, "task ceiling"), on Spending limits. Every task starts with a flat limit: the project's own, else this default, else $10. "Keep going" adds half of it
-// (at least $5); the task's owner may take a task to twice the limit, a company owner or admin beyond. Company owners change the default; an admin sees it. The server decides who may and applies the company's rules.
+// (at least $5); the task's owner or a co-owner chooses Keep going, up to the company's limit for one task. Company owners change the default; an admin sees it. The server decides who may and applies the company's rules.
 import { useMemo, useState } from "react";
 import { Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ import { AdminSection } from "../parts.js";
 const reader = { parse: readTaskLimit };
 export const TASK_LIMIT_WORDS = Object.freeze({
  title: "Default task limit",
- about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner can take it up to twice the limit; past that only a company owner, a company admin or the project's admin can.",
+ about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner or a co-owner can choose Keep going, up to the company's limit for one task.",
  ownerOnly: "Only a company owner can change the default.",
  bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. It can't be above the hard cap per task. Leave it empty to use $10.",
  saved: "Saved. The new default applies to tasks that start from now on.",
@@ -53,7 +53,7 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid="task-limit-notice"><VisibleText text={notice.text} /></p>}
   <ul data-testid="task-limit-facts">
    <li data-testid="task-limit-ceiling">A task starts with <Money usd={limit.ceilingUsd} />{limit.defaultUsd === null ? " (nothing saved, so the $10 default applies)" : ""}.</li>
-   <li data-testid="task-limit-step">Keep going adds <Money usd={limit.keepGoingStepUsd} />; the task's owner can go up to <Money usd={limit.ownerUpToUsd} />.</li>
+   <li data-testid="task-limit-step">Keep going adds <Money usd={limit.keepGoingStepUsd} />; the task's owner or a co-owner can choose Keep going up to the company's limit for one task.</li>
    {limit.hardCapUsd !== undefined && <li data-testid="task-limit-hard-cap">Hard cap per task: {limit.hardCapUsd === null ? "none" : <Money usd={limit.hardCapUsd} />}. <VisibleText text={W.hardCap} /></li>}
   </ul>
   {limit.canChange

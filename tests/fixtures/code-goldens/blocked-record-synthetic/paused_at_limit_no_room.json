@@ -1,0 +1,9 @@
+{
+  "kind": "paused_at_limit",
+  "reason": "Paused at its limit. The task has not failed: nothing was lost.",
+  "next": "This task is at the company's limit for one task. Close it, or start a new task.",
+  "actions": [
+    "task.close"
+  ],
+  "primary": "task.close"
+}

@@ -9,7 +9,7 @@ import type { CodeSession } from "./sessions.js";
 import { newSessionId, type WorkSession, type WorkSessionStore, newMessageId } from "./work-sessions.js";
 import { renameInSessions } from "./rename.js";
 import { COMMENTS_PER_SESSION_MAX, commentText, commentView, commentsPage, timelineOf, timelinePage, type CodeTaskEvent } from "./conversation.js";
-import { approvalUrl, blockedReview, blockedStepRetry, feedbackChoice, followState, reviewChoices, liveTile, sessionRunning, sessionStatus, sessionView, waitingPlan, type CodeTask, type SessionExtras } from "./session-view.js";
+import { approvalUrl, blockedReview, blockedStepRetry, endedRunBlocked, feedbackChoice, followState, pausedAtLimit, reviewChoices, liveTile, sessionRunning, sessionStatus, sessionView, waitingPlan, type CodeTask, type SessionExtras } from "./session-view.js";
 import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, acceptOnPage, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
 import type { PresenceBoard } from "./presence.js";
 import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
@@ -208,7 +208,7 @@ const planCardsRead = new WeakMap<RouteContext, Promise<ReadonlySet<string>>>();
 async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTask): Promise<SessionExtras> {
   if (record.owner.developerId !== context.session.access.developerId) {
     // A live People co-owner may answer review findings, retry a blocked step, and (while the task is open) message Rovara or Stop it (Code checks again in the move).
-    if ((reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record)) return { coOwner: true };
+    if ((reviewChoices(task) !== undefined || blockedStepRetry(task) !== undefined || pausedAtLimit(task) || feedbackChoice(task) || sessionRunning(task)) && await coOwnerOf(context, record)) return { coOwner: true };
     return {};
   }
   if (waitingPlan(task) === undefined) return {};
@@ -290,7 +290,7 @@ const shareOf = (record: WorkSession, reader: CodeReader) => ({
 /** How many of the person's newest sessions Home reads from Code, and how many cards it answers (HOME_CARDS_MAX). */
 const HOME_SESSIONS_READ = 20;
 const HOME_CARDS_MAX = 10;
-const HOME_RANK = { plan: 0, failure: 1, pull_request: 2 } as const;
+const HOME_RANK = { plan: 0, spend_request: 1, failure: 1, pull_request: 2 } as const;
 
 interface HomeCard {
   cardId: string; kind: keyof typeof HOME_RANK; title: string; reason: string; sessionId: string; at: string;
@@ -367,6 +367,21 @@ const queuedWithoutPlace = (task: CodeTask): boolean => task.queue === undefined
 const needsWholeTask = (task: CodeTask, owner: boolean): boolean => queuedWithoutPlace(task) || (owner && sessionStatus(task) === "needs_person"
   && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED")));
 
+/**
+ * Code's fixed refusal sentences for a Retry that has nothing to start, each thrown as 400 CONFIG_INVALID before a round is admitted or a step started: the step is already running again, there is nothing to retry,
+ * the task waits at its limit or for spend, the task is closed, the workspace is not ready. An older Code words some of them differently: those stay unconfirmed, as before.
+ */
+export const PAUSED_AT_LIMIT_REFUSAL_WORDS = "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more (when the company's limit for one task leaves room), or close the task.";
+export const RETRY_REFUSAL_WORDS: readonly string[] = [
+  "There is nothing to retry: the task is not blocked at a step Rovara can run again.",
+  "This step is already running again. Nothing more to do: it shows its progress on the task page.",
+  // Code's sentence for a task paused at its limit (Code PR 1935, owner-round.ts PAUSED_AT_LIMIT_REFUSAL). A contract-drift text rule pins it.
+  PAUSED_AT_LIMIT_REFUSAL_WORDS,
+  "This task is waiting for more spend to be approved. Sending it on cannot skip that approval.",
+  "This task is closed. Start a new one.",
+  "The workspace is not ready yet. Try again in a moment.",
+];
+
 async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; total: number }> {
   const me = context.session.access.developerId;
   const sessions = (await context.work.startedBy(me)).slice(0, HOME_SESSIONS_READ);
@@ -402,7 +417,10 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
       // Rovara-cloud#15: stopped at review, which only its owner can move on. Shown as a stop, with Code's reason and, when Code would take it, Retry reviews.
       const blocked = blockedReview(task)!;
       card("failure", blocked.reason, [...(blocked.retry === undefined ? [] : [{ label: "Retry reviews", action: "retry" as const, href: `${origin}/v1/app/sessions/${record.sessionId}/retry`, method: "POST" as const }]), open]);
-    } else if (status === "failed") {
+    } else if (pausedAtLimit(task)) {
+      // A pause is not a failure: the task reached its limit and waits for Keep going (its owner or a co-owner) or for the task to be closed. Its own line, never "stopped before it finished".
+      card("spend_request", `The work in ${task.project} is paused at its limit. It has not failed.`, [open]);
+    } else if (status === "failed" || endedRunBlocked(task)) {
       card("failure", `The work in ${task.project} stopped before it finished.`, [open]);
     } else {
       const pullRequest = (task.pullRequests ?? []).find((entry) => entry.state === "open" && typeof entry.url === "string" && /^https:\/\//u.test(entry.url));
@@ -438,7 +456,7 @@ async function liveWall(context: RouteContext, filter: string, project: string |
     }
   });
   const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
-    .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
+    .filter(({ task }) => filter === "needs_me" ? ["needs_person", "paused"].includes(sessionStatus(task)) : filter === "failed" ? sessionStatus(task) === "failed" : true);
   const tiles = await mapLimit(open, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)));
   return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
 }
@@ -625,10 +643,16 @@ export const ROUTES: Route[] = [
     // the digest the person was shown (409 CHANGE_STALE when the card changed), the card's risk and who may decide; its answer, refusals included, reaches the
     // app unchanged. Only `?merging=1` and `?tab=` of the query go on.
     method: "POST", path: /^\/decisions\/([A-Za-z0-9_]+)\/([A-Za-z0-9_-]{1,150})\/(approve|request-changes|reject|evidence-opened)$/u,
-    answer: async ({ client, session, params, query, body, log }) => {
+    answer: async (context) => {
+      const { client, session, params, query, body, log } = context;
       const [kind, subject, action] = params as [string, string, string];
       const requestId = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as { requestId?: unknown }).requestId : undefined;
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
+      // Spend (Keep going, a plan's price) is answered by the task's owner or a People co-owner only; an admin who is not on the task may not (owner rule). Cloud holds the line before Code is asked; Code checks again. A task Cloud has no session for is Code's alone to judge.
+      if (kind === "approve_spend" && action === "approve") {
+        const record = await context.work.byTask(subject) ?? (subject === subject.toLowerCase() ? undefined : await context.work.byTask(subject.toLowerCase()));
+        if (record !== undefined && !await ownerOrCoOwner(context, record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${record.owner.name} or a co-owner can approve more spending on this task.` } } };
+      }
       const forwarded = new URLSearchParams();
       if (query.get("merging") === "1") forwarded.set("merging", "1");
       const tab = query.get("tab");
@@ -886,8 +910,12 @@ export const ROUTES: Route[] = [
       if (found === undefined) return sessionNotFound;
       const requestId = (context.body as { requestId?: unknown } | undefined)?.requestId;
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
-      const stepRetry = blockedStepRetry(found.task);
-      if (!(stepRetry === undefined ? found.record.owner.developerId === context.session.access.developerId : await ownerOrCoOwner(context, found.record))) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name}${stepRetry === undefined ? "" : " or a co-owner"} can retry this session.` } } };
+      const stepRetry = blockedStepRetry(found.task), paused = pausedAtLimit(found.task);
+      // The task's owner and its People co-owners may answer a task paused at its limit; an admin who is not on the task may do neither (Code checks again).
+      const coOwnersToo = stepRetry !== undefined || paused;
+      if (!(coOwnersToo ? await ownerOrCoOwner(context, found.record) : found.record.owner.developerId === context.session.access.developerId)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name}${coOwnersToo ? " or a co-owner" : ""} can retry this session.` } } };
+      // A task paused at its limit has nothing to retry, at any step (review included): Keep going or Close is its answer. Code is never asked.
+      if (paused) return { status: 409, body: { error: { code: "CONFLICT", message: PAUSED_AT_LIMIT_REFUSAL_WORDS } } };
       const retry = stepRetry ?? blockedReview(found.task)?.retry;
       if (retry === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There's nothing to retry on this session right now." } } };
       const shown = context.body as { expectedRevision?: unknown; candidateDigest?: unknown };
@@ -896,6 +924,7 @@ export const ROUTES: Route[] = [
         // Proven pre-dispatch refusals only. Code next 271a60202 developer-tasks.ts:
         // 1984-1993, 2168-2173, 2464-2472; errors.ts maps CONFIG_INVALID to 400.
         // Generic 403/404 can come from the post-apply authorization read (2206).
+        const outcome = (result: string, status?: number) => { context.log?.({ event: "cloud.retry_action", sessionId: found.record.sessionId, stage: found.task.workflow?.stage, result, ...(status === undefined ? {} : { status }) }); };
         const { task } = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(found.record.taskId)}/workflow/retry`, {
           method: "POST", headers: TASK_VIEW,
           body: { requestId, expectedRevision: shown.expectedRevision, instructions: "Retry the blocked workflow step." },
@@ -906,14 +935,18 @@ export const ROUTES: Route[] = [
             [400, "CONFIG_INVALID", "choose checks that are approved for this project"],
             [400, "CONFIG_INVALID", "this action can retry blocked planning or coding, or run selected checks for blocked verification or a change ready to publish"],
             [400, "CONFIG_INVALID", "the approved ordered work plan is retained, but this broker is not enabled to retry it"],
+            // Code's own refusals of a press that has nothing to start (retry.ts, parity-task-actions.ts, owner-round.ts): said before any round is admitted or step started, in fixed sentences. They pass through so the page says them (G1206-284).
+            ...RETRY_REFUSAL_WORDS.map(words => [400, "CONFIG_INVALID", words] as const),
             // NOT final (no 409 IDEMPOTENCY_CONFLICT sentence at all): "this retry is out of date; refresh the task and try again" is thrown pre-write (parity-task-actions.ts:76, 84) but ALSO via started(...) AFTER admitRound + startImplementation/startPublication (:78, :95), i.e. after a PAID round is admitted; "the verification retry is stale; ..." is also thrown AFTER commit (:88). Both stay unknown (DEC 254zzz285 lock + Check).
           ];
           if (failure instanceof CodeError) {
             const error = (failure.body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
-            if (final.some(([status, code, words]) => failure.status === status && error?.code === code && typeof error.message === "string" && error.message.trim() !== "" && (words === undefined || error.message === words))) throw failure;
+            if (final.some(([status, code, words]) => failure.status === status && error?.code === code && typeof error.message === "string" && error.message.trim() !== "" && (words === undefined || error.message === words))) { outcome("refused", failure.status);throw failure; }
           }
+          outcome("unconfirmed", failure instanceof CodeError ? failure.status : undefined);
           throw new CodeError(502, { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara didn't confirm this retry. Check the task before retrying again." } });
         });
+        outcome("accepted");
         return ok({ session: await viewOf(context, found.record, task, await peopleOf(context, found.record)) });
       }
       if (!Number.isSafeInteger(shown.expectedRevision) || (shown.expectedRevision as number) < 0 || typeof shown.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(shown.candidateDigest)) return badRequest("The displayed revision and candidate digest are required.");
@@ -936,6 +969,8 @@ export const ROUTES: Route[] = [
       const input = (context.body ?? {}) as { requestId?: unknown; note?: unknown; expectedRevision?: unknown; candidateDigest?: unknown };
       if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
       if (input.note !== undefined && (typeof input.note !== "string" || input.note.trim().length > 1000)) return badRequest("The note is at most 1,000 characters.");
+      // A task paused at its limit has no findings to send back (Code refuses it, spendIsNotBlocking): Keep going or Close is its answer. Code is never asked.
+      if (pausedAtLimit(found.task)) return await ownerOrCoOwner(context, found.record) ? { status: 409, body: { error: { code: "CONFLICT", message: PAUSED_AT_LIMIT_REFUSAL_WORDS } } } : { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding.` } } };
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to send back right now." } } };
       if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding.` } } };
@@ -958,6 +993,8 @@ export const ROUTES: Route[] = [
       if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
       const reason = typeof input.reason === "string" ? input.reason.trim() : "";
       if (reason === "" || reason.length > 500) return badRequest("Give a reason of up to 500 characters for accepting the findings.");
+      // A task paused at its limit has no findings to accept (Code refuses it, spendIsNotBlocking): Keep going or Close is its answer. Code is never asked.
+      if (pausedAtLimit(found.task)) return await ownerOrCoOwner(context, found.record) ? { status: 409, body: { error: { code: "CONFLICT", message: PAUSED_AT_LIMIT_REFUSAL_WORDS } } } : { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can accept these findings.` } } };
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to accept right now." } } };
       const role = found.record.owner.developerId === context.session.access.developerId ? "owner" : await coOwnerOf(context, found.record) ? "co_owner" : undefined;

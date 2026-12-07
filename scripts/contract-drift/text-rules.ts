@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CODE_NO_PENDING, CODE_NOT_ADMIN } from "../../packages/cloud-server/src/member-routes.js";
+import { RETRY_REFUSAL_WORDS } from "../../packages/cloud-server/src/routes.js";
 import { evaluateCodeExpression, flatten, Unreadable, type ReadCodeFile } from "./text-eval.js";
 import { CLOUD_ROOT } from "./run.js";
 
@@ -51,6 +52,12 @@ export const TEXT_RULES: readonly TextRule[] = [
     ["not-admin", "NOT_FOUND", CODE_NOT_ADMIN],
     ["no-pending-handover", "NO_PENDING_HANDOVER", CODE_NO_PENDING],
   ]),
+  // The Retry refusal of a task paused at its limit (Code PR 1935): Cloud's retry route and the page pass Code's refusal through only when its words are in RETRY_REFUSAL_WORDS, else they say "didn't confirm". Advisory like the rest.
+  {
+    id: "retry-refusal-words", cloud: "packages/cloud-server/src/routes.ts RETRY_REFUSAL_WORDS and packages/ui/src/safe-action.ts (a retry refusal passes through only when its words are listed)", codeFile: "packages/broker/src/core/task-flow/owner-round.ts",
+    values: [{ label: "paused-at-limit", expr: "PAUSED_AT_LIMIT_REFUSAL" }],
+    accepts: (text) => RETRY_REFUSAL_WORDS.includes(text),
+  },
 ];
 
 export interface CodeText {

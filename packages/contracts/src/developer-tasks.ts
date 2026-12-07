@@ -254,6 +254,14 @@ export const DeveloperTaskViewSchema = z.object({
     }).passthrough()).max(5).optional().catch(undefined),
     moreFindings: z.number().int().min(1).max(100).optional().catch(undefined),
     acceptBy: z.string().max(300).optional().catch(undefined),
+    /**
+     * Code API 1.40 (one stop record for every kind of stop; all optional, read tolerantly, absent from an older Code): `kind` (`plan_format`, `checks_failed`, `paused_at_limit`, ... a string, so a kind a newer Code adds still reads),
+     * `primary` (the id in `actions` to show as the main button), `detail` (the failed checks, each with the last lines of its output) and, for a task paused at its limit, `keepGoing` (who answers, and the card that carries the question: no dollar figure).
+     */
+    kind: z.string().max(40).optional().catch(undefined),
+    primary: z.string().max(40).optional().catch(undefined),
+    detail: z.array(z.object({ label: z.string().max(200).optional(), output: z.string().max(2_000).optional() }).passthrough()).max(8).optional().catch(undefined),
+    keepGoing: z.object({ answerer: z.string().max(40).optional(), cardId: z.string().max(200).optional() }).passthrough().optional().catch(undefined),
   }).optional().catch(undefined),
   /** Plan 6, Task 12 (version 2 only, like `verificationReport`): the review round whose problems are being fixed, with the sentence the thread says. */
   reviewRound: z.object({ round: z.number().int().min(1).max(100), max: z.number().int().min(1).max(5), message: z.string().min(1).max(200) }).strict().optional(),
@@ -298,3 +306,28 @@ export const DeveloperTaskClientViewSchema = DeveloperTaskViewSchema.extend({
 export function knownTaskView(view: DeveloperTaskClientView): z.infer<typeof DeveloperTaskViewSchema> | undefined {
   return readsAsUnknown(DeveloperTaskViewSchema.shape.workflow, view.workflow) ? undefined : (view as z.infer<typeof DeveloperTaskViewSchema>);
 }
+
+// The one rule for "this task is paused at its own limit", read by the server (status, Live tile, Retry, Home, the review and spend routes) and by the web pages (the stop card, the notice at the top, the review-findings panel), so the two cannot drift. It is Code's `pausedAtLimit` (keep-going.ts).
+/**
+ * The limits Code's `pausedAtLimit` (keep-going.ts) holds a BLOCKED workflow at: the keep-going stop, the planning stop and the task's own limit stops `task` and `project_task` (a task blocked by them before the one ceiling is
+ * still answered by the same card). Read from the typed word, never from the stop's sentence.
+ */
+export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
+
+/** What the rule reads of a task (typed loosely: a field a newer Code adds is read only when it is the shape expected). */
+export interface PausedAtLimitFacts {
+  status?: string | undefined;
+  closedAt?: unknown;
+  workflow?: { state?: string | undefined; stop?: { limit?: string | undefined } | undefined } | undefined;
+  blocked?: unknown;
+}
+
+/**
+ * Whether a task is paused at its own limit: an open BLOCKED workflow whose typed `workflow.stop.limit` is one of PAUSED_AT_LIMIT_STOPS, or whose stop record (`blocked.kind`, Code API 1.40) says `paused_at_limit`.
+ * Not failed, not stopped for good: the workflow waits for the task's owner or a co-owner to choose Keep going, or to close it.
+ */
+export const isPausedAtLimit = (task: PausedAtLimitFacts): boolean => {
+  if (task.workflow?.state !== "BLOCKED" || task.status === "CLOSED" || task.status === "CANCELLED" || task.closedAt !== undefined) return false;
+  const limit = task.workflow.stop?.limit, blocked = task.blocked as { kind?: unknown } | null | undefined;
+  return (typeof limit === "string" && PAUSED_AT_LIMIT_STOPS.has(limit)) || (typeof blocked === "object" && blocked !== null && blocked.kind === "paused_at_limit");
+};

@@ -1,0 +1,36 @@
+/**
+ * The files a requirement names when it is about the text of a file (a comment, a docstring, a constant, a documentation line) and not about behaviour. Reading the file IS the proof of such a requirement, whatever kind
+ * of file it is (G1206, owner 2026-12-06: "A comment 'x' is at the top of app/calc.py"). Empty when the requirement does not say comment, docstring, constant or documentation line, or names no file: a requirement about
+ * behaviour ("users can add a comment") still needs a run.
+ */
+export declare function textRequirementFiles(text: string, ancestors?: readonly string[]): string[];
+/** Whether two paths name the same file (one may be written with more leading folders than the other). */
+export declare const samePathEnd: (left: string, right: string) => boolean;
+/**
+ * The code files a check reads, as paths it names: the built-in file check's file, the files after the pattern of a `grep`, `sed` or `awk`, the files `cat`, `head` and `tail` are given, and the words of a shell script that
+ * name a code file. A pattern or a program is never a file: `grep -q app.js README.md` reads README.md. `builtin` is the built-in file check's file when the command is one.
+ */
+export declare function codeFilesReadBy(command: {
+    executable: string;
+    args: readonly string[];
+}, builtinPath?: string): string[];
+/** Whether a one-line script (`node -e`, `python3 -c`) only reads a file's text: it names a read and does not run the project's code. */
+export declare function inlineScriptReadsFile(command: {
+    executable: string;
+    args: readonly string[];
+}): boolean;
+/** One claim a check is listed under. */
+export interface ProvedClaim {
+    id: string;
+    text: string; /** The texts of the claims above this one in the plan, nearest first. */
+    ancestors?: readonly string[];
+}
+/**
+ * The claims a check that only reads code files may NOT prove: those that are not about a comment, a docstring or a constant in a file it reads. Empty when the check reads no code file, when it is not a reader, or when it
+ * proves only text (and Not changing entries `ncN`, which are lines that stay). Pure: the caller says whether the command only reads (`reads`) and which claims it is listed under.
+ */
+export declare function claimsProvedByReadingCode(input: {
+    reads: boolean;
+    codeFiles: readonly string[];
+    claims: readonly ProvedClaim[];
+}): ProvedClaim[];

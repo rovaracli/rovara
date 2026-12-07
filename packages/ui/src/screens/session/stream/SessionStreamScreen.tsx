@@ -33,7 +33,8 @@ import { workspaceTask, type ReadTask } from "../workspace-types.js";
 import { usePageVisible } from "../presence.js";
 import { talkScope } from "../talk-lifecycle.js";
 import { clockTime } from "../task-time.js";
-import { SLOW_LOAD_MS, useAfter, useAskAgain, useReadsBehind } from "./keep-fresh.js";
+import { withoutRetryWhilePaused } from "../stop-record.js";
+import { BEHIND_FAILED_READS, SLOW_LOAD_MS, useAfter, useAskAgain, useDecisionFollowUp, useFailedReadsInARow, useReadsBehind } from "./keep-fresh.js";
 import { useSessionActivity } from "../ActivityPanel.js";
 import { NowBar, WORKING } from "./NowBar.js";
 import { StageNav } from "./StageNav.js";
@@ -70,6 +71,9 @@ export const STREAM_LIVE_POLL_MS = 10_000;
 export const DECISIONS_POLL_MS = 10_000;
 const ACTIVE = new Set(["starting", "running", "waiting", "needs_person", "paused"]);
 export { madeChangesProofOrPullRequest };
+/** Whether the task's workflow is still open (not complete) on a task that is not closed or cancelled: whatever the status word of its last run says. */
+export const workflowIsOpen = (task: { status?: string | undefined; workflow?: { state?: string | undefined } | undefined } | undefined): boolean =>
+ task?.workflow?.state !== undefined && task.workflow.state !== "COMPLETE" && task.status !== "CLOSED" && task.status !== "CANCELLED";
 export const WORKING_WORDS = "Rovara is working on it.";
 
 /**
@@ -105,7 +109,9 @@ function SessionStream({ id }: { id: string }) {
  const [justSent, setJustSent] = useState<readonly ShownMessage[]>([]);
  const activity = useSessionActivity(id, visible && ready, connection === "online");
  const { end: followEnd, unseen, jump } = useFollow(timeline.events.length + activity.items.length);
- const active = view !== undefined && ACTIVE.has(view.status), online = connection === "online";
+ const taskRead = view === undefined ? undefined : workspaceTask(view);
+ // Polling follows the workflow being open, not the status word: a task whose last run failed under a blocked workflow still waits for a person, and what they decide must show up here.
+ const active = view !== undefined && (ACTIVE.has(view.status) || workflowIsOpen(taskRead)), online = connection === "online";
  useEffect(() => { if (view?.title === undefined) return;host.setTitle?.(visibleText(cutAtWord(view.title, TITLE_TAB_MAX)) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view?.title]);
  const live = useRef<ReturnType<typeof createRealtimeClient>>(undefined);
  useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: setConnection, onReset: () => invalidator.reset() });live.current = realtime;realtime.subscribeSession(id);realtime.start();return () => { live.current = undefined;realtime.stop();invalidator.stop(); }; }, [host, id, query, ready]);
@@ -129,19 +135,26 @@ function SessionStream({ id }: { id: string }) {
  const timelineFailed = timeline.error !== null;
  useEffect(() => { if (!timelineFailed || !visible || !ready) return;const timer = setInterval(() => { void reloadTimeline().catch(() => undefined); }, TIMELINE_RECOVER_MS);return () => { clearInterval(timer); }; }, [timelineFailed, visible, ready]);
  const behind = useReadsBehind(query, [["session", id, "events"], ["decisions"]], visible && active && ready);
+ // The task read itself: one failed read is a blip, two in a row say the page is behind.
+ const taskReadFailures = useFailedReadsInARow(query, ["session", id]), identityReadFailures = useFailedReadsInARow(query, ["session-identity"]);
+ const sessionReadsFailing = Math.max(taskReadFailures, identityReadFailures) >= BEHIND_FAILED_READS;
  // `?decision=<card>` names a card to look at; once that card is no longer waiting (decided, or gone), the address stops naming it.
  useEffect(() => { if (focusedCard === undefined || !decisions.isSuccess || decisions.isFetching) return;if (!decisions.data.some(entry => entry.card.id === focusedCard && entry.card.status === "pending")) drop(); }, [focusedCard, decisions.isSuccess, decisions.isFetching, decisions.data, drop]);
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
  const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
  const setupOverlay = <TaskSetupOverlay state={setup} onRetry={refreshSetup} retrying={read.isFetching} />;
 
- const taskRead = view === undefined ? undefined : workspaceTask(view);
  // The message box (Batch 1204AE, 1205A): only from a live read (never the kept one), only while Rovara builds, only when the task read carries a `messages` array (Code always sends it on a hosted core task, `[]` when there
  // are none; none means an older install: no box, and no request is made to find out) and only when Code says this person may send: `canMessage === true`, Code's own rule for its messages route. The page makes no guess of its own
  // from the person's role: `canMessage` absent or false is no box. Everyone else who sees the task reads the messages and, when Code says no (`false`), is told quietly who can write.
  const readsMessages = session !== undefined && WORKING.has(session.status) && taskRead?.messages !== undefined;
  const codeTakesMessages = readsMessages && taskRead?.canMessage === true, readOnlyMessages = readsMessages && taskRead?.canMessage === false;
  const messages = useMemo(() => { const read = taskRead?.messages ?? [];return [...read, ...justSent.filter(sent => !read.some(known => known.messageId === sent.messageId))]; }, [taskRead?.messages, justSent]);
+
+ // After a decision, ask for the task again until it has changed (at most 30 s), then say what happened.
+ const signature = view === undefined ? "" : [view.status, taskRead?.workflow?.stage, taskRead?.workflow?.state, taskRead?.workflow?.revision].join("|");
+ const askTask = useCallback(() => { askAgain({ queryKey: ["session", id], exact: true });askAgain({ queryKey: ["decisions"] }); }, [askAgain, id]);
+ const followUp = useDecisionFollowUp(askTask, signature, visible);
 
  const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -153,7 +166,7 @@ function SessionStream({ id }: { id: string }) {
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
- const task = taskRead, actionsOf = session?.you.actions ?? [], nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const task = taskRead, actionsOf = withoutRetryWhilePaused(session?.you.actions ?? [], task), nav = query.getQueryData<ReadAppNav>(["nav"]);
  // What waits on a person comes from the cards (the source of truth), not from the task's status: a task read that is slow or behind must not hide a card that is waiting for this task.
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(view.status, task);
@@ -171,11 +184,14 @@ function SessionStream({ id }: { id: string }) {
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
   {setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
-  <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch(); }} onDecided={() => { setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
+  <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => { followUp.begin();setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
    <Stack className="rv-stream-main" gap="sm" miw={0}>
-    {(session === undefined || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
+    {followUp.state === "waiting" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Sent. Waiting for Rovara to pick it up…</Text>}
+    {followUp.state === "moved" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Rovara has your answer and moved on.</Text>}
+    {followUp.state === "late" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Your answer was sent, but this page hasn't caught up yet. <Button variant="quiet" onClick={() => { followUp.stop();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }}>Check again</Button></Text>}
+    {!setup.shown && ((session === undefined && sessionReadsFailing) || behind) && <Text size="sm" c="dimmed" role="status" data-testid="stream-reconnecting">Reconnecting… Showing the last update. <Button variant="quiet" busy={read.isFetching} onClick={() => { void identity.refetch();void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["session", id, "events"] }); }}>Check again</Button></Text>}
     {connection === "reconnecting" && <p className="rv-muted rv-stream-connection" role="status">Reconnecting. Showing the last update.</p>}
     <StreamLog stage={task?.workflow?.stage} session={view} steers={steers} messages={messages} viewerId={identity.data?.personId} decided={decided} events={timeline.events} activity={activity.state.load === "ready" ? activity.items : []} loading={timeline.loading && timeline.events.length === 0} failed={timeline.error !== null && timeline.events.length === 0} onReload={() => { void timeline.reload().catch(() => undefined); }} />
     {readOnlyMessages && <Text size="xs" c="dimmed" data-testid="message-read-only">{MESSAGE_READ_ONLY_WORDS}</Text>}

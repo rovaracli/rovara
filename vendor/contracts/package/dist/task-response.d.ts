@@ -373,6 +373,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }, z.core.$strict>>>;
                 commentsIncluded: z.ZodOptional<z.ZodNumber>;
                 via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+                trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
                 at: z.ZodString;
             }, z.core.$strict>>;
@@ -447,6 +448,17 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 selectedProposedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 proposalNote: z.ZodOptional<z.ZodString>;
                 noneReason: z.ZodOptional<z.ZodString>;
+                doubted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    checkId: z.ZodString;
+                    label: z.ZodString;
+                    text: z.ZodString;
+                    claimId: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>>;
+                disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    checkId: z.ZodString;
+                    reason: z.ZodString;
+                }, z.core.$strict>>>;
+                trustedDoubtedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
             e2e: z.ZodOptional<z.ZodObject<{
                 contractDigest: z.ZodString;
@@ -591,6 +603,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
                     alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
                     reason: z.ZodOptional<z.ZodString>;
+                    outputTail: z.ZodOptional<z.ZodString>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
                 reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -1293,6 +1306,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         }>;
                         text: z.ZodString;
                         claimId: z.ZodOptional<z.ZodString>;
+                        checkId: z.ZodOptional<z.ZodString>;
                         scale: z.ZodOptional<z.ZodEnum<{
                             must_fix: "must_fix";
                             should_fix: "should_fix";
@@ -1876,6 +1890,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     changedCode: z.ZodNumber;
                     rounds: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strict>>>;
+                outsidePlanFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 securityReview: z.ZodOptional<z.ZodObject<{
                     level: z.ZodEnum<{
                         light: "light";
@@ -3623,6 +3638,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 })[] | undefined;
                 commentsIncluded?: number | undefined;
                 via?: "unknown" | "PAGE" | undefined;
+                trustedCheckIds?: string[] | undefined;
                 closedAs?: "unknown" | "ANSWERED" | undefined;
             } & {
                 [other: string]: unknown;
@@ -3781,6 +3797,21 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 selectedProposedIds?: string[] | undefined;
                 proposalNote?: string | undefined;
                 noneReason?: string | undefined;
+                doubted?: ({
+                    checkId: string;
+                    label: string;
+                    text: string;
+                    claimId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                disputed?: ({
+                    checkId: string;
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                trustedDoubtedIds?: string[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -3956,6 +3987,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     neverStarted?: true | undefined;
                     alreadyFailing?: true | undefined;
                     reason?: string | undefined;
+                    outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -4557,6 +4589,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
+                        checkId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
                     } & {
                         [other: string]: unknown;
@@ -4965,6 +4998,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                outsidePlanFiles?: string[] | undefined;
                 securityReview?: ({
                     level: "unknown" | "light" | "normal" | "full";
                     code: string;
@@ -6418,6 +6452,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 })[] | undefined;
                 commentsIncluded?: number | undefined;
                 via?: "unknown" | "PAGE" | undefined;
+                trustedCheckIds?: string[] | undefined;
                 closedAs?: "unknown" | "ANSWERED" | undefined;
             } & {
                 [other: string]: unknown;
@@ -6576,6 +6611,21 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 selectedProposedIds?: string[] | undefined;
                 proposalNote?: string | undefined;
                 noneReason?: string | undefined;
+                doubted?: ({
+                    checkId: string;
+                    label: string;
+                    text: string;
+                    claimId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                disputed?: ({
+                    checkId: string;
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                trustedDoubtedIds?: string[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -6751,6 +6801,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     neverStarted?: true | undefined;
                     alreadyFailing?: true | undefined;
                     reason?: string | undefined;
+                    outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -7352,6 +7403,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
+                        checkId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
                     } & {
                         [other: string]: unknown;
@@ -7760,6 +7812,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                outsidePlanFiles?: string[] | undefined;
                 securityReview?: ({
                     level: "unknown" | "light" | "normal" | "full";
                     code: string;

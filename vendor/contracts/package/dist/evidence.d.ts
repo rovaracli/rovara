@@ -3178,6 +3178,11 @@ export declare const EvidenceRawCheckSchema: z.ZodObject<{
  */
 export declare const MULTI_REPO_FALLBACK_NOTES: readonly ["multi-repo check not run: a repository has a submodule", "multi-repo check not run: the repositories exceed the copy limits", "multi-repo check not run: the installed dependencies exceed the copy limits", "multi-repo check not run: a link leaves the check copy", "multi-repo check not run: the installed dependencies use an unsupported layout", "multi-repo check not run: a repository is not at its task branch or base", "multi-repo check not run: dependency wiring setup failed", "multi-repo check not run: the check copy could not be made"];
 export type MultiRepoFallbackNote = (typeof MULTI_REPO_FALLBACK_NOTES)[number];
+/**
+ * What a task with several repositories says when the checks could only run on each repository alone (the devcontainer and sealed runners have no cross-repository wiring yet): plain words for the person who reads the task's progress (G1206-287;
+ * the old note named a "local runner", a word nobody outside Rovara uses). The old note is still read, so evidence written before this change still parses.
+ */
+export declare const MULTI_REPO_NOT_TOGETHER_NOTE = "Each repository's checks ran on their own. Changes that depend on each other across repositories were not tested together.";
 /** Repository facts only. MR3/MR2b must NEVER use absence from the candidate to skip or narrow tests. */
 export declare const RepositoryEdgesSchema: z.ZodObject<{
     edges: z.ZodArray<z.ZodObject<{
@@ -3206,6 +3211,7 @@ export declare const RepositoryEdgesSchema: z.ZodObject<{
         "multi-repo check not run: a repository is not at its task branch or base": "multi-repo check not run: a repository is not at its task branch or base";
         "multi-repo check not run: dependency wiring setup failed": "multi-repo check not run: dependency wiring setup failed";
         "multi-repo check not run: the check copy could not be made": "multi-repo check not run: the check copy could not be made";
+        "Each repository's checks ran on their own. Changes that depend on each other across repositories were not tested together.": "Each repository's checks ran on their own. Changes that depend on each other across repositories were not tested together.";
         "dependency manifest unreadable": "dependency manifest unreadable";
         "too many repositories or dependencies; tested separately": "too many repositories or dependencies; tested separately";
         "tested separately: no cross-repo wiring for maven": "tested separately: no cross-repo wiring for maven";
@@ -3559,6 +3565,7 @@ export declare const EvidenceRawSchema: z.ZodObject<{
             "multi-repo check not run: a repository is not at its task branch or base": "multi-repo check not run: a repository is not at its task branch or base";
             "multi-repo check not run: dependency wiring setup failed": "multi-repo check not run: dependency wiring setup failed";
             "multi-repo check not run: the check copy could not be made": "multi-repo check not run: the check copy could not be made";
+            "Each repository's checks ran on their own. Changes that depend on each other across repositories were not tested together.": "Each repository's checks ran on their own. Changes that depend on each other across repositories were not tested together.";
             "dependency manifest unreadable": "dependency manifest unreadable";
             "too many repositories or dependencies; tested separately": "too many repositories or dependencies; tested separately";
             "tested separately: no cross-repo wiring for maven": "tested separately: no cross-repo wiring for maven";

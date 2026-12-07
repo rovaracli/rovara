@@ -18,8 +18,8 @@ export declare const MCP_SERVER_STATUSES: readonly ["awaiting_approval", "approv
 export declare const McpServerStatusSchema: z.ZodEnum<{
     approved: "approved";
     disabled: "disabled";
-    awaiting_approval: "awaiting_approval";
     needs_reapproval: "needs_reapproval";
+    awaiting_approval: "awaiting_approval";
     changed_needs_review: "changed_needs_review";
 }>;
 export type McpServerStatus = z.infer<typeof McpServerStatusSchema>;
@@ -179,8 +179,8 @@ export declare const McpServerEntrySchema: z.ZodObject<{
     status: z.ZodEnum<{
         approved: "approved";
         disabled: "disabled";
-        awaiting_approval: "awaiting_approval";
         needs_reapproval: "needs_reapproval";
+        awaiting_approval: "awaiting_approval";
         changed_needs_review: "changed_needs_review";
     }>;
     transport: z.ZodDiscriminatedUnion<[z.ZodObject<{

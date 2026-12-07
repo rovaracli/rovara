@@ -2,12 +2,13 @@
   "format": 1,
   "source": {
     "repository": "PrepLabsAI/Rovara",
-    "ref": "e38c2ad2658914899d35ca7aaedb8a6e780e2e2f",
-    "sha": "e38c2ad2658914899d35ca7aaedb8a6e780e2e2f"
+    "ref": "origin/mainline",
+    "sha": "21ce95db2ba40f618bcd7111a15164f7c52baea5"
   },
   "values": {
     "member-refusal-words/not-admin": "not found",
-    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished"
+    "member-refusal-words/no-pending-handover": "this person has no hand-over waiting to be finished",
+    "retry-refusal-words/paused-at-limit": "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more (when the company's limit for one task leaves room), or close the task."
   },
   "unreadable": {}
 }

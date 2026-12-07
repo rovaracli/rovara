@@ -475,8 +475,8 @@ export declare const MessageActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     value: z.ZodString;
     label: z.ZodString;
     style: z.ZodOptional<z.ZodEnum<{
-        danger: "danger";
         primary: "primary";
+        danger: "danger";
     }>>;
 }, z.core.$strict>, z.ZodObject<{
     type: z.ZodLiteral<"link">;
@@ -548,8 +548,8 @@ export declare const MessagePartSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         value: z.ZodString;
         label: z.ZodString;
         style: z.ZodOptional<z.ZodEnum<{
-            danger: "danger";
             primary: "primary";
+            danger: "danger";
         }>>;
     }, z.core.$strict>, z.ZodObject<{
         type: z.ZodLiteral<"link">;
@@ -657,8 +657,8 @@ declare const eventData: {
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -706,8 +706,8 @@ declare const eventData: {
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -914,8 +914,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -963,8 +963,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1248,8 +1248,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1297,8 +1297,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1408,8 +1408,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1457,8 +1457,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1538,8 +1538,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1587,8 +1587,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1680,8 +1680,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1729,8 +1729,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1866,8 +1866,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    danger: "danger";
                     primary: "primary";
+                    danger: "danger";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1915,8 +1915,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                danger: "danger";
                 primary: "primary";
+                danger: "danger";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;

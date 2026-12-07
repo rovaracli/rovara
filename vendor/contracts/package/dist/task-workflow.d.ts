@@ -184,6 +184,8 @@ export declare function workflowCheckResultCleared(result: {
     neverStarted?: boolean | undefined;
     alreadyFailing?: boolean | undefined;
 }): boolean;
+/** The most characters of a failed check's output kept with its result. */
+export declare const WORKFLOW_CHECK_OUTPUT_TAIL_MAX = 800;
 export declare const VerificationResultsSchema: z.ZodObject<{
     candidateDigest: z.ZodString;
     producer: z.ZodString;
@@ -201,6 +203,7 @@ export declare const VerificationResultsSchema: z.ZodObject<{
         neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
         alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
         reason: z.ZodOptional<z.ZodString>;
+        outputTail: z.ZodOptional<z.ZodString>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
     reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -1229,6 +1232,7 @@ export declare const WorkflowDecisionSchema: z.ZodObject<{
     }, z.core.$strict>>>;
     commentsIncluded: z.ZodOptional<z.ZodNumber>;
     via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+    trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
     at: z.ZodString;
 }, z.core.$strict>;
@@ -1277,6 +1281,7 @@ export declare const WorkflowDecisionRecordSchema: z.ZodObject<{
     }, z.core.$strict>>>;
     commentsIncluded: z.ZodOptional<z.ZodNumber>;
     via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+    trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
     at: z.ZodString;
 }, z.core.$strict>;
@@ -1331,6 +1336,17 @@ export declare const WorkflowCheckProposalSchema: z.ZodObject<{
     proposalNote: z.ZodOptional<z.ZodString>;
     noneReason: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+/**
+ * A proposed check the plan check doubted (D3): a blocking point of the plan check named it. The check still runs, and the doubt is shown wherever the plan is shown (web, Slack, Linear); it does not count as proof unless a person
+ * trusts it at approval (`trustedDoubtedIds`). `text` is the plan check's own point (redacted, one line, cut); `label` is the check's label, so a surface needs no second lookup.
+ */
+export declare const WorkflowDoubtedCheckSchema: z.ZodObject<{
+    checkId: z.ZodString;
+    label: z.ZodString;
+    text: z.ZodString;
+    claimId: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+export type WorkflowDoubtedCheck = z.infer<typeof WorkflowDoubtedCheckSchema>;
 export declare const WorkflowCheckPolicySchema: z.ZodObject<{
     required: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -1402,6 +1418,17 @@ export declare const WorkflowCheckPolicySchema: z.ZodObject<{
     selectedProposedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     proposalNote: z.ZodOptional<z.ZodString>;
     noneReason: z.ZodOptional<z.ZodString>;
+    doubted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        label: z.ZodString;
+        text: z.ZodString;
+        claimId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
+    disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        reason: z.ZodString;
+    }, z.core.$strict>>>;
+    trustedDoubtedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
 export type WorkflowCheckPolicy = z.infer<typeof WorkflowCheckPolicySchema>;
 /**
@@ -1410,6 +1437,17 @@ export type WorkflowCheckPolicy = z.infer<typeof WorkflowCheckPolicySchema>;
  * optional checks in project order.
  */
 export declare function workflowSelectedChecks(policy: WorkflowCheckPolicy | undefined): WorkflowCheck[];
+/**
+ * The policy without what it says about the given checks: their doubts, their disputes and a person's trust in them go with the checks themselves (the policy's own rule is that these name proposed checks only).
+ * A removed check's doubt cannot stay: an approved fix that retires a check must leave a policy that still reads.
+ */
+export declare function withoutCheckMarks<T extends Pick<WorkflowCheckPolicy, "doubted" | "disputed" | "trustedDoubtedIds">>(policy: T, removed: ReadonlySet<string>): T;
+/** The ids of the doubted checks no person trusted: these run and are shown with the doubt, but are not counted as proof. */
+export declare function untrustedDoubtedCheckIds(policy: Pick<WorkflowCheckPolicy, "doubted" | "trustedDoubtedIds"> | undefined): string[];
+/**
+ * The words every surface says of a doubted check (web, Slack, Linear read this one sentence). Fixed frame; the check's label and the plan check's point are cut and on one line.
+ */
+export declare function doubtedCheckSentence(entry: Pick<WorkflowDoubtedCheck, "label" | "text">, trusted: boolean): string;
 /**
  * Whether a task may be verified as review only: it has a stored check policy and that policy selects no check. A task
  * with no stored policy runs the project's checks, so it is never review only.
@@ -1765,6 +1803,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         commentsIncluded: z.ZodOptional<z.ZodNumber>;
         via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+        trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
         at: z.ZodString;
     }, z.core.$strict>>;
@@ -1839,6 +1878,17 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         selectedProposedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         proposalNote: z.ZodOptional<z.ZodString>;
         noneReason: z.ZodOptional<z.ZodString>;
+        doubted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            label: z.ZodString;
+            text: z.ZodString;
+            claimId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            reason: z.ZodString;
+        }, z.core.$strict>>>;
+        trustedDoubtedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     e2e: z.ZodOptional<z.ZodObject<{
         contractDigest: z.ZodString;
@@ -1983,6 +2033,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
             reason: z.ZodOptional<z.ZodString>;
+            outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -2685,6 +2736,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                 }>;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
+                checkId: z.ZodOptional<z.ZodString>;
                 scale: z.ZodOptional<z.ZodEnum<{
                     must_fix: "must_fix";
                     should_fix: "should_fix";
@@ -3268,6 +3320,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             changedCode: z.ZodNumber;
             rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        outsidePlanFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
         securityReview: z.ZodOptional<z.ZodObject<{
             level: z.ZodEnum<{
                 light: "light";
@@ -3540,6 +3593,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         commentsIncluded: z.ZodOptional<z.ZodNumber>;
         via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+        trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
         at: z.ZodString;
     }, z.core.$strict>>;
@@ -3614,6 +3668,17 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         selectedProposedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         proposalNote: z.ZodOptional<z.ZodString>;
         noneReason: z.ZodOptional<z.ZodString>;
+        doubted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            label: z.ZodString;
+            text: z.ZodString;
+            claimId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            reason: z.ZodString;
+        }, z.core.$strict>>>;
+        trustedDoubtedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     e2e: z.ZodOptional<z.ZodObject<{
         contractDigest: z.ZodString;
@@ -3758,6 +3823,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
             reason: z.ZodOptional<z.ZodString>;
+            outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -4460,6 +4526,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                 }>;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
+                checkId: z.ZodOptional<z.ZodString>;
                 scale: z.ZodOptional<z.ZodEnum<{
                     must_fix: "must_fix";
                     should_fix: "should_fix";
@@ -5043,6 +5110,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             changedCode: z.ZodNumber;
             rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        outsidePlanFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
         securityReview: z.ZodOptional<z.ZodObject<{
             level: z.ZodEnum<{
                 light: "light";

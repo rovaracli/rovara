@@ -9,8 +9,6 @@ export const PLAN_CEILING_MULTIPLE = 2;
 /** "Keep going" adds this share of the task's ceiling, never less than `KEEP_GOING_MIN_USD` (decision 4). */
 export const KEEP_GOING_SHARE = 0.5;
 export const KEEP_GOING_MIN_USD = 5;
-/** The task's owner may keep going until the task's limit reaches this many times its ceiling; past it only an admin may: a company owner or admin, or the project's administrator (decision 4). */
-export const KEEP_GOING_OWNER_MULTIPLE = 2;
 /** Dollars rounded UP to a whole cent, with float noise taken off (a limit never says less than it is). */
 export const ceilCents = (usd) => Math.ceil(Math.round(usd * 1e8) / 1e6) / 100;
 const isUsd = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -34,6 +32,12 @@ export function limitAfterPlanApproval(input) {
 }
 /** What "Keep going" adds, in dollars: half the task's ceiling, at least $5 (decision 4). */
 export const keepGoingMoreUsd = (ceilingUsd) => Math.max(KEEP_GOING_MIN_USD, ceilCents(ceilingUsd * KEEP_GOING_SHARE));
+/** @deprecated Part of the withdrawn admin rule (D4 final); kept for one version, Cloud imports it. */
+export const KEEP_GOING_OWNER_MULTIPLE = 2;
+/**
+ * @deprecated Withdrawn by D4 (final): nobody past the company's per-task maximum, and no admin path. Kept unchanged for one version because Cloud imports it (`company-settings.ts`, `ai-spend-routes.ts`); no Code path calls it.
+ * Remove at the next contract bump.
+ */
 export function keepGoingAnswerer(input) {
     const ceiling = input.limitUsd - input.addedUsd;
     return input.limitUsd + input.moreUsd <= ceiling * KEEP_GOING_OWNER_MULTIPLE + 1e-9 ? "task_owner" : "company_admin";

@@ -14,6 +14,10 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/gu;
 const BIDI_CONTROLS = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu;
 const PLAIN_ID = /^[A-Za-z0-9._-]{1,32}$/u;
 const PLAIN_CLAIM_ID = /^[1-9][0-9]{0,2}(\.[1-9][0-9]{0,2}){0,2}$/u;
+/** A proposed check's id in a plan: `proposed-1`, `feedback-1-2`. */
+export const PLAIN_CHECK_ID = /^[a-z][a-z0-9_-]{0,63}$/u;
+/** A point's reference to a claim or a check, kept only when it is written the plain way. */
+const plainRef = (key, value, plain) => (typeof value === "string" && plain.test(value) ? { [key]: value } : {});
 function oneLine(value) {
     const flat = redactText(value).replace(BIDI_CONTROLS, "").replace(CONTROL_CHARACTERS, " ").replace(/\s+/gu, " ").trim();
     const characters = Array.from(flat);
@@ -46,7 +50,7 @@ export function readPlanCritique(answer) {
     for (const [index, entry] of (Array.isArray(points) ? points : []).entries()) {
         if (typeof entry !== "object" || entry === null || Array.isArray(entry))
             continue;
-        const { id, severity, text, claimId } = entry;
+        const { id, severity, text, claimId, checkId } = entry;
         if ((severity !== "blocking" && severity !== "note") || typeof text !== "string")
             continue;
         const clean = oneLine(text);
@@ -54,7 +58,7 @@ export function readPlanCritique(answer) {
             continue;
         kept.push({
             id: typeof id === "string" && PLAIN_ID.test(id) ? id : `p${index + 1}`, severity, text: clean,
-            ...(typeof claimId === "string" && PLAIN_CLAIM_ID.test(claimId) ? { claimId } : {}),
+            ...plainRef("claimId", claimId, PLAIN_CLAIM_ID), ...plainRef("checkId", checkId, PLAIN_CHECK_ID),
         });
     }
     const ordered = [...kept.filter((entry) => entry.severity === "blocking"), ...kept.filter((entry) => entry.severity === "note")];

@@ -294,6 +294,7 @@ export declare const PlanCritiqueSchema: z.ZodObject<{
         }>;
         text: z.ZodString;
         claimId: z.ZodOptional<z.ZodString>;
+        checkId: z.ZodOptional<z.ZodString>;
         scale: z.ZodOptional<z.ZodEnum<{
             must_fix: "must_fix";
             should_fix: "should_fix";
@@ -342,6 +343,7 @@ export declare const WorkflowCritiqueSchema: z.ZodObject<{
             }>;
             text: z.ZodString;
             claimId: z.ZodOptional<z.ZodString>;
+            checkId: z.ZodOptional<z.ZodString>;
             scale: z.ZodOptional<z.ZodEnum<{
                 must_fix: "must_fix";
                 should_fix: "should_fix";

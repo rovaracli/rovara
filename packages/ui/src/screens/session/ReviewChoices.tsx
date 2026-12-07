@@ -1,4 +1,4 @@
-import { findingBlocks } from "@agentx/contracts/web";
+import { findingBlocks, isPausedAtLimit } from "@agentx/contracts/web";
 import { createTaskSessionApi } from "../../api/sessions.js";
 import { isFinalSessionRefusal } from "../../api/session-safety.js";
 import { useTaskAction } from "../../api/task-action.js";
@@ -47,9 +47,9 @@ export function blockingFindings(task: ReadTask): Finding[] {
  return out;
 }
 
-/** What the panel needs, or undefined when this person or this task shows none: the owner (or a co-owner) of a task stopped at review with blocking findings and a readable revision and candidate. */
+/** What the panel needs, or undefined when this person or this task shows none: the owner (or a co-owner) of a task stopped at review with blocking findings and a readable revision and candidate. A task paused at its limit during review shows none: it is a pause, not a review stop (the server refuses Send back and Accept for it, by the same `isPausedAtLimit`). */
 export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findings: Finding[]; expectedRevision: number; candidateDigest: string } | undefined {
- if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return undefined;
+ if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED" || isPausedAtLimit(task)) return undefined;
  const findings = blockingFindings(task), expectedRevision = task.workflow.revision, candidateDigest = task.workflow.candidate?.digest;
  return findings.length === 0 || expectedRevision === undefined || candidateDigest === undefined ? undefined : { findings, expectedRevision, candidateDigest };
 }
@@ -65,7 +65,7 @@ export function reviewMoves(task: ReadTask): { accept: boolean; sendBack: boolea
  * `onPage`: the task page draws it at the top, in the same frame as the plan, merge and pull request cards, instead of under "More about this task".
  */
 export function ReviewChoices({ session, task, onPage = false }: { session: ReadSession; task: ReadTask; onPage?: boolean }) {
- if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
+ if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED" || isPausedAtLimit(task)) return null;
  if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
  const facts = reviewPanelFacts(session, task);
  return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} {...reviewMoves(task)} onPage={onPage} />;

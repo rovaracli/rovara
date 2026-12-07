@@ -3,6 +3,7 @@ import { useRegisterTaskClose, useRegisterTaskRetry, useTaskContinueEntry, useTa
 import { useLegacyRetryRequest, useLegacyTakeOverRequest } from "../../api/session-retry-compat.js";
 import { isFinalTaskActionRefusal, isTaskActionInFlight, runTaskAction, useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
+import { retryingWords } from "./stop-record.js";
 import { createPortal } from "react-dom";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,10 +25,12 @@ import { ShareDialog } from "./ShareDialog.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { STOP_KEEPS_FILES_NOTE } from "./stop-note.js";
 import { TaskSessionControlOutcomeView, type TaskSessionControlOutcomeKind } from "./TaskSessionControlOutcomeView.js";
-/** Statuses that say no step is running: a Stop then touches nothing. Anything else (running, starting, paused for budget, or unknown) is treated as running so the warning is never skipped. */
-const NO_STEP_RUNNING = ["needs_person", "waiting", "stopped", "succeeded", "failed", "cancelled"];
+/** Statuses that say no step is running: a Stop then touches nothing (a task paused at its limit waits for Keep going). Anything else (running, starting, or unknown) is treated as running so the warning is never skipped. */
+const NO_STEP_RUNNING = ["needs_person", "paused", "waiting", "stopped", "succeeded", "failed", "cancelled"];
 // Ask about this task is its own chunk: it is fetched only where the session view offers it.
 const AskPanel = lazy(async () => ({ default: (await import("./AskPanel.js")).AskPanel }));
+/** How long "Retrying planning…" stays after a retry was accepted. */
+export const RETRYING_NOTE_MS = 8_000;
 export function SessionControls({ id, agent, actions: offeredActions, following, onChanged, onClosedTask, where, status, responsive = false, share, makeAgent = false, ask = false, onPeopleShare, queued = false }: { queued?: boolean; id: string; agent: string; actions: readonly string[]; following: boolean; onChanged: () => Promise<unknown>; /** The task was closed here: the list that holds its card drops it at once, without waiting for its next read. */ onClosedTask?: () => void; /** Where the session runs, as the read says it. Only a Mac keeps the folder on Stop; anything else (cloud, or not told) is treated as hosted. */ where?: { kind: string }; /** The session's status as read. Only a status that positively says no step is running softens the Stop warning. */ status?: string; responsive?: boolean; share?: { orgName: string }; makeAgent?: boolean; ask?: boolean; /** D8: when the page has a People panel, Share asks it to open (add a viewer) if Code serves this task's People list; otherwise Share is what it always was. */ onPeopleShare?: () => void }) {
  const page = useTaskPagePolicy(), stopSlot = useTaskStopSlot(), continueEntry = useTaskContinueEntry();
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]), sessions = useMemo(() => createTaskSessionApi(host), [host]);
@@ -127,7 +130,8 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
    } else {
     if (action === "take_over") { setTakeOverOpen(false);if (result.value.session.you.owner) setMessage({ text: "You now own this session.", revision: result.value.session.revision }); }
     query.setQueryData(key, result.value.session);
-    if (action === "retry") { void onChanged().catch(() => undefined);host.navigate("/s/" + SessionIdSchema.parse(result.value.session.sessionId));return; }
+    // Retry accepted: say so at once, in the step's own words ("Retrying planning…"); the activity line and the card take over once the page reads the task again.
+    if (action === "retry") { setMessage({ text: retryingWords(retryWorkflow?.stage), revision: result.value.session.revision });setTimeout(() => { setMessage(undefined); }, RETRYING_NOTE_MS);void onChanged().catch(() => undefined);host.navigate("/s/" + SessionIdSchema.parse(result.value.session.sessionId));return; }
     if (action === "stop") { setStopOpen(false);setMessage({ text: result.value.stop === "NOTHING_RUNNING" ? result.value.message ?? "Nothing was running to stop." : "Stop requested.", revision: result.value.session.revision }); }
    }
    void onChanged().catch(() => undefined);

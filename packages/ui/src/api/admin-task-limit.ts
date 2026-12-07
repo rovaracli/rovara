@@ -9,8 +9,8 @@ export interface TaskLimitRead {
  defaultUsd: number | null;
  /** What a task of a project that sets none starts with. */
  ceilingUsd: number;
- /** What one "Keep going" adds, and how far the task's own owner may take it (twice the limit). */
- keepGoingStepUsd: number; ownerUpToUsd: number;
+ /** What one "Keep going" adds, (how far the task's owner or a co-owner may take it is the company's limit for one task: Code's answer, no figure here). */
+ keepGoingStepUsd: number;
  /** The company's hard cap per task (null: none): no raise from Keep going goes past it. An older Cloud sends none of this (read as no cap said). */
  hardCapUsd: number | null | undefined;
 }
@@ -18,11 +18,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const dollars = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 export function readTaskLimit(body: unknown): TaskLimitRead {
  if (!isRecord(body)) throw new Error("not a task limit");
- const { version, canChange, defaultUsd, ceilingUsd, keepGoingStepUsd, ownerUpToUsd } = body;
+ const { version, canChange, defaultUsd, ceilingUsd, keepGoingStepUsd } = body;
  const hardCapUsd = body["hardCapUsd"];
- if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0 || typeof canChange !== "boolean" || !(defaultUsd === null || dollars(defaultUsd)) || !dollars(ceilingUsd) || !dollars(keepGoingStepUsd) || !dollars(ownerUpToUsd)
+ if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0 || typeof canChange !== "boolean" || !(defaultUsd === null || dollars(defaultUsd)) || !dollars(ceilingUsd) || !dollars(keepGoingStepUsd)
   || !(hardCapUsd === undefined || hardCapUsd === null || dollars(hardCapUsd))) throw new Error("not a task limit");
- return { version, canChange, defaultUsd, ceilingUsd, keepGoingStepUsd, ownerUpToUsd, hardCapUsd };
+ return { version, canChange, defaultUsd, ceilingUsd, keepGoingStepUsd, hardCapUsd };
 }
 /** Dollars typed by a person: "" is none (null), an amount above 0 up to the maximum with at most two decimals; undefined is "not an amount". */
 export function parseTaskLimit(text: string): number | null | undefined {

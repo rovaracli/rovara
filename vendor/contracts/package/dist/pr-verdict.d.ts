@@ -18,7 +18,9 @@ export interface VerdictRequirement {
     /** Raw text: made inert here. */
     text: string;
     result: VerdictRequirementResult;
-    notProvenReason?: "made_by_rovara" | "agent_replies_unconfirmed" | "agent_replies_disagreed" | undefined;
+    notProvenReason?: "made_by_rovara" | "agent_replies_unconfirmed" | "agent_replies_disagreed" | "doubted_by_plan_check" | undefined;
+    /** Every check that names it only READS files: nothing was run for it. The headline says "No tests ran", or "proven by reading the changed file", never "checks passed" beside "0 proven". */
+    readOnly?: true | undefined;
     /** `not_tested` only: every check that names it could not run, so it reads "Not proven (its check couldn't run)", never "not tested". */
     checkCouldNotRun?: true | undefined;
     /** `not_tested` only: every check that names it was already failing before this change, so it gives no verdict on the change: "Not proven (already failing before this change)", never failed and never "not tested". */
@@ -74,6 +76,8 @@ export interface PrVerdictInput {
         reasons?: readonly TestingReason[] | undefined;
     } | undefined;
     checks: readonly VerdictCheckRow[];
+    /** A selected check ran the project's code (not only read a file) and gave a result: the headline never says "No tests ran" then (2.9). */
+    checksRanCode?: true | undefined;
     /** TEST-RESULT-HONESTY: what the passing checks' own output said about skipped tests. Read only when the task has no Testing view (a Testing view says it in its own words). */
     testResult?: {
         skipped: number;
@@ -235,7 +239,13 @@ export declare function checksPassedProofWords(counts: {
     proven: number;
     total: number;
 }): string;
+/** 2.9: the headline when no check ran anything (every check only read files) and not every requirement is proven. */
+export declare function noTestsRanProofWords(counts: {
+    proven: number;
+    total: number;
+}): string;
 declare const NOT_PROVEN_WORDS: {
+    readonly doubted_by_plan_check: "the plan check doubted the check that passed";
     readonly made_by_rovara: "it was tested only against a Rovara-made mock";
     readonly agent_replies_unconfirmed: "it was tested only with scripted AI replies the real model did not confirm";
     readonly agent_replies_disagreed: "the real model did not agree with the scripted AI replies it was tested with";

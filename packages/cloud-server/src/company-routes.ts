@@ -19,7 +19,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { MAX_RUN_LIMIT_USD, TASK_CEILING_BOOTSTRAP_USD, ceilingChangeDetails, keepGoingMoreUsd } from "@agentx/contracts";
 import { CodeError } from "./code-client.js";
 import { COMPANY_NAME_FALLBACK, companyCaller, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
-import { type CompanySettings, canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, companyCeilingUsd, ownerRaiseMicros, taskDefaultMicrosOf, validateCompanySettings } from "./company-settings.js";
+import { type CompanySettings, canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, companyCeilingUsd, taskDefaultMicrosOf, validateCompanySettings } from "./company-settings.js";
 import {
   CompanyStoreConflict, INVITE_DAYS, OPEN_INVITES_MAX, PENDING_CHANGE_DAYS, companySettings,
   type CompanyStore, type InviteRecord, type PendingSettingsChange,
@@ -201,7 +201,7 @@ function taskLimitView(who: Caller, current: { version: number; settings: Compan
   const budgets = current.settings.budgets, ceilingUsd = companyCeilingUsd(budgets), defaultMicros = taskDefaultMicrosOf(budgets);
   return {
     companyId: who.companyId, version: current.version, canChange: who.companyRole === "owner", defaultUsd: defaultMicros === null ? null : defaultMicros / 1_000_000, ceilingUsd, bootstrapUsd: TASK_CEILING_BOOTSTRAP_USD,
-    keepGoingStepUsd: keepGoingMoreUsd(ceilingUsd), ownerUpToUsd: ownerRaiseMicros(ceilingUsd) / 1_000_000,
+    keepGoingStepUsd: keepGoingMoreUsd(ceilingUsd),
     hardCapUsd: budgets.taskUsdMicros === null ? null : budgets.taskUsdMicros / 1_000_000,
   };
 }
