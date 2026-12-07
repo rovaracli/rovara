@@ -366,8 +366,8 @@ export declare const DiagnosisProposalOutcomeSchema: z.ZodObject<{
     index: z.ZodNumber;
     target: z.ZodString;
     outcome: z.ZodEnum<{
-        applied: "applied";
         held: "held";
+        applied: "applied";
         waiting_for_approval: "waiting_for_approval";
     }>;
     approvalId: z.ZodOptional<z.ZodString>;

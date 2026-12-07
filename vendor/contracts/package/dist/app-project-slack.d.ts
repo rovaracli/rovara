@@ -145,10 +145,10 @@ export declare const ProjectSlackProposalViewSchema: z.ZodObject<{
     teamId: z.ZodString;
     channelId: z.ZodString;
     state: z.ZodEnum<{
-        cancelled: "cancelled";
         pending: "pending";
         rejected: "rejected";
         applied: "applied";
+        cancelled: "cancelled";
     }>;
     createdAt: z.ZodString;
     expiresAt: z.ZodString;
@@ -169,10 +169,10 @@ export declare const ProjectSlackProposalSchema: z.ZodObject<{
         teamId: z.ZodString;
         channelId: z.ZodString;
         state: z.ZodEnum<{
-            cancelled: "cancelled";
             pending: "pending";
             rejected: "rejected";
             applied: "applied";
+            cancelled: "cancelled";
         }>;
         createdAt: z.ZodString;
         expiresAt: z.ZodString;
@@ -194,10 +194,10 @@ export declare const ProjectSlackProposalReaderSchema: z.ZodObject<{
         teamId: z.ZodString;
         channelId: z.ZodString;
         state: z.ZodEnum<{
-            cancelled: "cancelled";
             pending: "pending";
             rejected: "rejected";
             applied: "applied";
+            cancelled: "cancelled";
         }>;
         createdAt: z.ZodString;
         expiresAt: z.ZodString;
@@ -221,8 +221,8 @@ export declare const ProjectSlackDecisionSchema: z.ZodObject<{
         requestId: z.ZodString;
         proposalId: z.ZodString;
         state: z.ZodEnum<{
-            cancelled: "cancelled";
             rejected: "rejected";
+            cancelled: "cancelled";
         }>;
         createdAt: z.ZodString;
         expiresAt: z.ZodString;
@@ -236,8 +236,8 @@ export declare const ProjectSlackDecisionReaderSchema: z.ZodObject<{
         requestId: z.ZodString;
         proposalId: z.ZodString;
         state: z.ZodEnum<{
-            cancelled: "cancelled";
             rejected: "rejected";
+            cancelled: "cancelled";
         }>;
         createdAt: z.ZodString;
         expiresAt: z.ZodString;

@@ -3,8 +3,8 @@ import { z } from "zod";
 export declare const COMPANY_IMPORT_MEMBERS_MAX = 200;
 /** Why a person is left as they are. Each is shown with their id. */
 export declare const CompanyImportSkipReasonSchema: z.ZodEnum<{
-    merged: "merged";
     removed: "removed";
+    merged: "merged";
     already_member: "already_member";
     banned: "banned";
     sign_in_revoked: "sign_in_revoked";
@@ -49,8 +49,8 @@ export declare const CompanyImportPreviewSchema: z.ZodObject<{
     skipped: z.ZodArray<z.ZodObject<{
         personId: z.ZodString;
         reason: z.ZodEnum<{
-            merged: "merged";
             removed: "removed";
+            merged: "merged";
             already_member: "already_member";
             banned: "banned";
             sign_in_revoked: "sign_in_revoked";

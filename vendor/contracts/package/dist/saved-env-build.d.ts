@@ -71,10 +71,10 @@ export declare const PrepareSavedEnvBuildSchema: z.ZodObject<{
         roundBudgetMin: z.ZodNumber;
         selection: z.ZodObject<{
             method: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 glob: z.ZodString;
@@ -101,8 +101,8 @@ export declare const PrepareSavedEnvBuildSchema: z.ZodObject<{
             }, z.core.$strict>;
             mode: z.ZodEnum<{
                 auto: "auto";
-                preprod: "preprod";
                 mock: "mock";
+                preprod: "preprod";
             }>;
             preprod: z.ZodOptional<z.ZodObject<{
                 url: z.ZodOptional<z.ZodString>;
@@ -239,9 +239,9 @@ export declare const PrepareSavedEnvBuildSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">;
@@ -331,9 +331,9 @@ export declare const PrepareSavedEnvBuildSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;
@@ -393,9 +393,9 @@ export declare const PrepareSavedEnvBuildSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;

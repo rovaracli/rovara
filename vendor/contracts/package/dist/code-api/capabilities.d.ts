@@ -305,6 +305,15 @@ declare const ROWS: {
         readonly project: readonly ["project_admin"];
         readonly words: "Change a project's per-task spending limit";
     };
+    readonly "company.task_limit_default": {
+        readonly company: readonly ["owner"];
+        readonly words: "Change the company's default task limit";
+    };
+    readonly "task.keep_going_beyond": {
+        readonly company: readonly ["owner", "admin"];
+        readonly project: readonly ["project_admin"];
+        readonly words: "Let a task spend more than twice its limit";
+    };
     readonly "project.browser_testing": {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Set up and approve browser testing for a project";

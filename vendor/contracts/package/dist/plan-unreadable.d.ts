@@ -16,12 +16,20 @@ export interface PlanTryProblems {
     /** The answer is longer than the limit. */
     tooLong: boolean;
 }
+/** The reason when a design had no `design` member and nothing else was wrong (said in its own words: the answer's format was fine). */
+export declare const PLAN_DESIGN_MISSING_REASON = "the design had no design section (the approach and the changes)";
+/** The line the activity feed says when the one more try still gave no `design` member: the design is kept in the older form, and the agent is not asked again. */
+export declare const PLAN_DESIGN_KEPT_OLD_LINE = "The design still has no design section. It is kept in the older form (the requirements with how they work), and the agent is not asked again.";
 /** The reasons a try failed, in plain words, most telling first. Empty when nothing was wrong. */
 export declare function planTryReasons(problems: PlanTryProblems): string[];
 /** The line the activity feed says when the planner is asked once more: the reason, and that this is the one more try. */
 export declare const planAskedAgainLine: (problems: PlanTryProblems) => string;
 /** The line the activity feed says when that one more try failed too: the reason, and that Rovara stops asking the agent in this step. */
 export declare const planGaveUpLine: (problems: PlanTryProblems) => string;
+/** The line the activity feed says when the one more try worked: that Rovara fixed the plan (its format, when the format was what was wrong) and went on. Said once, only after a try that really worked. */
+export declare const planFixedLine: (problems: PlanTryProblems) => string;
+/** The line for the end of the one more try: that it worked (`planFixedLine`, of the first try's problems), or that it failed too (`planGaveUpLine`, of the second try's). */
+export declare const planSecondTryLine: (first: PlanTryProblems, second: PlanTryProblems) => string;
 /** A minimal valid `claims`, `notChanging`, `risks` and `decisions`, shown to a planner whose claims or decisions did not read (a test reads it back with the plan reader, so it cannot drift from the format). */
 export declare const PLAN_REPAIR_CLAIMS_EXAMPLE: {
     readonly why: readonly [{
@@ -99,6 +107,11 @@ export declare const PLAN_REPAIR_E2E_EXAMPLE: {
         }];
     }];
 };
+/**
+ * One line for each field a problem names (the first six, in the order found): `Field \`e2e.scenarios[].steps\`: expected a list of step objects ...`. The field comes from the validator's own field words
+ * (its `<subject>: <field> <problem>` form) and is looked up in a fixed table, so only Rovara's words are said, and a field it does not know says nothing.
+ */
+export declare function planRepairFieldLines(errors: readonly string[]): string[];
 /**
  * What the planner is told, beyond the validator's own problem lines, when its answer did not read: which part of the plan was wrong, and a minimal valid example of that part. Fixed words and fixed examples only
  * (never the model's own text), and empty when the problems say nothing about a known part. It is only ever added to the repair message: the format check itself is not touched.

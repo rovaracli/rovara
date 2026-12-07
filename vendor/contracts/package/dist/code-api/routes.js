@@ -12,11 +12,13 @@ import { PROJECT_ADDRESSES_EXAMPLE, ProjectAddressChangeRequestSchema, ProjectAd
 import { ENVIRONMENT_EXAMPLE, EnvironmentBuildStartRequestSchema, EnvironmentBuildStartedSchema, EnvironmentBuildsSchema, EnvironmentRestoreRequestSchema, EnvironmentRevisionsSchema, EnvironmentSaveRequestSchema, EnvironmentSavedSchema, EnvironmentViewSchema } from "./environment.js";
 import { ROUTE_NOT_SERVED_MESSAGE } from "./errors.js";
 import { PROJECT_SECRETS_EXAMPLE, ProjectSecretDeleteRequestSchema, ProjectSecretPutRequestSchema, ProjectSecretStatusSchema, ProjectSecretsViewSchema } from "./project-secrets.js";
+import { COMPANY_GITHUB_EXAMPLE, COMPANY_LINEAR_EXAMPLE, COMPANY_SLACK_EXAMPLE, CompanyGithubReadSchema, CompanyLinearReadSchema, CompanySlackReadSchema } from "./company-connections.js";
 import { SLACK_CHANNEL_PICKER_EXAMPLE, SLACK_PROJECT_CHANNEL_EXAMPLE, SlackChannelPickerViewSchema, SlackProjectChannelViewSchema } from "./slack-channel.js";
 import { TASK_CHANGES_EXAMPLE, TaskChangesReadSchema } from "./task-changes.js";
 import { TASK_CHECKS_EXAMPLE, TaskChecksReadSchema } from "./task-checks.js";
 import { PROJECT_RULES_EXAMPLE, ProjectRulesSaveRequestSchema, ProjectRulesViewSchema } from "./project-rules.js";
-import { TASK_EXISTING_READ_EXAMPLES, TaskCommentsReadSchema, TaskDiffReadSchema, TaskEventsReadSchema, TaskEvidenceListSchema, TaskPeopleReadSchema, TaskPlanReadSchema } from "./task-existing-reads.js";
+import { TaskBlockedWireSchema } from "./task-blocked.js";
+import { TASK_EXISTING_READ_EXAMPLES, TaskCommentCreateRequestSchema, TaskCommentResolveRequestSchema, TaskCommentWriteReadSchema, TaskCommentsReadSchema, TaskDiffReadSchema, TaskEventsReadSchema, TaskEvidenceListSchema, TaskPeopleReadSchema, TaskPlanReadSchema } from "./task-existing-reads.js";
 import { TASK_SPEC_EXAMPLE, TaskSpecReadSchema } from "./task-spec.js";
 import { TaskListRowStatusSchema, TaskStandingWireSchema, TaskStopReadSchema } from "./task-standing.js";
 import { TASK_TIMELINE_EXAMPLE, TaskTimelineReadSchema } from "./task-timeline.js";
@@ -116,7 +118,8 @@ export const ROUTES = [
     { id: "tasks.list", method: "GET", path: "/v1/dev/tasks", requires: "tasks:read", response: z.object({ tasks: z.array(TaskListRowStatusSchema).optional() }).passthrough() },
     // Lane STOP-SHOW: the task read also names `workflow.stop` and each operation's `stopLimit` (the limit a spending stop stopped the task at, beside the unchanged words); both optional, so a Code without them reads. Code first: an older client ignores them.
     // F2-B: the task read carries `standing` (where the task stands for the person reading it). The answer is read tolerantly: only `standing` is named here, every other member passes through, and a standing that does not read leaves the answer as it is.
-    { id: "tasks.read", method: "GET", path: "/v1/dev/tasks/{taskId}", requires: "tasks:read", response: z.object({ task: TaskStopReadSchema.extend({ standing: TaskStandingWireSchema.optional().catch(undefined) }) }).passthrough() },
+    // Code API 1.29: the task read also names `canRetryFeedback` and `canAnswerQuestions`, whether the person reading may retry the PR feedback and answer the task's questions (each from the function its own route judges with; `false` where the action cannot be taken on the task as it is, and for a script token). Optional and read tolerantly: an older Code serves neither, and a client then offers nothing.
+    { id: "tasks.read", method: "GET", path: "/v1/dev/tasks/{taskId}", requires: "tasks:read", response: z.object({ task: TaskStopReadSchema.extend({ standing: TaskStandingWireSchema.optional().catch(undefined), canRetryFeedback: z.boolean().optional().catch(undefined), canAnswerQuestions: z.boolean().optional().catch(undefined), blocked: TaskBlockedWireSchema.optional().catch(undefined) }) }).passthrough() },
     // RD-2.0: the task page's reads. The six that Code already served now name themselves and carry a tolerant response schema (task-existing-reads.ts); the four new ones (spec, checks, changes, timeline) are listed after the proof index below.
     { id: "tasks.events", method: "GET", path: "/v1/dev/tasks/{taskId}/events", requires: "tasks:read", response: TaskEventsReadSchema, example: { response: TASK_EXISTING_READ_EXAMPLES.events } },
     { id: "tasks.plan", method: "GET", path: "/v1/dev/tasks/{taskId}/plan", requires: "tasks:read", response: TaskPlanReadSchema, example: { response: TASK_EXISTING_READ_EXAMPLES.plan } },
@@ -159,7 +162,10 @@ export const ROUTES = [
     { method: "POST", path: "/v1/dev/tasks/{taskId}/answers", requires: "tasks:act" },
     // #644: a comment, or steering the running step (which the route itself keeps to the task's owner).
     { method: "POST", path: "/v1/dev/tasks/{taskId}/messages", requires: "tasks:act" },
-    { method: "POST", path: "/v1/dev/tasks/{taskId}/comments", requires: "tasks:act" },
+    // Hosted doc comments (Code API 1.27): a comment on a criterion or a line of the requirements, design or plan, on any version; and its resolve (the owner and People members only resolve). Plain text up to 2,000 characters. A comment
+    // from the owner or a People member written while its document waits for approval is sent to Rovara with Request changes; any other (a shared reader's, an earlier version, after approval) is a note, never sent.
+    { id: "tasks.comments.create", method: "POST", path: "/v1/dev/tasks/{taskId}/comments", requires: "tasks:act", request: TaskCommentCreateRequestSchema, response: TaskCommentWriteReadSchema, example: { request: { requestId: "33333333-3333-4333-8333-333333333333", document: "plan", text: "Put the banner above", anchor: "claim:1.1", version: 1 }, response: TASK_EXISTING_READ_EXAMPLES.commentWrite } },
+    { id: "tasks.comments.resolve", method: "POST", path: "/v1/dev/tasks/{taskId}/comments/{commentId}/resolve", requires: "tasks:act", request: TaskCommentResolveRequestSchema, response: TaskCommentWriteReadSchema, example: { request: { resolved: true }, response: TASK_EXISTING_READ_EXAMPLES.commentWrite } },
     // Tasks: share (spec 067 readers, and the Slack share).
     { method: "POST", path: "/v1/dev/tasks/{taskId}/share", requires: "tasks:share" },
     { method: "GET", path: "/v1/dev/tasks/{taskId}/readers", requires: "tasks:share" },
@@ -250,7 +256,8 @@ export const ROUTES = [
     { method: "POST", path: "/v1/dev/company/github/connect", requires: "full" },
     { method: "POST", path: "/v1/dev/company/github/claim", requires: "full" },
     { method: "POST", path: "/v1/dev/company/github/choose", requires: "full" },
-    { method: "GET", path: "/v1/dev/company/github", requires: "full" },
+    // Code API 1.32: the three connected-app status reads (GitHub, Slack, Linear) also name `reapprove`, `missing` and `reapproveUrl` whenever the app lacks a permission Rovara needs (GitHub always with `reapproveUrl`), and GitHub gives installation ids and operator records to an owner or admin only. All optional and read tolerantly: an older Code serves none of them.
+    { id: "company.github.read", method: "GET", path: "/v1/dev/company/github", requires: "full", response: CompanyGithubReadSchema, errors: [{ code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { response: COMPANY_GITHUB_EXAMPLE } },
     // Guided onboarding PR 3: disconnect one installation (live owner, refused while the company's projects use it).
     { method: "DELETE", path: "/v1/dev/company/github/{installationId}", requires: "full" },
     // L4-GH: a person links their own GitHub account to themselves (the web app only; Code checks the live membership and the GitHub user authorization itself).
@@ -262,7 +269,7 @@ export const ROUTES = [
     { method: "POST", path: "/v1/dev/company/slack/install", requires: "full" },
     { method: "POST", path: "/v1/dev/company/slack/install/complete", requires: "full" },
     { method: "POST", path: "/v1/dev/company/slack/disconnect", requires: "full" },
-    { method: "GET", path: "/v1/dev/company/slack", requires: "full" },
+    { id: "company.slack.read", method: "GET", path: "/v1/dev/company/slack", requires: "full", response: CompanySlackReadSchema, errors: [{ code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { response: COMPANY_SLACK_EXAMPLE } },
     // Guided onboarding PR 5: a project's Slack channel (live owner/admin or the project's admin to link, unlink and pick; any member to read).
     { id: "slack.channels.list", method: "GET", path: "/v1/dev/company/slack/channels", requires: "full", response: SlackChannelPickerViewSchema, errors: [{ code: "NOT_FOUND", status: 404 }, { code: "SLACK_NOT_CONNECTED", status: 409 }], example: { response: SLACK_CHANNEL_PICKER_EXAMPLE } },
     { id: "slack.channel.read", method: "GET", path: "/v1/dev/company/slack/projects/{project}/channel", requires: "full", response: SlackProjectChannelViewSchema, errors: [{ code: "NOT_FOUND", status: 404 }], example: { response: SLACK_PROJECT_CHANNEL_EXAMPLE } },
@@ -275,7 +282,7 @@ export const ROUTES = [
     // (owner/admin or the project's admin).
     { method: "POST", path: "/v1/dev/company/linear/connect", requires: "full" },
     { method: "POST", path: "/v1/dev/company/linear/complete", requires: "full" },
-    { method: "GET", path: "/v1/dev/company/linear", requires: "full" },
+    { id: "company.linear.read", method: "GET", path: "/v1/dev/company/linear", requires: "full", response: CompanyLinearReadSchema, errors: [{ code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { response: COMPANY_LINEAR_EXAMPLE } },
     { method: "DELETE", path: "/v1/dev/company/linear", requires: "full" },
     { method: "GET", path: "/v1/dev/company/linear/projects/{project}", requires: "full" },
     { method: "PUT", path: "/v1/dev/company/linear/projects/{project}", requires: "full" },
@@ -287,9 +294,26 @@ export const ROUTES = [
     { method: "POST", path: "/v1/dev/me/tracker-accounts/linear/link/claim", requires: "full" },
     { method: "GET", path: "/v1/dev/company/linear/people", requires: "full" },
     { method: "DELETE", path: "/v1/dev/company/linear/people/{personId}", requires: "full" },
+    // Code API 1.31, Slack account linking (aws/slack-person-link-routes.ts): a person links their own Slack account in the web app (the app confirms the code Slack sent them), sees and unlinks it; a company owner or admin lists who linked and removes
+    // one person's links. The web app only. A refusal of the pending-code routes is an ANSWER `{ error }` (expired_or_used, wrong_company, no_company, linked_to_other, already_yours, already_have_other, workspace_removed, not_set_up), not an error.
+    { method: "GET", path: "/v1/dev/me/slack-links", requires: "full", webAppOnly: true },
+    { method: "GET", path: "/v1/dev/me/slack-links/pending/{token}", requires: "full", webAppOnly: true },
+    { method: "POST", path: "/v1/dev/me/slack-links/pending/{token}/confirm", requires: "full", webAppOnly: true },
+    { method: "DELETE", path: "/v1/dev/me/slack-links/{teamId}/{linkId}", requires: "full", webAppOnly: true },
+    { method: "GET", path: "/v1/dev/company/slack/people", requires: "full", webAppOnly: true },
+    { method: "DELETE", path: "/v1/dev/company/slack/people/{personId}", requires: "full", webAppOnly: true },
+    // Code API 1.31, the People confirmation in the web app (aws/people-confirm-app-routes.ts): `{token}` is `<taskId>.<requestId>`; the page is the app's, `/app/people/confirm/{token}`. GET answers { status: "pending" | "complete", effect?, expiresAt? }, POST { status: "COMMITTED" | "PENDING" }; a refusal is an error as the old page's: 404 NOT_FOUND, 409 IDEMPOTENCY_CONFLICT, 503 RUNTIME_UNAVAILABLE.
+    { method: "GET", path: "/v1/dev/me/people-confirm/{token}", requires: "full", webAppOnly: true },
+    { method: "POST", path: "/v1/dev/me/people-confirm/{token}", requires: "full", webAppOnly: true },
     // Guided onboarding PR 14 (DEC 254n item 1): the company's own engine model (read: any member; change: live owner/admin, checked against the gateway's live list for the company).
     { method: "GET", path: "/v1/dev/company/engine-model", requires: "full" },
     { method: "PUT", path: "/v1/dev/company/engine-model", requires: "full" },
+    // Model system slice 3: the company record's read and Preview (any member; neither writes) and Save (owner or admin; an accept of an unrated blocker needs an owner; the draft is a merge), on the dev/company family. Full access only; carries only `requires`, so it rides along unversioned.
+    { method: "GET", path: "/v1/dev/company/model-policy", requires: "full" },
+    { method: "GET", path: "/v1/dev/company/model-policy/preview", requires: "full" },
+    { method: "PUT", path: "/v1/dev/company/model-policy", requires: "full" },
+    // Model system slice 6 (MODEL-SYSTEM-FINAL-DESIGN 4.3): "Test this model" on the company's own key: a live owner or admin previews the cost, then confirms it once (aws/company-test-model-routes.ts). Full access only; carries only `requires`.
+    { method: "POST", path: "/v1/dev/company/test-model", requires: "full" },
     // DEC 254zzz63: the company's own lessons learning model (read: any member; change: live owner/admin, a Claude model the gateway offers the company now).
     { method: "GET", path: "/v1/dev/company/learning-model", requires: "full" },
     { method: "PUT", path: "/v1/dev/company/learning-model", requires: "full" },
@@ -327,6 +351,9 @@ export const ROUTES = [
     // The in-app inbox (web task channel C7): the person's own attention rows and marking them read; each row is checked against the person's session access again before it is shown.
     { method: "GET", path: "/v1/app/inbox", requires: "tasks:read" },
     { method: "POST", path: "/v1/app/inbox/read", requires: "tasks:read" },
+    // Dismiss or snooze the person's own items and bring them back (never changes the task); a full sign-in only, like the project notices below.
+    { method: "POST", path: "/v1/app/inbox/hide", requires: "full" },
+    { method: "POST", path: "/v1/app/inbox/unhide", requires: "full" },
     // The signed link of an attention email stops those emails for the signed-in person it names (it changes their own notification setting, not a task read): full access only.
     { method: "POST", path: "/v1/app/notify/unsubscribe", requires: "full" },
     { method: "GET", path: "/v1/app/inbox/project-notices", requires: "full" },
@@ -453,17 +480,24 @@ export const ROUTES = [
     { method: "POST", path: "/v1/app/tasks/{taskId}/review-findings", requires: "full" },
     // DEC 254zzz94: the Merge button on a finished task (core-host/hosted-merge-routes.ts). Reading whether it would merge is a task read; the press is full access only, then the web app's own client
     // (DEC 254zzz91), the task owner / co-owner / project admin / company admin rule, Rovara's checks and GitHub's mergeable state. Additive: no existing row changed.
+    // SOLO-OWNER-MERGE (no version bump, as the merge read's `draft` before it: the row carries no schema, so the contract digest is unchanged): the merge read also names the optional `approval` ("sole_owner") and `approvalNote` (Code's own sentence) when it is ready only because the company's one person, its owner, needs no second approval; the audit list gains `task.merge_approval_waived`. Both optional: an older client ignores them.
+    // G1205-242 (version 1.38): when the merge waits for another approver, the merge read also names the optional `approvers` ([{ name, role }]: the display names and roles of the company's owners, admins and the project's
+    // administrators who can approve, the task's requester left out). Additive and optional (an older client ignores it); the row carries no schema, so the contract digest is unchanged.
     { method: "GET", path: "/v1/app/tasks/{taskId}/merge", requires: "tasks:read" },
     { method: "POST", path: "/v1/app/tasks/{taskId}/merge", requires: "full" },
     // PR-SYNC-2: "Update now" beside the pull request's status line: asks Rovara to bring the branch up to date at once (the website's own client, the same who-may-merge rule as the press, at any autonomy). Carries only `requires`, so it rides
     // along unversioned like the press row (the GET merge answer also gains an optional `branch` member, read tolerantly): no new schema, no version bump.
     { method: "POST", path: "/v1/app/tasks/{taskId}/merge/update", requires: "full" },
+    // G1204-168: "Mark ready for review" beside a draft pull request's reason: takes the named draft pull requests out of draft (the website's own client, the same who-may-merge rule as the press, at any autonomy); it never merges. The
+    // GET merge answer also gains an optional `draft` member (why each draft is a draft and whether the press is offered), read tolerantly. Carries only `requires`: no schema, no version bump.
+    { method: "POST", path: "/v1/app/tasks/{taskId}/merge/ready", requires: "full" },
     // RD-2d: the file behind a link of the checks read (core-host/task-evidence-file-routes.ts): one stored file of the task's CURRENT evidence pack (command output as text/plain, a screenshot as image/jpeg), served after the
     // task read's own rule; anyone who may not read the task, and any digest the pack does not name, reads exactly as a missing task. Carries only `requires`, so it rides along unversioned (no schema, no new code).
     { method: "GET", path: "/v1/app/tasks/{taskId}/evidence/{sha}", requires: "tasks:read" },
     // Script tokens are long-lived credentials, and a person erase deletes a removed person's records: full access only (and a live owner or admin to make a token or erase).
     // #1175: the company's per-step agent model choice (core-host/agent-model-routes.ts): full access only, then the core reads the live role (any member reads,
     // an owner or admin changes). Without these rows the broker answered 404 before auth, and Cloud's "AI and spending" step could never finish.
+    // Code API 1.31: the answer (and the engine and learning model reads) also name `displayName` for every model, the name people read beside the id (optional, read tolerantly; the id stays the key).
     { method: "GET", path: "/v1/app/agent-models", requires: "full" },
     { method: "POST", path: "/v1/app/agent-models", requires: "full" },
     { method: "GET", path: "/v1/app/script-tokens", requires: "full" },

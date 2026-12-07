@@ -7,7 +7,7 @@ import { stopRecordOf } from "./stop-record.js";
 import { designReviewActive, designReviewAwaitsDesign, rearmedDesignReview, workflowIsDesignReviewing } from "./design-review-state.js";
 import { redactText } from "./redaction.js";
 import { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_ACTION_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_SEND_BACK_LIMIT, WorkflowDecisionRecordSchema } from "./task-workflow.js";
-import { rovaraWords, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WORKFLOW_METADATA_BUDGET_BYTES, workflowMetadataBytes, openSecondReviewFindings, ActorIdSchema, isAutoPublishFailedReason, isStepNotRunReason, CandidateRepositorySchema, CandidateManifestSchema, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowPullRequestSchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, FeedbackIdSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowArtifactSchema, WorkflowDecisionSchema, WorkflowCheckProposalSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowSnapshotShapeSchema, WorkflowAnswerSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, workflowIsReviewOnly, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, WorkflowReviewReportSchema, reviewCleared, PROGRAM_ROUNDS_MAX, WorkflowPullRequestUpdateFailureSchema, WorkflowFeedbackReviewSchema, ReviewedWorkflowFeedbackSchema, findingBlocks, findingAccepted, blockingFindings, workflowFindingFingerprint, WORKFLOW_ACCEPTED_FINDINGS_MAX } from "./task-workflow.js";
+import { rovaraWords, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WORKFLOW_METADATA_BUDGET_BYTES, workflowMetadataBytes, openSecondReviewFindings, ActorIdSchema, isAutoPublishFailedReason, isStepNotRunReason, CandidateRepositorySchema, CandidateManifestSchema, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowPullRequestSchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, FeedbackIdSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowArtifactSchema, WorkflowDecisionSchema, WorkflowCheckProposalSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowSnapshotShapeSchema, WorkflowAnswerSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, workflowIsReviewOnly, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, WorkflowReviewReportSchema, reviewCleared, PROGRAM_ROUNDS_MAX, WorkflowPullRequestUpdateFailureSchema, WorkflowFeedbackReviewSchema, ReviewedWorkflowFeedbackSchema, reviewFindingBlocks, findingAccepted, blockingFindings, workflowFindingFingerprint, WORKFLOW_ACCEPTED_FINDINGS_MAX } from "./task-workflow.js";
 import { isRunLimitBlockReason } from "./run-estimate.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -249,7 +249,7 @@ export function workflowReviewRetryOffered(workflow) {
         return false;
     const digest = workflow.candidate?.digest;
     const results = workflow.verification?.results ?? [];
-    return digest !== undefined && workflow.verification?.candidateDigest === digest && (results.length > 0 || workflow.verification.reviewOnly === true) && results.every((result) => result.status === "PASS");
+    return digest !== undefined && workflow.verification?.candidateDigest === digest && (results.length > 0 || workflow.verification.reviewOnly === true) && results.every(workflowCheckResultCleared);
 }
 /** Whether a review of the current code saw only part of the change: its diff was too large to show in full. */
 export function workflowReviewsSawPartialDiff(workflow) {
@@ -356,6 +356,19 @@ export const AppNoteSchema = z.object({
     settledAt: z.string().datetime().optional(),
     /** Set when the message was also given live to a running step's session (live steer): the next step shows it as already given, not as a fresh message. */
     liveDeliveredAt: z.string().datetime().optional(),
+    /** Where the person sent it from: the website, a Slack thread or a Linear issue. Absent on a note from before channels (the website's). */
+    channel: z.enum(["web", "slack", "linear"]).optional(),
+    /** The chat's or tracker's own name for the message (a Slack timestamp, a Linear activity id): where the "Seen" receipt is posted. Never shown to a model. */
+    replyRef: z.string().min(1).max(200).optional(),
+    /** When Rovara read it: set when it was given live to the running step, or when the next step's prompt took it. */
+    seenAt: z.string().datetime().optional(),
+    /**
+     * A live delivery in flight: the time the sender claimed the message for the running step. While it is held (and younger than `LIVE_CLAIM_TTL_MS`), no step's prompt takes the message (or any later one): it is the running
+     * step's, or, when the delivery is not taken, the next step's. Removed when the delivery ends.
+     */
+    liveClaim: z.string().datetime().optional(),
+    /** When a step started without it because its prompt already held all the messages it can: it waits for the next step, and the person is told so. */
+    waitingSince: z.string().datetime().optional(),
 }).strict();
 /** What a task keeps as input for its next step: a Slack thread reply (`source` absent or `"slack"`) or a message from a session; both count toward `WORKFLOW_THREAD_NOTES_MAX`. */
 export const WorkflowThreadNoteSchema = z.union([SlackNoteSchema, AppNoteSchema]);
@@ -748,7 +761,7 @@ export function recordWorkflowVerification(currentInput, input) {
     const reviewBase = current.reviewBase ?? (candidate.repositories.every((repository) => repository.baseCommitSha !== undefined)
         ? candidate.repositories.map((repository) => ({ repositoryId: repository.repositoryId, baseCommitSha: repository.baseCommitSha }))
         : undefined);
-    const passed = checks.data.results.every((result) => result.status === "PASS");
+    const passed = checks.data.results.every(workflowCheckResultCleared);
     const e2eRequired = current.e2e?.required === true;
     const e2eQualification = input.e2eQualification === undefined ? undefined : E2EQualifiedRoundSchema.parse(input.e2eQualification);
     const e2eQualified = !e2eRequired || e2eQualification !== undefined && e2eQualification.candidateDigest === candidate.digest
@@ -2179,7 +2192,7 @@ export function workflowSendBackOffered(workflow) {
         if (workflow.blockReason === SECOND_REVIEW_BLOCK_REASON)
             return current !== undefined;
         return current !== undefined && workflow.reviews?.some((review) => review.candidateDigest === current
-            && review.findings?.some((finding) => findingBlocks(finding, review.role)
+            && review.findings?.some((finding) => reviewFindingBlocks(finding, review)
                 && !findingAccepted(finding, review.role, review.candidateDigest, workflow.acceptedFindings))) === true;
     }
     if (workflow.stage === "VERIFY") {
@@ -2208,7 +2221,7 @@ export function workflowSendBackOffered(workflow) {
         if (workflowIsReviewOnly(workflow.checkPolicy))
             return rovaraWords(workflow.blockReason) !== WORKFLOW_HISTORY_REWRITTEN_MESSAGE;
         const failedOrdinaryCheck = current !== undefined && workflow.verification?.candidateDigest === current
-            && workflow.verification.results?.some((result) => result.status === "FAILED" && !workflowCheckResultBroken(result)) === true;
+            && workflow.verification.results?.some((result) => result.status === "FAILED" && !workflowCheckResultBroken(result) && result.alreadyFailing !== true) === true;
         const failure = workflow.e2e?.failedRound;
         const failedCurrentE2ERound = workflow.e2e?.required === true && current !== undefined && failure?.status === "FAILED"
             && failure.candidateDigest === current && failure.roundId === workflow.e2e.currentRoundId
@@ -2501,7 +2514,7 @@ export function sendBackProblems(workflow, describeApplicationCode) {
     // SR-1: the second review's blocking findings the owner has not accepted, as code review problems marked as the second review's.
     const secondFindings = openSecondReviewFindings(workflow).map((finding) => { const problem = workflowFindingProblem("CRITIC", finding); return { ...problem, text: `second review: ${problem.text}` }; });
     const checks = [...(workflow.checkPolicy?.required ?? []), ...(workflow.checkPolicy?.proposed ?? []), ...(workflow.checkPolicy?.optional ?? [])];
-    const failed = workflow.verification?.candidateDigest !== current ? [] : workflow.verification.results.filter((result) => result.status === "FAILED" && !workflowCheckResultBroken(result))
+    const failed = workflow.verification?.candidateDigest !== current ? [] : workflow.verification.results.filter((result) => result.status === "FAILED" && !workflowCheckResultBroken(result) && result.alreadyFailing !== true)
         .map((result) => ({ source: "check", text: `${checks.find((check) => check.id === result.checkId)?.label ?? result.checkId} failed` }));
     const failure = workflow.e2e?.failedRound;
     const failedE2E = workflow.e2e?.required === true && failure?.status === "FAILED" && failure.candidateDigest === current
@@ -2834,4 +2847,4 @@ export function decideWorkflow(currentInput, requestInput, actor, options) {
     });
 }
 export { workflowCheckCommandText } from "./workflow-check-input.js";
-export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, findingBlocks, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, findingAccepted, blockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
+export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_NOT_PASSED_PRIOR_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, findingBlocks, reviewFindingBlocks, reviewNoteFindings, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, findingAccepted, blockingFindings, ungatedBlockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";

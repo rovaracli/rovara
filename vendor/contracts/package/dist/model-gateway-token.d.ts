@@ -127,12 +127,12 @@ export declare const TaskTokenClaimsSchema: z.ZodObject<{
         event: "event";
         schedule: "schedule";
         chain: "chain";
-        tracker: "tracker";
-        nightly: "nightly";
         cli: "cli";
         github_issue: "github_issue";
+        tracker: "tracker";
         offer: "offer";
         app: "app";
+        nightly: "nightly";
         test_run: "test_run";
         automatic: "automatic";
     }>>;

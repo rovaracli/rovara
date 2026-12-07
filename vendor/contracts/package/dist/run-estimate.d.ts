@@ -1,9 +1,5 @@
 import { z } from "zod";
-/** A run's limit is its estimate's high end times this. */
-export declare const RUN_LIMIT_MULTIPLIER = 2;
-/** The least a task's limit is, in dollars, whatever its estimate says: a tiny estimate never leaves a task a limit it cannot finish a retry under. */
-export declare const TASK_LIMIT_FLOOR_USD = 1;
-/** The most a single run may be limited to, whoever approves it. */
+/** The most a single run may be limited to, whoever approves it. (The limit itself is the task ceiling, `task-ceiling.ts`; it is no longer derived from the estimate.) */
 export declare const MAX_RUN_LIMIT_USD = 1000;
 export interface RunEstimateRange {
     lowUsd: number;
@@ -92,11 +88,6 @@ export declare const runLimitBlockText: (runLimitUsd: number, needs: "maintainer
  * request, which resumes nothing. The broker makes it, and the task view looks for the open one by it.
  */
 export declare const planRunLimitSubject: (taskId: string) => string;
-/** The limit on a workflow task's planning phase, before a plan is approved. */
-export declare const DEFAULT_PLANNING_LIMIT_USD: {
-    readonly QUICK: 2;
-    readonly FULL: 6;
-};
 /** Estimates come from the last `ESTIMATE_HISTORY_SIZE` runs once there are `ESTIMATE_MIN_SAMPLES` of them. */
 export declare const ESTIMATE_HISTORY_SIZE = 20;
 export declare const ESTIMATE_MIN_SAMPLES = 5;

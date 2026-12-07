@@ -5,10 +5,10 @@ export declare const IntakeChannelSchema: z.ZodEnum<{
     jira: "jira";
     linear: "linear";
     session: "session";
-    tracker: "tracker";
     web: "web";
     cli: "cli";
     github_issue: "github_issue";
+    tracker: "tracker";
     offer: "offer";
 }>;
 export type IntakeChannel = z.infer<typeof IntakeChannelSchema>;
@@ -43,10 +43,10 @@ export declare const IntakeItemSchema: z.ZodObject<{
         jira: "jira";
         linear: "linear";
         session: "session";
-        tracker: "tracker";
         web: "web";
         cli: "cli";
         github_issue: "github_issue";
+        tracker: "tracker";
         offer: "offer";
     }>;
     externalRef: z.ZodOptional<z.ZodObject<{
@@ -96,8 +96,8 @@ export declare function intakePollSettingsOf(settings: IntakePollSettings | unde
 export declare const IntakeChannelRefSchema: z.ZodObject<{
     channel: z.ZodEnum<{
         jira: "jira";
-        tracker: "tracker";
         github_issue: "github_issue";
+        tracker: "tracker";
     }>;
     system: z.ZodOptional<z.ZodString>;
     connection: z.ZodOptional<z.ZodString>;
@@ -137,8 +137,8 @@ export declare const IntakeWaitingItemSchema: z.ZodObject<{
     itemId: z.ZodString;
     channel: z.ZodEnum<{
         jira: "jira";
-        tracker: "tracker";
         github_issue: "github_issue";
+        tracker: "tracker";
     }>;
     system: z.ZodString;
     id: z.ZodString;
@@ -180,8 +180,8 @@ export declare const IntakeSourceViewSchema: z.ZodObject<{
     ref: z.ZodObject<{
         channel: z.ZodEnum<{
             jira: "jira";
-            tracker: "tracker";
             github_issue: "github_issue";
+            tracker: "tracker";
         }>;
         system: z.ZodOptional<z.ZodString>;
         connection: z.ZodOptional<z.ZodString>;
@@ -206,8 +206,8 @@ export declare const IntakeWaitingListSchema: z.ZodObject<{
         itemId: z.ZodString;
         channel: z.ZodEnum<{
             jira: "jira";
-            tracker: "tracker";
             github_issue: "github_issue";
+            tracker: "tracker";
         }>;
         system: z.ZodString;
         id: z.ZodString;
@@ -240,8 +240,8 @@ export declare const IntakeWaitingListSchema: z.ZodObject<{
         ref: z.ZodObject<{
             channel: z.ZodEnum<{
                 jira: "jira";
-                tracker: "tracker";
                 github_issue: "github_issue";
+                tracker: "tracker";
             }>;
             system: z.ZodOptional<z.ZodString>;
             connection: z.ZodOptional<z.ZodString>;

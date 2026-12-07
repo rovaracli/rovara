@@ -100,12 +100,14 @@ export const limitStopWords = (stop: LimitStop): string => {
  return `${lead} ${spent}${stop.made ? "" : " and stopped before making any changes"}.`;
 };
 export const RAISE_LIMIT_WORDS = "A project admin, or a company owner or admin, can raise the limit in ";
+/** What a task that ended at its own limit says to do (Code PR 1923): nothing can raise that task's limit any more, so a new task starts; the limit new tasks start with is in the project's Settings. */
+export const LIMIT_ENDED_WORDS = "Start a new task to go on. A project admin, or a company owner or admin, can change the limit new tasks start with in ";
 
 function LimitStopNotice({ stop }: { stop: LimitStop }) {
  const close = useTaskCloseEntry(), navigate = useNavigate();
  return <Alert color="orange" role="status" title="This task stopped" data-testid="task-ended-notice" my="xs">
   <Text size="sm" data-testid="task-limit-reason">{limitStopWords(stop)}</Text>
-  <Text size="sm" mt={4}>{RAISE_LIMIT_WORDS}{stop.project === undefined ? "Settings" : <Link to={paths.project(stop.project) + "?tab=settings"}>Settings</Link>}.</Text>
+  <Text size="sm" mt={4}>{LIMIT_ENDED_WORDS}{stop.project === undefined ? "Settings" : <Link to={paths.project(stop.project) + "?tab=settings"}>Settings</Link>}.</Text>
   <Group mt="xs" gap="xs">
    <Button variant="primary" onClick={() => { void navigate(paths.newSession(stop.project === undefined ? {} : { project: stop.project })); }}>Start again</Button>
    {close !== undefined && <Button variant="secondary" disabled={close.disabled} {...(close.disabled && close.why !== undefined ? { lockedReason: close.why } : {})} onClick={close.onSelect}>Close task</Button>}

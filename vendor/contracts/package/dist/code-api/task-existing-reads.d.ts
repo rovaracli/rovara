@@ -67,6 +67,30 @@ export declare const TaskPlanReadSchema: z.ZodObject<{
             noChangeNeeded: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             scenarioProves: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>>>;
             setupChanges: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
+            design: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                approach: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                changes: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    area: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    why: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+                interfaces: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    what: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+                alternatives: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    option: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+                risks: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    risk: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    mitigation: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+                covers: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    requirementId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    how: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+            }, z.core.$loose>>>;
         }, z.core.$loose>>;
         summary: z.ZodOptional<z.ZodObject<{
             scenarios: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
@@ -108,9 +132,54 @@ export declare const TaskCommentsReadSchema: z.ZodObject<{
         resolved: z.ZodOptional<z.ZodBoolean>;
         anchor: z.ZodOptional<z.ZodString>;
         replyTo: z.ZodOptional<z.ZodString>;
+        version: z.ZodOptional<z.ZodNumber>;
+        kind: z.ZodOptional<z.ZodString>;
+        handled: z.ZodOptional<z.ZodObject<{
+            outcome: z.ZodOptional<z.ZodString>;
+            reason: z.ZodOptional<z.ZodString>;
+            version: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$loose>>;
     }, z.core.$loose>>>;
 }, z.core.$loose>;
 export type TaskCommentsRead = z.infer<typeof TaskCommentsReadSchema>;
+/** `POST /v1/dev/tasks/{taskId}/comments` (Code API 1.27): `anchor` is `claim:<id>`, `decision:<id>`, `check:<id>` or absent (the whole document); `replyTo` a comment this one answers; `version` the document version (default: the latest). Strict. */
+export declare const TaskCommentCreateRequestSchema: z.ZodObject<{
+    requestId: z.ZodString;
+    document: z.ZodEnum<{
+        plan: "plan";
+        design: "design";
+        requirements: "requirements";
+    }>;
+    text: z.ZodString;
+    anchor: z.ZodOptional<z.ZodString>;
+    replyTo: z.ZodOptional<z.ZodString>;
+    version: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+/** `POST /v1/dev/tasks/{taskId}/comments/{commentId}/resolve` (Code API 1.27): `resolved: false` opens the comment again. Strict. */
+export declare const TaskCommentResolveRequestSchema: z.ZodObject<{
+    requestId: z.ZodOptional<z.ZodString>;
+    resolved: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+/** `POST /v1/dev/tasks/{taskId}/comments` and `POST .../comments/{commentId}/resolve` (Code API 1.27): the comment as the list shows it. */
+export declare const TaskCommentWriteReadSchema: z.ZodObject<{
+    comment: z.ZodOptional<z.ZodObject<{
+        commentId: z.ZodOptional<z.ZodString>;
+        document: z.ZodOptional<z.ZodString>;
+        text: z.ZodOptional<z.ZodString>;
+        at: z.ZodOptional<z.ZodString>;
+        resolved: z.ZodOptional<z.ZodBoolean>;
+        anchor: z.ZodOptional<z.ZodString>;
+        replyTo: z.ZodOptional<z.ZodString>;
+        version: z.ZodOptional<z.ZodNumber>;
+        kind: z.ZodOptional<z.ZodString>;
+        handled: z.ZodOptional<z.ZodObject<{
+            outcome: z.ZodOptional<z.ZodString>;
+            reason: z.ZodOptional<z.ZodString>;
+            version: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$loose>>;
+    }, z.core.$loose>>;
+}, z.core.$loose>;
+export type TaskCommentWriteRead = z.infer<typeof TaskCommentWriteReadSchema>;
 /** `GET /v1/dev/tasks/{taskId}/diff?repository&number&page`: one page of the files of a pull request the workflow recorded. A file's `patch` is cut at 30,000 characters and absent for a binary file. */
 export declare const TaskDiffReadSchema: z.ZodObject<{
     repository: z.ZodOptional<z.ZodString>;
@@ -140,6 +209,7 @@ export declare const TaskPeopleReadSchema: z.ZodObject<{
         }, z.core.$loose>>>;
         canManage: z.ZodOptional<z.ZodBoolean>;
         canTakeOwnership: z.ZodOptional<z.ZodBoolean>;
+        changesAvailable: z.ZodOptional<z.ZodBoolean>;
         addPeopleUrl: z.ZodOptional<z.ZodString>;
     }, z.core.$loose>>;
 }, z.core.$loose>;
@@ -164,6 +234,16 @@ export declare const TaskEvidenceListSchema: z.ZodObject<{
         cause: z.ZodOptional<z.ZodString>;
     }, z.core.$loose>>>;
     failuresNotListed: z.ZodOptional<z.ZodNumber>;
+    requirements: z.ZodOptional<z.ZodObject<{
+        total: z.ZodOptional<z.ZodNumber>;
+        proven: z.ZodOptional<z.ZodNumber>;
+        results: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            result: z.ZodOptional<z.ZodString>;
+            basis: z.ZodOptional<z.ZodString>;
+            reason: z.ZodOptional<z.ZodString>;
+        }, z.core.$loose>>>;
+    }, z.core.$loose>>;
 }, z.core.$loose>;
 export type TaskEvidenceList = z.infer<typeof TaskEvidenceListSchema>;
 /** One request-free example answer of each (the rows' `example.response`; they parse with the schemas above). */
@@ -244,6 +324,18 @@ export declare const TASK_EXISTING_READ_EXAMPLES: {
             readonly text: "Approved: Looks right.";
         }];
     };
+    readonly commentWrite: {
+        readonly comment: {
+            readonly commentId: "22222222-2222-4222-8222-222222222222";
+            readonly document: "plan";
+            readonly text: "Put the banner above";
+            readonly at: "2026-11-15T10:05:00.000Z";
+            readonly resolved: false;
+            readonly anchor: "claim:1.1";
+            readonly version: 1;
+            readonly kind: "review";
+        };
+    };
     readonly comments: {
         readonly comments: readonly [{
             readonly commentId: "22222222-2222-4222-8222-222222222222";
@@ -257,6 +349,8 @@ export declare const TASK_EXISTING_READ_EXAMPLES: {
             readonly rev: 1;
             readonly resolved: false;
             readonly anchor: "claim:1.1";
+            readonly version: 1;
+            readonly kind: "review";
         }];
     };
     readonly diff: {

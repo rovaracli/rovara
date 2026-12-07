@@ -1,5 +1,6 @@
 // Company Spending uses the gateway's enforced month, with the existing read-only meter permission.
 // The company and role come only from Code's fresh access check; browser selectors are refused.
+import { monthlyForecast } from "@agentx/contracts";
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
 import { ensureCompanySettings } from "./company-store.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -22,6 +23,8 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
   if (totals === undefined) return { status: 200, body: { month, empty: true } };
   if (![totals.spentMicros, totals.reservedMicros, totals.committed].every(whole) || (totals.provisionalMicros !== undefined && !whole(totals.provisionalMicros))) return unavailable();
   const limit = settings.settings.budgets.companyMonthlyUsdMicros;
+  // The forecast, from the same read: the rule is Code's (monthly-limit-alerts.ts). The 80% and 100% alerts are not sent from here: Code has not shipped their trigger (the company notice kind), see docs/company-and-projects.md.
+  const forecast = monthlyForecast({ spentMicros: totals.spentMicros, now: context.now(), ...(limit === null ? {} : { limitMicros: limit }) });
   // Meter-to-display mapping (dynamo-meter #close): spent includes estimatedMicros
   // settlements; estimatedMicros is a subset, not an extra charge or a confirmed total.
   // Provisional cut-offs remain in reservedMicros, not spentMicros. "Not yet confirmed"
@@ -31,6 +34,11 @@ async function spending(context: RouteContext): Promise<RouteAnswer> {
    month, spentThisMonthUsd: totals.spentMicros / 1_000_000, heldUsd: totals.reservedMicros / 1_000_000,
    ...(limit === null ? {} : { limitUsd: limit / 1_000_000, remainingUsd: (limit - totals.committed) / 1_000_000 }),
    ...(totals.provisionalMicros === undefined ? {} : { provisionalMicros: totals.provisionalMicros }),
+   // Where the month is heading at this pace (decision 6): the page shows the projected total and, when the limit would be reached first, the day. `runsOutOn` is the field the page already reads.
+   ...(forecast === undefined ? {} : {
+    monthlyForecast: { projectedUsd: forecast.projectedMicros / 1_000_000, dailyRateUsd: forecast.dailyRateMicros / 1_000_000, daysLeft: forecast.daysLeft, ...(forecast.runsOutOn === undefined ? {} : { runsOutOn: forecast.runsOutOn }) },
+    ...(forecast.runsOutOn === undefined ? {} : { runsOutOn: forecast.runsOutOn }),
+   }),
   } };
  } catch { return unavailable(); }
 }

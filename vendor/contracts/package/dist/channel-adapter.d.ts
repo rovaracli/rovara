@@ -2267,7 +2267,10 @@ export declare function developerChannelLinkKey(developerId: string, actor: z.in
 export declare function orgChannelLinkKey(orgId: OrgId, actor: z.infer<typeof ActorRefSchema>): OrgKey;
 export declare function orgDeveloperChannelLinkKey(orgId: OrgId, developerId: string, actor: z.infer<typeof ActorRefSchema>): OrgKey;
 export declare function orgChannelLinkCodeKey(orgId: OrgId, codeHash: string): OrgKey;
-/** FR-031: a channel user ID as the confirmation shows it, such as `+91 ••• 4821`. */
+/**
+ * FR-031: a channel user ID as the confirmation shows it, such as `+91 ••• 4821`. At least three characters are always hidden: an ID too short for the first three AND the last four to leave
+ * three hidden shows only its last four (a 7-character Slack ID was shown whole: `U01 ••• 2345`), and one of six or fewer shows nothing.
+ */
 export declare function maskChannelUserId(userId: string): string;
 /** `POST /v1/channels/{channel}/conversation-state`, signed as the other routes: the conversation to read. */
 export declare const ConversationStateRequestSchema: z.ZodObject<{

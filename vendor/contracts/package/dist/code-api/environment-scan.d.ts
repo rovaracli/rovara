@@ -15,8 +15,8 @@ export declare const ScanVersionSchema: z.ZodObject<{
     folder: z.ZodString;
     source: z.ZodObject<{
         kind: z.ZodCatch<z.ZodEnum<{
-            scan: "scan";
             ci: "ci";
+            scan: "scan";
         }>>;
         detector: z.ZodOptional<z.ZodString>;
         file: z.ZodOptional<z.ZodString>;
@@ -130,8 +130,8 @@ export declare const ScanRepoSchema: z.ZodObject<{
         folder: z.ZodString;
         source: z.ZodObject<{
             kind: z.ZodCatch<z.ZodEnum<{
-                scan: "scan";
                 ci: "ci";
+                scan: "scan";
             }>>;
             detector: z.ZodOptional<z.ZodString>;
             file: z.ZodOptional<z.ZodString>;

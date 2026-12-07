@@ -15,10 +15,17 @@ const ProposedChecksBlockSchema = z.object({
 }).strict();
 /** A plan document's check: a command, or a built-in file check; either one says which claims it proves and may predict its result on the unchanged code. */
 export const PlanCheckExtras = { proves: ProvesSchema, expectOnBase: WorkflowCheckExpectOnBaseSchema.optional() };
+/** The most checks a plan document's list may hold before it is cut to the cap: a list over `WORKFLOW_PROPOSED_CHECKS_MAX` keeps its first checks (`checksCutFrom`) instead of being lost; a list this long is not read at all. */
+const PLAN_CHECKS_LIST_MAX = 64;
 const ProposedChecksWithProvesBlockSchema = z.object({
-    checks: z.array(z.union([ProposedCheckInputSchema.extend(PlanCheckExtras).strict(), WorkflowBuiltinCheckInputSchema.extend(PlanCheckExtras).strict()])).max(WORKFLOW_PROPOSED_CHECKS_MAX),
+    checks: z.array(z.union([ProposedCheckInputSchema.extend(PlanCheckExtras).strict(), WorkflowBuiltinCheckInputSchema.extend(PlanCheckExtras).strict()])).max(PLAN_CHECKS_LIST_MAX),
     none_reason: z.string().trim().max(300).nullable().optional(),
 }).strict();
+/**
+ * What a planner is told about the number of checks, in every prompt that asks for checks (the plan quality list and the revision): the cap, and that one run of a test suite proves many claims.
+ * Pinned by a test so the number in the sentence is the real cap.
+ */
+export const PROPOSED_CHECKS_LIMIT_ADVICE = `A plan lists at most ${String(WORKFLOW_PROPOSED_CHECKS_MAX)} checks; more than that are cut. One check that runs a test suite can prove many claims: name every claim it proves in its \`proves\` list, and add claim IDs to an existing check instead of adding another check.`;
 const NOT_CHANGING_REFERENCE = /^nc([1-9][0-9]{0,2})$/;
 /** The 1-based position a `proves` entry `nc<N>` names in a plan's Not changing list; undefined for anything else. */
 export function notChangingReference(id) {
@@ -58,34 +65,10 @@ export function proposedCheckTextIssues(rawChecks) {
     }
     return issues;
 }
-/** The content of the text's last fenced block whose info string is exactly `infoString`; null for an unclosed one. */
-export function lastFencedBlock(text, infoString) {
-    let found;
-    let open;
-    for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-        const trimmed = line.trimEnd();
-        if (open === undefined) {
-            if (trimmed.startsWith("```"))
-                open = { info: trimmed.slice(3).trim(), lines: [] };
-        }
-        else if (trimmed === "```") {
-            if (open.info === infoString)
-                found = open.lines.join("\n");
-            open = undefined;
-        }
-        else {
-            open.lines.push(line);
-        }
-    }
-    if (open?.info === infoString)
-        found = null;
-    return found;
-}
-/** The text with the content of its last fenced block whose info string is `infoString` replaced; unchanged when there is none or it is not closed. */
-export function replaceLastFencedBlock(text, infoString, content) {
+function scanFences(text) {
     const lines = text.replace(/\r\n?/g, "\n").split("\n");
+    const closed = [];
     let open;
-    let found;
     for (const [index, line] of lines.entries()) {
         const trimmed = line.trimEnd();
         if (open === undefined) {
@@ -93,20 +76,87 @@ export function replaceLastFencedBlock(text, infoString, content) {
                 open = { info: trimmed.slice(3).trim(), first: index + 1 };
         }
         else if (trimmed === "```") {
-            if (open.info === infoString)
-                found = { first: open.first, end: index };
+            closed.push({ info: open.info, first: open.first, end: index });
             open = undefined;
         }
     }
+    return { lines, closed, ...(open === undefined ? {} : { unclosedInfo: open.info }) };
+}
+const contentOf = (scan, block) => scan.lines.slice(block.first, block.end).join("\n");
+/** The content of the text's last fenced block whose info string is exactly `infoString`; null for an unclosed one. */
+export function lastFencedBlock(text, infoString) {
+    const scan = scanFences(text);
+    if (scan.unclosedInfo === infoString)
+        return null;
+    const found = scan.closed.findLast((block) => block.info === infoString);
+    return found === undefined ? undefined : contentOf(scan, found);
+}
+/** The text with the content of its last fenced block whose info string is `infoString` replaced; unchanged when there is none or it is not closed. */
+export function replaceLastFencedBlock(text, infoString, content) {
+    const scan = scanFences(text);
+    const found = scan.closed.findLast((block) => block.info === infoString);
     if (found === undefined)
         return text;
-    return [...lines.slice(0, found.first), content, ...lines.slice(found.end)].join("\n");
+    return [...scan.lines.slice(0, found.first), content, ...scan.lines.slice(found.end)].join("\n");
+}
+/**
+ * Which fenced block holds the answer's block named `infoString`. A fence with exactly that info string always wins (the last one, as `lastFencedBlock` says), even an unclosed or broken one.
+ * Only when the answer has no such fence at all, the last block labelled `json` or with no label whose content `accepts` stands in for it: a model that wrote the right JSON under the wrong label is
+ * read, but content that `accepts` refuses (not JSON, or not the document) is never taken.
+ */
+function chosenFence(scan, infoString, accepts) {
+    if (scan.unclosedInfo === infoString)
+        return null;
+    const named = scan.closed.findLast((block) => block.info === infoString);
+    if (named !== undefined)
+        return named;
+    return scan.closed.findLast((block) => (block.info === "" || block.info.toLowerCase() === "json") && accepts(contentOf(scan, block)));
+}
+/** `lastFencedBlock`, with the fallback of `chosenFence` when the answer has no block with that info string. */
+export function lastFencedBlockOrJson(text, infoString, accepts) {
+    const scan = scanFences(text);
+    const chosen = chosenFence(scan, infoString, accepts);
+    return chosen === null || chosen === undefined ? chosen : contentOf(scan, chosen);
+}
+/** `replaceLastFencedBlock` for the block `lastFencedBlockOrJson` reads; the fence keeps its own label. */
+export function replaceLastFencedBlockOrJson(text, infoString, accepts, content) {
+    const scan = scanFences(text);
+    const chosen = chosenFence(scan, infoString, accepts);
+    if (chosen === null || chosen === undefined)
+        return text;
+    return [...scan.lines.slice(0, chosen.first), content, ...scan.lines.slice(chosen.end)].join("\n");
 }
 function sameCommand(a, b) {
     return a.cwd === b.cwd && a.executable === b.executable && a.args.length === b.args.length && a.args.every((arg, index) => arg === b.args[index]);
 }
 /** The most checks one task may run: the worker's readiness list holds at most this many. */
 const TASK_CHECKS_MAX = 64;
+/**
+ * The checks of an already-parsed `agentx-checks` JSON value (or a plan document's `checks` member), read all or nothing:
+ * a malformed or over-limit value proposes nothing and carries a note. Each check must run in a registered repository
+ * (or a folder inside one). Proposals identical to a required project check or to an earlier proposal are dropped; the
+ * rest are `proposed-1`... At most 8, and no more than the 64 checks a task may run leave room for beside the project's
+ * required and optional (`optionalCount`) checks. With `allowProves`, each check also names the claims it proves
+ * (`proves`: claim IDs, or `nc<N>` for the N-th Not changing entry); the result then maps every proposed ID to those claim IDs, merged when a duplicate proposal was dropped.
+ */
+/** What a planned check that is the project's own required check proved is kept under the required check's id. */
+function creditRequired(credited, requiredId, proves) {
+    if (proves.length > 0)
+        credited.set(requiredId, [...new Set([...(credited.get(requiredId) ?? []), ...proves])]);
+}
+/** The object `{ [key]: value }`, or an empty one when there is no value. */
+const whenSet = (key, value) => (value === undefined ? {} : { [key]: value });
+/**
+ * A plan's list over the cap keeps its first checks (all of them already read as valid) and says how many there were; the claims of the checks left out are simply proved by no check. Any other list is all or nothing,
+ * as before, and so is a list with no room at all. Returns the length the list had when it was cut.
+ */
+function cutToRoom(kept, room, withProves) {
+    if (!withProves || kept.length <= room || room < 1)
+        return undefined;
+    const from = kept.length;
+    kept.length = room;
+    return from;
+}
 export function extractProposedChecks(json, input) {
     const withProves = "allowProves" in input;
     const unreadable = { proposed: [], proposalNote: WORKFLOW_PROPOSED_CHECKS_UNREADABLE, ...(withProves ? { proves: {} } : {}) };
@@ -125,9 +175,14 @@ export function extractProposedChecks(json, input) {
             command: { ...run, timeoutSeconds: check.timeoutSeconds ?? WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS } };
     });
     const kept = [];
+    // A proposed check that is the project's own required check is not proposed twice, but what the planner said it proves is kept under the required check's id: that check runs on every task, and a passing run counts toward those claims.
+    const requiredProves = new Map();
     for (const entry of entries) {
-        if (input.required.some((required) => sameCommand(required.command, entry.command)))
+        const duplicate = input.required.find((required) => sameCommand(required.command, entry.command));
+        if (duplicate !== undefined) {
+            creditRequired(requiredProves, duplicate.id, entry.proves);
             continue;
+        }
         const earlier = kept.find((other) => sameCommand(other.command, entry.command));
         if (earlier === undefined)
             kept.push(entry);
@@ -136,18 +191,21 @@ export function extractProposedChecks(json, input) {
             earlier.expectOnBase ??= entry.expectOnBase;
         }
     }
+    const room = Math.min(WORKFLOW_PROPOSED_CHECKS_MAX, TASK_CHECKS_MAX - input.required.length - (input.optionalCount ?? 0));
+    const cutFrom = cutToRoom(kept, room, withProves);
     const proposed = kept.map((check, index) => ({ id: `proposed-${index + 1}`, label: check.label, command: check.command }));
-    if (proposed.length > Math.min(WORKFLOW_PROPOSED_CHECKS_MAX, TASK_CHECKS_MAX - input.required.length - (input.optionalCount ?? 0)))
+    if (proposed.length > room)
         return unreadable;
-    const noneReason = parsed.data.none_reason ?? "";
-    const result = WorkflowCheckProposalSchema.safeParse({ proposed, ...(noneReason === "" ? {} : { noneReason }) });
+    const noneReason = parsed.data.none_reason || undefined;
+    const result = WorkflowCheckProposalSchema.safeParse({ proposed, ...whenSet("noneReason", noneReason) });
     if (!result.success)
         return unreadable;
     if (!withProves)
         return result.data;
     // The key is left out when the planner predicted nothing, so a plan without predictions stays byte-for-byte what it was.
     const expectOnBase = Object.fromEntries(kept.flatMap((check, index) => (check.expectOnBase === undefined ? [] : [[`proposed-${index + 1}`, check.expectOnBase]])));
-    return { ...result.data, proves: Object.fromEntries(kept.map((check, index) => [`proposed-${index + 1}`, check.proves])), ...(Object.keys(expectOnBase).length === 0 ? {} : { expectOnBase }) };
+    const proves = { ...Object.fromEntries(kept.map((check, index) => [`proposed-${index + 1}`, check.proves])), ...Object.fromEntries(requiredProves) };
+    return { ...result.data, proves, ...(Object.keys(expectOnBase).length === 0 ? {} : { expectOnBase }), ...whenSet("checksCutFrom", cutFrom) };
 }
 /** The checks a coding plan proposes in its last `agentx-checks` block; no block proposes nothing, an unclosed or malformed one is unreadable. */
 export function parseProposedChecks(plan, input) {

@@ -79,8 +79,8 @@ export declare const TurnDetailsSchema: z.ZodObject<{
     }, z.core.$strict>;
     disposition: z.ZodEnum<{
         failed: "failed";
-        workspace_limit: "workspace_limit";
         answered: "answered";
+        workspace_limit: "workspace_limit";
         abandoned: "abandoned";
         workspace_close: "workspace_close";
         workspace_closed: "workspace_closed";

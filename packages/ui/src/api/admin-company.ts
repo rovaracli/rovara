@@ -1,6 +1,7 @@
 // The admin pages' read layer (Hybrid 1, DEC 223): what the Spending, Settings and Sign-in clients pages read from Cloud's `/v1/app/*` routes.
 // Every reader is total over untrusted data: a field that is not the shape is absent, never half drawn, and a body that is not an object is "unreadable".
 // Nothing is invented: when Cloud does not serve a route (404 or 501), the page says "not connected yet" and never shows a number it did not read.
+import { MONTHLY_ALERT_LEVELS } from "@agentx/contracts/web";
 import { ApiError } from "./errors.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,7 +21,16 @@ export interface ProjectSpend { name: string; spentUsd: number; heldUsd?: number
  * Cloud's `GET /v1/app/org/spend`. Contract v0 (`OrgSpendSummaryAddition`) has `spentThisMonthUsd` and `remainingUsd`; the page also reads these optional
  * additions when Cloud sends them: `heldUsd`, `limitUsd`, `runsOutOn`, `costPerMergedChangeUsd`, `mergedCount`, `month`, and `byProject[]`. Per-person spending is NOT read here (owner rule, decision D2): it lives on People and limits only.
  */
+export interface MonthForecast { projectedUsd: number; dailyRateUsd: number; daysLeft: number; runsOutOn?: string }
+function readForecast(raw: unknown): MonthForecast | undefined {
+  if (!isRecord(raw)) return undefined;
+  const projected = money(raw["projectedUsd"]), daily = money(raw["dailyRateUsd"]), left = money(raw["daysLeft"]), runs = str(raw["runsOutOn"]);
+  if (projected === undefined || daily === undefined || left === undefined) return undefined;
+  return { projectedUsd: projected, dailyRateUsd: daily, daysLeft: left, ...opt("runsOutOn", runs !== undefined && !Number.isNaN(Date.parse(runs)) ? runs : undefined) };
+}
 export interface OrgSpendRead {
+  /** Where the month is heading at this pace (Cloud's `monthlyForecast`): the projected total, and the day the limit is reached when that is before the month ends. */
+  forecast?: MonthForecast;
   empty?: true; provisionalMicros?: number; spentUsd?: number; remainingUsd?: number; heldUsd?: number; limitUsd?: number; runsOutOn?: string; costPerMergedChangeUsd?: number; mergedCount?: number; month?: string;
   projects?: ProjectSpend[];
 }
@@ -41,7 +51,7 @@ export function readOrgSpend(body: unknown): OrgSpendRead {
   return {
     ...opt("provisionalMicros", count(body["provisionalMicros"])), ...opt("spentUsd", money(body["spentThisMonthUsd"] ?? body["spentUsd"])), ...opt("remainingUsd", remaining), ...opt("heldUsd", money(body["heldUsd"])), ...opt("limitUsd", money(body["limitUsd"])),
     ...opt("runsOutOn", runsOutOn !== undefined && !Number.isNaN(Date.parse(runsOutOn)) ? runsOutOn : undefined), ...opt("costPerMergedChangeUsd", money(body["costPerMergedChangeUsd"])), ...opt("mergedCount", count(body["mergedCount"])), ...opt("month", str(body["month"])),
-    ...opt("projects", projects),
+    ...opt("projects", projects), ...opt("forecast", readForecast(body["monthlyForecast"])),
   };
 }
 
@@ -51,8 +61,8 @@ export interface SpendSummary {
   /** 0 to 1, spent plus held against the limit; undefined without a limit. */
   usedFraction: number | undefined; heldFraction: number | undefined; overUsd: number;
 }
-/** The share of the limit at which a line is called "near". */
-export const NEAR_LIMIT = 0.9;
+/** The share of the limit at which a line is called "near": the first level the month's alerts come at (Code's `MONTHLY_ALERT_LEVELS`, 80%), so the page and the alert say "close" at the same point. */
+export const NEAR_LIMIT = MONTHLY_ALERT_LEVELS[0].ratio;
 /**
  * What the page says about the company's month. The limit is, in order: the one Cloud sent, spent plus remaining, the monthly base the budget settings
  * show. `remainingUsd` from Cloud wins over a worked-out one (it is Cloud's own read; a negative one means over).

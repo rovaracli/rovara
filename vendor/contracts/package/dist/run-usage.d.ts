@@ -360,8 +360,8 @@ export declare const RunUsageSampleV1Schema: z.ZodObject<{
     }>;
     outcome: z.ZodEnum<{
         failed: "failed";
-        cancelled: "cancelled";
         completed: "completed";
+        cancelled: "cancelled";
         cap_stopped: "cap_stopped";
     }>;
     settledAmounts: z.ZodOptional<z.ZodArray<z.ZodObject<{

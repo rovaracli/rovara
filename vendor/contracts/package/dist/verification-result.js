@@ -20,7 +20,7 @@ export const TESTING_RESULT_LABELS = {
     verified: "Verified",
     code_failed: "Code failed",
     partially_verified: "Partially verified",
-    blocked_by_environment: "Blocked by environment",
+    blocked_by_environment: "Checks couldn't run",
 };
 // ---- fixed reasons
 /** Why a result is "Code failed": what the change broke. */
@@ -107,6 +107,8 @@ export const TestingRowSchema = z
     passedTests: z.number().int().min(0).max(TESTING_PASSED_DETAIL_MAX).optional(),
     /** General fakes: a Rovara-made fake answered this check, so its result is said with the Made by Rovara words and is never folded into a plain count. */
     madeByRovara: z.literal(true).optional(),
+    /** A blocked row that could not run: why, in Rovara's own plain words ("pnpm isn't installed", "needs secret STRIPE_TEST_KEY"). */
+    detail: line(160).optional(),
 })
     .strict()
     .superRefine((row, context) => {

@@ -66,24 +66,24 @@ export declare const LEVEL_WORDS: {
 export declare const SESSION_ACTIONS: readonly ["watch", "comment", "steer", "stop", "retry", "take_over", "share", "handoff", "make_agent", "close"];
 export declare const SessionActionSchema: z.ZodEnum<{
     stop: "stop";
-    close: "close";
     handoff: "handoff";
+    close: "close";
     retry: "retry";
+    comment: "comment";
     share: "share";
     watch: "watch";
-    comment: "comment";
     steer: "steer";
     take_over: "take_over";
     make_agent: "make_agent";
 }>;
 export declare const SessionStatusSchema: z.ZodEnum<{
     failed: "failed";
-    running: "running";
-    cancelled: "cancelled";
-    waiting: "waiting";
-    paused: "paused";
     stopped: "stopped";
+    waiting: "waiting";
     starting: "starting";
+    paused: "paused";
+    cancelled: "cancelled";
+    running: "running";
     needs_person: "needs_person";
     succeeded: "succeeded";
 }>;
@@ -158,12 +158,12 @@ export declare const SessionLegSchema: z.ZodObject<{
 export declare const SessionSummarySchema: z.ZodObject<{
     status: z.ZodEnum<{
         failed: "failed";
-        running: "running";
-        cancelled: "cancelled";
-        waiting: "waiting";
-        paused: "paused";
         stopped: "stopped";
+        waiting: "waiting";
         starting: "starting";
+        paused: "paused";
+        cancelled: "cancelled";
+        running: "running";
         needs_person: "needs_person";
         succeeded: "succeeded";
     }>;
@@ -171,6 +171,7 @@ export declare const SessionSummarySchema: z.ZodObject<{
     peek: z.ZodOptional<z.ZodString>;
     lastRunFailed: z.ZodOptional<z.ZodLiteral<true>>;
     workflowBlocked: z.ZodOptional<z.ZodLiteral<true>>;
+    answered: z.ZodOptional<z.ZodLiteral<true>>;
     costUsd: z.ZodNumber;
     runLimitUsd: z.ZodOptional<z.ZodNumber>;
     stopAtUsd: z.ZodOptional<z.ZodNumber>;
@@ -180,9 +181,9 @@ export declare const SessionSummarySchema: z.ZodObject<{
     display: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
-            merged: "merged";
             queued: "queued";
             checking: "checking";
+            merged: "merged";
             planning: "planning";
             closed: "closed";
             needs_you: "needs_you";
@@ -241,9 +242,9 @@ export declare const SessionEventSchema: z.ZodObject<{
     type: z.ZodEnum<{
         step: "step";
         status: "status";
+        stopped: "stopped";
         shared: "shared";
         started: "started";
-        stopped: "stopped";
         handoff: "handoff";
         comment: "comment";
         steer: "steer";
@@ -358,8 +359,8 @@ export declare const SessionMessageSchema: z.ZodObject<{
     }, z.core.$strict>>;
     deliveryObservation: z.ZodCatch<z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
-            not_used: "not_used";
             checking: "checking";
+            not_used: "not_used";
             outside_plan: "outside_plan";
         }>;
     }, z.core.$strict>>>;

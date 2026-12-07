@@ -75,12 +75,12 @@ export declare const LessonAreasAnswerSchema: z.ZodObject<{
             tierReasons: z.ZodArray<z.ZodString>;
             status: z.ZodEnum<{
                 expired: "expired";
-                pending: "pending";
-                rejected: "rejected";
-                retired: "retired";
-                candidate: "candidate";
                 stale: "stale";
                 active: "active";
+                pending: "pending";
+                rejected: "rejected";
+                candidate: "candidate";
+                retired: "retired";
                 withdrawn: "withdrawn";
             }>;
             counters: z.ZodObject<{
@@ -100,8 +100,8 @@ export declare const LessonAreasAnswerSchema: z.ZodObject<{
                 endLine: z.ZodNumber;
                 check: z.ZodEnum<{
                     unchecked: "unchecked";
-                    moved: "moved";
                     stale: "stale";
+                    moved: "moved";
                     valid: "valid";
                 }>;
                 checkedAt: z.ZodOptional<z.ZodNumber>;

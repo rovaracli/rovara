@@ -7,6 +7,7 @@ import type { E2EFeaturePlanIntent } from "./e2e-node.js";
 import { type NoChangeNeeded } from "./rovara-code.js";
 import { type PlanSetupChanges } from "./plan-setup-changes.js";
 import { type ExpectedTestChange } from "./test-changes.js";
+import { type PlanDesign } from "./plan-design.js";
 /** The info string of the fenced block that holds a plan document. */
 export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export declare const PLAN_CLAIMS_MAX = 50;
@@ -122,6 +123,8 @@ export interface PlanDocument {
     notInPlan?: string[] | undefined;
     /** Coding plans only. The existing tests this change must change, each as { test (a path or an id as the test report names it), change (update, remove or skip), reason }. Shown to the person in the plan and checked after Build (core/proof/test-change-check.ts). Absent: the plan expects no existing test to change (and a plan written before this member has none). */
     expectedTestChanges?: ExpectedTestChange[] | undefined;
+    /** Designs only (G1204-186). The design itself: the approach, the changes with their reasons, the interfaces and data that change, the alternatives, the risks with what limits them, and the requirements covered. Absent: a design written before this member (its claims are all it has). */
+    design?: PlanDesign | undefined;
 }
 /** The most "Not in this plan" entries a plan lists (the one-screen plan shows all of them). */
 export declare const PLAN_NOT_IN_PLAN_MAX = 5;
@@ -136,6 +139,60 @@ export declare function singleLineAnchor(value: string): string;
  * The workspace's own folder is dropped from the front, which names the same file; any other absolute path, and any path that leaves the workspace, is still refused by the relative-path rule.
  */
 export declare function workspaceRelativePath(value: string): string;
+/** A coding plan's stored `checks` member; the broker also keeps the last readable one beside a revision (`PlanSelfCheckState.lastReadable`). */
+export declare const StoredChecksSchema: z.ZodObject<{
+    proposed: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        command: z.ZodObject<{
+            cwd: z.ZodString;
+            executable: z.ZodString;
+            args: z.ZodArray<z.ZodString>;
+            timeoutSeconds: z.ZodNumber;
+            env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
+            secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            other: "other";
+            build: "build";
+            security: "security";
+            test: "test";
+            lint: "lint";
+            typecheck: "typecheck";
+            migration: "migration";
+            smoke: "smoke";
+        }>>;
+    }, z.core.$strict>>;
+    noneReason: z.ZodOptional<z.ZodString>;
+    proposalNote: z.ZodOptional<z.ZodString>;
+    proves: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>;
+    alsoRun: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodString;
+        command: z.ZodObject<{
+            cwd: z.ZodString;
+            executable: z.ZodString;
+            args: z.ZodArray<z.ZodString>;
+            timeoutSeconds: z.ZodNumber;
+            env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
+            secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            other: "other";
+            build: "build";
+            security: "security";
+            test: "test";
+            lint: "lint";
+            typecheck: "typecheck";
+            migration: "migration";
+            smoke: "smoke";
+        }>>;
+    }, z.core.$strict>>>;
+    expectOnBase: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodEnum<{
+        pass: "pass";
+        fail: "fail";
+    }>>>;
+}, z.core.$strict>;
 /** The most files a plan names in `filesChanged`. */
 export declare const PLAN_FILES_CHANGED_MAX = 50;
 /** The stored, canonical form of a plan document: `checks`, when present, is the validated shape. */
@@ -162,6 +219,7 @@ export type PlanParseResult = {
     ok: true;
     plan: PlanDocument;
     proposal?: WorkflowCheckProposal;
+    checksCutFrom?: number;
 } | {
     ok: false;
     errors: string[];
@@ -171,15 +229,10 @@ export declare function planClaimIds(plan: PlanDocument): string[];
 export declare function retiredClaimIds(earlier: PlanDocument[]): Set<string>;
 /** The bytes that are hashed and stored: keys in alphabetical order at every level, no whitespace. */
 export declare function canonicalPlanJson(plan: PlanDocument): string;
-/**
- * Reads the planner's answer: prose around the last `agentx-plan` fence is ignored, and the JSON inside must be a plan
- * document. Every problem found is reported (at most 20, in plain English) so the planner can fix them in one go.
- *
- * A coding plan's `checks` member is read only when `input.checks` is given (the proposed-checks way, all or nothing:
- * unreadable checks leave a note and do not fail the plan); without it the member is only checked to be an object and
- * left out of the result. On a requirements or design document a `checks` member is always an error.
- */
-export declare function parsePlanDocument(answer: string, input: {
+/** The opening line of a plan's fence, written out for a planner that used another label. */
+export declare const PLAN_DOCUMENT_OPENING_FENCE = "```agentx-plan";
+/** What the plan reader is told besides the answer. */
+export interface PlanReadInput {
     kind: PlanDocumentKind;
     /** `listRequired` (Rovara Code version 2): the plan's Checks section also lists the project's required checks, which always run. */
     checks?: {
@@ -191,7 +244,24 @@ export declare function parsePlanDocument(answer: string, input: {
     retiredClaimIds?: ReadonlySet<string>;
     /** The task's repositories, for a reader that does not read the checks itself (`checks` absent): each proposed check's folder must be one of them, or inside one. */
     repositoryPaths?: readonly string[];
-}): PlanParseResult;
+}
+/**
+ * The content of the answer's plan block: the last `agentx-plan` fence; null when it is not closed; undefined when there is none. With no `agentx-plan` fence at all, the last fence labelled `json`
+ * (or not labelled) whose content is a valid plan document stands in for it, so a plan written under the wrong label is read. That fallback never takes invalid JSON, a snippet or an example that is not a plan.
+ * One reading for every place that reads the plan block (the reader, the checks count, the CI checks and the corrected ranges).
+ */
+export declare function lastPlanBlock(answer: string): string | null | undefined;
+/** The answer with the plan block `lastPlanBlock` reads replaced by `content`; unchanged when there is none. */
+export declare function replaceLastPlanBlock(answer: string, content: string): string;
+/**
+ * Reads the planner's answer: prose around the plan block (the last `agentx-plan` fence, or a valid plan in a `json` fence when there is none) is ignored, and the JSON inside must be a plan
+ * document. Every problem found is reported (at most 20, in plain English) so the planner can fix them in one go.
+ *
+ * A coding plan's `checks` member is read only when `input.checks` is given (the proposed-checks way, all or nothing:
+ * unreadable checks leave a note and do not fail the plan); without it the member is only checked to be an object and
+ * left out of the result. On a requirements or design document a `checks` member is always an error.
+ */
+export declare function parsePlanDocument(answer: string, input: PlanReadInput): PlanParseResult;
 /** Reads a stored plan document back (the JSON `canonicalPlanJson` wrote); undefined when it is not a valid plan document. */
 export declare function readCanonicalPlan(json: string): PlanDocument | undefined;
 export declare function planClaimCount(plan: PlanDocument): number;

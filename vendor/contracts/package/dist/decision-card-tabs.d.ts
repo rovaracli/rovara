@@ -18,11 +18,11 @@ export declare const DecisionTabSchema: z.ZodObject<{
             other: "other";
             environment: "environment";
             review: "review";
-            test_proof: "test_proof";
+            cost: "cost";
             risk: "risk";
+            test_proof: "test_proof";
             track_record: "track_record";
             thumbnail: "thumbnail";
-            cost: "cost";
         }>;
         label: z.ZodString;
         value: z.ZodString;
@@ -51,11 +51,11 @@ export declare const DecisionTabsSchema: z.ZodArray<z.ZodObject<{
             other: "other";
             environment: "environment";
             review: "review";
-            test_proof: "test_proof";
+            cost: "cost";
             risk: "risk";
+            test_proof: "test_proof";
             track_record: "track_record";
             thumbnail: "thumbnail";
-            cost: "cost";
         }>;
         label: z.ZodString;
         value: z.ZodString;
@@ -186,9 +186,9 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
         recommended: z.ZodObject<{
             action: z.ZodEnum<{
                 open: "open";
+                answer: "answer";
                 approve: "approve";
                 reject: "reject";
-                answer: "answer";
                 choose: "choose";
                 request_changes: "request_changes";
             }>;
@@ -205,11 +205,11 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
                 other: "other";
                 environment: "environment";
                 review: "review";
-                test_proof: "test_proof";
+                cost: "cost";
                 risk: "risk";
+                test_proof: "test_proof";
                 track_record: "track_record";
                 thumbnail: "thumbnail";
-                cost: "cost";
             }>;
             label: z.ZodString;
             value: z.ZodString;
@@ -234,9 +234,9 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
         actions: z.ZodArray<z.ZodObject<{
             kind: z.ZodEnum<{
                 open: "open";
+                answer: "answer";
                 approve: "approve";
                 reject: "reject";
-                answer: "answer";
                 choose: "choose";
                 request_changes: "request_changes";
             }>;
@@ -258,10 +258,10 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
                 id: z.ZodString;
                 name: z.ZodString;
                 source: z.ZodEnum<{
+                    tracker: "tracker";
                     moved: "moved";
                     chosen: "chosen";
                     confirmed_at_plan: "confirmed_at_plan";
-                    tracker: "tracker";
                     inherited: "inherited";
                 }>;
             }, z.core.$strict>>;
@@ -273,9 +273,10 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         planPoints: z.ZodOptional<z.ZodArray<z.ZodObject<{
             text: z.ZodString;
+            details: z.ZodOptional<z.ZodString>;
             severity: z.ZodEnum<{
-                note: "note";
                 blocking: "blocking";
+                note: "note";
             }>;
             claimId: z.ZodOptional<z.ZodString>;
             claim: z.ZodOptional<z.ZodString>;
@@ -295,10 +296,10 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
         status: z.ZodEnum<{
             expired: "expired";
             approved: "approved";
-            cancelled: "cancelled";
             pending: "pending";
             rejected: "rejected";
             answered_by_rule: "answered_by_rule";
+            cancelled: "cancelled";
         }>;
         createdAt: z.ZodString;
         expiresAt: z.ZodOptional<z.ZodString>;
@@ -317,11 +318,11 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
                 other: "other";
                 environment: "environment";
                 review: "review";
-                test_proof: "test_proof";
+                cost: "cost";
                 risk: "risk";
+                test_proof: "test_proof";
                 track_record: "track_record";
                 thumbnail: "thumbnail";
-                cost: "cost";
             }>;
             label: z.ZodString;
             value: z.ZodString;
@@ -389,7 +390,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
         title: string;
         question: string;
         recommended: {
-            action: "unknown" | "open" | "approve" | "reject" | "answer" | "choose" | "request_changes";
+            action: "unknown" | "open" | "answer" | "approve" | "reject" | "choose" | "request_changes";
             why: string;
         } & {
             [other: string]: unknown;
@@ -402,7 +403,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         };
         evidence: ({
-            kind: "checks" | "unknown" | "other" | "environment" | "review" | "test_proof" | "risk" | "track_record" | "thumbnail" | "cost";
+            kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
             state: "unknown" | "good" | "warning" | "bad";
@@ -419,7 +420,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         };
         actions: ({
-            kind: "unknown" | "open" | "approve" | "reject" | "answer" | "choose" | "request_changes";
+            kind: "unknown" | "open" | "answer" | "approve" | "reject" | "choose" | "request_changes";
             label: string;
             href: string;
             method: "unknown" | "GET" | "POST";
@@ -427,7 +428,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         })[];
         rejectReasons: ("unknown" | "too_big" | "other" | "wrong_problem" | "wrong_approach" | "missing_test" | "not_now")[];
-        status: "unknown" | "expired" | "approved" | "cancelled" | "pending" | "rejected" | "answered_by_rule";
+        status: "unknown" | "expired" | "approved" | "pending" | "rejected" | "answered_by_rule" | "cancelled";
         createdAt: string;
         taskId?: string | undefined;
         runLimit?: ({
@@ -442,7 +443,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             feature: ({
                 id: string;
                 name: string;
-                source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
             } & {
                 [other: string]: unknown;
             }) | null;
@@ -458,7 +459,8 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
         }) | undefined;
         planPoints?: ({
             text: string;
-            severity: "unknown" | "note" | "blocking";
+            severity: "unknown" | "blocking" | "note";
+            details?: string | undefined;
             claimId?: string | undefined;
             claim?: string | undefined;
         } & {
@@ -480,7 +482,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
         title: string;
         question: string;
         recommended: {
-            action: "unknown" | "open" | "approve" | "reject" | "answer" | "choose" | "request_changes";
+            action: "unknown" | "open" | "answer" | "approve" | "reject" | "choose" | "request_changes";
             why: string;
         } & {
             [other: string]: unknown;
@@ -493,7 +495,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         };
         evidence: ({
-            kind: "checks" | "unknown" | "other" | "environment" | "review" | "test_proof" | "risk" | "track_record" | "thumbnail" | "cost";
+            kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
             state: "unknown" | "good" | "warning" | "bad";
@@ -510,7 +512,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         };
         actions: ({
-            kind: "unknown" | "open" | "approve" | "reject" | "answer" | "choose" | "request_changes";
+            kind: "unknown" | "open" | "answer" | "approve" | "reject" | "choose" | "request_changes";
             label: string;
             href: string;
             method: "unknown" | "GET" | "POST";
@@ -518,7 +520,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         })[];
         rejectReasons: ("unknown" | "too_big" | "other" | "wrong_problem" | "wrong_approach" | "missing_test" | "not_now")[];
-        status: "unknown" | "expired" | "approved" | "cancelled" | "pending" | "rejected" | "answered_by_rule";
+        status: "unknown" | "expired" | "approved" | "pending" | "rejected" | "answered_by_rule" | "cancelled";
         createdAt: string;
         taskId?: string | undefined;
         runLimit?: ({
@@ -533,7 +535,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             feature: ({
                 id: string;
                 name: string;
-                source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
             } & {
                 [other: string]: unknown;
             }) | null;
@@ -549,7 +551,8 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
         }) | undefined;
         planPoints?: ({
             text: string;
-            severity: "unknown" | "note" | "blocking";
+            severity: "unknown" | "blocking" | "note";
+            details?: string | undefined;
             claimId?: string | undefined;
             claim?: string | undefined;
         } & {

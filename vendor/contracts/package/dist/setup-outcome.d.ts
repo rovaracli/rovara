@@ -27,8 +27,8 @@ export declare const SetupOutcomeFailureSchema: z.ZodObject<{
     }>;
     index: z.ZodNumber;
     reason: z.ZodCatch<z.ZodEnum<{
-        exited: "exited";
         timed_out: "timed_out";
+        exited: "exited";
         killed: "killed";
         could_not_run: "could_not_run";
     }>>;
@@ -38,6 +38,38 @@ export declare const SetupOutcomeFailureSchema: z.ZodObject<{
     outputTail: z.ZodCatch<z.ZodOptional<z.ZodString>>;
 }, z.core.$strip>;
 export type SetupOutcomeFailure = z.infer<typeof SetupOutcomeFailureSchema>;
+/**
+ * Why a preparation went on WITHOUT the private package install (owner, 2026-12-06: setup never blocks a task). The check that no registry token was left in the workspace found one, or could not finish; the workspace was
+ * wiped and set up again from a fresh clone, with no private-registry install and so no token issued for that attempt. Fixed codes and plain counts only: never a path, a file name or any part of a token.
+ * - `scan_*`: the token check could not finish (`scan_files`: more files than it covers; `scan_bytes`: more data than it reads; `scan_file_size`: one file too big to read; `scan_time`: it ran out of time; `scan_unreadable`: a file or folder it could not read).
+ * - `token_found`: a package token was left where the agent could read it. `history_changed`: the install changed a repository's tracked files or history.
+ * `files`, `bytes` and `seconds` are what the check had covered when it stopped; `limitFiles` and `limitSeconds` are what it covers in all.
+ */
+export declare const PRIVATE_INSTALL_SKIP_REASONS: readonly ["scan_files", "scan_bytes", "scan_file_size", "scan_time", "scan_unreadable", "token_found", "history_changed"];
+export type PrivateInstallSkipReason = (typeof PRIVATE_INSTALL_SKIP_REASONS)[number];
+export declare const PRIVATE_INSTALL_SKIP_AREAS: readonly ["workspace", "packages", "cache"];
+export declare const PrivateInstallSkipSchema: z.ZodObject<{
+    reason: z.ZodEnum<{
+        scan_files: "scan_files";
+        scan_bytes: "scan_bytes";
+        scan_file_size: "scan_file_size";
+        scan_time: "scan_time";
+        scan_unreadable: "scan_unreadable";
+        token_found: "token_found";
+        history_changed: "history_changed";
+    }>;
+    area: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
+        workspace: "workspace";
+        cache: "cache";
+        packages: "packages";
+    }>>>;
+    files: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+    bytes: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+    seconds: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+    limitFiles: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+    limitSeconds: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+}, z.core.$strip>;
+export type PrivateInstallSkip = z.infer<typeof PrivateInstallSkipSchema>;
 /**
  * What a best-effort preparation did with the project's own commands.
  * - `ok`: every setup step and every readiness command passed.
@@ -51,6 +83,27 @@ export declare const SetupOutcomeSchema: z.ZodObject<{
         failed: "failed";
         partial: "partial";
     }>;
+    privateInstall: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        reason: z.ZodEnum<{
+            scan_files: "scan_files";
+            scan_bytes: "scan_bytes";
+            scan_file_size: "scan_file_size";
+            scan_time: "scan_time";
+            scan_unreadable: "scan_unreadable";
+            token_found: "token_found";
+            history_changed: "history_changed";
+        }>;
+        area: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
+            workspace: "workspace";
+            cache: "cache";
+            packages: "packages";
+        }>>>;
+        files: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+        bytes: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+        seconds: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+        limitFiles: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+        limitSeconds: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+    }, z.core.$strip>>>;
     failed: z.ZodOptional<z.ZodArray<z.ZodObject<{
         stage: z.ZodEnum<{
             setup: "setup";
@@ -58,8 +111,8 @@ export declare const SetupOutcomeSchema: z.ZodObject<{
         }>;
         index: z.ZodNumber;
         reason: z.ZodCatch<z.ZodEnum<{
-            exited: "exited";
             timed_out: "timed_out";
+            exited: "exited";
             killed: "killed";
             could_not_run: "could_not_run";
         }>>;
@@ -72,6 +125,13 @@ export declare const SetupOutcomeSchema: z.ZodObject<{
     savedImageFailed: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strip>;
 export type SetupOutcome = z.infer<typeof SetupOutcomeSchema>;
+/**
+ * The plain note a person reads when the private package install was skipped, and what to do next. Built here from the fixed codes, so every surface (the task page, the pull request, a Get ready row) says the same
+ * thing and no worker text is ever copied into it. It ends with the reason code and the counts the check had reached (fixed codes and numbers only).
+ */
+export declare function privateInstallSkipNote(skip: PrivateInstallSkip): string;
+/** The fields of a log line or record for a skipped private install: fixed codes and counts. */
+export declare const privateInstallSkipFields: (skip: PrivateInstallSkip) => Record<string, string | number>;
 /** The outcome as a worker's result or a stored record gave it, or undefined when it is absent or unreadable (an old worker, a strict preparation, a record this release cannot read). */
 export declare function readSetupOutcome(value: unknown): SetupOutcome | undefined;
 /** What a record that is present but cannot be read says: the setup did not finish (never "nothing", so a worker that said it failed is never silent). */
@@ -81,7 +141,7 @@ export declare function readSetupOutcomeOrUnfinished(value: unknown): SetupOutco
 /** True when the project's own setup did not run to its end in this task (a setup step failed or timed out): the checks that need it were not run, and a failed check is the environment's doing. */
 export declare const setupFailedIn: (outcome: SetupOutcome | undefined) => boolean;
 /** The one-line notice a task shows when its setup did not finish; the work goes on. */
-export declare const SETUP_UNFINISHED_NOTICE: "Setup did not finish; work continues.";
+export declare const SETUP_UNFINISHED_NOTICE: "Setup couldn't finish; work continues.";
 /**
  * The line the pull request's "Test setup" section carries about this task's own preparation, or undefined when nothing went wrong. It says what was not checked and why, in fixed words (steps are counted from 1,
  * as a person counts them; the worker's own description is never copied into a pull request).

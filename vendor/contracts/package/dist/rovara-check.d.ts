@@ -43,8 +43,8 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
     }>>;
     ci: z.ZodEnum<{
         none: "none";
-        pending: "pending";
         unreadable: "unreadable";
+        pending: "pending";
         passing: "passing";
         failing: "failing";
         required_missing: "required_missing";
@@ -92,6 +92,8 @@ export interface RovaraCheckPayload {
     summary: string;
     text: string;
 }
+/** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
+export declare const CHECK_STILL_RUNNING_WORDS = "Still running: this is what Rovara's own checks showed so far. The result is not final.";
 /** The Check for one head. Never throws: input that does not fit is a fixed neutral refusal. */
 export declare function rovaraCheckOf(raw: RovaraCheckInput): RovaraCheckPayload;
 /**

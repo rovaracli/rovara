@@ -52,8 +52,8 @@ export declare const LoadedKnowledgeItemSchema: z.ZodObject<{
         meta: "meta";
         project: "project";
         company: "company";
-        group: "group";
         repo: "repo";
+        group: "group";
         folder: "folder";
     }>;
     repo: z.ZodOptional<z.ZodString>;
@@ -72,8 +72,8 @@ export declare const LoadedKnowledgeItemSchema: z.ZodObject<{
     digest: z.ZodOptional<z.ZodString>;
     fileDigest: z.ZodOptional<z.ZodString>;
     readAt: z.ZodOptional<z.ZodEnum<{
-        working: "working";
         base: "base";
+        working: "working";
         knowledgeCommit: "knowledgeCommit";
     }>>;
     locked: z.ZodOptional<z.ZodLiteral<true>>;
@@ -133,8 +133,8 @@ export declare const LoadedKnowledgeManifestSchema: z.ZodObject<{
         name: z.ZodString;
         commit: z.ZodOptional<z.ZodString>;
         readAt: z.ZodEnum<{
-            working: "working";
             base: "base";
+            working: "working";
         }>;
     }, z.core.$strict>>;
     items: z.ZodArray<z.ZodObject<{
@@ -142,8 +142,8 @@ export declare const LoadedKnowledgeManifestSchema: z.ZodObject<{
             meta: "meta";
             project: "project";
             company: "company";
-            group: "group";
             repo: "repo";
+            group: "group";
             folder: "folder";
         }>;
         repo: z.ZodOptional<z.ZodString>;
@@ -162,8 +162,8 @@ export declare const LoadedKnowledgeManifestSchema: z.ZodObject<{
         digest: z.ZodOptional<z.ZodString>;
         fileDigest: z.ZodOptional<z.ZodString>;
         readAt: z.ZodOptional<z.ZodEnum<{
-            working: "working";
             base: "base";
+            working: "working";
             knowledgeCommit: "knowledgeCommit";
         }>>;
         locked: z.ZodOptional<z.ZodLiteral<true>>;
@@ -279,8 +279,8 @@ export declare const LoadedKnowledgeStageRecordSchema: z.ZodObject<{
             name: z.ZodString;
             commit: z.ZodOptional<z.ZodString>;
             readAt: z.ZodEnum<{
-                working: "working";
                 base: "base";
+                working: "working";
             }>;
         }, z.core.$strict>>;
         items: z.ZodArray<z.ZodObject<{
@@ -288,8 +288,8 @@ export declare const LoadedKnowledgeStageRecordSchema: z.ZodObject<{
                 meta: "meta";
                 project: "project";
                 company: "company";
-                group: "group";
                 repo: "repo";
+                group: "group";
                 folder: "folder";
             }>;
             repo: z.ZodOptional<z.ZodString>;
@@ -308,8 +308,8 @@ export declare const LoadedKnowledgeStageRecordSchema: z.ZodObject<{
             digest: z.ZodOptional<z.ZodString>;
             fileDigest: z.ZodOptional<z.ZodString>;
             readAt: z.ZodOptional<z.ZodEnum<{
-                working: "working";
                 base: "base";
+                working: "working";
                 knowledgeCommit: "knowledgeCommit";
             }>>;
             locked: z.ZodOptional<z.ZodLiteral<true>>;
@@ -422,8 +422,8 @@ export declare const LoadedKnowledgeResponseReaderSchema: z.ZodObject<{
                 name: z.ZodString;
                 commit: z.ZodOptional<z.ZodString>;
                 readAt: z.ZodEnum<{
-                    working: "working";
                     base: "base";
+                    working: "working";
                 }>;
             }, z.core.$strict>>;
             items: z.ZodArray<z.ZodObject<{
@@ -431,8 +431,8 @@ export declare const LoadedKnowledgeResponseReaderSchema: z.ZodObject<{
                     meta: "meta";
                     project: "project";
                     company: "company";
-                    group: "group";
                     repo: "repo";
+                    group: "group";
                     folder: "folder";
                 }>;
                 repo: z.ZodOptional<z.ZodString>;
@@ -451,8 +451,8 @@ export declare const LoadedKnowledgeResponseReaderSchema: z.ZodObject<{
                 digest: z.ZodOptional<z.ZodString>;
                 fileDigest: z.ZodOptional<z.ZodString>;
                 readAt: z.ZodOptional<z.ZodEnum<{
-                    working: "working";
                     base: "base";
+                    working: "working";
                     knowledgeCommit: "knowledgeCommit";
                 }>>;
                 locked: z.ZodOptional<z.ZodLiteral<true>>;

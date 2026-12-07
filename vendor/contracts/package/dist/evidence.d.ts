@@ -109,8 +109,8 @@ export declare const ArtifactLinkSchema: z.ZodObject<{
     }>;
     state: z.ZodEnum<{
         expired: "expired";
-        available: "available";
         withheld: "withheld";
+        available: "available";
     }>;
     href: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
@@ -161,8 +161,8 @@ export declare const EvidenceFindingSchema: z.ZodObject<{
         low: "low";
         medium: "medium";
         high: "high";
-        info: "info";
         critical: "critical";
+        info: "info";
     }>;
     path: z.ZodString;
     line: z.ZodNumber;
@@ -237,16 +237,16 @@ export declare const EvidenceDependencySchema: z.ZodObject<{
     }>;
     label: z.ZodEnum<{
         real: "real";
+        not_available: "not_available";
         test_account: "test_account";
         vendor_test: "vendor_test";
-        faked_by_tests: "faked_by_tests";
-        not_available: "not_available";
         real_project_image: "real_project_image";
         company_approved: "company_approved";
         rovara_local_aws: "rovara_local_aws";
         recorded_fake: "recorded_fake";
         hand_written_fake: "hand_written_fake";
         rovara_made_fake: "rovara_made_fake";
+        faked_by_tests: "faked_by_tests";
     }>;
     imageDigest: z.ZodOptional<z.ZodString>;
     fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -254,8 +254,8 @@ export declare const EvidenceDependencySchema: z.ZodObject<{
     approvedAt: z.ZodOptional<z.ZodString>;
     mockSpecResult: z.ZodOptional<z.ZodEnum<{
         matches: "matches";
-        no_spec: "no_spec";
         mismatch: "mismatch";
+        no_spec: "no_spec";
     }>>;
     mockSpecVendor: z.ZodOptional<z.ZodEnum<{
         github: "github";
@@ -320,16 +320,16 @@ export declare const EvidenceEnvironmentSchema: z.ZodObject<{
         }>;
         label: z.ZodEnum<{
             real: "real";
+            not_available: "not_available";
             test_account: "test_account";
             vendor_test: "vendor_test";
-            faked_by_tests: "faked_by_tests";
-            not_available: "not_available";
             real_project_image: "real_project_image";
             company_approved: "company_approved";
             rovara_local_aws: "rovara_local_aws";
             recorded_fake: "recorded_fake";
             hand_written_fake: "hand_written_fake";
             rovara_made_fake: "rovara_made_fake";
+            faked_by_tests: "faked_by_tests";
         }>;
         imageDigest: z.ZodOptional<z.ZodString>;
         fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -337,8 +337,8 @@ export declare const EvidenceEnvironmentSchema: z.ZodObject<{
         approvedAt: z.ZodOptional<z.ZodString>;
         mockSpecResult: z.ZodOptional<z.ZodEnum<{
             matches: "matches";
-            no_spec: "no_spec";
             mismatch: "mismatch";
+            no_spec: "no_spec";
         }>>;
         mockSpecVendor: z.ZodOptional<z.ZodEnum<{
             github: "github";
@@ -372,8 +372,8 @@ export declare const EvidenceEnvironmentSchema: z.ZodObject<{
     accounts: z.ZodArray<z.ZodObject<{
         profileId: z.ZodString;
         kind: z.ZodEnum<{
-            registered: "registered";
             run_scoped: "run_scoped";
+            registered: "registered";
         }>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
@@ -528,8 +528,8 @@ export declare const EvidenceFindingsSchema: z.ZodObject<{
             low: "low";
             medium: "medium";
             high: "high";
-            info: "info";
             critical: "critical";
+            info: "info";
         }>;
         path: z.ZodString;
         line: z.ZodNumber;
@@ -544,10 +544,10 @@ export declare const EvidenceMigrationsSchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const EvidenceSelectionSchema: z.ZodObject<{
     method: z.ZodEnum<{
+        full: "full";
         coverage_map: "coverage_map";
         import_graph: "import_graph";
         declared: "declared";
-        full: "full";
     }>;
     selected: z.ZodNumber;
     total: z.ZodNumber;
@@ -608,16 +608,16 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -625,8 +625,8 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -660,8 +660,8 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -694,8 +694,8 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -780,8 +780,8 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -798,10 +798,10 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
     }, z.core.$strict>>;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -912,16 +912,16 @@ export declare const EvidencePackSchema: z.ZodObject<{
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -929,8 +929,8 @@ export declare const EvidencePackSchema: z.ZodObject<{
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -964,8 +964,8 @@ export declare const EvidencePackSchema: z.ZodObject<{
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -998,8 +998,8 @@ export declare const EvidencePackSchema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -1084,8 +1084,8 @@ export declare const EvidencePackSchema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -1117,10 +1117,10 @@ export declare const EvidencePackSchema: z.ZodObject<{
     }, z.core.$strict>>;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -1306,16 +1306,16 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -1323,8 +1323,8 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -1358,8 +1358,8 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -1392,8 +1392,8 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -1478,8 +1478,8 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -1511,10 +1511,10 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
     }, z.core.$strict>>;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -1701,16 +1701,16 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -1718,8 +1718,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -1753,8 +1753,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -1787,8 +1787,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -1873,8 +1873,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -1904,18 +1904,18 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -1958,8 +1958,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -1990,8 +1990,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2012,8 +2012,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2035,8 +2035,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -2057,8 +2057,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -2131,16 +2131,16 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -2148,8 +2148,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -2183,8 +2183,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -2217,8 +2217,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -2303,8 +2303,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -2334,18 +2334,18 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -2388,8 +2388,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -2420,8 +2420,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2442,8 +2442,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2465,8 +2465,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -2487,8 +2487,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
             }>;
             state: z.ZodEnum<{
                 expired: "expired";
-                available: "available";
                 withheld: "withheld";
+                available: "available";
             }>;
             href: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
@@ -2545,19 +2545,19 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         data: "unknown" | "synthetic";
         accounts: ({
             profileId: string;
-            kind: "unknown" | "registered" | "run_scoped";
+            kind: "unknown" | "run_scoped" | "registered";
         } & {
             [other: string]: unknown;
         })[];
         dependencies?: ({
             name: string;
             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
             imageDigest?: string | undefined;
             fixtureRevision?: number | undefined;
             recordedAt?: string | undefined;
             approvedAt?: string | undefined;
-            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
             madeUpAnswers?: number | undefined;
             testsNotRun?: number | undefined;
@@ -2587,7 +2587,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         label: string;
         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
         durationMs: number;
         exitCode?: number | null | undefined;
         tests?: ({
@@ -2661,7 +2661,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             };
             items: ({
                 ruleId: string;
-                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                 path: string;
                 line: number;
                 message: string;
@@ -2684,7 +2684,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -2693,7 +2693,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     })[];
     selection: {
-        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
         selected: number;
         total: number;
         mapAgeHours?: number | undefined;
@@ -2717,7 +2717,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -2735,7 +2735,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -2745,7 +2745,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -2758,7 +2758,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -2768,7 +2768,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -2814,19 +2814,19 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         data: "unknown" | "synthetic";
         accounts: ({
             profileId: string;
-            kind: "unknown" | "registered" | "run_scoped";
+            kind: "unknown" | "run_scoped" | "registered";
         } & {
             [other: string]: unknown;
         })[];
         dependencies?: ({
             name: string;
             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
             imageDigest?: string | undefined;
             fixtureRevision?: number | undefined;
             recordedAt?: string | undefined;
             approvedAt?: string | undefined;
-            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
             madeUpAnswers?: number | undefined;
             testsNotRun?: number | undefined;
@@ -2856,7 +2856,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         label: string;
         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
         durationMs: number;
         exitCode?: number | null | undefined;
         tests?: ({
@@ -2930,7 +2930,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             };
             items: ({
                 ruleId: string;
-                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                 path: string;
                 line: number;
                 message: string;
@@ -2953,7 +2953,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -2962,7 +2962,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     })[];
     selection: {
-        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
         selected: number;
         total: number;
         mapAgeHours?: number | undefined;
@@ -2986,7 +2986,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -3004,7 +3004,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -3014,7 +3014,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -3027,7 +3027,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -3037,7 +3037,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
             sha256: string;
             bytes: number;
             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-            state: "unknown" | "expired" | "available" | "withheld";
+            state: "unknown" | "expired" | "withheld" | "available";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -3155,8 +3155,8 @@ export declare const EvidenceRawCheckSchema: z.ZodObject<{
                 low: "low";
                 medium: "medium";
                 high: "high";
-                info: "info";
                 critical: "critical";
+                info: "info";
             }>;
             path: z.ZodString;
             line: z.ZodNumber;
@@ -3197,6 +3197,7 @@ export declare const RepositoryEdgesSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>>;
     notes: z.ZodArray<z.ZodEnum<{
+        ambiguous: "ambiguous";
         "multi-repo check not run: a repository has a submodule": "multi-repo check not run: a repository has a submodule";
         "multi-repo check not run: the repositories exceed the copy limits": "multi-repo check not run: the repositories exceed the copy limits";
         "multi-repo check not run: the installed dependencies exceed the copy limits": "multi-repo check not run: the installed dependencies exceed the copy limits";
@@ -3205,7 +3206,6 @@ export declare const RepositoryEdgesSchema: z.ZodObject<{
         "multi-repo check not run: a repository is not at its task branch or base": "multi-repo check not run: a repository is not at its task branch or base";
         "multi-repo check not run: dependency wiring setup failed": "multi-repo check not run: dependency wiring setup failed";
         "multi-repo check not run: the check copy could not be made": "multi-repo check not run: the check copy could not be made";
-        ambiguous: "ambiguous";
         "dependency manifest unreadable": "dependency manifest unreadable";
         "too many repositories or dependencies; tested separately": "too many repositories or dependencies; tested separately";
         "tested separately: no cross-repo wiring for maven": "tested separately: no cross-repo wiring for maven";
@@ -3296,8 +3296,8 @@ export declare const EvidenceRawSchema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -3314,10 +3314,10 @@ export declare const EvidenceRawSchema: z.ZodObject<{
     }, z.core.$strict>>;
     selection: z.ZodOptional<z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -3550,6 +3550,7 @@ export declare const EvidenceRawSchema: z.ZodObject<{
             }>;
         }, z.core.$strict>>;
         notes: z.ZodArray<z.ZodEnum<{
+            ambiguous: "ambiguous";
             "multi-repo check not run: a repository has a submodule": "multi-repo check not run: a repository has a submodule";
             "multi-repo check not run: the repositories exceed the copy limits": "multi-repo check not run: the repositories exceed the copy limits";
             "multi-repo check not run: the installed dependencies exceed the copy limits": "multi-repo check not run: the installed dependencies exceed the copy limits";
@@ -3558,7 +3559,6 @@ export declare const EvidenceRawSchema: z.ZodObject<{
             "multi-repo check not run: a repository is not at its task branch or base": "multi-repo check not run: a repository is not at its task branch or base";
             "multi-repo check not run: dependency wiring setup failed": "multi-repo check not run: dependency wiring setup failed";
             "multi-repo check not run: the check copy could not be made": "multi-repo check not run: the check copy could not be made";
-            ambiguous: "ambiguous";
             "dependency manifest unreadable": "dependency manifest unreadable";
             "too many repositories or dependencies; tested separately": "too many repositories or dependencies; tested separately";
             "tested separately: no cross-repo wiring for maven": "tested separately: no cross-repo wiring for maven";
@@ -3668,14 +3668,14 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                 id: z.ZodString;
                 change: z.ZodEnum<{
                     broke: "broke";
-                    newly_pass: "newly_pass";
-                    newly_fail: "newly_fail";
                     flaky: "flaky";
+                    newly_fail: "newly_fail";
+                    newly_pass: "newly_pass";
                 }>;
                 category: z.ZodOptional<z.ZodEnum<{
-                    refusal: "refusal";
                     ordinary: "ordinary";
                     safety: "safety";
+                    refusal: "refusal";
                 }>>;
                 old: z.ZodArray<z.ZodString>;
                 new: z.ZodArray<z.ZodString>;
@@ -3690,11 +3690,11 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                 refused: "refused";
                 not_connected: "not_connected";
                 too_few_questions: "too_few_questions";
+                quota: "quota";
+                rate_limit: "rate_limit";
+                overloaded: "overloaded";
                 cap: "cap";
                 key_refused: "key_refused";
-                rate_limit: "rate_limit";
-                quota: "quota";
-                overloaded: "overloaded";
                 provider_error: "provider_error";
                 baseline_measuring: "baseline_measuring";
                 baseline_not_confirmed: "baseline_not_confirmed";
@@ -3774,10 +3774,10 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             status: z.ZodLiteral<"not_run">;
             reason: z.ZodEnum<{
                 not_connected: "not_connected";
+                not_available: "not_available";
                 provider_error: "provider_error";
                 no_product_key: "no_product_key";
                 stopped: "stopped";
-                not_available: "not_available";
                 invalid_result: "invalid_result";
             }>;
         }, z.core.$strict>], "status">;
@@ -3797,14 +3797,14 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             }>;
             reason: z.ZodOptional<z.ZodEnum<{
                 budget: "budget";
-                infrastructure: "infrastructure";
+                timed_out: "timed_out";
                 stopped: "stopped";
                 assertion_failed_on_old: "assertion_failed_on_old";
                 load_failure_on_old: "load_failure_on_old";
                 unrecognized_failure_on_old: "unrecognized_failure_on_old";
                 passed_on_old: "passed_on_old";
                 test_missing_on_old: "test_missing_on_old";
-                timed_out: "timed_out";
+                infrastructure: "infrastructure";
                 not_passed_on_new: "not_passed_on_new";
                 not_a_test_check: "not_a_test_check";
             }>>;
@@ -3848,16 +3848,16 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         }>;
         label: z.ZodEnum<{
             real: "real";
+            not_available: "not_available";
             test_account: "test_account";
             vendor_test: "vendor_test";
-            faked_by_tests: "faked_by_tests";
-            not_available: "not_available";
             real_project_image: "real_project_image";
             company_approved: "company_approved";
             rovara_local_aws: "rovara_local_aws";
             recorded_fake: "recorded_fake";
             hand_written_fake: "hand_written_fake";
             rovara_made_fake: "rovara_made_fake";
+            faked_by_tests: "faked_by_tests";
         }>;
         trust: z.ZodEnum<{
             real: "real";
@@ -3986,16 +3986,16 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             }>;
             label: z.ZodEnum<{
                 real: "real";
+                not_available: "not_available";
                 test_account: "test_account";
                 vendor_test: "vendor_test";
-                faked_by_tests: "faked_by_tests";
-                not_available: "not_available";
                 real_project_image: "real_project_image";
                 company_approved: "company_approved";
                 rovara_local_aws: "rovara_local_aws";
                 recorded_fake: "recorded_fake";
                 hand_written_fake: "hand_written_fake";
                 rovara_made_fake: "rovara_made_fake";
+                faked_by_tests: "faked_by_tests";
             }>;
             imageDigest: z.ZodOptional<z.ZodString>;
             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -4003,8 +4003,8 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             approvedAt: z.ZodOptional<z.ZodString>;
             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                 matches: "matches";
-                no_spec: "no_spec";
                 mismatch: "mismatch";
+                no_spec: "no_spec";
             }>>;
             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                 github: "github";
@@ -4038,17 +4038,17 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         accounts: z.ZodArray<z.ZodObject<{
             profileId: z.ZodString;
             kind: z.ZodEnum<{
-                registered: "registered";
                 run_scoped: "run_scoped";
+                registered: "registered";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     selection: z.ZodOptional<z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         selected: z.ZodNumber;
         total: z.ZodNumber;
@@ -4189,10 +4189,10 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         command: z.ZodOptional<z.ZodString>;
         stage: z.ZodOptional<z.ZodEnum<{
             sandbox: "sandbox";
-            imported: "imported";
             sealed: "sealed";
             confirm: "confirm";
             followup: "followup";
+            imported: "imported";
         }>>;
         before: z.ZodEnum<{
             unknown: "unknown";
@@ -4210,8 +4210,8 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -4300,8 +4300,8 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                     low: "low";
                     medium: "medium";
                     high: "high";
-                    info: "info";
                     critical: "critical";
+                    info: "info";
                 }>;
                 path: z.ZodString;
                 line: z.ZodNumber;
@@ -4429,9 +4429,9 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         }>;
         isolation: z.ZodEnum<{
             sandbox: "sandbox";
-            imported: "imported";
-            sealed: "sealed";
             developer_machine: "developer_machine";
+            sealed: "sealed";
+            imported: "imported";
         }>;
     }, z.core.$strict>;
     level: z.ZodObject<{

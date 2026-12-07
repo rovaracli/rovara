@@ -102,8 +102,8 @@ export declare const EvalSpendApprovalRecordSchema: z.ZodObject<{
     }, z.core.$strict>;
     state: z.ZodEnum<{
         approved: "approved";
-        waiting: "waiting";
         rejected: "rejected";
+        waiting: "waiting";
     }>;
     carriedFrom: z.ZodOptional<z.ZodNumber>;
     asksAgain: z.ZodOptional<z.ZodObject<{

@@ -118,8 +118,8 @@ export declare const RedirectRecordSchema: z.ZodObject<{
     requestId: z.ZodString;
     kind: z.ZodEnum<{
         stop: "stop";
-        blocked: "blocked";
         queued: "queued";
+        blocked: "blocked";
     }>;
     orgId: z.ZodString;
     sessionId: z.ZodUnion<readonly [z.ZodString, z.ZodString]>;

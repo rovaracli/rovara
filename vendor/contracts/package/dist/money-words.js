@@ -46,8 +46,8 @@ export const withFigureWords = (words, figure) => {
     return end < 0 ? `${words.replace(/\.$/u, "")} (${figure}).` : `${words.slice(0, end)} (${figure})${words.slice(end)}`;
 };
 /**
- * The card a task waits on when its planning used what it was allowed before its plan was approved (owner decision 2026-12-03, "Ask to allow more"): the question names the amount for a person who may see money, and only
- * says more is asked for to anyone else. The stop's own words (`budgetExhaustedWords("planning")`) name this card by its title.
+ * The card a task waits on when it reached its limit (owner decision 2026-12-06, "Keep going"): the question names the amount for a person who may see money, and only says more is asked for to anyone else. The stop's own words
+ * (`budgetExhaustedWords("keep_going")`) name this card by its title.
  */
-export const PLANNING_MORE_TITLE = "Planning needs more than expected";
-export const planningMoreQuestion = (moreUsd) => `${PLANNING_MORE_TITLE}: allow ${moreUsd === undefined ? "more" : `up to ${usdWords(moreUsd)} more`}?`;
+export const KEEP_GOING_TITLE = "Keep going?";
+export const keepGoingQuestion = (moreUsd) => (moreUsd === undefined ? `${KEEP_GOING_TITLE} This task reached its limit.` : `${KEEP_GOING_TITLE} This task reached its limit. Add ${usdWords(moreUsd)} more?`);

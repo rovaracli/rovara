@@ -3,14 +3,14 @@ import { z } from "zod";
 export declare const DESIGN_REASONS: readonly ["new_api", "api_change", "data_model", "cross_repo_or_service", "new_dependency", "auth", "money", "pii", "infrastructure", "small_change", "bug_fix"];
 export declare const DesignReasonSchema: z.ZodEnum<{
     auth: "auth";
+    money: "money";
+    infrastructure: "infrastructure";
     new_api: "new_api";
     api_change: "api_change";
     data_model: "data_model";
     cross_repo_or_service: "cross_repo_or_service";
     new_dependency: "new_dependency";
-    money: "money";
     pii: "pii";
-    infrastructure: "infrastructure";
     small_change: "small_change";
     bug_fix: "bug_fix";
 }>;
@@ -25,14 +25,14 @@ export declare const IntentDesignSchema: z.ZodObject<{
     needed: z.ZodBoolean;
     reasons: z.ZodArray<z.ZodEnum<{
         auth: "auth";
+        money: "money";
+        infrastructure: "infrastructure";
         new_api: "new_api";
         api_change: "api_change";
         data_model: "data_model";
         cross_repo_or_service: "cross_repo_or_service";
         new_dependency: "new_dependency";
-        money: "money";
         pii: "pii";
-        infrastructure: "infrastructure";
         small_change: "small_change";
         bug_fix: "bug_fix";
     }>>;
@@ -42,8 +42,8 @@ export type IntentDesign = z.infer<typeof IntentDesignSchema>;
 export declare const DESIGN_REVIEW_MODES: readonly ["auto", "always", "never"];
 export declare const DESIGN_REVIEW_TIERS: readonly ["light", "standard", "thorough"];
 export declare const DesignReviewTierSchema: z.ZodEnum<{
-    standard: "standard";
     light: "light";
+    standard: "standard";
     thorough: "thorough";
 }>;
 export type DesignReviewTier = z.infer<typeof DesignReviewTierSchema>;
@@ -68,8 +68,8 @@ export declare const DesignReviewSettingSchema: z.ZodObject<{
         always: "always";
     }>;
     tier: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
     allowSkip: z.ZodBoolean;
@@ -228,6 +228,7 @@ export declare const ReviewerRunSchema: z.ZodObject<{
     filesRead: z.ZodArray<z.ZodString>;
     verified: z.ZodBoolean;
     verifyFailure: z.ZodOptional<z.ZodEnum<{
+        timeout: "timeout";
         packet_digest_mismatch: "packet_digest_mismatch";
         session_reused: "session_reused";
         tool_not_read_only: "tool_not_read_only";
@@ -235,7 +236,6 @@ export declare const ReviewerRunSchema: z.ZodObject<{
         first_call_mismatch: "first_call_mismatch";
         no_usage_record: "no_usage_record";
         unreadable_output: "unreadable_output";
-        timeout: "timeout";
     }>>;
     inputProof: z.ZodOptional<z.ZodEnum<{
         proxy_first_call: "proxy_first_call";
@@ -359,9 +359,9 @@ export declare const FindingResolutionSchema: z.ZodObject<{
     findingId: z.ZodString;
     action: z.ZodEnum<{
         fixed: "fixed";
+        declined: "declined";
         contested: "contested";
         asked: "asked";
-        declined: "declined";
     }>;
     evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
         kind: z.ZodLiteral<"design">;
@@ -397,6 +397,7 @@ export declare const FindingResolutionSchema: z.ZodObject<{
     }>>;
 }, z.core.$strict>;
 export type FindingResolution = z.infer<typeof FindingResolutionSchema>;
+/** A design-review question IS an Ask card (`ask-card.ts`): `unclear` is its question line and `options` are Ask options. Its policy (risk, who may answer, no default) is worked out from the review (`designAskPolicy`), never stored or taken from a model. */
 export declare const DesignQuestionSchema: z.ZodObject<{
     id: z.ZodEnum<{
         q1: "q1";
@@ -517,6 +518,7 @@ export declare const DesignReviewRoundSchema: z.ZodObject<{
         filesRead: z.ZodArray<z.ZodString>;
         verified: z.ZodBoolean;
         verifyFailure: z.ZodOptional<z.ZodEnum<{
+            timeout: "timeout";
             packet_digest_mismatch: "packet_digest_mismatch";
             session_reused: "session_reused";
             tool_not_read_only: "tool_not_read_only";
@@ -524,7 +526,6 @@ export declare const DesignReviewRoundSchema: z.ZodObject<{
             first_call_mismatch: "first_call_mismatch";
             no_usage_record: "no_usage_record";
             unreadable_output: "unreadable_output";
-            timeout: "timeout";
         }>>;
         inputProof: z.ZodOptional<z.ZodEnum<{
             proxy_first_call: "proxy_first_call";
@@ -619,9 +620,9 @@ export declare const DesignReviewRoundSchema: z.ZodObject<{
         findingId: z.ZodString;
         action: z.ZodEnum<{
             fixed: "fixed";
+            declined: "declined";
             contested: "contested";
             asked: "asked";
-            declined: "declined";
         }>;
         evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
             kind: z.ZodLiteral<"design">;
@@ -710,6 +711,15 @@ export declare const DesignReviewRoundSchema: z.ZodObject<{
             optionId: z.ZodOptional<z.ZodString>;
             text: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        surface: z.ZodOptional<z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>>;
     }, z.core.$strict>>;
     oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
     mergeModel: z.ZodOptional<z.ZodObject<{
@@ -791,13 +801,13 @@ export declare const DesignReviewApprovalSchema: z.ZodDiscriminatedUnion<[z.ZodO
     }, z.core.$strict>;
     at: z.ZodString;
     from: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
     tier: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
 }, z.core.$strict>], "kind">;
@@ -820,6 +830,7 @@ export declare const ArchivedReviewerSchema: z.ZodObject<{
     packetDigest: z.ZodString;
     verified: z.ZodBoolean;
     verifyFailure: z.ZodOptional<z.ZodEnum<{
+        timeout: "timeout";
         packet_digest_mismatch: "packet_digest_mismatch";
         session_reused: "session_reused";
         tool_not_read_only: "tool_not_read_only";
@@ -827,7 +838,6 @@ export declare const ArchivedReviewerSchema: z.ZodObject<{
         first_call_mismatch: "first_call_mismatch";
         no_usage_record: "no_usage_record";
         unreadable_output: "unreadable_output";
-        timeout: "timeout";
     }>>;
     tokensIn: z.ZodNumber;
     tokensOut: z.ZodNumber;
@@ -854,9 +864,9 @@ export declare const ArchivedFindingSchema: z.ZodObject<{
     text: z.ZodString;
     action: z.ZodOptional<z.ZodEnum<{
         fixed: "fixed";
+        declined: "declined";
         contested: "contested";
         asked: "asked";
-        declined: "declined";
     }>>;
     settled: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
@@ -880,6 +890,7 @@ export declare const ArchivedRoundSchema: z.ZodObject<{
         packetDigest: z.ZodString;
         verified: z.ZodBoolean;
         verifyFailure: z.ZodOptional<z.ZodEnum<{
+            timeout: "timeout";
             packet_digest_mismatch: "packet_digest_mismatch";
             session_reused: "session_reused";
             tool_not_read_only: "tool_not_read_only";
@@ -887,7 +898,6 @@ export declare const ArchivedRoundSchema: z.ZodObject<{
             first_call_mismatch: "first_call_mismatch";
             no_usage_record: "no_usage_record";
             unreadable_output: "unreadable_output";
-            timeout: "timeout";
         }>>;
         tokensIn: z.ZodNumber;
         tokensOut: z.ZodNumber;
@@ -914,9 +924,9 @@ export declare const ArchivedRoundSchema: z.ZodObject<{
         text: z.ZodString;
         action: z.ZodOptional<z.ZodEnum<{
             fixed: "fixed";
+            declined: "declined";
             contested: "contested";
             asked: "asked";
-            declined: "declined";
         }>>;
         settled: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
@@ -947,6 +957,7 @@ export declare const EarlierDesignReviewSchema: z.ZodObject<{
             packetDigest: z.ZodString;
             verified: z.ZodBoolean;
             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                timeout: "timeout";
                 packet_digest_mismatch: "packet_digest_mismatch";
                 session_reused: "session_reused";
                 tool_not_read_only: "tool_not_read_only";
@@ -954,7 +965,6 @@ export declare const EarlierDesignReviewSchema: z.ZodObject<{
                 first_call_mismatch: "first_call_mismatch";
                 no_usage_record: "no_usage_record";
                 unreadable_output: "unreadable_output";
-                timeout: "timeout";
             }>>;
             tokensIn: z.ZodNumber;
             tokensOut: z.ZodNumber;
@@ -981,9 +991,9 @@ export declare const EarlierDesignReviewSchema: z.ZodObject<{
             text: z.ZodString;
             action: z.ZodOptional<z.ZodEnum<{
                 fixed: "fixed";
+                declined: "declined";
                 contested: "contested";
                 asked: "asked";
-                declined: "declined";
             }>>;
             settled: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>>;
@@ -1014,31 +1024,31 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
     }>;
     reasons: z.ZodArray<z.ZodEnum<{
         auth: "auth";
+        money: "money";
+        infrastructure: "infrastructure";
         new_api: "new_api";
         api_change: "api_change";
         data_model: "data_model";
         cross_repo_or_service: "cross_repo_or_service";
         new_dependency: "new_dependency";
-        money: "money";
         pii: "pii";
-        infrastructure: "infrastructure";
         small_change: "small_change";
         bug_fix: "bug_fix";
     }>>;
     note: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
         not_run: "not_run";
+        done: "done";
         estimating: "estimating";
         waiting_cost: "waiting_cost";
         running: "running";
         resolving: "resolving";
         waiting_answers: "waiting_answers";
-        done: "done";
         stopped_at_cap: "stopped_at_cap";
     }>;
     tier: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
     estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -1073,13 +1083,13 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
         }, z.core.$strict>;
         at: z.ZodString;
         from: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
     }, z.core.$strict>], "kind">>>;
@@ -1111,6 +1121,7 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                 packetDigest: z.ZodString;
                 verified: z.ZodBoolean;
                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                    timeout: "timeout";
                     packet_digest_mismatch: "packet_digest_mismatch";
                     session_reused: "session_reused";
                     tool_not_read_only: "tool_not_read_only";
@@ -1118,7 +1129,6 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                     first_call_mismatch: "first_call_mismatch";
                     no_usage_record: "no_usage_record";
                     unreadable_output: "unreadable_output";
-                    timeout: "timeout";
                 }>>;
                 tokensIn: z.ZodNumber;
                 tokensOut: z.ZodNumber;
@@ -1145,9 +1155,9 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                 text: z.ZodString;
                 action: z.ZodOptional<z.ZodEnum<{
                     fixed: "fixed";
+                    declined: "declined";
                     contested: "contested";
                     asked: "asked";
-                    declined: "declined";
                 }>>;
                 settled: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
@@ -1200,6 +1210,7 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
             filesRead: z.ZodArray<z.ZodString>;
             verified: z.ZodBoolean;
             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                timeout: "timeout";
                 packet_digest_mismatch: "packet_digest_mismatch";
                 session_reused: "session_reused";
                 tool_not_read_only: "tool_not_read_only";
@@ -1207,7 +1218,6 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                 first_call_mismatch: "first_call_mismatch";
                 no_usage_record: "no_usage_record";
                 unreadable_output: "unreadable_output";
-                timeout: "timeout";
             }>>;
             inputProof: z.ZodOptional<z.ZodEnum<{
                 proxy_first_call: "proxy_first_call";
@@ -1302,9 +1312,9 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
             findingId: z.ZodString;
             action: z.ZodEnum<{
                 fixed: "fixed";
+                declined: "declined";
                 contested: "contested";
                 asked: "asked";
-                declined: "declined";
             }>;
             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                 kind: z.ZodLiteral<"design">;
@@ -1393,6 +1403,15 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                 optionId: z.ZodOptional<z.ZodString>;
                 text: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
+            surface: z.ZodOptional<z.ZodEnum<{
+                slack: "slack";
+                github: "github";
+                jira: "jira";
+                linear: "linear";
+                mcp: "mcp";
+                web: "web";
+                cli: "cli";
+            }>>;
         }, z.core.$strict>>;
         oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
         mergeModel: z.ZodOptional<z.ZodObject<{
@@ -1429,13 +1448,13 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
     notRunReason: z.ZodOptional<z.ZodEnum<{
         skipped: "skipped";
         timeout: "timeout";
+        cancelled: "cancelled";
         no_model_source: "no_model_source";
         no_verified_model: "no_verified_model";
         cost_declined: "cost_declined";
         worker_failed: "worker_failed";
         inputs_unverified: "inputs_unverified";
         rearm_limit: "rearm_limit";
-        cancelled: "cancelled";
         task_limit: "task_limit";
         switched_off: "switched_off";
     }>>;
@@ -1452,31 +1471,31 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
     }>;
     reasons: z.ZodArray<z.ZodEnum<{
         auth: "auth";
+        money: "money";
+        infrastructure: "infrastructure";
         new_api: "new_api";
         api_change: "api_change";
         data_model: "data_model";
         cross_repo_or_service: "cross_repo_or_service";
         new_dependency: "new_dependency";
-        money: "money";
         pii: "pii";
-        infrastructure: "infrastructure";
         small_change: "small_change";
         bug_fix: "bug_fix";
     }>>;
     note: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
         not_run: "not_run";
+        done: "done";
         estimating: "estimating";
         waiting_cost: "waiting_cost";
         running: "running";
         resolving: "resolving";
         waiting_answers: "waiting_answers";
-        done: "done";
         stopped_at_cap: "stopped_at_cap";
     }>;
     tier: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
     estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -1511,13 +1530,13 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
         }, z.core.$strict>;
         at: z.ZodString;
         from: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
     }, z.core.$strict>], "kind">>>;
@@ -1549,6 +1568,7 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                 packetDigest: z.ZodString;
                 verified: z.ZodBoolean;
                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                    timeout: "timeout";
                     packet_digest_mismatch: "packet_digest_mismatch";
                     session_reused: "session_reused";
                     tool_not_read_only: "tool_not_read_only";
@@ -1556,7 +1576,6 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                     first_call_mismatch: "first_call_mismatch";
                     no_usage_record: "no_usage_record";
                     unreadable_output: "unreadable_output";
-                    timeout: "timeout";
                 }>>;
                 tokensIn: z.ZodNumber;
                 tokensOut: z.ZodNumber;
@@ -1583,9 +1602,9 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                 text: z.ZodString;
                 action: z.ZodOptional<z.ZodEnum<{
                     fixed: "fixed";
+                    declined: "declined";
                     contested: "contested";
                     asked: "asked";
-                    declined: "declined";
                 }>>;
                 settled: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
@@ -1638,6 +1657,7 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
             filesRead: z.ZodArray<z.ZodString>;
             verified: z.ZodBoolean;
             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                timeout: "timeout";
                 packet_digest_mismatch: "packet_digest_mismatch";
                 session_reused: "session_reused";
                 tool_not_read_only: "tool_not_read_only";
@@ -1645,7 +1665,6 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                 first_call_mismatch: "first_call_mismatch";
                 no_usage_record: "no_usage_record";
                 unreadable_output: "unreadable_output";
-                timeout: "timeout";
             }>>;
             inputProof: z.ZodOptional<z.ZodEnum<{
                 proxy_first_call: "proxy_first_call";
@@ -1740,9 +1759,9 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
             findingId: z.ZodString;
             action: z.ZodEnum<{
                 fixed: "fixed";
+                declined: "declined";
                 contested: "contested";
                 asked: "asked";
-                declined: "declined";
             }>;
             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                 kind: z.ZodLiteral<"design">;
@@ -1831,6 +1850,15 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                 optionId: z.ZodOptional<z.ZodString>;
                 text: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
+            surface: z.ZodOptional<z.ZodEnum<{
+                slack: "slack";
+                github: "github";
+                jira: "jira";
+                linear: "linear";
+                mcp: "mcp";
+                web: "web";
+                cli: "cli";
+            }>>;
         }, z.core.$strict>>;
         oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
         mergeModel: z.ZodOptional<z.ZodObject<{
@@ -1867,13 +1895,13 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
     notRunReason: z.ZodOptional<z.ZodEnum<{
         skipped: "skipped";
         timeout: "timeout";
+        cancelled: "cancelled";
         no_model_source: "no_model_source";
         no_verified_model: "no_verified_model";
         cost_declined: "cost_declined";
         worker_failed: "worker_failed";
         inputs_unverified: "inputs_unverified";
         rearm_limit: "rearm_limit";
-        cancelled: "cancelled";
         task_limit: "task_limit";
         switched_off: "switched_off";
     }>>;

@@ -34,6 +34,7 @@ export declare const CompanyEventsQuerySchema: z.ZodObject<{
     from: z.ZodOptional<z.ZodString>;
     to: z.ZodOptional<z.ZodString>;
     kinds: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        pr_opened: "pr_opened";
         task_failed: "task_failed";
         step_started: "step_started";
         step_ended: "step_ended";
@@ -41,7 +42,6 @@ export declare const CompanyEventsQuerySchema: z.ZodObject<{
         plan_approved: "plan_approved";
         decision_asked: "decision_asked";
         decision_answered: "decision_answered";
-        pr_opened: "pr_opened";
         pr_merged: "pr_merged";
         pr_closed: "pr_closed";
         review_requested: "review_requested";
@@ -198,14 +198,14 @@ export declare const CompanyEventsResponseSchema: z.ZodObject<{
         step: z.ZodString;
         outcome: z.ZodEnum<{
             failed: "failed";
-            done: "done";
             stopped: "stopped";
+            done: "done";
         }>;
         cause: z.ZodOptional<z.ZodEnum<{
             other: "other";
-            cancelled: "cancelled";
-            checks_failed: "checks_failed";
             not_started: "not_started";
+            checks_failed: "checks_failed";
+            cancelled: "cancelled";
             budget_exhausted: "budget_exhausted";
             pr_closed: "pr_closed";
             run_failed: "run_failed";

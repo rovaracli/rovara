@@ -71,11 +71,11 @@ export type SetupRunLimitStop = (typeof SETUP_RUN_LIMIT_STOPS)[number];
 export declare const SETUP_RUN_END_WORDS: readonly ["attempts_used", "time_used", "budget_used", "hosts_waiting", "proposed", "stopped_by_person", "needs_code_change", "changed_repository_files", "infrastructure"];
 export declare const SetupRunEndWordSchema: z.ZodEnum<{
     infrastructure: "infrastructure";
+    proposed: "proposed";
     attempts_used: "attempts_used";
     time_used: "time_used";
     budget_used: "budget_used";
     hosts_waiting: "hosts_waiting";
-    proposed: "proposed";
     stopped_by_person: "stopped_by_person";
     needs_code_change: "needs_code_change";
     changed_repository_files: "changed_repository_files";
@@ -163,11 +163,11 @@ export declare function setupReplacementText(replacement: SetupReplacement): str
 export declare const SetupRunSummarySchema: z.ZodObject<{
     stop: z.ZodEnum<{
         infrastructure: "infrastructure";
+        proposed: "proposed";
         attempts_used: "attempts_used";
         time_used: "time_used";
         budget_used: "budget_used";
         hosts_waiting: "hosts_waiting";
-        proposed: "proposed";
         stopped_by_person: "stopped_by_person";
         needs_code_change: "needs_code_change";
         changed_repository_files: "changed_repository_files";
@@ -270,11 +270,11 @@ export declare const SetupCarryOverSchema: z.ZodObject<{
     fromRun: z.ZodString;
     endedAs: z.ZodEnum<{
         infrastructure: "infrastructure";
+        proposed: "proposed";
         attempts_used: "attempts_used";
         time_used: "time_used";
         budget_used: "budget_used";
         hosts_waiting: "hosts_waiting";
-        proposed: "proposed";
         stopped_by_person: "stopped_by_person";
         needs_code_change: "needs_code_change";
         changed_repository_files: "changed_repository_files";
@@ -283,16 +283,16 @@ export declare const SetupCarryOverSchema: z.ZodObject<{
     proposalCut: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         sources: "sources";
         devcontainer: "devcontainer";
-        notes: "notes";
-        promptLocations: "promptLocations";
-        browserEvidence: "browserEvidence";
-        intake: "intake";
-        knowledge: "knowledge";
-        specTarget: "specTarget";
-        foundNotUsed: "foundNotUsed";
-        testEnvironment: "testEnvironment";
-        extraCitations: "extraCitations";
         all: "all";
+        knowledge: "knowledge";
+        intake: "intake";
+        testEnvironment: "testEnvironment";
+        specTarget: "specTarget";
+        browserEvidence: "browserEvidence";
+        promptLocations: "promptLocations";
+        foundNotUsed: "foundNotUsed";
+        notes: "notes";
+        extraCitations: "extraCitations";
     }>>>;
     journal: z.ZodObject<{
         total: z.ZodNumber;
@@ -331,11 +331,11 @@ export declare const SetupAgentWireSchema: z.ZodObject<{
         fromRun: z.ZodString;
         endedAs: z.ZodEnum<{
             infrastructure: "infrastructure";
+            proposed: "proposed";
             attempts_used: "attempts_used";
             time_used: "time_used";
             budget_used: "budget_used";
             hosts_waiting: "hosts_waiting";
-            proposed: "proposed";
             stopped_by_person: "stopped_by_person";
             needs_code_change: "needs_code_change";
             changed_repository_files: "changed_repository_files";
@@ -344,16 +344,16 @@ export declare const SetupAgentWireSchema: z.ZodObject<{
         proposalCut: z.ZodOptional<z.ZodArray<z.ZodEnum<{
             sources: "sources";
             devcontainer: "devcontainer";
-            notes: "notes";
-            promptLocations: "promptLocations";
-            browserEvidence: "browserEvidence";
-            intake: "intake";
-            knowledge: "knowledge";
-            specTarget: "specTarget";
-            foundNotUsed: "foundNotUsed";
-            testEnvironment: "testEnvironment";
-            extraCitations: "extraCitations";
             all: "all";
+            knowledge: "knowledge";
+            intake: "intake";
+            testEnvironment: "testEnvironment";
+            specTarget: "specTarget";
+            browserEvidence: "browserEvidence";
+            promptLocations: "promptLocations";
+            foundNotUsed: "foundNotUsed";
+            notes: "notes";
+            extraCitations: "extraCitations";
         }>>>;
         journal: z.ZodObject<{
             total: z.ZodNumber;

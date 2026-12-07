@@ -41,11 +41,11 @@ export declare const DeveloperTaskStatusSchema: z.ZodEnum<{
     STARTING: "STARTING";
 }>;
 export declare const DeveloperTaskFailureCategorySchema: z.ZodEnum<{
-    setup_failed: "setup_failed";
     timed_out: "timed_out";
+    setup_failed: "setup_failed";
+    interrupted: "interrupted";
     worker_unavailable: "worker_unavailable";
     task_failed: "task_failed";
-    interrupted: "interrupted";
     publication_failed: "publication_failed";
     budget_exhausted: "budget_exhausted";
 }>;
@@ -57,11 +57,11 @@ export declare const DeveloperTaskFailureStageSchema: z.ZodEnum<{
 }>;
 export declare const DeveloperTaskFailureSchema: z.ZodObject<{
     category: z.ZodEnum<{
-        setup_failed: "setup_failed";
         timed_out: "timed_out";
+        setup_failed: "setup_failed";
+        interrupted: "interrupted";
         worker_unavailable: "worker_unavailable";
         task_failed: "task_failed";
-        interrupted: "interrupted";
         publication_failed: "publication_failed";
         budget_exhausted: "budget_exhausted";
     }>;
@@ -114,10 +114,10 @@ export declare const DeveloperTaskRunViewSchema: z.ZodObject<{
         name: z.ZodString;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            done: "done";
-            waiting: "waiting";
             pending: "pending";
+            waiting: "waiting";
+            done: "done";
+            running: "running";
         }>;
         report: z.ZodOptional<z.ZodString>;
         tools: z.ZodOptional<z.ZodObject<{
@@ -143,6 +143,47 @@ export declare const DeveloperTaskRunViewSchema: z.ZodObject<{
     branch: z.ZodOptional<z.ZodString>;
     endReason: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+/** The longest message a person may send to Rovara while it works (characters). Longer is refused in plain words, never cut. */
+export declare const TASK_MESSAGE_MAX_CHARS = 2000;
+/** Where a message stands: `sent` (saved, Rovara has not read it yet), `seen` (Rovara read it at a step: `seenAt`), `answered` (Rovara also replied to it as a question). */
+export declare const TaskMessageStateSchema: z.ZodEnum<{
+    answered: "answered";
+    sent: "sent";
+    seen: "seen";
+}>;
+/** The channel a message came from: the website, a Slack thread or a Linear issue. */
+export declare const TaskMessageSourceSchema: z.ZodEnum<{
+    slack: "slack";
+    linear: "linear";
+    web: "web";
+}>;
+/**
+ * A message a person sent to Rovara while it builds, as the task read lists it (optional `messages`, oldest first). Plain text, redacted. `state` says whether Rovara has read it (`seen`, with `seenAt`)
+ * and `source` where it was sent from. A person sees it as "Seen" once `state` is not `sent`.
+ */
+export declare const TaskMessageViewSchema: z.ZodObject<{
+    messageId: z.ZodString;
+    source: z.ZodEnum<{
+        slack: "slack";
+        linear: "linear";
+        web: "web";
+    }>;
+    author: z.ZodObject<{
+        developerId: z.ZodString;
+        name: z.ZodString;
+    }, z.core.$strict>;
+    text: z.ZodString;
+    at: z.ZodString;
+    state: z.ZodEnum<{
+        answered: "answered";
+        sent: "sent";
+        seen: "seen";
+    }>;
+    seenAt: z.ZodOptional<z.ZodString>;
+    answeredAt: z.ZodOptional<z.ZodString>;
+    detail: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+export type TaskMessageView = z.infer<typeof TaskMessageViewSchema>;
 export declare const DeveloperTaskViewSchema: z.ZodObject<{
     modelFallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{
         stage: z.ZodEnum<{
@@ -180,10 +221,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         id: z.ZodString;
         name: z.ZodString;
         source: z.ZodEnum<{
+            tracker: "tracker";
             moved: "moved";
             chosen: "chosen";
             confirmed_at_plan: "confirmed_at_plan";
-            tracker: "tracker";
             inherited: "inherited";
         }>;
     }, z.core.$strict>>>;
@@ -209,9 +250,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     statusView: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
-            merged: "merged";
             queued: "queued";
             checking: "checking";
+            merged: "merged";
             planning: "planning";
             closed: "closed";
             needs_you: "needs_you";
@@ -267,6 +308,31 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             words: z.ZodString;
         }, z.core.$loose>>;
     }, z.core.$loose>>>;
+    messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+        messageId: z.ZodString;
+        source: z.ZodEnum<{
+            slack: "slack";
+            linear: "linear";
+            web: "web";
+        }>;
+        author: z.ZodObject<{
+            developerId: z.ZodString;
+            name: z.ZodString;
+        }, z.core.$strict>;
+        text: z.ZodString;
+        at: z.ZodString;
+        state: z.ZodEnum<{
+            answered: "answered";
+            sent: "sent";
+            seen: "seen";
+        }>;
+        seenAt: z.ZodOptional<z.ZodString>;
+        answeredAt: z.ZodOptional<z.ZodString>;
+        detail: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>>;
+    canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+    canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+    canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
     reviewFindings: z.ZodOptional<z.ZodObject<{
         findings: z.ZodArray<z.ZodObject<{
             findingId: z.ZodString;
@@ -429,9 +495,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             id: z.ZodString;
             type: z.ZodEnum<{
                 plan: "plan";
+                answer: "answer";
                 design: "design";
                 requirements: "requirements";
-                answer: "answer";
                 test_plan: "test_plan";
                 review_report: "review_report";
             }>;
@@ -706,6 +772,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                 broken: z.ZodOptional<z.ZodLiteral<true>>;
                 neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                reason: z.ZodOptional<z.ZodString>;
                 madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>;
             reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -731,8 +799,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
                 PASS: "PASS";
-                INTERRUPTED: "INTERRUPTED";
                 FINDINGS: "FINDINGS";
+                INTERRUPTED: "INTERRUPTED";
             }>;
             failureReason: z.ZodOptional<z.ZodEnum<{
                 TIMEOUT: "TIMEOUT";
@@ -767,6 +835,14 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     should_fix: "should_fix";
                     note: "note";
                 }>>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    security: "security";
+                    secret: "secret";
+                    dangerous_file: "dangerous_file";
+                    robustness: "robustness";
+                    quality: "quality";
+                    outside_tier: "outside_tier";
+                }>>;
             }, z.core.$strict>, unknown>>, unknown>;
             readOnly: z.ZodLiteral<true>;
             recordedAt: z.ZodString;
@@ -785,6 +861,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 evidence: z.ZodString;
             }, z.core.$strict>>>;
             modelFailure: z.ZodOptional<z.ZodString>;
+            reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
         }, z.core.$strict>>>;
         acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
             candidateDigest: z.ZodString;
@@ -1310,14 +1387,14 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     needed: z.ZodBoolean;
                     reasons: z.ZodArray<z.ZodEnum<{
                         auth: "auth";
+                        money: "money";
+                        infrastructure: "infrastructure";
                         new_api: "new_api";
                         api_change: "api_change";
                         data_model: "data_model";
                         cross_repo_or_service: "cross_repo_or_service";
                         new_dependency: "new_dependency";
-                        money: "money";
                         pii: "pii";
-                        infrastructure: "infrastructure";
                         small_change: "small_change";
                         bug_fix: "bug_fix";
                     }>>;
@@ -1394,8 +1471,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 points: z.ZodArray<z.ZodObject<{
                     id: z.ZodString;
                     severity: z.ZodEnum<{
-                        note: "note";
                         blocking: "blocking";
+                        note: "note";
                     }>;
                     text: z.ZodString;
                     claimId: z.ZodOptional<z.ZodString>;
@@ -1434,31 +1511,31 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>;
             reasons: z.ZodArray<z.ZodEnum<{
                 auth: "auth";
+                money: "money";
+                infrastructure: "infrastructure";
                 new_api: "new_api";
                 api_change: "api_change";
                 data_model: "data_model";
                 cross_repo_or_service: "cross_repo_or_service";
                 new_dependency: "new_dependency";
-                money: "money";
                 pii: "pii";
-                infrastructure: "infrastructure";
                 small_change: "small_change";
                 bug_fix: "bug_fix";
             }>>;
             note: z.ZodOptional<z.ZodString>;
             status: z.ZodEnum<{
                 not_run: "not_run";
+                done: "done";
                 estimating: "estimating";
                 waiting_cost: "waiting_cost";
                 running: "running";
                 resolving: "resolving";
                 waiting_answers: "waiting_answers";
-                done: "done";
                 stopped_at_cap: "stopped_at_cap";
             }>;
             tier: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
             estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -1493,13 +1570,13 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }, z.core.$strict>;
                 at: z.ZodString;
                 from: z.ZodEnum<{
-                    standard: "standard";
                     light: "light";
+                    standard: "standard";
                     thorough: "thorough";
                 }>;
                 tier: z.ZodEnum<{
-                    standard: "standard";
                     light: "light";
+                    standard: "standard";
                     thorough: "thorough";
                 }>;
             }, z.core.$strict>], "kind">>>;
@@ -1531,6 +1608,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         packetDigest: z.ZodString;
                         verified: z.ZodBoolean;
                         verifyFailure: z.ZodOptional<z.ZodEnum<{
+                            timeout: "timeout";
                             packet_digest_mismatch: "packet_digest_mismatch";
                             session_reused: "session_reused";
                             tool_not_read_only: "tool_not_read_only";
@@ -1538,7 +1616,6 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                             first_call_mismatch: "first_call_mismatch";
                             no_usage_record: "no_usage_record";
                             unreadable_output: "unreadable_output";
-                            timeout: "timeout";
                         }>>;
                         tokensIn: z.ZodNumber;
                         tokensOut: z.ZodNumber;
@@ -1565,9 +1642,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         text: z.ZodString;
                         action: z.ZodOptional<z.ZodEnum<{
                             fixed: "fixed";
+                            declined: "declined";
                             contested: "contested";
                             asked: "asked";
-                            declined: "declined";
                         }>>;
                         settled: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$strict>>;
@@ -1620,6 +1697,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     filesRead: z.ZodArray<z.ZodString>;
                     verified: z.ZodBoolean;
                     verifyFailure: z.ZodOptional<z.ZodEnum<{
+                        timeout: "timeout";
                         packet_digest_mismatch: "packet_digest_mismatch";
                         session_reused: "session_reused";
                         tool_not_read_only: "tool_not_read_only";
@@ -1627,7 +1705,6 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         first_call_mismatch: "first_call_mismatch";
                         no_usage_record: "no_usage_record";
                         unreadable_output: "unreadable_output";
-                        timeout: "timeout";
                     }>>;
                     inputProof: z.ZodOptional<z.ZodEnum<{
                         proxy_first_call: "proxy_first_call";
@@ -1722,9 +1799,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     findingId: z.ZodString;
                     action: z.ZodEnum<{
                         fixed: "fixed";
+                        declined: "declined";
                         contested: "contested";
                         asked: "asked";
-                        declined: "declined";
                     }>;
                     evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                         kind: z.ZodLiteral<"design">;
@@ -1813,6 +1890,15 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         optionId: z.ZodOptional<z.ZodString>;
                         text: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
+                    surface: z.ZodOptional<z.ZodEnum<{
+                        slack: "slack";
+                        github: "github";
+                        jira: "jira";
+                        linear: "linear";
+                        mcp: "mcp";
+                        web: "web";
+                        cli: "cli";
+                    }>>;
                 }, z.core.$strict>>;
                 oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 mergeModel: z.ZodOptional<z.ZodObject<{
@@ -1849,13 +1935,13 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             notRunReason: z.ZodOptional<z.ZodEnum<{
                 skipped: "skipped";
                 timeout: "timeout";
+                cancelled: "cancelled";
                 no_model_source: "no_model_source";
                 no_verified_model: "no_verified_model";
                 cost_declined: "cost_declined";
                 worker_failed: "worker_failed";
                 inputs_unverified: "inputs_unverified";
                 rearm_limit: "rearm_limit";
-                cancelled: "cancelled";
                 task_limit: "task_limit";
                 switched_off: "switched_off";
             }>>;
@@ -1973,6 +2059,16 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 changedCode: z.ZodNumber;
                 rounds: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>>;
+            securityReview: z.ZodOptional<z.ZodObject<{
+                level: z.ZodEnum<{
+                    light: "light";
+                    normal: "normal";
+                    full: "full";
+                }>;
+                code: z.ZodString;
+                reason: z.ZodString;
+                candidateDigest: z.ZodString;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
         fixRounds: z.ZodOptional<z.ZodObject<{
             ci: z.ZodNumber;
@@ -2127,11 +2223,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     }, z.core.$strict>>;
     failure: z.ZodOptional<z.ZodObject<{
         category: z.ZodEnum<{
-            setup_failed: "setup_failed";
             timed_out: "timed_out";
+            setup_failed: "setup_failed";
+            interrupted: "interrupted";
             worker_unavailable: "worker_unavailable";
             task_failed: "task_failed";
-            interrupted: "interrupted";
             publication_failed: "publication_failed";
             budget_exhausted: "budget_exhausted";
         }>;
@@ -2170,7 +2266,13 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     closing: z.ZodOptional<z.ZodBoolean>;
     queue: z.ZodOptional<z.ZodObject<{
         position: z.ZodNumber;
+        words: z.ZodOptional<z.ZodString>;
         aheadOf: z.ZodArray<z.ZodString>;
+        holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$strict>>>;
     }, z.core.$strict>>;
     queuedStart: z.ZodOptional<z.ZodObject<{
         queuedAt: z.ZodString;
@@ -2275,10 +2377,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             name: z.ZodString;
             status: z.ZodEnum<{
                 failed: "failed";
-                running: "running";
-                done: "done";
-                waiting: "waiting";
                 pending: "pending";
+                waiting: "waiting";
+                done: "done";
+                running: "running";
             }>;
             report: z.ZodOptional<z.ZodString>;
             tools: z.ZodOptional<z.ZodObject<{
@@ -2468,16 +2570,16 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }>;
                 label: z.ZodEnum<{
                     real: "real";
+                    not_available: "not_available";
                     test_account: "test_account";
                     vendor_test: "vendor_test";
-                    faked_by_tests: "faked_by_tests";
-                    not_available: "not_available";
                     real_project_image: "real_project_image";
                     company_approved: "company_approved";
                     rovara_local_aws: "rovara_local_aws";
                     recorded_fake: "recorded_fake";
                     hand_written_fake: "hand_written_fake";
                     rovara_made_fake: "rovara_made_fake";
+                    faked_by_tests: "faked_by_tests";
                 }>;
                 imageDigest: z.ZodOptional<z.ZodString>;
                 fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -2485,8 +2587,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 approvedAt: z.ZodOptional<z.ZodString>;
                 mockSpecResult: z.ZodOptional<z.ZodEnum<{
                     matches: "matches";
-                    no_spec: "no_spec";
                     mismatch: "mismatch";
+                    no_spec: "no_spec";
                 }>>;
                 mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                     github: "github";
@@ -2520,8 +2622,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             accounts: z.ZodArray<z.ZodObject<{
                 profileId: z.ZodString;
                 kind: z.ZodEnum<{
-                    registered: "registered";
                     run_scoped: "run_scoped";
+                    registered: "registered";
                 }>;
             }, z.core.$strict>>;
         }, z.core.$strict>;
@@ -2554,8 +2656,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>;
             class: z.ZodEnum<{
                 fixed: "fixed";
-                regression: "regression";
                 passing: "passing";
+                regression: "regression";
                 already_failing: "already_failing";
                 failing_no_before: "failing_no_before";
                 not_rerun: "not_rerun";
@@ -2640,8 +2742,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         low: "low";
                         medium: "medium";
                         high: "high";
-                        info: "info";
                         critical: "critical";
+                        info: "info";
                     }>;
                     path: z.ZodString;
                     line: z.ZodNumber;
@@ -2671,18 +2773,18 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         selection: z.ZodObject<{
             method: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             selected: z.ZodNumber;
             total: z.ZodNumber;
@@ -2725,8 +2827,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2757,8 +2859,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -2779,8 +2881,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -2802,8 +2904,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2824,8 +2926,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 }>;
                 state: z.ZodEnum<{
                     expired: "expired";
-                    available: "available";
                     withheld: "withheld";
+                    available: "available";
                 }>;
                 href: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
@@ -2914,8 +3016,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 failed: "failed";
                 passed: "passed";
                 not_run: "not_run";
-                pending: "pending";
                 blocked: "blocked";
+                pending: "pending";
                 known_failing: "known_failing";
             }>;
             reason: z.ZodOptional<z.ZodEnum<{
@@ -2958,6 +3060,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>>;
             passedTests: z.ZodOptional<z.ZodNumber>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+            detail: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -3034,8 +3137,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }>;
         step: z.ZodNumber;
         reason: z.ZodEnum<{
-            exited: "exited";
             timed_out: "timed_out";
+            exited: "exited";
             killed: "killed";
             could_not_run: "could_not_run";
         }>;
@@ -3078,16 +3181,16 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         draft: z.ZodBoolean;
         headSha: z.ZodString;
+        taskId: z.ZodString;
         state: z.ZodEnum<{
             open: "open";
             merged: "merged";
             closed: "closed";
         }>;
-        taskId: z.ZodString;
         ci: z.ZodEnum<{
             none: "none";
-            pending: "pending";
             unreadable: "unreadable";
+            pending: "pending";
             passing: "passing";
             failing: "failing";
             required_missing: "required_missing";
@@ -3113,8 +3216,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>;
             reason: z.ZodOptional<z.ZodEnum<{
                 skipped: "skipped";
-                neutral: "neutral";
                 timed_out: "timed_out";
+                neutral: "neutral";
             }>>;
             until: z.ZodOptional<z.ZodString>;
             expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -3158,8 +3261,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>;
             reason: z.ZodOptional<z.ZodEnum<{
                 skipped: "skipped";
-                neutral: "neutral";
                 timed_out: "timed_out";
+                neutral: "neutral";
             }>>;
             until: z.ZodOptional<z.ZodString>;
             expectedMs: z.ZodOptional<z.ZodNumber>;

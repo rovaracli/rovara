@@ -1,16 +1,17 @@
 import { z } from "zod";
-export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "other"];
+export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going", "other"];
 export type StopLimit = (typeof STOP_LIMITS)[number];
 export declare const StopLimitSchema: z.ZodEnum<{
     other: "other";
     member: "member";
     project: "project";
     org: "org";
+    planning: "planning";
     upkeep: "upkeep";
     task: "task";
     company_day: "company_day";
     project_task: "project_task";
-    planning: "planning";
+    keep_going: "keep_going";
 }>;
 /**
  * `overMicros`: a call on the customer's OWN key is checked after it runs (OPENROUTER-LIVE), so a limit can be passed by what that call really cost; the gateway says by how much (`error.overMicros`, spent minus the limit) and
@@ -42,6 +43,17 @@ export declare function afterSpendWords(limit: StopLimit, overMicros: number): s
  * whatever a record left behind says. Every writer and reader of the field goes through this, so a stale stop is never shown.
  */
 export declare function workflowStopOf(workflow: {
+    state: string;
+    blockReason?: string | undefined;
+    stop?: {
+        limit: string;
+        overMicros?: number | undefined;
+        spentMicros?: number | undefined;
+        limitMicros?: number | undefined;
+    } | undefined;
+}): Stop | undefined;
+/** The task-limit or planning stop of a workflow blocked by the words those stops had before the one ceiling (see `legacyStopWords`); undefined for any other block. */
+export declare function legacyWorkflowStopOf(workflow: {
     state: string;
     blockReason?: string | undefined;
     stop?: {

@@ -109,8 +109,8 @@ export declare const SecondOpinionSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
+            INTERRUPTED: "INTERRUPTED";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -145,6 +145,14 @@ export declare const SecondOpinionSchema: z.ZodObject<{
                 should_fix: "should_fix";
                 note: "note";
             }>>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                security: "security";
+                secret: "secret";
+                dangerous_file: "dangerous_file";
+                robustness: "robustness";
+                quality: "quality";
+                outside_tier: "outside_tier";
+            }>>;
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
@@ -163,6 +171,7 @@ export declare const SecondOpinionSchema: z.ZodObject<{
             evidence: z.ZodString;
         }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
+        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
     }, z.core.$strict>>;
     unavailableReason: z.ZodOptional<z.ZodEnum<{
         budget: "budget";
@@ -444,8 +453,8 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
+            INTERRUPTED: "INTERRUPTED";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -480,6 +489,14 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
                 should_fix: "should_fix";
                 note: "note";
             }>>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                security: "security";
+                secret: "secret";
+                dangerous_file: "dangerous_file";
+                robustness: "robustness";
+                quality: "quality";
+                outside_tier: "outside_tier";
+            }>>;
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
@@ -498,6 +515,7 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
             evidence: z.ZodString;
         }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
+        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
     }, z.core.$strict>>;
     tries: z.ZodNumber;
 }, z.core.$strict>;

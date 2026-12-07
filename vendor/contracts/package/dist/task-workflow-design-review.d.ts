@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DESIGN_REVIEW_NOT_RUN_REASONS, type DesignReviewTier } from "./design-review.js";
+import type { AskSurface } from "./ask-card.js";
 import { type WorkflowSnapshot } from "./task-workflow-node.js";
 /** The most the stored review may weigh as JSON. A task's whole record is limited to 400 KB, and the review shares it with everything else; an over-large review is refused, not trimmed. */
 export declare const DESIGN_REVIEW_RECORD_MAX_BYTES = 150000;
@@ -13,21 +14,21 @@ declare const StartSchema: z.ZodObject<{
     }>;
     reasons: z.ZodArray<z.ZodEnum<{
         auth: "auth";
+        money: "money";
+        infrastructure: "infrastructure";
         new_api: "new_api";
         api_change: "api_change";
         data_model: "data_model";
         cross_repo_or_service: "cross_repo_or_service";
         new_dependency: "new_dependency";
-        money: "money";
         pii: "pii";
-        infrastructure: "infrastructure";
         small_change: "small_change";
         bug_fix: "bug_fix";
     }>>;
     note: z.ZodOptional<z.ZodString>;
     tier: z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>;
     capUsd: z.ZodNumber;
@@ -201,8 +202,8 @@ export declare function askDesignQuestions(currentInput: unknown, input: {
 }): WorkflowSnapshot;
 /**
  * A person answered the question card. Every question needs one answer (an option of that question, words, or both), the answers are cleaned (credentials redacted, control characters made
- * spaces) and kept with who gave them, and the planner runs again to resolve the findings (PLAN/READY). `by` is the person the broker authenticated and allowed (the requester, or the
- * high-risk approver for a high-risk question); nothing from the answer's own words says who they are.
+ * spaces) and kept with who gave them and from which surface, and the planner runs again to resolve the findings (PLAN/READY). `by` is the person the broker authenticated and allowed (the task's owner or a People
+ * co-owner, by the Ask's rule `askMayAnswer`; owner decision G1206-256); nothing from the answer's own words says who they are.
  */
 export declare function answerDesignQuestions(currentInput: unknown, input: {
     expectedRevision: number;
@@ -210,6 +211,7 @@ export declare function answerDesignQuestions(currentInput: unknown, input: {
     by: {
         actorId: string;
     };
+    surface?: AskSurface;
     now: string;
 }): WorkflowSnapshot;
 /**

@@ -4,6 +4,7 @@
 // for any plan, and the owner approves it through the existing plan approval (`decideWorkflow`); only that approval starts coding again. Nothing here approves anything, and the message's text is never in
 // the workflow: the decision's reason is a fixed sentence.
 import { WORKFLOW_BLOCK_REASONS } from "./task-workflow.js";
+import { stepEndStoredReasons } from "./failure-words.js";
 import { WorkflowDecisionSchema } from "./task-workflow.js";
 import { WORKFLOW_REDIRECT_PLAN_DECISION_REASON } from "./live-interaction.js";
 import { WorkflowSnapshotSchema, WorkflowTransitionError, workflowOwnerAuthorized } from "./task-workflow-node.js";
@@ -37,8 +38,13 @@ export function liveSteerCodingBlockReason(workflow) {
 export function workflowReviseOffered(workflow) {
     return workflow.stage === "IMPLEMENT" && workflow.state === "BLOCKED" && workflow.blockReason === WORKFLOW_BLOCK_REASONS.liveSteerReapprovalRevise && workflowReviseShapeOk(workflow);
 }
-/** The reasons a coding step is blocked with when a stop ended it (the owner's Stop & redirect, or a worker that went away): `<step> operation ended <status>`, the words `workflowRunEndedReason` writes. */
-export const WORKFLOW_CODING_STOPPED_REASONS = ["implementation operation ended cancelled", "implementation operation ended interrupted"];
+/**
+ * The reasons a coding step is blocked with when a stop ended it (the owner's Stop & redirect, or a worker that went away): the sentence `stepEndedWords` writes, and the phrase
+ * (`<step> operation ended <status>`) a task blocked before that wording changed still holds.
+ */
+export const WORKFLOW_CODING_STOPPED_REASONS = [
+    ...stepEndStoredReasons("implementation", "cancelled"), ...stepEndStoredReasons("implementation", "interrupted"),
+];
 /**
  * Whether Stop & redirect "this changes the plan" can take the stopped coding step to planning: coding is blocked because its run was stopped, and the plan can take the change in (the same shape rule
  * as Revise the plan). Replaces: `workflowReviseOffered` as the only gate of `revisePlanWithLiveChange` (that gate stays for a live message that asked for a change outside the plan).

@@ -1,6 +1,7 @@
+import { NOT_FIXED_LEAD } from "./finding-restatement.js";
 import { SECOND_REVIEW_BLOCK_REASON } from "./second-review.js";
 import { E2E_PROJECT_CHECK_ID } from "./e2e.js";
-import { E2E_APPLICATION_SEND_BACK_CODES, WORKFLOW_APPLICATION_ACCOUNTS_CHANGED_PREFIX, WORKFLOW_APPLICATION_EVIDENCE_INCOMPLETE_PREFIX, WORKFLOW_APPLICATION_PLAN_NOT_APPROVABLE_PREFIX, WORKFLOW_APPLICATION_ROUND_REFUSED_PREFIX, WORKFLOW_APPLICATION_RUNTIME_RENEWED_PREFIX, WORKFLOW_APPLICATION_RUNTIME_UNUSABLE_PREFIX, WORKFLOW_APPLICATION_SELECTION_CHANGED_PREFIX, WORKFLOW_AUTO_ACTION_LIMIT, rovaraWords, WORKFLOW_AUTO_REVIEW_FAILED_MESSAGE, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_BLOCK_REASONS, WORKFLOW_HISTORY_REWRITTEN_MESSAGE, WORKFLOW_REVIEW_RESULT_INCOMPLETE_MESSAGE, BASE_MERGED_RETRIES_PER_DAY, baseMergedRetriesToday, blockingFindings, isCandidateCaptureBlockReason, workflowApplicationEvidenceCodes, workflowAutoFixCounts, workflowAutoSpendRefusal, workflowCheckResultBroken, } from "./task-workflow-node.js";
+import { E2E_APPLICATION_SEND_BACK_CODES, WORKFLOW_APPLICATION_ACCOUNTS_CHANGED_PREFIX, WORKFLOW_APPLICATION_EVIDENCE_INCOMPLETE_PREFIX, WORKFLOW_APPLICATION_PLAN_NOT_APPROVABLE_PREFIX, WORKFLOW_APPLICATION_ROUND_REFUSED_PREFIX, WORKFLOW_APPLICATION_RUNTIME_RENEWED_PREFIX, WORKFLOW_APPLICATION_RUNTIME_UNUSABLE_PREFIX, WORKFLOW_APPLICATION_SELECTION_CHANGED_PREFIX, WORKFLOW_AUTO_ACTION_LIMIT, rovaraWords, WORKFLOW_AUTO_REVIEW_FAILED_MESSAGE, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_BLOCK_REASONS, WORKFLOW_HISTORY_REWRITTEN_MESSAGE, WORKFLOW_REVIEW_RESULT_INCOMPLETE_MESSAGE, BASE_MERGED_RETRIES_PER_DAY, baseMergedRetriesToday, blockingFindings, isCandidateCaptureBlockReason, openSecondReviewFindings, workflowApplicationEvidenceCodes, workflowAutoFixCounts, workflowAutoSpendRefusal, workflowCheckResultBroken, } from "./task-workflow-node.js";
 /**
  * The fixed codes of what failed, in the order found. The ask card (T8) words each one; none of them is built from output. The E2E group codes are the ones RUN-2 words
  * (`E2E_OWNER_SENTENCES.groupSentence`); the others name a check, a review or a block.
@@ -40,14 +41,14 @@ export const AUTO_FIX_ASK_REASONS = [
     // Decision 70(c), a merged base's re-run: Rovara is set to suggest; the setting could not be read; the task has no company; someone pushed after the merge; the day's allowance is used.
     "autonomy-suggest", "autonomy-unreadable", "autonomy-no-company", "head-moved", "base-merged-limit",
     "send-back-limit", "retry-limit", "total-limit", "spend-cap", "day-budget", "history-full", "inputs-missing",
+    // The progress guard: a fix round did not lower the number of findings the reviews say must be fixed (a finding that restates an earlier one counts once), so another round would only repeat the same cost.
+    "no-progress",
 ];
 /**
  * DISPATCHEXHAUST: how a block that no finished run wrote came about, recorded on the block's AUTOFIX row in the same write as the block (the block text alone cannot tell a lost run from a failed one).
  * `dispatch-exhausted` and `run-lost` are infrastructure faults (one automatic retry, then an ask, never a send back to coding); `owner-stopped` is the owner's choice (never retried).
  */
 export const AUTO_FIX_BLOCK_CAUSES = ["dispatch-exhausted", "run-lost", "owner-stopped", "base-merged"];
-/** The default per-task cap for automatic fixing, in US dollars (owner decision 6). */
-export const AUTO_FIX_DEFAULT_CAP_USD = 15;
 /** At most this many original-code rounds are requested per approved plan. */
 export const AUTO_FIX_BASELINE_REQUEST_LIMIT = 1;
 const code = (value) => ({ class: "code", code: value });
@@ -71,6 +72,8 @@ function groupSignal(groupCode, facts) {
 function failedCheckSignal(checkId, facts) {
     if (facts.newFailingChecks?.includes(checkId) === true)
         return code("new-failing-test");
+    if (facts.mustFailBefore?.includes(checkId) === true)
+        return code("check-failed");
     const original = facts.checkOriginal?.[checkId];
     if (original === "passed")
         return code("check-failed");
@@ -92,6 +95,8 @@ function fixedCodeFault(reason) {
         return "regression-found";
     return reason === WORKFLOW_BLOCK_REASONS.unplannedTestChanges ? "unplanned-test-change" : undefined;
 }
+/** A result the task goes on from because the unchanged code failed it the same way: not a fault to fix (a command that could not run is still the person's, as it was). */
+const failedBeforeToo = (result) => result.status === "FAILED" && result.alreadyFailing === true && result.neverStarted !== true;
 function verifySignals(workflow, facts) {
     const signals = [];
     const reason = workflow.blockReason;
@@ -136,7 +141,7 @@ function verifySignals(workflow, facts) {
     // Check results of the current code only; the trusted E2E aggregate has its own signals above.
     if (current !== undefined && workflow.verification?.candidateDigest === current) {
         for (const result of workflow.verification.results) {
-            if (result.status === "PASS" || result.checkId === E2E_PROJECT_CHECK_ID)
+            if (result.status === "PASS" || result.checkId === E2E_PROJECT_CHECK_ID || failedBeforeToo(result))
                 continue;
             if (result.neverStarted === true)
                 signals.push(transient("check-not-started"));
@@ -242,6 +247,52 @@ export function autoFixAskCard(ask, stage) {
     return relevant.length > 0 && relevant.every((entry) => environment.has(entry)) ? "fix_setup" : "ask";
 }
 const uniqueCodes = (signals) => [...new Set(signals.map((signal) => signal.code))];
+// ---- the progress guard (owner decision 2026-12-06): a fix round that does not lower the must-fix count ends the automatic rounds
+/** What a finding says, with the "Not fixed from the last review round" lead (on a finding the reviewer could not find fixed, and again on a restatement of that one) taken off, so a restatement reads as the finding it restates. */
+function findingCore(text) {
+    let core = text.trim();
+    while (core.startsWith(NOT_FIXED_LEAD))
+        core = core.slice(NOT_FIXED_LEAD.length).trim();
+    return core.replace(/\s+/gu, " ").toLowerCase();
+}
+/** The shortest text a finding may be matched on by its start (a restatement adds the reviewer's evidence after the original words); a shorter one is the same finding only when it is identical. */
+const RESTATEMENT_MIN_CHARS = 16;
+/**
+ * How many different problems these findings are. A finding that restates another (the same review role, the same words once its lead is taken off, or the same words followed by the reviewer's evidence) is the same
+ * problem and counts once: a reviewer that lists "X" and "Not fixed from the last review round: X (evidence)" in one report has found one thing, not two.
+ */
+export function distinctMustFixCount(findings) {
+    const groups = [];
+    for (const finding of findings) {
+        const core = findingCore(finding.text);
+        const same = groups.some((group) => group.role === finding.role && (group.core === core
+            || (Math.min(group.core.length, core.length) >= RESTATEMENT_MIN_CHARS && (group.core.startsWith(core) || core.startsWith(group.core)))));
+        if (!same)
+            groups.push({ role: finding.role, core });
+    }
+    return groups.length;
+}
+/**
+ * The must-fix counts of the review round that just blocked and of the round before it, or undefined when there is no earlier round to compare with (the first review of a task). The earlier round's open blocking
+ * findings are what `earlierReview` keeps when new code replaces the reviewed code; the findings of this round are the blocking ones of the reviews of the code the workflow holds now (the owner's accepted ones are not open),
+ * with an `on` second review's open findings. Both are counted by `distinctMustFixCount`.
+ */
+export function reviewRoundProgress(workflow) {
+    const earlier = workflow.earlierReview?.findings;
+    const digest = workflow.candidate?.digest;
+    if (earlier === undefined || earlier.length === 0 || digest === undefined)
+        return undefined;
+    const now = [
+        ...(workflow.reviews ?? []).filter((review) => review.candidateDigest === digest).flatMap((review) => blockingFindings(review, workflow.acceptedFindings).map((finding) => ({ role: review.role, text: finding.text }))),
+        ...openSecondReviewFindings(workflow).map((finding) => ({ role: "CRITIC", text: finding.text })),
+    ];
+    return { previous: distinctMustFixCount(earlier), current: distinctMustFixCount(now) };
+}
+/** Whether the fix round that was just reviewed left the reviews with no fewer must-fix problems than the round before: another round would not help. A first review has no round before it, so never. */
+export function reviewMadeNoProgress(workflow) {
+    const progress = reviewRoundProgress(workflow);
+    return progress !== undefined && progress.current > 0 && progress.current >= progress.previous;
+}
 /** Whether one more automatic round's inputs are all there and readable. */
 function inputsMissing(budget) {
     return budget === undefined || typeof budget.dayBudgetHasRoom !== "boolean" || !Number.isInteger(budget.baselineRequests) || budget.baselineRequests < 0
@@ -262,6 +313,22 @@ function budgetRefusal(budget) {
  * actions per task, the decision history, the per-task spend cap and the day budgets; over any of them the answer is an ask that names it.
  */
 export function autoFixDecision(workflow, facts, budget) {
+    return noProgressAsk(workflow, facts, budget) ?? decideAutoFix(workflow, facts, budget);
+}
+/**
+ * The progress guard: the reviews of the code a fix round made still list as many must-fix problems as the round before, so sending it back again would pay for the same round. It asks, with the true reason (and not
+ * "send-back limit"), before the money and the counts are read, so a round is never paid for when the last one achieved nothing. Only for a review block whose only faults are review findings (a fault only a person can fix
+ * still asks for that first); undefined for everything else, which `decideAutoFix` decides as it always did.
+ */
+function noProgressAsk(workflow, facts, budget) {
+    if (budget?.enabled === false || workflow.state !== "BLOCKED" || workflow.stage !== "REVIEW")
+        return undefined;
+    const signals = blockSignals(workflow, facts);
+    if (signals.some((signal) => signal.class === "person") || !signals.some((signal) => signal.code === "review-findings") || !reviewMadeNoProgress(workflow))
+        return undefined;
+    return { action: "ASK", reason: "no-progress", codes: uniqueCodes(signals) };
+}
+function decideAutoFix(workflow, facts, budget) {
     if (budget?.enabled === false)
         return { action: "NONE" };
     if (workflow.state !== "BLOCKED" || (workflow.stage !== "VERIFY" && workflow.stage !== "REVIEW"))

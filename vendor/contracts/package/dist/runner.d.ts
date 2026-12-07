@@ -575,8 +575,8 @@ declare const ResultObjectSchema: z.ZodObject<{
         environmentKey: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     outcome: z.ZodEnum<{
-        infrastructure: "infrastructure";
         stopped: "stopped";
+        infrastructure: "infrastructure";
         finished: "finished";
     }>;
     commands: z.ZodArray<z.ZodObject<{
@@ -613,8 +613,8 @@ export declare const RunnerResultSchema: z.ZodPipe<z.ZodUnknown, z.ZodObject<{
         environmentKey: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     outcome: z.ZodEnum<{
-        infrastructure: "infrastructure";
         stopped: "stopped";
+        infrastructure: "infrastructure";
         finished: "finished";
     }>;
     commands: z.ZodArray<z.ZodObject<{

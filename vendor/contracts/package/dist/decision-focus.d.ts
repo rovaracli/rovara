@@ -18,7 +18,7 @@ export declare const DECISION_LABELS: {
     readonly moreEvidence: "More evidence";
     readonly notNow: "Not now";
     /** The planning card (owner decision 2026-12-03): Approve adds one planning allowance and goes on; the reject ends the task. */
-    readonly allowMore: "Allow more";
+    readonly keepGoing: "Keep going";
     readonly closeTask: "Close task";
     readonly signInAgain: "Sign in again";
 };

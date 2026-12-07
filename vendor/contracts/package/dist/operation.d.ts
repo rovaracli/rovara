@@ -6,9 +6,9 @@ export declare const DeveloperRequesterSchema: z.ZodObject<{
     provider: z.ZodEnum<{
         slack: "slack";
         github: "github";
-        oidc: "oidc";
-        cloud: "cloud";
         saml: "saml";
+        cloud: "cloud";
+        oidc: "oidc";
     }>;
 }, z.core.$strict>;
 export declare const OperationRequesterSchema: z.ZodUnion<readonly [z.ZodObject<{
@@ -20,9 +20,9 @@ export declare const OperationRequesterSchema: z.ZodUnion<readonly [z.ZodObject<
     provider: z.ZodEnum<{
         slack: "slack";
         github: "github";
-        oidc: "oidc";
-        cloud: "cloud";
         saml: "saml";
+        cloud: "cloud";
+        oidc: "oidc";
     }>;
 }, z.core.$strict>]>;
 export type DeveloperRequester = z.infer<typeof DeveloperRequesterSchema>;
@@ -432,9 +432,9 @@ export declare const OperationSchema: z.ZodObject<{
         provider: z.ZodEnum<{
             slack: "slack";
             github: "github";
-            oidc: "oidc";
-            cloud: "cloud";
             saml: "saml";
+            cloud: "cloud";
+            oidc: "oidc";
         }>;
     }, z.core.$strict>]>>;
 }, z.core.$strict>;

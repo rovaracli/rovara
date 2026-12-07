@@ -6,13 +6,13 @@ import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { DecisionCardsViewReaderSchema, DeveloperTaskViewReaderSchema, PLAN_NEEDS_ADMIN_WORDS, planNeedsAdminWords, planningMoreQuestion } from "@agentx/contracts/web";
+import { DecisionCardsViewReaderSchema, DeveloperTaskViewReaderSchema, KEEP_GOING_ADMIN_MAY_WORDS, KEEP_GOING_NEEDS_ADMIN_WORDS, PLAN_NEEDS_ADMIN_WORDS, keepGoingQuestion, planNeedsAdminWords, planningMoreQuestion } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { DecisionCard } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
-import { isPlanningCard, planNeedsAdmin, viewerMayNotApprovePlan } from "../../packages/ui/src/api/plan-cards.js";
+import { isKeepGoingCard, keepGoingOf, planNeedsAdmin, viewerMayKeepGoingBeyond, viewerMayNotApprovePlan, viewerMayNotKeepGoing } from "../../packages/ui/src/api/plan-cards.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ApprovalContext } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { PlanTab } from "../../packages/ui/src/screens/session/PlanTab.js";
@@ -66,8 +66,8 @@ function mount(view: unknown, handlers: { approve?: () => Promise<unknown>; reje
 
 it("reads the planning card and the admin-only plan from the card's own words", () => {
  const planning = readDecisions(DecisionCardsViewReaderSchema.parse(planningView()))[0]!.card;
- expect(isPlanningCard(planning)).toBe(true);
- expect(isPlanningCard(readDecisions(DecisionCardsViewReaderSchema.parse(views["approve_spend"]))[0]!.card)).toBe(false);
+ expect(isKeepGoingCard(planning)).toBe(true);
+ expect(isKeepGoingCard(readDecisions(DecisionCardsViewReaderSchema.parse(views["approve_spend"]))[0]!.card)).toBe(false);
  const plan = readDecisions(DecisionCardsViewReaderSchema.parse(planView({ viewerMay: false })))[0]!.card;
  expect(planNeedsAdmin(plan)).toBe(true);
  expect(viewerMayNotApprovePlan(plan)).toBe(true);
@@ -254,4 +254,111 @@ it("the task reader keeps runEstimateFromPlan, and reads an unreadable one as ab
  expect(odd.success).toBe(true);
  expect((odd.data as Json | undefined)?.["runEstimateFromPlan"]).toBeUndefined();
  expect((without.data as Json | undefined)?.["runEstimateFromPlan"]).toBeUndefined();
+});
+
+/**
+ * The card Code serves when a task reaches its limit (owner decisions 2026-12-06, Code PR 1923 as merged): an ordinary spend card whose question opens "Keep going?", with the chip "Task limit: Reached; $X more asked" and, when the
+ * amount would take the task past twice its limit, the chip "Who answers". There is no member for it on the card: a person who may not answer has no Keep going button, an admin who may has one.
+ */
+function keepGoingView(options: { moreUsd?: number; past2x?: { viewerMay: boolean }; member?: boolean } = {}): unknown {
+ const view = JSON.parse(JSON.stringify(views["approve_spend"])) as ViewJson;
+ const card = view.cards[0]!, moreUsd = options.moreUsd ?? 5, base = "/v1/app/decisions/approve_spend/spr1";
+ const open = { kind: "open", label: "Open", href: "/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa?decision=approve_spend%3Aspr1", method: "GET" };
+ Object.assign(card, {
+  question: keepGoingQuestion(options.member === true ? undefined : moreUsd),
+  next: { text: options.past2x?.viewerMay === false ? "This would take the task past twice its limit, so a company owner or admin has to answer. Close the task instead to end it." : "The task goes on from where it stopped. Close the task instead to end it." },
+  evidence: [{ kind: "cost", label: "Task limit", value: options.member === true ? "Reached" : `Reached; $${moreUsd.toFixed(2)} more asked`, state: "warning" }, ...(options.past2x === undefined ? [] : [{ kind: "other", label: "Who answers", value: "A company owner or admin", state: "warning" }])],
+  risk: "low", riskReasons: [], friction: { expandEvidenceFirst: false, secondPerson: false },
+  actions: options.past2x?.viewerMay === false ? [{ kind: "reject", label: "Close task", href: base + "/reject", method: "POST" }, open]
+   : [{ kind: "approve", label: "Keep going", href: base + "/approve", method: "POST" }, { kind: "reject", label: "Close task", href: base + "/reject", method: "POST" }, open],
+  rejectReasons: REJECT_REASONS,
+ });
+ return view;
+}
+const keepGoingCardOf = (options: Parameters<typeof keepGoingView>[0] = {}) => readDecisions(DecisionCardsViewReaderSchema.parse(keepGoingView(options)))[0]!.card;
+
+it("keep going, the task's owner (up to twice the limit): the question and the chip name the step amount, the button says Keep going, and it approves through the usual route; no admin line", async () => {
+ const card = keepGoingCardOf({ moreUsd: 7.5 });
+ expect(isKeepGoingCard(card)).toBe(true);
+ expect(keepGoingOf(card)).toEqual({ moreUsd: 7.5 });
+ expect(viewerMayNotKeepGoing(card)).toBe(false);
+ expect(viewerMayKeepGoingBeyond(card)).toBe(false);
+ const s = mount(keepGoingView({ moreUsd: 7.5 }));
+ try {
+  expect(document.body.textContent).toContain("Keep going? This task reached its limit. Add $7.50 more?");
+  expect(screen.getByRole("button", { name: "Keep going" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Close task" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Allow more" })).toBeNull();
+  expect(screen.queryByTestId("keep-going-needs-admin")).toBeNull();
+  expect(screen.queryByTestId("keep-going-admin-may")).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep going" })); });
+  expect(s.onApprove).toHaveBeenCalledTimes(1);
+ } finally { s.close(); }
+});
+
+it("keep going for a person who may not see money names no figure", () => {
+ const s = mount(keepGoingView({ member: true }));
+ try {
+  expect(document.body.textContent).toContain("Keep going? This task reached its limit.");
+  expect(document.body.textContent).not.toMatch(/\$\d/);
+  expect(keepGoingOf(keepGoingCardOf({ member: true }))).toEqual({});
+ } finally { s.close(); }
+});
+
+it("past twice the limit, an admin (company owner, company admin or the project's admin) sees the card with Keep going and a line that says why; the task's owner or a member sees no Keep going button", async () => {
+ const adminCard = keepGoingCardOf({ past2x: { viewerMay: true } });
+ expect(keepGoingOf(adminCard)).toEqual({ moreUsd: 5, needsAdmin: { viewerMay: true } });
+ expect(viewerMayKeepGoingBeyond(adminCard)).toBe(true);
+ const admin = mount(keepGoingView({ past2x: { viewerMay: true } }));
+ try {
+  expect(screen.getByRole("button", { name: "Keep going" })).toBeTruthy();
+  expect(screen.getByTestId("keep-going-admin-may").textContent).toContain(KEEP_GOING_ADMIN_MAY_WORDS);
+  expect(screen.queryByTestId("keep-going-needs-admin")).toBeNull();
+  // On a list the admin may not own the task and only its owner closes it: the card offers Keep going and the link, not a Close that would be refused.
+  expect(screen.queryByRole("button", { name: "Close task" })).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep going" })); });
+  expect(admin.onApprove).toHaveBeenCalledTimes(1);
+ } finally { admin.close(); }
+ const blockedCard = keepGoingCardOf({ past2x: { viewerMay: false } });
+ expect(keepGoingOf(blockedCard)).toEqual({ moreUsd: 5, needsAdmin: { viewerMay: false } });
+ expect(viewerMayNotKeepGoing(blockedCard)).toBe(true);
+ const owner = mount(keepGoingView({ past2x: { viewerMay: false } }));
+ try {
+  expect(screen.getByTestId("keep-going-needs-admin").textContent).toContain(KEEP_GOING_NEEDS_ADMIN_WORDS);
+  expect(screen.queryByRole("button", { name: "Keep going" })).toBeNull();
+  expect(screen.queryByTestId("keep-going-admin-may")).toBeNull();
+  expect(screen.getByRole("button", { name: "Close task" })).toBeTruthy();
+ } finally { owner.close(); }
+});
+
+it("a refused answer past twice the limit names who may answer, and an older Code (no chips) draws today's plain spend card; a card that still carries a keepGoing member is read from it first", async () => {
+ const refuse = async () => { throw new ApiError(403, "FORBIDDEN", "forbidden"); };
+ const owner = mount(keepGoingView({ past2x: { viewerMay: false } }), { reject: refuse });
+ try {
+  fireEvent.click(screen.getByRole("button", { name: "Close task" }));
+  await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Close task" }).at(-1)!); });
+  expect(screen.getByRole("alert").textContent).toContain(KEEP_GOING_NEEDS_ADMIN_WORDS);
+ } finally { owner.close(); }
+ const plain = readDecisions(DecisionCardsViewReaderSchema.parse(views["approve_spend"]))[0]!.card;
+ expect(isKeepGoingCard(plain)).toBe(false);
+ expect(keepGoingOf(plain)).toBeUndefined();
+ expect(viewerMayNotKeepGoing(plain)).toBe(false);
+ expect(viewerMayKeepGoingBeyond(plain)).toBe(false);
+ // A "Blocked" limit chip on an ordinary spend card is not a Keep going card.
+ const blockedChip = JSON.parse(JSON.stringify(views["approve_spend"])) as ViewJson;
+ blockedChip.cards[0]!.evidence = [{ kind: "cost", label: "Task limit", value: "Blocked", state: "warning" }];
+ expect(keepGoingOf(readDecisions(DecisionCardsViewReaderSchema.parse(blockedChip))[0]!.card)).toBeUndefined();
+ const flagged = JSON.parse(JSON.stringify(views["approve_spend"])) as ViewJson;
+ flagged.cards[0]!.keepGoing = { moreUsd: 6, needsAdmin: { viewerMay: false } };
+ expect(keepGoingOf(readDecisions(DecisionCardsViewReaderSchema.parse(flagged))[0]!.card)).toEqual({ moreUsd: 6, needsAdmin: { viewerMay: false } });
+});
+
+it("a malformed keepGoing flag reads as absent, and the card is then a plain spend card", () => {
+ for (const flag of [null, "yes", { moreUsd: "5" }, { moreUsd: -1 }, { moreUsd: Number.POSITIVE_INFINITY }]) {
+  const json = JSON.parse(JSON.stringify(views["approve_spend"])) as ViewJson;
+  json.cards[0]!.keepGoing = flag;
+  const card = readDecisions(DecisionCardsViewReaderSchema.parse(json))[0]!.card;
+  expect(keepGoingOf(card)).toBeUndefined();
+  expect(isKeepGoingCard(card)).toBe(false);
+ }
 });

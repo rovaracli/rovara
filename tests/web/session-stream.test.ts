@@ -362,7 +362,7 @@ it("says why a limit stopped the task, with its figures, who can raise the limit
  const f = mount(limitStopped(false));
  const notice = await screen.findByTestId("task-ended-notice");
  expect(screen.getByTestId("task-limit-reason").textContent).toBe("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit and stopped before making any changes.");
- expect(notice.textContent).toContain("A project admin, or a company owner or admin, can raise the limit in Settings.");
+ expect(notice.textContent).toContain("Start a new task to go on. A project admin, or a company owner or admin, can change the limit new tasks start with in Settings.");
  expect(notice.textContent).not.toContain("didn't say why");
  expect(within(notice).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/app/projects/payments?tab=settings");
  expect(within(notice).getByRole("button", { name: "Start again" })).toBeTruthy();

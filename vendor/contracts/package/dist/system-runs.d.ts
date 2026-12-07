@@ -31,8 +31,8 @@ export declare const SYSTEM_RUN_KIND_WORDS: Readonly<Record<SystemRunKind, strin
 /** Why Rovara started a run: a fixed code, so a reader never meets free text. */
 export declare const SYSTEM_RUN_REASONS: readonly ["task_start", "nightly", "check_failed", "image_out_of_date"];
 export declare const SystemRunReasonCodeSchema: z.ZodEnum<{
-    nightly: "nightly";
     check_failed: "check_failed";
+    nightly: "nightly";
     task_start: "task_start";
     image_out_of_date: "image_out_of_date";
 }>;
@@ -41,8 +41,8 @@ export declare const SYSTEM_RUN_REASON_WORDS: Readonly<Record<SystemRunReasonCod
 /** The reason of one start: a fixed code and at most one short fact (a file name or a class of change). Strict, so a field nobody planned for is refused. */
 export declare const SystemRunReasonSchema: z.ZodObject<{
     code: z.ZodEnum<{
-        nightly: "nightly";
         check_failed: "check_failed";
+        nightly: "nightly";
         task_start: "task_start";
         image_out_of_date: "image_out_of_date";
     }>;

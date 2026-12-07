@@ -48,6 +48,34 @@ export declare const PlanDecisionWireSchema: z.ZodObject<{
     }, z.core.$loose>>>>;
     recommended: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$loose>;
+/**
+ * The design of a Full task's design document (G1204-186): what a person reviews at the design step, beside the claims (which stay, as before). Every member is optional: a design written before this member has none of it.
+ * `changes[].area` is a repository-relative path or a plain name for an area; `covers[].requirementId` is the number of a requirement claim, never a copy of its words.
+ */
+export declare const PlanDesignWireSchema: z.ZodObject<{
+    approach: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    changes: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        area: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        why: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
+    interfaces: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        what: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
+    alternatives: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        option: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
+    risks: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        risk: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        mitigation: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
+    covers: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        requirementId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        how: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
+}, z.core.$loose>;
 /** The plan document, whole, as `GET .../plan` and the spec read serve it. Model text: a client shows it as text. */
 export declare const PlanDocumentWireSchema: z.ZodObject<{
     schemaVersion: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -107,4 +135,28 @@ export declare const PlanDocumentWireSchema: z.ZodObject<{
     noChangeNeeded: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
     scenarioProves: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>>>;
     setupChanges: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
+    design: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        approach: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        changes: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            area: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            why: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        interfaces: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            what: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            change: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        alternatives: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            option: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        risks: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            risk: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            mitigation: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        covers: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            requirementId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            how: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+    }, z.core.$loose>>>;
 }, z.core.$loose>;

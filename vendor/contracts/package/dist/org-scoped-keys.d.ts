@@ -49,8 +49,13 @@ export declare function projectMemberKey(orgId: OrgId, ownerKey: string, project
 export declare function defaultWorkspaceKey(orgId: OrgId, ownerKey: string, project: string): OrgKey;
 /** The company's own learning settings (the master "suggestions" switch): `ORG#<org>` / `LEARNING_SETTINGS`. Absent until the company first chooses. */
 export declare function orgLearningSettingsKey(orgId: OrgId): OrgKey;
-export type OrgSettingName = "WORKSPACE_LIMITS" | "MODEL_SELECTION_POLICY" | "REVIEW_DEFAULT_NOTICE" | "ENGINE_MODEL" | "LEARNING_MODEL" | "COMPANY_RULES";
+export type OrgSettingName = "WORKSPACE_LIMITS" | "MODEL_SELECTION_POLICY" | "LEARNING_MODEL" | "COMPANY_RULES";
 export declare function orgSettingsKey(orgId: OrgId, name: OrgSettingName): OrgKey;
+/**
+ * The company's old engine-model row, `ORG#<org>#SETTINGS` / `ENGINE_MODEL`. DEPRECATED (model system slice 3): nothing writes it any more. The company record (`MODEL_SELECTION_POLICY`, version 2) holds the same choice as pins;
+ * the one reader is that record's migration, which folds a row still there into pins and deletes it in the same write. Delete this key with the migration once every company has been written at version 2.
+ */
+export declare function legacyEngineModelKey(orgId: OrgId): OrgKey;
 /** The org-wide open-workspace counter; it replaces `DEVELOPER_LIMIT#ORGANIZATION`. */
 export declare function orgLimitKey(orgId: OrgId): OrgKey;
 /** One org's usage items for a UTC day (`day` is `YYYY-MM-DD`). */
@@ -460,3 +465,5 @@ export declare function projectBrowserEvidenceRecipeKey(orgId: OrgId, name: stri
  * own partition is ever read or written for a name, so whether another company uses the same name is never asked.
  */
 export declare function orgProjectNameClaimKey(orgId: OrgId, name: string): OrgKey;
+/** "Test this model" (broker aws/company-test-model-routes.ts): the one cost preview a person may confirm next. One row per person (a new preview replaces it; its confirm deletes it). */
+export declare function orgModelTestConfirmKey(orgId: OrgId, personId: string): OrgKey;

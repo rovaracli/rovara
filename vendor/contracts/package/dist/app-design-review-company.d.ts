@@ -3,8 +3,8 @@ export declare const DESIGN_REVIEW_COMPANY_PATH = "/v1/app/org/design-review";
 /** The stricter-only lock a company holds on every project's design review. Every field is optional: an absent field locks nothing. */
 export declare const DesignReviewCompanyLockSchema: z.ZodObject<{
     tierAtLeast: z.ZodOptional<z.ZodEnum<{
-        standard: "standard";
         light: "light";
+        standard: "standard";
         thorough: "thorough";
     }>>;
     allowSkip: z.ZodOptional<z.ZodLiteral<false>>;
@@ -17,8 +17,8 @@ export declare const DesignReviewCompanyStateSchema: z.ZodObject<{
     allowed: z.ZodBoolean;
     lock: z.ZodObject<{
         tierAtLeast: z.ZodOptional<z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>>;
         allowSkip: z.ZodOptional<z.ZodLiteral<false>>;
@@ -30,8 +30,8 @@ export declare const DesignReviewCompanyStateSchema: z.ZodObject<{
     pending: z.ZodOptional<z.ZodObject<{
         changeId: z.ZodString;
         kind: z.ZodEnum<{
-            allowed: "allowed";
             lock: "lock";
+            allowed: "allowed";
         }>;
         proposedByYou: z.ZodBoolean;
         expiresAt: z.ZodString;
@@ -42,7 +42,7 @@ export declare const DesignReviewCompanyStateReaderSchema: z.ZodType<{
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -53,7 +53,7 @@ export declare const DesignReviewCompanyStateReaderSchema: z.ZodType<{
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {
@@ -65,7 +65,7 @@ export declare const DesignReviewCompanyStateReaderSchema: z.ZodType<{
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -76,7 +76,7 @@ export declare const DesignReviewCompanyStateReaderSchema: z.ZodType<{
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {
@@ -90,8 +90,8 @@ export declare const DesignReviewCompanyBodySchema: z.ZodDiscriminatedUnion<[z.Z
     expectedRevision: z.ZodNumber;
     lock: z.ZodObject<{
         tierAtLeast: z.ZodOptional<z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>>;
         allowSkip: z.ZodOptional<z.ZodLiteral<false>>;
@@ -116,8 +116,8 @@ export declare const DesignReviewCompanyAnswerSchema: z.ZodDiscriminatedUnion<[z
     allowed: z.ZodBoolean;
     lock: z.ZodObject<{
         tierAtLeast: z.ZodOptional<z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>>;
         allowSkip: z.ZodOptional<z.ZodLiteral<false>>;
@@ -129,8 +129,8 @@ export declare const DesignReviewCompanyAnswerSchema: z.ZodDiscriminatedUnion<[z
     pending: z.ZodOptional<z.ZodObject<{
         changeId: z.ZodString;
         kind: z.ZodEnum<{
-            allowed: "allowed";
             lock: "lock";
+            allowed: "allowed";
         }>;
         proposedByYou: z.ZodBoolean;
         expiresAt: z.ZodString;
@@ -141,8 +141,8 @@ export declare const DesignReviewCompanyAnswerSchema: z.ZodDiscriminatedUnion<[z
     allowed: z.ZodBoolean;
     lock: z.ZodObject<{
         tierAtLeast: z.ZodOptional<z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>>;
         allowSkip: z.ZodOptional<z.ZodLiteral<false>>;
@@ -154,8 +154,8 @@ export declare const DesignReviewCompanyAnswerSchema: z.ZodDiscriminatedUnion<[z
     pending: z.ZodOptional<z.ZodObject<{
         changeId: z.ZodString;
         kind: z.ZodEnum<{
-            allowed: "allowed";
             lock: "lock";
+            allowed: "allowed";
         }>;
         proposedByYou: z.ZodBoolean;
         expiresAt: z.ZodString;
@@ -167,7 +167,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -179,7 +179,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {
@@ -191,7 +191,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -204,7 +204,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {
@@ -216,7 +216,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -228,7 +228,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {
@@ -240,7 +240,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     revision: number;
     allowed: boolean;
     lock: {
-        tierAtLeast?: "unknown" | "standard" | "light" | "thorough" | undefined;
+        tierAtLeast?: "unknown" | "light" | "standard" | "thorough" | undefined;
         allowSkip?: false | undefined;
         capCeilingUsd?: number | undefined;
         approverGroupId?: string | undefined;
@@ -253,7 +253,7 @@ export declare const DesignReviewCompanyAnswerReaderSchema: z.ZodType<({
     groups?: boolean | undefined;
     pending?: ({
         changeId: string;
-        kind: "unknown" | "allowed" | "lock";
+        kind: "unknown" | "lock" | "allowed";
         proposedByYou: boolean;
         expiresAt: string;
     } & {

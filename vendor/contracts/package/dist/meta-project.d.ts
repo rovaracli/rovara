@@ -99,8 +99,8 @@ export declare const MetaProjectConfigSchema: z.ZodObject<{
     intake: z.ZodOptional<z.ZodArray<z.ZodObject<{
         channel: z.ZodEnum<{
             jira: "jira";
-            tracker: "tracker";
             github_issue: "github_issue";
+            tracker: "tracker";
         }>;
         system: z.ZodOptional<z.ZodString>;
         connection: z.ZodOptional<z.ZodString>;

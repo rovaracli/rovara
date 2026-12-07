@@ -149,9 +149,9 @@ export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.Z
 }, z.core.$strict>, z.ZodObject<{
     videoBase64: z.ZodOptional<z.ZodString>;
     videoNotKept: z.ZodOptional<z.ZodEnum<{
-        withheld: "withheld";
         over_size_cap: "over_size_cap";
         not_stored: "not_stored";
+        withheld: "withheld";
         not_recorded: "not_recorded";
     }>>;
     t: z.ZodLiteral<"shot">;
@@ -162,9 +162,9 @@ export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.Z
 }, z.core.$strict>, z.ZodObject<{
     videoBase64: z.ZodOptional<z.ZodString>;
     videoNotKept: z.ZodOptional<z.ZodEnum<{
-        withheld: "withheld";
         over_size_cap: "over_size_cap";
         not_stored: "not_stored";
+        withheld: "withheld";
         not_recorded: "not_recorded";
     }>>;
     t: z.ZodLiteral<"shot">;

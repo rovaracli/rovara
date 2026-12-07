@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SecurityReviewRecordSchema } from "./security-review-tier.js";
 /**
  * The lighter flow's stored record (decisions 178/179), READERS ONLY in 0.5.18: nothing writes it yet. A workflow snapshot may hold one `flow`, and a review
  * finding may hold one `scale`; every field is optional and every row stored before them still reads. The shapes live here, in one place, so the writers
@@ -75,4 +76,6 @@ export const WorkflowFlowSchema = z.object({
     reviewDoubt: z.object({ open: Count }).strict().optional(),
     moments: z.object({ used: Count, budget: Count }).strict().optional(),
     catchCounters: z.array(FlowCatchCounterSchema).max(FLOW_CATCH_COUNTERS_MAX).optional(),
+    /** How deep the security review went for the candidate and why ("Light security check: docs-only change"). Written when the review starts. */
+    securityReview: SecurityReviewRecordSchema.optional(),
 }).strict().refine((flow) => flowRecordBytes(flow) <= FLOW_MAX_BYTES, `the flow record must stay under ${String(FLOW_MAX_BYTES)} bytes`);

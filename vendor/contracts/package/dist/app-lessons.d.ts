@@ -3,12 +3,12 @@ import { z } from "zod";
 export declare const LESSON_VIEW_STATUSES: readonly ["candidate", "pending", "active", "stale", "retired", "rejected", "expired", "withdrawn"];
 export declare const LessonViewStatusSchema: z.ZodEnum<{
     expired: "expired";
-    pending: "pending";
-    rejected: "rejected";
-    retired: "retired";
-    candidate: "candidate";
     stale: "stale";
     active: "active";
+    pending: "pending";
+    rejected: "rejected";
+    candidate: "candidate";
+    retired: "retired";
     withdrawn: "withdrawn";
 }>;
 /** The reasons for a tier, as the classifier writes them. A reason this build does not know is shown with no words (never the raw code). */
@@ -75,8 +75,8 @@ export declare const LessonCitationViewSchema: z.ZodDiscriminatedUnion<[z.ZodObj
     endLine: z.ZodNumber;
     check: z.ZodEnum<{
         unchecked: "unchecked";
-        moved: "moved";
         stale: "stale";
+        moved: "moved";
         valid: "valid";
     }>;
     checkedAt: z.ZodOptional<z.ZodNumber>;
@@ -130,12 +130,12 @@ export declare const LessonViewSchema: z.ZodObject<{
     tierReasons: z.ZodArray<z.ZodString>;
     status: z.ZodEnum<{
         expired: "expired";
-        pending: "pending";
-        rejected: "rejected";
-        retired: "retired";
-        candidate: "candidate";
         stale: "stale";
         active: "active";
+        pending: "pending";
+        rejected: "rejected";
+        candidate: "candidate";
+        retired: "retired";
         withdrawn: "withdrawn";
     }>;
     counters: z.ZodObject<{
@@ -155,8 +155,8 @@ export declare const LessonViewSchema: z.ZodObject<{
         endLine: z.ZodNumber;
         check: z.ZodEnum<{
             unchecked: "unchecked";
-            moved: "moved";
             stale: "stale";
+            moved: "moved";
             valid: "valid";
         }>;
         checkedAt: z.ZodOptional<z.ZodNumber>;
@@ -319,12 +319,12 @@ export declare const LessonsViewSchema: z.ZodObject<{
         tierReasons: z.ZodArray<z.ZodString>;
         status: z.ZodEnum<{
             expired: "expired";
-            pending: "pending";
-            rejected: "rejected";
-            retired: "retired";
-            candidate: "candidate";
             stale: "stale";
             active: "active";
+            pending: "pending";
+            rejected: "rejected";
+            candidate: "candidate";
+            retired: "retired";
             withdrawn: "withdrawn";
         }>;
         counters: z.ZodObject<{
@@ -344,8 +344,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
             endLine: z.ZodNumber;
             check: z.ZodEnum<{
                 unchecked: "unchecked";
-                moved: "moved";
                 stale: "stale";
+                moved: "moved";
                 valid: "valid";
             }>;
             checkedAt: z.ZodOptional<z.ZodNumber>;
@@ -447,12 +447,12 @@ export declare const LessonsViewSchema: z.ZodObject<{
         tierReasons: z.ZodArray<z.ZodString>;
         status: z.ZodEnum<{
             expired: "expired";
-            pending: "pending";
-            rejected: "rejected";
-            retired: "retired";
-            candidate: "candidate";
             stale: "stale";
             active: "active";
+            pending: "pending";
+            rejected: "rejected";
+            candidate: "candidate";
+            retired: "retired";
             withdrawn: "withdrawn";
         }>;
         counters: z.ZodObject<{
@@ -472,8 +472,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
             endLine: z.ZodNumber;
             check: z.ZodEnum<{
                 unchecked: "unchecked";
-                moved: "moved";
                 stale: "stale";
+                moved: "moved";
                 valid: "valid";
             }>;
             checkedAt: z.ZodOptional<z.ZodNumber>;
@@ -575,12 +575,12 @@ export declare const LessonsViewSchema: z.ZodObject<{
         tierReasons: z.ZodArray<z.ZodString>;
         status: z.ZodEnum<{
             expired: "expired";
-            pending: "pending";
-            rejected: "rejected";
-            retired: "retired";
-            candidate: "candidate";
             stale: "stale";
             active: "active";
+            pending: "pending";
+            rejected: "rejected";
+            candidate: "candidate";
+            retired: "retired";
             withdrawn: "withdrawn";
         }>;
         counters: z.ZodObject<{
@@ -600,8 +600,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
             endLine: z.ZodNumber;
             check: z.ZodEnum<{
                 unchecked: "unchecked";
-                moved: "moved";
                 stale: "stale";
+                moved: "moved";
                 valid: "valid";
             }>;
             checkedAt: z.ZodOptional<z.ZodNumber>;
@@ -683,9 +683,9 @@ export declare const LessonsViewSchema: z.ZodObject<{
     hidden: z.ZodNumber;
     legacyHeld: z.ZodOptional<z.ZodNumber>;
     truncated: z.ZodArray<z.ZodEnum<{
-        waiting: "waiting";
         active: "active";
         removed: "removed";
+        waiting: "waiting";
     }>>;
     setVersion: z.ZodNumber;
     snapshots: z.ZodArray<z.ZodObject<{
@@ -743,7 +743,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -760,7 +760,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -854,7 +854,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -871,7 +871,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -965,7 +965,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -982,7 +982,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -1061,7 +1061,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     })[];
     queued: number;
     hidden: number;
-    truncated: ("unknown" | "waiting" | "active" | "removed")[];
+    truncated: ("unknown" | "active" | "removed" | "waiting")[];
     setVersion: number;
     snapshots: ({
         setVersion: number;
@@ -1130,7 +1130,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -1147,7 +1147,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -1241,7 +1241,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -1258,7 +1258,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -1352,7 +1352,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         };
         tier: 0 | 1 | 2;
         tierReasons: string[];
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         counters: {
             loaded: number;
             helpful: number;
@@ -1369,7 +1369,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
             path: string;
             startLine: number;
             endLine: number;
-            check: "unknown" | "unchecked" | "moved" | "stale" | "valid";
+            check: "unknown" | "unchecked" | "stale" | "moved" | "valid";
             checkedAt?: number | undefined;
         } & {
             [other: string]: unknown;
@@ -1448,7 +1448,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     })[];
     queued: number;
     hidden: number;
-    truncated: ("unknown" | "waiting" | "active" | "removed")[];
+    truncated: ("unknown" | "active" | "removed" | "waiting")[];
     setVersion: number;
     snapshots: ({
         setVersion: number;
@@ -1493,12 +1493,12 @@ export declare const LessonHistorySchema: z.ZodObject<{
         at: z.ZodNumber;
         status: z.ZodEnum<{
             expired: "expired";
-            pending: "pending";
-            rejected: "rejected";
-            retired: "retired";
-            candidate: "candidate";
             stale: "stale";
             active: "active";
+            pending: "pending";
+            rejected: "rejected";
+            candidate: "candidate";
+            retired: "retired";
             withdrawn: "withdrawn";
         }>;
         title: z.ZodString;
@@ -1513,7 +1513,7 @@ export declare const LessonHistoryReaderSchema: z.ZodType<{
     versions: ({
         version: number;
         at: number;
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         title: string;
         body: string;
         approvedBy: ({
@@ -1531,7 +1531,7 @@ export declare const LessonHistoryReaderSchema: z.ZodType<{
     versions: ({
         version: number;
         at: number;
-        status: "unknown" | "expired" | "pending" | "rejected" | "retired" | "candidate" | "stale" | "active" | "withdrawn";
+        status: "unknown" | "expired" | "stale" | "active" | "pending" | "rejected" | "candidate" | "retired" | "withdrawn";
         title: string;
         body: string;
         approvedBy: ({
@@ -2360,8 +2360,8 @@ export declare const LessonCompanyPresetReaderSchema: z.ZodType<{
 }, unknown>>;
 export declare const LessonApproveAnswerSchema: z.ZodObject<{
     status: z.ZodEnum<{
-        pending: "pending";
         active: "active";
+        pending: "pending";
     }>;
     needs: z.ZodEnum<{
         second_person: "second_person";
@@ -2370,12 +2370,12 @@ export declare const LessonApproveAnswerSchema: z.ZodObject<{
     }>;
 }, z.core.$strict>;
 export declare const LessonApproveAnswerReaderSchema: z.ZodType<{
-    status: "unknown" | "pending" | "active";
+    status: "unknown" | "active" | "pending";
     needs: "unknown" | "second_person" | "nothing" | "group_member";
 } & {
     [other: string]: unknown;
 }, unknown, z.core.$ZodTypeInternals<{
-    status: "unknown" | "pending" | "active";
+    status: "unknown" | "active" | "pending";
     needs: "unknown" | "second_person" | "nothing" | "group_member";
 } & {
     [other: string]: unknown;

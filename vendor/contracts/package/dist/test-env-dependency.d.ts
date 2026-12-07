@@ -296,9 +296,9 @@ export declare const TestEnvBackingSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"none">;
     reason: z.ZodEnum<{
+        faked_by_tests: "faked_by_tests";
         declined: "declined";
         not_supported: "not_supported";
-        faked_by_tests: "faked_by_tests";
     }>;
     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>], "kind">;
@@ -390,9 +390,9 @@ export declare const TestEnvWorkingBackingSchema: z.ZodDiscriminatedUnion<[z.Zod
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"none">;
     reason: z.ZodEnum<{
+        faked_by_tests: "faked_by_tests";
         declined: "declined";
         not_supported: "not_supported";
-        faked_by_tests: "faked_by_tests";
     }>;
     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>], "kind">;
@@ -453,9 +453,9 @@ export declare const TestEnvFallbackSchema: z.ZodDiscriminatedUnion<[z.ZodObject
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"none">;
     reason: z.ZodEnum<{
+        faked_by_tests: "faked_by_tests";
         declined: "declined";
         not_supported: "not_supported";
-        faked_by_tests: "faked_by_tests";
     }>;
     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>], "kind">;
@@ -579,9 +579,9 @@ export declare const TestEnvDependencySchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">;
@@ -671,9 +671,9 @@ export declare const TestEnvDependencySchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;
@@ -733,9 +733,9 @@ export declare const TestEnvDependencySchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;
@@ -929,9 +929,9 @@ export declare function testEnvDependenciesSchemaFor(caps: TestEnvRunCaps): z.Zo
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">;
@@ -1021,9 +1021,9 @@ export declare function testEnvDependenciesSchemaFor(caps: TestEnvRunCaps): z.Zo
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;
@@ -1083,9 +1083,9 @@ export declare function testEnvDependenciesSchemaFor(caps: TestEnvRunCaps): z.Zo
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;
@@ -1270,9 +1270,9 @@ export declare const TestEnvDependenciesSchema: z.ZodArray<z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">;
@@ -1362,9 +1362,9 @@ export declare const TestEnvDependenciesSchema: z.ZodArray<z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;
@@ -1424,9 +1424,9 @@ export declare const TestEnvDependenciesSchema: z.ZodArray<z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"none">;
         reason: z.ZodEnum<{
+            faked_by_tests: "faked_by_tests";
             declined: "declined";
             not_supported: "not_supported";
-            faked_by_tests: "faked_by_tests";
         }>;
         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>], "kind">>;

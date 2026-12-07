@@ -34,8 +34,8 @@ export declare const CheckOutcomeSchema: z.ZodEnum<{
 export type CheckOutcome = z.infer<typeof CheckOutcomeSchema>;
 export declare const CheckClassSchema: z.ZodEnum<{
     fixed: "fixed";
-    regression: "regression";
     passing: "passing";
+    regression: "regression";
     already_failing: "already_failing";
     failing_no_before: "failing_no_before";
     not_rerun: "not_rerun";
@@ -64,8 +64,8 @@ export declare const CheckEntrySchema: z.ZodObject<{
     }>;
     class: z.ZodEnum<{
         fixed: "fixed";
-        regression: "regression";
         passing: "passing";
+        regression: "regression";
         already_failing: "already_failing";
         failing_no_before: "failing_no_before";
         not_rerun: "not_rerun";
@@ -107,9 +107,9 @@ export declare const NewTestsProofSchema: z.ZodObject<{
 export type NewTestsProof = z.infer<typeof NewTestsProofSchema>;
 export declare const CheckReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
+        regression: "regression";
         verified: "verified";
         not_verified: "not_verified";
-        regression: "regression";
     }>;
     notVerifiedReason: z.ZodOptional<z.ZodEnum<{
         error: "error";
@@ -146,8 +146,8 @@ export declare const CheckReportSchema: z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";

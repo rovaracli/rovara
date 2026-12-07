@@ -63,8 +63,8 @@ export declare const StoredNightlyHealthSchema: z.ZodObject<{
     class: z.ZodEnum<{
         environment: "environment";
         passed: "passed";
-        unclear: "unclear";
         tests: "tests";
+        unclear: "unclear";
     }>;
     cause: z.ZodOptional<z.ZodString>;
     ranFrom: z.ZodEnum<{

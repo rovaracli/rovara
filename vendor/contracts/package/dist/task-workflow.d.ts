@@ -26,9 +26,11 @@ export declare const BASE_MERGED_RETRIES_PER_DAY = 3;
 /** The milestone lines: Rovara is re-checking by itself (information), or the task waits for the owner to re-check (needs you). */
 export declare const BASE_MERGED_RECHECKING_MILESTONE = "The base branch was merged into the pull request. Rovara is re-checking the merged code.";
 export declare const BASE_MERGED_NEEDS_YOU_MILESTONE = "The base branch was merged into the pull request. The merged code needs its checks again: open the task and choose Retry checks.";
-/** The reason stored when a check ran and failed, or its result is unknown; stored before as `CHECKS_NOT_PASSED_LEGACY_REASON`. */
-export declare const CHECKS_NOT_PASSED_REASON = "The candidate checks failed or have unknown results.";
-/** The wording of `CHECKS_NOT_PASSED_REASON` before it became a sentence; a task blocked then still holds it. */
+/** The reason stored when a check ran and failed, or its result is unknown. Plain words: a person reads it as it is. Stored before as `CHECKS_NOT_PASSED_PRIOR_REASON`, and before that as `CHECKS_NOT_PASSED_LEGACY_REASON`. */
+export declare const CHECKS_NOT_PASSED_REASON = "Some checks failed or couldn't be run.";
+/** The wording of `CHECKS_NOT_PASSED_REASON` before it lost the word "candidate"; a task blocked then still holds it. `rovaraWords` reads it as the present wording. */
+export declare const CHECKS_NOT_PASSED_PRIOR_REASON = "The candidate checks failed or have unknown results.";
+/** The wording before it became a sentence; a task blocked then still holds it. `rovaraWords` reads it as the present wording. */
 export declare const CHECKS_NOT_PASSED_LEGACY_REASON = "candidate checks failed or have unknown results";
 /** The wording of `WORKFLOW_BLOCK_REASONS.checksBroken` before it became a sentence. */
 export declare const CHECKS_BROKEN_LEGACY_REASON = "the checks couldn't run";
@@ -170,6 +172,18 @@ export declare const CandidateManifestSchema: z.ZodObject<{
 /** The most test commands one rerun records, and the longest one (the worker's check label is cut the same way). */
 export declare const AGENT_RERUN_MAX = 16;
 export declare const AGENT_RERUN_COMMAND_MAX = 300;
+/**
+ * Whether a check result leaves the task free to go on to review and the pull request (owner, 2026-12-06: a check the environment could not run, or one that already failed on the unchanged code, is not a failure of Rovara's
+ * work). A pass, a command that could not run (not installed, not runnable), or a failure the unchanged code had too. Every other result (a failure of the change, a check that did not run for want of time, an unknown) still
+ * stops the task. The proof still lists each such check as it was: this only decides that it does not block.
+ */
+export declare function workflowCheckResultCleared(result: {
+    status: string;
+    broken?: boolean | undefined;
+    programNotFound?: boolean | undefined;
+    neverStarted?: boolean | undefined;
+    alreadyFailing?: boolean | undefined;
+}): boolean;
 export declare const VerificationResultsSchema: z.ZodObject<{
     candidateDigest: z.ZodString;
     producer: z.ZodString;
@@ -185,6 +199,8 @@ export declare const VerificationResultsSchema: z.ZodObject<{
         programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
         broken: z.ZodOptional<z.ZodLiteral<true>>;
         neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+        alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+        reason: z.ZodOptional<z.ZodString>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
     reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -229,6 +245,14 @@ export declare const WorkflowReviewFindingSchema: z.ZodObject<{
         should_fix: "should_fix";
         note: "note";
     }>>;
+    kind: z.ZodOptional<z.ZodEnum<{
+        security: "security";
+        secret: "secret";
+        dangerous_file: "dangerous_file";
+        robustness: "robustness";
+        quality: "quality";
+        outside_tier: "outside_tier";
+    }>>;
 }, z.core.$strict>;
 export type WorkflowReviewFinding = z.infer<typeof WorkflowReviewFindingSchema>;
 /** Safe machine-readable reasons a review did not qualify; every view of a review (MCP included) uses this list. */
@@ -251,8 +275,8 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
         PASS: "PASS";
-        INTERRUPTED: "INTERRUPTED";
         FINDINGS: "FINDINGS";
+        INTERRUPTED: "INTERRUPTED";
     }>;
     failureReason: z.ZodOptional<z.ZodEnum<{
         TIMEOUT: "TIMEOUT";
@@ -287,6 +311,14 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
             should_fix: "should_fix";
             note: "note";
         }>>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            security: "security";
+            secret: "secret";
+            dangerous_file: "dangerous_file";
+            robustness: "robustness";
+            quality: "quality";
+            outside_tier: "outside_tier";
+        }>>;
     }, z.core.$strict>, unknown>>, unknown>;
     readOnly: z.ZodLiteral<true>;
     recordedAt: z.ZodString;
@@ -305,6 +337,7 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
         evidence: z.ZodString;
     }, z.core.$strict>>>;
     modelFailure: z.ZodOptional<z.ZodString>;
+    reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
 }, z.core.$strict>;
 export type WorkflowReviewReport = z.infer<typeof WorkflowReviewReportSchema>;
 export declare function findingBlocks(finding: {
@@ -312,6 +345,8 @@ export declare function findingBlocks(finding: {
     advisory?: boolean | undefined;
     blocking?: boolean | undefined;
     severity?: string | undefined;
+    kind?: string | undefined;
+    text?: string | undefined;
 } | string, role: string | undefined): boolean;
 /**
  * The stable ID of a review finding: the SHA-256 of its review role, text, file and line. The same finding of the same
@@ -352,6 +387,24 @@ export declare function findingAccepted(finding: {
  * Pre-existing and advisory findings never block.
  */
 export declare function blockingFindings(report: WorkflowReviewReport, accepted?: readonly AcceptedFindingRef[]): WorkflowReviewFinding[];
+/**
+ * `blockingFindings` without the gate: what the findings of `report` would block on by their own words. For the second review, which is its own check with its own model rules (and its own track record, which must
+ * keep counting what a model would have blocked): the gate is NOT applied to it yet.
+ */
+export declare function ungatedBlockingFindings(report: WorkflowReviewReport, accepted?: readonly AcceptedFindingRef[]): WorkflowReviewFinding[];
+/** Whether one finding of `report` blocks: it does by `findingBlocks`, unless the report's model is not rated "full" for its job, when nothing in it blocks. */
+export declare function reviewFindingBlocks(finding: Parameters<typeof findingBlocks>[0], report: {
+    role?: string | undefined;
+    provider?: string | undefined;
+    version?: string | undefined;
+    status?: string | undefined;
+    reviewGate?: string | undefined;
+}): boolean;
+/**
+ * The findings of `report` shown as notes: those the reviewer marked not blocking and `findingBlocks` lets be notes; for a review by a model that is not rated "full" for its job, also every finding that would have
+ * blocked. A pre-existing or advisory remark is not a note here, as before.
+ */
+export declare function reviewNoteFindings(report: Pick<WorkflowReviewReport, "role" | "findings" | "provider" | "version" | "status" | "reviewGate">): WorkflowReviewFinding[];
 export declare function reviewCleared(review: WorkflowReviewReport, accepted: readonly AcceptedFindingRef[] | undefined): boolean;
 /**
  * SR-1 (switch `cr`, `on` only): the second review's blocking findings for one candidate, kept IN the workflow so that nothing which reads the workflow can clear them by accident: accepting the first review's
@@ -1083,9 +1136,9 @@ export declare const WorkflowArtifactSchema: z.ZodObject<{
     id: z.ZodString;
     type: z.ZodEnum<{
         plan: "plan";
+        answer: "answer";
         design: "design";
         requirements: "requirements";
-        answer: "answer";
         test_plan: "test_plan";
         review_report: "review_report";
     }>;
@@ -1651,9 +1704,9 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         id: z.ZodString;
         type: z.ZodEnum<{
             plan: "plan";
+            answer: "answer";
             design: "design";
             requirements: "requirements";
-            answer: "answer";
             test_plan: "test_plan";
             review_report: "review_report";
         }>;
@@ -1928,6 +1981,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
             broken: z.ZodOptional<z.ZodLiteral<true>>;
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+            alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+            reason: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -1953,8 +2008,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
+            INTERRUPTED: "INTERRUPTED";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -1989,6 +2044,14 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                 should_fix: "should_fix";
                 note: "note";
             }>>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                security: "security";
+                secret: "secret";
+                dangerous_file: "dangerous_file";
+                robustness: "robustness";
+                quality: "quality";
+                outside_tier: "outside_tier";
+            }>>;
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
@@ -2007,6 +2070,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             evidence: z.ZodString;
         }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
+        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
     }, z.core.$strict>>>;
     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -2532,14 +2596,14 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                 needed: z.ZodBoolean;
                 reasons: z.ZodArray<z.ZodEnum<{
                     auth: "auth";
+                    money: "money";
+                    infrastructure: "infrastructure";
                     new_api: "new_api";
                     api_change: "api_change";
                     data_model: "data_model";
                     cross_repo_or_service: "cross_repo_or_service";
                     new_dependency: "new_dependency";
-                    money: "money";
                     pii: "pii";
-                    infrastructure: "infrastructure";
                     small_change: "small_change";
                     bug_fix: "bug_fix";
                 }>>;
@@ -2616,8 +2680,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             points: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 severity: z.ZodEnum<{
-                    note: "note";
                     blocking: "blocking";
+                    note: "note";
                 }>;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
@@ -2656,31 +2720,31 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         }>;
         reasons: z.ZodArray<z.ZodEnum<{
             auth: "auth";
+            money: "money";
+            infrastructure: "infrastructure";
             new_api: "new_api";
             api_change: "api_change";
             data_model: "data_model";
             cross_repo_or_service: "cross_repo_or_service";
             new_dependency: "new_dependency";
-            money: "money";
             pii: "pii";
-            infrastructure: "infrastructure";
             small_change: "small_change";
             bug_fix: "bug_fix";
         }>>;
         note: z.ZodOptional<z.ZodString>;
         status: z.ZodEnum<{
             not_run: "not_run";
+            done: "done";
             estimating: "estimating";
             waiting_cost: "waiting_cost";
             running: "running";
             resolving: "resolving";
             waiting_answers: "waiting_answers";
-            done: "done";
             stopped_at_cap: "stopped_at_cap";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -2715,13 +2779,13 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             }, z.core.$strict>;
             at: z.ZodString;
             from: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
             tier: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
         }, z.core.$strict>], "kind">>>;
@@ -2753,6 +2817,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                     packetDigest: z.ZodString;
                     verified: z.ZodBoolean;
                     verifyFailure: z.ZodOptional<z.ZodEnum<{
+                        timeout: "timeout";
                         packet_digest_mismatch: "packet_digest_mismatch";
                         session_reused: "session_reused";
                         tool_not_read_only: "tool_not_read_only";
@@ -2760,7 +2825,6 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                         first_call_mismatch: "first_call_mismatch";
                         no_usage_record: "no_usage_record";
                         unreadable_output: "unreadable_output";
-                        timeout: "timeout";
                     }>>;
                     tokensIn: z.ZodNumber;
                     tokensOut: z.ZodNumber;
@@ -2787,9 +2851,9 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                     text: z.ZodString;
                     action: z.ZodOptional<z.ZodEnum<{
                         fixed: "fixed";
+                        declined: "declined";
                         contested: "contested";
                         asked: "asked";
-                        declined: "declined";
                     }>>;
                     settled: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strict>>;
@@ -2842,6 +2906,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                 filesRead: z.ZodArray<z.ZodString>;
                 verified: z.ZodBoolean;
                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                    timeout: "timeout";
                     packet_digest_mismatch: "packet_digest_mismatch";
                     session_reused: "session_reused";
                     tool_not_read_only: "tool_not_read_only";
@@ -2849,7 +2914,6 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                     first_call_mismatch: "first_call_mismatch";
                     no_usage_record: "no_usage_record";
                     unreadable_output: "unreadable_output";
-                    timeout: "timeout";
                 }>>;
                 inputProof: z.ZodOptional<z.ZodEnum<{
                     proxy_first_call: "proxy_first_call";
@@ -2944,9 +3008,9 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                 findingId: z.ZodString;
                 action: z.ZodEnum<{
                     fixed: "fixed";
+                    declined: "declined";
                     contested: "contested";
                     asked: "asked";
-                    declined: "declined";
                 }>;
                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                     kind: z.ZodLiteral<"design">;
@@ -3035,6 +3099,15 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                     optionId: z.ZodOptional<z.ZodString>;
                     text: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
+                surface: z.ZodOptional<z.ZodEnum<{
+                    slack: "slack";
+                    github: "github";
+                    jira: "jira";
+                    linear: "linear";
+                    mcp: "mcp";
+                    web: "web";
+                    cli: "cli";
+                }>>;
             }, z.core.$strict>>;
             oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
             mergeModel: z.ZodOptional<z.ZodObject<{
@@ -3071,13 +3144,13 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         notRunReason: z.ZodOptional<z.ZodEnum<{
             skipped: "skipped";
             timeout: "timeout";
+            cancelled: "cancelled";
             no_model_source: "no_model_source";
             no_verified_model: "no_verified_model";
             cost_declined: "cost_declined";
             worker_failed: "worker_failed";
             inputs_unverified: "inputs_unverified";
             rearm_limit: "rearm_limit";
-            cancelled: "cancelled";
             task_limit: "task_limit";
             switched_off: "switched_off";
         }>>;
@@ -3195,6 +3268,16 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             changedCode: z.ZodNumber;
             rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        securityReview: z.ZodOptional<z.ZodObject<{
+            level: z.ZodEnum<{
+                light: "light";
+                normal: "normal";
+                full: "full";
+            }>;
+            code: z.ZodString;
+            reason: z.ZodString;
+            candidateDigest: z.ZodString;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     fixRounds: z.ZodOptional<z.ZodObject<{
         ci: z.ZodNumber;
@@ -3396,9 +3479,9 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         id: z.ZodString;
         type: z.ZodEnum<{
             plan: "plan";
+            answer: "answer";
             design: "design";
             requirements: "requirements";
-            answer: "answer";
             test_plan: "test_plan";
             review_report: "review_report";
         }>;
@@ -3673,6 +3756,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
             broken: z.ZodOptional<z.ZodLiteral<true>>;
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+            alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+            reason: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -3698,8 +3783,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
+            INTERRUPTED: "INTERRUPTED";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -3734,6 +3819,14 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                 should_fix: "should_fix";
                 note: "note";
             }>>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                security: "security";
+                secret: "secret";
+                dangerous_file: "dangerous_file";
+                robustness: "robustness";
+                quality: "quality";
+                outside_tier: "outside_tier";
+            }>>;
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
@@ -3752,6 +3845,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             evidence: z.ZodString;
         }, z.core.$strict>>>;
         modelFailure: z.ZodOptional<z.ZodString>;
+        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
     }, z.core.$strict>>>;
     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -4277,14 +4371,14 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                 needed: z.ZodBoolean;
                 reasons: z.ZodArray<z.ZodEnum<{
                     auth: "auth";
+                    money: "money";
+                    infrastructure: "infrastructure";
                     new_api: "new_api";
                     api_change: "api_change";
                     data_model: "data_model";
                     cross_repo_or_service: "cross_repo_or_service";
                     new_dependency: "new_dependency";
-                    money: "money";
                     pii: "pii";
-                    infrastructure: "infrastructure";
                     small_change: "small_change";
                     bug_fix: "bug_fix";
                 }>>;
@@ -4361,8 +4455,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             points: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 severity: z.ZodEnum<{
-                    note: "note";
                     blocking: "blocking";
+                    note: "note";
                 }>;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
@@ -4401,31 +4495,31 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         }>;
         reasons: z.ZodArray<z.ZodEnum<{
             auth: "auth";
+            money: "money";
+            infrastructure: "infrastructure";
             new_api: "new_api";
             api_change: "api_change";
             data_model: "data_model";
             cross_repo_or_service: "cross_repo_or_service";
             new_dependency: "new_dependency";
-            money: "money";
             pii: "pii";
-            infrastructure: "infrastructure";
             small_change: "small_change";
             bug_fix: "bug_fix";
         }>>;
         note: z.ZodOptional<z.ZodString>;
         status: z.ZodEnum<{
             not_run: "not_run";
+            done: "done";
             estimating: "estimating";
             waiting_cost: "waiting_cost";
             running: "running";
             resolving: "resolving";
             waiting_answers: "waiting_answers";
-            done: "done";
             stopped_at_cap: "stopped_at_cap";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -4460,13 +4554,13 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             }, z.core.$strict>;
             at: z.ZodString;
             from: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
             tier: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
         }, z.core.$strict>], "kind">>>;
@@ -4498,6 +4592,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                     packetDigest: z.ZodString;
                     verified: z.ZodBoolean;
                     verifyFailure: z.ZodOptional<z.ZodEnum<{
+                        timeout: "timeout";
                         packet_digest_mismatch: "packet_digest_mismatch";
                         session_reused: "session_reused";
                         tool_not_read_only: "tool_not_read_only";
@@ -4505,7 +4600,6 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                         first_call_mismatch: "first_call_mismatch";
                         no_usage_record: "no_usage_record";
                         unreadable_output: "unreadable_output";
-                        timeout: "timeout";
                     }>>;
                     tokensIn: z.ZodNumber;
                     tokensOut: z.ZodNumber;
@@ -4532,9 +4626,9 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                     text: z.ZodString;
                     action: z.ZodOptional<z.ZodEnum<{
                         fixed: "fixed";
+                        declined: "declined";
                         contested: "contested";
                         asked: "asked";
-                        declined: "declined";
                     }>>;
                     settled: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strict>>;
@@ -4587,6 +4681,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                 filesRead: z.ZodArray<z.ZodString>;
                 verified: z.ZodBoolean;
                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                    timeout: "timeout";
                     packet_digest_mismatch: "packet_digest_mismatch";
                     session_reused: "session_reused";
                     tool_not_read_only: "tool_not_read_only";
@@ -4594,7 +4689,6 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                     first_call_mismatch: "first_call_mismatch";
                     no_usage_record: "no_usage_record";
                     unreadable_output: "unreadable_output";
-                    timeout: "timeout";
                 }>>;
                 inputProof: z.ZodOptional<z.ZodEnum<{
                     proxy_first_call: "proxy_first_call";
@@ -4689,9 +4783,9 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                 findingId: z.ZodString;
                 action: z.ZodEnum<{
                     fixed: "fixed";
+                    declined: "declined";
                     contested: "contested";
                     asked: "asked";
-                    declined: "declined";
                 }>;
                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                     kind: z.ZodLiteral<"design">;
@@ -4780,6 +4874,15 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                     optionId: z.ZodOptional<z.ZodString>;
                     text: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
+                surface: z.ZodOptional<z.ZodEnum<{
+                    slack: "slack";
+                    github: "github";
+                    jira: "jira";
+                    linear: "linear";
+                    mcp: "mcp";
+                    web: "web";
+                    cli: "cli";
+                }>>;
             }, z.core.$strict>>;
             oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
             mergeModel: z.ZodOptional<z.ZodObject<{
@@ -4816,13 +4919,13 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         notRunReason: z.ZodOptional<z.ZodEnum<{
             skipped: "skipped";
             timeout: "timeout";
+            cancelled: "cancelled";
             no_model_source: "no_model_source";
             no_verified_model: "no_verified_model";
             cost_declined: "cost_declined";
             worker_failed: "worker_failed";
             inputs_unverified: "inputs_unverified";
             rearm_limit: "rearm_limit";
-            cancelled: "cancelled";
             task_limit: "task_limit";
             switched_off: "switched_off";
         }>>;
@@ -4940,6 +5043,16 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             changedCode: z.ZodNumber;
             rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        securityReview: z.ZodOptional<z.ZodObject<{
+            level: z.ZodEnum<{
+                light: "light";
+                normal: "normal";
+                full: "full";
+            }>;
+            code: z.ZodString;
+            reason: z.ZodString;
+            candidateDigest: z.ZodString;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     fixRounds: z.ZodOptional<z.ZodObject<{
         ci: z.ZodNumber;

@@ -32,8 +32,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -63,8 +63,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -94,8 +94,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -125,8 +125,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -156,8 +156,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -187,8 +187,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -218,8 +218,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -249,8 +249,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -280,8 +280,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -313,8 +313,8 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
     after: z.ZodOptional<z.ZodString>;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -365,10 +365,10 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         none: "none";
         text: "text";
         required: "required";
-        auto: "auto";
         max: "max";
         enabled: "enabled";
         disabled: "disabled";
+        auto: "auto";
         json_object: "json_object";
         json_schema: "json_schema";
     }>]>>;
@@ -381,17 +381,17 @@ export declare const PromptChangeItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         none: "none";
         text: "text";
         required: "required";
-        auto: "auto";
         max: "max";
         enabled: "enabled";
         disabled: "disabled";
+        auto: "auto";
         json_object: "json_object";
         json_schema: "json_schema";
     }>]>>;
     id: z.ZodString;
     verb: z.ZodEnum<{
-        added: "added";
         removed: "removed";
+        added: "added";
         modified: "modified";
         renamed: "renamed";
     }>;
@@ -459,8 +459,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -490,8 +490,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -521,8 +521,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -552,8 +552,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -583,8 +583,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -614,8 +614,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -645,8 +645,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -676,8 +676,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -707,8 +707,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: z.ZodLiteral<"provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing">;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -740,8 +740,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         after: z.ZodOptional<z.ZodString>;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -792,10 +792,10 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
             none: "none";
             text: "text";
             required: "required";
-            auto: "auto";
             max: "max";
             enabled: "enabled";
             disabled: "disabled";
+            auto: "auto";
             json_object: "json_object";
             json_schema: "json_schema";
         }>]>>;
@@ -808,17 +808,17 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
             none: "none";
             text: "text";
             required: "required";
-            auto: "auto";
             max: "max";
             enabled: "enabled";
             disabled: "disabled";
+            auto: "auto";
             json_object: "json_object";
             json_schema: "json_schema";
         }>]>>;
         id: z.ZodString;
         verb: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -868,7 +868,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
     items: ({
         kind: "provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
@@ -881,7 +881,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
     } | {
         kind: "model_name";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
@@ -897,15 +897,15 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: "model_setting";
         settingKey: "seed" | "max_tokens" | "temperature" | "top_p" | "top_k" | "stop_sequences" | "frequency_penalty" | "presence_penalty" | "response_format" | "reasoning_effort" | "thinking_budget" | "tool_choice";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
         line: number | null;
         fingerprintBefore: string | null;
         fingerprintAfter: string | null;
-        before?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "auto" | "max" | "enabled" | "disabled" | "json_object" | "json_schema" | undefined;
-        after?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "auto" | "max" | "enabled" | "disabled" | "json_object" | "json_schema" | undefined;
+        before?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "max" | "enabled" | "disabled" | "auto" | "json_object" | "json_schema" | undefined;
+        after?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "max" | "enabled" | "disabled" | "auto" | "json_object" | "json_schema" | undefined;
         oldPath?: string | undefined;
         pathFingerprint?: string | undefined;
         oldPathFingerprint?: string | undefined;
@@ -933,7 +933,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
     items: ({
         kind: "provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
@@ -946,7 +946,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
     } | {
         kind: "model_name";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
@@ -962,15 +962,15 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         kind: "model_setting";
         settingKey: "seed" | "max_tokens" | "temperature" | "top_p" | "top_k" | "stop_sequences" | "frequency_penalty" | "presence_penalty" | "response_format" | "reasoning_effort" | "thinking_budget" | "tool_choice";
         id: string;
-        verb: "added" | "removed" | "modified" | "renamed";
+        verb: "removed" | "added" | "modified" | "renamed";
         basis: "path_rule" | "sdk_call" | "key_name" | "model_table" | "catalog_host";
         path: string;
         family: "bedrock" | "cohere" | "gemini" | "openai_compatible" | "anthropic_messages" | "vertex" | null;
         line: number | null;
         fingerprintBefore: string | null;
         fingerprintAfter: string | null;
-        before?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "auto" | "max" | "enabled" | "disabled" | "json_object" | "json_schema" | undefined;
-        after?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "auto" | "max" | "enabled" | "disabled" | "json_object" | "json_schema" | undefined;
+        before?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "max" | "enabled" | "disabled" | "auto" | "json_object" | "json_schema" | undefined;
+        after?: number | "any" | "minimal" | "low" | "medium" | "high" | "none" | "text" | "required" | "max" | "enabled" | "disabled" | "auto" | "json_object" | "json_schema" | undefined;
         oldPath?: string | undefined;
         pathFingerprint?: string | undefined;
         oldPathFingerprint?: string | undefined;

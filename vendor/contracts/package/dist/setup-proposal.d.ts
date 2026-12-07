@@ -109,8 +109,8 @@ export declare const SetupIntakeValueSchema: z.ZodObject<{
         other: "other";
         jira: "jira";
         linear: "linear";
-        tracker: "tracker";
         github_issue: "github_issue";
+        tracker: "tracker";
     }>;
     hint: z.ZodString;
     system: z.ZodOptional<z.ZodString>;
@@ -207,10 +207,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     setup: z.ZodArray<z.ZodObject<{
@@ -243,10 +243,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     tests: z.ZodArray<z.ZodObject<{
@@ -279,10 +279,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     checks: z.ZodArray<z.ZodObject<{
@@ -315,10 +315,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     testEnvironment: z.ZodArray<z.ZodObject<{
@@ -349,10 +349,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     devcontainer: z.ZodOptional<z.ZodObject<{
@@ -386,10 +386,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     knowledge: z.ZodArray<z.ZodObject<{
@@ -433,10 +433,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     specTarget: z.ZodOptional<z.ZodObject<{
@@ -472,10 +472,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     sources: z.ZodArray<z.ZodObject<{
@@ -512,10 +512,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     intake: z.ZodArray<z.ZodObject<{
@@ -526,8 +526,8 @@ export declare const SetupProposalSchema: z.ZodObject<{
                 other: "other";
                 jira: "jira";
                 linear: "linear";
-                tracker: "tracker";
                 github_issue: "github_issue";
+                tracker: "tracker";
             }>;
             hint: z.ZodString;
             system: z.ZodOptional<z.ZodString>;
@@ -557,10 +557,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     allowedDomains: z.ZodArray<z.ZodObject<{
@@ -589,10 +589,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     secretsNeeded: z.ZodArray<z.ZodObject<{
@@ -624,10 +624,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     browserEvidence: z.ZodOptional<z.ZodObject<{
@@ -667,10 +667,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>;
     promptLocations: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -710,10 +710,10 @@ export declare const SetupProposalSchema: z.ZodObject<{
             high: "high";
         }>;
         risk: z.ZodEnum<{
-            flagged: "flagged";
             safe: "safe";
             needs_admin: "needs_admin";
             needs_second_person: "needs_second_person";
+            flagged: "flagged";
         }>;
     }, z.core.$strict>>>;
     flaggedCommands: z.ZodArray<z.ZodObject<{
@@ -783,8 +783,8 @@ export declare const SetupReviewEntrySchema: z.ZodObject<{
     }>;
     verification: z.ZodEnum<{
         unchecked: "unchecked";
-        verified: "verified";
         unverified: "unverified";
+        verified: "verified";
     }>;
     current: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
@@ -805,8 +805,8 @@ export declare const SetupReviewEntrySchema: z.ZodObject<{
         state: z.ZodEnum<{
             expired: "expired";
             approved: "approved";
-            declined: "declined";
             pending: "pending";
+            declined: "declined";
         }>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
@@ -840,20 +840,19 @@ export declare const SetupApplyResultItemSchema: z.ZodObject<{
         secret: "secret";
         tests: "tests";
         devcontainer: "devcontainer";
-        intake: "intake";
-        knowledge: "knowledge";
         browser_evidence: "browser_evidence";
         test_environment: "test_environment";
+        knowledge: "knowledge";
         spec_target: "spec_target";
+        intake: "intake";
         allowed_domain: "allowed_domain";
         prompt_location: "prompt_location";
     }>;
     outcome: z.ZodEnum<{
         failed: "failed";
-        proposed: "proposed";
         not_available: "not_available";
-        applied: "applied";
         checking: "checking";
+        applied: "applied";
         website_proposal: "website_proposal";
         managed_by_file: "managed_by_file";
         already_set: "already_set";
@@ -861,6 +860,7 @@ export declare const SetupApplyResultItemSchema: z.ZodObject<{
         approval_needed: "approval_needed";
         unknown_item: "unknown_item";
         check_failed: "check_failed";
+        proposed: "proposed";
     }>;
     message: z.ZodOptional<z.ZodString>;
     reason: z.ZodOptional<z.ZodString>;
@@ -983,9 +983,9 @@ export declare const SetupApplyResponseSchema: z.ZodObject<{
                     not_started: "not_started";
                 }>;
                 fields: z.ZodArray<z.ZodEnum<{
-                    devcontainer: "devcontainer";
                     setupCommands: "setupCommands";
                     testCommands: "testCommands";
+                    devcontainer: "devcontainer";
                 }>>;
                 heldAt: z.ZodString;
                 reason: z.ZodOptional<z.ZodString>;
@@ -994,8 +994,8 @@ export declare const SetupApplyResponseSchema: z.ZodObject<{
     }, z.core.$strip>;
     warnings: z.ZodArray<z.ZodString>;
     setupCheck: z.ZodEnum<{
-        started: "started";
         not_started: "not_started";
+        started: "started";
         not_needed: "not_needed";
     }>;
     setupCheckMessage: z.ZodOptional<z.ZodString>;
@@ -1009,20 +1009,19 @@ export declare const SetupApplyResponseSchema: z.ZodObject<{
             secret: "secret";
             tests: "tests";
             devcontainer: "devcontainer";
-            intake: "intake";
-            knowledge: "knowledge";
             browser_evidence: "browser_evidence";
             test_environment: "test_environment";
+            knowledge: "knowledge";
             spec_target: "spec_target";
+            intake: "intake";
             allowed_domain: "allowed_domain";
             prompt_location: "prompt_location";
         }>;
         outcome: z.ZodEnum<{
             failed: "failed";
-            proposed: "proposed";
             not_available: "not_available";
-            applied: "applied";
             checking: "checking";
+            applied: "applied";
             website_proposal: "website_proposal";
             managed_by_file: "managed_by_file";
             already_set: "already_set";
@@ -1030,6 +1029,7 @@ export declare const SetupApplyResponseSchema: z.ZodObject<{
             approval_needed: "approval_needed";
             unknown_item: "unknown_item";
             check_failed: "check_failed";
+            proposed: "proposed";
         }>;
         message: z.ZodOptional<z.ZodString>;
         reason: z.ZodOptional<z.ZodString>;

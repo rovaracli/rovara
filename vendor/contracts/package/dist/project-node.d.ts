@@ -192,13 +192,13 @@ export declare const ProjectOriginsSchema: z.ZodRecord<z.ZodEnum<{
     checks: "checks";
     setup: "setup";
     sources: "sources";
+    network: "network";
+    repositories: "repositories";
     devcontainer: "devcontainer";
-    intake: "intake";
     knowledge: "knowledge";
+    intake: "intake";
     specTarget: "specTarget";
     readiness: "readiness";
-    repositories: "repositories";
-    network: "network";
 }> & z.core.$partial, z.ZodEnum<{
     file: "file";
     agent: "agent";
@@ -937,13 +937,13 @@ export declare const ProjectDefinitionSchema: z.ZodObject<{
         checks: "checks";
         setup: "setup";
         sources: "sources";
+        network: "network";
+        repositories: "repositories";
         devcontainer: "devcontainer";
-        intake: "intake";
         knowledge: "knowledge";
+        intake: "intake";
         specTarget: "specTarget";
         readiness: "readiness";
-        repositories: "repositories";
-        network: "network";
     }> & z.core.$partial, z.ZodEnum<{
         file: "file";
         agent: "agent";
@@ -1633,13 +1633,13 @@ export declare const StoredProjectDefinitionSchema: z.ZodPreprocess<z.ZodObject<
         checks: "checks";
         setup: "setup";
         sources: "sources";
+        network: "network";
+        repositories: "repositories";
         devcontainer: "devcontainer";
-        intake: "intake";
         knowledge: "knowledge";
+        intake: "intake";
         specTarget: "specTarget";
         readiness: "readiness";
-        repositories: "repositories";
-        network: "network";
     }> & z.core.$partial, z.ZodEnum<{
         file: "file";
         agent: "agent";
@@ -2324,13 +2324,13 @@ export declare const StoredProjectReadSchema: z.ZodPreprocess<z.ZodObject<{
         checks: "checks";
         setup: "setup";
         sources: "sources";
+        network: "network";
+        repositories: "repositories";
         devcontainer: "devcontainer";
-        intake: "intake";
         knowledge: "knowledge";
+        intake: "intake";
         specTarget: "specTarget";
         readiness: "readiness";
-        repositories: "repositories";
-        network: "network";
     }> & z.core.$partial, z.ZodEnum<{
         file: "file";
         agent: "agent";

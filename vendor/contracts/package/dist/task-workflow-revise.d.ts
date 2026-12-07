@@ -11,7 +11,10 @@ export declare function workflowReviseShapeOk(workflow: Pick<WorkflowSnapshot, "
 export declare function liveSteerCodingBlockReason(workflow: Parameters<typeof workflowReviseShapeOk>[0]): string;
 /** Whether Slack, the task page and the route offer Revise the plan: coding is blocked with the revise reason and the plan can still take the change in. */
 export declare function workflowReviseOffered(workflow: Pick<WorkflowSnapshot, "stage" | "state" | "blockReason"> & Parameters<typeof workflowReviseShapeOk>[0]): boolean;
-/** The reasons a coding step is blocked with when a stop ended it (the owner's Stop & redirect, or a worker that went away): `<step> operation ended <status>`, the words `workflowRunEndedReason` writes. */
+/**
+ * The reasons a coding step is blocked with when a stop ended it (the owner's Stop & redirect, or a worker that went away): the sentence `stepEndedWords` writes, and the phrase
+ * (`<step> operation ended <status>`) a task blocked before that wording changed still holds.
+ */
 export declare const WORKFLOW_CODING_STOPPED_REASONS: readonly string[];
 /**
  * Whether Stop & redirect "this changes the plan" can take the stopped coding step to planning: coding is blocked because its run was stopped, and the plan can take the change in (the same shape rule

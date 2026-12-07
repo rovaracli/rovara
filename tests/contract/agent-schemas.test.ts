@@ -240,10 +240,10 @@ describe("read rule refusal code", () => {
 
 describe("spend placeholder constants", () => {
   it("has the exact names and values", () => {
-    expect(spend.RUN_LIMIT_MULTIPLIER).toBe(2);
+    // The task limit is Code's task ceiling (owner decisions 2026-12-06): "twice the estimate", the planning limits and the alert levels are no longer constants here.
+    for (const gone of ["RUN_LIMIT_MULTIPLIER", "BUDGET_WARNING_RATIO", "DEFAULT_PLANNING_LIMIT_USD", "BUDGET_ALERT_LEVELS", "suggestedTopUpUsd", "PLANNING_LIMIT_MIN_USD", "PLANNING_LIMIT_MAX_USD"]) expect(gone in spend).toBe(false);
     expect(spend.LEAD_APPROVAL_THRESHOLD_USD).toBe(10);
     expect(spend.ADMIN_APPROVAL_THRESHOLD_USD).toBe(100);
-    expect(spend.BUDGET_WARNING_RATIO).toBe(0.8);
     expect(spend.MAX_RUN_LIMIT_USD).toBe(1000);
     expect(spend.DEFAULT_RUN_ESTIMATE_USD).toEqual({
       QUICK: { lowUsd: 1, highUsd: 3 },
@@ -251,7 +251,6 @@ describe("spend placeholder constants", () => {
       TASK: { lowUsd: 2, highUsd: 5 },
       AGENT: { lowUsd: 0.5, highUsd: 2 },
     });
-    expect(spend.DEFAULT_PLANNING_LIMIT_USD).toEqual({ QUICK: 2, FULL: 6 });
     expect(spend.TESTING_ALLOWANCE_USD).toBe(10);
     expect(spend.PER_TEST_CAP_USD).toBe(2);
     expect(spend.DEFAULT_MAX_AGENT_MONTHLY_USD).toBe(50);

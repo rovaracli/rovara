@@ -38,10 +38,10 @@ export declare const TaskResponseSchema: z.ZodObject<{
             id: z.ZodString;
             name: z.ZodString;
             source: z.ZodEnum<{
+                tracker: "tracker";
                 moved: "moved";
                 chosen: "chosen";
                 confirmed_at_plan: "confirmed_at_plan";
-                tracker: "tracker";
                 inherited: "inherited";
             }>;
         }, z.core.$strict>>>;
@@ -67,9 +67,9 @@ export declare const TaskResponseSchema: z.ZodObject<{
         statusView: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -125,6 +125,31 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 words: z.ZodString;
             }, z.core.$loose>>;
         }, z.core.$loose>>>;
+        messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+            messageId: z.ZodString;
+            source: z.ZodEnum<{
+                slack: "slack";
+                linear: "linear";
+                web: "web";
+            }>;
+            author: z.ZodObject<{
+                developerId: z.ZodString;
+                name: z.ZodString;
+            }, z.core.$strict>;
+            text: z.ZodString;
+            at: z.ZodString;
+            state: z.ZodEnum<{
+                answered: "answered";
+                sent: "sent";
+                seen: "seen";
+            }>;
+            seenAt: z.ZodOptional<z.ZodString>;
+            answeredAt: z.ZodOptional<z.ZodString>;
+            detail: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>>;
+        canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+        canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+        canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
         reviewFindings: z.ZodOptional<z.ZodObject<{
             findings: z.ZodArray<z.ZodObject<{
                 findingId: z.ZodString;
@@ -287,9 +312,9 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 id: z.ZodString;
                 type: z.ZodEnum<{
                     plan: "plan";
+                    answer: "answer";
                     design: "design";
                     requirements: "requirements";
-                    answer: "answer";
                     test_plan: "test_plan";
                     review_report: "review_report";
                 }>;
@@ -564,6 +589,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                     broken: z.ZodOptional<z.ZodLiteral<true>>;
                     neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                    alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                    reason: z.ZodOptional<z.ZodString>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
                 reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -589,8 +616,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
                     PASS: "PASS";
-                    INTERRUPTED: "INTERRUPTED";
                     FINDINGS: "FINDINGS";
+                    INTERRUPTED: "INTERRUPTED";
                 }>;
                 failureReason: z.ZodOptional<z.ZodEnum<{
                     TIMEOUT: "TIMEOUT";
@@ -625,6 +652,14 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         should_fix: "should_fix";
                         note: "note";
                     }>>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        security: "security";
+                        secret: "secret";
+                        dangerous_file: "dangerous_file";
+                        robustness: "robustness";
+                        quality: "quality";
+                        outside_tier: "outside_tier";
+                    }>>;
                 }, z.core.$strict>, unknown>>, unknown>;
                 readOnly: z.ZodLiteral<true>;
                 recordedAt: z.ZodString;
@@ -643,6 +678,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     evidence: z.ZodString;
                 }, z.core.$strict>>>;
                 modelFailure: z.ZodOptional<z.ZodString>;
+                reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
             }, z.core.$strict>>>;
             acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 candidateDigest: z.ZodString;
@@ -1168,14 +1204,14 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         needed: z.ZodBoolean;
                         reasons: z.ZodArray<z.ZodEnum<{
                             auth: "auth";
+                            money: "money";
+                            infrastructure: "infrastructure";
                             new_api: "new_api";
                             api_change: "api_change";
                             data_model: "data_model";
                             cross_repo_or_service: "cross_repo_or_service";
                             new_dependency: "new_dependency";
-                            money: "money";
                             pii: "pii";
-                            infrastructure: "infrastructure";
                             small_change: "small_change";
                             bug_fix: "bug_fix";
                         }>>;
@@ -1252,8 +1288,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     points: z.ZodArray<z.ZodObject<{
                         id: z.ZodString;
                         severity: z.ZodEnum<{
-                            note: "note";
                             blocking: "blocking";
+                            note: "note";
                         }>;
                         text: z.ZodString;
                         claimId: z.ZodOptional<z.ZodString>;
@@ -1292,31 +1328,31 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }>;
                 reasons: z.ZodArray<z.ZodEnum<{
                     auth: "auth";
+                    money: "money";
+                    infrastructure: "infrastructure";
                     new_api: "new_api";
                     api_change: "api_change";
                     data_model: "data_model";
                     cross_repo_or_service: "cross_repo_or_service";
                     new_dependency: "new_dependency";
-                    money: "money";
                     pii: "pii";
-                    infrastructure: "infrastructure";
                     small_change: "small_change";
                     bug_fix: "bug_fix";
                 }>>;
                 note: z.ZodOptional<z.ZodString>;
                 status: z.ZodEnum<{
                     not_run: "not_run";
+                    done: "done";
                     estimating: "estimating";
                     waiting_cost: "waiting_cost";
                     running: "running";
                     resolving: "resolving";
                     waiting_answers: "waiting_answers";
-                    done: "done";
                     stopped_at_cap: "stopped_at_cap";
                 }>;
                 tier: z.ZodEnum<{
-                    standard: "standard";
                     light: "light";
+                    standard: "standard";
                     thorough: "thorough";
                 }>;
                 estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -1351,13 +1387,13 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }, z.core.$strict>;
                     at: z.ZodString;
                     from: z.ZodEnum<{
-                        standard: "standard";
                         light: "light";
+                        standard: "standard";
                         thorough: "thorough";
                     }>;
                     tier: z.ZodEnum<{
-                        standard: "standard";
                         light: "light";
+                        standard: "standard";
                         thorough: "thorough";
                     }>;
                 }, z.core.$strict>], "kind">>>;
@@ -1389,6 +1425,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                             packetDigest: z.ZodString;
                             verified: z.ZodBoolean;
                             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                timeout: "timeout";
                                 packet_digest_mismatch: "packet_digest_mismatch";
                                 session_reused: "session_reused";
                                 tool_not_read_only: "tool_not_read_only";
@@ -1396,7 +1433,6 @@ export declare const TaskResponseSchema: z.ZodObject<{
                                 first_call_mismatch: "first_call_mismatch";
                                 no_usage_record: "no_usage_record";
                                 unreadable_output: "unreadable_output";
-                                timeout: "timeout";
                             }>>;
                             tokensIn: z.ZodNumber;
                             tokensOut: z.ZodNumber;
@@ -1423,9 +1459,9 @@ export declare const TaskResponseSchema: z.ZodObject<{
                             text: z.ZodString;
                             action: z.ZodOptional<z.ZodEnum<{
                                 fixed: "fixed";
+                                declined: "declined";
                                 contested: "contested";
                                 asked: "asked";
-                                declined: "declined";
                             }>>;
                             settled: z.ZodOptional<z.ZodBoolean>;
                         }, z.core.$strict>>;
@@ -1478,6 +1514,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         filesRead: z.ZodArray<z.ZodString>;
                         verified: z.ZodBoolean;
                         verifyFailure: z.ZodOptional<z.ZodEnum<{
+                            timeout: "timeout";
                             packet_digest_mismatch: "packet_digest_mismatch";
                             session_reused: "session_reused";
                             tool_not_read_only: "tool_not_read_only";
@@ -1485,7 +1522,6 @@ export declare const TaskResponseSchema: z.ZodObject<{
                             first_call_mismatch: "first_call_mismatch";
                             no_usage_record: "no_usage_record";
                             unreadable_output: "unreadable_output";
-                            timeout: "timeout";
                         }>>;
                         inputProof: z.ZodOptional<z.ZodEnum<{
                             proxy_first_call: "proxy_first_call";
@@ -1580,9 +1616,9 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         findingId: z.ZodString;
                         action: z.ZodEnum<{
                             fixed: "fixed";
+                            declined: "declined";
                             contested: "contested";
                             asked: "asked";
-                            declined: "declined";
                         }>;
                         evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                             kind: z.ZodLiteral<"design">;
@@ -1671,6 +1707,15 @@ export declare const TaskResponseSchema: z.ZodObject<{
                             optionId: z.ZodOptional<z.ZodString>;
                             text: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
+                        surface: z.ZodOptional<z.ZodEnum<{
+                            slack: "slack";
+                            github: "github";
+                            jira: "jira";
+                            linear: "linear";
+                            mcp: "mcp";
+                            web: "web";
+                            cli: "cli";
+                        }>>;
                     }, z.core.$strict>>;
                     oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     mergeModel: z.ZodOptional<z.ZodObject<{
@@ -1707,13 +1752,13 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 notRunReason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
                     timeout: "timeout";
+                    cancelled: "cancelled";
                     no_model_source: "no_model_source";
                     no_verified_model: "no_verified_model";
                     cost_declined: "cost_declined";
                     worker_failed: "worker_failed";
                     inputs_unverified: "inputs_unverified";
                     rearm_limit: "rearm_limit";
-                    cancelled: "cancelled";
                     task_limit: "task_limit";
                     switched_off: "switched_off";
                 }>>;
@@ -1831,6 +1876,16 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     changedCode: z.ZodNumber;
                     rounds: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strict>>>;
+                securityReview: z.ZodOptional<z.ZodObject<{
+                    level: z.ZodEnum<{
+                        light: "light";
+                        normal: "normal";
+                        full: "full";
+                    }>;
+                    code: z.ZodString;
+                    reason: z.ZodString;
+                    candidateDigest: z.ZodString;
+                }, z.core.$strict>>;
             }, z.core.$strict>>;
             fixRounds: z.ZodOptional<z.ZodObject<{
                 ci: z.ZodNumber;
@@ -1985,11 +2040,11 @@ export declare const TaskResponseSchema: z.ZodObject<{
         }, z.core.$strict>>;
         failure: z.ZodOptional<z.ZodObject<{
             category: z.ZodEnum<{
-                setup_failed: "setup_failed";
                 timed_out: "timed_out";
+                setup_failed: "setup_failed";
+                interrupted: "interrupted";
                 worker_unavailable: "worker_unavailable";
                 task_failed: "task_failed";
-                interrupted: "interrupted";
                 publication_failed: "publication_failed";
                 budget_exhausted: "budget_exhausted";
             }>;
@@ -2028,7 +2083,13 @@ export declare const TaskResponseSchema: z.ZodObject<{
         closing: z.ZodOptional<z.ZodBoolean>;
         queue: z.ZodOptional<z.ZodObject<{
             position: z.ZodNumber;
+            words: z.ZodOptional<z.ZodString>;
             aheadOf: z.ZodArray<z.ZodString>;
+            holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                taskId: z.ZodString;
+                title: z.ZodString;
+                needsPerson: z.ZodBoolean;
+            }, z.core.$strict>>>;
         }, z.core.$strict>>;
         queuedStart: z.ZodOptional<z.ZodObject<{
             queuedAt: z.ZodString;
@@ -2133,10 +2194,10 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 name: z.ZodString;
                 status: z.ZodEnum<{
                     failed: "failed";
-                    running: "running";
-                    done: "done";
-                    waiting: "waiting";
                     pending: "pending";
+                    waiting: "waiting";
+                    done: "done";
+                    running: "running";
                 }>;
                 report: z.ZodOptional<z.ZodString>;
                 tools: z.ZodOptional<z.ZodObject<{
@@ -2326,16 +2387,16 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }>;
                     label: z.ZodEnum<{
                         real: "real";
+                        not_available: "not_available";
                         test_account: "test_account";
                         vendor_test: "vendor_test";
-                        faked_by_tests: "faked_by_tests";
-                        not_available: "not_available";
                         real_project_image: "real_project_image";
                         company_approved: "company_approved";
                         rovara_local_aws: "rovara_local_aws";
                         recorded_fake: "recorded_fake";
                         hand_written_fake: "hand_written_fake";
                         rovara_made_fake: "rovara_made_fake";
+                        faked_by_tests: "faked_by_tests";
                     }>;
                     imageDigest: z.ZodOptional<z.ZodString>;
                     fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -2343,8 +2404,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     approvedAt: z.ZodOptional<z.ZodString>;
                     mockSpecResult: z.ZodOptional<z.ZodEnum<{
                         matches: "matches";
-                        no_spec: "no_spec";
                         mismatch: "mismatch";
+                        no_spec: "no_spec";
                     }>>;
                     mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                         github: "github";
@@ -2378,8 +2439,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 accounts: z.ZodArray<z.ZodObject<{
                     profileId: z.ZodString;
                     kind: z.ZodEnum<{
-                        registered: "registered";
                         run_scoped: "run_scoped";
+                        registered: "registered";
                     }>;
                 }, z.core.$strict>>;
             }, z.core.$strict>;
@@ -2412,8 +2473,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }>;
                 class: z.ZodEnum<{
                     fixed: "fixed";
-                    regression: "regression";
                     passing: "passing";
+                    regression: "regression";
                     already_failing: "already_failing";
                     failing_no_before: "failing_no_before";
                     not_rerun: "not_rerun";
@@ -2498,8 +2559,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                             low: "low";
                             medium: "medium";
                             high: "high";
-                            info: "info";
                             critical: "critical";
+                            info: "info";
                         }>;
                         path: z.ZodString;
                         line: z.ZodNumber;
@@ -2529,18 +2590,18 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             selection: z.ZodObject<{
                 method: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 selected: z.ZodNumber;
                 total: z.ZodNumber;
@@ -2583,8 +2644,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -2615,8 +2676,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -2637,8 +2698,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -2660,8 +2721,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -2682,8 +2743,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -2772,8 +2833,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     failed: "failed";
                     passed: "passed";
                     not_run: "not_run";
-                    pending: "pending";
                     blocked: "blocked";
+                    pending: "pending";
                     known_failing: "known_failing";
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
@@ -2816,6 +2877,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }>>;
                 passedTests: z.ZodOptional<z.ZodNumber>;
                 madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                detail: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -2892,8 +2954,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
             }>;
             step: z.ZodNumber;
             reason: z.ZodEnum<{
-                exited: "exited";
                 timed_out: "timed_out";
+                exited: "exited";
                 killed: "killed";
                 could_not_run: "could_not_run";
             }>;
@@ -2936,16 +2998,16 @@ export declare const TaskResponseSchema: z.ZodObject<{
             }, z.core.$strict>>;
             draft: z.ZodBoolean;
             headSha: z.ZodString;
+            taskId: z.ZodString;
             state: z.ZodEnum<{
                 open: "open";
                 merged: "merged";
                 closed: "closed";
             }>;
-            taskId: z.ZodString;
             ci: z.ZodEnum<{
                 none: "none";
-                pending: "pending";
                 unreadable: "unreadable";
+                pending: "pending";
                 passing: "passing";
                 failing: "failing";
                 required_missing: "required_missing";
@@ -2971,8 +3033,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
-                    neutral: "neutral";
                     timed_out: "timed_out";
+                    neutral: "neutral";
                 }>>;
                 until: z.ZodOptional<z.ZodString>;
                 expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -3016,8 +3078,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
-                    neutral: "neutral";
                     timed_out: "timed_out";
+                    neutral: "neutral";
                 }>>;
                 until: z.ZodOptional<z.ZodString>;
                 expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -3387,7 +3449,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         feature?: ({
             id: string;
             name: string;
-            source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
         } & {
             [other: string]: unknown;
         }) | null | undefined;
@@ -3399,7 +3461,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -3469,6 +3531,27 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        messages?: ({
+            messageId: string;
+            source: "slack" | "unknown" | "linear" | "web";
+            author: {
+                developerId: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            text: string;
+            at: string;
+            state: "unknown" | "answered" | "sent" | "seen";
+            seenAt?: string | undefined;
+            answeredAt?: string | undefined;
+            detail?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        canMessage?: boolean | undefined;
+        canRetryFeedback?: boolean | undefined;
+        canAnswerQuestions?: boolean | undefined;
         reviewFindings?: ({
             findings: ({
                 findingId: string;
@@ -3498,7 +3581,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             artifacts: ({
                 id: string;
-                type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                 version: number;
                 sha256: string;
                 producer: string;
@@ -3871,6 +3954,8 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     programNotFound?: true | undefined;
                     broken?: true | undefined;
                     neverStarted?: true | undefined;
+                    alreadyFailing?: true | undefined;
+                    reason?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -3891,7 +3976,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -3901,6 +3986,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     advisory?: boolean | undefined;
                     blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                    kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -3917,6 +4003,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[] | undefined;
                 modelFailure?: string | undefined;
+                reviewGate?: "unknown" | "v1" | undefined;
             } & {
                 [other: string]: unknown;
             })[] | undefined;
@@ -4419,7 +4506,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     assumptions: string[];
                     design?: ({
                         needed: boolean;
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                         note: string;
                     } & {
                         [other: string]: unknown;
@@ -4467,7 +4554,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     verdict: "unknown" | "ok" | "revise";
                     points: ({
                         id: string;
-                        severity: "unknown" | "note" | "blocking";
+                        severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -4493,9 +4580,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             }) | undefined;
             designReview?: ({
                 decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                tier: "unknown" | "light" | "standard" | "thorough";
                 spentUsd: number;
                 rounds: ({
                     round: 1 | 2;
@@ -4531,7 +4618,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         costUsd: number;
                         startedAt: string;
                         endedAt: string;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                         paraphrase?: string | undefined;
                     } & {
@@ -4582,7 +4669,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -4662,6 +4749,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -4729,8 +4817,8 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     };
                     at: string;
-                    from: "unknown" | "standard" | "light" | "thorough";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    from: "unknown" | "light" | "standard" | "thorough";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                 } & {
                     [other: string]: unknown;
                 }))[] | undefined;
@@ -4762,7 +4850,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             tokensIn: number;
                             tokensOut: number;
                             costUsd: number;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -4772,7 +4860,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -4796,7 +4884,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4877,6 +4965,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                securityReview?: ({
+                    level: "unknown" | "light" | "normal" | "full";
+                    code: string;
+                    reason: string;
+                    candidateDigest: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -5015,7 +5111,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         failure?: ({
-            category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+            category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
             message: string;
             stage?: "unknown" | "setup" | undefined;
         } & {
@@ -5052,6 +5148,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         queue?: ({
             position: number;
             aheadOf: string[];
+            words?: string | undefined;
+            holding?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -5135,7 +5239,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -5321,19 +5425,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 data: "unknown" | "synthetic";
                 accounts: ({
                     profileId: string;
-                    kind: "unknown" | "registered" | "run_scoped";
+                    kind: "unknown" | "run_scoped" | "registered";
                 } & {
                     [other: string]: unknown;
                 })[];
                 dependencies?: ({
                     name: string;
                     backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                    label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                    label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                     imageDigest?: string | undefined;
                     fixtureRevision?: number | undefined;
                     recordedAt?: string | undefined;
                     approvedAt?: string | undefined;
-                    mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                    mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                     mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                     madeUpAnswers?: number | undefined;
                     testsNotRun?: number | undefined;
@@ -5363,7 +5467,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 label: string;
                 before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                 after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                 durationMs: number;
                 exitCode?: number | null | undefined;
                 tests?: ({
@@ -5437,7 +5541,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     };
                     items: ({
                         ruleId: string;
-                        severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                        severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                         path: string;
                         line: number;
                         message: string;
@@ -5460,7 +5564,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -5469,7 +5573,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             selection: {
-                method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                 selected: number;
                 total: number;
                 mapAgeHours?: number | undefined;
@@ -5493,7 +5597,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -5511,7 +5615,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -5521,7 +5625,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -5534,7 +5638,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -5544,7 +5648,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -5577,11 +5681,12 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             rows: ({
                 label: string;
                 command: string;
-                status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                detail?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -5666,7 +5771,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -5698,9 +5803,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
             draft: boolean;
             headSha: string;
-            state: "unknown" | "open" | "merged" | "closed";
             taskId: string;
-            ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+            state: "unknown" | "open" | "merged" | "closed";
+            ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
             decisionDigest: string;
             observedAt: string;
             ciBasis: "unknown" | "required" | "all_checks";
@@ -5733,7 +5838,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -5770,7 +5875,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -6139,7 +6244,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         feature?: ({
             id: string;
             name: string;
-            source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
         } & {
             [other: string]: unknown;
         }) | null | undefined;
@@ -6151,7 +6256,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -6221,6 +6326,27 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        messages?: ({
+            messageId: string;
+            source: "slack" | "unknown" | "linear" | "web";
+            author: {
+                developerId: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            text: string;
+            at: string;
+            state: "unknown" | "answered" | "sent" | "seen";
+            seenAt?: string | undefined;
+            answeredAt?: string | undefined;
+            detail?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        canMessage?: boolean | undefined;
+        canRetryFeedback?: boolean | undefined;
+        canAnswerQuestions?: boolean | undefined;
         reviewFindings?: ({
             findings: ({
                 findingId: string;
@@ -6250,7 +6376,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             artifacts: ({
                 id: string;
-                type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                 version: number;
                 sha256: string;
                 producer: string;
@@ -6623,6 +6749,8 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     programNotFound?: true | undefined;
                     broken?: true | undefined;
                     neverStarted?: true | undefined;
+                    alreadyFailing?: true | undefined;
+                    reason?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -6643,7 +6771,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -6653,6 +6781,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     advisory?: boolean | undefined;
                     blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                    kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -6669,6 +6798,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[] | undefined;
                 modelFailure?: string | undefined;
+                reviewGate?: "unknown" | "v1" | undefined;
             } & {
                 [other: string]: unknown;
             })[] | undefined;
@@ -7171,7 +7301,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     assumptions: string[];
                     design?: ({
                         needed: boolean;
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                         note: string;
                     } & {
                         [other: string]: unknown;
@@ -7219,7 +7349,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     verdict: "unknown" | "ok" | "revise";
                     points: ({
                         id: string;
-                        severity: "unknown" | "note" | "blocking";
+                        severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -7245,9 +7375,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             }) | undefined;
             designReview?: ({
                 decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                tier: "unknown" | "light" | "standard" | "thorough";
                 spentUsd: number;
                 rounds: ({
                     round: 1 | 2;
@@ -7283,7 +7413,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         costUsd: number;
                         startedAt: string;
                         endedAt: string;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                         paraphrase?: string | undefined;
                     } & {
@@ -7334,7 +7464,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -7414,6 +7544,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -7481,8 +7612,8 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     };
                     at: string;
-                    from: "unknown" | "standard" | "light" | "thorough";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    from: "unknown" | "light" | "standard" | "thorough";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                 } & {
                     [other: string]: unknown;
                 }))[] | undefined;
@@ -7514,7 +7645,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             tokensIn: number;
                             tokensOut: number;
                             costUsd: number;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -7524,7 +7655,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -7548,7 +7679,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7629,6 +7760,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                securityReview?: ({
+                    level: "unknown" | "light" | "normal" | "full";
+                    code: string;
+                    reason: string;
+                    candidateDigest: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7767,7 +7906,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         failure?: ({
-            category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+            category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
             message: string;
             stage?: "unknown" | "setup" | undefined;
         } & {
@@ -7804,6 +7943,14 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         queue?: ({
             position: number;
             aheadOf: string[];
+            words?: string | undefined;
+            holding?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -7887,7 +8034,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -8073,19 +8220,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 data: "unknown" | "synthetic";
                 accounts: ({
                     profileId: string;
-                    kind: "unknown" | "registered" | "run_scoped";
+                    kind: "unknown" | "run_scoped" | "registered";
                 } & {
                     [other: string]: unknown;
                 })[];
                 dependencies?: ({
                     name: string;
                     backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                    label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                    label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                     imageDigest?: string | undefined;
                     fixtureRevision?: number | undefined;
                     recordedAt?: string | undefined;
                     approvedAt?: string | undefined;
-                    mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                    mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                     mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                     madeUpAnswers?: number | undefined;
                     testsNotRun?: number | undefined;
@@ -8115,7 +8262,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 label: string;
                 before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                 after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                 durationMs: number;
                 exitCode?: number | null | undefined;
                 tests?: ({
@@ -8189,7 +8336,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     };
                     items: ({
                         ruleId: string;
-                        severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                        severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                         path: string;
                         line: number;
                         message: string;
@@ -8212,7 +8359,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -8221,7 +8368,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             selection: {
-                method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                 selected: number;
                 total: number;
                 mapAgeHours?: number | undefined;
@@ -8245,7 +8392,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -8263,7 +8410,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -8273,7 +8420,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -8286,7 +8433,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -8296,7 +8443,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -8329,11 +8476,12 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             rows: ({
                 label: string;
                 command: string;
-                status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                detail?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -8418,7 +8566,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -8450,9 +8598,9 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
             draft: boolean;
             headSha: string;
-            state: "unknown" | "open" | "merged" | "closed";
             taskId: string;
-            ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+            state: "unknown" | "open" | "merged" | "closed";
+            ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
             decisionDigest: string;
             observedAt: string;
             ciBasis: "unknown" | "required" | "all_checks";
@@ -8485,7 +8633,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -8522,7 +8670,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;

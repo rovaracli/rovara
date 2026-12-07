@@ -110,6 +110,25 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 930, remainingUsd: 70, limitUsd: 1000, runsOutOn: "2026-11-20" }) : ok({})));
   try { expect(await screen.findByText("Close to this month's limit")).toBeTruthy(); expect(screen.getByText(/runs out on Nov 20/)).toBeTruthy(); } finally { f.close(); }
  });
+ it("warns from 80% of the month's limit, the first of the two alert levels", async () => {
+  const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 820, remainingUsd: 180, limitUsd: 1000 }) : ok({})));
+  try { expect(await screen.findByText("Close to this month's limit")).toBeTruthy(); } finally { f.close(); }
+  const g = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 790, remainingUsd: 210, limitUsd: 1000 }) : ok({})));
+  try { await screen.findByText("Spent in", { exact: false }); expect(screen.queryByText("Close to this month's limit")).toBeNull(); } finally { g.close(); }
+ });
+ it("shows the month's forecast: the projected total, and the day the limit is reached when that is before the month ends", async () => {
+  const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 50, remainingUsd: 50, limitUsd: 100, monthlyForecast: { projectedUsd: 155, dailyRateUsd: 5, daysLeft: 21, runsOutOn: "2026-11-20" } }) : ok({})));
+  try {
+   const stat = (await screen.findByText("Forecast for the month")).closest(".rv-stat, div")!.parentElement!;
+   expect(stat.textContent).toContain("$155.00");
+   expect(stat.textContent).toMatch(/limit is reached on Nov 20/u);
+  } finally { f.close(); }
+  const g = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, monthlyForecast: { projectedUsd: 31, dailyRateUsd: 1, daysLeft: 21 } }) : ok({})));
+  try { expect(await screen.findByText(/stays under the limit/u)).toBeTruthy(); } finally { g.close(); }
+  // A body without a forecast, or a malformed one, draws no forecast.
+  const h2 = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, monthlyForecast: { projectedUsd: "31" } }) : ok({})));
+  try { await screen.findByText("Spent in", { exact: false }); expect(screen.queryByText("Forecast for the month")).toBeNull(); } finally { h2.close(); }
+ });
  it("says what is not connected yet instead of drawing empty tables", async () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? NOT_ON_CODE : ok({})));
   try {

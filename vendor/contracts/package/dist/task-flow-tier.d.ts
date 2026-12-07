@@ -209,5 +209,15 @@ export declare const WorkflowFlowSchema: z.ZodObject<{
         changedCode: z.ZodNumber;
         rounds: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
+    securityReview: z.ZodOptional<z.ZodObject<{
+        level: z.ZodEnum<{
+            light: "light";
+            normal: "normal";
+            full: "full";
+        }>;
+        code: z.ZodString;
+        reason: z.ZodString;
+        candidateDigest: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WorkflowFlow = z.infer<typeof WorkflowFlowSchema>;

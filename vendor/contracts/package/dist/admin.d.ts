@@ -50,9 +50,9 @@ export declare const AdminRequesterSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
     provider: z.ZodEnum<{
         slack: "slack";
         github: "github";
-        oidc: "oidc";
-        cloud: "cloud";
         saml: "saml";
+        cloud: "cloud";
+        oidc: "oidc";
     }>;
     name: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
@@ -66,11 +66,11 @@ export declare const FailureIndexRecordSchema: z.ZodObject<{
         INTERRUPTED: "INTERRUPTED";
     }>;
     category: z.ZodEnum<{
-        setup_failed: "setup_failed";
         timed_out: "timed_out";
+        setup_failed: "setup_failed";
+        interrupted: "interrupted";
         worker_unavailable: "worker_unavailable";
         task_failed: "task_failed";
-        interrupted: "interrupted";
         publication_failed: "publication_failed";
         budget_exhausted: "budget_exhausted";
     }>;
@@ -93,9 +93,9 @@ export declare const FailureIndexRecordSchema: z.ZodObject<{
         provider: z.ZodEnum<{
             slack: "slack";
             github: "github";
-            oidc: "oidc";
-            cloud: "cloud";
             saml: "saml";
+            cloud: "cloud";
+            oidc: "oidc";
         }>;
         name: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
@@ -128,9 +128,9 @@ export declare const UsageIndexRecordSchema: z.ZodObject<{
         provider: z.ZodEnum<{
             slack: "slack";
             github: "github";
-            oidc: "oidc";
-            cloud: "cloud";
             saml: "saml";
+            cloud: "cloud";
+            oidc: "oidc";
         }>;
         name: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
@@ -309,9 +309,9 @@ export declare const AdminFailuresResponseSchema: z.ZodObject<{
             provider: z.ZodEnum<{
                 slack: "slack";
                 github: "github";
-                oidc: "oidc";
-                cloud: "cloud";
                 saml: "saml";
+                cloud: "cloud";
+                oidc: "oidc";
             }>;
             name: z.ZodOptional<z.ZodString>;
         }, z.core.$loose>, z.ZodObject<{

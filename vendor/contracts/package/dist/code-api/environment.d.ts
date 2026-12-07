@@ -103,8 +103,8 @@ export declare const ENVIRONMENT_REVIEW_AREAS: readonly ["install", "check", "cl
 export declare const EnvironmentReviewItemSchema: z.ZodObject<{
     kind: z.ZodCatch<z.ZodEnum<{
         changed: "changed";
-        added: "added";
         removed: "removed";
+        added: "added";
     }>>;
     area: z.ZodCatch<z.ZodEnum<{
         check: "check";
@@ -125,8 +125,8 @@ export declare const EnvironmentReviewSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         kind: z.ZodCatch<z.ZodEnum<{
             changed: "changed";
-            added: "added";
             removed: "removed";
+            added: "added";
         }>>;
         area: z.ZodCatch<z.ZodEnum<{
             check: "check";
@@ -501,8 +501,8 @@ export declare const EnvironmentRepoViewSchema: z.ZodObject<{
         items: z.ZodArray<z.ZodObject<{
             kind: z.ZodCatch<z.ZodEnum<{
                 changed: "changed";
-                added: "added";
                 removed: "removed";
+                added: "added";
             }>>;
             area: z.ZodCatch<z.ZodEnum<{
                 check: "check";
@@ -666,8 +666,8 @@ export declare const EnvironmentViewSchema: z.ZodObject<{
             items: z.ZodArray<z.ZodObject<{
                 kind: z.ZodCatch<z.ZodEnum<{
                     changed: "changed";
-                    added: "added";
                     removed: "removed";
+                    added: "added";
                 }>>;
                 area: z.ZodCatch<z.ZodEnum<{
                     check: "check";

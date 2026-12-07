@@ -41,11 +41,13 @@ export const PR_EXCEPTION_KINDS = [
     "requirements_pending", "other_not_tested", "requirement_failed", "requirement_partly_tested", "requirement_not_tested", "requirement_not_proven", "code_without_tests",
     "service_not_available", "service_made_by_rovara", "service_hand_written", "service_made_up_answers", "service_fell_back", "service_emulated", "service_old_fake", "service_spec_check",
     "tests_weaker", "weakening_not_compared", "flagged_files",
-    "finding_accepted", "second_review_blocking", "second_review_not_run", "reviews_partial", "review_same_model",
+    "finding_accepted", "second_review_blocking", "second_review_not_run", "reviews_partial", "review_same_model", "review_notes_only",
     "flaky_rerun", "browser_problem", "eval_worse", "eval_prompt_without_run", "eval_no_run", "files_incomplete", "files_not_read", "merge_order",
 ];
 export const VERDICT_RESULT_WORDS = {
-    checks_passed: "Checks passed", checks_not_tested: TEST_RESULT_WORDS.allSkipped, checks_failed: "Checks failed", checks_could_not_run: "Checks could not run", checks_incomplete: "Some checks did not run", no_checks: "No checks recorded", review_only: "Not verified: no tests ran",
+    // G1204-100: the description is written once, when the pull request opens, and the "Rovara" Check is still running then (it waits for the project's CI and any full suite). So the heading says whose checks passed
+    // (Rovara's own, in its sandbox), never a bare "Checks passed" that a reader takes for the whole gate. The Check says the gate's own state in its own title and text (rovara-check.ts).
+    checks_passed: "Rovara's checks passed", checks_not_tested: TEST_RESULT_WORDS.allSkipped, checks_failed: "Checks failed", checks_could_not_run: "Checks couldn't run", checks_incomplete: "Some checks did not run", no_checks: "No checks recorded", review_only: "Not verified: no tests ran",
 };
 // ---- text
 const LINE_MAX = 300;
@@ -99,6 +101,12 @@ function resultOf(input) {
     const said = kind === "checks_passed" ? skippedResultOf(input.testResult) : undefined;
     if (said !== undefined)
         return said;
+    // The checks passed but a requirement is not proven: the heading says both, with the count the Proven line below it gives ("Rovara's checks passed · 0 of 2 requirements proven"), never "passed" alone above "0 proven" (the kind stays, the Check switches on it).
+    if (kind === "checks_passed" && input.requirements !== undefined && input.requirements.length > 0) {
+        const counts = provenRequirementCount(input.requirements);
+        if (counts.proven < counts.total)
+            return { kind, words: checksPassedProofWords(counts) };
+    }
     return { kind, words: VERDICT_RESULT_WORDS[kind] };
 }
 /** The "Tested against" words for checks that used no outside service (a recorded empty list, or checks that all passed with nothing recorded): a clean run, not a missing record. */
@@ -117,16 +125,21 @@ function noRequirementsWords(input) {
     const known = checks.length === 0 ? "" : ` ${passed} of ${checks.length} ${checks.length === 1 ? "check" : "checks"} passed.`;
     return `The plan's requirements are not matched to individual checks.${known}`;
 }
+// ---- requirements (rule V2)
+/** The words that say why a check gave no verdict on the change because it failed the same way before it. */
+export const ALREADY_FAILING_WORDS = "already failing before this change";
 function requirementCounts(requirements) {
-    const counts = { total: requirements.length, proven: 0, failed: 0, partly: 0, notTested: 0, passedNotProven: 0, passed: 0 };
+    const counts = { total: requirements.length, proven: 0, failed: 0, partly: 0, notTested: 0, passedNotProven: 0, passed: 0, alreadyFailing: 0 };
     for (const requirement of requirements) {
         if (requirement.result === "failed")
             counts.failed += 1;
         else if (requirement.result === "partly_tested")
             counts.partly += 1;
+        else if (requirement.result === "not_tested" && requirement.checkAlreadyFailing === true && requirement.checkCouldNotRun !== true)
+            counts.alreadyFailing += 1;
         else if (requirement.result === "not_tested")
             counts.notTested += 1;
-        else if (requirement.result === "proven" && requirement.notProvenReason === undefined)
+        else if (provenRequirementCount([requirement]).proven === 1)
             counts.proven += 1;
         else if (requirement.notProvenReason !== undefined)
             counts.passedNotProven += 1;
@@ -134,6 +147,48 @@ function requirementCounts(requirements) {
             counts.passed += 1;
     }
     return counts;
+}
+/**
+ * G1204-100: the one count of "requirements proven": the Proven line's number and the task page's "criteria proven" are both this (the evidence index sends it, so the page never counts again with a looser rule). A requirement is
+ * proven when its result says so and no Rovara-made mock or unconfirmed scripted reply stands behind it (rule V2).
+ */
+export function provenRequirementCount(requirements) {
+    return { total: requirements.length, proven: requirements.filter((requirement) => requirement.result === "proven" && requirement.notProvenReason === undefined).length };
+}
+/** The Proven line's words about the requirement table, then (when a check covers one) about the plan's "Not changing" items. */
+function requirementWords(counts, kept) {
+    const parts = [counts.total === 0 ? "No requirements." : `${counts.proven} of ${counts.total} requirements proven.`];
+    if (counts.failed > 0)
+        parts.push(`${counts.failed} failed.`);
+    if (counts.partly > 0)
+        parts.push(`${counts.partly} only partly tested.`);
+    if (counts.notTested > 0)
+        parts.push(`${counts.notTested} not tested.`);
+    if (counts.alreadyFailing > 0)
+        parts.push(`${counts.alreadyFailing} not proven (${ALREADY_FAILING_WORDS}).`);
+    // A requirement whose checks passed but that is not proven (a kind of check that cannot prove it, no test shown failing on the original code, a Rovara-made mock behind it) is "checked, not proven": the table row says the same words,
+    // so "0 of 1 proven" never reads as "no check passed" and a row never says "passed" for a requirement this line does not count as proven.
+    const checked = counts.passed + counts.passedNotProven;
+    if (checked > 0)
+        parts.push(`${checked} checked, not proven.`);
+    if (kept !== undefined && kept.total > 0 && kept.checked + kept.failed > 0)
+        parts.push(`${whole(kept.checked)} of ${whole(kept.total)} "Not changing" ${kept.total === 1 ? "item" : "items"} checked.${kept.failed > 0 ? ` ${whole(kept.failed)} failed.` : ""}`);
+    return parts;
+}
+/** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
+export const CHECKED_NOT_PROVEN_WORDS = "Checked, not proven";
+export const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
+export function checkedNotProvenRowWords(reason) {
+    return `${CHECKED_NOT_PROVEN_WORDS}: ${reason === undefined ? CHECK_CANNOT_PROVE_WORDS : NOT_PROVEN_WORDS[reason]}`;
+}
+/** The heading's words before G1204-173. No longer said; kept so the contract only grows (an older reader may still import it). */
+export const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not every requirement is proven";
+/**
+ * G1204-173: the heading's words when the checks passed but not every requirement is proven. The proof is in the headline, with the same count the "Proven" line gives (`provenRequirementCount`), so a reader never sees
+ * "checks passed" above "Proven 0 of 14" with nothing to tell the two apart: "Rovara's checks passed · 0 of 2 requirements proven".
+ */
+export function checksPassedProofWords(counts) {
+    return `${VERDICT_RESULT_WORDS.checks_passed} · ${whole(counts.proven)} of ${whole(counts.total)} requirements proven`;
 }
 const NOT_PROVEN_WORDS = {
     made_by_rovara: "it was tested only against a Rovara-made mock", agent_replies_unconfirmed: "it was tested only with scripted AI replies the real model did not confirm", agent_replies_disagreed: "the real model did not agree with the scripted AI replies it was tested with",
@@ -182,6 +237,29 @@ function serviceClass(dependency, asOf) {
 }
 // ---- the verdict
 const ROW_STATUSES = ["passed", "failed", "blocked", "not_run", "pending", "known_failing"];
+/** The verdict's items about the plan's requirements: not met, partly tested, not tested, not proven because their check could not run, and checked but not proven. */
+function requirementItems(requirements, add) {
+    const line = (requirement) => `${raw(requirement.id, 20)}: ${raw(requirement.text, 100)}`;
+    const failedRequirements = requirements.filter((requirement) => requirement.result === "failed");
+    const partly = requirements.filter((requirement) => requirement.result === "partly_tested");
+    const untested = requirements.filter((requirement) => requirement.result === "not_tested");
+    const couldNot = untested.filter((requirement) => requirement.checkCouldNotRun === true);
+    const failingBefore = untested.filter((requirement) => requirement.checkAlreadyFailing === true && requirement.checkCouldNotRun !== true);
+    const notTested = untested.filter((requirement) => requirement.checkCouldNotRun !== true && requirement.checkAlreadyFailing !== true);
+    const weak = requirements.filter((requirement) => requirement.notProvenReason !== undefined && requirement.result !== "failed" && requirement.result !== "not_tested" && requirement.result !== "partly_tested");
+    if (failedRequirements.length > 0)
+        add("requirement_failed", failedRequirements.length === 1 ? "A requirement is not met." : `${failedRequirements.length} requirements are not met.`, "", failedRequirements.map(line));
+    if (partly.length > 0)
+        add("requirement_partly_tested", partly.length === 1 ? "A requirement is only partly tested." : `${partly.length} requirements are only partly tested.`, "", partly.map(line));
+    if (notTested.length > 0)
+        add("requirement_not_tested", notTested.length === 1 ? "A requirement is not tested." : `${notTested.length} requirements are not tested.`, "", notTested.map(line));
+    if (couldNot.length > 0)
+        add("requirement_not_proven", couldNot.length === 1 ? "Not proven (its check couldn't run)." : `${couldNot.length} requirements are not proven (their checks couldn't run).`, "", couldNot.map(line));
+    if (failingBefore.length > 0)
+        add("requirement_not_proven", failingBefore.length === 1 ? `Not proven (${ALREADY_FAILING_WORDS}).` : `${failingBefore.length} requirements are not proven (${ALREADY_FAILING_WORDS}).`, "", failingBefore.map(line));
+    if (weak.length > 0)
+        add("requirement_not_proven", weak.length === 1 ? "A requirement was checked but is not proven." : `${weak.length} requirements were checked but are not proven.`, "A check that passed is not proof: it does not show the new tests fail on the original code.", weak.map((requirement) => `${line(requirement)} (${NOT_PROVEN_WORDS[requirement.notProvenReason]})`));
+}
 /** The rerun sentence as the first part of the Proven line, or nothing. */
 function rerunPart(rerun) {
     return rerun === undefined ? [] : [raw(rerun, 600)];
@@ -197,15 +275,18 @@ export function prVerdictOf(rawInput) {
         add("review_only", "Not verified: no tests ran.", input.reviewOnly.why === undefined || input.reviewOnly.why === "" ? NOT_VERIFIED_WORDS.detail : `${NOT_VERIFIED_WORDS.detail} Why: ${raw(input.reviewOnly.why, 200)}`);
     // Checks
     const rowsOf = (...statuses) => input.checks.filter((row) => statuses.includes(row.status));
-    const rowLine = (row) => `${raw(row.label, 80)}${row.reason === undefined ? "" : `: ${TESTING_REASON_TEXT[row.reason]}`}`;
+    const rowLine = (row) => `${raw(row.label, 80)}${row.detail !== undefined && row.status === "blocked" ? `: ${raw(row.detail, 160)}` : row.reason === undefined ? "" : `: ${TESTING_REASON_TEXT[row.reason]}`}`;
+    /** Why one check that did not give a verdict could not run, in the row's own plain words, without a closing full stop. */
+    const whyOf = (row) => (row.detail !== undefined ? raw(row.detail, 160) : row.reason === undefined ? "it did not run" : TESTING_REASON_TEXT[row.reason]).replace(/\.+$/u, "");
     const failed = rowsOf("failed");
     const blocked = rowsOf("blocked");
     const notRun = rowsOf("not_run", "pending");
     const known = rowsOf("known_failing");
     if (failed.length > 0)
         add("check_failed", failed.length === 1 ? "A check failed." : `${failed.length} checks failed.`, "The code is at fault, not the environment.", failed.map(rowLine));
+    // A check that could not run says so, with its reason (owner and website wording): never "blocked", never "the environment gave no verdict".
     if (blocked.length > 0)
-        add("check_blocked", blocked.length === 1 ? "A check was blocked." : `${blocked.length} checks were blocked.`, "The environment gave no verdict, so the code is not shown to be fine.", blocked.map(rowLine));
+        add("check_blocked", blocked.length === 1 ? `Couldn't run: ${whyOf(blocked[0])}.` : `${blocked.length} checks couldn't run.`, "", blocked.length === 1 ? [raw(blocked[0].label, 80)] : blocked.map(rowLine));
     if (notRun.length > 0)
         add("check_not_run", notRun.length === 1 ? "A check did not run." : `${notRun.length} checks did not run.`, "", notRun.map(rowLine));
     if (known.length > 0)
@@ -237,21 +318,8 @@ export function prVerdictOf(rawInput) {
         add("requirements_pending", "The requirements are being checked against the latest change.", "Their results are not known yet for this code.");
     const requirements = input.requirements;
     const counts = requirements === undefined ? undefined : requirementCounts(requirements);
-    if (requirements !== undefined) {
-        const line = (requirement) => `${raw(requirement.id, 20)}: ${raw(requirement.text, 100)}`;
-        const failedRequirements = requirements.filter((requirement) => requirement.result === "failed");
-        const partly = requirements.filter((requirement) => requirement.result === "partly_tested");
-        const notTested = requirements.filter((requirement) => requirement.result === "not_tested");
-        const weak = requirements.filter((requirement) => requirement.notProvenReason !== undefined && requirement.result !== "failed" && requirement.result !== "not_tested" && requirement.result !== "partly_tested");
-        if (failedRequirements.length > 0)
-            add("requirement_failed", failedRequirements.length === 1 ? "A requirement is not met." : `${failedRequirements.length} requirements are not met.`, "", failedRequirements.map(line));
-        if (partly.length > 0)
-            add("requirement_partly_tested", partly.length === 1 ? "A requirement is only partly tested." : `${partly.length} requirements are only partly tested.`, "", partly.map(line));
-        if (notTested.length > 0)
-            add("requirement_not_tested", notTested.length === 1 ? "A requirement is not tested." : `${notTested.length} requirements are not tested.`, "", notTested.map(line));
-        if (weak.length > 0)
-            add("requirement_not_proven", weak.length === 1 ? "A requirement passed but is not proven." : `${weak.length} requirements passed but are not proven.`, "Passed is not proven: the check that passed does not show the new tests fail on the original code.", weak.map((requirement) => `${line(requirement)} (${NOT_PROVEN_WORDS[requirement.notProvenReason]})`));
-    }
+    if (requirements !== undefined)
+        requirementItems(requirements, add);
     // Counts that are not whole numbers cannot be printed as a count: the list is read as not read (never as 0 files).
     const others = input.notTested ?? [];
     if (others.length > 0) {
@@ -314,6 +382,9 @@ export function prVerdictOf(rawInput) {
     }
     if (input.reviews.partialDiff)
         add("reviews_partial", "The reviews saw only part of the change.", "The change was too large to show the reviewers in full. Review the rest by hand.");
+    const notesOnly = input.reviews.notesOnly ?? [];
+    if (notesOnly.length > 0)
+        add("review_notes_only", notesOnly.length === 1 ? `The ${notesOnly[0].role} review gave notes only.` : "The reviews gave notes only.", "The model that ran it is not rated to block for that job, so its findings are notes. No blocking review ran for it.", notesOnly.map((entry) => safeLine(entry.line, 300)));
     if (input.reviews.sameModel)
         add("review_same_model", "The review used the same model as the build.", "It is not an independent review. Enable another model for one.");
     // Failures set aside, and browser evidence that did not fully run
@@ -360,17 +431,8 @@ export function prVerdictOf(rawInput) {
             parts.push("Requirements are being checked against the latest change.");
         else if (requirements === undefined || counts === undefined)
             parts.push(noRequirementsWords(input));
-        else {
-            parts.push(counts.total === 0 ? "No requirements." : `${counts.proven} of ${counts.total} requirements proven.`);
-            if (counts.failed > 0)
-                parts.push(`${counts.failed} failed.`);
-            if (counts.passedNotProven > 0)
-                parts.push(`${counts.passedNotProven} passed but ${counts.passedNotProven === 1 ? "is" : "are"} not proven.`);
-            if (counts.partly > 0)
-                parts.push(`${counts.partly} only partly tested.`);
-            if (counts.notTested > 0)
-                parts.push(`${counts.notTested} not tested.`);
-        }
+        else
+            parts.push(...requirementWords(counts, input.notChanging));
         if (evalCheck !== undefined && evalCheck.label !== "Not run")
             parts.push(`${evalCheck.label}.`);
         return parts.filter((part) => part !== "").join(" ");
@@ -398,7 +460,10 @@ export function prVerdictOf(rawInput) {
     const reviewsLine = (() => {
         const code = input.reviews.code;
         const security = input.reviews.security;
-        const first = code === security ? `Code review and security review ${code === "passed" ? "passed" : "passed after the owner accepted their findings"}.`
+        const noted = new Set((input.reviews.notesOnly ?? []).map((entry) => entry.role));
+        // A review that gave notes only never reads as passed: it did not block, so it is not a blocking review.
+        const word = (role, state) => noted.has(role) ? "gave notes only (not blocking)" : state === "passed" ? "passed" : "passed after the owner accepted its findings";
+        const first = noted.size > 0 ? `Code review ${word("code", code)}. Security review ${word("security", security)}.` : code === security ? `Code review and security review ${code === "passed" ? "passed" : "passed after the owner accepted their findings"}.`
             : `Code review ${code === "passed" ? "passed" : "passed after the owner accepted its findings"}. Security review ${security === "passed" ? "passed" : "passed after the owner accepted its findings"}.`;
         const parts = [first];
         if (accepted.length > 0)
@@ -433,11 +498,11 @@ export function prVerdictOf(rawInput) {
     const tests = input.checks.reduce((sum, row) => sum + (row.status === "passed" ? row.passedTests ?? 0 : 0), 0);
     const checkParts = [
         `${passedRows + madePassed} of ${input.checks.length} passed${tests > 0 ? ` (${number(tests)} tests)` : ""}`,
-        ...(madePassed > 0 ? [`${madePassed} with a Rovara-made mock`] : []), ...(failed.length > 0 ? [`${failed.length} failed`] : []), ...(blocked.length > 0 ? [`${blocked.length} blocked`] : []),
+        ...(madePassed > 0 ? [`${madePassed} with a Rovara-made mock`] : []), ...(failed.length > 0 ? [`${failed.length} failed`] : []), ...(blocked.length > 0 ? [`${blocked.length} couldn't run`] : []),
         ...(notRun.length > 0 ? [`${notRun.length} not run`] : []), ...(known.length > 0 ? [`${known.length} already failing`] : []),
     ];
     const checksSummary = input.checks.length === 0 ? "Checks: none recorded" : `Checks: ${checkParts.join(", ")}`;
-    const requirementsSummary = input.requirementsPending === true ? "Requirements and proof: being updated for the latest change" : counts === undefined ? undefined : `Requirements and proof: ${counts.proven} of ${counts.total} proven${counts.failed > 0 ? `, ${counts.failed} failed` : ""}${counts.passedNotProven > 0 ? `, ${counts.passedNotProven} passed but not proven` : ""}${counts.partly > 0 ? `, ${counts.partly} partly tested` : ""}${counts.notTested > 0 ? `, ${counts.notTested} not tested` : ""}`;
+    const requirementsSummary = input.requirementsPending === true ? "Requirements and proof: being updated for the latest change" : counts === undefined ? undefined : `Requirements and proof: ${counts.proven} of ${counts.total} proven${counts.failed > 0 ? `, ${counts.failed} failed` : ""}${counts.passed + counts.passedNotProven > 0 ? `, ${counts.passed + counts.passedNotProven} checked, not proven` : ""}${counts.partly > 0 ? `, ${counts.partly} partly tested` : ""}${counts.notTested > 0 ? `, ${counts.notTested} not tested` : ""}${counts.alreadyFailing > 0 ? `, ${counts.alreadyFailing} not proven (${ALREADY_FAILING_WORDS})` : ""}`;
     const setupParts = (() => {
         const tally = new Map();
         for (const dependency of dependencies) {
@@ -451,7 +516,8 @@ export function prVerdictOf(rawInput) {
         return age === undefined ? undefined : `${raw(dependency.name, 40) || "a service"} recorded fake, ${dependency.approvedAt === undefined ? "recorded" : "approved"} ${number(age)} ${age === 1 ? "day" : "days"} ago`;
     }).filter((detail) => detail !== undefined);
     const setupSummary = `Test setup: ${[...(input.testedIn !== undefined && EVIDENCE_TIERS.includes(input.testedIn) ? [input.testedIn] : []), ...setupParts, ...setupDetails].join(", ") || "where the checks ran"}`;
-    const reviewsSummary = `Reviews: ${input.reviews.code === "passed" && input.reviews.security === "passed" ? "2 passed" : "2 passed after accepted findings"}, ${plural(accepted.length, "finding")} accepted${second === undefined ? "" : second.state === "agreed" ? ", second review found no blocking finding" : second.state === "blocking" ? `, second review has ${plural(second.count, "blocking finding")}` : ", second review did not run"}${input.reviews.partialDiff ? ", saw only part of the change" : ""}${input.reviews.sameModel ? ", same model as the build" : ""}`;
+    const reviewsNotesOnly = (input.reviews.notesOnly ?? []).length;
+    const reviewsSummary = `Reviews: ${reviewsNotesOnly > 0 ? `${2 - reviewsNotesOnly} passed, ${reviewsNotesOnly} notes only (not blocking)` : input.reviews.code === "passed" && input.reviews.security === "passed" ? "2 passed" : "2 passed after accepted findings"}, ${plural(accepted.length, "finding")} accepted${second === undefined ? "" : second.state === "agreed" ? ", second review found no blocking finding" : second.state === "blocking" ? `, second review has ${plural(second.count, "blocking finding")}` : ", second review did not run"}${input.reviews.partialDiff ? ", saw only part of the change" : ""}${input.reviews.sameModel ? ", same model as the build" : ""}`;
     const drawers = {
         ...(requirementsSummary === undefined ? {} : { requirements: requirementsSummary }), checks: checksSummary, setup: setupSummary, reviews: reviewsSummary,
         ...(input.browser === undefined ? {} : { screenshots: `Screenshots: ${plural(input.browser.pages, "page")} on the task page` }),

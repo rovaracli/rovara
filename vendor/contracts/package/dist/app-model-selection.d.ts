@@ -48,6 +48,7 @@ export declare const ModelStepViewSchema: z.ZodObject<{
             provider: z.ZodString;
             modelId: z.ZodString;
         }, z.core.$strict>;
+        displayName: z.ZodOptional<z.ZodString>;
         thinkingLevel: z.ZodNullable<z.ZodEnum<{
             off: "off";
             minimal: "minimal";
@@ -134,6 +135,7 @@ export declare const ModelChoiceViewSchema: z.ZodObject<{
         provider: z.ZodString;
         modelId: z.ZodString;
     }, z.core.$strict>;
+    displayName: z.ZodOptional<z.ZodString>;
     company: z.ZodString;
     label: z.ZodString;
     priced: z.ZodBoolean;
@@ -210,6 +212,7 @@ export declare const ModelSelectionStateSchema: z.ZodObject<{
                 provider: z.ZodString;
                 modelId: z.ZodString;
             }, z.core.$strict>;
+            displayName: z.ZodOptional<z.ZodString>;
             thinkingLevel: z.ZodNullable<z.ZodEnum<{
                 off: "off";
                 minimal: "minimal";
@@ -295,6 +298,7 @@ export declare const ModelSelectionStateSchema: z.ZodObject<{
             provider: z.ZodString;
             modelId: z.ZodString;
         }, z.core.$strict>;
+        displayName: z.ZodOptional<z.ZodString>;
         company: z.ZodString;
         label: z.ZodString;
         priced: z.ZodBoolean;
@@ -361,6 +365,7 @@ export declare const ModelSelectionStateReaderSchema: z.ZodType<{
             thinkingLevel: "unknown" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | null;
             reason: "unknown" | "COMPANY_LOCK" | "PROJECT_CHOICE" | "COMPANY_DEFAULT" | "BUILTIN_DEFAULT" | "PROJECT_SELECTION" | "PROJECT_DEFAULT" | "PERSONAL_PLAN_DEFAULT" | "RECIPE_DEFAULT" | "APPROVED_SAME_MODEL" | "DEFAULT_DIFFERENT_COMPANY" | "INSTALL_MODEL";
             sameModelAsChecked: boolean;
+            displayName?: string | undefined;
             fallback?: ({
                 stage: "unknown" | "plan" | "build" | "pull_request" | "plan_check" | "understand" | "code_review" | "security_review";
                 used: string;
@@ -399,6 +404,7 @@ export declare const ModelSelectionStateReaderSchema: z.ZodType<{
         label: string;
         priced: boolean;
         usable: boolean;
+        displayName?: string | undefined;
         priceUsdPerMillion?: ({
             input: number;
             output: number;
@@ -461,6 +467,7 @@ export declare const ModelSelectionStateReaderSchema: z.ZodType<{
             thinkingLevel: "unknown" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | null;
             reason: "unknown" | "COMPANY_LOCK" | "PROJECT_CHOICE" | "COMPANY_DEFAULT" | "BUILTIN_DEFAULT" | "PROJECT_SELECTION" | "PROJECT_DEFAULT" | "PERSONAL_PLAN_DEFAULT" | "RECIPE_DEFAULT" | "APPROVED_SAME_MODEL" | "DEFAULT_DIFFERENT_COMPANY" | "INSTALL_MODEL";
             sameModelAsChecked: boolean;
+            displayName?: string | undefined;
             fallback?: ({
                 stage: "unknown" | "plan" | "build" | "pull_request" | "plan_check" | "understand" | "code_review" | "security_review";
                 used: string;
@@ -499,6 +506,7 @@ export declare const ModelSelectionStateReaderSchema: z.ZodType<{
         label: string;
         priced: boolean;
         usable: boolean;
+        displayName?: string | undefined;
         priceUsdPerMillion?: ({
             input: number;
             output: number;
@@ -569,12 +577,594 @@ export declare const ModelSelectionBodySchema: z.ZodDiscriminatedUnion<[z.ZodObj
         security_review: "security_review";
     }>;
     expectedRevision: z.ZodNumber;
-}, z.core.$strict>, z.ZodObject<{
-    action: z.ZodLiteral<"review-default">;
-    value: z.ZodEnum<{
-        "install-model": "install-model";
-        "different-company": "different-company";
-    }>;
-    expectedRevision: z.ZodNumber;
 }, z.core.$strict>], "action">;
 export type ModelSelectionBody = z.infer<typeof ModelSelectionBodySchema>;
+/** How strong the checks of a change are: a small change may get a lower-cost builder, a risky one always gets the strongest checks. */
+export declare const MODEL_TIERS: readonly ["small", "standard", "risky"];
+export declare const ModelTierSchema: z.ZodEnum<{
+    small: "small";
+    standard: "standard";
+    risky: "risky";
+}>;
+/** The rules a company holds. `sources`/`makersAllowed` are "all" (nothing narrowed) or the names allowed; `rovaraAi: "never"` is "only our own keys". */
+export declare const ModelRulesSchema: z.ZodObject<{
+    sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+    rovaraAi: z.ZodEnum<{
+        never: "never";
+        fallback: "fallback";
+    }>;
+    makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+    minimumTier: z.ZodEnum<{
+        small: "small";
+        standard: "standard";
+        risky: "risky";
+    }>;
+}, z.core.$strict>;
+export type ModelRules = z.infer<typeof ModelRulesSchema>;
+/** What a company that has never saved reads as: every source and maker allowed, no minimum above small, Rovara's AI as a fallback. (An own-key company starts on "never": the migration says so.) */
+export declare const DEFAULT_MODEL_RULES: ModelRules;
+/** The version of the words an owner accepts when a model below the bar is allowed to block. A new wording is a new version, so an old accept is never read as a yes to new words. */
+export declare const ACCEPT_WORDS_VERSION = 1;
+export declare const ModelAcceptSchema: z.ZodObject<{
+    by: z.ZodString;
+    at: z.ZodString;
+    wordsVersion: z.ZodNumber;
+}, z.core.$strict>;
+/**
+ * One job's pin: the model and where it runs, who pinned it and when. `keptFromBefore` is written by the migration, not by a person. `accept` is an owner's yes to a model below the bar blocking.
+ * The settings an old step setting carried (thinking level, backup, "different from") travel on the pin so nothing a company set is lost.
+ */
+export declare const ModelPinSchema: z.ZodObject<{
+    model: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        off: "off";
+        minimal: "minimal";
+        low: "low";
+        medium: "medium";
+        high: "high";
+    }>>>;
+    fallbackModel: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    differentFrom: z.ZodOptional<z.ZodObject<{
+        stage: z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            pull_request: "pull_request";
+            plan_check: "plan_check";
+            understand: "understand";
+            code_review: "code_review";
+            security_review: "security_review";
+        }>;
+        level: z.ZodEnum<{
+            vendor: "vendor";
+            model: "model";
+        }>;
+    }, z.core.$strict>>;
+    source: z.ZodString;
+    by: z.ZodString;
+    at: z.ZodString;
+    keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+    accept: z.ZodOptional<z.ZodObject<{
+        by: z.ZodString;
+        at: z.ZodString;
+        wordsVersion: z.ZodNumber;
+    }, z.core.$strict>>;
+    locked: z.ZodOptional<z.ZodBoolean>;
+    via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+}, z.core.$strict>;
+export type ModelPin = z.infer<typeof ModelPinSchema>;
+export declare const ModelPinsSchema: z.ZodRecord<z.ZodEnum<{
+    plan: "plan";
+    build: "build";
+    pull_request: "pull_request";
+    plan_check: "plan_check";
+    understand: "understand";
+    code_review: "code_review";
+    security_review: "security_review";
+}> & z.core.$partial, z.ZodObject<{
+    model: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        off: "off";
+        minimal: "minimal";
+        low: "low";
+        medium: "medium";
+        high: "high";
+    }>>>;
+    fallbackModel: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    differentFrom: z.ZodOptional<z.ZodObject<{
+        stage: z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            pull_request: "pull_request";
+            plan_check: "plan_check";
+            understand: "understand";
+            code_review: "code_review";
+            security_review: "security_review";
+        }>;
+        level: z.ZodEnum<{
+            vendor: "vendor";
+            model: "model";
+        }>;
+    }, z.core.$strict>>;
+    source: z.ZodString;
+    by: z.ZodString;
+    at: z.ZodString;
+    keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+    accept: z.ZodOptional<z.ZodObject<{
+        by: z.ZodString;
+        at: z.ZodString;
+        wordsVersion: z.ZodNumber;
+    }, z.core.$strict>>;
+    locked: z.ZodOptional<z.ZodBoolean>;
+    via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+}, z.core.$strict>>;
+export type ModelPins = z.infer<typeof ModelPinsSchema>;
+/** The company record as the broker keeps it (`ORG#<company>#SETTINGS` / `MODEL_SELECTION_POLICY`, version 2). */
+export declare const ModelPolicyRecordSchema: z.ZodObject<{
+    version: z.ZodLiteral<2>;
+    revision: z.ZodNumber;
+    rules: z.ZodObject<{
+        sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        rovaraAi: z.ZodEnum<{
+            never: "never";
+            fallback: "fallback";
+        }>;
+        makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        minimumTier: z.ZodEnum<{
+            small: "small";
+            standard: "standard";
+            risky: "risky";
+        }>;
+    }, z.core.$strict>;
+    pins: z.ZodRecord<z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }> & z.core.$partial, z.ZodObject<{
+        model: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+            off: "off";
+            minimal: "minimal";
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>>;
+        fallbackModel: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        differentFrom: z.ZodOptional<z.ZodObject<{
+            stage: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                pull_request: "pull_request";
+                plan_check: "plan_check";
+                understand: "understand";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            level: z.ZodEnum<{
+                vendor: "vendor";
+                model: "model";
+            }>;
+        }, z.core.$strict>>;
+        source: z.ZodString;
+        by: z.ZodString;
+        at: z.ZodString;
+        keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+        accept: z.ZodOptional<z.ZodObject<{
+            by: z.ZodString;
+            at: z.ZodString;
+            wordsVersion: z.ZodNumber;
+        }, z.core.$strict>>;
+        locked: z.ZodOptional<z.ZodBoolean>;
+        via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type ModelPolicyRecord = z.infer<typeof ModelPolicyRecordSchema>;
+/**
+ * What the Save bar sends, against the revision it was drawn from. A MERGE onto the current record: `rules` absent keeps the rules as they are; a job absent from `pins` keeps its pin as it is (a pin kept from before
+ * stays kept); a job set to `null` is the explicit "Let Rovara pick" (its pin is removed). A pin that names the same choice as the current one keeps who made it; `accept: true` is an owner's accept.
+ */
+export declare const ModelPinInputSchema: z.ZodObject<{
+    model: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        off: "off";
+        minimal: "minimal";
+        low: "low";
+        medium: "medium";
+        high: "high";
+    }>>>;
+    fallbackModel: z.ZodOptional<z.ZodObject<{
+        provider: z.ZodString;
+        modelId: z.ZodString;
+    }, z.core.$strict>>;
+    differentFrom: z.ZodOptional<z.ZodObject<{
+        stage: z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            pull_request: "pull_request";
+            plan_check: "plan_check";
+            understand: "understand";
+            code_review: "code_review";
+            security_review: "security_review";
+        }>;
+        level: z.ZodEnum<{
+            vendor: "vendor";
+            model: "model";
+        }>;
+    }, z.core.$strict>>;
+    accept: z.ZodOptional<z.ZodLiteral<true>>;
+}, z.core.$strict>;
+export type ModelPinInput = z.infer<typeof ModelPinInputSchema>;
+export declare const ModelPolicyDraftSchema: z.ZodObject<{
+    expectedRevision: z.ZodNumber;
+    rules: z.ZodOptional<z.ZodObject<{
+        sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        rovaraAi: z.ZodEnum<{
+            never: "never";
+            fallback: "fallback";
+        }>;
+        makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        minimumTier: z.ZodEnum<{
+            small: "small";
+            standard: "standard";
+            risky: "risky";
+        }>;
+    }, z.core.$strict>>;
+    pins: z.ZodRecord<z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }> & z.core.$partial, z.ZodNullable<z.ZodObject<{
+        model: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+            off: "off";
+            minimal: "minimal";
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>>;
+        fallbackModel: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        differentFrom: z.ZodOptional<z.ZodObject<{
+            stage: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                pull_request: "pull_request";
+                plan_check: "plan_check";
+                understand: "understand";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            level: z.ZodEnum<{
+                vendor: "vendor";
+                model: "model";
+            }>;
+        }, z.core.$strict>>;
+        accept: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strict>>>;
+}, z.core.$strict>;
+export type ModelPolicyDraft = z.infer<typeof ModelPolicyDraftSchema>;
+/** What a record reads as to a person: the rules and, per job, the pinned model. */
+export declare const ModelPolicyViewSchema: z.ZodObject<{
+    revision: z.ZodNumber;
+    rules: z.ZodObject<{
+        sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        rovaraAi: z.ZodEnum<{
+            never: "never";
+            fallback: "fallback";
+        }>;
+        makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        minimumTier: z.ZodEnum<{
+            small: "small";
+            standard: "standard";
+            risky: "risky";
+        }>;
+    }, z.core.$strict>;
+    pins: z.ZodRecord<z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }> & z.core.$partial, z.ZodObject<{
+        model: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+            off: "off";
+            minimal: "minimal";
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>>;
+        fallbackModel: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        differentFrom: z.ZodOptional<z.ZodObject<{
+            stage: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                pull_request: "pull_request";
+                plan_check: "plan_check";
+                understand: "understand";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            level: z.ZodEnum<{
+                vendor: "vendor";
+                model: "model";
+            }>;
+        }, z.core.$strict>>;
+        source: z.ZodString;
+        by: z.ZodString;
+        at: z.ZodString;
+        keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+        accept: z.ZodOptional<z.ZodObject<{
+            by: z.ZodString;
+            at: z.ZodString;
+            wordsVersion: z.ZodNumber;
+        }, z.core.$strict>>;
+        locked: z.ZodOptional<z.ZodBoolean>;
+        via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type ModelPolicyView = z.infer<typeof ModelPolicyViewSchema>;
+/** `GET /v1/dev/company/model-policy`: the record as it reads now (what the page draws and drafts against). `migratesOnSave`: the stored row is not version 2 yet, so the pins kept from before and the rules shown are
+ * what the first Save will write (the migration of design 2.4); nothing is written by the read. */
+export declare const ModelPolicyCurrentSchema: z.ZodObject<{
+    revision: z.ZodNumber;
+    rules: z.ZodObject<{
+        sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        rovaraAi: z.ZodEnum<{
+            never: "never";
+            fallback: "fallback";
+        }>;
+        makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+        minimumTier: z.ZodEnum<{
+            small: "small";
+            standard: "standard";
+            risky: "risky";
+        }>;
+    }, z.core.$strict>;
+    pins: z.ZodRecord<z.ZodEnum<{
+        plan: "plan";
+        build: "build";
+        pull_request: "pull_request";
+        plan_check: "plan_check";
+        understand: "understand";
+        code_review: "code_review";
+        security_review: "security_review";
+    }> & z.core.$partial, z.ZodObject<{
+        model: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+            off: "off";
+            minimal: "minimal";
+            low: "low";
+            medium: "medium";
+            high: "high";
+        }>>>;
+        fallbackModel: z.ZodOptional<z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>>;
+        differentFrom: z.ZodOptional<z.ZodObject<{
+            stage: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                pull_request: "pull_request";
+                plan_check: "plan_check";
+                understand: "understand";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            level: z.ZodEnum<{
+                vendor: "vendor";
+                model: "model";
+            }>;
+        }, z.core.$strict>>;
+        source: z.ZodString;
+        by: z.ZodString;
+        at: z.ZodString;
+        keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+        accept: z.ZodOptional<z.ZodObject<{
+            by: z.ZodString;
+            at: z.ZodString;
+            wordsVersion: z.ZodNumber;
+        }, z.core.$strict>>;
+        locked: z.ZodOptional<z.ZodBoolean>;
+        via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+    }, z.core.$strict>>;
+    migratesOnSave: z.ZodBoolean;
+}, z.core.$strict>;
+export type ModelPolicyCurrent = z.infer<typeof ModelPolicyCurrentSchema>;
+/** One thing a Save changes, in fixed words: what it is, what it was, what it becomes, and what that does. The same words are shown by Preview and kept by Save. */
+export declare const ModelPolicyChangeSchema: z.ZodObject<{
+    what: z.ZodString;
+    before: z.ZodString;
+    after: z.ZodString;
+    effects: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+export type ModelPolicyChange = z.infer<typeof ModelPolicyChangeSchema>;
+export declare const ModelPolicyPreviewSchema: z.ZodObject<{
+    revision: z.ZodNumber;
+    before: z.ZodObject<{
+        revision: z.ZodNumber;
+        rules: z.ZodObject<{
+            sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+            rovaraAi: z.ZodEnum<{
+                never: "never";
+                fallback: "fallback";
+            }>;
+            makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+            minimumTier: z.ZodEnum<{
+                small: "small";
+                standard: "standard";
+                risky: "risky";
+            }>;
+        }, z.core.$strict>;
+        pins: z.ZodRecord<z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            pull_request: "pull_request";
+            plan_check: "plan_check";
+            understand: "understand";
+            code_review: "code_review";
+            security_review: "security_review";
+        }> & z.core.$partial, z.ZodObject<{
+            model: z.ZodOptional<z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>>;
+            thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                off: "off";
+                minimal: "minimal";
+                low: "low";
+                medium: "medium";
+                high: "high";
+            }>>>;
+            fallbackModel: z.ZodOptional<z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>>;
+            differentFrom: z.ZodOptional<z.ZodObject<{
+                stage: z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    pull_request: "pull_request";
+                    plan_check: "plan_check";
+                    understand: "understand";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>;
+                level: z.ZodEnum<{
+                    vendor: "vendor";
+                    model: "model";
+                }>;
+            }, z.core.$strict>>;
+            source: z.ZodString;
+            by: z.ZodString;
+            at: z.ZodString;
+            keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+            accept: z.ZodOptional<z.ZodObject<{
+                by: z.ZodString;
+                at: z.ZodString;
+                wordsVersion: z.ZodNumber;
+            }, z.core.$strict>>;
+            locked: z.ZodOptional<z.ZodBoolean>;
+            via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    after: z.ZodObject<{
+        revision: z.ZodNumber;
+        rules: z.ZodObject<{
+            sources: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+            rovaraAi: z.ZodEnum<{
+                never: "never";
+                fallback: "fallback";
+            }>;
+            makersAllowed: z.ZodUnion<readonly [z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+            minimumTier: z.ZodEnum<{
+                small: "small";
+                standard: "standard";
+                risky: "risky";
+            }>;
+        }, z.core.$strict>;
+        pins: z.ZodRecord<z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            pull_request: "pull_request";
+            plan_check: "plan_check";
+            understand: "understand";
+            code_review: "code_review";
+            security_review: "security_review";
+        }> & z.core.$partial, z.ZodObject<{
+            model: z.ZodOptional<z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>>;
+            thinkingLevel: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                off: "off";
+                minimal: "minimal";
+                low: "low";
+                medium: "medium";
+                high: "high";
+            }>>>;
+            fallbackModel: z.ZodOptional<z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>>;
+            differentFrom: z.ZodOptional<z.ZodObject<{
+                stage: z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    pull_request: "pull_request";
+                    plan_check: "plan_check";
+                    understand: "understand";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>;
+                level: z.ZodEnum<{
+                    vendor: "vendor";
+                    model: "model";
+                }>;
+            }, z.core.$strict>>;
+            source: z.ZodString;
+            by: z.ZodString;
+            at: z.ZodString;
+            keptFromBefore: z.ZodOptional<z.ZodLiteral<true>>;
+            accept: z.ZodOptional<z.ZodObject<{
+                by: z.ZodString;
+                at: z.ZodString;
+                wordsVersion: z.ZodNumber;
+            }, z.core.$strict>>;
+            locked: z.ZodOptional<z.ZodBoolean>;
+            via: z.ZodOptional<z.ZodLiteral<"engine-model">>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    changes: z.ZodArray<z.ZodObject<{
+        what: z.ZodString;
+        before: z.ZodString;
+        after: z.ZodString;
+        effects: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type ModelPolicyPreview = z.infer<typeof ModelPolicyPreviewSchema>;

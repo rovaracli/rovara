@@ -71,6 +71,13 @@ export function orgLearningSettingsKey(orgId) {
 export function orgSettingsKey(orgId, name) {
     return { pk: orgScoped(orgId, "SETTINGS"), sk: name };
 }
+/**
+ * The company's old engine-model row, `ORG#<org>#SETTINGS` / `ENGINE_MODEL`. DEPRECATED (model system slice 3): nothing writes it any more. The company record (`MODEL_SELECTION_POLICY`, version 2) holds the same choice as pins;
+ * the one reader is that record's migration, which folds a row still there into pins and deletes it in the same write. Delete this key with the migration once every company has been written at version 2.
+ */
+export function legacyEngineModelKey(orgId) {
+    return { pk: orgScoped(orgId, "SETTINGS"), sk: "ENGINE_MODEL" };
+}
 /** The org-wide open-workspace counter; it replaces `DEVELOPER_LIMIT#ORGANIZATION`. */
 export function orgLimitKey(orgId) {
     return { pk: orgScoped(orgId, "DEVELOPER_LIMIT#ORGANIZATION"), sk: "ORGANIZATION" };
@@ -828,4 +835,8 @@ export function projectBrowserEvidenceRecipeKey(orgId, name) {
  */
 export function orgProjectNameClaimKey(orgId, name) {
     return { pk: orgScoped(orgId, "PROJECT_NAME"), sk: `NAME#${name}` };
+}
+/** "Test this model" (broker aws/company-test-model-routes.ts): the one cost preview a person may confirm next. One row per person (a new preview replaces it; its confirm deletes it). */
+export function orgModelTestConfirmKey(orgId, personId) {
+    return { pk: orgScoped(orgId, "MODEL_TEST_CONFIRM"), sk: `PERSON#${personId}` };
 }

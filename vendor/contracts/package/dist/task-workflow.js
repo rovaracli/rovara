@@ -14,6 +14,9 @@ import { MutationCheckReportSchema } from "./mutation-auto.js";
 import { WorkflowTestChangesSchema } from "./test-changes.js";
 import { WorkflowDesignReviewSchema } from "./design-review.js";
 import { FindingScaleSchema, WorkflowFlowSchema } from "./task-flow-tier.js";
+import { SecurityFindingKindSchema, effectiveSecurityKind, securityKindMayBlock } from "./security-review-tier.js";
+import { customerErrorWords, readStepEnd, stepEndedWords } from "./failure-words.js";
+import { reviewGateOfReport } from "./review-gate.js";
 const DigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const ActorIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const WORKFLOW_PLAN_MAX_BYTES = 32_768;
@@ -41,9 +44,11 @@ export const BASE_MERGED_RETRIES_PER_DAY = 3;
 /** The milestone lines: Rovara is re-checking by itself (information), or the task waits for the owner to re-check (needs you). */
 export const BASE_MERGED_RECHECKING_MILESTONE = "The base branch was merged into the pull request. Rovara is re-checking the merged code.";
 export const BASE_MERGED_NEEDS_YOU_MILESTONE = "The base branch was merged into the pull request. The merged code needs its checks again: open the task and choose Retry checks.";
-/** The reason stored when a check ran and failed, or its result is unknown; stored before as `CHECKS_NOT_PASSED_LEGACY_REASON`. */
-export const CHECKS_NOT_PASSED_REASON = "The candidate checks failed or have unknown results.";
-/** The wording of `CHECKS_NOT_PASSED_REASON` before it became a sentence; a task blocked then still holds it. */
+/** The reason stored when a check ran and failed, or its result is unknown. Plain words: a person reads it as it is. Stored before as `CHECKS_NOT_PASSED_PRIOR_REASON`, and before that as `CHECKS_NOT_PASSED_LEGACY_REASON`. */
+export const CHECKS_NOT_PASSED_REASON = "Some checks failed or couldn't be run.";
+/** The wording of `CHECKS_NOT_PASSED_REASON` before it lost the word "candidate"; a task blocked then still holds it. `rovaraWords` reads it as the present wording. */
+export const CHECKS_NOT_PASSED_PRIOR_REASON = "The candidate checks failed or have unknown results.";
+/** The wording before it became a sentence; a task blocked then still holds it. `rovaraWords` reads it as the present wording. */
 export const CHECKS_NOT_PASSED_LEGACY_REASON = "candidate checks failed or have unknown results";
 /** The wording of `WORKFLOW_BLOCK_REASONS.checksBroken` before it became a sentence. */
 export const CHECKS_BROKEN_LEGACY_REASON = "the checks couldn't run";
@@ -137,7 +142,14 @@ const PLAN_UNREADABLE_LEGACY_REASON = "the plan couldn't be read";
 /** Whether a block reason says the plan could not be read, in its present wording or the one stored before. */
 export const isPlanUnreadableBlockReason = (reason) => reason === WORKFLOW_BLOCK_REASONS.planUnreadable || reason === PLAN_UNREADABLE_LEGACY_REASON;
 export function rovaraWords(text) {
-    return text?.replaceAll("AgentX", "Rovara");
+    const now = text?.replaceAll("AgentX", "Rovara");
+    // The two wordings this block reason was stored in before it had plain words read as the present one (a blocked task keeps what it stored; nothing is migrated).
+    const bare = now?.replace(/\.$/u, "");
+    if (bare === CHECKS_NOT_PASSED_PRIOR_REASON.replace(/\.$/u, "") || bare === CHECKS_NOT_PASSED_LEGACY_REASON)
+        return CHECKS_NOT_PASSED_REASON;
+    // A step's end stored as the engine phrase (`implementation operation ended failed`) reads as the present sentence (`The build step failed.`), so a reader that compares this finds one wording.
+    const ended = readStepEnd(now);
+    return ended === undefined ? now : stepEndedWords(ended.step, ended.status);
 }
 /**
  * A block reason as a sentence for a person: its first letter a capital and one full stop (or `!` or `?`) at the end. The one formatter every place that shows a reason uses, so a reason stored in
@@ -145,7 +157,8 @@ export function rovaraWords(text) {
  * back unchanged, and a full stop is never doubled. Quotes or brackets closing a sentence (`... "x".`, `... (x).`) count as its end.
  */
 export function blockReasonSentence(reason) {
-    const text = reason.trim();
+    // Shown to a person: an error code written in front of the words, and the model monitor's phrases, read as plain sentences (a reason stored before this reads the same way).
+    const text = customerErrorWords(rovaraWords(reason.trim())).trim();
     if (text === "")
         return "";
     const first = Array.from(text)[0];
@@ -194,6 +207,15 @@ export const CandidateManifestSchema = z.object({
 /** The most test commands one rerun records, and the longest one (the worker's check label is cut the same way). */
 export const AGENT_RERUN_MAX = 16;
 export const AGENT_RERUN_COMMAND_MAX = 300;
+/**
+ * Whether a check result leaves the task free to go on to review and the pull request (owner, 2026-12-06: a check the environment could not run, or one that already failed on the unchanged code, is not a failure of Rovara's
+ * work). A pass, a command that could not run (not installed, not runnable), or a failure the unchanged code had too. Every other result (a failure of the change, a check that did not run for want of time, an unknown) still
+ * stops the task. The proof still lists each such check as it was: this only decides that it does not block.
+ */
+export function workflowCheckResultCleared(result) {
+    // A process that never started (a hiccup of the worker) is not "could not run": it is tried once more, so it still stops the task.
+    return result.status === "PASS" || (result.status === "FAILED" && result.neverStarted !== true && (result.broken === true || result.programNotFound === true)) || (result.status === "FAILED" && result.alreadyFailing === true);
+}
 export const VerificationResultsSchema = z.object({
     candidateDigest: DigestSchema,
     producer: z.string().trim().min(1).max(120),
@@ -208,6 +230,10 @@ export const VerificationResultsSchema = z.object({
         broken: z.literal(true).optional(),
         /** The check's process never started (the worker failed to start it, EAGAIN say): nothing is wrong with it, and a retry may run it. */
         neverStarted: z.literal(true).optional(),
+        /** The check failed, and it failed the same way on the unchanged code (Rovara measured that before the change): not the change's failure, and it does not stop delivery. */
+        alreadyFailing: z.literal(true).optional(),
+        /** Why the check could not run, in plain words made by Rovara ("pnpm isn't installed", "needs secret STRIPE_TEST_KEY"); only on a result that could not run. Never output text. */
+        reason: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
         /** General fakes (DEC 234, slice 2): a Rovara-made fake answered an outside call of this check. The check is never change proof (the proof table reads it as a `made_by_rovara` dependency). Absent on every other result. */
         madeByRovara: z.literal(true).optional(),
     }).strict()).max(100),
@@ -256,6 +282,8 @@ export const WorkflowReviewFindingSchema = z.object({
     blocking: z.boolean().optional(),
     /** The lighter flow (0.5.18 reader): how serious the finding is in three words. Nothing writes it yet; `severity` stays as it is. */
     scale: FindingScaleSchema.optional(),
+    /** A security finding's kind (secret, dangerous_file, security, robustness, quality, outside_tier). Only the first three may block; absent on every finding stored before it and on every report from a broker that sent no security tier. */
+    kind: SecurityFindingKindSchema.optional(),
 }).strict();
 /** Safe machine-readable reasons a review did not qualify; every view of a review (MCP included) uses this list. */
 export const WORKFLOW_REVIEW_FAILURE_REASONS = [
@@ -294,6 +322,11 @@ export const WorkflowReviewReportSchema = z.object({
     earlier: z.array(z.object({ n: z.number().int().min(1).max(20), status: z.enum(["fixed", "not_fixed"]), evidence: z.string().trim().min(1).max(300) }).strict()).max(20).optional(),
     /** The reviewer's model call failed and the review has no answer: why, as a fixed sentence (see `WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN`). The model that failed is this report's provider and version. Optional, so reports stored before it parse. */
     modelFailure: z.string().max(300).regex(WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN).optional(),
+    /**
+     * No silent weak gate: written by a gate-aware broker on every report it records (`REVIEW_GATE_MARKER`, review-gate.ts), never by a worker. Only a marked report is gated (a model not rated "full" for the job gives notes
+     * only); a report without it was recorded by a build without the gate and keeps its original blocking meaning. Optional, so every report stored before it parses.
+     */
+    reviewGate: z.literal("v1").optional(),
 }).strict().superRefine((report, context) => {
     if (report.risk !== undefined && report.role !== "CRITIC")
         context.addIssue({ code: "custom", path: ["risk"], message: "only the code review states a risk level" });
@@ -306,6 +339,10 @@ export const WorkflowReviewReportSchema = z.object({
 export function findingBlocks(finding, role) {
     if (typeof finding === "string")
         return true;
+    // A security reviewer's robustness or quality finding never blocks as "security", whatever its severity: it is a note (scaled security review). Unless its text names a security class (injection, an auth or permission
+    // bypass, a secret exposed, SSRF, path traversal, code execution, deserialization, XSS): blocking never rests on the reviewer's own label alone.
+    if (role === "SECURITY" && !securityKindMayBlock(effectiveSecurityKind(finding)))
+        return false;
     // A finding the reviewer marks as a note (blocking false) never sends the work back; a HIGH one is never a note, so a contradictory answer still blocks, and neither is any
     // security reviewer's finding (security never becomes a note; only the owner's accept waives one).
     if (finding.blocking === false && finding.severity !== "HIGH" && role !== "SECURITY")
@@ -343,7 +380,29 @@ export function findingAccepted(finding, role, candidateDigest, accepted) {
  * Pre-existing and advisory findings never block.
  */
 export function blockingFindings(report, accepted) {
+    // A review by a model that is not rated "full" for its job gives notes only (`reviewGateOfReport`, read from the report's own model): nothing in it blocks, whatever its findings say. `findingBlocks` itself is not changed.
+    if (reviewGateOfReport(report) !== undefined)
+        return [];
+    return ungatedBlockingFindings(report, accepted);
+}
+/**
+ * `blockingFindings` without the gate: what the findings of `report` would block on by their own words. For the second review, which is its own check with its own model rules (and its own track record, which must
+ * keep counting what a model would have blocked): the gate is NOT applied to it yet.
+ */
+export function ungatedBlockingFindings(report, accepted) {
     return report.findings.filter((finding) => findingBlocks(finding, report.role) && !findingAccepted(finding, report.role, report.candidateDigest, accepted));
+}
+/** Whether one finding of `report` blocks: it does by `findingBlocks`, unless the report's model is not rated "full" for its job, when nothing in it blocks. */
+export function reviewFindingBlocks(finding, report) {
+    return reviewGateOfReport(report) === undefined && findingBlocks(finding, report.role);
+}
+/**
+ * The findings of `report` shown as notes: those the reviewer marked not blocking and `findingBlocks` lets be notes; for a review by a model that is not rated "full" for its job, also every finding that would have
+ * blocked. A pre-existing or advisory remark is not a note here, as before.
+ */
+export function reviewNoteFindings(report) {
+    const gated = reviewGateOfReport(report) !== undefined;
+    return report.findings.filter((finding) => !gated ? finding.blocking === false && !findingBlocks(finding, report.role) : finding.blocking === false || findingBlocks(finding, report.role));
 }
 export function reviewCleared(review, accepted) {
     return review.failureReason === undefined && (review.status === "PASS" || (review.status === "FINDINGS" && blockingFindings(review, accepted).length === 0));
@@ -1134,7 +1193,7 @@ export const WorkflowSnapshotShapeSchema = z.object({
         const verification = currentDigest !== undefined && workflow.verification?.candidateDigest === currentDigest ? workflow.verification : undefined;
         // Passing results, or a review-only verification of a task with no check to run.
         const checksPass = verification !== undefined && (verification.results.length > 0
-            ? verification.results.every((result) => result.status === "PASS")
+            ? verification.results.every(workflowCheckResultCleared)
             : verification.reviewOnly === true && workflowIsReviewOnly(workflow.checkPolicy));
         const reviewsPass = currentDigest !== undefined && ["CRITIC", "SECURITY"].every((role) => workflow.reviews?.some((review) => review.role === role && review.candidateDigest === currentDigest && reviewCleared(review, workflow.acceptedFindings)) === true);
         if (!checksPass)

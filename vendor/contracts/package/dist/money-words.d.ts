@@ -26,8 +26,8 @@ export declare const spentOfLimitWords: (spentMicros: unknown, limitMicros: unkn
 /** Puts a phrase in brackets after the first sentence of a stop's words ("Stopped: this task reached its own spending limit ($4.98 spent of $5.00). A project admin..."). Words with no later sentence take it at the end. */
 export declare const withFigureWords: (words: string, figure: string | undefined) => string;
 /**
- * The card a task waits on when its planning used what it was allowed before its plan was approved (owner decision 2026-12-03, "Ask to allow more"): the question names the amount for a person who may see money, and only
- * says more is asked for to anyone else. The stop's own words (`budgetExhaustedWords("planning")`) name this card by its title.
+ * The card a task waits on when it reached its limit (owner decision 2026-12-06, "Keep going"): the question names the amount for a person who may see money, and only says more is asked for to anyone else. The stop's own words
+ * (`budgetExhaustedWords("keep_going")`) name this card by its title.
  */
-export declare const PLANNING_MORE_TITLE = "Planning needs more than expected";
-export declare const planningMoreQuestion: (moreUsd?: number) => string;
+export declare const KEEP_GOING_TITLE = "Keep going?";
+export declare const keepGoingQuestion: (moreUsd?: number) => string;

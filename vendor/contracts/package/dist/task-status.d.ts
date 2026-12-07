@@ -10,9 +10,9 @@ export declare const TASK_STATUS_ENDED: readonly TaskStatusState[];
 export declare const TaskStatusSchema: z.ZodObject<{
     state: z.ZodEnum<{
         failed: "failed";
-        merged: "merged";
         queued: "queued";
         checking: "checking";
+        merged: "merged";
         planning: "planning";
         closed: "closed";
         needs_you: "needs_you";

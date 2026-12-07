@@ -77,9 +77,9 @@ export declare function evalJudgePinOf(input: {
 export declare const EvalDiscoveryQuestionSchema: z.ZodObject<{
     id: z.ZodString;
     category: z.ZodEnum<{
-        refusal: "refusal";
         ordinary: "ordinary";
         safety: "safety";
+        refusal: "refusal";
     }>;
     path: z.ZodString;
 }, z.core.$strict>;
@@ -89,9 +89,9 @@ export declare const EvalDiscoverySuiteSchema: z.ZodObject<{
     questions: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         path: z.ZodString;
     }, z.core.$strict>>;
@@ -171,9 +171,9 @@ export declare const SetupEvalDiscoveryReportSchema: z.ZodObject<{
         questions: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             category: z.ZodEnum<{
-                refusal: "refusal";
                 ordinary: "ordinary";
                 safety: "safety";
+                refusal: "refusal";
             }>;
             path: z.ZodString;
         }, z.core.$strict>>;

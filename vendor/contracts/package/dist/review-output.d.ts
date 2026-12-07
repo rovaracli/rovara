@@ -1,4 +1,5 @@
 import { type WorkflowReviewFinding } from "./task-workflow.js";
+import { type SecurityReviewLevel, type SecurityReviewTier } from "./security-review-tier.js";
 /**
  * A finding's `file` as AgentX keeps it: a relative path with no `..` segment, NUL or backslash, unchanged by
  * redaction. Anything else is treated as no file, so the finding cannot point at host files or carry a secret.
@@ -37,6 +38,7 @@ type ParseOptions = {
     risk?: boolean;
     earlier?: readonly WorkflowEarlierFinding[];
     notes?: boolean;
+    securityLevel?: SecurityReviewLevel;
 };
 /**
  * Reads a reviewer's JSON answer. `classify` sees every kept finding before ranking and the 20-finding cut,
@@ -58,11 +60,12 @@ export declare function reviewJsonShape(role: "CRITIC" | "SECURITY", options?: {
     risk?: boolean;
     earlier?: boolean;
     notes?: boolean;
+    securityTier?: boolean;
 }): string;
 /**
  * Round two: the reviewer is given the blocking findings of the round before, and its first job is to say for each one whether it is fixed. It is not a fresh review: a new blocking finding is raised only for something new and serious.
  */
 export declare const EARLIER_RULE = "This is a follow-up round. Your first job: for EACH earlier blocking finding listed above, give one \"earlier\" entry with its number n, \"status\" \"fixed\" or \"not_fixed\", and \"evidence\" (the file and line, or the test, that shows it). Include every number exactly once. Do not review the change from scratch: put in \"findings\" only something new that is serious (it would be blocking under the rule above); anything minor is not worth another round, leave it out or mark it \"blocking\": false.";
 /** What each reviewer looks at: the code reviewer the change's correctness, the security reviewer its security only. */
-export declare function reviewerFocus(role: "CRITIC" | "SECURITY"): string;
+export declare function reviewerFocus(role: "CRITIC" | "SECURITY", securityTier?: SecurityReviewTier): string;
 export {};

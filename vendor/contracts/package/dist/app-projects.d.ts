@@ -86,9 +86,9 @@ export declare const AppProjectDomainStatusSchema: z.ZodEnum<{
  * Fixed words and short reasons only: never a command.
  */
 export declare const SettingsHeldFieldSchema: z.ZodEnum<{
-    devcontainer: "devcontainer";
     setupCommands: "setupCommands";
     testCommands: "testCommands";
+    devcontainer: "devcontainer";
 }>;
 export declare const SettingsHeldSchema: z.ZodObject<{
     status: z.ZodEnum<{
@@ -99,9 +99,9 @@ export declare const SettingsHeldSchema: z.ZodObject<{
         not_started: "not_started";
     }>;
     fields: z.ZodArray<z.ZodEnum<{
-        devcontainer: "devcontainer";
         setupCommands: "setupCommands";
         testCommands: "testCommands";
+        devcontainer: "devcontainer";
     }>>;
     heldAt: z.ZodString;
     reason: z.ZodOptional<z.ZodString>;
@@ -131,9 +131,9 @@ export declare const SettingsProofSchema: z.ZodObject<{
             not_started: "not_started";
         }>;
         fields: z.ZodArray<z.ZodEnum<{
-            devcontainer: "devcontainer";
             setupCommands: "setupCommands";
             testCommands: "testCommands";
+            devcontainer: "devcontainer";
         }>>;
         heldAt: z.ZodString;
         reason: z.ZodOptional<z.ZodString>;
@@ -250,9 +250,9 @@ export declare const AppProjectDetailSchema: z.ZodObject<{
                 not_started: "not_started";
             }>;
             fields: z.ZodArray<z.ZodEnum<{
-                devcontainer: "devcontainer";
                 setupCommands: "setupCommands";
                 testCommands: "testCommands";
+                devcontainer: "devcontainer";
             }>>;
             heldAt: z.ZodString;
             reason: z.ZodOptional<z.ZodString>;
@@ -366,9 +366,9 @@ export declare const ProjectArchiveResponseSchema: z.ZodObject<{
                     not_started: "not_started";
                 }>;
                 fields: z.ZodArray<z.ZodEnum<{
-                    devcontainer: "devcontainer";
                     setupCommands: "setupCommands";
                     testCommands: "testCommands";
+                    devcontainer: "devcontainer";
                 }>>;
                 heldAt: z.ZodString;
                 reason: z.ZodOptional<z.ZodString>;
@@ -491,9 +491,9 @@ export declare const ProjectSetupCheckResponseSchema: z.ZodObject<{
                     not_started: "not_started";
                 }>;
                 fields: z.ZodArray<z.ZodEnum<{
-                    devcontainer: "devcontainer";
                     setupCommands: "setupCommands";
                     testCommands: "testCommands";
+                    devcontainer: "devcontainer";
                 }>>;
                 heldAt: z.ZodString;
                 reason: z.ZodOptional<z.ZodString>;
@@ -814,9 +814,9 @@ export declare const ProjectSettingsResponseSchema: z.ZodObject<{
                     not_started: "not_started";
                 }>;
                 fields: z.ZodArray<z.ZodEnum<{
-                    devcontainer: "devcontainer";
                     setupCommands: "setupCommands";
                     testCommands: "testCommands";
+                    devcontainer: "devcontainer";
                 }>>;
                 heldAt: z.ZodString;
                 reason: z.ZodOptional<z.ZodString>;
@@ -833,9 +833,9 @@ export declare const ProjectSettingsResponseSchema: z.ZodObject<{
             not_started: "not_started";
         }>;
         fields: z.ZodArray<z.ZodEnum<{
-            devcontainer: "devcontainer";
             setupCommands: "setupCommands";
             testCommands: "testCommands";
+            devcontainer: "devcontainer";
         }>>;
         heldAt: z.ZodString;
         reason: z.ZodOptional<z.ZodString>;

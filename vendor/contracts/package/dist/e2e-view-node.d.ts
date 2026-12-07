@@ -49,8 +49,8 @@ export declare const E2EDisplayAgentNavigationSchema: z.ZodObject<{
     decidedBy: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -76,8 +76,8 @@ export declare const E2EDisplayScenarioV2Schema: z.ZodObject<{
         kind: z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -120,8 +120,8 @@ export declare const E2EDisplayScenarioSchema: z.ZodObject<{
         decidedBy: z.ZodOptional<z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -144,8 +144,8 @@ export declare const E2EDisplayScenarioSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -187,8 +187,8 @@ export declare const E2EDisplayBaselineV2Schema: z.ZodObject<{
             kind: z.ZodEnum<{
                 file: "file";
                 text: "text";
-                state: "state";
                 json: "json";
+                state: "state";
                 visible: "visible";
                 csv: "csv";
                 "http-status": "http-status";
@@ -244,8 +244,8 @@ export declare const E2EDisplayBaselineSchema: z.ZodObject<{
             decidedBy: z.ZodOptional<z.ZodArray<z.ZodEnum<{
                 file: "file";
                 text: "text";
-                state: "state";
                 json: "json";
+                state: "state";
                 visible: "visible";
                 csv: "csv";
                 "http-status": "http-status";
@@ -268,8 +268,8 @@ export declare const E2EDisplayBaselineSchema: z.ZodObject<{
             kind: z.ZodEnum<{
                 file: "file";
                 text: "text";
-                state: "state";
                 json: "json";
+                state: "state";
                 visible: "visible";
                 csv: "csv";
                 "http-status": "http-status";
@@ -321,8 +321,8 @@ export declare const E2EScenarioResultsSchema: z.ZodObject<{
             decidedBy: z.ZodOptional<z.ZodArray<z.ZodEnum<{
                 file: "file";
                 text: "text";
-                state: "state";
                 json: "json";
+                state: "state";
                 visible: "visible";
                 csv: "csv";
                 "http-status": "http-status";
@@ -345,8 +345,8 @@ export declare const E2EScenarioResultsSchema: z.ZodObject<{
             kind: z.ZodEnum<{
                 file: "file";
                 text: "text";
-                state: "state";
                 json: "json";
+                state: "state";
                 visible: "visible";
                 csv: "csv";
                 "http-status": "http-status";
@@ -395,8 +395,8 @@ export declare const E2EScenarioResultsSchema: z.ZodObject<{
                 decidedBy: z.ZodOptional<z.ZodArray<z.ZodEnum<{
                     file: "file";
                     text: "text";
-                    state: "state";
                     json: "json";
+                    state: "state";
                     visible: "visible";
                     csv: "csv";
                     "http-status": "http-status";
@@ -419,8 +419,8 @@ export declare const E2EScenarioResultsSchema: z.ZodObject<{
                 kind: z.ZodEnum<{
                     file: "file";
                     text: "text";
-                    state: "state";
                     json: "json";
+                    state: "state";
                     visible: "visible";
                     csv: "csv";
                     "http-status": "http-status";

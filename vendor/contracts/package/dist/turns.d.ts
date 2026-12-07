@@ -335,8 +335,8 @@ export declare const TurnObservationSchema: z.ZodObject<{
  */
 export declare const TurnDispositionSchema: z.ZodEnum<{
     failed: "failed";
-    workspace_limit: "workspace_limit";
     answered: "answered";
+    workspace_limit: "workspace_limit";
     abandoned: "abandoned";
     workspace_close: "workspace_close";
     workspace_closed: "workspace_closed";
@@ -582,8 +582,8 @@ export declare const TurnRecordSchema: z.ZodObject<{
     requesterName: z.ZodOptional<z.ZodString>;
     disposition: z.ZodEnum<{
         failed: "failed";
-        workspace_limit: "workspace_limit";
         answered: "answered";
+        workspace_limit: "workspace_limit";
         abandoned: "abandoned";
         workspace_close: "workspace_close";
         workspace_closed: "workspace_closed";
@@ -672,9 +672,9 @@ export declare const AiToolTurnRecordSchema: z.ZodObject<{
             slack: "slack";
             system: "system";
             github: "github";
-            oidc: "oidc";
-            cloud: "cloud";
             saml: "saml";
+            cloud: "cloud";
+            oidc: "oidc";
         }>;
         displayName: z.ZodString;
         slackUserId: z.ZodOptional<z.ZodString>;

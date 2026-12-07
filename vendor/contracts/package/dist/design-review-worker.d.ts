@@ -47,8 +47,8 @@ export declare const DesignReviewerOutcomeSchema: z.ZodObject<{
     }>;
     failure: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
         timeout: "timeout";
-        cancelled: "cancelled";
         unreadable: "unreadable";
+        cancelled: "cancelled";
         budget_exhausted: "budget_exhausted";
         model_failed: "model_failed";
         stage_timeout: "stage_timeout";
@@ -85,8 +85,8 @@ export declare const DesignReviewMergeOutcomeSchema: z.ZodObject<{
     }>;
     failure: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
         timeout: "timeout";
-        cancelled: "cancelled";
         unreadable: "unreadable";
+        cancelled: "cancelled";
         budget_exhausted: "budget_exhausted";
         model_failed: "model_failed";
         stage_timeout: "stage_timeout";
@@ -119,8 +119,8 @@ export declare const DesignReviewWorkerResultSchema: z.ZodObject<{
         }>;
         failure: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
             timeout: "timeout";
-            cancelled: "cancelled";
             unreadable: "unreadable";
+            cancelled: "cancelled";
             budget_exhausted: "budget_exhausted";
             model_failed: "model_failed";
             stage_timeout: "stage_timeout";
@@ -156,8 +156,8 @@ export declare const DesignReviewWorkerResultSchema: z.ZodObject<{
         }>;
         failure: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
             timeout: "timeout";
-            cancelled: "cancelled";
             unreadable: "unreadable";
+            cancelled: "cancelled";
             budget_exhausted: "budget_exhausted";
             model_failed: "model_failed";
             stage_timeout: "stage_timeout";

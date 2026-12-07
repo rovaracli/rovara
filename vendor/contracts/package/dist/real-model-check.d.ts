@@ -42,15 +42,15 @@ export declare const RealModelCheckWriteSchema: z.ZodObject<{
         }>;
         reason: z.ZodOptional<z.ZodEnum<{
             refused: "refused";
+            timed_out: "timed_out";
+            quota: "quota";
+            rate_limit: "rate_limit";
+            overloaded: "overloaded";
             cap: "cap";
             key_refused: "key_refused";
-            rate_limit: "rate_limit";
-            quota: "quota";
-            overloaded: "overloaded";
             provider_error: "provider_error";
-            invalid_input: "invalid_input";
             no_product_key: "no_product_key";
-            timed_out: "timed_out";
+            invalid_input: "invalid_input";
             monthly_cap: "monthly_cap";
             invalid_results: "invalid_results";
             input_limit: "input_limit";
@@ -88,15 +88,15 @@ export declare const RealModelCheckWriteSchema: z.ZodObject<{
     model: z.ZodNullable<z.ZodString>;
     reason: z.ZodOptional<z.ZodEnum<{
         refused: "refused";
+        timed_out: "timed_out";
+        quota: "quota";
+        rate_limit: "rate_limit";
+        overloaded: "overloaded";
         cap: "cap";
         key_refused: "key_refused";
-        rate_limit: "rate_limit";
-        quota: "quota";
-        overloaded: "overloaded";
         provider_error: "provider_error";
-        invalid_input: "invalid_input";
         no_product_key: "no_product_key";
-        timed_out: "timed_out";
+        invalid_input: "invalid_input";
         monthly_cap: "monthly_cap";
         invalid_results: "invalid_results";
         input_limit: "input_limit";
@@ -127,15 +127,15 @@ export declare const RealModelCheckSchema: z.ZodObject<{
         }>;
         reason: z.ZodOptional<z.ZodEnum<{
             refused: "refused";
+            timed_out: "timed_out";
+            quota: "quota";
+            rate_limit: "rate_limit";
+            overloaded: "overloaded";
             cap: "cap";
             key_refused: "key_refused";
-            rate_limit: "rate_limit";
-            quota: "quota";
-            overloaded: "overloaded";
             provider_error: "provider_error";
-            invalid_input: "invalid_input";
             no_product_key: "no_product_key";
-            timed_out: "timed_out";
+            invalid_input: "invalid_input";
             monthly_cap: "monthly_cap";
             invalid_results: "invalid_results";
             input_limit: "input_limit";
@@ -173,15 +173,15 @@ export declare const RealModelCheckSchema: z.ZodObject<{
     model: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     reason: z.ZodOptional<z.ZodEnum<{
         refused: "refused";
+        timed_out: "timed_out";
+        quota: "quota";
+        rate_limit: "rate_limit";
+        overloaded: "overloaded";
         cap: "cap";
         key_refused: "key_refused";
-        rate_limit: "rate_limit";
-        quota: "quota";
-        overloaded: "overloaded";
         provider_error: "provider_error";
-        invalid_input: "invalid_input";
         no_product_key: "no_product_key";
-        timed_out: "timed_out";
+        invalid_input: "invalid_input";
         monthly_cap: "monthly_cap";
         invalid_results: "invalid_results";
         input_limit: "input_limit";

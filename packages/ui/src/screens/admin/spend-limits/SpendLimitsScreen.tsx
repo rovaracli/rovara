@@ -19,6 +19,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { VisuallyHidden } from "../../../design/VisuallyHidden.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
 import { AdminSection, NotConnected } from "../parts.js";
+import { TaskLimitSection } from "./TaskLimitSection.js";
 
 const reader = { parse: readSpendLimits };
 const namesReader = { parse: readPeopleNames };
@@ -73,9 +74,10 @@ function Limits({ limits, reload }: { limits: SpendLimitsRead; reload: () => voi
     <li>Each project, each month: {usdOrNone(d.projectMonthlyUsd)}</li>
     <li data-testid="spend-upkeep-default">Nightly upkeep, each project, each month: {usdOrNone(d.upkeepMonthlyUsd)}</li>
     <li data-testid="spend-answers-default">Answers, the company, each month: {usdOrNone(d.answersMonthlyUsd)}</li>
-    <li data-testid="spend-task-default">Each task: {usdOrNone(d.taskUsd)}. A project's own per-task limit is set on <a href="/app/admin/projects">that project's page</a>.</li>
+    <li data-testid="spend-task-default">Hard stop per task on the model gateway: {usdOrNone(d.taskUsd)}. The limit a task starts with is below, and a project's own is set on <a href="/app/admin/projects">that project's page</a>.</li>
    </ul>
   </AdminSection>
+  <TaskLimitSection />
   {SPEND_LIMIT_TABLES.map(table => <LimitTable key={table.listKey} table={table} companyId={limits.companyId} initialId={table.scope === "person" ? pick : ""} people={people} rows={limits.lists[table.listKey] ?? []} fallback={d[table.defaultKey]} max={limits.max[table.listKey] ?? 0} partial={limits.partial} busy={busy} send={send} />)}
  </>;
 }

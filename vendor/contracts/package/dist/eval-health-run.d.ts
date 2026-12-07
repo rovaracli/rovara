@@ -30,10 +30,10 @@ export declare const EvalHealthNotRunReasonSchema: z.ZodEnum<{
     expired: "expired";
     unavailable: "unavailable";
     not_connected: "not_connected";
-    blocked_connection: "blocked_connection";
     provider_not_connected: "provider_not_connected";
     stopped: "stopped";
     questions_changed: "questions_changed";
+    blocked_connection: "blocked_connection";
     no_report: "no_report";
     over_cap: "over_cap";
     invalid_questions: "invalid_questions";
@@ -92,10 +92,10 @@ export declare const EvalHealthResultBodySchema: z.ZodObject<{
         reason: z.ZodEnum<{
             unavailable: "unavailable";
             not_connected: "not_connected";
-            blocked_connection: "blocked_connection";
             provider_not_connected: "provider_not_connected";
             stopped: "stopped";
             questions_changed: "questions_changed";
+            blocked_connection: "blocked_connection";
             over_cap: "over_cap";
             invalid_questions: "invalid_questions";
             invalid_identity: "invalid_identity";

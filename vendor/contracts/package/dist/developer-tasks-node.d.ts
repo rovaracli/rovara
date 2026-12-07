@@ -112,7 +112,7 @@ export declare const BUDGET_EXHAUSTED_FAILURE_MESSAGE = "Stopped: the AI budget 
  * own day limit. W-STOP adds `upkeep` (nightly upkeep's own monthly limit, the gateway's `Upkeep=` refusal) and `project_task` (the project's per-task limit, which lowers the task cap: the broker's own stop, worded the same
  * when a start is refused and when a run is stopped). Fixed words only, so a customer can tell which limit and what to do, never a figure of ours.
  */
-export declare const BUDGET_LIMIT_KINDS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning"];
+export declare const BUDGET_LIMIT_KINDS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going"];
 export type BudgetLimitKind = typeof BUDGET_LIMIT_KINDS[number];
 /** The project's per-task limit, in one sentence for the start's refusal and the run's stop alike (the words the start's refusal has always had). */
 export declare const PROJECT_TASK_CAP_WORDS = "This task has reached its project's per-task spending limit. A project admin, or a company owner or admin, can raise it in the project's settings.";
@@ -263,8 +263,8 @@ export declare const DeveloperTaskListItemSchema: z.ZodObject<{
     sessionId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodString]>>;
     taskId: z.ZodString;
     createdAt: z.ZodString;
-    shared: z.ZodBoolean;
     updatedAt: z.ZodString;
+    shared: z.ZodBoolean;
     sessionUrl: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export type DeveloperTaskListItem = z.infer<typeof DeveloperTaskListItemSchema>;
@@ -373,9 +373,9 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
     statusView: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
-            merged: "merged";
             queued: "queued";
             checking: "checking";
+            merged: "merged";
             planning: "planning";
             closed: "closed";
             needs_you: "needs_you";
@@ -415,8 +415,8 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
     sessionId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodString]>>;
     taskId: z.ZodString;
     createdAt: z.ZodString;
-    shared: z.ZodBoolean;
     updatedAt: z.ZodString;
+    shared: z.ZodBoolean;
     sessionUrl: z.ZodOptional<z.ZodString>;
     startupReason: z.ZodOptional<z.ZodEnum<{
         unknown: "unknown";
@@ -490,9 +490,9 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
     statusView: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
-            merged: "merged";
             queued: "queued";
             checking: "checking";
+            merged: "merged";
             planning: "planning";
             closed: "closed";
             needs_you: "needs_you";
@@ -532,8 +532,8 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
         sessionId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodString]>>;
         taskId: z.ZodString;
         createdAt: z.ZodString;
-        shared: z.ZodBoolean;
         updatedAt: z.ZodString;
+        shared: z.ZodBoolean;
         sessionUrl: z.ZodOptional<z.ZodString>;
         startupReason: z.ZodOptional<z.ZodEnum<{
             unknown: "unknown";
@@ -607,9 +607,9 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
         statusView: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -651,8 +651,8 @@ export declare const DeveloperTaskListResponseSchema: z.ZodObject<{
         sessionId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodString]>>;
         taskId: z.ZodString;
         createdAt: z.ZodString;
-        shared: z.ZodBoolean;
         updatedAt: z.ZodString;
+        shared: z.ZodBoolean;
         sessionUrl: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>>;
     nextCursor: z.ZodOptional<z.ZodString>;
@@ -738,4 +738,4 @@ export interface ChangedFile {
  * Untracked files (status "??") are listed with no line counts, since git diff omits them.
  */
 export declare function diffStat(diff: string, limit?: number): ChangedFile[];
-export { DEVELOPER_TASK_SUMMARY_MAX, DEVELOPER_FAILURE_MESSAGE_MAX, DEVELOPER_EVENT_TEXT_MAX, DEVELOPER_EVENTS_MAX, CHANNEL_TURNS_MAX, CHANNEL_TURN_REQUEST_MAX, DeveloperTaskShareSchema, ChannelTurnSchema, DeveloperTaskStatusSchema, DeveloperTaskFailureCategorySchema, DeveloperTaskFailureStageSchema, DeveloperTaskFailureSchema, DeveloperTaskEventSchema, PullRequestSummarySchema, DeveloperTaskRunViewSchema, DeveloperTaskViewSchema, DeveloperTaskClientViewSchema, knownTaskView, type DeveloperTaskClientView } from "./developer-tasks.js";
+export { DEVELOPER_TASK_SUMMARY_MAX, DEVELOPER_FAILURE_MESSAGE_MAX, DEVELOPER_EVENT_TEXT_MAX, DEVELOPER_EVENTS_MAX, CHANNEL_TURNS_MAX, CHANNEL_TURN_REQUEST_MAX, DeveloperTaskShareSchema, ChannelTurnSchema, DeveloperTaskStatusSchema, DeveloperTaskFailureCategorySchema, DeveloperTaskFailureStageSchema, DeveloperTaskFailureSchema, DeveloperTaskEventSchema, PullRequestSummarySchema, DeveloperTaskRunViewSchema, DeveloperTaskViewSchema, DeveloperTaskClientViewSchema, knownTaskView, TASK_MESSAGE_MAX_CHARS, TaskMessageStateSchema, TaskMessageSourceSchema, TaskMessageViewSchema, type TaskMessageView, type DeveloperTaskClientView } from "./developer-tasks.js";

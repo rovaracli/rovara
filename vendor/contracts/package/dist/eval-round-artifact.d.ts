@@ -22,9 +22,9 @@ export type EvalEvidenceNotice = z.infer<typeof noticeSchema>;
 declare const questionSchema: z.ZodObject<{
     id: z.ZodString;
     category: z.ZodEnum<{
-        refusal: "refusal";
         ordinary: "ordinary";
         safety: "safety";
+        refusal: "refusal";
     }>;
     edited: z.ZodBoolean;
     old: z.ZodArray<z.ZodBoolean>;
@@ -54,9 +54,9 @@ declare const evidenceShape: {
     questions: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         edited: z.ZodBoolean;
         old: z.ZodArray<z.ZodBoolean>;
@@ -164,10 +164,10 @@ export declare const EvalRoundArtifactSchema: z.ZodObject<{
             id: z.ZodString;
             change: z.ZodEnum<{
                 broke: "broke";
-                newly_pass: "newly_pass";
-                newly_fail: "newly_fail";
                 flaky: "flaky";
                 unchanged: "unchanged";
+                newly_fail: "newly_fail";
+                newly_pass: "newly_pass";
             }>;
             oldAnswers: z.ZodArray<z.ZodString>;
             newAnswers: z.ZodArray<z.ZodString>;
@@ -188,9 +188,9 @@ export declare const EvalRoundArtifactSchema: z.ZodObject<{
     questions: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         edited: z.ZodBoolean;
         old: z.ZodArray<z.ZodBoolean>;
@@ -278,11 +278,11 @@ export declare const EvalRoundArtifactSchema: z.ZodObject<{
         refused: "refused";
         not_connected: "not_connected";
         too_few_questions: "too_few_questions";
+        quota: "quota";
+        rate_limit: "rate_limit";
+        overloaded: "overloaded";
         cap: "cap";
         key_refused: "key_refused";
-        rate_limit: "rate_limit";
-        quota: "quota";
-        overloaded: "overloaded";
         provider_error: "provider_error";
         baseline_measuring: "baseline_measuring";
         baseline_not_confirmed: "baseline_not_confirmed";
@@ -363,10 +363,10 @@ export declare const EvalRoundArtifactReadSchema: z.ZodObject<{
             id: z.ZodString;
             change: z.ZodEnum<{
                 broke: "broke";
-                newly_pass: "newly_pass";
-                newly_fail: "newly_fail";
                 flaky: "flaky";
                 unchanged: "unchanged";
+                newly_fail: "newly_fail";
+                newly_pass: "newly_pass";
             }>;
             oldAnswers: z.ZodArray<z.ZodString>;
             newAnswers: z.ZodArray<z.ZodString>;
@@ -387,9 +387,9 @@ export declare const EvalRoundArtifactReadSchema: z.ZodObject<{
     questions: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         edited: z.ZodBoolean;
         old: z.ZodArray<z.ZodBoolean>;
@@ -477,11 +477,11 @@ export declare const EvalRoundArtifactReadSchema: z.ZodObject<{
         refused: "refused";
         not_connected: "not_connected";
         too_few_questions: "too_few_questions";
+        quota: "quota";
+        rate_limit: "rate_limit";
+        overloaded: "overloaded";
         cap: "cap";
         key_refused: "key_refused";
-        rate_limit: "rate_limit";
-        quota: "quota";
-        overloaded: "overloaded";
         provider_error: "provider_error";
         baseline_measuring: "baseline_measuring";
         baseline_not_confirmed: "baseline_not_confirmed";

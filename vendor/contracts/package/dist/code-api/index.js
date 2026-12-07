@@ -2,6 +2,7 @@
 export * from "./capabilities.js";
 export * from "./environment-scan.js";
 export * from "./environment-session.js";
+export * from "./company-connections.js";
 export * from "./company-records.js";
 export * from "./environment.js";
 export * from "./errors.js";
@@ -13,6 +14,7 @@ export * from "./project-rules.js";
 export * from "./project-secrets.js";
 export * from "./routes.js";
 export * from "./scopes.js";
+export * from "./task-blocked.js";
 export * from "./task-changes.js";
 export * from "./task-checks.js";
 export * from "./task-existing-reads.js";
