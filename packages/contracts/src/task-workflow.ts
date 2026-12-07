@@ -197,6 +197,8 @@ export const WorkflowReviewFindingSchema = z.object({
    * listed on the pull request and the task that never costs another round. A HIGH finding is never a note (`findingBlocks`).
    */
   blocking: z.boolean().optional(),
+  /** A security finding's kind (Code's `SecurityFindingKindSchema`, security-review-tier.ts, e38c2ad26). Only the first three may block; absent on every finding stored before it. Shape only: Cloud does not gate on it. */
+  kind: z.enum(["secret", "dangerous_file", "security", "robustness", "quality", "outside_tier"]).optional(),
 }).strict();
 
 export type WorkflowReviewFinding = z.infer<typeof WorkflowReviewFindingSchema>;
@@ -242,6 +244,8 @@ export const WorkflowReviewReportSchema = z.object({
   earlier: z.array(z.object({ n: z.number().int().min(1).max(20), status: z.enum(["fixed", "not_fixed"]), evidence: z.string().trim().min(1).max(300) }).strict()).max(20).optional(),
   /** The reviewer's model call failed and the review has no answer: why, as a fixed sentence (see `WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN`). The model that failed is this report's provider and version. Optional, so reports stored before it parse. */
   modelFailure: z.string().max(300).regex(WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN).optional(),
+  /** Code's review-gate marker (e38c2ad26, review-gate.ts): a marked report from a model not rated "full" for its job gives notes only. Optional, so every report stored before it parses. Shape only here. */
+  reviewGate: z.literal("v1").optional(),
 }).strict().superRefine((report, context) => {
   if (report.risk !== undefined && report.role !== "CRITIC") context.addIssue({ code: "custom", path: ["risk"], message: "only the code review states a risk level" });
   const introduced = report.findings.some((finding) => findingBlocks(finding, report.role));

@@ -1,6 +1,7 @@
 // The company's default task limit (owner decisions 2026-12-06, "task ceiling"), on Spending limits. Every task starts with a flat limit: the project's own, else this default, else $10. "Keep going" adds half of it
 // (at least $5); the task's owner may take a task to twice the limit, a company owner or admin beyond. Company owners change the default; an admin sees it. The server decides who may and applies the company's rules.
 import { useMemo, useState } from "react";
+import { Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { TASK_LIMIT_PATH, parseTaskLimit, readTaskLimit, type TaskLimitRead } from "../../../api/admin-task-limit.js";
 import { createApiClient } from "../../../api/client.js";
@@ -60,6 +61,6 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
     <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : aboveCap ? { error: W.aboveCap } : {})} />
     <Button variant="primary" busy={busy} disabled={asked === undefined || aboveCap || asked === limit.defaultUsd} onClick={() => { void save(); }}>Save</Button>
    </form>
-   : <p className="rv-muted" data-testid="task-limit-owner-only">{W.ownerOnly}</p>}
+   : <Text component="p" c="dimmed" data-testid="task-limit-owner-only">{W.ownerOnly}</Text>}
  </AdminSection>;
 }

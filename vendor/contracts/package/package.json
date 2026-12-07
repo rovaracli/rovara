@@ -1,7 +1,7 @@
 {
   "name": "@preplabsai/rovara-contracts",
   "version": "0.1.0",
-  "rovaraCodeSha": "a407a992b4455d7d54104806c2d437bf5a32a227",
+  "rovaraCodeSha": "e38c2ad2658914899d35ca7aaedb8a6e780e2e2f",
   "description": "The shared contracts of Rovara Code and Rovara Cloud: the schemas, constants and sentences both read, one module per file, with the Code API package's own contracts under code-api.",
   "private": true,
   "license": "MIT",

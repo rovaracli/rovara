@@ -33,8 +33,8 @@ export declare function taskPeopleEntryKind(entry: Readonly<Record<string, unkno
 export declare const TaskPeopleRoleSchema: z.ZodEnum<{
     owner: "owner";
     viewer: "viewer";
-    commenter: "commenter";
     denied: "denied";
+    commenter: "commenter";
 }>;
 export type TaskPeopleRole = z.infer<typeof TaskPeopleRoleSchema>;
 export declare const TaskPeopleViewSchema: z.ZodObject<{
@@ -46,8 +46,8 @@ export declare const TaskPeopleViewSchema: z.ZodObject<{
         role: z.ZodEnum<{
             owner: "owner";
             viewer: "viewer";
-            commenter: "commenter";
             denied: "denied";
+            commenter: "commenter";
         }>;
         you: z.ZodBoolean;
         effectiveRole: z.ZodNullable<z.ZodEnum<{
@@ -76,8 +76,8 @@ export declare const TaskPeopleRoleRequestSchema: z.ZodObject<{
     role: z.ZodEnum<{
         owner: "owner";
         viewer: "viewer";
-        commenter: "commenter";
         denied: "denied";
+        commenter: "commenter";
     }>;
 }, z.core.$strict>;
 export type TaskPeopleRoleRequest = z.infer<typeof TaskPeopleRoleRequestSchema>;
@@ -102,8 +102,8 @@ export declare const TaskPeopleChangeResultSchema: z.ZodDiscriminatedUnion<[z.Zo
             role: z.ZodEnum<{
                 owner: "owner";
                 viewer: "viewer";
-                commenter: "commenter";
                 denied: "denied";
+                commenter: "commenter";
             }>;
             you: z.ZodBoolean;
             effectiveRole: z.ZodNullable<z.ZodEnum<{
@@ -137,8 +137,8 @@ export declare const TaskPeopleViewResponseSchema: z.ZodObject<{
             role: z.ZodEnum<{
                 owner: "owner";
                 viewer: "viewer";
-                commenter: "commenter";
                 denied: "denied";
+                commenter: "commenter";
             }>;
             you: z.ZodBoolean;
             effectiveRole: z.ZodNullable<z.ZodEnum<{
@@ -180,8 +180,8 @@ export declare const TaskPeopleChangeResponseSchema: z.ZodObject<{
                 role: z.ZodEnum<{
                     owner: "owner";
                     viewer: "viewer";
-                    commenter: "commenter";
                     denied: "denied";
+                    commenter: "commenter";
                 }>;
                 you: z.ZodBoolean;
                 effectiveRole: z.ZodNullable<z.ZodEnum<{
@@ -214,8 +214,8 @@ export declare const TaskPeopleProposalSchema: z.ZodObject<{
     role: z.ZodOptional<z.ZodEnum<{
         owner: "owner";
         viewer: "viewer";
-        commenter: "commenter";
         denied: "denied";
+        commenter: "commenter";
     }>>;
     kind: z.ZodEnum<{
         role: "role";

@@ -280,7 +280,7 @@ export const DesignReviewRoundSchema = z.object({
   resolutions: z.array(FindingResolutionSchema).max(DESIGN_REVIEW_FINDINGS_MAX),
   questions: z.array(DesignQuestionSchema).max(DESIGN_REVIEW_QUESTIONS_MAX).optional(),
   /** DR6: the one set of answers to this round's question card, with the person the broker authenticated. */
-  answers: z.object({ by: z.object({ actorId: z.string().min(1).max(128) }).strict(), at: Instant, answers: z.array(DesignAnswerSchema).min(1).max(DESIGN_REVIEW_QUESTIONS_MAX) }).strict().optional(),
+  answers: z.object({ by: z.object({ actorId: z.string().min(1).max(128) }).strict(), at: Instant, answers: z.array(DesignAnswerSchema).min(1).max(DESIGN_REVIEW_QUESTIONS_MAX), /** The surface the answer came from (Code's `AskSurfaceSchema`, ask-card.ts, e38c2ad26). Absent: not recorded. */ surface: z.enum(["web", "slack", "linear", "jira", "github", "cli", "mcp"]).optional() }).strict().optional(),
   /** DR6: findings (by id) of a later round that would undo an earlier fix. They end the loop early and go to the card (the oscillation rule). */
   oscillation: z.array(z.string().min(1).max(64)).max(DESIGN_REVIEW_FINDINGS_MAX).optional(),
   mergeModel: DesignModelRefSchema.optional(),

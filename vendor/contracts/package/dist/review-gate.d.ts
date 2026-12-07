@@ -1,16 +1,23 @@
 import { z } from "zod";
 import { type ModelIdentifier } from "./models-node.js";
-import { GATE_RATINGS_AS_OF, GATE_RATINGS_STATUS, type GateJob } from "./review-gate-ratings.js";
-export { GATE_RATINGS_AS_OF, GATE_RATINGS_STATUS, type GateJob };
-/** `unrated`: the model is not in the ratings list. `notes only`: the list says it may not block in this job. */
+import type { RatingSource } from "./model-ratings.js";
+/** The jobs a model may be a gatekeeper in (the first three of the rating jobs). */
+export type GateJob = "plan_check" | "code_review" | "security_review";
+/** `unrated`: the gateway sent no rating for the model and job. `notes only`: the rating is below "full" (light or none), so it may not block in this job. */
 export type GateRating = "full" | "notes only" | "unrated";
 /** The gating job a review report's role stands for. */
 export declare const GATE_JOB_OF_ROLE: {
     readonly CRITIC: "code_review";
     readonly SECURITY: "security_review";
 };
-/** How `model` is rated for `job`. A model that is not in the list is `unrated`. */
+/** How `model` is rated for `job`, from the rating the gateway sent. A model the gateway sent no rating for is `unrated`. Anything below "full" (light, none, an operator's removal) may not block. */
 export declare function gateRatingFor(model: ModelIdentifier, job: GateJob): GateRating;
+/** Where the rating comes from: the gate's word, the source the gateway named (stop-gap, gating-test, real-tasks, operator-removed) and its date. `source` and `at` are absent for an unrated model. */
+export declare function gateRatingBasisFor(model: ModelIdentifier, job: GateJob): {
+    rating: GateRating;
+    source?: RatingSource;
+    at?: string;
+};
 /**
  * The gate a review report or plan critique is under: the job and the rating used. NEVER STORED: it is worked out from the model the report or critique already records (its provider and version, or its model), so no
  * new key enters the strict task record that a build before this one, the web, the API readers and the Cloud mirror all parse (a rollback or a mixed-version fleet must never strand a task).
@@ -62,7 +69,7 @@ export declare function gatedPlanCheck<P extends {
     verdict: "ok" | "revise";
 };
 /**
- * TESTS ONLY (it throws outside a test run): rates a test stand-in model "full" in every gating job, so a scripted reviewer can block in a test of the whole flow. The ratings list is for real models and holds no stand-in.
- * Rows are keyed by canonical name, as the list's are.
+ * TESTS ONLY (it throws outside a test run): rates a test stand-in model "full" in every gating job, so a scripted reviewer can block in a test of the whole flow. The gateway's ratings are for real models and hold no stand-in.
+ * The book is keyed by canonical name, as the gateway's ratings are.
  */
 export declare function registerStandInGateRatings(models: readonly ModelIdentifier[]): void;

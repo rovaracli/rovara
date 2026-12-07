@@ -1,19 +1,22 @@
-// No silent weak gate (owner decision 2026-12-06). A checking step (plan check, code review, security review) may BLOCK only when the model that ran it is rated "full" for that job (review-gate-ratings.ts).
+// No silent weak gate (owner decision 2026-12-06). A checking step (plan check, code review, security review) may BLOCK only when the model that ran it is rated "full" for that job: the rating the gateway sent with its offered list (rating-book.ts).
 // Any other model, and any model nobody has rated, still runs and its findings are still shown, but as notes: they never send the work back and never stop the task, and the task and the pull request say so in plain words.
 // There is no way yet for an owner to accept a weaker gatekeeper, so until there is, "not full" always means notes only.
 import { z } from "zod";
-import { canonicalModelName } from "./models-node.js";
+import {} from "./models-node.js";
 import { prettyModelName } from "./model-display-name.js";
-import { GATE_RATING_ROWS, GATE_RATINGS_AS_OF, GATE_RATINGS_STATUS } from "./review-gate-ratings.js";
-export { GATE_RATINGS_AS_OF, GATE_RATINGS_STATUS };
-const JOB_INDEX = { plan_check: 0, code_review: 1, security_review: 2 };
+import { ratingFor, rememberRatingsForTests } from "./rating-book.js";
 /** The gating job a review report's role stands for. */
 export const GATE_JOB_OF_ROLE = { CRITIC: "code_review", SECURITY: "security_review" };
 const JOB_WORDS = { plan_check: "plan check", code_review: "code review", security_review: "security review" };
-/** How `model` is rated for `job`. A model that is not in the list is `unrated`. */
+/** How `model` is rated for `job`, from the rating the gateway sent. A model the gateway sent no rating for is `unrated`. Anything below "full" (light, none, an operator's removal) may not block. */
 export function gateRatingFor(model, job) {
-    const row = Object.hasOwn(GATE_RATING_ROWS, canonicalModelName(model)) ? GATE_RATING_ROWS[canonicalModelName(model)] : undefined;
-    return row === undefined ? "unrated" : row[JOB_INDEX[job]];
+    const rating = ratingFor(model, job);
+    return rating === undefined ? "unrated" : rating.band === "full" ? "full" : "notes only";
+}
+/** Where the rating comes from: the gate's word, the source the gateway named (stop-gap, gating-test, real-tasks, operator-removed) and its date. `source` and `at` are absent for an unrated model. */
+export function gateRatingBasisFor(model, job) {
+    const found = ratingFor(model, job);
+    return found === undefined ? { rating: "unrated" } : { rating: gateRatingFor(model, job), source: found.source, at: found.at };
 }
 /**
  * The gate a review report or plan critique is under: the job and the rating used. NEVER STORED: it is worked out from the model the report or critique already records (its provider and version, or its model), so no
@@ -30,7 +33,7 @@ export function reviewGateLine(gate, model) {
     const name = prettyModelName(model.modelId).slice(0, 60);
     const word = JOB_WORDS[gate.job];
     const subject = gate.job === "plan_check" ? "Plan check" : gate.job === "code_review" ? "Code review" : "Security review";
-    // Every rating in the list is still unmeasured (GATE_RATINGS_STATUS), so a model the list holds as "notes only" is, in the customer's words, also "not yet rated": one sentence for both until ratings are measured.
+    // Every rating is still the unmeasured stop-gap (source "stop-gap"), so a model the list holds as "notes only" is, in the customer's words, also "not yet rated": one sentence for both until ratings are measured.
     return `${subject} by ${name} (not yet rated for ${word}): ${gate.job === "plan_check" ? "points" : "findings"} shown as notes, not blocking. To make it block, choose a model rated for this job.`;
 }
 /**
@@ -61,12 +64,13 @@ export function gatedPlanCheck(model, outcome) {
     return { points: outcome.points.map((point) => (point.severity === "blocking" ? { ...point, severity: "note" } : point)), verdict: "ok" };
 }
 /**
- * TESTS ONLY (it throws outside a test run): rates a test stand-in model "full" in every gating job, so a scripted reviewer can block in a test of the whole flow. The ratings list is for real models and holds no stand-in.
- * Rows are keyed by canonical name, as the list's are.
+ * TESTS ONLY (it throws outside a test run): rates a test stand-in model "full" in every gating job, so a scripted reviewer can block in a test of the whole flow. The gateway's ratings are for real models and hold no stand-in.
+ * The book is keyed by canonical name, as the gateway's ratings are.
  */
 export function registerStandInGateRatings(models) {
     if (typeof process === "undefined" || process.env["VITEST"] === undefined)
         throw new Error("registerStandInGateRatings is for tests only");
-    for (const model of models)
-        GATE_RATING_ROWS[canonicalModelName(model)] = ["full", "full", "full"];
+    const full = { band: "full", source: "gating-test", at: "2026-12-06" };
+    const ratings = { plan_check: full, code_review: full, security_review: full };
+    rememberRatingsForTests(models, ratings);
 }

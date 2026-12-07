@@ -5,10 +5,19 @@ export declare const AGENT_MODEL_NAME: RegExp;
 /** The most models one company's list may hold: OpenRouter's live list is several hundred. */
 export declare const OFFERED_AGENT_MODELS_MAX = 512;
 /**
- * The most bytes the offered list's JSON may take, from the schema's own worst case: one entry is at most about 1.7 KiB (a 160-character model and identity id, two 512-character identity
- * strings, every optional fact), so 512 entries plus 64 reviewer rows and the envelope fit under this. The readers (broker, CLI) read up to it and a test builds the worst case.
+ * The most bytes the offered list's JSON may take, from the schema's own worst case: one entry is at most about 2.7 KiB (a 160-character model and identity id, two 512-character identity
+ * strings, every optional fact, five job ratings with their scores), so 512 entries plus 64 reviewer rows and the envelope fit under this. The readers (broker, CLI) read up to it and a test builds the worst case.
  */
 export declare const OFFERED_AGENT_MODELS_BODY_MAX_BYTES: number;
+/**
+ * The request header a reader sends to ask the gateway for the model facts (maker, strengthOrder, ratings, lifecycle, status) and the larger body they need. OPT-IN because the offered entry is
+ * `.strict()`: a broker older than these fields (prod Code before slice 1, a beta broker the gateway was deployed ahead of) refuses an entry with a member it does not know, and a refused list makes no
+ * model servable. A gateway sends the facts only to a reader that asks, and answers every other reader the shape and size it always took (OFFERED_AGENT_MODELS_BODY_MAX_BYTES_WITHOUT_FACTS).
+ */
+export declare const OFFERED_FACTS_HEADER = "x-rovara-offered-facts";
+export declare const OFFERED_FACTS_HEADER_VALUE = "1";
+/** The body limit of a reader that does not ask for the facts (every reader before slice 1): the gateway keeps an answer without facts under it. */
+export declare const OFFERED_AGENT_MODELS_BODY_MAX_BYTES_WITHOUT_FACTS: number;
 /** The most hosted reviewer models one list may name (a review reserves its whole ceiling up front, so this stays the short curated cap). */
 export declare const REVIEWER_ACCESS_MODELS_MAX = 64;
 /** The most a model's list price may be, in US dollars per million tokens. */
@@ -66,6 +75,125 @@ export declare const OfferedAgentModelSchema: z.ZodObject<{
         contextWindow: z.ZodNumber;
         maxOutputTokens: z.ZodNumber;
     }, z.core.$strict>>;
+    maker: z.ZodOptional<z.ZodString>;
+    strengthOrder: z.ZodOptional<z.ZodNumber>;
+    ratings: z.ZodOptional<z.ZodObject<{
+        plan_check: z.ZodOptional<z.ZodObject<{
+            band: z.ZodEnum<{
+                none: "none";
+                light: "light";
+                full: "full";
+            }>;
+            source: z.ZodEnum<{
+                "stop-gap": "stop-gap";
+                "gating-test": "gating-test";
+                "real-tasks": "real-tasks";
+                "operator-removed": "operator-removed";
+            }>;
+            at: z.ZodString;
+            score: z.ZodOptional<z.ZodObject<{
+                caught: z.ZodNumber;
+                of: z.ZodNumber;
+                wrongBlocks: z.ZodNumber;
+                ofCorrect: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        code_review: z.ZodOptional<z.ZodObject<{
+            band: z.ZodEnum<{
+                none: "none";
+                light: "light";
+                full: "full";
+            }>;
+            source: z.ZodEnum<{
+                "stop-gap": "stop-gap";
+                "gating-test": "gating-test";
+                "real-tasks": "real-tasks";
+                "operator-removed": "operator-removed";
+            }>;
+            at: z.ZodString;
+            score: z.ZodOptional<z.ZodObject<{
+                caught: z.ZodNumber;
+                of: z.ZodNumber;
+                wrongBlocks: z.ZodNumber;
+                ofCorrect: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        security_review: z.ZodOptional<z.ZodObject<{
+            band: z.ZodEnum<{
+                none: "none";
+                light: "light";
+                full: "full";
+            }>;
+            source: z.ZodEnum<{
+                "stop-gap": "stop-gap";
+                "gating-test": "gating-test";
+                "real-tasks": "real-tasks";
+                "operator-removed": "operator-removed";
+            }>;
+            at: z.ZodString;
+            score: z.ZodOptional<z.ZodObject<{
+                caught: z.ZodNumber;
+                of: z.ZodNumber;
+                wrongBlocks: z.ZodNumber;
+                ofCorrect: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        build: z.ZodOptional<z.ZodObject<{
+            band: z.ZodEnum<{
+                none: "none";
+                light: "light";
+                full: "full";
+            }>;
+            source: z.ZodEnum<{
+                "stop-gap": "stop-gap";
+                "gating-test": "gating-test";
+                "real-tasks": "real-tasks";
+                "operator-removed": "operator-removed";
+            }>;
+            at: z.ZodString;
+            score: z.ZodOptional<z.ZodObject<{
+                caught: z.ZodNumber;
+                of: z.ZodNumber;
+                wrongBlocks: z.ZodNumber;
+                ofCorrect: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        quick: z.ZodOptional<z.ZodObject<{
+            band: z.ZodEnum<{
+                none: "none";
+                light: "light";
+                full: "full";
+            }>;
+            source: z.ZodEnum<{
+                "stop-gap": "stop-gap";
+                "gating-test": "gating-test";
+                "real-tasks": "real-tasks";
+                "operator-removed": "operator-removed";
+            }>;
+            at: z.ZodString;
+            score: z.ZodOptional<z.ZodObject<{
+                caught: z.ZodNumber;
+                of: z.ZodNumber;
+                wrongBlocks: z.ZodNumber;
+                ofCorrect: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    lifecycle: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        state: z.ZodLiteral<"active">;
+    }, z.core.$strict>, z.ZodObject<{
+        state: z.ZodLiteral<"retiring">;
+        legacyAt: z.ZodOptional<z.ZodString>;
+        endOfLifeAt: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>], "state">>;
+    status: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        state: z.ZodLiteral<"ok">;
+    }, z.core.$strict>, z.ZodObject<{
+        state: z.ZodLiteral<"waiting_for_check">;
+    }, z.core.$strict>, z.ZodObject<{
+        state: z.ZodLiteral<"failed_check">;
+        reason: z.ZodString;
+    }, z.core.$strict>], "state">>;
     retiring: z.ZodOptional<z.ZodObject<{
         on: z.ZodString;
         replacement: z.ZodOptional<z.ZodString>;
@@ -95,6 +223,125 @@ export declare const OfferedAgentModelsSchema: z.ZodObject<{
             contextWindow: z.ZodNumber;
             maxOutputTokens: z.ZodNumber;
         }, z.core.$strict>>;
+        maker: z.ZodOptional<z.ZodString>;
+        strengthOrder: z.ZodOptional<z.ZodNumber>;
+        ratings: z.ZodOptional<z.ZodObject<{
+            plan_check: z.ZodOptional<z.ZodObject<{
+                band: z.ZodEnum<{
+                    none: "none";
+                    light: "light";
+                    full: "full";
+                }>;
+                source: z.ZodEnum<{
+                    "stop-gap": "stop-gap";
+                    "gating-test": "gating-test";
+                    "real-tasks": "real-tasks";
+                    "operator-removed": "operator-removed";
+                }>;
+                at: z.ZodString;
+                score: z.ZodOptional<z.ZodObject<{
+                    caught: z.ZodNumber;
+                    of: z.ZodNumber;
+                    wrongBlocks: z.ZodNumber;
+                    ofCorrect: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            code_review: z.ZodOptional<z.ZodObject<{
+                band: z.ZodEnum<{
+                    none: "none";
+                    light: "light";
+                    full: "full";
+                }>;
+                source: z.ZodEnum<{
+                    "stop-gap": "stop-gap";
+                    "gating-test": "gating-test";
+                    "real-tasks": "real-tasks";
+                    "operator-removed": "operator-removed";
+                }>;
+                at: z.ZodString;
+                score: z.ZodOptional<z.ZodObject<{
+                    caught: z.ZodNumber;
+                    of: z.ZodNumber;
+                    wrongBlocks: z.ZodNumber;
+                    ofCorrect: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            security_review: z.ZodOptional<z.ZodObject<{
+                band: z.ZodEnum<{
+                    none: "none";
+                    light: "light";
+                    full: "full";
+                }>;
+                source: z.ZodEnum<{
+                    "stop-gap": "stop-gap";
+                    "gating-test": "gating-test";
+                    "real-tasks": "real-tasks";
+                    "operator-removed": "operator-removed";
+                }>;
+                at: z.ZodString;
+                score: z.ZodOptional<z.ZodObject<{
+                    caught: z.ZodNumber;
+                    of: z.ZodNumber;
+                    wrongBlocks: z.ZodNumber;
+                    ofCorrect: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            build: z.ZodOptional<z.ZodObject<{
+                band: z.ZodEnum<{
+                    none: "none";
+                    light: "light";
+                    full: "full";
+                }>;
+                source: z.ZodEnum<{
+                    "stop-gap": "stop-gap";
+                    "gating-test": "gating-test";
+                    "real-tasks": "real-tasks";
+                    "operator-removed": "operator-removed";
+                }>;
+                at: z.ZodString;
+                score: z.ZodOptional<z.ZodObject<{
+                    caught: z.ZodNumber;
+                    of: z.ZodNumber;
+                    wrongBlocks: z.ZodNumber;
+                    ofCorrect: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            quick: z.ZodOptional<z.ZodObject<{
+                band: z.ZodEnum<{
+                    none: "none";
+                    light: "light";
+                    full: "full";
+                }>;
+                source: z.ZodEnum<{
+                    "stop-gap": "stop-gap";
+                    "gating-test": "gating-test";
+                    "real-tasks": "real-tasks";
+                    "operator-removed": "operator-removed";
+                }>;
+                at: z.ZodString;
+                score: z.ZodOptional<z.ZodObject<{
+                    caught: z.ZodNumber;
+                    of: z.ZodNumber;
+                    wrongBlocks: z.ZodNumber;
+                    ofCorrect: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        lifecycle: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            state: z.ZodLiteral<"active">;
+        }, z.core.$strict>, z.ZodObject<{
+            state: z.ZodLiteral<"retiring">;
+            legacyAt: z.ZodOptional<z.ZodString>;
+            endOfLifeAt: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>], "state">>;
+        status: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            state: z.ZodLiteral<"ok">;
+        }, z.core.$strict>, z.ZodObject<{
+            state: z.ZodLiteral<"waiting_for_check">;
+        }, z.core.$strict>, z.ZodObject<{
+            state: z.ZodLiteral<"failed_check">;
+            reason: z.ZodString;
+        }, z.core.$strict>], "state">>;
         retiring: z.ZodOptional<z.ZodObject<{
             on: z.ZodString;
             replacement: z.ZodOptional<z.ZodString>;
@@ -314,6 +561,125 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                 contextWindow: z.ZodNumber;
                 maxOutputTokens: z.ZodNumber;
             }, z.core.$strict>>;
+            maker: z.ZodOptional<z.ZodString>;
+            strengthOrder: z.ZodOptional<z.ZodNumber>;
+            ratings: z.ZodOptional<z.ZodObject<{
+                plan_check: z.ZodOptional<z.ZodObject<{
+                    band: z.ZodEnum<{
+                        none: "none";
+                        light: "light";
+                        full: "full";
+                    }>;
+                    source: z.ZodEnum<{
+                        "stop-gap": "stop-gap";
+                        "gating-test": "gating-test";
+                        "real-tasks": "real-tasks";
+                        "operator-removed": "operator-removed";
+                    }>;
+                    at: z.ZodString;
+                    score: z.ZodOptional<z.ZodObject<{
+                        caught: z.ZodNumber;
+                        of: z.ZodNumber;
+                        wrongBlocks: z.ZodNumber;
+                        ofCorrect: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                code_review: z.ZodOptional<z.ZodObject<{
+                    band: z.ZodEnum<{
+                        none: "none";
+                        light: "light";
+                        full: "full";
+                    }>;
+                    source: z.ZodEnum<{
+                        "stop-gap": "stop-gap";
+                        "gating-test": "gating-test";
+                        "real-tasks": "real-tasks";
+                        "operator-removed": "operator-removed";
+                    }>;
+                    at: z.ZodString;
+                    score: z.ZodOptional<z.ZodObject<{
+                        caught: z.ZodNumber;
+                        of: z.ZodNumber;
+                        wrongBlocks: z.ZodNumber;
+                        ofCorrect: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                security_review: z.ZodOptional<z.ZodObject<{
+                    band: z.ZodEnum<{
+                        none: "none";
+                        light: "light";
+                        full: "full";
+                    }>;
+                    source: z.ZodEnum<{
+                        "stop-gap": "stop-gap";
+                        "gating-test": "gating-test";
+                        "real-tasks": "real-tasks";
+                        "operator-removed": "operator-removed";
+                    }>;
+                    at: z.ZodString;
+                    score: z.ZodOptional<z.ZodObject<{
+                        caught: z.ZodNumber;
+                        of: z.ZodNumber;
+                        wrongBlocks: z.ZodNumber;
+                        ofCorrect: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                build: z.ZodOptional<z.ZodObject<{
+                    band: z.ZodEnum<{
+                        none: "none";
+                        light: "light";
+                        full: "full";
+                    }>;
+                    source: z.ZodEnum<{
+                        "stop-gap": "stop-gap";
+                        "gating-test": "gating-test";
+                        "real-tasks": "real-tasks";
+                        "operator-removed": "operator-removed";
+                    }>;
+                    at: z.ZodString;
+                    score: z.ZodOptional<z.ZodObject<{
+                        caught: z.ZodNumber;
+                        of: z.ZodNumber;
+                        wrongBlocks: z.ZodNumber;
+                        ofCorrect: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                quick: z.ZodOptional<z.ZodObject<{
+                    band: z.ZodEnum<{
+                        none: "none";
+                        light: "light";
+                        full: "full";
+                    }>;
+                    source: z.ZodEnum<{
+                        "stop-gap": "stop-gap";
+                        "gating-test": "gating-test";
+                        "real-tasks": "real-tasks";
+                        "operator-removed": "operator-removed";
+                    }>;
+                    at: z.ZodString;
+                    score: z.ZodOptional<z.ZodObject<{
+                        caught: z.ZodNumber;
+                        of: z.ZodNumber;
+                        wrongBlocks: z.ZodNumber;
+                        ofCorrect: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            lifecycle: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                state: z.ZodLiteral<"active">;
+            }, z.core.$strict>, z.ZodObject<{
+                state: z.ZodLiteral<"retiring">;
+                legacyAt: z.ZodOptional<z.ZodString>;
+                endOfLifeAt: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>], "state">>;
+            status: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                state: z.ZodLiteral<"ok">;
+            }, z.core.$strict>, z.ZodObject<{
+                state: z.ZodLiteral<"waiting_for_check">;
+            }, z.core.$strict>, z.ZodObject<{
+                state: z.ZodLiteral<"failed_check">;
+                reason: z.ZodString;
+            }, z.core.$strict>], "state">>;
             retiring: z.ZodOptional<z.ZodObject<{
                 on: z.ZodString;
                 replacement: z.ZodOptional<z.ZodString>;
