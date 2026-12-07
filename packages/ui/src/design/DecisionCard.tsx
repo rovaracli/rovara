@@ -2,7 +2,7 @@ import { Group, Text } from "@mantine/core";
 import { useTaskPagePolicy } from "../screens/session/task-page-policy.js";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Link, useLocation } from "react-router";
-import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, KEEP_GOING_ONLY_OWNER_CLOSES_WORDS, KEEP_GOING_TITLE, PLANNING_CLOSE_TASK_LABEL, PLAN_NEEDS_ADMIN_WORDS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
+import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, KEEP_GOING_ONLY_OWNER_CLOSES_WORDS, KEEP_GOING_TITLE, PLANNING_CLOSE_TASK_LABEL, PLANNING_MORE_TITLE, PLAN_NEEDS_ADMIN_WORDS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { ApiError } from "../api/errors.js";
 import { APPROVAL_NOT_RECEIVED_WORDS, DECISION_NOT_RECEIVED_WORDS, decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
@@ -303,7 +303,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
   </DecisionFrame>;
  }
  if (pane !== undefined) {
-  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : planning ? KEEP_GOING_TITLE : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", nextWords(card.next.text)] as const];
+  const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : planning ? (card.question.startsWith(PLANNING_MORE_TITLE) ? PLANNING_MORE_TITLE : KEEP_GOING_TITLE) : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", nextWords(card.next.text)] as const];
   const taskPlan = page !== undefined && card.kind === "approve_plan";
   const answers = pane.answers, bad = card.kind === "choose_checks" || card.kind === "approve_spend" ? "bad" : undefined;
   const answerButtons = answers !== undefined && answers.options.map(option => <Button key={option.id} busy={busy} pending={pending === "answer:" + option.id} pendingLabel="Saving…" disabled={approvalUnknown} onClick={() => { void run(async () => { await answers.onAnswer(option.id);setNote(<p role="status">Answer saved. Rovara goes on from here.</p>); }, false, "answer:" + option.id); }}>{option.label}</Button>);

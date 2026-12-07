@@ -317,6 +317,24 @@ describe("Spending limits page", () => {
   } finally { f.close(); }
  });
 
+ it("a default above the hard cap per task is not sent, and a change the company's rules send to a second admin says it waits", async () => {
+  const sent: ApiRequest[] = [];
+  taskLimitAnswer = r => { if (r.method === "PUT") { sent.push(r); return { status: 202, body: { companyId: "org_aaaaaaaaaaaaaaaaaaaa", version: 4, pending: { changeId: "chg_aaaaaaaaaaaaaaaaaaaa" } } }; } return { status: 200, body: taskLimit({ hardCapUsd: 40 }) }; };
+  const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
+  try {
+   const input = await screen.findByLabelText(/Default task limit \(dollars\)/u);
+   fireEvent.change(input, { target: { value: "41" } });
+   expect(screen.getByRole("alert").textContent).toMatch(/can't be above the company's hard cap per task/u);
+   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+   fireEvent.submit(input.closest("form")!);
+   expect(sent).toHaveLength(0);
+   fireEvent.change(input, { target: { value: "40" } });
+   fireEvent.click(screen.getByRole("button", { name: "Save" }));
+   await waitFor(() => { expect(sent).toHaveLength(1); });
+   expect((await screen.findByTestId("task-limit-notice")).textContent).toMatch(/Sent for approval/u);
+  } finally { f.close(); }
+ });
+
  it("reads only the shape it expects for the task limit", async () => {
   const { readTaskLimit, parseTaskLimit } = await import("../../packages/ui/src/api/admin-task-limit.js");
   expect(readTaskLimit(taskLimit()).ceilingUsd).toBe(10);

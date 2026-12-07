@@ -20,6 +20,8 @@ export const TASK_LIMIT_WORDS = Object.freeze({
  ownerOnly: "Only a company owner can change the default.",
  bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. It can't be above the hard cap per task. Leave it empty to use $10.",
  saved: "Saved. The new default applies to tasks that start from now on.",
+ pending: "Sent for approval. The company's rules ask another admin to approve this change before it applies.",
+ aboveCap: "The default can't be above the company's hard cap per task. Choose a lower default, or raise the hard cap first.",
  hardCap: "No raise goes past the hard cap per task. When a task is at the cap there is no Keep going card: it can only be closed.",
 });
 const W = TASK_LIMIT_WORDS;
@@ -33,12 +35,16 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]), query = useQueryClient();
  const [amount, setAmount] = useState(limit.defaultUsd === null ? "" : String(limit.defaultUsd)), [busy, setBusy] = useState(false), [notice, setNotice] = useState<{ ok: boolean; text: string }>();
  const asked = parseTaskLimit(amount);
+ // The hard cap per task bounds the default (the server refuses it too): an amount above it is never sent.
+ const aboveCap = typeof asked === "number" && typeof limit.hardCapUsd === "number" && asked > limit.hardCapUsd;
  async function save() {
-  if (asked === undefined) return;
+  if (asked === undefined || aboveCap) return;
   setBusy(true); setNotice(undefined);
   try {
-   await api.sendAnswer("PUT", TASK_LIMIT_PATH, { expectedVersion: limit.version, defaultUsd: asked }, { parse: answer => answer }, { retry: "never" });
-   setNotice({ ok: true, text: W.saved });
+   const answer = await api.sendAnswer("PUT", TASK_LIMIT_PATH, { expectedVersion: limit.version, defaultUsd: asked }, { parse: (body: unknown) => body }, { retry: "never" });
+   // A change the company's rules send to a second admin is waiting, not saved (Cloud answers 202 with `pending`).
+   const waiting = typeof answer === "object" && answer !== null && "pending" in answer;
+   setNotice({ ok: true, text: waiting ? W.pending : W.saved });
    await query.invalidateQueries({ queryKey: ["admin", "lane-c", "task-limit"] }); reload();
   } catch (error) { setNotice({ ok: false, text: error instanceof ApiError ? error.message : "Couldn't save that. Try again." }); } finally { setBusy(false); }
  }
@@ -51,8 +57,8 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
   </ul>
   {limit.canChange
    ? <form aria-label="Change the default task limit" onSubmit={event => { event.preventDefault(); void save(); }}>
-    <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : {})} />
-    <Button variant="primary" busy={busy} disabled={asked === undefined || asked === limit.defaultUsd} onClick={() => { void save(); }}>Save</Button>
+    <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : aboveCap ? { error: W.aboveCap } : {})} />
+    <Button variant="primary" busy={busy} disabled={asked === undefined || aboveCap || asked === limit.defaultUsd} onClick={() => { void save(); }}>Save</Button>
    </form>
    : <p className="rv-muted" data-testid="task-limit-owner-only">{W.ownerOnly}</p>}
  </AdminSection>;
