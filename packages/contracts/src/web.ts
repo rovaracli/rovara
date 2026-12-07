@@ -78,6 +78,7 @@ export { memberPreview, plannedOnly } from "./plan-priced-quote.js";
 
 // Cost controls (owner decisions 2026-12-06, Code PR 1923): the task ceiling and the month's alerts and forecast, one rule for Code and Cloud.
 export * from "./task-ceiling.js";
+export { PAUSED_AT_LIMIT_STOPS, isPausedAtLimit, type PausedAtLimitFacts } from "./developer-tasks.js";
 export * from "./monthly-limit-alerts.js";
 
 // Lane A G1: current company ceiling read alias; other policy scopes are not loaded.

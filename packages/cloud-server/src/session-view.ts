@@ -1,5 +1,5 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { WORKFLOW_BLOCK_REASONS, findingBlocks, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
+import { PAUSED_AT_LIMIT_STOPS, WORKFLOW_BLOCK_REASONS, findingBlocks, isPausedAtLimit, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
@@ -84,20 +84,12 @@ export const limitStopped = (task: CodeTask): boolean =>
   task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
 
 /**
- * The limits Code's `pausedAtLimit` (keep-going.ts) holds a BLOCKED workflow at: the keep-going stop, the planning stop and the task's own limit stops `task` and `project_task` (a task blocked by them before the one ceiling is
- * still answered by the same card). Read from the typed word, never from the stop's sentence.
+ * Whether a task is paused at its own limit: the ONE answer every surface reads (the status, the Live tile, Retry, the retry route, Home, and the task page). It is Code's `pausedAtLimit`, kept in the shared contracts
+ * (`isPausedAtLimit`) so the web pages read the same rule: an open BLOCKED workflow whose typed `workflow.stop.limit` is one of PAUSED_AT_LIMIT_STOPS, or whose stop record (`blocked.kind`, Code API 1.40) says `paused_at_limit`.
+ * Not failed, not stopped for good: the workflow waits for the task's owner or a co-owner to choose Keep going, or to close it.
  */
-export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
-
-/**
- * Whether a task is paused at its own limit: the ONE answer every surface reads (the status, the Live tile, Retry, the retry route, Home). It is Code's `pausedAtLimit`: an open BLOCKED workflow whose typed `workflow.stop.limit` is one of
- * PAUSED_AT_LIMIT_STOPS, or whose stop record (`blocked.kind`, Code API 1.40) says `paused_at_limit`. Not failed, not stopped for good: the workflow waits for the task's owner or a co-owner to choose Keep going, or to close it.
- */
-export const pausedAtLimit = (task: CodeTask): boolean => {
-  if (task.workflow?.state !== "BLOCKED" || task.status === "CLOSED" || task.status === "CANCELLED" || task["closedAt"] !== undefined) return false;
-  const limit = task.workflow.stop?.limit, blocked = task["blocked"] as { kind?: unknown } | null | undefined;
-  return (typeof limit === "string" && PAUSED_AT_LIMIT_STOPS.has(limit)) || (typeof blocked === "object" && blocked !== null && blocked.kind === "paused_at_limit");
-};
+export { PAUSED_AT_LIMIT_STOPS };
+export const pausedAtLimit = (task: CodeTask): boolean => isPausedAtLimit(task);
 
 /**
  * A run that ended (FAILED or INTERRUPTED) under a workflow that is still open and BLOCKED: the workflow waits for a person, so the task is not a failed task (a limit stop ends its run FAILED, G1206-269). The task is

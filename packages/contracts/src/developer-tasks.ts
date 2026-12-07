@@ -306,3 +306,28 @@ export const DeveloperTaskClientViewSchema = DeveloperTaskViewSchema.extend({
 export function knownTaskView(view: DeveloperTaskClientView): z.infer<typeof DeveloperTaskViewSchema> | undefined {
   return readsAsUnknown(DeveloperTaskViewSchema.shape.workflow, view.workflow) ? undefined : (view as z.infer<typeof DeveloperTaskViewSchema>);
 }
+
+// The one rule for "this task is paused at its own limit", read by the server (status, Live tile, Retry, Home, the review and spend routes) and by the web pages (the stop card, the notice at the top, the review-findings panel), so the two cannot drift. It is Code's `pausedAtLimit` (keep-going.ts).
+/**
+ * The limits Code's `pausedAtLimit` (keep-going.ts) holds a BLOCKED workflow at: the keep-going stop, the planning stop and the task's own limit stops `task` and `project_task` (a task blocked by them before the one ceiling is
+ * still answered by the same card). Read from the typed word, never from the stop's sentence.
+ */
+export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
+
+/** What the rule reads of a task (typed loosely: a field a newer Code adds is read only when it is the shape expected). */
+export interface PausedAtLimitFacts {
+  status?: string | undefined;
+  closedAt?: unknown;
+  workflow?: { state?: string | undefined; stop?: { limit?: string | undefined } | undefined } | undefined;
+  blocked?: unknown;
+}
+
+/**
+ * Whether a task is paused at its own limit: an open BLOCKED workflow whose typed `workflow.stop.limit` is one of PAUSED_AT_LIMIT_STOPS, or whose stop record (`blocked.kind`, Code API 1.40) says `paused_at_limit`.
+ * Not failed, not stopped for good: the workflow waits for the task's owner or a co-owner to choose Keep going, or to close it.
+ */
+export const isPausedAtLimit = (task: PausedAtLimitFacts): boolean => {
+  if (task.workflow?.state !== "BLOCKED" || task.status === "CLOSED" || task.status === "CANCELLED" || task.closedAt !== undefined) return false;
+  const limit = task.workflow.stop?.limit, blocked = task.blocked as { kind?: unknown } | null | undefined;
+  return (typeof limit === "string" && PAUSED_AT_LIMIT_STOPS.has(limit)) || (typeof blocked === "object" && blocked !== null && blocked.kind === "paused_at_limit");
+};

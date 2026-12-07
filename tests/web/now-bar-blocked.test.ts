@@ -10,6 +10,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SESSION_POLL_MS, SessionStreamScreen, workflowIsOpen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { NO_REASON_WORDS, STOP_KINDS, stopRecordOf } from "../../packages/ui/src/screens/session/stop-record.js";
+import { reviewPanelFacts } from "../../packages/ui/src/screens/session/ReviewChoices.js";
+import type { ReadTask } from "../../packages/ui/src/screens/session/workspace-types.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
@@ -17,6 +19,7 @@ import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { blockedByFindings, FINDINGS } from "./support/review-fixture.js";
 
 const DIR = join(process.cwd(), "tests/fixtures/code-goldens/blocked-record");
 const goldens = Object.fromEntries(readdirSync(DIR).filter(name => name.endsWith(".json")).map(name => [name.replace(/\.json$/u, ""), JSON.parse(readFileSync(join(DIR, name), "utf8")) as Record<string, unknown>]));
@@ -185,4 +188,48 @@ it("a closed task is not 'open': its workflow state does not keep the page askin
  expect(workflowIsOpen({ status: "CLOSED", workflow: { state: "BLOCKED" } })).toBe(false);
  expect(workflowIsOpen({ status: "SUCCEEDED", workflow: { state: "COMPLETE" } })).toBe(false);
  expect(workflowIsOpen(undefined)).toBe(false);
+});
+
+// A task paused at its limit during review is a pause, not a review stop: the task page draws the pause (Keep going, Close) and never the review-findings decision, which the server refuses for it.
+const reviewWorkflow = (paused: boolean) => ({ ...blockedByFindings(FINDINGS).workflow, revision: 16, ...(paused ? { stop: { limit: "keep_going" } } : {}) });
+const pausedReview = (blocked: Record<string, unknown> | undefined) => workspaceFixture({ status: "paused" as never, you: { ...workspaceFixture().you, actions: ["watch", "comment", "close"] as never } }, {
+ status: "FAILED", ...(blocked === undefined ? {} : { blocked }), workflow: reviewWorkflow(true),
+});
+const taskOf = (session: Session) => (session.body as { task: ReadTask }).task;
+
+it("a task paused at its limit during review offers no review-findings decision on the task page (Code's paused record)", async () => {
+ const f = mount(pausedReview(goldens["paused_at_limit"]));
+ try {
+  await screen.findByTestId("task-ended-notice");
+  expect(screen.queryByText(/The reviews found/u)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Send back to coding/u })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Accept and open/u })).toBeNull();
+ } finally { f.close(); }
+});
+
+it("the same when Code sends only the typed stop (workflow.stop.limit keep_going, no blocked record)", async () => {
+ const f = mount(pausedReview(undefined));
+ try {
+  await screen.findByTestId("now-blocked");
+  expect(screen.queryByText(/The reviews found/u)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Send back to coding/u })).toBeNull();
+ } finally { f.close(); }
+});
+
+it("reviewPanelFacts is undefined for a paused review, and for a paused review that names only the kind", () => {
+ const s = pausedReview(goldens["paused_at_limit"]);
+ expect(reviewPanelFacts(s, taskOf(s))).toBeUndefined();
+ const kindOnly = workspaceFixture({ status: "paused" as never }, { status: "FAILED", blocked: { kind: "paused_at_limit" }, workflow: { ...blockedByFindings(FINDINGS).workflow, revision: 16 } });
+ expect(reviewPanelFacts(kindOnly, taskOf(kindOnly))).toBeUndefined();
+});
+
+it("a real review block that is not paused still has its findings decision", () => {
+ const real = workspaceFixture({ status: "needs_person" as never }, { status: "SUCCEEDED", workflow: reviewWorkflow(false) });
+ expect(reviewPanelFacts(real, taskOf(real))).toBeDefined();
+});
+
+it("an old stop record naming company_admin as the answerer still reads as a pause, and offers no admin line", () => {
+ const old = { status: "FAILED", workflow: { state: "BLOCKED", stage: "PLAN", stop: { limit: "keep_going" } }, blocked: { ...goldens["paused_at_limit"], keepGoing: { answerer: "company_admin" } } };
+ expect(stopRecordOf(old)).toMatchObject({ kind: "paused_at_limit", paused: true, answerer: undefined });
+ expect(stopRecordOf(old, false)?.next).toBe("The task's owner or a co-owner can choose Keep going or close it.");
 });

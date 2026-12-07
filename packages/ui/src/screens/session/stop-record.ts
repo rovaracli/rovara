@@ -1,5 +1,6 @@
 // The stop record of a task Code has blocked, read the one way every surface reads it (the Now bar's card, the notice at the top): Code's own `blocked` (its reason, next step, moves and failed checks) when the task read has it,
 // else the workflow's raw block reason. It never comes out blank. Code adds fields to `blocked` over time (kind, primary, detail, keepGoing); they are read when present and an older Code simply has none of them.
+import { PAUSED_AT_LIMIT_STOPS, isPausedAtLimit } from "@agentx/contracts/web";
 import { plainFailure } from "../../text/failure-words.js";
 import { taskWords } from "../../text/task-words.js";
 
@@ -28,8 +29,8 @@ export interface StopRecord {
 
 /** Every kind of stop Code names (code-api `BLOCKED_KINDS`). */
 export const STOP_KINDS = ["plan_format", "checks_failed", "check_disputed", "review_block", "paused_at_limit", "step_failed", "setup", "needs_reapproval"] as const;
-/** The typed limits Code holds a BLOCKED workflow at as "paused at its limit" (its `pausedAtLimit`, keep-going.ts): a pause, not a failure. Read from the typed word, never from the stop's sentence. */
-export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
+/** The typed limits Code holds a BLOCKED workflow at as "paused at its limit" (the shared contracts' `PAUSED_AT_LIMIT_STOPS`, the one list the server reads too): a pause, not a failure. */
+export { PAUSED_AT_LIMIT_STOPS };
 /** What a person who is neither the task's owner nor a co-owner reads in place of Code's "Choose Keep going ...": they may do neither. */
 export const PAUSED_NOT_YOURS_WORDS = "The task's owner or a co-owner can choose Keep going or close it.";
 /** What the card says when Code gave no reason at all and the workflow has none either. */
@@ -48,7 +49,7 @@ export function stopRecordOf(task: StopFacts | undefined, mayAnswer = true): Sto
  if (task === undefined || !isOpenBlocked(task)) return undefined;
  const blocked: Readonly<Record<string, unknown>> = isObject(task.blocked) ? task.blocked : {};
  const kindWord = str(blocked["kind"]), kind = kindWord !== undefined && (STOP_KINDS as readonly string[]).includes(kindWord) ? kindWord : undefined;
- const limit = task.workflow?.stop?.limit, paused = kind === "paused_at_limit" || (limit !== undefined && PAUSED_AT_LIMIT_STOPS.has(limit));
+ const paused = isPausedAtLimit(task);
  const raw = str(task.workflow?.blockReason);
  const fallback = raw === undefined ? undefined : plainFailure(taskWords(raw.split(/\r?\n/u)[0] ?? raw, task.hasThread === true)).words;
  const reason = str(blocked["reason"]) ?? fallback ?? (paused ? "This task is paused at its limit." : NO_REASON_WORDS);

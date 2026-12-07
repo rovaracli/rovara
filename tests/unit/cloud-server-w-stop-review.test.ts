@@ -17,12 +17,12 @@ const pausedReview = (fields: object = {}): CodeTask => ({
   ...fields,
 } as unknown as CodeTask);
 
-function contextFor(who: string, t: CodeTask, body: Record<string, unknown> = {}, people: unknown = { view: { revision: 1, orphaned: false, canManage: false, canTakeOwnership: false, people: [] } }) {
+function contextFor(who: string, t: CodeTask, body: Record<string, unknown> = {}, people: unknown = { view: { revision: 1, orphaned: false, canManage: false, canTakeOwnership: false, people: [] } }, peopleFails = false) {
   const store = new LocalWorkSessionStore();
   const posts: string[] = [];
   const json = vi.fn(async (_s: unknown, path: string, init?: { method?: string }) => {
     if (init?.method === "POST") { posts.push(path);return { task: t }; }
-    if (path.endsWith("/people")) return people;
+    if (path.endsWith("/people")) { if (peopleFails) throw new CodeError(503, { error: { code: "UNAVAILABLE", message: "x" } });return people; }
     if (path.includes("/v1/dev/tasks/")) return { task: t };
     throw new CodeError(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   });
@@ -103,14 +103,15 @@ it("the Live tile of a task paused during review says 'Paused at its limit', nev
 });
 
 // Spend approval (Keep going) is the task's owner's or a co-owner's. An admin who is not on the task gets 403 and Code is never asked.
-const spendApproval = async (who: string, people?: unknown) => {
-  const c = contextFor(who, pausedReview(), { requestId }, people);
+const decide = async (who: string, subject: string, opts: { people?: unknown; peopleFails?: boolean; kind?: string } = {}) => {
+  const c = contextFor(who, pausedReview(), { requestId }, opts.people, opts.peopleFails);
   await c.store.put(record);
-  const path = `/decisions/approve_spend/${taskId}/approve`;
+  const path = `/decisions/${opts.kind ?? "approve_spend"}/${subject}/approve`;
   const found = ROUTES.filter(r => r.method === "POST" && r.path.test(path))[0]!;
   const params = found.path.exec(path)!.slice(1);
   try { return { res: await found.answer({ ...c.context, params, query: new URLSearchParams() }), c }; } catch (error) { if (error instanceof CodeError) return { res: { status: error.status, body: error.body }, c }; throw error; }
 };
+const spendApproval = (who: string, people?: unknown) => decide(who, taskId, { people });
 const coOwnerPeople = { view: { revision: 1, orphaned: false, canManage: false, canTakeOwnership: false, people: [{ personId: "33333333-3333-4333-8333-333333333333", name: "Bo", role: "owner", you: true, effectiveRole: "owner" }] } };
 
 it("approving Keep going: a person who is not on the task gets 403 and Code is never asked", async () => {
@@ -124,4 +125,46 @@ it("approving Keep going: the task's owner and a People co-owner are passed on t
     const { c } = await spendApproval(who, people);
     expect(c.posts).toEqual([`/v1/app/decisions/approve_spend/${taskId}/approve`]);
   }
+});
+
+it("approving Keep going: an upper-case task id does not get a person who is not on the task past the gate, and the owner is still passed on", async () => {
+  const refused = await decide(other, taskId.toUpperCase());
+  expect(refused.res.status).toBe(403);
+  expect(refused.c.posts).toEqual([]);
+  expect((await decide(owner, taskId.toUpperCase())).c.posts).toHaveLength(1);
+});
+
+it("approving Keep going: a failed People read refuses the person (fail closed) and Code is never asked", async () => {
+  const failed = await decide(other, taskId, { peopleFails: true });
+  expect(failed.res.status).toBe(403);
+  expect(failed.c.posts).toEqual([]);
+});
+
+it("the spend gate leaves other kinds of decision alone", async () => {
+  expect((await decide(other, taskId, { kind: "approve_plan" })).c.posts).toHaveLength(1);
+});
+
+// Controls: a review that is NOT paused is still a review stop, with its Retry reviews and review choices.
+const realReview = (status = "FINDINGS"): CodeTask => ({
+  taskId, title: "Fix refunds", project: "payments", status: "SUCCEEDED", createdAt: record.createdAt, updatedAt: record.createdAt,
+  workflow: { stage: "REVIEW", state: "BLOCKED", revision: 16, candidate: { digest }, verification: { candidateDigest: digest, results: [{ status: "PASS" }] }, reviews: [{ role: "CRITIC", candidateDigest: digest, status, ...(status === "FAILED" ? { failureReason: "TIMEOUT" } : { findings: [{ origin: "INTRODUCED", severity: "HIGH", text: "Refund amount is not validated." }] }) }] },
+} as unknown as CodeTask);
+
+it("a review that is not paused is still a review stop, with Retry reviews and review choices", () => {
+  const t = realReview();
+  expect(pausedAtLimit(t)).toBe(false);
+  expect(blockedReview(t)).toMatchObject({ unfinished: false, retry: { expectedRevision: 16, candidateDigest: digest } });
+  expect(reviewChoices(t)).toBeDefined();
+});
+
+it("a review that is not paused and could not finish says so on the Live tile", () => {
+  expect(liveTile(record, realReview("FAILED"), { developerId: owner }, "https://cloud.example.test").statusWords).toBe("Review couldn't finish");
+});
+
+it("Home shows the owner's real review stop as a failure with Retry reviews", async () => {
+  const c = contextFor(owner, realReview());
+  const res = await answer("GET", "/home", c);
+  const cards = (res.body as { cards: Array<{ kind: string; buttons: Array<{ label: string }> }> }).cards;
+  expect(cards[0]!.kind).toBe("failure");
+  expect(cards[0]!.buttons.map(b => b.label)).toContain("Retry reviews");
 });
