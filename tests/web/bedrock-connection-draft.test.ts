@@ -167,7 +167,7 @@ it("a re-check Cloud or AWS could not do says so (a 429 with the seconds left) a
  try {
   const card = await form(); await within(card).findByText("claude-haiku-4-5: ready");
   const press = () => fireEvent.click(within(card).getByRole("button", { name: "Check Bedrock connection" }));
-  press(); await within(card).findByText(/^Checked recently\. Try again in \d+ seconds\.$/u);
+  press(); await within(card).findByText(/^Checked too often; wait a minute\. You can check again in \d+ seconds\.$/u);
   expect(within(card).queryByText(/Rovara didn't confirm/u)).toBeNull();
   await waitFor(() => expect(button(within(card).getByRole("button", { name: "Check Bedrock connection" })).disabled).toBe(false));
   press(); await within(card).findByText("The Bedrock connection is unavailable right now. Nothing was saved. Try again.");
@@ -197,7 +197,7 @@ it("a refused re-check shows the fresh read first: a 429 after another admin's c
  try {
   const card = await form(); await within(card).findByText("claude-haiku-4-5: ready");
   fireEvent.click(within(card).getByRole("button", { name: "Check Bedrock connection" }));
-  const words = await within(card).findByText(/^Checked recently\. Try again in \d+ seconds\.$/u);
+  const words = await within(card).findByText(/^Checked too often; wait a minute\. You can check again in \d+ seconds\.$/u);
   const left = Number(/in (\d+) seconds/u.exec(words.textContent ?? "")?.[1]);
   expect(left).toBeGreaterThan(10); expect(left).toBeLessThanOrEqual(20);
   // The page shows what the fresh read said, not the older time and states beside "checked recently".

@@ -40,9 +40,13 @@ export function isConnectionRefusal(error: unknown, path: string): error is ApiE
 export type ConnectionHold = { requestId: string; expectedRevision: number; startedAt: number };
 
 // Bedrock and credential forms use the same live company/person/admin check, never a cached identity.
+/** How long a read waits before its one retry after a 429: the throttle in front of Rovara refills within a second or two, so a burst of reads (loading the dialog, pressing save) does not fail the save. */
+export const CONNECTION_READ_RETRY_MS = 1_200;
+export const pauseBeforeRetry = (): Promise<void> => new Promise<void>(resolve => { setTimeout(resolve, CONNECTION_READ_RETRY_MS); });
 export async function connectionIdentity(host: AppHost, context: Pick<AdminContext, "orgId" | "developerId">): Promise<void> {
  try {
-  const response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" });
+  let response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" });
+  if (response.status === 429) { await pauseBeforeRetry(); response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" }); }
   if (response.status !== 200) throw apiError(response.status, response.body, host.origin);
   const me = AppMeResponseReaderSchema.parse(response.body);
   if (me.org.orgId !== context.orgId || me.developer.id !== context.developerId || !["owner", "admin"].includes(me.developer.orgRole)) throw new Error(ACCESS_CHANGED);
