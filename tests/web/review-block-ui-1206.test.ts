@@ -26,7 +26,7 @@ import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 afterEach(cleanup);
 const TASK_ID = "11111111-1111-4111-8111-111111111111";
 const ACTIONS = ["findings.accept", "task.send_back", "task.close"];
-const ACCEPT_BY = "The task owner, a project admin or an org owner can accept these.";
+const ACCEPT_BY = "The task owner or a co-owner on its People list can accept these.";
 const BLOCK: BlockedWhy = {
  reason: "The code review found 2 problems that block this change: A; B.", next: "Accept these findings, send the change back with a note, or close the task.", actions: ACTIONS, acceptBy: ACCEPT_BY, moreFindings: 2,
  findings: [{ title: "The refund path double-charges on retry", role: "code", risk: true, file: "src/pay.ts", line: 12 }, { title: "The helper name is unclear", role: "code" }],
@@ -148,53 +148,43 @@ describe("the security tier (#1919)", () => {
  });
 });
 
-describe("who may answer a review block (owner decision G1206)", () => {
+describe("who may answer a review block (owner decision G1206-256: only the people on the task)", () => {
  const VIEWER = { level: "view", owner: false, following: false, actions: ["watch"] };
  const withBlock = (you: Record<string, unknown>) => fixtureWith(blockedByFindings(FINDINGS), task => { task["blocked"] = blockedWords(); }, you);
 
- it("an org owner and a project admin are offered Accept only, with the reason Send back is not theirs", async () => {
-  for (const acceptRole of ["org_owner", "project_admin"]) {
-   mount(withBlock({ ...VIEWER, acceptRole }));
-   const region = await screen.findByRole("region", { name: "Review findings" });
-   expect(within(region).getByRole("button", { name: "Accept and open the pull request" }), acceptRole).toBeTruthy();
-   expect(within(region).queryByRole("button", { name: "Send back to coding" }), acceptRole).toBeNull();
-   expect(within(region).getByTestId("review-accept-only").textContent).toBe("You can accept these as a project admin or an org owner. Only the task owner or a co-owner can send them back to coding.");
-   expect(within(region).getByRole("textbox", { name: /Your note/u }).closest("div")!.textContent).toContain("Why these are fine to ship (required).");
+ it("a reader who is not on the task (an org owner or a project admin, with no coOwner mark) is offered no Accept and no Send back", () => {
+  mount(withBlock(VIEWER));
+  expect(screen.queryByRole("region", { name: "Review findings" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Accept/u })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Send back/u })).toBeNull();
+ });
+ it("an older Cloud's acceptRole word grants nothing", () => {
+  for (const acceptRole of ["org_owner", "project_admin", "something_new"]) {
+   const older = withBlock(VIEWER) as unknown as { you: Record<string, unknown> };
+   older.you["acceptRole"] = acceptRole;
+   mount(older);
+   expect(screen.queryByRole("region", { name: "Review findings" }), acceptRole).toBeNull();
    cleanup();
   }
  });
- it("a word this page does not know grants nothing, and the task's owner and a co-owner keep both moves with no accept-only line", async () => {
-  // A newer Cloud's word, put in after the strict fixture parse as the reader would meet it.
-  const newer = withBlock(VIEWER) as unknown as { you: Record<string, unknown> };
-  newer.you["acceptRole"] = "something_new";
-  mount(newer);
-  expect(screen.queryByRole("region", { name: "Review findings" })).toBeNull();
-  cleanup();
+ it("the task's owner and a co-owner keep both moves", async () => {
   for (const you of [{ level: "edit", owner: true, following: false, actions: ["watch"] }, { ...VIEWER, coOwner: true }]) {
    mount(withBlock(you));
    const region = await screen.findByRole("region", { name: "Review findings" });
    expect(within(region).getByRole("button", { name: "Send back to coding" })).toBeTruthy();
    expect(within(region).getByRole("button", { name: "Accept and open the pull request" })).toBeTruthy();
-   expect(within(region).queryByTestId("review-accept-only")).toBeNull();
    cleanup();
   }
- });
- it("Send back is not offered to an admin even if Code names it for them", async () => {
-  mount(withBlock({ ...VIEWER, acceptRole: "project_admin" }));
-  const region = await screen.findByRole("region", { name: "Review findings" });
-  expect(blockedWords().actions).toContain("task.send_back");
-  expect(within(region).queryByRole("button", { name: /Send back/u })).toBeNull();
  });
 });
 
 describe("a Code without the new fields (current production) renders exactly as before", () => {
- it("a review block with no findings, acceptBy or move list: both moves, no 'Who can accept', no admin line, no empty block, and no gate read", async () => {
+ it("a review block with no findings, acceptBy or move list: both moves, no 'Who can accept', no empty block, and no gate read", async () => {
   const { cell } = mount(fixtureWith(blockedByFindings(FINDINGS), task => { task["blocked"] = { reason: "Stopped by review.", next: "Look at the findings." }; }));
   const region = await screen.findByRole("region", { name: "Review findings" });
   expect(within(region).getByRole("button", { name: "Send back to coding" })).toBeTruthy();
   expect(within(region).getByRole("button", { name: "Accept and open the pull request" })).toBeTruthy();
   expect(within(region).queryByTestId("review-accept-by")).toBeNull();
-  expect(within(region).queryByTestId("review-accept-only")).toBeNull();
   expect(within(region).getByRole("textbox", { name: /Your note/u }).closest("div")!.textContent).toContain("For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required).");
   expect(screen.queryByTestId("security-tier")).toBeNull();
   expect(screen.queryByTestId("review-gated")).toBeNull();
@@ -211,10 +201,6 @@ describe("a Code without the new fields (current production) renders exactly as 
   mountNotice({ reason: "Stopped.", next: "n" });
   expect(screen.queryByTestId("task-blocked-accept-by")).toBeNull();
   expect(screen.getByTestId("task-blocked-reason").textContent).toBe("Stopped.");
- });
- it("an owner's session view without acceptRole reads, and keeps no such key", () => {
-  const session = SessionViewReaderSchema.parse(workspaceFixture({ status: "needs_person" }, blockedByFindings(FINDINGS)));
-  expect(session.you).not.toHaveProperty("acceptRole");
  });
 });
 

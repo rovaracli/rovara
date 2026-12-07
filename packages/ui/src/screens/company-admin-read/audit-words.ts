@@ -24,7 +24,6 @@ const KNOWN: Readonly<Record<string, string>> = {
  "learning_ai.vertex.connected": "Connected Google Vertex AI for learning",
  "learning_ai.vertex.removed": "Removed Google Vertex AI for learning",
  "learning_ai.vertex.rotated": "Replaced the key for Google Vertex AI for learning",
- "task.findings.accepted": "Accepted a task's blocking review findings",
  "pull_request.opened": "Opened a pull request",
  "pull_request.merged": "Merged a pull request",
  "pull_request.closed": "Closed a pull request",

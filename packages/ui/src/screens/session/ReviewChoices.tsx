@@ -19,9 +19,8 @@ import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadSession } from "./SessionHeader.js";
 import type { ReadTask } from "./workspace-types.js";
 
-/** Who may answer the findings (owner decision G1206): the owner or a co-owner may accept or send back; an org owner or a project admin may only accept (the server says which, in `you.acceptRole`). Any other word reads as nobody. */
-export const mayAnswer = (you: ReadSession["you"]): boolean => you.owner || you.coOwner === true || mayAcceptOnly(you);
-export const mayAcceptOnly = (you: ReadSession["you"]): boolean => !you.owner && you.coOwner !== true && (you.acceptRole === "org_owner" || you.acceptRole === "project_admin");
+/** Who may answer the findings (owner decision G1206-256): only the people on the task, its owner or a co-owner on its People list. A company owner or project admin who is not on the task may not. */
+export const mayAnswer = (you: ReadSession["you"]): boolean => you.owner || you.coOwner === true;
 
 /** The panel renders under the pages and in tests with no Mantine provider, so its muted lines use the design token directly (as ReviewResults does). */
 const MUTED = { color: "var(--rv-text-muted)" } as const;
@@ -56,10 +55,9 @@ export function reviewPanelFacts(session: ReadSession, task: ReadTask): { findin
 }
 
 /** The moves Code names for a review block (`blocked.actions`, Code 1.39): Accept and Send back are offered only when named. A Code that sends no list (an older one) leaves both as before. */
-export function reviewMoves(task: ReadTask, acceptOnly = false): { accept: boolean; sendBack: boolean; acceptBy: string | undefined } {
+export function reviewMoves(task: ReadTask): { accept: boolean; sendBack: boolean; acceptBy: string | undefined } {
  const ids = task.blocked?.actions, acceptBy = task.blocked?.acceptBy?.trim();
- // Someone who may only accept (an org owner or a project admin) is never offered Send back, whatever Code names: Code refuses it for them.
- return { accept: ids === undefined || ids.includes("findings.accept"), sendBack: !acceptOnly && (ids === undefined || ids.includes("task.send_back")), acceptBy: acceptBy === "" ? undefined : acceptBy };
+ return { accept: ids === undefined || ids.includes("findings.accept"), sendBack: ids === undefined || ids.includes("task.send_back"), acceptBy: acceptBy === "" ? undefined : acceptBy };
 }
 
 /**
@@ -70,10 +68,10 @@ export function ReviewChoices({ session, task, onPage = false }: { session: Read
  if (!mayAnswer(session.you) || task.workflow?.stage !== "REVIEW" || task.workflow.state !== "BLOCKED") return null;
  if (task.workflow.revision === undefined || task.workflow.candidate?.digest === undefined) return <p>Cannot tell yet</p>;
  const facts = reviewPanelFacts(session, task);
- return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} {...reviewMoves(task, mayAcceptOnly(session.you))} acceptOnly={mayAcceptOnly(session.you)} onPage={onPage} />;
+ return facts === undefined ? null : <ReviewChoicesPanel sessionId={session.sessionId} {...facts} {...reviewMoves(task)} onPage={onPage} />;
 }
 
-function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage, accept, sendBack, acceptBy, acceptOnly }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean; accept: boolean; sendBack: boolean; acceptBy: string | undefined; acceptOnly: boolean }) {
+function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDigest, onPage, accept, sendBack, acceptBy }: { sessionId: string; findings: Finding[]; expectedRevision: number; candidateDigest: string; onPage: boolean; accept: boolean; sendBack: boolean; acceptBy: string | undefined }) {
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]);
  const [outOfDate, setOutOfDate] = useState(false);
  const [note, setNote] = useState(""), [busy, setBusy] = useState<"send" | "accept">(), [done, setDone] = useState<string>();
@@ -110,7 +108,6 @@ function ReviewChoicesPanel({ sessionId, findings, expectedRevision, candidateDi
  const body = <>
   <ul>{findings.map((finding, index) => <li key={index}><span className="rv-muted">{finding.role === "SECURITY" ? "Security review" : "Code review"}{finding.file === undefined ? "" : " · " + finding.file + (finding.line === undefined ? "" : ":" + String(finding.line))}</span> <VisibleText text={finding.text} /></li>)}</ul>
   {acceptBy !== undefined && <p style={MUTED} data-testid="review-accept-by">Who can accept: <VisibleText text={acceptBy} /></p>}
-  {acceptOnly && <p style={MUTED} data-testid="review-accept-only">You can accept these as a project admin or an org owner. Only the task owner or a co-owner can send them back to coding.</p>}
   <TextArea label="Your note" hint={sendBack && accept ? "For Send back: what the coding agent should do (optional). For Accept: why these are fine to ship (required)." : accept ? "Why these are fine to ship (required)." : "What the coding agent should do (optional)."} value={note} maxLength={1000} onChange={event => setNote(event.currentTarget.value)} />
   {outOfDate ? <p role="alert">This page is out of date. Reload to continue. <a href={"/s/" + encodeURIComponent(sessionId)}>Reload</a></p> : <div className="rv-actions">
    {sendBack && <Button busy={busy === "send"} disabled={action.locked || busy !== undefined} onClick={() => { void run("send"); }}>Send back to coding</Button>}
