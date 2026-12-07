@@ -67,3 +67,32 @@ it('a refresh that finds the person is no longer an owner or admin still takes t
  await screen.findByText('Read only');
  expect(screen.queryByRole('button', { name: 'Connect company AI' })).toBeNull();
 });
+it('a key typed into the open dialog is not sent while the access check runs, and is sent once it ends', async () => {
+ let connected = false;
+ const learning = () => ({ revision: connected ? 1 : 0, accounts: { anthropic: { connected: false }, openai: { connected }, gemini: { connected: false } }, removed: [], pausedNow: [], pauseReasons: [] });
+ const f = mount('/app/admin/ai-spending', async (r: ApiRequest) => {
+  const path = r.path.split('?')[0];
+  if (path === '/v1/app/me') return { status: 200, body: identity };
+  if (path === '/v1/app/org/learning-ai/key') { connected = true; return { status: 200, body: learning() }; }
+  if (path === '/v1/app/org/learning-ai') return { status: 200, body: learning() };
+  return reply(r);
+ });
+ fireEvent.click(await screen.findByRole('button', { name: 'Connect company AI' }));
+ const dialog = await screen.findByRole('dialog');
+ fireEvent.change(await within(dialog).findByLabelText('AI provider'), { target: { value: 'openai' } });
+ const input = await within(dialog).findByLabelText('Paste the OpenAI key');
+ fireEvent.change(input, { target: { value: 'sk-fixture-openai-key' } });
+ act(() => { f.setScope({ ...scope, checking: true }); });
+ await screen.findByText('Checking your company access…');
+ const before = f.requests.length;
+ fireEvent.submit(input.closest('form')!);
+ await within(dialog).findByText(/Rovara is checking your company access/u);
+ expect(f.requests.slice(before).filter(r => r.method !== 'GET')).toHaveLength(0);
+ act(() => { f.setScope({ ...scope, checking: false }); });
+ await waitFor(() => expect(screen.queryByText('Checking your company access…')).toBeNull());
+ // The form clears what was typed after a send attempt, so the key is typed again.
+ const again = await within(dialog).findByLabelText('Paste the OpenAI key');
+ fireEvent.change(again, { target: { value: 'sk-fixture-openai-key' } });
+ fireEvent.submit(again.closest('form')!);
+ await waitFor(() => expect(f.requests.some(r => r.method === 'PUT' && r.path === '/v1/app/org/learning-ai/key')).toBe(true));
+});

@@ -7,6 +7,8 @@ import { isCsrfFailure, postWithTimeout } from "../../../safe-action.js";
 import { useAdminContext, type AdminContext } from "../admin-context.js";
 
 export const CONNECTION_UNKNOWN = "Rovara didn't confirm this yet. Check the connection before making another change.";
+/** The company access check is running (the page keeps the dialog open meanwhile): nothing is sent until it ends. */
+export const CONNECTION_CHECKING_SEND = "Nothing was sent. Rovara is checking your company access. Try again in a moment.";
 /** Said when a send is attempted while a change waits for confirmation. Never a silent refusal. */
 export const CONNECTION_HELD_SEND = "Nothing was sent. An earlier change hasn't been confirmed yet. Check the connection first.";
 /** The pause line in each card of a held company AI change, before Check. (CONNECTION_UNKNOWN stays Bedrock's own words.) */
@@ -88,6 +90,7 @@ export function useConnectionChange<T>({ path, readPath, reader, revision, revis
  }, [key]);
  async function send(method: "PUT" | "DELETE", body: Record<string, unknown>, done: string): Promise<boolean> {
   if (running.current) return false;
+  if (context.checking) { setNotice({ ok: false, text: CONNECTION_CHECKING_SEND }); return false; }
   if (held) { setNotice({ ok: false, text: CONNECTION_HELD_SEND }); return false; }
   running.current = true; setBusy(true); setNotice(undefined);
   let persisted = false;
