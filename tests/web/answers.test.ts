@@ -279,11 +279,36 @@ describe("the start box with answers on (DEC 173)", () => {
     f.close();
   });
 
-  it("a classifier that failed asks the person, with Just answer suggested; nothing is guessed or started", async () => {
+  // INTAKE-WORDING-1207: a check that could not run says so, suggests nothing, and keeps the three paths equal (it never said "I couldn't tell what this needs", and Just answer was never preselected).
+  const CHECK_FAILED_WORDS = "Rovara couldn't check this request just now. Choose how to handle it.";
+  const expectEqualChoices = (card: HTMLElement) => {
+    expect(card.textContent).toContain(CHECK_FAILED_WORDS);
+    expect(card.textContent).not.toMatch(/couldn't tell|suggested/iu);
+    expect(within(card).getAllByRole("button").map((button) => button.textContent)).toEqual(["Just answer", "Start a Quick task", "Start a Full task"]);
+    for (const pick of ["answer", "quick", "full"]) expect(within(card).getByTestId("start-choice-" + pick).getAttribute("data-variant")).toBe("default");
+  };
+
+  it("a classifier that failed says the check could not run and suggests nothing; nothing is guessed or started", async () => {
     const f = await startBox(mount({ suggest: () => json(200, { kind: "unknown", classifier: "failed", pick: "answer" }) }, "project"), "Do the thing");
-    const card = await screen.findByTestId("start-choice-card");
-    expect(within(card).getByTestId("start-choice-answer").textContent).toContain("suggested");
+    expectEqualChoices(await screen.findByTestId("start-choice-card"));
     expect(f.posts("/code")).toEqual([]);
+    f.close();
+  });
+
+  it("a failed classifier suggests nothing even when the words name a file or a change", async () => {
+    const f = await startBox(mount({ suggest: () => json(200, { kind: "unknown", classifier: "failed", pick: "answer" }) }, "project"), "Add one line to the end of README.md");
+    expectEqualChoices(await screen.findByTestId("start-choice-card"));
+    expect(f.posts("/code")).toEqual([]);
+    f.close();
+  });
+
+  it("a suggestion that could not be read at all says the same, suggests nothing, and each choice still works", async () => {
+    const f = await startBox(mount({ suggest: () => refusal(503, "RUNTIME_UNAVAILABLE", "Couldn't suggest a path just now.") }, "project"), "Update README.md");
+    const card = await screen.findByTestId("start-choice-card");
+    expectEqualChoices(card);
+    fireEvent.click(within(card).getByTestId("start-choice-full"));
+    await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
+    expect((f.posts("/code")[0]!.body as any).path).toBe("full");
     f.close();
   });
 
