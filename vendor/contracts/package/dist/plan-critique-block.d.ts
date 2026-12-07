@@ -8,6 +8,8 @@ export interface ReadPlanCritiquePoint {
     severity: "blocking" | "note";
     text: string;
     claimId?: string;
+    /** The proposed check the point is about, by its id in the plan. */
+    checkId?: string;
 }
 export type ReadPlanCritique = {
     ok: true;
@@ -17,6 +19,8 @@ export type ReadPlanCritique = {
     ok: false;
     error: string;
 };
+/** A proposed check's id in a plan: `proposed-1`, `feedback-1-2`. */
+export declare const PLAIN_CHECK_ID: RegExp;
 /**
  * The critic's verdict and points from the last `rovara-plan-critique` block of its answer. A missing, unclosed or unreadable block, or a verdict that is neither `ok` nor
  * `revise`, is an `error` in words the critic can fix. A point that is not an object, has no text or has an unknown severity is left out; an id or claim id that is not plain

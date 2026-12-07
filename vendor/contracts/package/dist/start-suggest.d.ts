@@ -4,13 +4,16 @@ import type { RequestRouteKind } from "./slack-routing.js";
 export declare const START_SUGGEST_ROUTE_PATH = "/v1/app/projects/{project}/code/suggest";
 /** The longest text the start box sends (the same limit as starting work). */
 export declare const START_SUGGEST_TEXT_MAX = 4000;
-/** Suggestions one person may ask for in an hour, across the company's projects (each may cost one small classifier call). PLACEHOLDER: named so the owner can tune it. */
+/** Suggestions allowed per person per project per hour (the counter is stored for each project and person; each may cost one small classifier call). PLACEHOLDER: named so the owner can tune it. */
 export declare const START_SUGGESTS_PER_PERSON_PER_HOUR = 60;
-/** The classifier is waited for at most this long (the Slack router's own cap); then the suggestion says the classifier failed. */
-export declare const START_SUGGEST_TIMEOUT_MS = 4000;
+/** Typing hints (a request that says `hint: true`) are asked for as a person types, so they do not take places from the 60 above (G1206-278: they used them up and the press of Start then found none). They have an allowance of their own, also per person per project per hour, because each hint is a paid model call (the box already waits for a pause and skips small edits); a hint over it is answered "unavailable", never refused. */
+export declare const START_HINTS_PER_PERSON_PER_HOUR = 60;
+/** The classifier is waited for at most this long; then the suggestion says the classifier failed. A reasoning model thinks before it answers, so this is longer than the Slack router's own 4 seconds (G1206-278). */
+export declare const START_SUGGEST_TIMEOUT_MS = 8000;
 export declare const StartSuggestRequestSchema: z.ZodObject<{
     requestId: z.ZodString;
     text: z.ZodString;
+    hint: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type StartSuggestRequest = z.infer<typeof StartSuggestRequestSchema>;
 /** What the first look found: small talk (no model), one of the classifier's four kinds, or `unknown` (no usable classification). */
@@ -58,7 +61,12 @@ export declare const START_SUGGEST_WORDS: {
     readonly badRequest: "A suggestion needs a request ID and 1 to 4,000 characters of text.";
 };
 /**
+ * Whether the words ask for a change: they name a file (a path, or a name with an extension) or begin with an action. A question is never one. Used only when the classifier could not decide, so that a clear change request is
+ * never offered "Just answer" (G1206-278). The same reading the web start box uses for a failed classification.
+ */
+export declare function namesAChange(text: string): boolean;
+/**
  * The path a classification suggests (the same sorting Slack's card uses): a question is answered; a small change suggests Quick; a large change suggests Full; unclear is answered first (the answer ends in one "Start a
- * Quick task" button). When the classifier is not usable the page asks the person, and Just answer is the safe preselection: it changes nothing.
+ * Quick task" button). When the classifier is not usable, words that name a change suggest Quick (`namesAChange`); any other words keep `answer` as the stand-in pick, and the page (which reads `classifier`, not `pick`, when the classifier failed) leaves the choice to the person.
  */
 export declare function pickOfKind(kind: RequestRouteKind): StartSuggestPick;

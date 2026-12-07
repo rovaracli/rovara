@@ -2,8 +2,8 @@
   "format": 1,
   "source": {
     "repository": "PrepLabsAI/Rovara",
-    "ref": "origin/fix/c-stop-1207",
-    "sha": "e046cf0341852326646318598fb8811198e115c8"
+    "ref": "origin/mainline",
+    "sha": "21ce95db2ba40f618bcd7111a15164f7c52baea5"
   },
   "values": {
     "member-refusal-words/not-admin": "not found",

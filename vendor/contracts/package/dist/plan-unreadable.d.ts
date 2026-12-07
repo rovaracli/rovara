@@ -2,6 +2,22 @@ export declare const PLAN_UNREADABLE_CATEGORIES: readonly ["e2e-shape", "checks-
 export type PlanUnreadableCategory = (typeof PLAN_UNREADABLE_CATEGORIES)[number];
 /** What the owner is told when a plan could not be read: one fixed sentence per category, never the validator's words. */
 export declare const PLAN_UNREADABLE_SENTENCES: Readonly<Record<PlanUnreadableCategory, string>>;
+/** The category a task's stored unreadable-plan record names: its own when it is one this release knows, else worked out from the stored problems. */
+export declare function storedPlanUnreadableCategory(stored: {
+    category?: string | undefined;
+    errors?: readonly string[] | undefined;
+}): PlanUnreadableCategory;
+/**
+ * The one sentence that says why a plan could not be used, in fixed words: what Slack, Linear and the web card all say first (the stop record's `reason` is this sentence). `name` is the document ("plan", "coding plan"); with no category
+ * the sentence says only that it could not be read. `autoRetried`: Rovara already asked once more by itself and got the same problem.
+ */
+export declare function planUnreadableWords(input: {
+    name: string;
+    category?: PlanUnreadableCategory | undefined;
+    autoRetried?: boolean | undefined;
+}): string;
+/** What a person can do about an unreadable plan, after the sentence above. */
+export declare const PLAN_UNREADABLE_NEXT = "Choose Retry planning (it gets the problems found), or Close.";
 /**
  * The category of an unreadable plan, from the fixed field words the validator puts at the start of each problem (its
  * `<subject>: <field> <problem>` form) and from the broker's own fixed sentences (too long, version not offered, ordered work, the task graph's checks), never from the model's own text. Several categories: the most telling one wins.
@@ -77,6 +93,13 @@ export declare const PLAN_REPAIR_CHECKS_EXAMPLE: {
         readonly cwd: "repo";
         readonly executable: "grep";
         readonly args: readonly ["-qxF", "<the exact new line>", "README.md"];
+        readonly proves: readonly ["1"];
+        readonly expectOnBase: "fail";
+    }, {
+        readonly label: "The new test passes";
+        readonly cwd: "repo";
+        readonly executable: "npm";
+        readonly args: readonly ["test", "--", "<the test file you add or update>"];
         readonly proves: readonly ["1"];
         readonly expectOnBase: "fail";
     }];

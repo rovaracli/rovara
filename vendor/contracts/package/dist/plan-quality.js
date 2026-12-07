@@ -40,6 +40,7 @@ export const PLAN_QUALITY_CODES = [
 ];
 /** The forms of command `check-command-lint` knows. */
 export const PLAN_QUALITY_LINTS = [
+    "reads-code-text",
     "grep-files-without-match-count",
     "grep-files-without-match",
     "grep-count-absence",
@@ -111,6 +112,10 @@ function claimWords(ids) {
     return idList(ids).replace(/\bnc([1-9][0-9]{0,2})\b/g, "Not changing $1");
 }
 const LINT_SENTENCES = {
+    "reads-code-text": {
+        owner: "only reads the text of a code file, which does not show what the code does",
+        planner: "only reads the text of a code file (a file check, grep, sed or awk), which does not show what the code does. Prove the claim by running it: a test run with the project's test runner on the test file (expectOnBase \"fail\"), or a call to the thing. A text check proves only a document, a comment, a constant or a Not changing line",
+    },
     "grep-files-without-match-count": {
         owner: "uses grep -L together with -c, which prints counts and gives an exit code that means different things on different systems",
         planner: "uses grep -L together with -c; this combination cannot test anything reliably",
@@ -206,11 +211,13 @@ function baseMismatchPlannerLine(input) {
 function checkCommandLintSentences(input) {
     const lint = LINT_SENTENCES[input.lint ?? "grep-absence"];
     // A typed commit id is fixed by naming the base with the variable, not by a file check.
+    if (input.lint === "reads-code-text")
+        return { owner: `The proposed check ${idList(input.checkIds)} ${lint.owner}.`, planner: `check-command-lint: check ${idList(input.checkIds)} ${lint.planner}.` };
     if (input.lint === "base-sha-literal")
         return { owner: `The proposed check ${idList(input.checkIds)} ${lint.owner}.`, planner: `check-command-lint: check ${idList(input.checkIds)} ${lint.planner}.` };
     return {
         owner: `The proposed check ${idList(input.checkIds)} ${lint.owner}. A file-contains or file-does-not-contain check says it exactly.`,
-        planner: `check-command-lint: check ${idList(input.checkIds)} ${lint.planner}. Use a "file-contains" or "file-not-contains" check (kind, cwd, path, text) instead.`,
+        planner: `check-command-lint: check ${idList(input.checkIds)} ${lint.planner}. For text in a document, a comment or a constant use a "file-contains" or "file-not-contains" check (kind, cwd, path, text) instead; what code does is proved by a test that runs.`,
     };
 }
 function sentences(input) {

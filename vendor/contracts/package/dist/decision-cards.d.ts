@@ -277,6 +277,14 @@ export declare const DecisionCardSchema: z.ZodObject<{
     needsAdmin: z.ZodOptional<z.ZodObject<{
         viewerMay: z.ZodBoolean;
     }, z.core.$strict>>;
+    keepGoing: z.ZodOptional<z.ZodObject<{
+        limitUsd: z.ZodOptional<z.ZodNumber>;
+        moreUsd: z.ZodNumber;
+        answerer: z.ZodLiteral<"task_owner">;
+        companyMaxUsd: z.ZodOptional<z.ZodNumber>;
+        noRoom: z.ZodOptional<z.ZodLiteral<true>>;
+        unreadable: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strict>>;
     planPoints: z.ZodOptional<z.ZodArray<z.ZodObject<{
         text: z.ZodString;
         details: z.ZodOptional<z.ZodString>;
@@ -385,6 +393,16 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    keepGoing?: ({
+        moreUsd: number;
+        answerer: "unknown" | "task_owner";
+        limitUsd?: number | undefined;
+        companyMaxUsd?: number | undefined;
+        noRoom?: true | undefined;
+        unreadable?: true | undefined;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     planPoints?: ({
         text: string;
         severity: "unknown" | "blocking" | "note";
@@ -474,6 +492,16 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
     }) | undefined;
     needsAdmin?: ({
         viewerMay: boolean;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
+    keepGoing?: ({
+        moreUsd: number;
+        answerer: "unknown" | "task_owner";
+        limitUsd?: number | undefined;
+        companyMaxUsd?: number | undefined;
+        noRoom?: true | undefined;
+        unreadable?: true | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -616,6 +644,14 @@ export declare const DecisionCardsResponseSchema: z.ZodObject<{
         needsAdmin: z.ZodOptional<z.ZodObject<{
             viewerMay: z.ZodBoolean;
         }, z.core.$strict>>;
+        keepGoing: z.ZodOptional<z.ZodObject<{
+            limitUsd: z.ZodOptional<z.ZodNumber>;
+            moreUsd: z.ZodNumber;
+            answerer: z.ZodLiteral<"task_owner">;
+            companyMaxUsd: z.ZodOptional<z.ZodNumber>;
+            noRoom: z.ZodOptional<z.ZodLiteral<true>>;
+            unreadable: z.ZodOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>;
         planPoints: z.ZodOptional<z.ZodArray<z.ZodObject<{
             text: z.ZodString;
             details: z.ZodOptional<z.ZodString>;
@@ -727,6 +763,16 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        keepGoing?: ({
+            moreUsd: number;
+            answerer: "unknown" | "task_owner";
+            limitUsd?: number | undefined;
+            companyMaxUsd?: number | undefined;
+            noRoom?: true | undefined;
+            unreadable?: true | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         planPoints?: ({
             text: string;
             severity: "unknown" | "blocking" | "note";
@@ -821,6 +867,16 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
         }) | undefined;
         needsAdmin?: ({
             viewerMay: boolean;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        keepGoing?: ({
+            moreUsd: number;
+            answerer: "unknown" | "task_owner";
+            limitUsd?: number | undefined;
+            companyMaxUsd?: number | undefined;
+            noRoom?: true | undefined;
+            unreadable?: true | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;

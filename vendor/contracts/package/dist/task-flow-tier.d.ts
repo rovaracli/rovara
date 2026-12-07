@@ -105,6 +105,12 @@ export declare const FlowCatchCounterSchema: z.ZodObject<{
 export type FlowCatchCounter = z.infer<typeof FlowCatchCounterSchema>;
 /** The bytes of JSON a `flow` record takes against `FLOW_MAX_BYTES`. One definition, so a writer can measure a record before adding it. */
 export declare function flowRecordBytes(flow: unknown): number;
+/** The most unplanned files a flow remembers by name. */
+export declare const OUTSIDE_PLAN_FILES_MAX = 10;
+/** The note the reviewers and the proof carry when the change touched files the plan did not name: "Changed 1 file the plan did not name: test/orders.test.mjs". Empty when it touched none. */
+export declare function outsidePlanNote(flow: {
+    outsidePlanFiles?: readonly string[] | undefined;
+} | undefined): string;
 export declare const WorkflowFlowSchema: z.ZodObject<{
     rulesVersion: z.ZodNumber;
     tier: z.ZodOptional<z.ZodObject<{
@@ -209,6 +215,7 @@ export declare const WorkflowFlowSchema: z.ZodObject<{
         changedCode: z.ZodNumber;
         rounds: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
+    outsidePlanFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
     securityReview: z.ZodOptional<z.ZodObject<{
         level: z.ZodEnum<{
             light: "light";

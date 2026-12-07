@@ -30,4 +30,8 @@ export declare const withFigureWords: (words: string, figure: string | undefined
  * (`budgetExhaustedWords("keep_going")`) name this card by its title.
  */
 export declare const KEEP_GOING_TITLE = "Keep going?";
+/** The card of a task at the company's per-task maximum (D4: nobody goes past it): said plainly, and only Close is offered. */
+export declare const KEEP_GOING_NO_ROOM = "This task is at the company's limit for one task.";
+/** What a paused task says when its limit or the company's maximum could not be read just now: neither "no room" nor "keep going", only that a second look is needed. */
+export declare const KEEP_GOING_UNREADABLE = "Rovara couldn't read this task's limit just now. Try again.";
 export declare const keepGoingQuestion: (moreUsd?: number) => string;

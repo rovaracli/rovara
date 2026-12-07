@@ -22,7 +22,7 @@ export declare const AUTO_FIX_TRANSIENT_GROUP_CODES: readonly ["deadline-exceede
 /** Group codes only a person (an administrator, the project's setup) can fix. */
 export declare const AUTO_FIX_PERSON_GROUP_CODES: readonly ["runtime-expired", "model-environment-unsafe", "login-failed", "model-route-changed-reapprove", "agent-route-not-approved", "model-route-not-tested"];
 /** Why Rovara asks instead of acting. The limit reasons name the limit the ask card tells the person about. */
-export declare const AUTO_FIX_ASK_REASONS: readonly ["needs-a-person", "original-code-also-fails", "unclear-fault", "owner-stopped", "autonomy-suggest", "autonomy-unreadable", "autonomy-no-company", "head-moved", "base-merged-limit", "send-back-limit", "retry-limit", "total-limit", "spend-cap", "day-budget", "history-full", "inputs-missing", "no-progress"];
+export declare const AUTO_FIX_ASK_REASONS: readonly ["needs-a-person", "original-code-also-fails", "unclear-fault", "owner-stopped", "autonomy-suggest", "autonomy-unreadable", "autonomy-no-company", "head-moved", "base-merged-limit", "send-back-limit", "retry-limit", "total-limit", "spend-cap", "day-budget", "history-full", "inputs-missing", "no-progress", "check-disputed", "check-written-by-rovara"];
 export type AutoFixAskReason = (typeof AUTO_FIX_ASK_REASONS)[number];
 /** How a check or the E2E checks behaved on the original code (the code the task started from). */
 export type OriginalCodeResult = "passed" | "failed" | "cannot-run";
@@ -122,6 +122,8 @@ export type AutoFixDecision =
     reason: AutoFixAskReason;
     codes: AutoFixCode[];
 };
+/** The checks of the current code that failed against the change (not one that could not run, not one already failing before it). */
+export declare function failedCheckIdsOf(workflow: Pick<WorkflowSnapshot, "candidate" | "verification">): string[];
 /** The fixed codes and classes of what blocked this workflow, in the order found, from the fields it stores and the caller's facts. The ask card words the same codes. */
 export declare function classifyBlockedWorkflow(workflow: WorkflowSnapshot, facts?: AutoFixFacts): ReadonlyArray<{
     class: AutoFixClass;

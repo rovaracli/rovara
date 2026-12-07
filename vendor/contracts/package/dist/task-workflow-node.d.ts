@@ -955,6 +955,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         commentsIncluded: z.ZodOptional<z.ZodNumber>;
         via: z.ZodOptional<z.ZodLiteral<"PAGE">>;
+        trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         closedAs: z.ZodOptional<z.ZodLiteral<"ANSWERED">>;
         at: z.ZodString;
     }, z.core.$strict>>;
@@ -1029,6 +1030,17 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         selectedProposedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         proposalNote: z.ZodOptional<z.ZodString>;
         noneReason: z.ZodOptional<z.ZodString>;
+        doubted: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            label: z.ZodString;
+            text: z.ZodString;
+            claimId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            checkId: z.ZodString;
+            reason: z.ZodString;
+        }, z.core.$strict>>>;
+        trustedDoubtedIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     e2e: z.ZodOptional<z.ZodObject<{
         contractDigest: z.ZodString;
@@ -1173,6 +1185,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
             reason: z.ZodOptional<z.ZodString>;
+            outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -1875,6 +1888,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
                 }>;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
+                checkId: z.ZodOptional<z.ZodString>;
                 scale: z.ZodOptional<z.ZodEnum<{
                     must_fix: "must_fix";
                     should_fix: "should_fix";
@@ -2458,6 +2472,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             changedCode: z.ZodNumber;
             rounds: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        outsidePlanFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
         securityReview: z.ZodOptional<z.ZodObject<{
             level: z.ZodEnum<{
                 light: "light";
@@ -2533,6 +2548,7 @@ export declare const WorkflowDecisionRequestSchema: z.ZodObject<{
     artifactDigest: z.ZodOptional<z.ZodString>;
     workBreakdownDigest: z.ZodOptional<z.ZodString>;
     selectedOptionalCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    trustedCheckIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     answers: z.ZodOptional<z.ZodArray<z.ZodObject<{
         decisionId: z.ZodString;
         optionId: z.ZodString;
@@ -3176,6 +3192,9 @@ export interface WorkflowSendBackProblem {
     source: "code review" | "security review" | "check";
     text: string;
     regressed?: true;
+    /** A failed check: the command it ran (as the checks list shows it) and the last lines of its output, so the coder is told what failed, not only which check (2.4). Only the coder's prompt shows them. */
+    command?: string;
+    outputTail?: string;
 }
 /** A review finding as a send-back problem: its text, then "(file:line)" when the reviewer named where. */
 export declare function workflowFindingProblem(role: "CRITIC" | "SECURITY", finding: {
@@ -3292,4 +3311,4 @@ export declare function decideWorkflow(currentInput: unknown, requestInput: unkn
     };
 }): WorkflowSnapshot;
 export { workflowCheckCommandText } from "./workflow-check-input.js";
-export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_NOT_PASSED_PRIOR_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, reviewFindingBlocks, reviewNoteFindings, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, ungatedBlockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome, type AgentRerunVerification, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
+export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_NOT_PASSED_PRIOR_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, WORKFLOW_CHECK_OUTPUT_TAIL_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, reviewFindingBlocks, reviewNoteFindings, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, ungatedBlockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, WorkflowDoubtedCheckSchema, type WorkflowDoubtedCheck, untrustedDoubtedCheckIds, doubtedCheckSentence, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome, type AgentRerunVerification, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
