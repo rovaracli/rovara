@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { isFinalActionRefusal } from "../../packages/ui/src/safe-action.js";
 import CORE_TASK_ROUTES from "../fixtures/code-core-task-routes.json" with { type: "json" };
@@ -95,4 +96,11 @@ it.each(cases)("$path $status $code ($source): real Cloud answer remains final",
  expect(isFinalActionRefusal(failure, { route: row.path, pullCount: 1 })).toBe(true);
  expect(isFinalActionRefusal(failure, { route: row.path.replace("/v1/web/", "/v1/app/"), pullCount: 1 })).toBe(true);
  if (row.path.endsWith("/merge") && row.code === "CONFIG_INVALID") expect(isFinalActionRefusal(failure, { route: row.path, pullCount: 2 })).toBe(false);
+});
+
+it("accept-findings: a pre-G1206-256 server's own refusal stays final; the page route's post-commit words never are", () => {
+ for (const route of [`/v1/web/sessions/${sid}/accept-findings`, `/v1/app/sessions/${sid}/accept-findings`]) {
+  expect(isFinalActionRefusal(new ApiError(403, "FORBIDDEN", "Only Ada, a co-owner, a project admin or an org owner can accept these findings."), { route })).toBe(true);
+  expect(isFinalActionRefusal(new ApiError(403, "FORBIDDEN", CORE_ACTION_WORDS.acceptNotYours), { route })).toBe(false);
+ }
 });
