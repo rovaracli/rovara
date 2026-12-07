@@ -6,9 +6,5 @@
     "check_again",
     "task.close"
   ],
-  "primary": "check_again",
-  "keepGoing": {
-    "answerer": "task_owner",
-    "cardId": "approve_spend:<task id>"
-  }
+  "primary": "check_again"
 }

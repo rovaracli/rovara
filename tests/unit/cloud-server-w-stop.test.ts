@@ -167,8 +167,8 @@ it("a co-owner is a co-owner of a paused task on the page (they may choose Keep 
  expect(view(paused, other).you).not.toHaveProperty("coOwner");
 });
 
-it("Retry accepts both Code sentences for a task paused at its limit (before and since the company's limit for one task could leave no room)", () => {
- expect(RETRY_REFUSAL_WORDS).toContain("This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.");
+it("Retry accepts Code's one sentence for a task paused at its limit (the older sentence never reached mainline)", () => {
+ expect(RETRY_REFUSAL_WORDS).not.toContain("This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.");
  expect(RETRY_REFUSAL_WORDS).toContain("This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more (when the company's limit for one task leaves room), or close the task.");
 });
 

@@ -17,8 +17,8 @@ export function BlockedCard({ stop, stage, you, onCheck, sentenceAbove = false }
  const moves = stop.actions.flatMap(id => {
   if (id === "step.retry" && retry !== undefined && you.includes("retry") && !stop.paused) return [{ id, label: retryLabelFor(stage), entry: retry }];
   if (id === "task.close" && close !== undefined && you.includes("close")) return [{ id, label: "Close task", entry: close }];
-  // Code's own "check again" (a limit Rovara could not read): only a fresh read of the task, nothing is sent.
-  if (id === "check_again") return [{ id, label: "Check again", entry: { disabled: false, why: undefined, onSelect: onCheck } }];
+  // Code's own "check again" (a limit Rovara could not read): only a fresh read of the task, nothing is sent. The notice at the top already offers it as its main button, so the bar offers it once, not twice.
+  if (id === "check_again" && !(stop.paused && sentenceAbove)) return [{ id, label: "Check again", entry: { disabled: false, why: undefined, onSelect: onCheck } }];
   return [];
  });
  const saidAbove = stop.paused && sentenceAbove;

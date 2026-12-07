@@ -22,8 +22,8 @@ export interface StopRecord {
  detail: ReadonlyArray<{ label: string | undefined; output: string | undefined }>;
  /** The task is paused at its own limit and waits for "Keep going": not failed, nothing to retry. */
  paused: boolean;
- /** Who has to answer "Keep going", when Code says. */
- answerer: "task_owner" | "company_admin" | undefined;
+ /** Who has to answer "Keep going", when Code says and the viewer may answer it (a viewer who may not is told who can by the next step, so the line is not said twice). Code names only the task's owner. */
+ answerer: "task_owner" | undefined;
 }
 
 /** Every kind of stop Code names (code-api `BLOCKED_KINDS`). */
@@ -62,7 +62,7 @@ export function stopRecordOf(task: StopFacts | undefined, mayAnswer = true): Sto
  const detail = detailed.length > 0 ? detailed : failed !== undefined && (failed.label !== undefined || failed.output !== undefined) ? [failed] : [];
  const keepGoing = isObject(blocked["keepGoing"]) ? str(blocked["keepGoing"]["answerer"]) : undefined;
  const next = paused && !mayAnswer ? PAUSED_NOT_YOURS_WORDS : str(blocked["next"]) ?? (paused ? "Choose Keep going to add more, or close the task." : undefined);
- return { kind, reason, next, actions, detail, paused, answerer: keepGoing === "task_owner" || keepGoing === "company_admin" ? keepGoing : undefined };
+ return { kind, reason, next, actions, detail, paused, answerer: paused && mayAnswer && keepGoing === "task_owner" ? keepGoing : undefined };
 }
 
 /** The moves the server lists for the person, without Retry while the task is paused at its limit: there is nothing to retry (Keep going or Close is its answer), whatever an older Cloud lists. */

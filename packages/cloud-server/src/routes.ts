@@ -375,8 +375,7 @@ export const PAUSED_AT_LIMIT_REFUSAL_WORDS = "This task is paused at its limit, 
 export const RETRY_REFUSAL_WORDS: readonly string[] = [
   "There is nothing to retry: the task is not blocked at a step Rovara can run again.",
   "This step is already running again. Nothing more to do: it shows its progress on the task page.",
-  // Code's sentence for a task paused at its limit, before and since the company's per-task maximum could leave no room (Code PR 1935, owner-round.ts PAUSED_AT_LIMIT_REFUSAL): an older Code says the first, a newer one the second. A contract-drift text rule pins the newer.
-  "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.",
+  // Code's sentence for a task paused at its limit (Code PR 1935, owner-round.ts PAUSED_AT_LIMIT_REFUSAL). A contract-drift text rule pins it.
   PAUSED_AT_LIMIT_REFUSAL_WORDS,
   "This task is waiting for more spend to be approved. Sending it on cannot skip that approval.",
   "This task is closed. Start a new one.",
@@ -644,10 +643,16 @@ export const ROUTES: Route[] = [
     // the digest the person was shown (409 CHANGE_STALE when the card changed), the card's risk and who may decide; its answer, refusals included, reaches the
     // app unchanged. Only `?merging=1` and `?tab=` of the query go on.
     method: "POST", path: /^\/decisions\/([A-Za-z0-9_]+)\/([A-Za-z0-9_-]{1,150})\/(approve|request-changes|reject|evidence-opened)$/u,
-    answer: async ({ client, session, params, query, body, log }) => {
+    answer: async (context) => {
+      const { client, session, params, query, body, log } = context;
       const [kind, subject, action] = params as [string, string, string];
       const requestId = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as { requestId?: unknown }).requestId : undefined;
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
+      // Spend (Keep going, a plan's price) is answered by the task's owner or a People co-owner only; an admin who is not on the task may not (owner rule). Cloud holds the line before Code is asked; Code checks again. A task Cloud has no session for is Code's alone to judge.
+      if (kind === "approve_spend" && action === "approve") {
+        const record = await context.work.byTask(subject) ?? (subject === subject.toLowerCase() ? undefined : await context.work.byTask(subject.toLowerCase()));
+        if (record !== undefined && !await ownerOrCoOwner(context, record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${record.owner.name} or a co-owner can approve more spending on this task.` } } };
+      }
       const forwarded = new URLSearchParams();
       if (query.get("merging") === "1") forwarded.set("merging", "1");
       const tab = query.get("tab");
@@ -964,6 +969,8 @@ export const ROUTES: Route[] = [
       const input = (context.body ?? {}) as { requestId?: unknown; note?: unknown; expectedRevision?: unknown; candidateDigest?: unknown };
       if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
       if (input.note !== undefined && (typeof input.note !== "string" || input.note.trim().length > 1000)) return badRequest("The note is at most 1,000 characters.");
+      // A task paused at its limit has no findings to send back (Code refuses it, spendIsNotBlocking): Keep going or Close is its answer. Code is never asked.
+      if (pausedAtLimit(found.task)) return await ownerOrCoOwner(context, found.record) ? { status: 409, body: { error: { code: "CONFLICT", message: PAUSED_AT_LIMIT_REFUSAL_WORDS } } } : { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding.` } } };
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to send back right now." } } };
       if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can send this back to coding.` } } };
@@ -986,6 +993,8 @@ export const ROUTES: Route[] = [
       if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
       const reason = typeof input.reason === "string" ? input.reason.trim() : "";
       if (reason === "" || reason.length > 500) return badRequest("Give a reason of up to 500 characters for accepting the findings.");
+      // A task paused at its limit has no findings to accept (Code refuses it, spendIsNotBlocking): Keep going or Close is its answer. Code is never asked.
+      if (pausedAtLimit(found.task)) return await ownerOrCoOwner(context, found.record) ? { status: 409, body: { error: { code: "CONFLICT", message: PAUSED_AT_LIMIT_REFUSAL_WORDS } } } : { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can accept these findings.` } } };
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to accept right now." } } };
       const role = found.record.owner.developerId === context.session.access.developerId ? "owner" : await coOwnerOf(context, found.record) ? "co_owner" : undefined;

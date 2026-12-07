@@ -103,6 +103,17 @@ it("a task paused at its limit says so, offers Keep going's card and no Try agai
  f.close();
 });
 
+it("a person who is neither the owner nor a co-owner is told who can choose Keep going once: the next step says it, and there is no second 'Who can answer' line", async () => {
+ const base = blockedSession(goldens["paused_at_limit"], { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: [] });
+ const f = mount({ ...base, you: { ...base.you, owner: false, actions: [] } });
+ const bar = await screen.findByTestId("now-blocked");
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(within(notice).getByTestId("task-blocked-next").textContent).toBe("The task's owner or a co-owner can choose Keep going or close it.");
+ expect(within(bar).queryByTestId("now-blocked-answerer")).toBeNull();
+ expect(screen.queryByText(/who can answer/iu)).toBeNull();
+ f.close();
+});
+
 const synthetic = (name: string) => JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/code-goldens/blocked-record-synthetic", name + ".json"), "utf8")) as Record<string, unknown>;
 
 // Code PR 1935 (synthetic records, written from its description: see tests/fixtures/code-goldens/blocked-record-synthetic): the company's limit for one task leaves no room, or the limit could not be read.
@@ -118,16 +129,18 @@ it("no room: the task is paused, its only move is Close task; there is no Keep g
  f.close();
 });
 
-it("an unreadable limit: Check again is the main button and reads the task again; Close task follows; nothing is retried", async () => {
+it("an unreadable limit: Check again is offered once, as the notice's main button, and reads the task again; the bar keeps Close task; nothing is retried", async () => {
  const f = mount(blockedSession(synthetic("paused_at_limit_unreadable"), { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
  const actions = await screen.findByTestId("now-blocked-actions");
- await waitFor(() => expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["Check again", "Close task"]));
- expect(within(actions).getAllByRole("button")[0]!.className).toContain("rv-button-primary");
- // The notice at the top offers the same re-read as its one main button.
+ await waitFor(() => expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["Close task"]));
+ // The notice at the top offers the re-read as its one main button; the bar does not offer it a second time.
  const notice = await screen.findByTestId("task-ended-notice");
  expect(within(within(notice).getByTestId("task-blocked-action")).getByRole("button", { name: "Check again" })).toBeTruthy();
+ expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
+ // Code names no Keep going answerer on a limit it could not read: the bar says no "Who can answer" line.
+ expect(screen.queryByTestId("now-blocked-answerer")).toBeNull();
  const before = f.request.mock.calls.filter(([r]) => r.method === "GET" && /\/v1\/app\/sessions\/[^/]+$/u.test(r.path.split("?", 1)[0]!)).length;
- await act(async () => { fireEvent.click(within(actions).getByRole("button", { name: "Check again" })); });
+ await act(async () => { fireEvent.click(within(notice).getByRole("button", { name: "Check again" })); });
  await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method === "GET" && /\/v1\/app\/sessions\/[^/]+$/u.test(r.path.split("?", 1)[0]!)).length).toBeGreaterThan(before));
  expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(0);
  f.close();

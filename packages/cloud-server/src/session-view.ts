@@ -289,7 +289,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     owner: view.owner,
     where: view.where,
     status: view.status,
-    statusWords: blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
+    statusWords: view.status !== "paused" && blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
     ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
     ...((words) => (words === undefined ? {} : { limitLoweredWords: words }))(loweredCardWords(task)),
     ...(step === undefined ? {} : { step }),
@@ -333,13 +333,13 @@ export function blockedStepRetry(task: CodeTask): { expectedRevision: number } |
 
 /**
  * A task stopped at review (Code's REVIEW/BLOCKED): why, said as Code says it in Slack, and the fence for retrying the reviews on the same checked
- * code, present only when Code would take it (the checks on exactly that code passed). Undefined for any other task. PrepLabsAI/Rovara-cloud#15.
+ * code, present only when Code would take it (the checks on exactly that code passed). Undefined for any other task, and for a task paused at its limit (a pause is not a review stop). PrepLabsAI/Rovara-cloud#15.
  */
 export function blockedReview(task: CodeTask): { reason: string; unfinished: boolean; retry?: { expectedRevision: number; candidateDigest: string } } | undefined {
   const workflow = task.workflow;
   if (!workflowOpen(task) || workflow?.stage !== "REVIEW" || workflow.state !== "BLOCKED") return undefined;
-  // A task paused at its limit has no review to retry: Code's workflow/review has no pause guard, so Cloud holds the line (Keep going is the one move).
-  const paused = pausedAtLimit(task);
+  // A task paused at its limit is not a review stop at all: it has no review to retry, send back or accept, and it is never a failure. Keep going or Close is its one answer, and Code refuses everything else on it (Code e046cf034, spendIsNotBlocking).
+  if (pausedAtLimit(task)) return undefined;
   const digest = workflow.candidate?.digest;
   const reviews = (workflow.reviews ?? []).filter((review) => digest !== undefined && review.candidateDigest === digest);
   const unfinished = reviews.filter((review) => review.status === "UNKNOWN" || review.status === "FAILED" || review.status === "INTERRUPTED");
@@ -353,7 +353,7 @@ export function blockedReview(task: CodeTask): { reason: string; unfinished: boo
   return {
     reason: reason.length > REVIEW_REASON_MAX ? `${reason.slice(0, REVIEW_REASON_MAX - 3).trimEnd()}...` : reason,
     unfinished: unfinished.length > 0,
-    ...(checked && !paused ? { retry: { expectedRevision: workflow.revision!, candidateDigest: digest } } : {}),
+    ...(checked ? { retry: { expectedRevision: workflow.revision!, candidateDigest: digest } } : {}),
   };
 }
 
