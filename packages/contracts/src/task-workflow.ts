@@ -130,6 +130,9 @@ export const CandidateManifestSchema = z.object({
 export const AGENT_RERUN_MAX = 16;
 export const AGENT_RERUN_COMMAND_MAX = 300;
 
+/** The most characters of a failed check's output Code keeps (Code's `WORKFLOW_CHECK_OUTPUT_TAIL_MAX`). */
+export const WORKFLOW_CHECK_OUTPUT_TAIL_MAX = 800;
+
 export const VerificationResultsSchema = z.object({
   candidateDigest: DigestSchema,
   producer: z.string().trim().min(1).max(120),
@@ -148,6 +151,8 @@ export const VerificationResultsSchema = z.object({
     alreadyFailing: z.literal(true).optional(),
     /** Code API 1.36: why the check could not run, in Code's own plain words ("pnpm isn't installed", "needs secret NAME"); only on a result that could not run. */
     reason: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
+    /** Code #1939: why a check that ran and FAILED failed: the last lines of its output (redacted, bounded). Only on a failed check that counts against the change. Shape only: the failed-check ask shows it as the check's output. Absent on an older Code. */
+    outputTail: z.string().min(1).max(WORKFLOW_CHECK_OUTPUT_TAIL_MAX).optional(),
     /** General fakes (DEC 234, slice 2): a Rovara-made fake answered an outside call of this check. The check is never change proof (the proof table reads it as a `made_by_rovara` dependency). Absent on every other result. */
     madeByRovara: z.literal(true).optional(),
   }).strict()).max(100),
@@ -655,6 +660,8 @@ export const WorkflowDecisionSchema = z.object({
   commentsIncluded: z.number().int().min(0).max(WORKFLOW_DECISION_COMMENTS_MAX).optional(),
   /** Made on the task page; absent for Slack, MCP and older decisions. */
   via: z.literal("PAGE").optional(),
+  /** Code #1939: an approval of a plan whose plan check doubted some of its checks: the doubted checks the person chose to trust, so they count as proof. Shape only; absent on an older Code. */
+  trustedCheckIds: z.array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)).max(8).optional(),
   /** Rovara Code v2: a REJECT of a plan that said no change is needed, which ends the task Answered instead of Closed. */
   closedAs: z.literal("ANSWERED").optional(),
   at: z.string().datetime(),
@@ -677,7 +684,7 @@ export const WorkflowDecisionRecordSchema = WorkflowDecisionSchema.superRefine((
     if (decision.decision !== "REQUEST_CHANGES") context.addIssue({ code: "custom", path: ["decision"], message: "an automatic decision can only be REQUEST_CHANGES" });
     if (decision.auto === undefined) context.addIssue({ code: "custom", path: ["auto"], message: "an automatic decision names its stage" });
     if (decision.artifactDigest !== undefined || decision.workBreakdownDigest !== undefined || decision.selectedOptionalCheckIds !== undefined
-      || decision.answerOverrides !== undefined || decision.commentsIncluded !== undefined || decision.via !== undefined) {
+      || decision.answerOverrides !== undefined || decision.commentsIncluded !== undefined || decision.via !== undefined || decision.trustedCheckIds !== undefined) {
       context.addIssue({ code: "custom", message: "an automatic decision carries nothing an approval carries" });
     }
   } else if (decision.auto !== undefined) {
@@ -704,6 +711,18 @@ export const WorkflowCheckProposalSchema = z.object({
   noneReason: z.string().min(1).max(300).optional(),
 }).strict();
 
+/** Code #1939 (D3): a proposed check the plan check doubted. `text` is the plan check's own point (redacted, one line, cut); `label` is the check's label. Same shape as Code's `WorkflowDoubtedCheckSchema`. */
+export const WorkflowDoubtedCheckSchema = z.object({
+  checkId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
+  label: z.string().min(1).max(80),
+  text: z.string().min(1).max(500),
+  claimId: z.string().min(1).max(64).optional(),
+}).strict();
+export type WorkflowDoubtedCheck = z.infer<typeof WorkflowDoubtedCheckSchema>;
+
+/** Every id appears once and is one of the allowed ids. */
+const uniqueWithin = (ids: readonly string[], allowed: readonly string[]): boolean => new Set(ids).size === ids.length && ids.every((id) => allowed.includes(id));
+
 export const WorkflowCheckPolicySchema = z.object({
   required: z.array(WorkflowCheckSchema).max(64),
   optional: z.array(WorkflowCheckSchema).max(20),
@@ -717,7 +736,17 @@ export const WorkflowCheckPolicySchema = z.object({
   selectedProposedIds: z.array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)).max(WORKFLOW_PROPOSED_CHECKS_MAX).optional(),
   proposalNote: WorkflowCheckProposalSchema.shape.proposalNote,
   noneReason: WorkflowCheckProposalSchema.shape.noneReason,
+  /** Code #1939 (D3): the proposed checks the plan check doubted. They run; they count as proof only when a person trusts them at approval. Shape only here. Absent on an older Code. */
+  doubted: z.array(WorkflowDoubtedCheckSchema).max(WORKFLOW_PROPOSED_CHECKS_MAX).optional(),
+  /** Code #1939 (2.5): the proposed checks the coder said are themselves wrong, with the coder's own words (untrusted text). Absent on an older Code. */
+  disputed: z.array(z.object({ checkId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/), reason: z.string().trim().min(1).max(300) }).strict()).max(WORKFLOW_PROPOSED_CHECKS_MAX).optional(),
+  /** Code #1939 (D3): the doubted checks a person chose to trust when approving the plan: only these count as proof. Absent on an older Code. */
+  trustedDoubtedIds: z.array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)).max(WORKFLOW_PROPOSED_CHECKS_MAX).optional(),
 }).strict().superRefine((policy, context) => {
+  const proposedIds = policy.proposed.map((check) => check.id);
+  if (!uniqueWithin((policy.doubted ?? []).map((entry) => entry.checkId), proposedIds)) context.addIssue({ code: "custom", path: ["doubted"], message: "doubted checks must be unique and come from the proposed checks" });
+  if (!uniqueWithin((policy.disputed ?? []).map((entry) => entry.checkId), proposedIds)) context.addIssue({ code: "custom", path: ["disputed"], message: "disputed checks must be unique and come from the proposed checks" });
+  if (!uniqueWithin(policy.trustedDoubtedIds ?? [], (policy.doubted ?? []).map((entry) => entry.checkId))) context.addIssue({ code: "custom", path: ["trustedDoubtedIds"], message: "only a doubted check can be trusted, once" });
   const ids = [...policy.required, ...policy.optional, ...policy.proposed].map((check) => check.id);
   if (new Set(ids).size !== ids.length) context.addIssue({ code: "custom", path: ["optional"], message: "workflow check IDs must be unique" });
   if (policy.selectedProposedIds !== undefined && (new Set(policy.selectedProposedIds).size !== policy.selectedProposedIds.length

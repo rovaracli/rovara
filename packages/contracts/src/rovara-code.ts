@@ -249,7 +249,9 @@ export const PlanCritiqueSchema = z
   .object({
     verdict: z.enum(["ok", "revise"]),
     points: z
-      .array(z.object({ id: z.string().min(1).max(32), severity: z.enum(["blocking", "note"]), text: z.string().min(1).max(500), claimId: z.string().min(1).max(64).optional() }).strict())
+      .array(z.object({ id: z.string().min(1).max(32), severity: z.enum(["blocking", "note"]), text: z.string().min(1).max(500), claimId: z.string().min(1).max(64).optional(),
+        /** Code #1939: the proposed check the point is about (its id in the plan, such as `proposed-2`). Shape only: Cloud reads which checks the plan check doubted from `checkPolicy.doubted`, never from this. Absent on an older Code. */
+        checkId: z.string().min(1).max(64).optional() }).strict())
       .max(PLAN_CRITIC_POINTS_MAX),
     // A stored critique is read leniently: a company name this build does not know reads as "other" rather than failing the whole workflow snapshot (a rollback must never strand a task).
     model: ModelIdentifierSchema.extend({ company: z.preprocess((value) => (typeof value === "string" && !(MODEL_COMPANIES as readonly string[]).includes(value) ? "other" : value), ModelCompanySchema) }).strict(),
