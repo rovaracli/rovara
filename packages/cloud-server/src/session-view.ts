@@ -53,7 +53,7 @@ export interface CodeTask {
  * T2 (DECOUPLE plan 9.10): "unknown" is the status of a task whose Code status this Cloud does not know (a newer Code adds one). The session still reads, with its data and no new action:
  * it is not running (no Stop, not on the Live board), offers no Retry and no Close, not waiting (no card), not ended (no end time); the page shows "Status unavailable". It is never read as failed, so nothing is retried or alarmed on a guess.
  */
-type SessionStatus = "starting" | "running" | "needs_person" | "waiting" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
+type SessionStatus = "starting" | "running" | "needs_person" | "paused" | "waiting" | "stopped" | "succeeded" | "failed" | "cancelled" | "unknown";
 
 /**
  * Whether the task's workflow is still going. Code's task `status` is its worker's LAST RUN (deriveTaskStatus), so between steps (a plan
@@ -83,6 +83,34 @@ const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && 
 export const limitStopped = (task: CodeTask): boolean =>
   task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
 
+/** Whether the task's own limit paused it for "Keep going" (Code's typed `workflow.stop`, read from the typed word, never from the sentence). Not failed, not stopped for good: the workflow waits for a person's answer. */
+export const pausedAtLimit = (task: CodeTask): boolean =>
+  task.workflow?.state === "BLOCKED" && task.workflow.stop?.limit === "keep_going" && task.status !== "CLOSED" && task.status !== "CANCELLED" && task["closedAt"] === undefined;
+
+/**
+ * A run that ended (FAILED or INTERRUPTED) under a workflow that is still open and BLOCKED: the workflow waits for a person, so the task is not a failed task (a limit stop ends its run FAILED, G1206-269). The task is
+ * not closed or cancelled; a closed task keeps whatever its status says.
+ */
+export const endedRunBlocked = (task: CodeTask): boolean =>
+  (task.status === "FAILED" || task.status === "INTERRUPTED") && task.workflow?.state === "BLOCKED" && task["closedAt"] === undefined;
+
+/**
+ * Code's stop record for a reader who may not see money: a figure in brackets ("(about $9.98 spent of $10.00)") is cut, and any other sentence that still carries a dollar figure is dropped. A reason left with nothing is removed, so the
+ * page words the stop itself from the workflow.
+ */
+const MONEY_FIGURE = /\$\s?\d/u;
+export function withoutMoneyWords(blocked: Record<string, unknown>): Record<string, unknown> {
+  const clean = (text: string): string => text.replace(/\s*\([^()]*\$\s?\d[^()]*\)/gu, "").split(/(?<=[.!?])\s+/u).filter(sentence => !MONEY_FIGURE.test(sentence)).join(" ").trim();
+  const out: Record<string, unknown> = { ...blocked };
+  for (const field of ["reason", "next"]) {
+    const value = out[field];
+    if (typeof value !== "string" || !MONEY_FIGURE.test(value)) continue;
+    const cleaned = clean(value);
+    if (cleaned === "") delete out[field];else out[field] = cleaned;
+  }
+  return out;
+}
+
 /** Code's task status in Cloud's words: a workflow waiting on a person, or blocked, needs a person; one between its own steps is still running. */
 export function sessionStatus(task: CodeTask): SessionStatus {
   // A task that waits in its person's queue has no workspace and no step: it is waiting, never "starting" (the page must not say it is setting up a workspace).
@@ -94,6 +122,9 @@ export function sessionStatus(task: CodeTask): SessionStatus {
   }
   // A workflow state this build does not know (a newer Code adds one) is not "running": the task reads as unknown (no Stop, no Close, no Retry, off the Live board), never as Running or Done on a guess.
   if (workflowOpen(task) && typeof task.workflow!.state === "string" && !KNOWN_WORKFLOW_STATES.has(task.workflow!.state)) return "unknown";
+  // An open BLOCKED workflow waits for a person whatever the last run's status says (a limit stop ends its run FAILED): paused at its limit, or needs a person. Never "failed".
+  if (pausedAtLimit(task) && (workflowOpen(task) || endedRunBlocked(task))) return "paused";
+  if (endedRunBlocked(task)) return "needs_person";
   if (workflowOpen(task)) return task.workflow!.state === "WAITING" || task.workflow!.state === "BLOCKED" ? "needs_person" : "running";
   // A limit stop is "stopped" with its reason (the session says `stoppedBy`), not "cancelled": nobody pressed Cancel.
   if (limitStopped(task)) return "stopped";
@@ -164,6 +195,8 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   if (!maySeeMoney) for (const field of ["spent", "runLimit", "runEstimate", "costUsd", "runLimitUsd", "stopAtUsd"]) delete safeTask[field];
   const spent = spentUsd(safeTask), limit = runLimitUsd(safeTask);
   if (money !== undefined) safeTask["money"] = money;
+  // A person who may not see money reads no dollar figure in Code's stop words either (the paused-at-limit sentence says what was spent).
+  if (money === undefined && !maySeeMoney && typeof safeTask["blocked"] === "object" && safeTask["blocked"] !== null) safeTask["blocked"] = withoutMoneyWords(safeTask["blocked"] as Record<string, unknown>);
   const status = sessionStatus(task);
   const owner = viewer.developerId === session.owner.developerId;
   const ended = ENDED.has(status);
@@ -209,13 +242,15 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
 /** The words of a task a spending limit stopped (the header, the Live tile). */
 export const LIMIT_STOPPED_WORDS = "Stopped: spending limit";
 const STATUS_WORDS: Record<SessionStatus, string> = {
-  starting: "Starting", running: "Running", needs_person: "Waiting for you", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
+  starting: "Starting", running: "Running", needs_person: "Waiting for you", paused: "Paused at its limit", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
 };
 const STEP_WORDS: Record<string, string> = {
   PLAN: "Planning", PLAN_REVIEW: "Plan review", IMPLEMENT: "Coding", VERIFY: "Checking", REVIEW: "Reviewing", PULL_REQUEST: "Pull request",
 };
 /** The step line of a task whose workflow is blocked: it stopped and a person has to act, so it never says what stage it stopped in ("Working", "Checking" read as running). */
 const BLOCKED_STEP_WORDS = "Needs a person";
+/** The step line of a task its own limit paused: it waits for "Keep going", it did not fail. */
+const PAUSED_STEP_WORDS = "Paused at its limit";
 /** A Quick task has no spec to write: its plan is the agent working from the request, and the person is asked to review a plan. */
 const QUICK_STEP_WORDS: Record<string, string> = { PLAN: "Working", PLAN_REVIEW: "Plan ready for review" };
 
@@ -230,7 +265,7 @@ export const sessionRunning = (task: CodeTask): boolean => { const status = sess
 export function liveTile(session: WorkSession, task: CodeTask, viewer: { developerId: string; name?: string; companyRole?: string }, origin: string, people?: SessionPeople, extras: SessionExtras = {}) {
   const view = sessionView(session, task, viewer, origin, people, extras);
   const plan = view.you.owner && waitingPlan(task) !== undefined && extras.planOnCard !== true;
-  const step = task.workflow?.stage === undefined ? undefined : task.workflow.state === "BLOCKED" && view.status === "needs_person" ? BLOCKED_STEP_WORDS : (task.workflow.path === "QUICK" ? QUICK_STEP_WORDS[task.workflow.stage] : undefined) ?? STEP_WORDS[task.workflow.stage];
+  const step = task.workflow?.stage === undefined ? undefined : task.workflow.state === "BLOCKED" && view.status === "paused" ? PAUSED_STEP_WORDS : task.workflow.state === "BLOCKED" && view.status === "needs_person" ? BLOCKED_STEP_WORDS : (task.workflow.path === "QUICK" ? QUICK_STEP_WORDS[task.workflow.stage] : undefined) ?? STEP_WORDS[task.workflow.stage];
   return {
     contractVersion: view.contractVersion,
     sessionId: view.sessionId,
@@ -249,7 +284,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     ...(view.cost.spentUsd === undefined ? {} : { costUsd: view.cost.spentUsd }),
     viewingNow: view.viewingNow.slice(0, 5),
     viewingNowCount: view.viewingNow.length,
-    needsYou: view.you.owner && view.status === "needs_person",
+    needsYou: view.you.owner && (view.status === "needs_person" || view.status === "paused"),
     following: view.you.following,
     actions: view.you.actions,
     ...(plan ? { approvalUrl: approvalUrl(origin, session.sessionId) } : {}),
@@ -272,6 +307,8 @@ export function blockedStepRetry(task: CodeTask): { expectedRevision: number } |
   if (task.status === "CLOSED" || task.status === "CANCELLED" || task["closedAt"] !== undefined) return undefined;
   // A status this build does not know offers no retry (T2 / pre-review S2): Code's word may mean the task is no longer retryable.
   if (sessionStatus(task) === "unknown") return undefined;
+  // A task paused at its own limit has nothing to retry: "Keep going" is its one move (Code refuses a retry there).
+  if (pausedAtLimit(task)) return undefined;
   if (workflow?.state !== "BLOCKED" || !["UNDERSTAND", "PLAN", "PLAN_CRITIQUE", "IMPLEMENT", "VERIFY", "PULL_REQUEST", "WAIT_FOR_MERGE"].includes(workflow.stage ?? "")) return undefined;
   // Code refuses waitingForSpend before retryStep; merge-wait retries a failed PR update and, since MARK-READY round 2, the asks Rovara can go on from once a person presses ("Fix conflict").
   if (workflow.blockReason === WORKFLOW_BLOCK_REASONS.budgetPaused || isRunLimitBlockReason(workflow.blockReason)) return undefined;

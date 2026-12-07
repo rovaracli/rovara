@@ -9,7 +9,7 @@ import type { CodeSession } from "./sessions.js";
 import { newSessionId, type WorkSession, type WorkSessionStore, newMessageId } from "./work-sessions.js";
 import { renameInSessions } from "./rename.js";
 import { COMMENTS_PER_SESSION_MAX, commentText, commentView, commentsPage, timelineOf, timelinePage, type CodeTaskEvent } from "./conversation.js";
-import { approvalUrl, blockedReview, blockedStepRetry, feedbackChoice, followState, reviewChoices, liveTile, sessionRunning, sessionStatus, sessionView, waitingPlan, type CodeTask, type SessionExtras } from "./session-view.js";
+import { approvalUrl, blockedReview, blockedStepRetry, endedRunBlocked, feedbackChoice, followState, reviewChoices, liveTile, sessionRunning, sessionStatus, sessionView, waitingPlan, type CodeTask, type SessionExtras } from "./session-view.js";
 import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, acceptOnPage, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
 import type { PresenceBoard } from "./presence.js";
 import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
@@ -367,6 +367,19 @@ const queuedWithoutPlace = (task: CodeTask): boolean => task.queue === undefined
 const needsWholeTask = (task: CodeTask, owner: boolean): boolean => queuedWithoutPlace(task) || (owner && sessionStatus(task) === "needs_person"
   && ((task.workflow?.stage === "PLAN_REVIEW" && task.workflow.state === "WAITING") || (task.workflow?.stage === "REVIEW" && task.workflow.state === "BLOCKED")));
 
+/**
+ * Code's fixed refusal sentences for a Retry that has nothing to start, each thrown as 400 CONFIG_INVALID before a round is admitted or a step started: the step is already running again, there is nothing to retry,
+ * the task waits at its limit or for spend, the task is closed, the workspace is not ready. An older Code words some of them differently: those stay unconfirmed, as before.
+ */
+export const RETRY_REFUSAL_WORDS: readonly string[] = [
+  "There is nothing to retry: the task is not blocked at a step Rovara can run again.",
+  "This step is already running again. Nothing more to do: it shows its progress on the task page.",
+  "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.",
+  "This task is waiting for more spend to be approved. Sending it on cannot skip that approval.",
+  "This task is closed. Start a new one.",
+  "The workspace is not ready yet. Try again in a moment.",
+];
+
 async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; total: number }> {
   const me = context.session.access.developerId;
   const sessions = (await context.work.startedBy(me)).slice(0, HOME_SESSIONS_READ);
@@ -402,7 +415,7 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
       // Rovara-cloud#15: stopped at review, which only its owner can move on. Shown as a stop, with Code's reason and, when Code would take it, Retry reviews.
       const blocked = blockedReview(task)!;
       card("failure", blocked.reason, [...(blocked.retry === undefined ? [] : [{ label: "Retry reviews", action: "retry" as const, href: `${origin}/v1/app/sessions/${record.sessionId}/retry`, method: "POST" as const }]), open]);
-    } else if (status === "failed") {
+    } else if (status === "failed" || endedRunBlocked(task)) {
       card("failure", `The work in ${task.project} stopped before it finished.`, [open]);
     } else {
       const pullRequest = (task.pullRequests ?? []).find((entry) => entry.state === "open" && typeof entry.url === "string" && /^https:\/\//u.test(entry.url));
@@ -438,7 +451,7 @@ async function liveWall(context: RouteContext, filter: string, project: string |
     }
   });
   const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
-    .filter(({ task }) => filter === "needs_me" ? sessionStatus(task) === "needs_person" : filter === "failed" ? sessionStatus(task) === "failed" : true);
+    .filter(({ task }) => filter === "needs_me" ? ["needs_person", "paused"].includes(sessionStatus(task)) : filter === "failed" ? sessionStatus(task) === "failed" : true);
   const tiles = await mapLimit(open, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)));
   return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
 }
@@ -896,6 +909,7 @@ export const ROUTES: Route[] = [
         // Proven pre-dispatch refusals only. Code next 271a60202 developer-tasks.ts:
         // 1984-1993, 2168-2173, 2464-2472; errors.ts maps CONFIG_INVALID to 400.
         // Generic 403/404 can come from the post-apply authorization read (2206).
+        const outcome = (result: string, status?: number) => { context.log?.({ event: "cloud.retry_action", sessionId: found.record.sessionId, stage: found.task.workflow?.stage, result, ...(status === undefined ? {} : { status }) }); };
         const { task } = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(found.record.taskId)}/workflow/retry`, {
           method: "POST", headers: TASK_VIEW,
           body: { requestId, expectedRevision: shown.expectedRevision, instructions: "Retry the blocked workflow step." },
@@ -906,14 +920,18 @@ export const ROUTES: Route[] = [
             [400, "CONFIG_INVALID", "choose checks that are approved for this project"],
             [400, "CONFIG_INVALID", "this action can retry blocked planning or coding, or run selected checks for blocked verification or a change ready to publish"],
             [400, "CONFIG_INVALID", "the approved ordered work plan is retained, but this broker is not enabled to retry it"],
+            // Code's own refusals of a press that has nothing to start (retry.ts, parity-task-actions.ts, owner-round.ts): said before any round is admitted or step started, in fixed sentences. They pass through so the page says them (G1206-284).
+            ...RETRY_REFUSAL_WORDS.map(words => [400, "CONFIG_INVALID", words] as const),
             // NOT final (no 409 IDEMPOTENCY_CONFLICT sentence at all): "this retry is out of date; refresh the task and try again" is thrown pre-write (parity-task-actions.ts:76, 84) but ALSO via started(...) AFTER admitRound + startImplementation/startPublication (:78, :95), i.e. after a PAID round is admitted; "the verification retry is stale; ..." is also thrown AFTER commit (:88). Both stay unknown (DEC 254zzz285 lock + Check).
           ];
           if (failure instanceof CodeError) {
             const error = (failure.body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
-            if (final.some(([status, code, words]) => failure.status === status && error?.code === code && typeof error.message === "string" && error.message.trim() !== "" && (words === undefined || error.message === words))) throw failure;
+            if (final.some(([status, code, words]) => failure.status === status && error?.code === code && typeof error.message === "string" && error.message.trim() !== "" && (words === undefined || error.message === words))) { outcome("refused", failure.status);throw failure; }
           }
+          outcome("unconfirmed", failure instanceof CodeError ? failure.status : undefined);
           throw new CodeError(502, { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara didn't confirm this retry. Check the task before retrying again." } });
         });
+        outcome("accepted");
         return ok({ session: await viewOf(context, found.record, task, await peopleOf(context, found.record)) });
       }
       if (!Number.isSafeInteger(shown.expectedRevision) || (shown.expectedRevision as number) < 0 || typeof shown.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(shown.candidateDigest)) return badRequest("The displayed revision and candidate digest are required.");

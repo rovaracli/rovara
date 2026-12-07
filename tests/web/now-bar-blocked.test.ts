@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+// W-STOP (G1206-281, 269, 270): the Now bar's card for a blocked task says why it stopped and what to do, from Code's stop record (its goldens, copied from the Code lane), and never only "Needs a person.".
+// A task paused at its limit is not failed: no "Try again" beside "Keep going". Dollar figures are not shown to a reader who cannot see money.
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { SESSION_POLL_MS, SessionStreamScreen, workflowIsOpen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
+import { NO_REASON_WORDS, STOP_KINDS, stopRecordOf } from "../../packages/ui/src/screens/session/stop-record.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { fakeHost } from "./support/fake-host.js";
+import { meFixture } from "./support/fixtures.js";
+import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
+import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+const DIR = join(process.cwd(), "tests/fixtures/code-goldens/blocked-record");
+const goldens = Object.fromEntries(readdirSync(DIR).filter(name => name.endsWith(".json")).map(name => [name.replace(/\.json$/u, ""), JSON.parse(readFileSync(join(DIR, name), "utf8")) as Record<string, unknown>]));
+
+type Session = ReturnType<typeof workspaceFixture>;
+function mount(first: Session) {
+ let live = first;
+ const f = fakeHost(async r => {
+  if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
+  if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
+  if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+  if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
+  return { status: 200, body: { session: live } };
+ });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
+ return { ...f, query, set(next: Session) { live = next; }, close() { ui.unmount();router.dispose();query.clear(); } };
+}
+const blockedSession = (blocked: Record<string, unknown> | undefined, extra: { status?: string; stage?: string; stop?: { limit: string }; actions?: string[]; taskStatus?: string; sessionStatus?: string } = {}) =>
+ workspaceFixture({ status: (extra.sessionStatus ?? "needs_person") as never, you: { ...workspaceFixture().you, actions: (extra.actions ?? ["retry", "close"]) as never } }, {
+  status: extra.taskStatus ?? "RUNNING", ...(blocked === undefined ? {} : { blocked }),
+  workflow: { ...workspaceWorkflow(), state: "BLOCKED", stage: extra.stage ?? "PLAN", revision: 16, blockReason: "the plan was not usable", ...(extra.stop === undefined ? {} : { stop: extra.stop }) },
+ });
+
+it("Code's goldens cover every kind of stop this build knows", () => {
+ expect(Object.keys(goldens).sort()).toEqual([...STOP_KINDS].filter(kind => kind !== "check_disputed").sort());
+});
+
+for (const [kind, golden] of Object.entries(goldens)) it(`the card for a ${kind} stop shows Code's reason and next step, never only the status word`, async () => {
+ const f = mount(blockedSession(golden, { stage: kind === "review_block" ? "REVIEW" : kind === "checks_failed" ? "VERIFY" : "PLAN", ...(kind === "paused_at_limit" ? { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] } : {}) }));
+ const bar = await screen.findByTestId("now-blocked");
+ expect(within(bar).getByTestId("now-blocked-reason").textContent).toBe(golden["reason"]);
+ expect(within(bar).getByTestId("now-blocked-next").textContent).toBe(golden["next"]);
+ expect(screen.getByTestId("session-dock").textContent).not.toMatch(/^Needs a person\.?$/u);
+ if (kind === "plan_format") expect(within(screen.getByTestId("now-blocked-actions")).getAllByRole("button")[0]!.textContent).toBe("Retry planning");
+ f.close();
+});
+
+it("every kind reads to a non-empty reason, whatever Code sent (a record with no reason falls back to the workflow's own words, then to a plain sentence)", () => {
+ for (const kind of STOP_KINDS) {
+  const task = { status: "RUNNING", workflow: { state: "BLOCKED", stage: "PLAN" }, blocked: { kind } };
+  expect(stopRecordOf(task)!.reason).toBe(kind === "paused_at_limit" ? "This task is paused at its limit." : NO_REASON_WORDS);
+  expect(stopRecordOf({ ...task, workflow: { ...task.workflow, blockReason: "the build step ran out of time" } })!.reason).toBe("The build step ran out of time.");
+ }
+ expect(stopRecordOf({ status: "RUNNING", workflow: { state: "BLOCKED" }, blocked: { reason: "   " } })!.reason).toBe(NO_REASON_WORDS);
+ expect(stopRecordOf({ status: "CLOSED", workflow: { state: "BLOCKED" } })).toBeUndefined();
+ expect(stopRecordOf({ status: "RUNNING", workflow: { state: "RUNNING" } })).toBeUndefined();
+});
+
+it("an older Code with no kind, primary or detail still reads: reason, next and moves as sent", () => {
+ const stop = stopRecordOf({ status: "RUNNING", workflow: { state: "BLOCKED" }, blocked: { reason: "The check \"npm test\" failed.", next: "Retry this step.", actions: ["step.retry"], failedCheck: { name: "npm test", output: "1 failing" } } })!;
+ expect(stop).toMatchObject({ kind: undefined, reason: "The check \"npm test\" failed.", actions: ["step.retry"], detail: [{ label: "npm test", output: "1 failing" }], paused: false });
+ expect(stopRecordOf({ status: "RUNNING", workflow: { state: "BLOCKED" }, blocked: { reason: "x", kind: "a_kind_from_the_future", primary: 3, detail: "no", keepGoing: [] } })).toMatchObject({ kind: undefined, actions: [], detail: [] });
+});
+
+it("a blocked task with no `blocked` from Code shows the workflow's own block reason on the card", async () => {
+ const f = mount(blockedSession(undefined));
+ expect((await screen.findByTestId("now-blocked-reason")).textContent).toBe("The plan was not usable.");
+ f.close();
+});
+
+it("the card's Retry button is the page's own Retry, primary first, and Close follows", async () => {
+ const f = mount(blockedSession(goldens["plan_format"]));
+ const actions = await screen.findByTestId("now-blocked-actions");
+ await waitFor(() => expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["Retry planning", "Close task"]));
+ expect(within(actions).getAllByRole("button")[0]!.className).toContain("rv-button-primary");
+ f.close();
+});
+
+it("a task paused at its limit says so, offers Keep going's card and no Try again, even when its last run failed", async () => {
+ const f = mount(blockedSession(goldens["paused_at_limit"], { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
+ const bar = await screen.findByTestId("now-blocked");
+ expect(bar.textContent).toContain("Paused at its limit");
+ expect(within(bar).getByTestId("now-blocked-answerer").textContent).toBe("Who can answer: the task owner.");
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("This task is paused");
+ expect(notice.textContent).not.toContain("This task failed");
+ expect(screen.queryByRole("button", { name: /try again|retry/i })).toBeNull();
+ f.close();
+});
+
+it("a company-level Keep going answer is explained without a figure", async () => {
+ const f = mount(blockedSession({ ...goldens["paused_at_limit"], keepGoing: { answerer: "company_admin", cardId: "approve_spend:x" } }, { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
+ expect((await screen.findByTestId("now-blocked-answerer")).textContent).toBe("Who can answer: a company owner or admin, because this would go past your company's maximum for one task.");
+ f.close();
+});
+
+it("a task that failed under a blocked workflow reads as blocked, not 'This task failed'", async () => {
+ const f = mount(blockedSession(goldens["step_failed"], { sessionStatus: "needs_person", taskStatus: "FAILED", stage: "PLAN" }));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).not.toContain("This task failed");
+ expect(notice.textContent).toContain("This task is blocked");
+ f.close();
+});
+
+it("the page keeps asking for a blocked task whose last run failed (polling follows the workflow being open, not the status word)", async () => {
+ const delays: number[] = [], real = globalThis.setInterval;
+ vi.spyOn(globalThis, "setInterval").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => { if (typeof ms === "number") delays.push(ms);return (real as unknown as (...args: unknown[]) => unknown)(fn, ms, ...rest); }) as typeof setInterval);
+ const f = mount(blockedSession(goldens["step_failed"], { sessionStatus: "failed", taskStatus: "FAILED" }));
+ try {
+  await screen.findByTestId("now-blocked");
+  await vi.waitFor(() => expect(delays).toContain(SESSION_POLL_MS));
+ } finally { f.close();vi.restoreAllMocks(); }
+});
+it("a closed task is not 'open': its workflow state does not keep the page asking", () => {
+ expect(workflowIsOpen({ status: "FAILED", workflow: { state: "BLOCKED" } })).toBe(true);
+ expect(workflowIsOpen({ status: "CLOSED", workflow: { state: "BLOCKED" } })).toBe(false);
+ expect(workflowIsOpen({ status: "SUCCEEDED", workflow: { state: "COMPLETE" } })).toBe(false);
+ expect(workflowIsOpen(undefined)).toBe(false);
+});

@@ -419,6 +419,15 @@ const ownerOrAnswer = (path: string): boolean => SESSION_ACTION.test(path) || AN
 const documented = (path: string): boolean => ownerOrAnswer(path) || DOCUMENT_ACTION.test(path);
 // These exact sentences belong to Cloud's validation BEFORE its Code call. The
 // same status/code with any other words can be Code's post-commit projection.
+/** Code's fixed refusals of a Retry that has nothing to start (400 CONFIG_INVALID, said before a step is started); Cloud's retry route passes them through, and the page says them. A test keeps this list equal to the route's. */
+export const RETRY_REFUSAL_WORDS: readonly string[] = [
+ "There is nothing to retry: the task is not blocked at a step Rovara can run again.",
+ "This step is already running again. Nothing more to do: it shows its progress on the task page.",
+ "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.",
+ "This task is waiting for more spend to be approved. Sending it on cannot skip that approval.",
+ "This task is closed. Start a new one.",
+ "The workspace is not ready yet. Try again in a moment.",
+];
 const cloudValidation = (path: string, words: string): boolean => {
  if (words === "requestId must be a UUID.") return ownerOrAnswer(path);
  // Code's workflow/retry uses 400 CONFIG_INVALID for these pre-dispatch refusals.
@@ -428,6 +437,7 @@ const cloudValidation = (path: string, words: string): boolean => {
   "choose checks that are approved for this project",
   "this action can retry blocked planning or coding, or run selected checks for blocked verification or a change ready to publish",
   "the approved ordered work plan is retained, but this broker is not enabled to retry it",
+  ...RETRY_REFUSAL_WORDS,
  ].includes(words)) return true;
  // Existing Cloud validation, before either findings route calls Code.
  if (PAID_OWNER_ROUND.test(path) && ["The displayed revision and candidate digest are required.", "This page is out of date. Reload to continue."].includes(words)) return true;

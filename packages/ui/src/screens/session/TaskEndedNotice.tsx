@@ -47,7 +47,9 @@ export function taskEnding(sessionStatus: string | undefined, task: EndingFacts 
  if (task !== undefined && (task.workflow?.state === "COMPLETE" || task.status === "SUCCEEDED" || task.status === "CLOSED")) return undefined;
  const reason = task?.workflow?.blockReason?.trim() || undefined, found = failedChecksOf(task), checks = found.length === 0 ? {} : { checks: found };
  const blocked = task?.workflow?.state === "BLOCKED" && task.blocked?.reason !== undefined && task.blocked.reason.trim() !== "" ? { blocked: task.blocked } : {};
- if (sessionStatus === "failed" || (task?.status === "FAILED" && task.advisoryPlanFailure === undefined)) return { kind: "failed", reason, ...checks };
+ // A task whose workflow is open and BLOCKED is waiting for a person, not failed: its last run ended FAILED (a limit stop does), the workflow did not end. It reads as stopped, with Code's words.
+ const waitsForPerson = task?.workflow?.state === "BLOCKED";
+ if (!waitsForPerson && (sessionStatus === "failed" || (task?.status === "FAILED" && task.advisoryPlanFailure === undefined))) return { kind: "failed", reason, ...checks };
  if (sessionStatus === "stopped" || sessionStatus === "cancelled" || task?.status === "INTERRUPTED" || task?.status === "CANCELLED" || task?.workflow?.state === "BLOCKED") return { kind: "stopped", reason, ...checks, ...blocked };
  return undefined;
 }
@@ -136,7 +138,8 @@ function BlockedNotice({ blocked, actions, decision }: { blocked: BlockedWhy; ac
  const retry = useTaskRetryEntry(), close = useTaskCloseEntry();
  const action = blockedAction(blocked, actions, retry !== undefined, close !== undefined);
  const output = blocked.failedCheck?.output;
- return <Alert color="orange" role="status" title="This task is blocked" data-testid="task-ended-notice" my="xs">
+ const paused = blocked.actions?.includes("keep_going") === true;
+ return <Alert color="orange" role="status" title={paused ? "This task is paused" : "This task is blocked"} data-testid="task-ended-notice" my="xs">
   <Text size="sm" data-testid="task-blocked-reason"><VisibleText text={blocked.reason ?? ""} /></Text>
   {blocked.next !== undefined && <Text size="sm" mt={4} data-testid="task-blocked-next"><VisibleText text={blocked.next} /></Text>}
   {isReviewBlock(blocked) && <ReviewBlockDetails blocked={blocked} decided={decision !== undefined} />}

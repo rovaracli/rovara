@@ -254,6 +254,14 @@ export const DeveloperTaskViewSchema = z.object({
     }).passthrough()).max(5).optional().catch(undefined),
     moreFindings: z.number().int().min(1).max(100).optional().catch(undefined),
     acceptBy: z.string().max(300).optional().catch(undefined),
+    /**
+     * Code API 1.40 (one stop record for every kind of stop; all optional, read tolerantly, absent from an older Code): `kind` (`plan_format`, `checks_failed`, `paused_at_limit`, ... a string, so a kind a newer Code adds still reads),
+     * `primary` (the id in `actions` to show as the main button), `detail` (the failed checks, each with the last lines of its output) and, for a task paused at its limit, `keepGoing` (who answers, and the card that carries the question: no dollar figure).
+     */
+    kind: z.string().max(40).optional().catch(undefined),
+    primary: z.string().max(40).optional().catch(undefined),
+    detail: z.array(z.object({ label: z.string().max(200).optional(), output: z.string().max(2_000).optional() }).passthrough()).max(8).optional().catch(undefined),
+    keepGoing: z.object({ answerer: z.string().max(40).optional(), cardId: z.string().max(200).optional() }).passthrough().optional().catch(undefined),
   }).optional().catch(undefined),
   /** Plan 6, Task 12 (version 2 only, like `verificationReport`): the review round whose problems are being fixed, with the sentence the thread says. */
   reviewRound: z.object({ round: z.number().int().min(1).max(100), max: z.number().int().min(1).max(5), message: z.string().min(1).max(200) }).strict().optional(),
