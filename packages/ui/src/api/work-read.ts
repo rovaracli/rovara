@@ -286,6 +286,8 @@ export function stepOf(task: ReadTask): Step {
  return task.status === "SUCCEEDED" ? "proof" : "build";
 }
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
+/** What the row says for a task that is starting and not queued: its machine is booting or preparing. */
+export const STARTING_ROW_WORDS = "Getting ready";
 /** What a merge card's row says. The list does not read whether the pull request still waits on another person's approval (the task page does), so it says what is true either way: the pull request is open (G1204-64). */
 const MERGE_NEED = "Pull request open";
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
@@ -326,7 +328,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
  // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
  if (task.queueLine !== undefined && task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
- if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: "In the queue" };
+ // STARTING with no queue line is not a wait in line: the machine is booting or preparing the workspace. "In the queue" is only said with the served queue line above.
+ if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: STARTING_ROW_WORDS };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
 /**

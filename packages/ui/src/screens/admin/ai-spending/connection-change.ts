@@ -7,6 +7,8 @@ import { isCsrfFailure, postWithTimeout } from "../../../safe-action.js";
 import { useAdminContext, type AdminContext } from "../admin-context.js";
 
 export const CONNECTION_UNKNOWN = "Rovara didn't confirm this yet. Check the connection before making another change.";
+/** The company access check is running (the page keeps the dialog open meanwhile): nothing is sent until it ends. */
+export const CONNECTION_CHECKING_SEND = "Nothing was sent. Rovara is checking your company access. Try again in a moment.";
 /** Said when a send is attempted while a change waits for confirmation. Never a silent refusal. */
 export const CONNECTION_HELD_SEND = "Nothing was sent. An earlier change hasn't been confirmed yet. Check the connection first.";
 /** The pause line in each card of a held company AI change, before Check. (CONNECTION_UNKNOWN stays Bedrock's own words.) */
@@ -40,9 +42,13 @@ export function isConnectionRefusal(error: unknown, path: string): error is ApiE
 export type ConnectionHold = { requestId: string; expectedRevision: number; startedAt: number };
 
 // Bedrock and credential forms use the same live company/person/admin check, never a cached identity.
+/** How long a read waits before its one retry after a 429: the throttle in front of Rovara refills within a second or two, so a burst of reads (loading the dialog, pressing save) does not fail the save. */
+export const CONNECTION_READ_RETRY_MS = 1_200;
+export const pauseBeforeRetry = (): Promise<void> => new Promise<void>(resolve => { setTimeout(resolve, CONNECTION_READ_RETRY_MS); });
 export async function connectionIdentity(host: AppHost, context: Pick<AdminContext, "orgId" | "developerId">): Promise<void> {
  try {
-  const response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" });
+  let response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" });
+  if (response.status === 429) { await pauseBeforeRetry(); response = await host.transport.request({ method: "GET", path: "/v1/app/me", retry: "never" }); }
   if (response.status !== 200) throw apiError(response.status, response.body, host.origin);
   const me = AppMeResponseReaderSchema.parse(response.body);
   if (me.org.orgId !== context.orgId || me.developer.id !== context.developerId || !["owner", "admin"].includes(me.developer.orgRole)) throw new Error(ACCESS_CHANGED);
@@ -84,6 +90,7 @@ export function useConnectionChange<T>({ path, readPath, reader, revision, revis
  }, [key]);
  async function send(method: "PUT" | "DELETE", body: Record<string, unknown>, done: string): Promise<boolean> {
   if (running.current) return false;
+  if (context.checking) { setNotice({ ok: false, text: CONNECTION_CHECKING_SEND }); return false; }
   if (held) { setNotice({ ok: false, text: CONNECTION_HELD_SEND }); return false; }
   running.current = true; setBusy(true); setNotice(undefined);
   let persisted = false;

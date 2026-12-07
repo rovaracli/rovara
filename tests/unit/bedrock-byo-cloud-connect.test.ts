@@ -261,7 +261,8 @@ describe("Cloud: your own Bedrock settings", () => {
     w.advance(10_000);
     const early = await w.call(ada, "POST", "/org/bedrock/check", write(1));
     expect(early.status).toBe(429);
-    expect(early.body.error).toEqual({ code: "RATE_LIMITED", message: "Bedrock was checked a moment ago. Wait about 30 seconds, then check again." });
+    // Says it plainly and gives the time left (the save, 10 seconds ago, was the last check that reached AWS).
+    expect(early.body.error).toEqual({ code: "RATE_LIMITED", message: "Checked too often; wait a minute. You can check again in 20 seconds.", reason: "check_too_often" });
     expect(k.probes).toHaveLength(2);
     w.advance(20_000);
     expect((await w.call(ada, "POST", "/org/bedrock/check", write(1))).status).toBe(200);
@@ -270,6 +271,31 @@ describe("Cloud: your own Bedrock settings", () => {
     expect((await w.call(ada, "POST", "/org/bedrock/check", write(2))).status).toBe(429);
     expect((await w.call(bea, "POST", "/org/bedrock/check", write(1))).status).toBe(200);
     expect(k.probes.map((p) => p.cid)).toEqual([A, B, A, B]);
+  });
+
+  it("a plain read of the saved connection never asks AWS and never uses up the Check again window", async () => {
+    const { k, w } = bedrockWorld();
+    const ada = await w.signIn("ada", 30);
+    await w.call(ada, "PUT", "/org/bedrock", write(0, FORM(A)));
+    const probesAfterSave = k.probes.length;
+    // Loading the dialog, the re-read before a save and a page refresh: many reads, in the middle of the window and after it.
+    for (let i = 0; i < 8; i++) { expect((await w.call(ada, "GET", "/org/bedrock")).status).toBe(200); w.advance(1_000); }
+    expect(k.probes).toHaveLength(probesAfterSave);
+    // The window is measured from the last check that reached AWS (the save, 8 seconds ago), not from the reads.
+    const early = await w.call(ada, "POST", "/org/bedrock/check", write(1));
+    expect(early.status).toBe(429);
+    expect((early.body.error as { message: string }).message).toBe("Checked too often; wait a minute. You can check again in 22 seconds.");
+    w.advance(22_000);
+    // Reads straight before the check do not spend it: the first check after the window goes through.
+    for (let i = 0; i < 5; i++) expect((await w.call(ada, "GET", "/org/bedrock")).status).toBe(200);
+    expect((await w.call(ada, "POST", "/org/bedrock/check", write(1))).status).toBe(200);
+    expect(k.probes).toHaveLength(probesAfterSave + 1);
+    // Reads after a check do not move the window either: it ends 30 seconds after the check.
+    w.advance(10_000);
+    expect((await w.call(ada, "GET", "/org/bedrock")).status).toBe(200);
+    w.advance(20_000);
+    expect((await w.call(ada, "POST", "/org/bedrock/check", write(2))).status).toBe(200);
+    expect(k.probes).toHaveLength(probesAfterSave + 2);
   });
 
   it("a refused Check again (stale revision, no connection) does not spend the 30 seconds, and writes no audit row", async () => {

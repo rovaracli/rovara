@@ -69,8 +69,9 @@ export const BEDROCK_WORDS = Object.freeze({
   refused: refusal(400, "CONFIG_INVALID", "AWS refused Rovara for this role. Check the role ARN, and that the role was created with the setup command, then test again.", "aws_refused"),
   inUse: refusal(409, "CONFLICT", "This AWS role is already connected to another Rovara company. Create a role for this company with the setup command.", "role_in_use"),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The Bedrock connection is unavailable right now. Nothing was saved. Try again."),
-  tooSoon: refusal(429, "RATE_LIMITED", "Bedrock was checked a moment ago. Wait about 30 seconds, then check again."),
 });
+/** Check again was asked too soon after the last check that reached AWS: says so, and when the next one may run (the seconds left, 1 to 30). Only the AWS-calling routes answer this; a plain read never does. */
+export const checkedTooOften = (secondsLeft: number): RouteAnswer => refusal(429, "RATE_LIMITED", `Checked too often; wait a minute. You can check again in ${String(Math.min(Math.max(Math.ceil(secondsLeft), 1), BEDROCK_CHECK_GAP_MS / 1_000))} seconds.`, "check_too_often");
 /** The store's codes in this page's words (the project routes use them too). */
 export const BEDROCK_ANSWERS: Partial<Record<ProductAiErrorCode | "aws_too_open" | "aws_refused" | "role_in_use", RouteAnswer>> = {
   invalid: BEDROCK_WORDS.invalid, stale: BEDROCK_WORDS.stale, not_found: BEDROCK_WORDS.notFound, in_recovery: BEDROCK_WORDS.inRecovery, forbidden: BEDROCK_WORDS.forbidden, unavailable: BEDROCK_WORDS.unavailable,
@@ -147,6 +148,11 @@ export function connectionKey(roleArn: string, choice: BedrockChoice): string {
 }
 export const BEDROCK_ROLE_ARN = ROLE_ARN;
 
+/**
+ * A plain read of the saved connection. It reads the company document only: it never asks AWS or the gateway's Bedrock test, and it never touches
+ * the "Check again" window (`lastTry`) or the saved `checkedAt`, so loading the dialog, re-reading before a save, or a page refresh cannot use up a check.
+ * Only POST /org/bedrock/check (and the save's own connection test) reach AWS.
+ */
 async function readBedrock(context: RouteContext): Promise<RouteAnswer> {
   const who = await admin(context);
   if ("status" in who) return who;
@@ -222,7 +228,7 @@ async function checkBedrock(context: RouteContext): Promise<RouteAnswer> {
   const at = context.now().getTime();
   const tries = lastTry.get(backend.store) ?? new Map<string, number>(); lastTry.set(backend.store, tries);
   const last = Math.max(source.bedrock!.checkedAt, tries.get(who.companyId) ?? 0);
-  if (at - last < BEDROCK_CHECK_GAP_MS) return BEDROCK_WORDS.tooSoon;
+  if (at - last < BEDROCK_CHECK_GAP_MS) return checkedTooOften((BEDROCK_CHECK_GAP_MS - (at - last)) / 1_000);
   while (tries.size >= MAX_TRACKED_COMPANIES) { const oldest = tries.keys().next(); if (oldest.done === true) break; tries.delete(oldest.value); }
   const before = tries.get(who.companyId);
   tries.set(who.companyId, at);

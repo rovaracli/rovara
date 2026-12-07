@@ -35,6 +35,7 @@ import { clockTime } from "../session/task-time.js";
 import { useRegisterTaskStopSlot, useTaskChip } from "../session/task-slots.js";
 import { APPROVAL_WAIT_WORDS } from "../session/merge-facts.js";
 import { useTaskPagePolicy } from "../session/task-page-policy.js";
+import { DocumentReadyNote, documentDecisionKind } from "./DocumentReadyNote.js";
 import { HeldState } from "../../design/HeldState.js";
 import { PlanChangeRail, type PlanChangeFrameFacts } from "../session/PlanChangeFrame.js";
 import { taskWords } from "../../text/task-words.js";
@@ -92,9 +93,11 @@ export const PLAN_UNREADABLE_WORDS = "The plan was written, but Rovara couldn't 
  * is not (the engine sends a task back to PLAN with a plan written), so there only the exact served "no plan yet" 404 (`planNotWritten`) counts.
  */
 export function planNotExpectedYet(task: ReadTask, decision: ReadDecision | undefined): boolean {
- if (decision !== undefined && ["approve_plan", "approve_requirements", "approve_design"].includes(decision.card.kind)) return false;
+ // Only a plan decision proves a plan exists. The requirements and the design are approved before the plan is written, so a plan read there says nothing about them.
+ if (decision?.card.kind === "approve_plan") return false;
  const written = task.workflow?.planWritten;
  if (written !== undefined) return !written;
+ if (documentDecisionKind(decision?.card.kind) !== undefined) return true;
  if (task.pullRequests.length > 0 || task.workflow?.outcome !== undefined) return false;
  const stage = task.workflow?.stage;
  return stage === "UNDERSTAND" || (stage === undefined && task.status === "STARTING");
@@ -199,7 +202,10 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
  const proof = useTaskProof(row.id), events = useTaskEvents(row.id), comments = useTaskComments(row.id), actionsFor = useDecisionActions();
  const currentPlan = plan.isError ? undefined : plan.data, keptPlan = compact ? servedReadState(plan).data : undefined;
  const decision: ReadDecision | undefined = readOnly ? undefined : row.decision;
- const decisionNeedsPlan = decision !== undefined && ["approve_plan", "approve_requirements", "approve_design"].includes(decision.card.kind);
+ // Only the plan decision waits on the plan read: the requirements and design cards are decided on their own documents, so a missing or unreadable plan never hides them.
+ const decisionNeedsPlan = decision !== undefined && decision.card.kind === "approve_plan";
+ const documentDecision = documentDecisionKind(decision?.card.kind);
+ const documentNote = documentDecision === undefined ? null : <DocumentReadyNote kind={documentDecision} sessionId={row.task.sessionId ?? row.id} />;
  const actions: DecisionCardActions | undefined = decision === undefined ? undefined : (() => {
   const base = actionsFor(decision);
   return {
@@ -295,7 +301,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
  const sections = <StepRail task={row.task} rows={row.step === "merged" || row.task.workflow?.state === "COMPLETE" ? stepRowList : undefined} failed={failedSections(row.task, proof.data?.items)} step={row.step} tone={row.tone} selected={stage} onSelect={step => setShown(stageOf(step))} />;
  const runningHeld = row.task.status === "RUNNING" || run !== undefined ? <TaskHeldStatesView page="running" label="Latest activity" onCheck={() => { void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["session"] }); }} /> : null;
  const rail = progress === null ? <>{sections}{runningHeld}</> : <>{progress}<details><summary>Browse task sections</summary>{sections}</details></>;
- if (compact) return <><TaskActionNotice key={answerAction.pendingKey} pending={answerAction.unconfirmed} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />{decision !== undefined && decisionPart}{stage === "spec" && stageBody()}<LessonsUsedCard project={row.project} taskId={row.id} /></>;
+ if (compact) return <><TaskActionNotice key={answerAction.pendingKey} pending={answerAction.unconfirmed} recovery={answerAction.recovery} taskHref={"/app/sessions/" + encodeURIComponent(row.task.sessionId ?? row.id)} check={() => plan.refetch()} />{decision !== undefined && decisionPart}{documentNote ?? (stage === "spec" && stageBody())}<LessonsUsedCard project={row.project} taskId={row.id} /></>;
  if (wide) {
   // A list group is not a workflow observation. Never infer progress from it.
   const hasDecision = decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan);
@@ -370,7 +376,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   </header>
   <div className="rv-pane-grid">
    {decisionPart}
-   <div className="rv-pane-main">{stageBody()}</div>
+   <div className="rv-pane-main">{stage === "spec" && documentNote !== null ? documentNote : stageBody()}</div>
    {side}
   </div>
  </article>;

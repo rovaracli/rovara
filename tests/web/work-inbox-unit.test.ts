@@ -174,7 +174,9 @@ it("Work Running includes only served running work; All keeps queued and unread 
   fireEvent.click(screen.getByRole("button", { name: /^All/u }));
   const queued = document.querySelector<HTMLButtonElement>(`button[data-task-id="${queuedId}"]`)!;
   const unread = document.querySelector<HTMLButtonElement>(`button[data-task-id="${unreadId}"]`)!;
-  expect(queued.textContent).toContain("In the queue");
+  // Starting without a queue line is a machine getting ready, not a wait in line.
+  expect(queued.textContent).toContain("Getting ready");
+  expect(queued.textContent).not.toContain("In the queue");
   expect(unread.textContent).toContain("Open it to see its step");
   fireEvent.click(unread);
   expect((await screen.findByTestId("decision-quiet")).textContent).toContain("can't tell yet which step");
