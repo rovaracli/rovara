@@ -20,7 +20,7 @@ import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { agentAllows } from "../agents/agent-access.js";
 import { AnswerView } from "../answers/AnswerView.js";
-import { A, namesAChange } from "../answers/answer-text.js";
+import { A } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
 import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startUpTo } from "../project/StartEstimateComparison.js";
@@ -101,7 +101,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // The task was accepted into the person's line (every open-task place is taken): its place, kept until Cancel or until the page changes.
  const [queued, setQueued] = useState<{ sessionId: string | undefined; position: number; aheadOf: string[] }>();
  const [pending, setPending] = useState<{ project: string; result: Exclude<SendResult<unknown>, { kind: "done" }> }>();
- const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
+ const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick | undefined; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  const [recheck, setRecheck] = useState(0), [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
  const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
  // What the box is doing for the person while Start waits (the button shows only a spinner), and the text whose cost estimate is still being worked out.
@@ -236,8 +236,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    if (suggestion.kind === "small_talk") setSaid(START_SMALL_TALK_WORDS[suggestion.smallTalk === "greeting" || suggestion.smallTalk === "thanks" || suggestion.smallTalk === "help" || suggestion.smallTalk === "ack" ? suggestion.smallTalk : "help"]);
    // No classifier is set up here: the box does what it always did.
    else if (suggestion.classifier === "unavailable") next = "legacy";
-   // The classifier is Code's (this box only shows its answer): when it fails and the words name a file or a change, "Make the change" is the suggested choice, never "Just answer".
-   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: namesAChange(text) ? "quick" : "answer", why: "failed" });
+   // The check could not run (the classifier is Code's; this box only shows its answer): nothing is suggested, because no path was worked out. Just answer, Quick and Full are equal choices (INTAKE-WORDING-1207).
+   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: undefined, why: "failed" });
    else if (suggestion.pick === "quick") { setSuggested("quick");next = "start-quick"; }
    else if (suggestion.pick === "full") { setSuggested("full");setOffer({ text: text.trim(), pick: "full", why: "large" }); }
    // A question is answered beside the box as it is typed (a side hint); Start itself always starts the task, Quick unless the person picked Full (G1205-245).
@@ -248,7 +248,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    if (failure instanceof ApiError && failure.code === "NOT_ON_CODE_YET") next = "legacy";
    else {
     if (failure instanceof ApiError && failure.status === 429) setError(fixedAnswerWords(failure, A.FAILED));
-    setOffer({ text: text.trim(), pick: "answer", why: "failed" });
+    setOffer({ text: text.trim(), pick: undefined, why: "failed" });
    }
   } finally { sending.current = false;setBusy(false);setSuggesting(false); }
   if (next === "legacy") void start();
@@ -256,7 +256,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }
  const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
  const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
- const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: offer?.why === "failed" && offer.pick === "quick" ? A.CHOICE_MAKE_CHANGE : A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
+ const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
 
  const noProject = page && projects.isSuccess && projectOptions.length === 0;
  const projectError = project !== undefined && overview.isError;
@@ -337,10 +337,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
   {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
    <Stack gap="sm">
-    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : offer.pick === "quick" ? A.CARD_FAILED_CHANGE : A.CARD_FAILED} /></Text>
-    <Group gap="xs">{choices.map(pick => <Button key={pick} variant={pick === offer.pick ? "filled" : "default"}
+    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></Text>
+    <Group gap="xs">{choices.map(pick => <Button key={pick} variant={offer.pick !== undefined && pick === offer.pick ? "filled" : "default"}
      data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>
-     {choiceWords[pick]}{pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}
+     {choiceWords[pick]}{offer.pick !== undefined && pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}
     </Button>)}</Group>
    </Stack>
   </Paper>}

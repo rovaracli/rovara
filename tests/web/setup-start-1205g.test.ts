@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// Batch 1205G: the small pure rules behind the setup and start gaps: when words name a change (gap 11), where the repo picker's note points (gap 14), what counts as Answered (item A), and the sidebar and project reads that no
+// Batch 1205G: the small pure rules behind the setup and start gaps: where the repo picker's note points (gap 14), what counts as Answered (item A), and the sidebar and project reads that no
 // longer flicker or go empty (gaps 20 and 21).
 import { describe, expect, it } from "vitest";
-import { namesAChange } from "../../packages/ui/src/screens/answers/answer-text.js";
 import { installationSettingsUrl } from "../../packages/ui/src/screens/onboarding/steps/MissingRepoNote.js";
 import { isAnswered } from "../../packages/ui/src/screens/session/AnsweredSection.js";
 import { wikiOffered } from "../../packages/ui/src/api/wiki.js";
@@ -10,16 +9,6 @@ import { skillsOffered } from "../../packages/ui/src/api/skills.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { setupIsLate } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
 
-describe("words that name a change", () => {
-  it("says yes for a file or an action and no for a question", () => {
-    expect(namesAChange("Update README.md to mention the new flag")).toBe(true);
-    expect(namesAChange("Fix the login redirect")).toBe(true);
-    expect(namesAChange("src/app/main.ts has a typo")).toBe(true);
-    expect(namesAChange("Why does the build fail?")).toBe(false);
-    expect(namesAChange("")).toBe(false);
-    expect(namesAChange("How does auth work")).toBe(false);
-  });
-});
 describe("the GitHub App's settings link", () => {
   it("is the person's or the organization's own installation page, and nothing for a bad login", () => {
     expect(installationSettingsUrl({ installationId: 42, accountLogin: "acme", accountType: "Organization" })).toBe("https://github.com/organizations/acme/settings/installations/42");
