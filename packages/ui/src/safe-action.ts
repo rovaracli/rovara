@@ -419,11 +419,12 @@ const ownerOrAnswer = (path: string): boolean => SESSION_ACTION.test(path) || AN
 const documented = (path: string): boolean => ownerOrAnswer(path) || DOCUMENT_ACTION.test(path);
 // These exact sentences belong to Cloud's validation BEFORE its Code call. The
 // same status/code with any other words can be Code's post-commit projection.
-/** Code's fixed refusals of a Retry that has nothing to start (400 CONFIG_INVALID, said before a step is started); Cloud's retry route passes them through, and the page says them. A test keeps this list equal to the route's. */
+/** Code's fixed refusals of a Retry that has nothing to start (400 CONFIG_INVALID, said before a step is started); Cloud's retry route passes them through, and the page says them. The paused-at-limit sentence is there twice: an older Code's and the newer one that names the company's limit for one task. A test keeps this list equal to the route's. */
 export const RETRY_REFUSAL_WORDS: readonly string[] = [
  "There is nothing to retry: the task is not blocked at a step Rovara can run again.",
  "This step is already running again. Nothing more to do: it shows its progress on the task page.",
  "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.",
+ "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more (when the company's limit for one task leaves room), or close the task.",
  "This task is waiting for more spend to be approved. Sending it on cannot skip that approval.",
  "This task is closed. Start a new one.",
  "The workspace is not ready yet. Try again in a moment.",

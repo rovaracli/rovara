@@ -4,7 +4,7 @@ import type { ReadLiveTile } from "../../api/live.js";
 import { SessionTile } from "../live/SessionTile.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WAITING = new Set(["needs_person", "waiting"]);
+const WAITING = new Set(["needs_person", "paused", "waiting"]);
 
 /**
  * "Your running tasks", newest first, with a task that has waited for the person for more than a day set apart as older (a proof task left waiting for days should not

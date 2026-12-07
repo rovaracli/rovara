@@ -83,9 +83,21 @@ const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && 
 export const limitStopped = (task: CodeTask): boolean =>
   task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
 
-/** Whether the task's own limit paused it for "Keep going" (Code's typed `workflow.stop`, read from the typed word, never from the sentence). Not failed, not stopped for good: the workflow waits for a person's answer. */
-export const pausedAtLimit = (task: CodeTask): boolean =>
-  task.workflow?.state === "BLOCKED" && task.workflow.stop?.limit === "keep_going" && task.status !== "CLOSED" && task.status !== "CANCELLED" && task["closedAt"] === undefined;
+/**
+ * The limits Code's `pausedAtLimit` (keep-going.ts) holds a BLOCKED workflow at: the keep-going stop, the planning stop and the task's own limit stops `task` and `project_task` (a task blocked by them before the one ceiling is
+ * still answered by the same card). Read from the typed word, never from the stop's sentence.
+ */
+export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
+
+/**
+ * Whether a task is paused at its own limit: the ONE answer every surface reads (the status, the Live tile, Retry, the retry route, Home). It is Code's `pausedAtLimit`: an open BLOCKED workflow whose typed `workflow.stop.limit` is one of
+ * PAUSED_AT_LIMIT_STOPS, or whose stop record (`blocked.kind`, Code API 1.40) says `paused_at_limit`. Not failed, not stopped for good: the workflow waits for the task's owner or a co-owner to choose Keep going, or to close it.
+ */
+export const pausedAtLimit = (task: CodeTask): boolean => {
+  if (task.workflow?.state !== "BLOCKED" || task.status === "CLOSED" || task.status === "CANCELLED" || task["closedAt"] !== undefined) return false;
+  const limit = task.workflow.stop?.limit, blocked = task["blocked"] as { kind?: unknown } | null | undefined;
+  return (typeof limit === "string" && PAUSED_AT_LIMIT_STOPS.has(limit)) || (typeof blocked === "object" && blocked !== null && blocked.kind === "paused_at_limit");
+};
 
 /**
  * A run that ended (FAILED or INTERRUPTED) under a workflow that is still open and BLOCKED: the workflow waits for a person, so the task is not a failed task (a limit stop ends its run FAILED, G1206-269). The task is
@@ -99,7 +111,9 @@ export const endedRunBlocked = (task: CodeTask): boolean =>
  * page words the stop itself from the workflow.
  */
 const MONEY_FIGURE = /\$\s?\d/u;
-export function withoutMoneyWords(blocked: Record<string, unknown>): Record<string, unknown> {
+export function withoutMoneyWords(blocked: Record<string, unknown>, paused: boolean = blocked["kind"] === "paused_at_limit"): Record<string, unknown> {
+  // Only a paused-at-limit record carries the spend sentence: any other stop's words (a failed check's output may hold a "$1") reach the reader as Code sent them.
+  if (!paused) return blocked;
   const clean = (text: string): string => text.replace(/\s*\([^()]*\$\s?\d[^()]*\)/gu, "").split(/(?<=[.!?])\s+/u).filter(sentence => !MONEY_FIGURE.test(sentence)).join(" ").trim();
   const out: Record<string, unknown> = { ...blocked };
   for (const field of ["reason", "next"]) {
@@ -196,7 +210,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
   const spent = spentUsd(safeTask), limit = runLimitUsd(safeTask);
   if (money !== undefined) safeTask["money"] = money;
   // A person who may not see money reads no dollar figure in Code's stop words either (the paused-at-limit sentence says what was spent).
-  if (money === undefined && !maySeeMoney && typeof safeTask["blocked"] === "object" && safeTask["blocked"] !== null) safeTask["blocked"] = withoutMoneyWords(safeTask["blocked"] as Record<string, unknown>);
+  if (money === undefined && !maySeeMoney && typeof safeTask["blocked"] === "object" && safeTask["blocked"] !== null) safeTask["blocked"] = withoutMoneyWords(safeTask["blocked"] as Record<string, unknown>, pausedAtLimit(task));
   const status = sessionStatus(task);
   const owner = viewer.developerId === session.owner.developerId;
   const ended = ENDED.has(status);
@@ -324,6 +338,8 @@ export function blockedStepRetry(task: CodeTask): { expectedRevision: number } |
 export function blockedReview(task: CodeTask): { reason: string; unfinished: boolean; retry?: { expectedRevision: number; candidateDigest: string } } | undefined {
   const workflow = task.workflow;
   if (!workflowOpen(task) || workflow?.stage !== "REVIEW" || workflow.state !== "BLOCKED") return undefined;
+  // A task paused at its limit has no review to retry: Code's workflow/review has no pause guard, so Cloud holds the line (Keep going is the one move).
+  const paused = pausedAtLimit(task);
   const digest = workflow.candidate?.digest;
   const reviews = (workflow.reviews ?? []).filter((review) => digest !== undefined && review.candidateDigest === digest);
   const unfinished = reviews.filter((review) => review.status === "UNKNOWN" || review.status === "FAILED" || review.status === "INTERRUPTED");
@@ -337,7 +353,7 @@ export function blockedReview(task: CodeTask): { reason: string; unfinished: boo
   return {
     reason: reason.length > REVIEW_REASON_MAX ? `${reason.slice(0, REVIEW_REASON_MAX - 3).trimEnd()}...` : reason,
     unfinished: unfinished.length > 0,
-    ...(checked ? { retry: { expectedRevision: workflow.revision!, candidateDigest: digest } } : {}),
+    ...(checked && !paused ? { retry: { expectedRevision: workflow.revision!, candidateDigest: digest } } : {}),
   };
 }
 

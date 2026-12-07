@@ -2,11 +2,11 @@ import { Group, Text } from "@mantine/core";
 import { useTaskPagePolicy } from "../screens/session/task-page-policy.js";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Link, useLocation } from "react-router";
-import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, KEEP_GOING_ONLY_OWNER_CLOSES_WORDS, KEEP_GOING_TITLE, PLANNING_CLOSE_TASK_LABEL, PLANNING_MORE_TITLE, PLAN_NEEDS_ADMIN_WORDS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
+import { DECISION_CHANGES_REASON_MAX, DECISION_FOCUS_PARAM, DECISION_LABELS, DECISION_REJECT_REASONS, KEEP_GOING_TITLE, PLANNING_CLOSE_TASK_LABEL, PLANNING_MORE_TITLE, PLAN_NEEDS_ADMIN_WORDS, type DecisionRejectReason, type DecisionTabId } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { ApiError } from "../api/errors.js";
 import { APPROVAL_NOT_RECEIVED_WORDS, DECISION_NOT_RECEIVED_WORDS, decidedOnItsCard, decisionOpenTarget, mayApproveHere, mayApproveOnTaskPage, mayRequestChangesHere, mayRequestChangesOnTaskPage, type DecisionResult, type ReadDecision } from "../api/decisions.js";
-import { isKeepGoingCard, keepGoingAdminMayLine, keepGoingNeedsAdminLine, keepGoingOf, planNeedsAdmin, planNeedsAdminLine, viewerMayKeepGoingBeyond, viewerMayNotApprovePlan, viewerMayNotKeepGoing } from "../api/plan-cards.js";
+import { isKeepGoingCard, keepGoingOf, planNeedsAdmin, planNeedsAdminLine, viewerMayNotApprovePlan } from "../api/plan-cards.js";
 import { approveExtras, approveWaitsForLeftOut, approveWaitsForLimit, cleanChangesReason, initialPick, requestChangesCommentIds, runLimitOf, type ApproveExtras, type PlanPick } from "../api/plan-pick.js";
 import { PlanChoices } from "./PlanChoices.js";
 import { APPROVE_REASON_HINT, cleanApproveReason, openBlockersOnCard } from "./design-review-card.js";
@@ -173,8 +173,10 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
  const onCard = page !== undefined && decidedOnItsCard(card), highOnList = card.risk === "high" && !onCard;
  const canApprove = onCard ? mayApproveOnTaskPage(card) : mayApproveHere(card);
  // The Keep going card (Keep going / Close task, Code PR 1923) and a plan only a company owner or admin approves (Code PR 1832): both are read from the card's own fixed words and fields.
- const planning = isKeepGoingCard(card), adminOnly = planNeedsAdmin(card), keepGoingAdmin = planning && viewerMayNotKeepGoing(card), keepGoingBeyond = planning && viewerMayKeepGoingBeyond(card);
- const adminLine = viewerMayNotApprovePlan(card) ? <Text size="sm" c="dimmed" role="status" data-testid="plan-needs-admin"><VisibleText text={planNeedsAdminLine(card)} /></Text> : keepGoingAdmin ? <Text size="sm" c="dimmed" role="status" data-testid="keep-going-needs-admin"><VisibleText text={keepGoingNeedsAdminLine()} /></Text> : keepGoingBeyond ? <Text size="sm" c="dimmed" role="status" data-testid="keep-going-admin-may"><VisibleText text={keepGoingAdminMayLine()} /></Text> : null;
+ const planning = isKeepGoingCard(card), adminOnly = planNeedsAdmin(card), unreadableLimit = planning && keepGoingOf(card)?.unreadable === true;
+ const adminLine = viewerMayNotApprovePlan(card) ? <Text size="sm" c="dimmed" role="status" data-testid="plan-needs-admin"><VisibleText text={planNeedsAdminLine(card)} /></Text> : null;
+ // A limit Rovara could not read (Code PR 1935): the card has no Keep going, only Close task; Check again reads the cards (and so the limit) again.
+ const checkAgain = unreadableLimit && !authorityRefused && <Button variant="primary" onClick={() => { actions.onStale(); }}>Check again</Button>;
  // `?decision=<card id>` on the task page names this card: it is scrolled into view and marked.
  const focused = new URLSearchParams(useLocation().search).get(DECISION_FOCUS_PARAM) === card.id, frameId = "decision-" + card.id.replace(/[^A-Za-z0-9_-]/gu, "_");
  useEffect(() => { const frame = focused ? document.getElementById(frameId) : null; if (frame !== null && typeof frame.scrollIntoView === "function") frame.scrollIntoView({ block: "center" }); }, [focused, frameId]);
@@ -203,7 +205,6 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
   else if (failure instanceof ApiError && failure.code === "IDENTITY_UNREAD") { setAuthorityRefused(true);setError(failure.message); }
    else if (failure instanceof ApiError && failure.code === "CHANGE_STALE") { setOpened({});actions.onStale();setError(failure.message); }
    else if (adminOnly && failure instanceof ApiError && (failure.code === "FORBIDDEN" || failure.status === 403)) setError(PLAN_NEEDS_ADMIN_WORDS);
-   else if (keepGoingOf(card)?.needsAdmin !== undefined && failure instanceof ApiError && (failure.code === "FORBIDDEN" || failure.status === 403)) setError(keepGoingBeyond ? (key === "close" ? KEEP_GOING_ONLY_OWNER_CLOSES_WORDS : failure.message) : keepGoingNeedsAdminLine());
    else setError(failure instanceof Error && failure.message !== "" ? failure.message : "Couldn't complete this. Try again.");
   } finally { if (evidence) setRecordingEvidence(false); else { setBusy(false);setPending(undefined); } }
  }
@@ -241,8 +242,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
  }, false, "send-back");
  // Close task ends the task, so it asks once (and is offered on the task page too: the card is decided where it is shown). Its reason is the fixed one Code accepts for a reject.
  const closeReason = DECISION_REJECT_REASONS.find(reason => reason === "other" && card.rejectReasons.includes(reason)) ?? DECISION_REJECT_REASONS.find(reason => card.rejectReasons.includes(reason));
- // An admin who answers past twice the limit may not own the task, and only its owner closes it: on a list (no task page, no way to tell) the card offers Keep going and the link, not a Close that would be refused.
- const closeTaskControl = planning && card.risk !== "high" && card.actions.some(action => action.kind === "reject") && closeReason !== undefined && !authorityRefused && !(keepGoingBeyond && page === undefined) && (closeAsking
+ const closeTaskControl = planning && card.risk !== "high" && card.actions.some(action => action.kind === "reject") && closeReason !== undefined && !authorityRefused && (closeAsking
   ? <div role="group" aria-label="Close this task" data-testid="close-task-ask"><Text size="sm">Close this task? It stops where it is and nothing more is built.</Text><Group gap="sm">
    <Button variant="primary" busy={busy} pending={pending === "close"} pendingLabel="Closing…" disabled={approvalUnknown} onClick={() => { void run(async () => { settle(await actions.onReject(closeReason)); }, false, "close"); }}>{PLANNING_CLOSE_TASK_LABEL}</Button>
    <Button variant="secondary" onClick={() => { setCloseAsking(false); }}>Keep it</Button></Group></div>
@@ -325,7 +325,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
     <div className="rv-plan-change-callout"><TaskMark kind="pause" /><p><strong>Rovara is waiting for your decision.</strong> Nothing in the proposed plan starts until it is approved.</p></div>
     <PlanChangeTable facts={change} />
     {highOnList ? <div className="rv-decision-actions">{link}{designBox}</div> : <>{onCard && needsEvidence && evidencePanel(undefined)}<div className="rv-decision-actions">
-     {approveButton(activeTab)}{adminLine}
+     {approveButton(activeTab)}{adminLine}{checkAgain}
      {!authorityRefused && <><Button disabled title="Not available yet">Keep the earlier plan</Button></>}
      {changesBox}{needsEvidence ? null : link}{designBox}
     </div></>}
@@ -357,7 +357,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
    {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}
    {taskPlan && <div className="rv-decision-actions-above" ref={setActionRow}>
    <div className="rv-decision-actions">
-    {highOnList ? <>{link}{designBox}</> : <>{approvalUnknown && <Button variant="primary" busy={busy} pending={pending === "check"} pendingLabel="Checking…" onClick={() => { void checkApproval(); }}>Check</Button>}{!authorityRefused && answerButtons}{approveButton(activeTab)}{adminLine}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
+    {highOnList ? <>{link}{designBox}</> : <>{approvalUnknown && <Button variant="primary" busy={busy} pending={pending === "check"} pendingLabel="Checking…" onClick={() => { void checkApproval(); }}>Check</Button>}{!authorityRefused && answerButtons}{approveButton(activeTab)}{adminLine}{checkAgain}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
    </div>
    </div>}
    {pane.quickChange === true && canApprove && <label className="rv-merge-when-ready"><input type="checkbox" disabled aria-describedby={"merge-self-" + card.id} /><span id={"merge-self-" + card.id}>Merge by itself once the proof passes and a reviewer approves (not connected yet)</span></label>}
@@ -365,7 +365,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
    {approvalUnknown && !taskPlan && <Button variant="secondary" busy={busy} pending={pending === "check"} pendingLabel="Checking…" onClick={() => { void checkApproval(); }}>Check</Button>}
    {!taskPlan && (<>
    <div className="rv-decision-actions">
-    {highOnList ? <>{link}{designBox}</> : <>{!authorityRefused && answerButtons}{approveButton(activeTab)}{adminLine}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
+    {highOnList ? <>{link}{designBox}</> : <>{!authorityRefused && answerButtons}{approveButton(activeTab)}{adminLine}{checkAgain}{needsEvidence ? null : link}{changesBox}{designBox}{rejectControl}</>}
    </div>
    </>)}
    {confirming && <div role="group" aria-label="Confirm merge" className="rv-decision-confirm"><p><VisibleText text={mergeQuestion(confirming.merging)} /></p>
@@ -390,7 +390,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
   {highOnList && <p className="rv-decision-high">This decision is made on its own page.</p>}
   {approvalUnknown && <Button variant="secondary" busy={busy} pending={pending === "check"} pendingLabel="Checking…" onClick={() => { void checkApproval(); }}>Check</Button>}
   <div className="rv-decision-actions">
-   {highOnList ? <>{link}{designBox}</> : <>{approveButton(activeTab)}{adminLine}{changesBox}{designBox}{rejectControl}{needsEvidence ? null : link}</>}
+   {highOnList ? <>{link}{designBox}</> : <>{approveButton(activeTab)}{adminLine}{checkAgain}{changesBox}{designBox}{rejectControl}{needsEvidence ? null : link}</>}
   </div>
   {confirming && <div role="group" aria-label="Confirm merge" className="rv-decision-confirm"><p><VisibleText text={mergeQuestion(confirming.merging)} /></p>
    <div className="rv-actions"><Button variant="primary" onClick={() => { const url = confirming.url;setConfirming(undefined);setNote(<p role="status">Nothing is merged until you confirm on the next page.</p>);host.openExternal(url); }}>Confirm</Button><Button onClick={() => { setConfirming(undefined);setNote(<p role="status">Nothing was merged.</p>); }}>Cancel</Button></div></div>}

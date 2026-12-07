@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -50,8 +50,11 @@ it("Code's goldens cover every kind of stop this build knows", () => {
 for (const [kind, golden] of Object.entries(goldens)) it(`the card for a ${kind} stop shows Code's reason and next step, never only the status word`, async () => {
  const f = mount(blockedSession(golden, { stage: kind === "review_block" ? "REVIEW" : kind === "checks_failed" ? "VERIFY" : "PLAN", ...(kind === "paused_at_limit" ? { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] } : {}) }));
  const bar = await screen.findByTestId("now-blocked");
- expect(within(bar).getByTestId("now-blocked-reason").textContent).toBe(golden["reason"]);
- expect(within(bar).getByTestId("now-blocked-next").textContent).toBe(golden["next"]);
+ // A task paused at its limit says why once: the notice at the top carries Code's reason and next step, the bar keeps its title, who can answer and its buttons.
+ const says = kind === "paused_at_limit" ? await screen.findByTestId("task-ended-notice") : bar;
+ expect(within(says).getByTestId(kind === "paused_at_limit" ? "task-blocked-reason" : "now-blocked-reason").textContent).toBe(golden["reason"]);
+ expect(within(says).getByTestId(kind === "paused_at_limit" ? "task-blocked-next" : "now-blocked-next").textContent).toBe(golden["next"]);
+ if (kind === "paused_at_limit") { expect(within(bar).queryByTestId("now-blocked-reason")).toBeNull();expect(within(bar).queryByTestId("now-blocked-next")).toBeNull(); }
  expect(screen.getByTestId("session-dock").textContent).not.toMatch(/^Needs a person\.?$/u);
  if (kind === "plan_format") expect(within(screen.getByTestId("now-blocked-actions")).getAllByRole("button")[0]!.textContent).toBe("Retry planning");
  f.close();
@@ -92,7 +95,7 @@ it("a task paused at its limit says so, offers Keep going's card and no Try agai
  const f = mount(blockedSession(goldens["paused_at_limit"], { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
  const bar = await screen.findByTestId("now-blocked");
  expect(bar.textContent).toContain("Paused at its limit");
- expect(within(bar).getByTestId("now-blocked-answerer").textContent).toBe("Who can answer: the task owner.");
+ expect(within(bar).getByTestId("now-blocked-answerer").textContent).toBe("Who can answer: the task's owner or a co-owner.");
  const notice = await screen.findByTestId("task-ended-notice");
  expect(notice.textContent).toContain("This task is paused");
  expect(notice.textContent).not.toContain("This task failed");
@@ -100,10 +103,51 @@ it("a task paused at its limit says so, offers Keep going's card and no Try agai
  f.close();
 });
 
-it("a company-level Keep going answer is explained without a figure", async () => {
- const f = mount(blockedSession({ ...goldens["paused_at_limit"], keepGoing: { answerer: "company_admin", cardId: "approve_spend:x" } }, { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
- expect((await screen.findByTestId("now-blocked-answerer")).textContent).toBe("Who can answer: a company owner or admin, because this would go past your company's maximum for one task.");
+const synthetic = (name: string) => JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/code-goldens/blocked-record-synthetic", name + ".json"), "utf8")) as Record<string, unknown>;
+
+// Code PR 1935 (synthetic records, written from its description: see tests/fixtures/code-goldens/blocked-record-synthetic): the company's limit for one task leaves no room, or the limit could not be read.
+it("no room: the task is paused, its only move is Close task; there is no Keep going, no Retry and no Check again", async () => {
+ const f = mount(blockedSession(synthetic("paused_at_limit_no_room"), { stop: { limit: "task" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["retry", "close"] }));
+ const bar = await screen.findByTestId("now-blocked");
+ expect(bar.textContent).toContain("Paused at its limit");
+ const buttons = () => within(screen.getByTestId("now-blocked-actions")).queryAllByRole("button").map(button => button.textContent);
+ await waitFor(() => expect(buttons()).toContain("Close task"));
+ expect(buttons()).toEqual(["Close task"]);
+ expect(screen.queryByRole("button", { name: /retry|try again|keep going/iu })).toBeNull();
+ expect((await screen.findByTestId("task-blocked-next")).textContent).toBe("This task is at the company's limit for one task. Close it, or start a new task.");
  f.close();
+});
+
+it("an unreadable limit: Check again is the main button and reads the task again; Close task follows; nothing is retried", async () => {
+ const f = mount(blockedSession(synthetic("paused_at_limit_unreadable"), { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["close"] }));
+ const actions = await screen.findByTestId("now-blocked-actions");
+ await waitFor(() => expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["Check again", "Close task"]));
+ expect(within(actions).getAllByRole("button")[0]!.className).toContain("rv-button-primary");
+ // The notice at the top offers the same re-read as its one main button.
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(within(within(notice).getByTestId("task-blocked-action")).getByRole("button", { name: "Check again" })).toBeTruthy();
+ const before = f.request.mock.calls.filter(([r]) => r.method === "GET" && /\/v1\/app\/sessions\/[^/]+$/u.test(r.path.split("?", 1)[0]!)).length;
+ await act(async () => { fireEvent.click(within(actions).getByRole("button", { name: "Check again" })); });
+ await waitFor(() => expect(f.request.mock.calls.filter(([r]) => r.method === "GET" && /\/v1\/app\/sessions\/[^/]+$/u.test(r.path.split("?", 1)[0]!)).length).toBeGreaterThan(before));
+ expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(0);
+ f.close();
+});
+
+it("someone who is neither the task's owner nor a co-owner is told who can choose Keep going, never 'Choose Keep going'", async () => {
+ const session = blockedSession(goldens["paused_at_limit"], { stop: { limit: "keep_going" }, sessionStatus: "paused", taskStatus: "FAILED", actions: ["watch", "comment"] });
+ const f = mount({ ...session, you: { ...session.you, owner: false } });
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(within(notice).getByTestId("task-blocked-next").textContent).toBe("The task's owner or a co-owner can choose Keep going or close it.");
+ expect(document.body.textContent).not.toMatch(/choose keep going to add more/iu);
+ expect(stopRecordOf({ workflow: { state: "BLOCKED", stop: { limit: "keep_going" } }, blocked: goldens["paused_at_limit"]! }, false)!.next).toBe("The task's owner or a co-owner can choose Keep going or close it.");
+ f.close();
+});
+
+it("every limit Code holds a blocked task at (keep_going, planning, task, project_task) and Code's own paused kind read as paused; any other stop does not", () => {
+ for (const limit of ["keep_going", "planning", "task", "project_task"]) expect(stopRecordOf({ workflow: { state: "BLOCKED", stop: { limit } } })!.paused, limit).toBe(true);
+ expect(stopRecordOf({ workflow: { state: "BLOCKED" }, blocked: { kind: "paused_at_limit" } })!.paused).toBe(true);
+ expect(stopRecordOf({ workflow: { state: "BLOCKED", stop: { limit: "other" } } })!.paused).toBe(false);
+ expect(stopRecordOf({ workflow: { state: "BLOCKED" }, blocked: goldens["step_failed"]! })!.paused).toBe(false);
 });
 
 it("a task that failed under a blocked workflow reads as blocked, not 'This task failed'", async () => {

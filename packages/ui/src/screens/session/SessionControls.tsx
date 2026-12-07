@@ -25,8 +25,8 @@ import { ShareDialog } from "./ShareDialog.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { STOP_KEEPS_FILES_NOTE } from "./stop-note.js";
 import { TaskSessionControlOutcomeView, type TaskSessionControlOutcomeKind } from "./TaskSessionControlOutcomeView.js";
-/** Statuses that say no step is running: a Stop then touches nothing. Anything else (running, starting, paused for budget, or unknown) is treated as running so the warning is never skipped. */
-const NO_STEP_RUNNING = ["needs_person", "waiting", "stopped", "succeeded", "failed", "cancelled"];
+/** Statuses that say no step is running: a Stop then touches nothing (a task paused at its limit waits for Keep going). Anything else (running, starting, or unknown) is treated as running so the warning is never skipped. */
+const NO_STEP_RUNNING = ["needs_person", "paused", "waiting", "stopped", "succeeded", "failed", "cancelled"];
 // Ask about this task is its own chunk: it is fetched only where the session view offers it.
 const AskPanel = lazy(async () => ({ default: (await import("./AskPanel.js")).AskPanel }));
 /** How long "Retrying planning…" stays after a retry was accepted. */

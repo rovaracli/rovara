@@ -28,6 +28,10 @@ export interface StopRecord {
 
 /** Every kind of stop Code names (code-api `BLOCKED_KINDS`). */
 export const STOP_KINDS = ["plan_format", "checks_failed", "check_disputed", "review_block", "paused_at_limit", "step_failed", "setup", "needs_reapproval"] as const;
+/** The typed limits Code holds a BLOCKED workflow at as "paused at its limit" (its `pausedAtLimit`, keep-going.ts): a pause, not a failure. Read from the typed word, never from the stop's sentence. */
+export const PAUSED_AT_LIMIT_STOPS: ReadonlySet<string> = new Set(["keep_going", "planning", "task", "project_task"]);
+/** What a person who is neither the task's owner nor a co-owner reads in place of Code's "Choose Keep going ...": they may do neither. */
+export const PAUSED_NOT_YOURS_WORDS = "The task's owner or a co-owner can choose Keep going or close it.";
 /** What the card says when Code gave no reason at all and the workflow has none either. */
 export const NO_REASON_WORDS = "This task is blocked and needs you. Rovara didn't say why.";
 export const NO_NEXT_WORDS = "Retry the step if you can, or close the task.";
@@ -40,24 +44,29 @@ export const isOpenBlocked = (task: StopFacts | undefined): boolean =>
  task?.workflow?.state === "BLOCKED" && task.status !== "CLOSED" && task.status !== "CANCELLED" && task.closedAt === undefined;
 
 /** The stop record of a blocked task, or undefined for a task that is not blocked. */
-export function stopRecordOf(task: StopFacts | undefined): StopRecord | undefined {
+export function stopRecordOf(task: StopFacts | undefined, mayAnswer = true): StopRecord | undefined {
  if (task === undefined || !isOpenBlocked(task)) return undefined;
  const blocked: Readonly<Record<string, unknown>> = isObject(task.blocked) ? task.blocked : {};
  const kindWord = str(blocked["kind"]), kind = kindWord !== undefined && (STOP_KINDS as readonly string[]).includes(kindWord) ? kindWord : undefined;
- const paused = kind === "paused_at_limit" || task.workflow?.stop?.limit === "keep_going";
+ const limit = task.workflow?.stop?.limit, paused = kind === "paused_at_limit" || (limit !== undefined && PAUSED_AT_LIMIT_STOPS.has(limit));
  const raw = str(task.workflow?.blockReason);
  const fallback = raw === undefined ? undefined : plainFailure(taskWords(raw.split(/\r?\n/u)[0] ?? raw, task.hasThread === true)).words;
  const reason = str(blocked["reason"]) ?? fallback ?? (paused ? "This task is paused at its limit." : NO_REASON_WORDS);
  const given = Array.isArray(blocked["actions"]) ? (blocked["actions"] as unknown[]).filter((id): id is string => typeof id === "string" && id !== "") : [];
  const primary = str(blocked["primary"]);
- const actions = primary !== undefined && given.includes(primary) ? [primary, ...given.filter(id => id !== primary)] : given;
+ // A limit Rovara could not read has one main move: ask again. It comes first whatever order Code named the moves in.
+ const first = primary !== undefined && given.includes(primary) ? primary : given.includes("check_again") ? "check_again" : undefined;
+ const actions = first !== undefined ? [first, ...given.filter(id => id !== first)] : given;
  const detailed = Array.isArray(blocked["detail"]) ? (blocked["detail"] as unknown[]).filter(isObject).map(item => ({ label: str(item["label"]), output: str(item["output"]) })).filter(item => item.label !== undefined || item.output !== undefined) : [];
  const failed = isObject(blocked["failedCheck"]) ? { label: str(blocked["failedCheck"]["name"]), output: str(blocked["failedCheck"]["output"]) } : undefined;
  const detail = detailed.length > 0 ? detailed : failed !== undefined && (failed.label !== undefined || failed.output !== undefined) ? [failed] : [];
  const keepGoing = isObject(blocked["keepGoing"]) ? str(blocked["keepGoing"]["answerer"]) : undefined;
- const next = str(blocked["next"]) ?? (paused ? "Choose Keep going to add more, or close the task." : undefined);
+ const next = paused && !mayAnswer ? PAUSED_NOT_YOURS_WORDS : str(blocked["next"]) ?? (paused ? "Choose Keep going to add more, or close the task." : undefined);
  return { kind, reason, next, actions, detail, paused, answerer: keepGoing === "task_owner" || keepGoing === "company_admin" ? keepGoing : undefined };
 }
+
+/** The moves the server lists for the person, without Retry while the task is paused at its limit: there is nothing to retry (Keep going or Close is its answer), whatever an older Cloud lists. */
+export const withoutRetryWhilePaused = (actions: readonly string[], task: StopFacts | undefined): readonly string[] => stopRecordOf(task)?.paused === true ? actions.filter(id => id !== "retry") : actions;
 
 /** What a retry says while it starts, by the step that was blocked. */
 const RETRYING: Record<string, string> = { UNDERSTAND: "Retrying the questions…", PLAN: "Retrying planning…", PLAN_CRITIQUE: "Retrying the plan check…", IMPLEMENT: "Retrying the coding…", VERIFY: "Running the checks again…", REVIEW: "Retrying the review…", PULL_REQUEST: "Retrying the pull request…" };

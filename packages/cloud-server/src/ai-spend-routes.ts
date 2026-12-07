@@ -20,7 +20,7 @@
 //   - A project's per-task limit is Code's per-project cost setting `model_budget_usd` (US dollars a task; absent: the company's limit applies, "Same as
 //     company"). Cloud reads the project's settings as the person and writes back the same overrides with only that member changed, naming the
 //     revision it read; a revision that moved since the browser read it is refused before anything is written.
-import { KEEP_GOING_OWNER_MULTIPLE, ceilingChangeDetails, keepGoingMoreUsd, taskCeilingUsd } from "@agentx/contracts";
+import { ceilingChangeDetails, keepGoingMoreUsd, taskCeilingUsd } from "@agentx/contracts";
 import { recordCloudAction } from "./audit-log.js";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companySettings } from "./company-store.js";
@@ -200,14 +200,14 @@ async function companyTaskLimits(context: RouteContext, companyId: string): Prom
 
 /**
  * What a task of this project starts with and what "Keep going" adds (owner decisions 2026-12-06): the project's own limit, else the company's default, else the bootstrap (Code's `taskCeilingUsd`, the one rule; the
- * project's figure is the one Code resolved when it sent one). `ownerUpToUsd` is where the task's own owner may go; beyond it only a company owner, a company admin or the project's administrator. `hardCapUsd` is the company's
- * hard cap per task when it has one: a raise never goes past it (the card offers only the room left).
+ * project's figure is the one Code resolved when it sent one). The task's owner or a co-owner chooses Keep going, up to the company's limit for one task
+ * (Code's answer, never a multiple Cloud works out). `hardCapUsd` is the company's hard cap per task when it has one: a raise never goes past it (the card offers only the room left).
  */
 function ceilingOf(settings: ProjectSettings, company: CompanyTaskLimits) {
   const own = settings.perTaskUsd === undefined ? undefined : settings.perTaskUsd, companyUsd = company.defaultUsd;
   const usd = taskCeilingUsd({ projectUsd: own ?? null, companyUsd });
   const source = typeof own === "number" && own > 0 ? "project" : companyUsd !== null && companyUsd > 0 ? "company" : "bootstrap";
-  return { usd, source, keepGoingStepUsd: keepGoingMoreUsd(usd), ownerUpToUsd: usd * KEEP_GOING_OWNER_MULTIPLE, ...(company.hardCapUsd === null ? {} : { hardCapUsd: company.hardCapUsd }) };
+  return { usd, source, keepGoingStepUsd: keepGoingMoreUsd(usd), ...(company.hardCapUsd === null ? {} : { hardCapUsd: company.hardCapUsd }) };
 }
 
 /** What the app shows: "Same as company" when the project sets no per-task limit of its own, else its amount (null: it asked for no limit of its own). */

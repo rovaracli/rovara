@@ -105,7 +105,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  // Tasks that wait in the person's line (Code 1.21) are listed apart from the running ones, in the order they will start.
  // "Your" only while every task listed is the viewer's own: a company or project admin who sees someone else's task reads "Tasks".
  const yoursOnly = running.every(tile => tile.owner.developerId === me.data?.developer.id);
- const going = running.filter(tile => !isQueuedTile(tile) && tile.status !== "needs_person"), needsPerson = running.filter(tile => !isQueuedTile(tile) && tile.status === "needs_person"), waiting = running.filter(isQueuedTile).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
+ const waitsForPerson = (tile: { status: string }) => tile.status === "needs_person" || tile.status === "paused";
+ const going = running.filter(tile => !isQueuedTile(tile) && !waitsForPerson(tile)), needsPerson = running.filter(tile => !isQueuedTile(tile) && waitsForPerson(tile)), waiting = running.filter(isQueuedTile).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [

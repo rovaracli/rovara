@@ -7,7 +7,7 @@
 // Everything here is total over untrusted data: `validateCompanySettings` reads a request body or a stored row and either returns the
 // whole document or one fixed problem (never the input, never a partial document). `loosens` is conservative: a change counts as
 // loosening unless every part of it is the same or provably stricter.
-import { DEFAULT_ORG_MONTHLY_BUDGET_USD, KEEP_GOING_OWNER_MULTIPLE, taskCeilingUsd } from "@agentx/contracts";
+import { DEFAULT_ORG_MONTHLY_BUDGET_USD, taskCeilingUsd } from "@agentx/contracts";
 import { answerFor, type CompanyRules, type DecisionRule } from "./policy-hook.js";
 
 export const COMPANY_SETTINGS_LIMITS = Object.freeze({
@@ -354,5 +354,3 @@ export const companyCeilingUsd = (budgets: Pick<CompanyBudgets, "taskDefaultUsdM
   const micros = taskDefaultMicrosOf(budgets);
   return taskCeilingUsd({ companyUsd: micros === null ? null : micros / 1_000_000 });
 };
-/** The most a task's own owner may take it to (twice its ceiling, Code's `KEEP_GOING_OWNER_MULTIPLE`), in micro-dollars. */
-export const ownerRaiseMicros = (ceilingUsd: number): number => Math.round(ceilingUsd * KEEP_GOING_OWNER_MULTIPLE * 1_000_000);

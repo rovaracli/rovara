@@ -28,7 +28,20 @@ describe("contract drift: text rules", () => {
     expect(reworded[0]).toContain("member-refusal-words/no-pending-handover");
 
     // No rule asks Cloud to re-pin Code's wiki-build sentences or the upkeep consent words: a new Code sentence can never be a drift.
-    expect(TEXT_RULES.map((rule) => rule.id)).toEqual(["member-refusal-words"]);
+    expect(TEXT_RULES.map((rule) => rule.id)).toEqual(["member-refusal-words", "retry-refusal-words"]);
+  });
+
+  it("pins the Retry refusal of a task paused at its limit: the sentence Code sends is one Cloud's retry route and page pass through; a reworded one is noted", () => {
+    const rules = TEXT_RULES.filter((rule) => rule.id === "retry-refusal-words");
+    const file = "packages/broker/src/core/task-flow/owner-round.ts";
+    const read = (words: string) => (name: string) => (name === file ? `export const PAUSED_AT_LIMIT_REFUSAL = ${JSON.stringify(words)};` : undefined);
+    const newer = "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more (when the company's limit for one task leaves room), or close the task.";
+    const older = "This task is paused at its limit, so there is nothing to retry. Choose Keep going to add more, or close the task.";
+    expect(textDrifts(collectCodeText(read(newer), SOURCE, rules), rules)).toEqual([]);
+    expect(textDrifts(collectCodeText(read(older), SOURCE, rules), rules)).toEqual([]);
+    const reworded = textDrifts(collectCodeText(read("This task is paused. Nothing to retry."), SOURCE, rules), rules);
+    expect(reworded).toHaveLength(1);
+    expect(reworded[0]).toContain("retry-refusal-words/paused-at-limit");
   });
 
   it("the CLI check prints text drifts as NOTE lines and does not let them decide the exit code", () => {

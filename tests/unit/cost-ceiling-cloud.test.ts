@@ -94,9 +94,9 @@ describe("the company's default task limit", () => {
     const oz = await w.signIn("oz"), ada = await w.signIn("ada"), cal = await w.signIn("cal");
     expect((await w.call(cal, "GET", "/org/task-limit")).status).toBe(403);
     const first = await w.call(ada, "GET", "/org/task-limit");
-    expect(first.body).toMatchObject({ canChange: false, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, ownerUpToUsd: 20, hardCapUsd: null, version: 1 });
+    expect(first.body).toMatchObject({ canChange: false, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, hardCapUsd: null, version: 1 });
     const saved = await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 30 });
-    expect(saved).toMatchObject({ status: 200, body: { canChange: true, defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, version: 2 } });
+    expect(saved).toMatchObject({ status: 200, body: { canChange: true, defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, version: 2 } });
     expect((await w.audit.read(A, { max: 50 })).rows.filter((row) => row.action === "company.task_limit.changed").map((row) => [row.subject, row.detail, row.actor.developerId])).toEqual([["task_limit:company", "scope=company beforeUsd=null afterUsd=30", ID("oz")]]);
     // Lowering it again, and back to none (the $10 bootstrap), are saved too.
     expect((await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 2, defaultUsd: 8 })).body).toMatchObject({ defaultUsd: 8, ceilingUsd: 8, keepGoingStepUsd: 5 });

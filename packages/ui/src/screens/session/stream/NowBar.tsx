@@ -61,8 +61,9 @@ function PromptDock({ session, task, card, taskHref, onDecided, readFailed, onCh
   return <div data-prompt="status" data-testid="now-answered" role="status"><p data-now-title="">{NOW_ANSWERED_WORDS}</p>{answer === undefined ? <p>{NOW_ANSWER_IN_ACTIVITY_WORDS}</p> : <p data-testid="now-answered-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={plainAnswerText(answer.answer)} /></p>}</div>;
  }
  // A blocked task with no card to answer says why it stopped and what to do, from the stop record: never only the status word.
- const stop = stopRecordOf(task);
- if (stop !== undefined && !["succeeded", "cancelled", "stopped"].includes(session.status)) return <BlockedCard stop={stop} stage={task?.workflow?.stage} you={session.you.actions} onCheck={onCheck} />;
+ const stop = stopRecordOf(task, session.you.owner || session.you.coOwner === true);
+ // The notice at the top of the page says why a paused task is paused (the stop's sentence) once: the bar keeps its title, who can answer and its buttons.
+ if (stop !== undefined && !["succeeded", "cancelled", "stopped"].includes(session.status)) return <BlockedCard stop={stop} stage={task?.workflow?.stage} you={session.you.actions} onCheck={onCheck} sentenceAbove={taskEnding(session.status, task)?.blocked !== undefined} />;
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
  const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
  const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
