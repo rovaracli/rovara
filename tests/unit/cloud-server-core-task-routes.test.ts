@@ -252,20 +252,27 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
   describe("G1206-256: only the people on the task accept its risks; a company owner or project admin who is not on People may not", () => {
     /** Code answers `/v1/dev/access` as the person: the company, the role in it and the project grant they signed in with. Everything else is the owner-flow's pretend Code. */
     const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner or a co-owner on its People list, on the task page." };
-    const withAccess = (page: Answer) => (call: Call): Answer | undefined => {
+    const withAccess = (page: Answer, options: { people?: Answer } = {}) => (call: Call): Answer | undefined => {
       if (call.method === "POST" && call.path === "/v1/dev/access") {
         const role = ROLES[call.who as Role];
         return role === undefined ? undefined : { status: 200, body: { developerId: role.id, displayName: call.who, administrator: false, companyId: role.companyId, companyRole: role.companyRole, projects: [{ name: "payments", access: role.project }], notices: [] } };
       }
       if (call.who !== "eve" && call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: { ...blocked, blocked: reviewBlock } } };
-      return coreCode(page)(call);
+      return coreCode(page, options)(call);
     };
     const body = { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Accepted: the risk is understood." };
 
-    it("the task's owner accepts: Code is asked as them with the same accept body", async () => {
+    it("the task's owner accepts: Code is asked as them with the same accept body, and the audit names the person and role:owner", async () => {
       const w = setUp(P.taskId, withAccess(P.accepted), true);
       expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
       expect(pageCalls(w).map((call) => [call.who, call.body])).toEqual([["ada", { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.subject, row.project, row.detail, row.outcome])).toEqual([["task.findings.accepted", ADA, `task:${P.taskId}`, "payments", "role:owner", "ok"]]);
+    });
+
+    it("a People co-owner accepts and the audit names them as role:co_owner", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner") }), true);
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("sam", 30))).status).toBe(200);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.detail, row.outcome])).toEqual([["task.findings.accepted", SAM, "role:co_owner", "ok"]]);
     });
 
     it("an org owner who is not on People gets no Accept offer, is refused, and Code is not asked", async () => {
@@ -277,6 +284,7 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       expect(view.you).not.toHaveProperty("acceptRole");
       expect(await w.send("POST", ACCEPT, body, headers)).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
       expect(w.asked(/review-findings$/u)).toEqual([]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
     });
 
     it("a project admin, a company admin and a plain member who are not on People get no Accept offer and are refused before any finding is sent", async () => {

@@ -13,7 +13,7 @@ import { approvalUrl, blockedReview, blockedStepRetry, feedbackChoice, followSta
 import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, acceptOnPage, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
 import type { PresenceBoard } from "./presence.js";
 import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
-import type { CloudAuditStore } from "./audit-log.js";
+import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
@@ -220,6 +220,18 @@ async function extrasOf(context: RouteContext, record: WorkSession, task: CodeTa
 /** Whether this person may make an owner's move on the session's task from Cloud: its owner, or a co-owner on Code's People list (Code checks again either way). */
 const ownerOrCoOwner = async (context: RouteContext, record: WorkSession): Promise<boolean> =>
   record.owner.developerId === context.session.access.developerId || await coOwnerOf(context, record);
+
+/**
+ * Cloud's audit line for every accepted review finding set (owner rule G1206-256: every risk accept is logged): who, as what (`owner` or `co_owner`, the only people who may accept), on which task.
+ * Written after Code took the accept (Code writes its own record), never in a way that undoes it: a store that is absent or fails leaves a log line, as the company routes do.
+ */
+async function recordFindingsAccept(context: RouteContext, record: WorkSession, role: "owner" | "co_owner"): Promise<void> {
+  const companyId = record.companyId ?? companyOf(context.session.access)?.companyId;
+  if (context.audit === undefined || companyId === undefined) return;
+  try {
+    await recordCloudAction(context.audit, { companyId, actor: { developerId: context.session.access.developerId, name: context.session.access.displayName, type: "person" }, action: "task.findings.accepted", via: "web", subject: `task:${record.taskId}`, project: record.project, detail: `role:${role}` }, context.now);
+  } catch { console.log(JSON.stringify({ event: "cloud.audit_failed", action: "task.findings.accepted", companyId })); }
+}
 
 /** The session as the app reads it, for this person now. */
 async function viewOf(context: RouteContext, record: WorkSession, task: CodeTask, people?: Awaited<ReturnType<typeof peopleOf>>) {
@@ -948,7 +960,8 @@ export const ROUTES: Route[] = [
       if (reason === "" || reason.length > 500) return badRequest("Give a reason of up to 500 characters for accepting the findings.");
       const choices = reviewChoices(found.task);
       if (choices === undefined) return { status: 409, body: { error: { code: "CONFLICT", message: "There are no review findings to accept right now." } } };
-      if (!await ownerOrCoOwner(context, found.record)) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can accept these findings.` } } };
+      const role = found.record.owner.developerId === context.session.access.developerId ? "owner" : await coOwnerOf(context, found.record) ? "co_owner" : undefined;
+      if (role === undefined) return { status: 403, body: { error: { code: "FORBIDDEN", message: `Only ${found.record.owner.name} or a co-owner can accept these findings.` } } };
       if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 0 || typeof input.candidateDigest !== "string" || !/^[a-f0-9]{64}$/u.test(input.candidateDigest)) return badRequest("This page is out of date. Reload to continue.");
       const accept: FindingsAccept = { requestId: input.requestId, expectedRevision: input.expectedRevision as number, candidateDigest: input.candidateDigest, resolutions: choices.findings.map((finding) => ({ findingId: finding.findingId, action: "ACCEPT", note: reason })) };
       let task: CodeTask;
@@ -963,6 +976,7 @@ export const ROUTES: Route[] = [
         if ("answer" in done) return done.answer;
         task = done.task;
       }
+      await recordFindingsAccept(context, found.record, role);
       return ok({ session: await viewOf(context, found.record, task, await peopleOf(context, found.record)) });
     },
   },
